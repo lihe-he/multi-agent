@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-11-29",
+  "version": "0.2.0-alpha.33",
+  "scope": "A minimal session read-error assertion fix, verified against the complete production Web fixture corpus in the current Windows workspace. This is not exact-commit CI or native release acceptance.",
+  "originalFailure": {
+    "commit": "61bccce0407b16b1a21a32a4a1f1d6d0f612bb13",
+    "runId": "46234522670",
+    "attempt": 1,
+    "jobId": "141257499316",
+    "platform": "macos-latest",
+    "step": "UI interaction tests",
+    "passed": 293,
+    "failed": 1,
+    "cause": "The descendant alert locator matched both the session read error and an independently rendered AgentRuns error. Both contained the expected timeout text.",
+    "logPath": ".runtime/alpha33-ci-failure-diagnostic-01/job-141257499316-original.log",
+    "logBytes": 125327,
+    "logSha256": "9a429cbe1d8757b2dcae22dd209b1a5db05b950b7363e47274472a2b5e895bd8",
+    "evidenceLines": [920, 962]
+  },
+  "fix": {
+    "file": "web/tests/page-recovery.spec.ts",
+    "assertionLine": 162,
+    "change": "Select the exact named session tabpanel, then its directly owned alert child.",
+    "unchanged": ["timeout", "retries", "workers", "read count assertion", "recovery steps", "final zero-alert assertion"],
+    "beforeSha256": "003b4e8dd0474f50a523ff31ae528c9804542238b6f36b20213c38a7def1b596",
+    "afterSha256": "cbab0bd947b9fec157d8982b3474c78589438f7d9bfa589464adbf433ff2e352"
+  },
+  "localValidation": {
+    "startedAt": "2026-11-29T07:28:13.577Z",
+    "finishedAt": "2026-11-29T07:33:23.482Z",
+    "buildCommand": "node tools/manage.mjs build:web",
+    "buildExitCode": 0,
+    "uiCommand": "node tools/web-ui-smoke.mjs",
+    "uiExitCode": 0,
+    "selection": null,
+    "browserChannel": "msedge",
+    "installedPlaywrightVersion": "1.64.1",
+    "declaredRootPlaywrightVersion": "1.56.1",
+    "timeout": 30000,
+    "retries": 0,
+    "workers": 2,
+    "passed": 294,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "sourceInputsUnchanged": 113,
+    "dependencyPackageInventoriesUnchanged": 13,
+    "productionAssetsUnchanged": 20,
+    "historicalTrackedImagesPreserved": 46,
+    "errors": [],
+    "evidence": [
+      {"path": ".runtime/alpha34-web-validation-01/result.json", "bytes": 27378, "sha256": "2d80160cb920c4403afd0486206e87b9858ce0e246187c9acd04668124fd431c"},
+      {"path": ".runtime/alpha34-web-validation-01/build/receipt.json", "bytes": 23225, "sha256": "2cef77d8e6f11ef4ef57f922813da21190cd467dad0c782aa42f8c5885243ea0"},
+      {"path": ".runtime/ui-production-vBSbmo/receipt.json", "bytes": 22873, "sha256": "ba222fc8842239641294a387d1dd3cd2af8aaa2b500ef8dca472e1213ed5d7af"},
+      {"path": ".runtime/alpha34-web-validation-01/historical-final-verification.json", "bytes": 7877, "sha256": "57c0561643ff2105ca741191ca71bd4c2fd3e45d6eb25b8943b57bb2caab724a"}
+    ]
+  },
+  "limitations": [
+    "Local installed Playwright differs from the declared lockfile version; exact-commit CI must verify the declared toolchain on each platform.",
+    "The local source snapshot includes separate uncommitted language-analysis packaging foundations; this receipt does not claim an exact clean-commit run.",
+    "The original macOS failure remains preserved and is not relabeled as passed.",
+    "No new CI result or full product milestone completion is asserted."
+  ]
+}

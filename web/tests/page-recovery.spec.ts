@@ -159,7 +159,7 @@ test('会话读取的取消信号保留状态期限，超时后仍可明确读�
   });
   try {
     await page.goto('/'); await page.getByRole('button', { name: '协作会话', exact: true }).click();
-    await expect(page.getByRole('tabpanel').getByRole('alert')).toContainText('signal timed out');
+    await expect(page.getByRole('tabpanel', { name: session.title, exact: true }).locator(':scope > [role="alert"]')).toContainText('signal timed out');
     expect(reads).toBe(1); release();
     await page.getByRole('button', { name: '刷新活动', exact: true }).click();
     await expect(page.getByText('期限后仍保存的原记录', { exact: true })).toBeVisible();
