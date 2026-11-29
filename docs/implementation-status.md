@@ -2,6 +2,18 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-11-29。
 
+## alpha.34 候选：私有语言分析与 Java compiler runtime 准备
+
+新增固定 TypeScript 5.7.2 引擎及独立标准库身份的单请求私有 worker，支持捕获文本中的符号、定义、引用与 UTF-16 精确范围。导航先按捕获 SOURCE 投影再计结果预算，同一 Program 的 AST 与 checker 身份区分同名词法绑定、merged/overload 声明和 shorthand 属性。最新冻结字节回归 **37/37 通过**，非作者独审结论为 `NO_CONFIRMED_BLOCKER_FOR_REVIEWED_PRIVATE_WORKER_FIXES`；首次名称跨度失败、随后范围/声明及 shorthand 回归失败均保留。调用者自报来源不等于宿主授权，完整特殊声明矩阵、最坏性能和峰值内存尚未验证。
+
+桌面打包改用 Java 21 compiler runtime 准备流程，显式包含 `jdk.compiler`、`jdk.zipfs`，以源 JDK 内容与 image 清单标识缓存；候选或缓存 image 均实际运行 compiler/JAR 精确绑定 probe，验证后才继续打包。11 项模拟生命周期测试通过；真实 Windows 初建、无 jlink 缓存重探测、普通文件引起的内容漂移重建三操作及 8 个子命令均成功，完整旧 image 字节保全。非作者终态审查核对原命令、来源及新旧 image 链，未发现已证实阻断。两次 rename 存在固定路径空窗，恢复失败可能需要人工依据回执处理，不声明整体原子切换、敌意工作区隔离或完整供应链证明。
+
+root/web package 与 lock、core/POM 已同步为 `0.2.0-alpha.34`，版本校验通过；新增本地 `test:symbols`、`test:java-runtime` 入口与三平台 CI 对应步骤。新版本离线 fresh Maven **仅执行 `-DskipTests package`** 并成功，整个旧 target 已先改名保全，当前 JAR 为 **44,577,295 字节**、SHA-256 `2b26adc9807ef1f60812356a050eb657c81e6f6f5c64f3aebad6e3d0d44b3937`，包内 worker 与当前源码逐字节一致，构建 properties 与 manifest 版本均正确。该打包不等于核心测试通过。
+
+新版本生产 Web 构建及完整 UI 已实际退出 0，**294/294 通过**，0 失败、跳过或重试；113 项源输入、13 包清单及 20 项构建/冻结/实际服务资产前后相同，46 张历史图原字节保全。保留原 `timeout=30000/retries=0/workers=2/msedge`，没有 selection；原 alpha.33 的 Web 验证仍单独保留。相同 alpha.34 JAR 的原本机协议夹具于 **2026-11-29 15:52:43（UTC+8）实际退出 0、36/36 通过**，六项脚本/JAR 输入前后不变，核心退出已观察；这不是外部供应商或完整历史后代树终止证明。准确新提交 CI 尚待推送后核验，详见[alpha.34 本机回执](qa/alpha34-language-foundation-win32.json)。
+
+此轮是内部基础，不包含统一 Catalog/API/MCP/UI 检索入口、Java 分析 worker、权限快照/overlay、代次 publication、硬超时 supervisor、取消与完整进程回收，也不签署 M1 或 M0–M3 完成。Java 公共 compiler SPI 的 isolation-03 已获非作者独立静态结论 `STATIC_REVIEW_NO_CONFIRMED_EXECUTION_BLOCKER`；随后父启动器因观察到其他项目 Java/Maven 负载，在独占窗口预检处退出 1，未创建执行授权或 `run-01`，实验调用为 0 次。原预检证据保留，待新执行窗口另验，不从静态封存外推运行或操作系统隔离通过。接口及固定开源依据见[私有契约](language-analysis-worker-contract.md)与[研究记录](research/language-analysis-foundation-2026-11-29.md)。
+
 ## alpha.33 候选：API 运行内上下文压缩
 
 准确提交 `61bccce0407b16b1a21a32a4a1f1d6d0f612bb13` 的 CI Run `46234522670` 中，macOS job `141257499316` 在完整 UI 中为 293 通过、1 失败；原超时文字已显示，失败源于会话断言同时匹配会话与嵌套 Agent 记录的两个 alert。仅将该断言定位到具名会话 tabpanel 的直属 alert，原期限、重试、并发数和恢复断言保持。当前 Windows 工作区的新生产构建及完整 UI **294/294 通过**，0 失败、跳过或重试，46 张历史截图原字节保全。本地实际 Playwright 为 1.64.1，仓库声明为 1.56.1；该工作区结果不替代修复提交在锁定依赖及三平台 CI 中的验证，原 macOS 失败继续保留。详见[定位修复回执](qa/alpha33-session-timeout-locator-win32.json)。

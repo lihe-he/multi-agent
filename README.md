@@ -4,7 +4,9 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发版本为 **0.2.0-alpha.33**。API AgentRun 每 99 个成功 assistant 响应轮自动压缩上下文，达到 1,000,000 字节时提前触发；摘要与工具来源、调用额度及应用终态分别保存。该轮数只在单次 API 运行中累计，不代表用户会话轮次，CLI 内部轮次仍不可观测。完整规则见[模型请求协议](./docs/model-request-contract.md#api-上下文压缩)与[开源研究](./docs/research/context-compaction-2026-11-28.md)。
+当前开发版本为 **0.2.0-alpha.34**。本轮增加私有 TypeScript 符号、定义与引用分析基础，并在桌面打包时实际验证 Java 21 compiler/JAR 分析能力及 runtime 缓存内容；统一检索入口、权限快照、代次发布和硬超时 supervisor 仍在实施。接口、开源依据与当前验证范围见[私有语言分析契约](./docs/language-analysis-worker-contract.md)、[研究记录](./docs/research/language-analysis-foundation-2026-11-29.md)及[实施记录](./docs/implementation-status.md)。
+
+API AgentRun 每 99 个成功 assistant 响应轮自动压缩上下文，达到 1,000,000 字节时提前触发；摘要与工具来源、调用额度及应用终态分别保存。该轮数只在单次 API 运行中累计，不代表用户会话轮次，CLI 内部轮次仍不可观测。完整规则见[模型请求协议](./docs/model-request-contract.md#api-上下文压缩)与[开源研究](./docs/research/context-compaction-2026-11-28.md)。
 
 显式要求操作系统沙箱的原生 CLI 路由在 Linux 上使用 bubblewrap：只挂载系统运行目录与当前工作区，隔离用户目录、临时文件和继承环境，强制只读或工作区写入及网络权限。启动前实际验证命名空间与 seccomp；能力缺失、外部 Git 元数据或共享对象依赖会在交付提示及承诺模型预算前拒绝。Windows、macOS 的严格策略仍为 `UNAVAILABLE`。Linux 运行要求和验证边界见[沙箱约定](./docs/native-sandbox-contract.md)与[固定开源研究](./docs/research/linux-native-sandbox-2026-11-26.md)。
 

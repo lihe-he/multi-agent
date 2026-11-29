@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { javaHome } from './java-runtime.mjs';
 import { verifyVersions } from './verify-version.mjs';
+import { preparePackagedJavaRuntime } from './packaged-java-runtime.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const windows = process.platform === 'win32';
@@ -71,8 +72,7 @@ async function main() {
     if (command === 'package') await build();
     else if (!fs.existsSync(jar) || !fs.existsSync(path.join(root, 'web/dist/index.html'))) throw new Error('缺少已验证的核心或网页构建产物，请先运行 npm run build。');
     const env = environment();
-    const jre = path.join(runtime, 'jre');
-    if (!fs.existsSync(jre)) await run(path.join(env.JAVA_HOME, 'bin', windows ? 'jlink.exe' : 'jlink'), ['--add-modules', 'java.se,jdk.unsupported,jdk.crypto.ec,jdk.charsets', '--strip-debug', '--no-header-files', '--no-man-pages', '--output', jre], root, env);
+    await preparePackagedJavaRuntime({ root, javaHome: env.JAVA_HOME, env });
     await run(process.execPath, [path.join(root, 'tools/package-desktop.mjs')], root, env);
   } else throw new Error(`未知操作：${command}`);
 }

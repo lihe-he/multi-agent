@@ -1,5 +1,13 @@
 # 版本记录
 
+## 0.2.0-alpha.34 — 私有语言分析与 compiler runtime 准备
+
+增加固定 TypeScript 5.7.2 分发的单请求私有 worker，对明确捕获的 SOURCE/LIB 分析符号、定义和引用；结果携带快照、代次、来源身份及 UTF-16 精确范围，保留 PARTIAL、超限、引擎不可用和失败语义。同名词法绑定、merged/overload 声明、shorthand 及 node_modules 中的显式 SOURCE 均有固定预期回归。最新 worker **37/37** 通过，非作者静态复审未发现已证实阻断；旧失败原始记录保留。
+
+桌面打包显式包含 `jdk.compiler`、`jdk.zipfs`，以 Java 21 源 JDK 内容和实际 image 清单标识缓存，每次复用仍运行候选 Java 的 compiler/JAR 绑定探测。候选验证后才归档旧 image、发布新 image，命令失败即停止后续打包并保留可得回执；两次 rename 之间有固定路径空窗，不声明整体原子更新。11 项模拟生命周期检查通过，真实 Windows 的初建、无 jlink 缓存重探测及 image 内容漂移重建通过，旧 image 字节保持。
+
+新增 `npm run test:symbols`、`npm run test:java-runtime`，并接入三平台 CI。升级版本后的新生产 Web 构建与完整 UI **294/294 通过**，46 张历史截图保全；alpha.34 JAR 离线 fresh package 成功，包内 worker 源码与版本核验一致，该次 `-DskipTests` 打包不代表核心全量通过。同一 JAR 的原本机协议夹具 **36/36 通过、实际退出 0**；准确提交 CI 单独跟进。独立输入授权、持久快照、硬超时及进程回收、Java 分析 worker、统一 Catalog/API/MCP/UI、三平台实际发布和 M1 仍未完成。来源、接口和证据见[研究](./docs/research/language-analysis-foundation-2026-11-29.md)、[契约](./docs/language-analysis-worker-contract.md)和[实施记录](./docs/implementation-status.md)。
+
 ## 0.2.0-alpha.33 — API 运行内上下文检查点
 
 单次 API AgentRun 每累计 99 个成功 assistant 响应轮自动请求结构化摘要；序列化消息达到 1,000,000 个 UTF-8 字节时提前触发，1,500,000 字节为硬上限。检查在完整工具组及回执结束、纳入团队收件箱后、下一普通请求之前进行；最终回答直接结束。新上下文保留系统规则、完整初始目标、固定结构摘要和最多 8 个近期完整轮，待响应团队消息原样保留。事实引用当前运行中此前成功普通请求的累计身份，不引用压缩请求或其他运行。

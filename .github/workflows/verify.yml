@@ -67,8 +67,12 @@ jobs:
         run: mvn -B -ntp -f core/pom.xml -Dworkbench.require-linux-sandbox=true -Dtest=LinuxBubblewrapSandboxPolicyTest,LinuxNativeSandboxWorkerTest test
       - name: Core tests and package
         run: mvn -B -ntp -f core/pom.xml verify
+      - name: Packaged Java compiler runtime lifecycle guards
+        run: node --test tools/packaged-java-runtime.test.mjs
       - name: Web dependency install
         run: npm ci --prefix web --cache .runtime/npm-cache
+      - name: Private TypeScript semantic worker fixtures
+        run: npm run test:symbols
       - name: Web build
         run: npm run build --prefix web
       - name: Full local protocol lifecycle
@@ -276,6 +280,9 @@ jobs:
             .runtime/desktop-deps-verified.json
             .runtime/desktop-package-*.log
             .runtime/desktop-package-verified.json
+            .runtime/java-runtime-preparation/*/*.json
+            .runtime/java-runtime-preparation/*/probe/JavaCompilerRuntimeProbe.java
+            .runtime/java-runtime-preparation/*/probe/classes/
             .runtime/builder-verified-*/.official-*/verified.json
             .runtime/desktop-qa-*/probe-classes/
             docs/qa/desktop-home.png

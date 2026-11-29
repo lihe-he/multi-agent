@@ -1,0 +1,255 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.34",
+  "recordedAt": "2026-11-29T08:02:39.819Z",
+  "status": "LOCAL_FOUNDATION_AND_PROTOCOL_CHECKS_PASSED_EXACT_COMMIT_CI_PENDING",
+  "baseCommit": "16b86927de7380c1d5275f648281039d1897d739",
+  "scope": "Private TypeScript analysis and trusted Java21 packaging foundations. No Catalog/HTTP/MCP/UI symbol-search entry point or M1 completion claim.",
+  "typescript": {
+    "engine": "5.7.2",
+    "passed": 37,
+    "failed": 0,
+    "workerSha256": "7b12599325efc982b6da84f091e09dd33a98b1931d905c0a6fbfb7e4e9c00a4a",
+    "testSha256": "fb689bb546bf3e53acb9974e08fa2b82c6a37147e5e3dae7c26d6479151aa44d",
+    "scope": "The latest frozen 37-test run and independent review cover exactly the current unchanged worker/test bytes. Version-only release metadata does not change those two inputs.",
+    "independentReview": "NO_CONFIRMED_BLOCKER_FOR_REVIEWED_PRIVATE_WORKER_FIXES"
+  },
+  "javaRuntime": {
+    "mockLifecycleTestsPassed": 11,
+    "realPlatform": "win32-x64",
+    "realOperations": [
+      "initial: javac -> jlink -> java",
+      "cache: javac -> java",
+      "inventory drift: javac -> jlink -> java"
+    ],
+    "realCommandCount": 8,
+    "allActualCompilerJarProbesPassed": true,
+    "oldImageFullBytesPreserved": true,
+    "moduleRoots": [
+      "java.se",
+      "jdk.unsupported",
+      "jdk.crypto.ec",
+      "jdk.charsets",
+      "jdk.compiler",
+      "jdk.zipfs"
+    ],
+    "wholeSwapAtomic": false,
+    "scope": "Trusted packaging workspace and JDK; not hostile-workspace isolation or a full supply-chain seal"
+  },
+  "corePackage": {
+    "startedAt": "2026-11-29T07:46:43.389Z",
+    "status": "PACKAGE_VERIFIED_TESTS_NOT_EXECUTED",
+    "version": "0.2.0-alpha.34",
+    "commands": [
+      "package",
+      "extract"
+    ],
+    "checks": {
+      "oldTargetPreserved": true,
+      "jarWorkerBytesExact": true,
+      "jarVersionExact": true,
+      "sourcesUnchanged": true
+    },
+    "errors": [],
+    "testsExecuted": false,
+    "scope": "Fresh offline Maven package with -DskipTests, preserving the entire old target. This does not claim core tests, runtime/JAR protocol, release, or three-platform CI acceptance.",
+    "jar": {
+      "path": "core/target/agent-workbench-core-0.2.0-alpha.34.jar",
+      "bytes": 44577295,
+      "sha256": "2b26adc9807ef1f60812356a050eb657c81e6f6f5c64f3aebad6e3d0d44b3937"
+    },
+    "finishedAt": "2026-11-29T07:47:21.645Z"
+  },
+  "productionWeb": {
+    "version": "0.2.0-alpha.34",
+    "status": "passed",
+    "startedAt": "2026-11-29T07:45:26.887Z",
+    "durationMs": 356881.524,
+    "stats": {
+      "startTime": "2026-11-29T07:45:26.887Z",
+      "duration": 356881.524,
+      "expected": 294,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "buildCommand": "node tools/manage.mjs build:web",
+    "testCommand": "node tools/web-ui-smoke.mjs",
+    "selection": null,
+    "channel": "msedge",
+    "timeout": 30000,
+    "retries": 0,
+    "workers": 2,
+    "sources": 113,
+    "packageInventories": 13,
+    "assets": 20,
+    "historicalImagesPreserved": 46,
+    "checks": {
+      "productionBuildPassedWithFrozenReceipt": true,
+      "sourcesUnchanged": true,
+      "dependencyInventoriesUnchanged": true,
+      "freshBuildAssetsUnchanged": true,
+      "frozenBuildAssetsUnchanged": true,
+      "servedAssetsExactlyFreshBuild": true,
+      "allPreexistingHistoricalFilesPreserved": true,
+      "trackedHistoricalCountMatchesRunner": true,
+      "exactBuildReceiptUsed": true,
+      "noSelection": true,
+      "ownedProductionServer": true,
+      "exactOriginalSettings": true,
+      "exactCorpusPassed": true,
+      "childExitedSuccessfully": true,
+      "browserChannelMsedge": true
+    },
+    "errors": [],
+    "scope": "New alpha34 production Web browser-fixture corpus; not a native desktop or external-provider integration run"
+  },
+  "protocol": {
+    "status": "PASSED_LOCAL_DETERMINISTIC_FIXTURE",
+    "startedAt": "2026-11-29T07:48:39.9768666Z",
+    "finishedAt": "2026-11-29T07:52:43.3738672Z",
+    "command": "node tools/ci-smoke.mjs",
+    "version": "0.2.0-alpha.34",
+    "exitCode": 0,
+    "passed": 36,
+    "failed": 0,
+    "inputsUnchanged": true,
+    "coreExitObserved": true,
+    "jarSha256": "2b26adc9807ef1f60812356a050eb657c81e6f6f5c64f3aebad6e3d0d44b3937",
+    "evidence": ".runtime/alpha34-protocol-01",
+    "originalRuntimeDirectory": ".runtime/ci-V5tD6i",
+    "scope": "Local deterministic model protocol fixture only; not external provider, CLI or cross-platform certification. Lifecycle observes core exit only and does not prove complete original process-tree termination."
+  },
+  "exactCommitCi": {
+    "status": "NOT_YET_PUSHED",
+    "note": "The earlier alpha33 fix run is tracked separately; it cannot verify the new alpha34 commit."
+  },
+  "evidence": [
+    {
+      "path": ".runtime/alpha34-validation-02/full-ts-07/inputs.json",
+      "bytes": 662,
+      "sha256": "5b8536ee726aa4f585a30ab164cd31781c9f0681ff4bf66f1326d929cca07001"
+    },
+    {
+      "path": ".runtime/alpha34-validation-02/full-ts-07/result.json",
+      "bytes": 302,
+      "sha256": "94edf4fd3c4e2ec5d0ec91184f7f2f8c0fd70e6c76fa2baab4c082a7b9025f3f"
+    },
+    {
+      "path": ".runtime/alpha34-runtime-package-01/real-02/result.json",
+      "bytes": 212327,
+      "sha256": "a34e9f26d76ba146cd5266a4a34a3bf4433ce97172cacc1e3ab2662582b8267c"
+    },
+    {
+      "path": ".runtime/alpha34-typescript-worker-01/independent-review-03/receipt.json",
+      "bytes": 44064,
+      "sha256": "bf52f32d21d0610a785f996710e7e69495caa4e0045527aad640a2cfd41717c7"
+    },
+    {
+      "path": ".runtime/alpha34-foundation-independent-final-01/receipt.json",
+      "bytes": 150216,
+      "sha256": "70f6d69fbde720a9e78c51bf46bdf4664efa811f98e624a7e8c911733f4e4325"
+    },
+    {
+      "path": ".runtime/alpha34-web-validation-02/result.json",
+      "bytes": 27378,
+      "sha256": "37a6ccc5358cabf8eb0c6f3c473752cac61dcd0f1b1e9e29f96d820fbfa2f95d"
+    },
+    {
+      "path": ".runtime/alpha34-web-validation-02/build/receipt.json",
+      "bytes": 23225,
+      "sha256": "637600365bc844fe943c1367d37fc80bdedb8dea34d0843ad041def848354afd"
+    },
+    {
+      "path": ".runtime/ui-production-uqptyN/receipt.json",
+      "bytes": 22873,
+      "sha256": "56a8ae5c32d1c63a7b63c8e61d97aafac82a3f4c47a431efbe58e63ec08d73e7"
+    },
+    {
+      "path": ".runtime/alpha34-web-validation-02/historical-final-verification.json",
+      "bytes": 7877,
+      "sha256": "69603e6fd6b78a4ebcf73b5981c6ba4c69b63a6440394318fc1b0bef7987207d"
+    },
+    {
+      "path": ".runtime/alpha34-core-build-01/result.json",
+      "bytes": 783,
+      "sha256": "09e8b425e00f267bfa5226df064d1dfe8a79e9015de6deb7912a7f17771d06c3"
+    },
+    {
+      "path": ".runtime/alpha34-protocol-01/result.json",
+      "bytes": 1648,
+      "sha256": "738e9706ff90c1e42b751a12146a14066ce676c64731cd49966f66388b9a63e6"
+    },
+    {
+      "path": ".runtime/ci-V5tD6i/report.json",
+      "bytes": 49256,
+      "sha256": "6a3fee7273e1f5501821f9e07d4927ff32a320e1b536e7dbf14b80614a3a8eb8"
+    },
+    {
+      "path": ".runtime/ci-V5tD6i/lifecycle.json",
+      "bytes": 411,
+      "sha256": "64e91d8d7912c8a80e2baf47f6d430bb76844c73b1b0a8c3d45769bd994d348d"
+    },
+    {
+      "path": ".runtime/ci-V5tD6i/fixtures/agent-workbench-smoke-3i7qoq/smoke-report.json",
+      "bytes": 49256,
+      "sha256": "6a3fee7273e1f5501821f9e07d4927ff32a320e1b536e7dbf14b80614a3a8eb8"
+    },
+    {
+      "path": ".runtime/alpha34-release-independent-final-01/report.md",
+      "bytes": 10387,
+      "sha256": "4babf3fdaf64765c8789f884a3797bc4492228e8c480f30eb6088fe623c717f4"
+    },
+    {
+      "path": ".runtime/alpha34-release-independent-final-01/receipt.json",
+      "bytes": 151575,
+      "sha256": "e65984cef13d3eee1322cf1c9c8513230de5002a2a1fddebd465f8e5c21501e2"
+    },
+    {
+      "path": ".runtime/alpha34-symbol-isolation-03-execution-01/preflight-outcome.json",
+      "bytes": 1335,
+      "sha256": "0279698b2077656e473c091f1e16ee5cda4eb6e12ea0c0d407f4117732b774df"
+    }
+  ],
+  "limitations": [
+    "The new JAR was packaged with -DskipTests; no current-version full core-test pass is asserted.",
+    "The original alpha33 CI failure and all prior TypeScript/runtime/isolation failures remain retained.",
+    "Local Node v24 and installed Playwright 1.64.1 differ from CI Node22 and the declared browser-test toolchain; exact-commit CI remains required.",
+    "Input authorization, persistent snapshots/overlays, publication generations, a hard-timeout supervisor, process cleanup, Java analysis worker, product search entry points and remaining M0-M3 requirements are incomplete.",
+    "Isolation-03 received STATIC_REVIEW_NO_CONFIRMED_EXECUTION_BLOCKER from a non-author review with 284 independent checks. Execution acceptance remains separate; static review is not a runtime or OS-isolation pass."
+  ],
+  "independentReleaseValidation": {
+    "status": "NO_CONFIRMED_BLOCKER_FOR_REVIEWED_ALPHA34_LOCAL_VALIDATION",
+    "scope": "Read-only verification of exact alpha34 original production Web and -DskipTests fresh JAR packaging; protocol is reviewed separately. No rerun, full-core-test or cross-platform pass is claimed.",
+    "staticRequests": {
+      "total": 1600,
+      "assetsWithMatchingHashAndStatus200": 1599,
+      "nonAssetApi404": 1,
+      "path": "/api/tasks/workspace-task",
+      "causation": "UNKNOWN; does not establish real business API availability"
+    },
+    "report": {
+      "path": ".runtime/alpha34-release-independent-final-01/report.md",
+      "bytes": 10387,
+      "sha256": "4babf3fdaf64765c8789f884a3797bc4492228e8c480f30eb6088fe623c717f4"
+    },
+    "receipt": {
+      "path": ".runtime/alpha34-release-independent-final-01/receipt.json",
+      "bytes": 151575,
+      "sha256": "e65984cef13d3eee1322cf1c9c8513230de5002a2a1fddebd465f8e5c21501e2"
+    }
+  },
+  "javaSpiIsolation": {
+    "status": "EXECUTION_WINDOW_PREFLIGHT_REJECTED_CANDIDATE_NOT_STARTED",
+    "planSha256": "12a5b8dc942293bfa70599bab258d337b5ca54d541559ee154a9f027ca2dc2c7",
+    "independentStaticReview": "STATIC_REVIEW_NO_CONFIRMED_EXECUTION_BLOCKER",
+    "independentChecks": 284,
+    "executionAttempts": 0,
+    "preflightExitCode": 1,
+    "runDirectoryExists": false,
+    "authorizationCreated": false,
+    "reason": "Visible unrelated IDE compiler and Maven/Surefire work; no process terminated or modified",
+    "scope": "Parent launcher preflight only; not a compiler experiment failure or a runtime pass",
+    "nextCondition": "A newly verified conflict-free local execution window; the original sealed candidate and first preflight evidence stay unchanged"
+  }
+}
