@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import static dev.agentworkbench.Json.*;
@@ -155,6 +156,231 @@ class ModelRequestStoreTest {
             assertEquals("UNKNOWN", str(map(request, "usage"), "outputTokens"));
             assertTrue(request.containsKey("elapsedMs"));
         } finally { reopened.close(); }
+    }
+
+    @Test
+    void contextCompactionRequiresPriorSuccessfulRequestsAndMustBeAppliedBeforeRunSuccess() throws Exception {
+        try (var store = new ExecutionStore(new ObjectMapper(), directory.toString())) {
+            String runId = running(store, "context-compaction");
+            String sourceId = store.beginModelRequest("context-compaction", runId, false, Map.of());
+            store.finishModelRequest(sourceId, obj("state", "SUCCEEDED"));
+
+            String otherRunId = running(store, "other-context-compaction");
+            String otherSourceId = store.beginModelRequest("other-context-compaction", otherRunId, false, Map.of());
+            store.finishModelRequest(otherSourceId, obj("state", "SUCCEEDED"));
+            Map<String, Object> metadata = obj("requestKind", "CONTEXT_COMPACTION", "contextCompaction", obj(
+                "trigger", "TURN_LIMIT", "turnStart", 1, "turnEnd", 1, "turnsSincePrevious", 1,
+                "sourceMessageCount", 2, "sourceDigest", "a".repeat(64), "sourceRequestIds", List.of(sourceId)));
+            Map<String, Object> foreignSource = new LinkedHashMap<>(metadata);
+            foreignSource.put("contextCompaction", new LinkedHashMap<>(map(metadata, "contextCompaction")));
+            map(foreignSource, "contextCompaction").put("sourceRequestIds", List.of(otherSourceId));
+            assertEquals(400, assertThrows(ApiException.class, () -> store.beginModelRequest("context-compaction", runId, false, foreignSource)).status());
+
+            String compactionId = store.beginModelRequest("context-compaction", runId, false, metadata);
+            assertEquals("PREPARED", str(map(store.get("modelRequest", compactionId), "contextCompaction"), "status"));
+            store.finishModelRequest(compactionId, obj("state", "SUCCEEDED"));
+            assertEquals(409, assertThrows(ApiException.class, () -> store.finishAgentRun(runId, "SUCCEEDED", "done")).status());
+
+            store.finishContextCompaction(compactionId, "APPLIED", obj("summaryDigest", "b".repeat(64), "summary", "{}", "retainedTurns", 1));
+            Map<String, Object> savedCompaction = map(store.get("modelRequest", compactionId), "contextCompaction");
+            assertEquals("APPLIED", str(savedCompaction, "status"));
+            assertEquals("{}", str(savedCompaction, "summary"));
+            assertEquals(409, assertThrows(ApiException.class, () -> store.finishContextCompaction(compactionId, "FAILED", Map.of())).status());
+            store.finishAgentRun(runId, "SUCCEEDED", "done");
+        }
+    }
+
+    @Test
+    void unfinishedCompactionKeepsBothUnknownStatesAfterRunFinishAndReopen() throws Exception {
+        String compactionId;
+        try (var store = new ExecutionStore(new ObjectMapper(), directory.toString())) {
+            String runId = running(store, "unfinished-context-compaction");
+            String sourceId = store.beginModelRequest("unfinished-context-compaction", runId, false, Map.of());
+            store.finishModelRequest(sourceId, obj("state", "SUCCEEDED"));
+            compactionId = store.beginModelRequest("unfinished-context-compaction", runId, false,
+                obj("requestKind", "CONTEXT_COMPACTION", "contextCompaction", obj("trigger", "TURN_LIMIT", "turnStart", 1,
+                    "turnEnd", 1, "turnsSincePrevious", 1, "sourceMessageCount", 4, "sourceDigest", "a".repeat(64),
+                    "sourceRequestIds", List.of(sourceId))));
+
+            store.finishAgentRun(runId, "UNKNOWN", "worker stopped before compaction observation");
+
+            Map<String, Object> request = store.get("modelRequest", compactionId);
+            assertEquals("UNKNOWN", str(request, "state"));
+            assertEquals("UNKNOWN", str(map(request, "contextCompaction"), "status"));
+            assertTrue(map(request, "contextCompaction").containsKey("finishedAt"));
+        }
+        try (var reopened = new ExecutionStore(new ObjectMapper(), directory.toString())) {
+            Map<String, Object> request = reopened.get("modelRequest", compactionId);
+            assertEquals("UNKNOWN", str(request, "state"));
+            assertEquals("UNKNOWN", str(map(request, "contextCompaction"), "status"));
+            assertEquals(409, assertThrows(ApiException.class, () -> reopened.finishModelRequest(compactionId, obj("state", "SUCCEEDED"))).status());
+        }
+    }
+
+    @Test
+    void contextSummaryRedactsDecodedJsonStringsBeforeTheyCanBeReused() throws Exception {
+        var mapper = new ObjectMapper();
+        String secret = "fixture-\"quoted\\credential";
+        try (var store = new ExecutionStore(mapper, directory.toString())) {
+            String runId = running(store, "escaped-context-summary");
+            var runtime = new dev.agentworkbench.runtime.WorkspaceRuntime(mapper, directory.toString());
+            var catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+            catalog.saveRoute(obj("name", "escaped credential", "engine", "API", "baseUrl", "http://127.0.0.1:19000/v1", "apiKey", secret));
+            var observer = new RequestObservation(store, catalog, "escaped-context-summary", runId, false, () -> false,
+                new java.util.concurrent.atomic.AtomicBoolean(), () -> {}, null, 0);
+            String raw = mapper.writeValueAsString(obj("objective", secret, "requirements", List.of(obj("text", secret, "sourceRequestIds", List.of("request-1")))))
+                .replace("fixture", "\\u0066ixture");
+
+            Map<?, ?> safe = mapper.readValue(observer.redactContextSummary(raw), Map.class);
+
+            assertEquals("[REDACTED]", safe.get("objective"));
+            assertEquals("[REDACTED]", ((Map<?, ?>) ((List<?>) safe.get("requirements")).getFirst()).get("text"));
+            assertThrows(ApiException.class, () -> observer.redactContextSummary(raw + " {}"));
+        }
+    }
+
+    @Test
+    void apiStructuredPreviewsDoNotPersistEscapedCredentialsFromNestedJsonStrings() throws Exception {
+        var mapper = new ObjectMapper();
+        String secret = "api-\"quoted\\credential", requestId;
+        try (var store = new ExecutionStore(mapper, directory.toString())) {
+            String runId = running(store, "nested-api-preview");
+            var runtime = new dev.agentworkbench.runtime.WorkspaceRuntime(mapper, directory.toString());
+            var catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+            catalog.saveRoute(obj("name", "structured preview credential", "engine", "API", "baseUrl", "http://127.0.0.1:19000/v1", "apiKey", secret));
+            var observer = new RequestObservation(store, catalog, "nested-api-preview", runId, false, () -> false,
+                new java.util.concurrent.atomic.AtomicBoolean(), () -> {}, null, 0);
+            String nested = mapper.writeValueAsString(obj("credential", secret, secret, "credential used as a field name"));
+            String wrapped = mapper.writeValueAsString(obj("encoded", nested, "items", List.of(secret)));
+            String input = mapper.writeValueAsString(obj("model", "fixture", "messages", List.of(
+                obj("role", "user", "content", "Direct credential " + secret), obj("role", "user", "content", wrapped))))
+                .replace("api-", "\\u0061pi-");
+            String output = mapper.writeValueAsString(obj("role", "assistant", "content", wrapped)).replace("api-", "\\u0061pi-");
+
+            assertTrue(observer.begin(obj("inputPreview", input, "inputDigest", "a".repeat(64), "inputBytes", input.length())));
+            observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", output,
+                "outputTruncated", false, "usage", obj("inputTokens", 1, "outputTokens", 1)));
+
+            requestId = observer.lastRequestId();
+            assertFalse(requestId.isBlank());
+            Map<String, Object> request = store.get("modelRequest", requestId);
+            assertEquals("SUCCEEDED", request.get("state"));
+            assertEquals("a".repeat(64), request.get("inputDigest"));
+            assertDecodedPreviewDoesNotContainCredential(mapper, str(request, "inputPreview"), secret);
+            assertDecodedPreviewDoesNotContainCredential(mapper, str(request, "outputPreview"), secret);
+            assertEquals(1, num(map(store.get("task", "nested-api-preview"), "budget"), "usedCalls", -1));
+        }
+        try (var reopened = new ExecutionStore(mapper, directory.toString())) {
+            Map<String, Object> request = reopened.get("modelRequest", requestId);
+            assertEquals("SUCCEEDED", request.get("state"));
+            assertDecodedPreviewDoesNotContainCredential(mapper, str(request, "inputPreview"), secret);
+            assertDecodedPreviewDoesNotContainCredential(mapper, str(request, "outputPreview"), secret);
+        }
+    }
+
+    @Test
+    void invalidCompactionSummaryNeverPersistsItsRawOutputPreview() throws Exception {
+        var mapper = new ObjectMapper();
+        String secret = "summary-\"quoted\\credential", compactionId;
+        try (var store = new ExecutionStore(mapper, directory.toString())) {
+            String runId = running(store, "invalid-summary-preview");
+            var runtime = new dev.agentworkbench.runtime.WorkspaceRuntime(mapper, directory.toString());
+            var catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+            catalog.saveRoute(obj("name", "invalid summary credential", "engine", "API", "baseUrl", "http://127.0.0.1:19000/v1", "apiKey", secret));
+            var observer = new RequestObservation(store, catalog, "invalid-summary-preview", runId, false, () -> false,
+                new java.util.concurrent.atomic.AtomicBoolean(), () -> {}, null, 0);
+            assertTrue(observer.begin(obj("inputPreview", mapper.writeValueAsString(obj("messages", List.of(obj("role", "user", "content", "original goal")))))));
+            observer.end(obj("state", "SUCCEEDED", "outputPreview", mapper.writeValueAsString(obj("role", "assistant", "content", "observed fact"))));
+            String sourceId = observer.lastRequestId();
+            assertTrue(observer.begin(obj("requestKind", "CONTEXT_COMPACTION", "contextCompaction", obj(
+                "trigger", "TURN_LIMIT", "turnStart", 1, "turnEnd", 1, "turnsSincePrevious", 1,
+                "sourceMessageCount", 4, "sourceDigest", "a".repeat(64), "sourceRequestIds", List.of(sourceId)),
+                "inputPreview", mapper.writeValueAsString(obj("messages", List.of(obj("role", "user", "content", "summarize known facts")))))));
+            String invalid = "never-store-this-invalid-summary " + secret + " {broken";
+            String output = mapper.writeValueAsString(obj("role", "assistant", "content", invalid)).replace("summary-", "\\u0073ummary-");
+
+            observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", output, "outputTruncated", false));
+            compactionId = observer.lastRequestId();
+            assertThrows(ApiException.class, () -> observer.redactContextSummary(invalid));
+            observer.contextCompactionFinished(compactionId, "FAILED", obj("reason", "invalid structured summary"));
+
+            Map<String, Object> request = store.get("modelRequest", compactionId);
+            assertEquals("SUCCEEDED", request.get("state"));
+            assertEquals("FAILED", map(request, "contextCompaction").get("status"));
+            assertEquals("", str(request, "outputPreview"));
+            assertFalse(map(request, "contextCompaction").containsKey("summary"));
+            assertFalse(request.toString().contains("never-store-this-invalid-summary"));
+            assertDecodedPreviewDoesNotContainCredential(mapper, str(request, "inputPreview"), secret);
+            assertDecodedPreviewDoesNotContainCredential(mapper, str(request, "outputPreview"), secret);
+            assertEquals(2, num(map(store.get("task", "invalid-summary-preview"), "budget"), "usedCalls", -1));
+        }
+        try (var reopened = new ExecutionStore(mapper, directory.toString())) {
+            Map<String, Object> request = reopened.get("modelRequest", compactionId);
+            assertEquals("FAILED", map(request, "contextCompaction").get("status"));
+            assertEquals("", str(request, "outputPreview"));
+            assertFalse(request.toString().contains("never-store-this-invalid-summary"));
+            assertFalse(map(request, "contextCompaction").containsKey("summary"));
+            assertDecodedPreviewDoesNotContainCredential(mapper, str(request, "outputPreview"), secret);
+        }
+    }
+
+    @Test
+    void unsafeStructuredPreviewsAreOmittedWithoutChangingRequestReceipts() throws Exception {
+        var mapper = new ObjectMapper();
+        String secret = "preview-\"quoted\\credential";
+        try (var store = new ExecutionStore(mapper, directory.toString())) {
+            String runId = running(store, "unsafe-api-preview");
+            var runtime = new dev.agentworkbench.runtime.WorkspaceRuntime(mapper, directory.toString());
+            var catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+            catalog.saveRoute(obj("name", "unsafe preview credential", "engine", "API", "baseUrl", "http://127.0.0.1:19000/v1", "apiKey", secret));
+            var observer = new RequestObservation(store, catalog, "unsafe-api-preview", runId, false, () -> false,
+                new java.util.concurrent.atomic.AtomicBoolean(), () -> {}, null, 0);
+            Object deep = secret;
+            for (int level = 0; level < 20; level++) deep = obj("nested", deep);
+            String malformed = mapper.writeValueAsString(obj("credential", secret)) + " trailing invalid JSON";
+            assertTrue(observer.begin(obj("inputPreview", malformed)));
+            observer.end(obj("state", "SUCCEEDED", "outputPreview", mapper.writeValueAsString(deep)));
+            var first = store.get("modelRequest", observer.lastRequestId());
+            assertEquals("SUCCEEDED", first.get("state"));
+            assertEquals("[REDACTED_PREVIEW]", first.get("inputPreview"));
+            assertDecodedPreviewDoesNotContainCredential(mapper, str(first, "outputPreview"), secret);
+            assertTrue(str(first, "outputPreview").contains("[REDACTED_PREVIEW]"));
+
+            assertTrue(observer.begin(Map.of()));
+            observer.end(obj("state", "SUCCEEDED", "outputPreview", mapper.writeValueAsString(obj(secret, "first", "[REDACTED]", "second"))));
+            var second = store.get("modelRequest", observer.lastRequestId());
+            assertEquals("SUCCEEDED", second.get("state"));
+            assertFalse(str(second, "outputPreview").contains("first"));
+            assertFalse(str(second, "outputPreview").contains("second"));
+            assertDecodedPreviewDoesNotContainCredential(mapper, str(second, "outputPreview"), secret);
+            assertEquals(2, num(map(store.get("task", "unsafe-api-preview"), "budget"), "usedCalls", -1));
+        }
+    }
+
+    private void assertDecodedPreviewDoesNotContainCredential(ObjectMapper mapper, String encoded, String credential) {
+        var pending = new java.util.ArrayDeque<com.fasterxml.jackson.databind.JsonNode>();
+        var seen = new java.util.HashSet<String>();
+        pending.add(mapper.getNodeFactory().textNode(encoded));
+        while (!pending.isEmpty()) {
+            var node = pending.removeFirst();
+            if (node.isContainerNode()) {
+                if (node.isObject()) node.fieldNames().forEachRemaining(name -> pending.addLast(mapper.getNodeFactory().textNode(name)));
+                node.elements().forEachRemaining(pending::addLast);
+            } else if (node.isTextual() && seen.add(node.textValue())) {
+                String text = node.textValue(), escaped = credential;
+                for (int layer = 0; layer < 5; layer++) {
+                    assertFalse(text.contains(escaped), "Stored request previews must not retain a credential after JSON decoding");
+                    try {
+                        String quoted = mapper.writeValueAsString(escaped);
+                        escaped = quoted.substring(1, quoted.length() - 1);
+                    } catch (java.io.IOException exception) { throw new AssertionError(exception); }
+                }
+                try {
+                    var decoded = mapper.readTree(text);
+                    if (decoded != null && (decoded.isContainerNode() || decoded.isTextual())) pending.add(decoded);
+                } catch (java.io.IOException ignored) { }
+            }
+        }
     }
 
     @Test

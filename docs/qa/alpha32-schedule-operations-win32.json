@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "release": "0.2.0-alpha.32",
   "recordedAt": "2026-11-28",
-  "status": "LOCAL_CORE_JAR_AND_WEB_VALIDATION_PASSED; EXACT_COMMIT_CI_PENDING",
+  "status": "LOCAL_CORE_JAR_AND_WEB_VALIDATION_PASSED; EXACT_COMMIT_CI_PASSED",
   "scope": "F21 本机每日计划管理与 NEEDS_ATTENTION 单次恢复子集；不代表完整 F21 或 M0-M3",
   "implementation": {
     "ui": [
@@ -75,8 +75,102 @@
       "status": "superseded after the idempotency expectedVersion fix; not evidence for the final JAR"
     }
   },
+  "exactCommitCi": {
+    "observedAt": "2026-11-28T15:02:32.1429924+08:00",
+    "id": 46111132645,
+    "headSha": "eac28b77ff81745294ba0c5686b031d58da12f3c",
+    "status": "completed",
+    "conclusion": "success",
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/46111132645",
+    "jobs": [
+      {
+        "id": 140874696330,
+        "name": "verify (ubuntu-latest)",
+        "status": "completed",
+        "conclusion": "success",
+        "startedAt": "2026-11-28T05:13:46Z",
+        "completedAt": "2026-11-28T05:32:58Z",
+        "skippedSteps": [
+          {
+            "number": 24,
+            "name": "Actual desktop session previews and persistent login"
+          },
+          {
+            "number": 31,
+            "name": "Standalone browser and attached desktop lifecycle"
+          },
+          {
+            "number": 35,
+            "name": "Actual packaged session previews without external Java or Node"
+          }
+        ],
+        "failedSteps": []
+      },
+      {
+        "id": 140874696462,
+        "name": "verify (macos-latest)",
+        "status": "completed",
+        "conclusion": "success",
+        "startedAt": "2026-11-28T05:13:47Z",
+        "completedAt": "2026-11-28T05:45:40Z",
+        "skippedSteps": [
+          {
+            "number": 6,
+            "name": "Linux native sandbox dependencies"
+          },
+          {
+            "number": 7,
+            "name": "Mandatory Linux native sandbox boundaries"
+          },
+          {
+            "number": 25,
+            "name": "Actual desktop session previews with virtual display"
+          },
+          {
+            "number": 32,
+            "name": "Standalone lifecycle with virtual display"
+          },
+          {
+            "number": 36,
+            "name": "Actual packaged session previews with virtual display"
+          }
+        ],
+        "failedSteps": []
+      },
+      {
+        "id": 140874696526,
+        "name": "verify (windows-latest)",
+        "status": "completed",
+        "conclusion": "success",
+        "startedAt": "2026-11-28T05:13:46Z",
+        "completedAt": "2026-11-28T06:20:54Z",
+        "skippedSteps": [
+          {
+            "number": 6,
+            "name": "Linux native sandbox dependencies"
+          },
+          {
+            "number": 7,
+            "name": "Mandatory Linux native sandbox boundaries"
+          },
+          {
+            "number": 25,
+            "name": "Actual desktop session previews with virtual display"
+          },
+          {
+            "number": 32,
+            "name": "Standalone lifecycle with virtual display"
+          },
+          {
+            "number": 36,
+            "name": "Actual packaged session previews with virtual display"
+          }
+        ],
+        "failedSteps": []
+      }
+    ]
+  },
   "limitations": [
-    "accurate three-platform CI for the final pushed commit is pending",
     "cross-core ownership and remote scheduling coordination are not implemented or verified",
     "complete backup and restore, long-duration load, provider billing reconciliation, and full F21 exit criteria remain open",
     "the change does not satisfy the complete F01-F21 or M0-M3 plan"

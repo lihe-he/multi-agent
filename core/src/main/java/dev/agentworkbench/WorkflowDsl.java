@@ -64,7 +64,7 @@ final class WorkflowDsl {
             nodes.add(obj("id", id, "kind", kind, "title", text(node, "title", 180), "role", role, "goal", text(node, "goal", 12000),
                 "definitionId", definition, "definitionVersion", integer(node, "definitionVersion", -1, 1, Integer.MAX_VALUE),
                 "dependencies", dependencies, "inputs", inputs, "outputs", outputs, "scope", scope, "permissions", permissions,
-                "maxCalls", integer(node, "maxCalls", 8, 1, 32), "timeoutSeconds", integer(node, "timeoutSeconds", 900, 1, 900),
+                "maxCalls", integer(node, "maxCalls", 8, 1, 1000), "timeoutSeconds", integer(node, "timeoutSeconds", 900, 1, 900),
                 "acceptance", list(node, "acceptance", 16, 4000, true), "termination", text(node, "termination", 4000)));
         }
         Map<String, Map<String, Object>> byId = byId(nodes);

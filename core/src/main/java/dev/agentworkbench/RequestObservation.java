@@ -1,8 +1,16 @@
 package dev.agentworkbench;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 import dev.agentworkbench.runtime.AgentToolSession;
 import dev.agentworkbench.runtime.ModelCallObserver;
 import dev.agentworkbench.runtime.NativeCliReceipt;
+import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +23,7 @@ import static dev.agentworkbench.Json.*;
  * 核心边界先脱敏再截断；工具仅取得该运行实际成功回执的本地身份。
  */
 final class RequestObservation implements ModelCallObserver {
+    private static final ObjectMapper CONTEXT_JSON = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private final ExecutionStore store;
     private final WorkbenchCatalog catalog;
     private final String taskId;
@@ -29,6 +38,12 @@ final class RequestObservation implements ModelCallObserver {
     private final Function<Map<String, Object>, Map<String, Object>> stageInput;
     private String requestId = "";
     private String receiptId = "";
+    /**
+     * 核心规范摘要只随原成功压缩回执暂存，不进入实体账本。
+     */
+    private PreparedSummary preparedSummary;
+
+    private record PreparedSummary(String requestId, String summary, long credentialSetGeneration) { }
 
     RequestObservation(ExecutionStore store, WorkbenchCatalog catalog, String taskId, String runId, boolean reserved, BooleanSupplier cancelled, AtomicBoolean denied, Runnable before, AgentToolSession tools, int maxCalls) {
         this(store, catalog, taskId, runId, reserved, cancelled, denied, before, tools, maxCalls, null);
@@ -47,7 +62,8 @@ final class RequestObservation implements ModelCallObserver {
     }
 
     @Override
-    public boolean begin(Map<String, Object> metadata) {
+    public synchronized boolean begin(Map<String, Object> metadata) {
+        preparedSummary = null;
         if (cancelled.getAsBoolean()) return false;
         before.run();
         if (cancelled.getAsBoolean()) return false;
@@ -55,7 +71,7 @@ final class RequestObservation implements ModelCallObserver {
         if (!requestId.isBlank()) end(obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "MISSING_OBSERVATION", "reason", "前次请求缺少观测回执"));
         Map<String, Object> safeInput = new LinkedHashMap<>(metadata);
         if (safeInput.containsKey("inputPreview")) {
-            String redacted = catalog.redact(str(safeInput, "inputPreview"));
+            String redacted = redactPreview(str(safeInput, "inputPreview"));
             safeInput.put("inputPreview", redacted.substring(0, Math.min(6000, redacted.length()))); safeInput.put("inputTruncated", redacted.length() > 6000);
         }
         receiptId = ""; requestId = store.beginModelRequest(taskId, runId, reserved, safeInput);
@@ -64,12 +80,15 @@ final class RequestObservation implements ModelCallObserver {
     }
 
     @Override
-    public void end(Map<String, Object> observation) {
+    public synchronized void end(Map<String, Object> observation) {
+        preparedSummary = null;
         if (requestId.isBlank()) return;
         Map<String, Object> safe = new LinkedHashMap<>(observation);
+        boolean compaction = "CONTEXT_COMPACTION".equals(str(store.get("modelRequest", requestId), "requestKind"));
         for (String field : List.of("providerRequestId", "responseId", "responseModel", "finishReason", "outputPreview", "reason", "errorType", "errorChain")) if (safe.containsKey(field)) {
-            String redacted = catalog.redact(str(safe, field)); safe.put(field, redacted.substring(0, Math.min(6000, redacted.length())));
-            if (field.equals("outputPreview")) safe.put("outputTruncated", Boolean.TRUE.equals(safe.get("outputTruncated")) || redacted.length() > 6000);
+            String redacted = field.equals("outputPreview") ? (compaction ? "" : redactPreview(str(safe, field))) : catalog.redact(str(safe, field));
+            safe.put(field, redacted.substring(0, Math.min(6000, redacted.length())));
+            if (field.equals("outputPreview")) safe.put("outputTruncated", !compaction && (Boolean.TRUE.equals(safe.get("outputTruncated")) || redacted.length() > 6000));
         }
         if (java.util.Set.of("CODEX", "CLAUDE").contains(str(store.get("agentRun", runId), "engine")) || safe.containsKey("nativeReceipt")) {
             Map<String, Object> terminal = new LinkedHashMap<>(NativeCliReceipt.metadata(safe.get("nativeReceipt")));
@@ -84,8 +103,150 @@ final class RequestObservation implements ModelCallObserver {
         store.finishModelRequest(requestId, safe); receiptId = "SUCCEEDED".equals(str(safe, "state")) ? requestId : ""; requestId = "";
     }
 
+    /**
+     * API 预览在截断前逐层解码 JSON；无法安全解析的结构化片段不保存原文。
+     */
+    private String redactPreview(String preview) {
+        if (java.util.Set.of("CODEX", "CLAUDE").contains(str(store.get("agentRun", runId), "engine"))) return catalog.redact(preview);
+        try { return redactPreviewValue(TextNode.valueOf(preview), 0).textValue(); }
+        catch (JsonProcessingException exception) { return "[REDACTED_PREVIEW]"; }
+    }
+
+    private JsonNode redactPreviewValue(JsonNode value, int depth) throws JsonProcessingException {
+        if (depth >= 16) return TextNode.valueOf("[REDACTED_PREVIEW]");
+        if (value.isTextual()) {
+            String text = value.textValue();
+            String stripped = text.stripLeading();
+            if (stripped.startsWith("{") || stripped.startsWith("[") || stripped.startsWith("\"")) {
+                JsonNode decoded = CONTEXT_JSON.readTree(text);
+                if (decoded == null) return TextNode.valueOf("[REDACTED_PREVIEW]");
+                return TextNode.valueOf(CONTEXT_JSON.writeValueAsString(redactPreviewValue(decoded, depth + 1)));
+            }
+            return TextNode.valueOf(catalog.redact(text));
+        }
+        if (value instanceof ObjectNode object) {
+            ObjectNode result = CONTEXT_JSON.createObjectNode();
+            var fields = object.fields();
+            while (fields.hasNext()) {
+                var field = fields.next();
+                String name = catalog.redact(field.getKey());
+                if (result.has(name)) return TextNode.valueOf("[REDACTED_PREVIEW]");
+                result.set(name, redactPreviewValue(field.getValue(), depth + 1));
+            }
+            return result;
+        }
+        if (value instanceof ArrayNode array) {
+            ArrayNode result = CONTEXT_JSON.createArrayNode();
+            for (JsonNode entry : array) result.add(redactPreviewValue(entry, depth + 1));
+            return result;
+        }
+        return value;
+    }
+
     @Override public AgentToolSession tools() { return tools; }
     @Override public String lastRequestId() { return receiptId; }
+    @Override public synchronized String redactContextSummary(String summary) {
+        PreparedSummary previous = preparedSummary;
+        preparedSummary = null;
+        synchronized (catalog) {
+            if (previous != null) {
+                if (!requestId.isBlank() || !previous.requestId().equals(receiptId)
+                        || previous.credentialSetGeneration() != catalog.credentialSetGeneration()
+                        || !previous.summary().equals(summary)) throw new ApiException(409, "原上下文摘要已经准备，不能替换核心规范内容");
+                preparedSummary = previous;
+                return previous.summary();
+            }
+            return prepareContextSummary(summary);
+        }
+    }
+    private String prepareContextSummary(String summary) {
+        if (summary == null || summary.length() > dev.agentworkbench.runtime.ContextCompaction.MAX_SUMMARY_CHARS) throw new ApiException(400, "上下文摘要超过持久化上限");
+        requirePairedSurrogates(summary);
+        try {
+            JsonNode root = CONTEXT_JSON.readTree(summary);
+            if (!(root instanceof ObjectNode)) throw new ApiException(400, "上下文摘要必须为 JSON 对象");
+            // 先解码各字符串再脱敏，凭据中的引号、反斜线和 Unicode 转义不能绕过匹配。
+            var pending = new ArrayDeque<JsonNode>(); pending.add(root);
+            while (!pending.isEmpty()) {
+                JsonNode node = pending.removeFirst();
+                if (node instanceof ObjectNode object) {
+                    var fields = object.fields();
+                    while (fields.hasNext()) {
+                        var field = fields.next();
+                        requirePairedSurrogates(field.getKey());
+                        if (field.getValue().isTextual()) {
+                            requirePairedSurrogates(field.getValue().textValue());
+                            String redacted = catalog.redact(field.getValue().textValue());
+                            requirePairedSurrogates(redacted);
+                            field.setValue(TextNode.valueOf(redacted));
+                        }
+                        else if (field.getValue().isContainerNode()) pending.add(field.getValue());
+                    }
+                } else if (node instanceof ArrayNode array) {
+                    for (int index = 0; index < array.size(); index++) {
+                        JsonNode value = array.get(index);
+                        if (value.isTextual()) {
+                            requirePairedSurrogates(value.textValue());
+                            String redacted = catalog.redact(value.textValue());
+                            requirePairedSurrogates(redacted);
+                            array.set(index, TextNode.valueOf(redacted));
+                        }
+                        else if (value.isContainerNode()) pending.add(value);
+                    }
+                }
+            }
+            String redacted = CONTEXT_JSON.writeValueAsString(root);
+            if (redacted.length() > dev.agentworkbench.runtime.ContextCompaction.MAX_SUMMARY_CHARS) throw new ApiException(400, "脱敏后的上下文摘要超过持久化上限");
+            if (requestId.isBlank() && !receiptId.isBlank()) {
+                Map<String, Object> receipt = store.get("modelRequest", receiptId);
+                if ("CONTEXT_COMPACTION".equals(str(receipt, "requestKind")) && "SUCCEEDED".equals(str(receipt, "state"))
+                        && "PREPARED".equals(str(map(receipt, "contextCompaction"), "status"))) {
+                    preparedSummary = new PreparedSummary(receiptId, redacted, catalog.credentialSetGeneration());
+                }
+            }
+            return redacted;
+        } catch (JsonProcessingException exception) { throw new ApiException(400, "上下文摘要不是有效 JSON"); }
+    }
+    /**
+     * 不猜测替换无法经 RPC 和 SQLite 精确保真的孤立 UTF-16 代理项。
+     */
+    private static void requirePairedSurrogates(String text) {
+        for (int index = 0; index < text.length(); index++) {
+            char value = text.charAt(index);
+            if (Character.isHighSurrogate(value)) {
+                if (index + 1 >= text.length() || !Character.isLowSurrogate(text.charAt(index + 1))) throw new ApiException(400, "上下文摘要包含未配对 Unicode 代理项");
+                index++;
+            } else if (Character.isLowSurrogate(value)) throw new ApiException(400, "上下文摘要包含未配对 Unicode 代理项");
+        }
+    }
+    @Override public synchronized void contextCompactionFinished(String completedRequestId, String state, Map<String, Object> details) {
+        try {
+            synchronized (catalog) {
+                Map<String, Object> safe = new LinkedHashMap<>(details);
+                if ("APPLIED".equals(state)) {
+                    if (cancelled.getAsBoolean()) throw new ApiException(409, "原调用已停止，保留原上下文");
+                    PreparedSummary prepared = preparedSummary;
+                    if (prepared == null || !requestId.isBlank() || !prepared.requestId().equals(completedRequestId)
+                            || !prepared.requestId().equals(receiptId)) throw new ApiException(409, "上下文摘要缺少原核心准备回执");
+                    if (prepared.credentialSetGeneration() != catalog.credentialSetGeneration()) throw new ApiException(409, "摘要准备后脱敏凭据已变化，保留原上下文");
+                    if (!prepared.summary().equals(safe.get("summary"))) throw new ApiException(400, "上下文摘要与核心准备内容不一致");
+                    Map<String, Object> receipt = store.get("modelRequest", completedRequestId);
+                    if (!taskId.equals(str(receipt, "taskId")) || !runId.equals(str(receipt, "agentRunId"))
+                            || !"CONTEXT_COMPACTION".equals(str(receipt, "requestKind")) || !"SUCCEEDED".equals(str(receipt, "state"))
+                            || !"PREPARED".equals(str(map(receipt, "contextCompaction"), "status"))) throw new ApiException(409, "上下文摘要不属于原待应用任务运行");
+                    try {
+                        dev.agentworkbench.runtime.ContextCompaction.verifyPreparedSummary(CONTEXT_JSON, prepared.summary(),
+                            java.util.Set.copyOf(strings(map(receipt, "contextCompaction").get("sourceRequestIds"))), str(safe, "summaryDigest"));
+                    } catch (Exception exception) { throw new ApiException(400, "上下文摘要结构、来源或摘要校验失败"); }
+                    safe.put("summary", prepared.summary());
+                } else {
+                    safe.remove("summary"); safe.remove("summaryDigest"); safe.remove("retainedTurns");
+                }
+                if (safe.get("reason") instanceof String reason) safe.put("reason", catalog.redact(reason));
+                store.finishContextCompaction(completedRequestId, state, safe);
+            }
+        } finally { preparedSummary = null; }
+    }
     @Override public Map<String, Object> stageInput(Map<String, Object> lease) {
         if (stageInput == null) return obj();
         if (!taskId.equals(str(lease, "taskId")) || !runId.equals(str(lease, "agentRunId"))) throw new ApiException(403, "阶段输入缺少原任务与运行来源");

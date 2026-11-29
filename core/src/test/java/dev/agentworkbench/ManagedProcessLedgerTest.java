@@ -59,6 +59,62 @@ class ManagedProcessLedgerTest {
     }
 
     @Test
+    void freshDescendantSnapshotAvoidsTheLegacyEnumerationAndDoesNotCache() {
+        ProcessHandle parent = mock(ProcessHandle.class), first = mock(ProcessHandle.class), second = mock(ProcessHandle.class);
+        ProcessHandle.Info information = mock(ProcessHandle.Info.class);
+        String birth = "2026-11-08T01:02:03.004Z";
+        when(parent.isAlive()).thenReturn(true); when(parent.info()).thenReturn(information);
+        when(information.startInstant()).thenReturn(java.util.Optional.of(java.time.Instant.parse(birth)));
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.Supplier<List<ProcessHandle>> snapshot = () -> calls.getAndIncrement() == 0 ? List.of(first) : List.of(second);
+        assertEquals(List.of(first), ManagedProcessLedger.originalDescendants(parent, birth, snapshot));
+        assertEquals(List.of(second), ManagedProcessLedger.originalDescendants(parent, birth, snapshot));
+        assertEquals(2, calls.get()); verify(parent, never()).descendants();
+    }
+
+    @Test
+    void failedFastSnapshotFallsBackAndStillRejectsAChangedParent() {
+        ProcessHandle parent = mock(ProcessHandle.class), child = mock(ProcessHandle.class);
+        ProcessHandle.Info original = mock(ProcessHandle.Info.class), replacement = mock(ProcessHandle.Info.class);
+        String birth = "2026-11-08T01:02:03.004Z";
+        when(original.startInstant()).thenReturn(java.util.Optional.of(java.time.Instant.parse(birth)));
+        when(replacement.startInstant()).thenReturn(java.util.Optional.of(java.time.Instant.parse(birth).plusSeconds(1)));
+        when(parent.isAlive()).thenReturn(true); when(parent.info()).thenReturn(original);
+        when(parent.descendants()).thenAnswer(ignored -> java.util.stream.Stream.of(child));
+        assertEquals(List.of(child), ManagedProcessLedger.originalDescendants(parent, birth, () -> { throw new IllegalStateException("native snapshot unavailable"); }));
+        assertEquals(List.of(child), ManagedProcessLedger.originalDescendants(parent, birth, () -> { throw new UnsatisfiedLinkError("native library unavailable"); }));
+        reset(parent); when(parent.isAlive()).thenReturn(true); when(parent.info()).thenReturn(original, replacement);
+        assertTrue(ManagedProcessLedger.originalDescendants(parent, birth, () -> { throw new IllegalStateException("native snapshot unavailable"); }).isEmpty());
+        verify(parent, never()).descendants();
+        reset(parent); when(parent.isAlive()).thenReturn(true); when(parent.info()).thenReturn(original, replacement);
+        assertTrue(ManagedProcessLedger.originalDescendants(parent, birth, () -> List.of(child)).isEmpty());
+        verify(parent, never()).descendants();
+    }
+
+    @Test
+    void nativeDescendantsRequireFreshMatchingChildHandlesAndResolveOnlyTheSubtree() {
+        String birth = "2026-11-08T01:02:03.004Z", childBirth = "2026-11-08T01:02:04.005Z";
+        long ticks = (java.time.Instant.parse(birth).toEpochMilli() + 11644473600000L) * 10000;
+        Map<Long, WindowsProcessSnapshot.ProcessDetails> snapshot = Map.of(
+            41L, new WindowsProcessSnapshot.ProcessDetails(41, 10, birth, ticks),
+            42L, new WindowsProcessSnapshot.ProcessDetails(42, 41, childBirth, ticks + 10010000),
+            99L, new WindowsProcessSnapshot.ProcessDetails(99, 10, childBirth, ticks + 10010000));
+        ProcessHandle child = mock(ProcessHandle.class); ProcessHandle.Info information = mock(ProcessHandle.Info.class);
+        when(child.isAlive()).thenReturn(true); when(child.info()).thenReturn(information);
+        when(information.startInstant()).thenReturn(java.util.Optional.of(java.time.Instant.parse(childBirth)));
+        List<Long> resolved = new ArrayList<>();
+        assertEquals(List.of(child), ManagedProcessLedger.windowsDescendants(41, birth, snapshot, pid -> { resolved.add(pid); return java.util.Optional.of(child); }));
+        assertEquals(List.of(42L), resolved);
+        assertThrows(IllegalStateException.class, () -> ManagedProcessLedger.windowsDescendants(41, birth, snapshot, pid -> java.util.Optional.empty()));
+        when(information.startInstant()).thenReturn(java.util.Optional.empty());
+        assertThrows(IllegalStateException.class, () -> ManagedProcessLedger.windowsDescendants(41, birth, snapshot, pid -> java.util.Optional.of(child)));
+        when(information.startInstant()).thenReturn(java.util.Optional.of(java.time.Instant.parse(childBirth).plusSeconds(1)));
+        assertThrows(IllegalStateException.class, () -> ManagedProcessLedger.windowsDescendants(41, birth, snapshot, pid -> java.util.Optional.of(child)));
+        when(information.startInstant()).thenReturn(java.util.Optional.of(java.time.Instant.parse(childBirth))); when(child.isAlive()).thenReturn(false);
+        assertThrows(IllegalStateException.class, () -> ManagedProcessLedger.windowsDescendants(41, birth, snapshot, pid -> java.util.Optional.of(child)));
+    }
+
+    @Test
     void recordedLiveProcessCannotBeOverriddenByAnAcknowledgement() throws Exception {
         ProcessFixture actual = new ProcessFixture(); actual.facts.put(41L, new ManagedProcessLedger.ProcessSnapshot(true, "original"));
         Path data = directory.resolve("live");

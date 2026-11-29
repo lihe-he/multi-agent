@@ -374,7 +374,7 @@ final class WorkflowCatalog {
     private static void validActor(Map<String, Object> actor) {
         if (!(actor.get("id") instanceof String id) || !id.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
                 || !(actor.get("version") instanceof Number version) || version.doubleValue() != version.intValue() || version.intValue() < 1
-                || !(actor.get("maxCalls") instanceof Number calls) || calls.doubleValue() != calls.intValue() || calls.intValue() < 1 || calls.intValue() > 32
+                || !(actor.get("maxCalls") instanceof Number calls) || calls.doubleValue() != calls.intValue() || calls.intValue() < 1 || calls.intValue() > 1000
                 || !(actor.get("enabled") instanceof Boolean) || !(actor.get("projectId") instanceof String) || !(actor.get("routeId") instanceof String)
                 || !(actor.get("scope") instanceof List<?> scope) || scope.isEmpty()) throw new ApiException(409, "Workflow 固定职责身份或限制不完整");
         try {

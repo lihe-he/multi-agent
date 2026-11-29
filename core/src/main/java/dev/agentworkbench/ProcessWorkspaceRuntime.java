@@ -413,7 +413,7 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                     || integer(message, "callSequence") != sequence || integer(message, "callbackSequence") != callbacks + 1) throw new ApiException(403, "回调失去原 Worker、领取或调用顺序");
             callbacks++;
             String action = str(message, "action"); Map<String, Object> arguments = map(message, "arguments");
-            if (!List.of("MODEL_END", "RESOURCE_CLOSE", "LOG", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END").contains(action)) requireCurrent(claim, cancelled);
+            if (!List.of("MODEL_END", "CONTEXT_COMPACTION_FINISHED", "RESOURCE_CLOSE", "LOG", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END").contains(action)) requireCurrent(claim, cancelled);
             return switch (action) {
                 case "CHECK_CURRENT" -> { if (tools != null) tools.checkCurrent(); yield true; }
                 case "TERMINAL_CONTEXT", "TERMINAL_LAUNCH", "TERMINAL_STARTED", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END", "TERMINAL_AUTHORIZE" -> {
@@ -432,18 +432,38 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                 case "LOG" -> { log.accept(str(arguments, "text")); yield true; }
                 case "MODEL_BEGIN" -> {
                     if (!"RUN".equals(method) || observer == null || requestInFlight) throw new ApiException(409, "模型派发不属于原空闲请求边界");
+                    if (!observer.lastRequestId().isBlank()) {
+                        Map<String, Object> previous = store.get("modelRequest", observer.lastRequestId());
+                        if ("CONTEXT_COMPACTION".equals(str(previous, "requestKind")) && !"APPLIED".equals(str(map(previous, "contextCompaction"), "status"))) {
+                            throw new ApiException(409, "原上下文摘要没有成功应用，不能派发后续请求");
+                        }
+                    }
                     requestInFlight = observer.begin(map(arguments, "metadata")); yield requestInFlight;
                 }
                 case "MODEL_END" -> {
                     if (!requestInFlight || observer == null) throw new ApiException(409, "模型回执缺少原请求派发");
                     observer.end(map(arguments, "observation")); requestInFlight = false; yield observer.lastRequestId();
                 }
+                case "CONTEXT_SUMMARY_REDACT" -> {
+                    requireCompactionReceipt(arguments);
+                    if (!arguments.keySet().equals(Set.of("requestId", "summary")) || !(arguments.get("summary") instanceof String summary)) throw new ApiException(400, "上下文摘要脱敏参数无效");
+                    yield observer.redactContextSummary(summary);
+                }
+                case "CONTEXT_COMPACTION_FINISHED" -> {
+                    requireCompactionReceipt(arguments);
+                    if (!arguments.keySet().equals(Set.of("requestId", "state", "details")) || !Set.of("APPLIED", "FAILED").contains(str(arguments, "state")) || !(arguments.get("details") instanceof Map<?, ?>)) {
+                        throw new ApiException(400, "上下文压缩完成参数无效");
+                    }
+                    observer.contextCompactionFinished(str(arguments, "requestId"), str(arguments, "state"), map(arguments, "details")); yield true;
+                }
                 case "CHECKPOINT_CONTEXT" -> {
                     if (!"RUN".equals(method) || observer == null || requestInFlight || observer.lastRequestId().isBlank()) throw new ApiException(403, "文件快照上下文缺少原成功请求边界");
+                    requireSuccessfulRequest(observer.lastRequestId(), "MODEL_RESPONSE");
                     yield observer.checkpointContext();
                 }
                 case "CHECKPOINT" -> {
                     if (!"RUN".equals(method) || observer == null || requestInFlight || observer.lastRequestId().isBlank()) throw new ApiException(403, "文件快照回执缺少原成功请求来源");
+                    requireSuccessfulRequest(observer.lastRequestId(), "MODEL_RESPONSE");
                     observer.checkpoint(map(arguments, "descriptor")); yield true;
                 }
                 case "MODEL_ACQUIRE", "TOOL_ACQUIRE" -> {
@@ -469,7 +489,26 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
         }
 
         private void requireReceipt(Map<String, Object> arguments) {
-            if (observer == null || requestInFlight || observer.lastRequestId().isBlank() || !observer.lastRequestId().equals(str(arguments, "requestId")) || str(arguments, "toolCallId").isBlank()) throw new ApiException(403, "工具缺少原模型的成功回执与工具编号");
+            requireSuccessfulRequest(str(arguments, "requestId"), "MODEL_RESPONSE");
+            if (str(arguments, "toolCallId").isBlank()) throw new ApiException(403, "工具缺少原模型的成功回执与工具编号");
+        }
+
+        /**
+         * 摘要回调只消费当前调用刚收到的成功摘要，不接受普通工具或其他运行的来源。
+         */
+        private void requireCompactionReceipt(Map<String, Object> arguments) {
+            Map<String, Object> request = requireSuccessfulRequest(str(arguments, "requestId"), "CONTEXT_COMPACTION");
+            if (!"PREPARED".equals(str(map(request, "contextCompaction"), "status"))) throw new ApiException(409, "原上下文摘要已经结束，不能覆盖完成回执");
+        }
+
+        private Map<String, Object> requireSuccessfulRequest(String requestId, String requestKind) {
+            if (!"RUN".equals(method) || observer == null || requestInFlight || requestId.isBlank() || !requestId.equals(observer.lastRequestId())) throw new ApiException(403, "回调缺少原运行的当前成功请求来源");
+            Map<String, Object> request = store.get("modelRequest", requestId);
+            if (!str(claim.lease, "agentRunId").equals(str(request, "agentRunId")) || !str(claim.lease, "taskId").equals(str(request, "taskId"))
+                    || !str(claim.lease, "id").equals(str(request, "workerLeaseId")) || !requestKind.equals(str(request, "requestKind")) || !"SUCCEEDED".equals(str(request, "state"))) {
+                throw new ApiException(403, "回调请求不属于原 Worker 成功模型来源");
+            }
+            return request;
         }
     }
 

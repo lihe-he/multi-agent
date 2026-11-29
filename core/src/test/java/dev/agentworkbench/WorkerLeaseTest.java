@@ -55,6 +55,40 @@ class WorkerLeaseTest {
     }
 
     @Test
+    void nestedTeamLeaseCannotReplaceModelRunSource() throws Exception {
+        try (var fixture = new Fixture()) {
+            fixture.store.editTask("task", task -> task.putAll(obj("teamId", "team", "routeSnapshot", obj("engine", "API", "model", "fixture"),
+                "budget", obj("maxCalls", 3, "reserveCalls", 0, "usedCalls", 0, "usedDevelopmentCalls", 0, "usedReservedCalls", 0))), null, "");
+            String runId = str(fixture.store.queueAgentRun("task", obj("id", "implement", "kind", "IMPLEMENT", "role", "developer", "readOnly", false),
+                fixture.source.toString(), "v1", false), "id");
+            String operationId = str(fixture.store.beginOperation("task", "implement", "MODEL", fixture.source.toString(), runId), "id");
+            fixture.worker.dispatch(operationId, fixture.source.toString(), obj());
+            Map<String, Object> modelLease = fixture.lease(operationId);
+            String requestId = fixture.store.beginModelRequest("task", runId, false, obj("round", 1)); assertFalse(requestId.isBlank());
+            fixture.store.finishModelRequest(requestId, obj("state", "SUCCEEDED", "httpStatus", 200));
+            Map<String, Object> originalRun = fixture.store.get("agentRun", runId);
+            String teamOperationId = str(fixture.store.beginTeamOperation("task", runId, requestId, "nested-adoption", "ADOPT_SUBAGENT", "not-adopted", obj()), "id");
+            fixture.worker.dispatchTeam(teamOperationId, fixture.source.toString());
+            Map<String, Object> teamLease = fixture.store.get("workerLease", str(fixture.store.get("teamOperation", teamOperationId), "workerLeaseId"));
+            assertNotEquals(modelLease.get("id"), teamLease.get("id")); assertEquals("teamOperation", teamLease.get("operationKind"));
+            assertEquals(runId, teamLease.get("agentRunId")); assertEquals("ACTIVE", teamLease.get("state"));
+            assertEquals(modelLease.get("id"), fixture.store.get("agentRun", runId).get("workerLeaseId"), "nested team claim must preserve the active model lease");
+            assertEquals(originalRun, fixture.store.get("agentRun", runId)); assertEquals("ACTIVE", fixture.lease(operationId).get("state"));
+            fixture.worker.finishTeam(teamOperationId, "REJECTED", obj("reason", "lease-only regression fixture"));
+            assertEquals("REJECTED", fixture.store.get("teamOperation", teamOperationId).get("state"));
+            assertEquals("RELEASED", fixture.store.get("workerLease", str(teamLease, "id")).get("state"));
+            String nextRequestId = fixture.store.beginModelRequest("task", runId, false, obj("round", 2)); assertFalse(nextRequestId.isBlank());
+            assertEquals(modelLease.get("id"), fixture.store.get("modelRequest", nextRequestId).get("workerLeaseId"));
+            fixture.store.finishModelRequest(nextRequestId, obj("state", "SUCCEEDED", "httpStatus", 200));
+            fixture.worker.evidence("task", operationId, obj("id", "model-proof", "stage", "implement", "status", "PASSED", "version", "v1"));
+            fixture.store.finishAgentRun(runId, "SUCCEEDED", "model source preserved");
+            assertEquals("ACKNOWLEDGED", fixture.store.get("operation", operationId).get("state"));
+            assertEquals("RELEASED", fixture.lease(operationId).get("state")); assertEquals("SUCCEEDED", fixture.store.get("agentRun", runId).get("state"));
+            fixture.worker.requireStopped("task"); assertTrue(fixture.store.healthy());
+        }
+    }
+
+    @Test
     void expiryStopsOwnershipKeepsLateObservationUnknownAndFreshIdsCannotReplay() throws Exception {
         try (var fixture = new Fixture()) {
             String operation = fixture.operation(); fixture.worker.dispatch(operation, fixture.source.toString(), obj());

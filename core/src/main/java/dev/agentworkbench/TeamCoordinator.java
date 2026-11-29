@@ -174,7 +174,7 @@ final class TeamCoordinator {
                 "definitionId", obj("type", "string", "enum", objects(map(store.get("task", taskId), "collaboration").get("definitions")).stream().map(definition -> str(definition, "id")).toList()),
                 "title", obj("type", "string"), "goal", obj("type", "string"), "scope", obj("type", "array", "items", idField),
                 "capabilities", obj("type", "array", "items", obj("type", "string", "enum", AgentPermissions.CAPABILITIES.stream().sorted().toList())),
-                "dependsOn", obj("type", "array", "items", idField), "maxCalls", obj("type", "integer", "minimum", 1, "maximum", 32)), List.of("definitionId", "title", "goal", "scope")));
+                "dependsOn", obj("type", "array", "items", idField), "maxCalls", obj("type", "integer", "minimum", 1, "maximum", 1000)), List.of("definitionId", "title", "goal", "scope")));
             tools.add(tool("wait_agent", "等待自己的直接副任务，等待时不占模型容量；返回原始结果和证据，写入成果需另行采纳。", obj("subtaskId", idField), List.of("subtaskId")));
             if (AgentPermissions.has(permissions, "write")) tools.add(tool("adopt_agent_changes", "核对并采纳成功直接副任务的文件变化；父现场后续修改冲突时拒绝，不覆盖。", obj("subtaskId", idField), List.of("subtaskId")));
             tools.add(tool("send_team_message", "向团队成员发送带来源的资料；不增加任何权限。空收件人广播。", obj("recipient", idField, "content", obj("type", "string", "maxLength", 6000)), List.of("content")));

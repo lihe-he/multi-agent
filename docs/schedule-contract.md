@@ -2,6 +2,8 @@
 
 本文记录 alpha.32 候选实现中的每日计划 API、触发记录和人工恢复语义。它覆盖 F21 的持久调度子集，不改变计划书的完整退出条件，也不意味着远程节点或长期负载已验收。
 
+alpha.33 补充任务模板预算缺省值与 API 运行内压缩规则；不改变 occurrence 的日期、版本与人工恢复语义。
+
 ## API
 
 核心提供本机 `/api/schedules`：
@@ -20,6 +22,8 @@
 ### 任务模板边界
 
 计划任务使用项目当前的默认执行节点和仓库绑定；模板不接受 `repositoryBindingId`、`bindingVersion` 或 `nodeVersion`，因此不能为单个计划选择项目的其他仓库绑定。`workflow` 和 `workspaceSelection` 在保存计划时只校验字段结构与类型；真实流程版本解析、Git 现场选择和当前执行授权检查发生在 occurrence 物化为任务时。若这些引用随后失效、被禁用或现场已变化，计划仍可保存，但对应 occurrence 会进入 `NEEDS_ATTENTION` 并保留错误摘要供处理。
+
+alpha.33 在校验与物化缺省预算时使用根 `maxCalls=128`、`reserveCalls=6`；显式预算仍要求总量 2–1000、预留为正且小于总量。已保存任务的明确预算保持，缺省字段由实际物化时的版本规则解释。动态定义与 Workflow 节点单次 `maxCalls` 默认 8、范围 1–1000，不能扩大根预算。调度创建的 API AgentRun 与普通任务使用相同的 99 成功 assistant 响应轮或 1,000,000 字节压缩提前阈值、1,500,000 字节硬上限；压缩消耗根/运行额度与用量，失败、取消、UNKNOWN 或预算不足会停止后续请求。每个新 task/session 和 AgentRun 独立计数，不把多日 occurrence 合并为 99 轮对话，详见[模型请求协议](./model-request-contract.md#api-上下文压缩)。
 
 更新省略的字段从当前版本继承，必须带有精确整数 `expectedVersion`；旧版本冲突返回 409。更改生效时间前的历史扫描仍按当时生效的版本计算，不把新时区或时间套用到过去日期。
 

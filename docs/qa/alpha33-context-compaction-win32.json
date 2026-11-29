@@ -1,0 +1,1642 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.33",
+  "recordedAt": "2026-11-29T06:33:05.754Z",
+  "status": "LOCAL_FULL02_PASSED_889_WITH_28_CONDITIONAL_SKIPS; GENERIC03_PASSED_36; BLACKBOX04_PASSED_12_AND_INDEPENDENT_AUDIT13; EARLIER_FAILURES_RETAINED; EXACT_COMMIT_THREE_PLATFORM_CI_PENDING_AFTER_PUSH",
+  "scope": "Single API AgentRun response-turn compaction; not a user conversation transcript, CLI internal-turn counter, or complete F01-F21/M0-M3 acceptance",
+  "policy": {
+    "successfulResponseTurnInterval": 99,
+    "softSerializedMessageUtf8Bytes": 1000000,
+    "hardSerializedMessageUtf8Bytes": 1500000,
+    "maxRetainedCompleteTurns": 8,
+    "maxRequestsPerAgentRun": 1000,
+    "sourceRequests": "Cumulative prior successful MODEL_RESPONSE requests from the same AgentRun; compaction requests cannot be sources",
+    "pendingInbox": "Preserved unchanged; not counted or trimmed as a completed response turn",
+    "failurePolicy": "Stop subsequent model dispatch on validation/application failure, cancellation, budget refusal, unknown transport, or size rejection; no replay",
+    "budget": "Compaction consumes the original root budget and AgentRun call count and accumulates observed usage; it does not increment response-turn count",
+    "newTaskDefaults": {
+      "maxCalls": 128,
+      "reserveCalls": 6
+    },
+    "agentCallDefaults": {
+      "maxCalls": 8,
+      "range": [
+        1,
+        1000
+      ]
+    },
+    "teamDefaultMaxTotal": 24,
+    "databaseSchema": 13,
+    "newDatabaseMigration": false
+  },
+  "localEvidence": {
+    "summaryIntegrityReview": {
+      "status": "CONFIRMED_PREEXISTING_DOUBLE_REDACTION_DIGEST_MISMATCH; ISOLATED_65_PASSED; EXACT_TESTED_SOURCE_PROMOTED; MAIN_DIRECTED_91_PASSED",
+      "evidence": ".runtime/alpha34-tracing-20261128/summary-redaction-probe/evidence.json",
+      "evidenceSha256": "f38adf72121e3db6575e4177910428d6c7e55656c35c24d5810a0d54c3b8a412",
+      "processes": "First javac, candidate JVM and fixed alpha33 Store JVM each exited 0; no retries",
+      "reproduction": "A valid route credential REDACTED causes first core-redacted summary Preserve [REDACTED] to be persisted as Preserve [[REDACTED]] on APPLIED, while retaining the first summary digest and memory projection",
+      "fieldLimitReproduction": "An objective valid at 4000 characters becomes 4002 after the second redaction and remains APPLIED without matching its digest or original validated structure",
+      "normalControl": "A non-colliding credential keeps summary and digest consistent",
+      "attribution": "The six relevant production source files match the frozen repaired-main alpha33 manifest; the issue also reproduces with the real older Store class loaded first",
+      "repairScope": "First validated in an independent alpha33 core copy, then exactly five tested files promoted from its immutable evidence archive to main; the failed full-validation target was preserved before fresh main compilation",
+      "isolatedRepair": {
+        "sourceRoot": ".runtime/alpha33-context-20261128/summary-repair-probe",
+        "freezeReceipt": ".runtime/alpha34-tracing-20261128/summary-redaction-probe/repair-freeze.json",
+        "productionFiles": 3,
+        "newObserverTestInstances": 26,
+        "newActualWorkerTestInstances": 4,
+        "staticReview": "No remaining identified source or lock-order blocker; original Java comments preserved",
+        "designReview": ".runtime/alpha33-context-20261128/summary-repair-design-review.md",
+        "runtimeReview": ".runtime/alpha33-context-20261128/summary-repair-runtime-review.md",
+        "dynamicStatus": "First real isolated JUnit attempt exited 0; 65 tests, zero failures, errors or skips; exact five-suite selection and all 166 source files verified unchanged",
+        "firstFocusedEvidence": ".runtime/alpha33-context-20261128/summary-repair-probe/evidence/focused-first",
+        "firstFocusedLog": ".runtime/alpha33-context-20261128/summary-repair-probe/evidence/focused-first/maven.log",
+        "firstFocusedResult": {
+          "startedAt": "2026-11-28T18:17:57.237+08:00",
+          "finishedAt": "2026-11-28T18:20:43.349+08:00",
+          "exitCode": 0,
+          "totals": {
+            "tests": 65,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "suites": {
+            "RequestObservationSummaryTest": 26,
+            "ModelRequestStoreTest": 13,
+            "ContextCompactionTest": 11,
+            "WorkspaceRuntimeContextCompactionTest": 8,
+            "ProcessWorkspaceRuntimeTest": 7
+          },
+          "summary": ".runtime/alpha33-context-20261128/summary-repair-probe/evidence/focused-first/summary.json",
+          "summarySha256": "823be7939d2aabacd0c4ce14cffd3b1c3aa57ecc7febea44680313108be68dd8",
+          "logSha256": "f9f21b02bce99587a7a7c8dfc4c0d35a708a916db70838fc5354218c27f01901",
+          "actualWorkerScope": "Seven selected actual-Worker instances: one new success with Store reopen, three new rejection cases, the unchanged 99-turn success and two unchanged failure parameters; not Worker restart recovery"
+        },
+        "mainPromotion": {
+          "status": "PROMOTED_EXACT_TESTED_SOURCE",
+          "files": 5,
+          "receipt": ".runtime/alpha33-context-20261128/summary-repair-promotion/summary.json",
+          "sourceManifest": ".runtime/alpha33-context-20261128/summary-repair-promotion/source-after.json",
+          "sourceManifestSha256": "bb26399ecb3e62de6681693da81548b902c458377d5750cb05f50037bf194697",
+          "comparison": "Main matched all 165 failed-full baseline files before promotion; all 166 resulting source and POM files match the isolated first-focused archive afterward",
+          "previousTargetPreservation": ".runtime/alpha33-context-20261128/summary-repair-promotion/previous-target-preservation.json"
+        },
+        "mainDirectedAttempt": {
+          "status": "BUILD_SUCCESS; actual exit 0; exact seven-suite selection verified",
+          "expectedTests": 91,
+          "startedAt": "2026-11-28T18:25:35.119+08:00",
+          "finishedAt": "2026-11-28T18:32:58.198+08:00",
+          "exitCode": 0,
+          "totals": {
+            "tests": 91,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "sourcesUnchanged": true,
+          "evidence": ".runtime/alpha33-context-20261128/summary-main-directed-first",
+          "summary": ".runtime/alpha33-context-20261128/summary-main-directed-first/summary.json",
+          "summarySha256": "8b2e89248b35dce5033cf2821941b78556df45d0e1bfd2956d17b8e8d1257d82",
+          "log": ".runtime/alpha33-context-20261128/summary-main-directed-first/maven.log",
+          "scope": "Fresh main target after exact summary-repair promotion; full verification remains a separate release gate"
+        }
+      },
+      "releaseGate": "The failed full run predates the promoted summary-integrity repair. Isolated 65-test and main 91-test directed success do not replace new full verification, actual final artifact acceptance or exact-commit CI"
+    },
+    "initialFinalCoreAttempt": {
+      "command": "npm run verify:core",
+      "status": "BUILD_FAILURE",
+      "exitCode": 1,
+      "finishedAt": "2026-11-28T16:21:44+08:00",
+      "totals": {
+        "tests": 841,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 28,
+        "passed": 812
+      },
+      "suiteCount": 66,
+      "log": ".runtime/alpha33-context-20261128/core-clean-verify-final.log",
+      "failureXml": ".runtime/alpha33-context-20261128/initial-TeamExecutionTest-failure.xml",
+      "failedTest": "TeamExecutionTest.actualDelegationSharesRootBudgetAndDependencySnapshotBeforeGuardedAdoption",
+      "testSeconds": 49.18,
+      "suite": {
+        "tests": 14,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0
+      },
+      "observation": "Root implement became UNKNOWN/ApiException after the fifth successful model response and guarded child adoption; this is an assertion on UNKNOWN rather than a timeout",
+      "diagnosis": "Preserved requests show the fifth parent request carrying the released adoption lease instead of the still-running parent MODEL lease; the strict callback source check rejects this mismatch in source, but the original RPC action/status/cause was not captured",
+      "modelTransport": "All 12 preserved model requests are HTTP 200/SUCCEEDED MODEL_RESPONSE; no recorded compaction request or model-interface 500",
+      "preservedFixture": ".runtime/alpha33-context-20261128/initial-team-failure/fixture-preservation.json",
+      "preservationLimits": "227 regular files match recorded lengths and SHA-256; two unreadable lock files are copy gaps. Per-file stability does not prove an atomic database snapshot",
+      "sourceManifest": ".runtime/alpha33-context-20261128/core-source-before.json",
+      "sourceComparison": "165 files matched the pre-build manifest when archived after exit; this failed attempt is not evidence for subsequent repaired source",
+      "archive": ".runtime/alpha33-context-20261128/original-full-verify-failed/summary.json",
+      "archiveScope": "Terminal log, complete Surefire/Failsafe report files, pre-build manifest and verified source snapshot retained before repair"
+    },
+    "workerSourceRepair": {
+      "change": "Only operation-entity claims may copy Worker source fields to AgentRun; nested teamOperation keeps its own lease without replacing the active parent MODEL source",
+      "callbackGuard": "Strict task, AgentRun, Worker lease and successful-request checks remain enforced",
+      "unitRed": {
+        "tests": 1,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "scope": "Added regression against the original production source in an isolated copy"
+      },
+      "unitGreen": {
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "scope": "Isolated WorkerLeaseTest with the minimal repair"
+      },
+      "integrationGreen": {
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "seconds": 66.56,
+        "scope": "Strengthened real-Worker adoption test checks active parent source before the next response and follows the successful team message request to its MODEL lease"
+      },
+      "unitEvidence": ".runtime/alpha33-context-20261128/source-repair-probe/diagnostics/worker-lease-red-green-handoff.md",
+      "integrationReports": ".runtime/alpha33-context-20261128/source-repair-probe/diagnostics/team-adoption-guard-reports",
+      "promotion": ".runtime/alpha33-context-20261128/repair-promotion.json",
+      "repairedSourceManifest": ".runtime/alpha33-context-20261128/repaired-final/core-source-before.json",
+      "mainDirectedStatus": "BUILD_SUCCESS; exit 0; 61 tests, zero failures, errors or skips",
+      "mainDirectedLog": ".runtime/alpha33-context-20261128/repaired-final/directed-tests.log",
+      "mainDirectedSummary": ".runtime/alpha33-context-20261128/repaired-final/directed-summary.json"
+    },
+    "latestDirectedTests": {
+      "command": "mvn -B -ntp -f core/pom.xml -Dtest=WorkerLeaseTest,TeamExecutionTest#actualDelegationSharesRootBudgetAndDependencySnapshotBeforeGuardedAdoption,RequestObservationSummaryTest,ModelRequestStoreTest,dev.agentworkbench.runtime.ContextCompactionTest,dev.agentworkbench.runtime.WorkspaceRuntimeContextCompactionTest,ProcessWorkspaceRuntimeTest -DfailIfNoTests=true test",
+      "tests": 91,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "startedAt": "2026-11-28T18:25:35.119+08:00",
+      "finishedAt": "2026-11-28T18:32:58.198+08:00",
+      "suites": {
+        "ContextCompactionTest": 11,
+        "WorkspaceRuntimeContextCompactionTest": 8,
+        "RequestObservationSummaryTest": 26,
+        "ModelRequestStoreTest": 13,
+        "ProcessWorkspaceRuntimeTest": 22,
+        "TeamExecutionTest": 1,
+        "WorkerLeaseTest": 10
+      },
+      "log": ".runtime/alpha33-context-20261128/summary-main-directed-first/maven.log",
+      "logSha256": "7f0aa4ff4918ff40098beeaaf691714355e228d814588d20e3d90e32e7e3ca92",
+      "summary": ".runtime/alpha33-context-20261128/summary-main-directed-first/summary.json",
+      "summarySha256": "8b2e89248b35dce5033cf2821941b78556df45d0e1bfd2956d17b8e8d1257d82",
+      "sourceManifestSha256": "bb26399ecb3e62de6681693da81548b902c458377d5750cb05f50037bf194697",
+      "independentAudit": ".runtime/alpha33-context-20261128/summary-main-directed-first-audit.md",
+      "independentAuditSha256": "8f2bc9aad2e7a10e2d3a280f7f54637ff8a1eda6f79cc1b105c85260763e36a6",
+      "scope": "Fresh main target after summary-repair promotion; only the seven selected suites, with all 166 source and POM files unchanged. Not full verification or a reclassification of the six prior Team timeouts"
+    },
+    "finalCleanVerify": {
+      "command": "npm run verify:core",
+      "status": "BUILD_FAILURE",
+      "exitCode": 1,
+      "startedAt": "2026-11-28T16:35:11+08:00",
+      "finishedAt": "2026-11-28T18:16:20+08:00",
+      "totals": {
+        "tests": 842,
+        "failures": 6,
+        "errors": 0,
+        "skipped": 28,
+        "passed": 808
+      },
+      "suiteCount": 66,
+      "processExitReceipt": ".runtime/alpha33-context-20261128/repaired-final/process-exit.json",
+      "archive": ".runtime/alpha33-context-20261128/repaired-full-verify-failed/summary.json",
+      "sourceComparison": "All 165 core source and POM files matched the pre-build inventory, byte counts and SHA-256 when archived after actual process exit",
+      "log": ".runtime/alpha33-context-20261128/repaired-final/core-clean-verify-final.log",
+      "sourceManifest": ".runtime/alpha33-context-20261128/repaired-final/core-source-before.json",
+      "oldTargetPreservation": ".runtime/alpha33-context-20261128/summary-repair-promotion/previous-target-preservation.json",
+      "diagnosticObservation": {
+        "platformThreadDumps": [
+          ".runtime/alpha33-context-20261128/repaired-final/team-thread-first-readonly.txt",
+          ".runtime/alpha33-context-20261128/repaired-final/terminal-thread-first-readonly.txt"
+        ],
+        "virtualThreadDump": "One Thread.dump_to_file attempt failed on the Chinese output path with NoSuchFileException; no JSON dump was produced and it was not retried",
+        "limits": "Read-only jcmd inspections do not change source or test assertions, but VM attachment can perturb timing. This run is not an uninstrumented performance benchmark",
+        "interpretation": "Platform dumps do not establish global virtual-thread scheduler starvation. TerminalEngineTest completed 10/10 and is not a hang",
+        "performanceHypotheses": ".runtime/alpha33-context-20261128/repaired-final/team-io-hotspot-hypotheses.md"
+      },
+      "completedTeamSuite": {
+        "tests": 14,
+        "failures": 6,
+        "errors": 0,
+        "skipped": 0,
+        "seconds": 909.743,
+        "failureXmlSha256": "a670e240e3cdaa195f60a346d76c0cd508654b9e3f5a3a4baa1cc4a3cd6ced9e",
+        "classification": "Five awaitTask 60-second deadlines and one 40-second wait for a REJECTED team operation expired; later business assertions did not execute",
+        "originalSourceRegression": "The original actualDelegation failure is not among these six failures; this run passed it in 83.678 seconds",
+        "limits": "No CPU, disk-contention or product-correctness root cause is established by these timeout reports; original failures remain failures"
+      },
+      "fixturePreservation": {
+        "status": "PRESERVED_AND_HASH_VERIFIED",
+        "summary": ".runtime/alpha33-context-20261128/repaired-failed-team-fixtures/summary.json",
+        "fixtures": 6,
+        "receiptRecordedRegularFiles": 1104,
+        "originalLockedFileGaps": 13,
+        "limits": "All six original receipts have completeCopy=false. Per-file hash stability does not establish an atomic SQLite/WAL snapshot"
+      },
+      "fixtureCopyAnalysis": {
+        "status": "ANALYZED_SIX_COPIES_WITH_ORIGINAL_GAPS",
+        "exitCode": 0,
+        "diagnosis": ".runtime/alpha33-context-20261128/repaired-team-analysis-20261128T101706Z-aaaacf09/diagnosis.json",
+        "preservedSourceFiles": 1111,
+        "sourceBeforeAfterStatus": "UNCHANGED",
+        "sourceManifestSha256": "3b5c646de9afb1092c880be0de73f3ee3a412da4c2ed53e1d0a239d031be7f3f",
+        "interpretation": ".runtime/alpha33-context-20261128/repaired-team-analysis-20261128T101706Z-aaaacf09/team-snapshot-interpretation.md",
+        "interpretationSha256": "4535a978878a103da2ce857ff6a39ed30aa18dc862658d05252e7562befe86b6",
+        "observedFrontiers": "The six copies retain different waiting, dispatch, review-to-delivery and acceptance frontiers. All 51 model requests have successful terminal ledger values; neither those values nor the non-atomic copies establish the six business assertions or a common root cause",
+        "limits": "Only newly copied analysis databases were opened with mode=ro and query_only. The original 13 gaps and non-atomic-copy limitation remain; readable copies do not turn the six failed tests into passes"
+      }
+    },
+    "teamTimeoutDiagnostics": {
+      "status": "FIRST_JFR_STARTUP_FAILED; SECOND_INSTRUMENTED_ISOLATED_SINGLE_TEST_PASSED; OFFLINE_PAYLOAD_VALIDATED; FULL_TIMEOUT_ROOT_CAUSE_UNRESOLVED",
+      "target": "TeamExecutionTest#conflictingParentEditCannotBeOverwrittenByChildAdoption",
+      "baseline": "The archived 165-file source from the failed 842-test full run; not promoted main source",
+      "constraints": "Original 40-second wait, scheduler capacity, production and test source bytes and every assertion preserved; only isolated POM argLine appends core JFR",
+      "firstAttempt": {
+        "startedAt": "2026-11-28T20:08:33.027+08:00",
+        "finishedAt": "2026-11-28T20:09:03.182+08:00",
+        "exitCode": 1,
+        "classification": "OBSERVER_JVM_STARTUP_FAILURE; NOT_A_TEAM_TEST_RESULT",
+        "testsExecuted": 0,
+        "recordings": 0,
+        "summary": ".runtime/alpha33-context-20261128/team-isolated-jfr-01/evidence/summary.json",
+        "summarySha256": "98324adffedc985fd1c843ae016a2bdf4ef2b3dd0dfdad5462c8d6c9a2b00909",
+        "artifactManifestSha256": "65d1f4721cb42bb3d763488e8b6af378591ca0f366360cfb46e81fb5515c0ba8",
+        "cause": "JFR startup could not find its settings file after the non-ASCII absolute directory was decoded incorrectly; the fork terminated during VM initialization before JUnit ran",
+        "preservation": "Actual close/exit, dumpstream, log, full target inventory and unchanged diagnostic/main source manifests retained without overwriting or retrying this directory"
+      },
+      "secondAttempt": {
+        "startedAt": "2026-11-28T20:19:23.999+08:00",
+        "finishedAt": "2026-11-28T20:20:40.509+08:00",
+        "exitCode": 0,
+        "classification": "INSTRUMENTED_ISOLATED_SINGLE_TEST_PASS; NOT_FULL_REGRESSION_ACCEPTANCE",
+        "totals": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "suiteSeconds": 46.239,
+        "observerRepair": "Only isolated JFR settings/recording paths changed to ASCII relative paths; prior failed attempt was preserved and checked by fixed hashes. Production/test bytes, original 40-second wait, scheduler and assertions were unchanged",
+        "summary": ".runtime/alpha33-context-20261128/team-isolated-jfr-relative-02/evidence/summary.json",
+        "summarySha256": "59888f3804d23f70f041aab015ecdbb60983c2c8723e11b58ece004784ef39e6",
+        "processExitSha256": "182249533d8c8d65cdb530a31b3ffc79af467f6421553d041951b20196a29234",
+        "artifactManifestSha256": "f8b3737dd6ed2285aa9f2f0f6af1c854adf35af7e0aa4cf516c40ab363d096f1",
+        "recording": {
+          "path": ".runtime/alpha33-context-20261128/team-isolated-jfr-relative-02/jfr/core-51604-2026_11_28_20_19_52.jfr",
+          "bytes": 431583,
+          "sha256": "5a183f641faf686dbc89d79db36f5cd580005caf50ed4c963b07c9a05e748a07"
+        },
+        "independentAudit": ".runtime/alpha33-context-20261128/team-jfr-second-attempt-audit.md",
+        "independentAuditSha256": "b5493046f00b844a78d18b4a484e000a19dc0d06c1b1cadb646f8d52909977be",
+        "auditScope": "Complete 606-entry artifact set, isolated 165 and main 166 source files, exact XML selection, actual exit, unique isolated POM change and retained case01's complete 601-entry set verified; payload interpretation is separate",
+        "limits": "This single core-instrumented pass does not reproduce, explain or resolve the six prior full-suite timeouts. First-attempt path corruption is observed, but the exact encoding conversion layer remains unlocated",
+        "offlineAnalysis": {
+          "status": "PARSED_NONEMPTY_RECORDING; NO_OBSERVED_DATA_LOSS",
+          "report": ".runtime/alpha33-context-20261128/team-jfr-offline-analysis-01/report.md",
+          "reportSha256": "62c5adf84e90ae20fe391dc8e79ff1948c4e7c054f24ffd7e07b34cfbd9cd20d",
+          "offlineCommandExits": {
+            "summary": 0,
+            "print": 0
+          },
+          "chunks": 1,
+          "summaryDurationSeconds": 47,
+          "selectedEvents": 4515,
+          "dataLossEvents": 0,
+          "jfcConfiguredEvents": 183,
+          "jfcEnabledEvents": 21,
+          "caseFilesUnchanged": 607,
+          "caseBeforeAfterManifestSha256": "daae54cae86fd5e36a7ac3904459b825dc2a242bd10cb294c3fa5de53eb56354",
+          "observations": "608 target-condition sleeps span approximately 37.58 seconds; 19 recorded ExecutionStore monitor waits total 385.242ms with a 40.040ms maximum. The longest FileRead is Worker stderr pipe waiting, not a disk-file hotspot",
+          "dumpstream": "One stream records three JFR native-stdout startup messages; a separate stream also has Surefire Manifest-JAR absolute-classpath/different-root warnings. Both remain preserved",
+          "limits": "686 stacks truncate at 64 frames; independent Worker capture/Git and native SQLite I/O are incomplete or absent. No failed-full same-window recording exists. These observations do not justify timeout, business or durability changes"
+        }
+      },
+      "recordedIntervalAnalysis": {
+        "report": ".runtime/alpha33-context-20261128/team-recorded-intervals.md",
+        "reportSha256": "4dfc638a21ebd08109d757c6a4d1ba8656ea29330e34d738d9db29466ea4aa8c",
+        "method": "Read-only derivation from existing diagnosis JSON, with source hash unchanged; no new database or Java access",
+        "observation": "For seven recorded root windows, 92.023595%-99.456765% lies outside the union of their recorded model-request createdAt-to-endedAt intervals; this does not identify which non-request work consumed the time",
+        "limits": "All six original non-atomic fixture copies and 13 lock-file gaps remain; late records are retained explicitly and receipt timestamps are not used as artificial window cutoffs"
+      },
+      "coverageLimits": "Core JVM only: no Worker attach or Worker-internal capture/Git stacks. Environment, properties, JVM/process commands and ProcessStart events disabled. Sampling, native SQLite I/O and observer effects require separate interpretation"
+    },
+    "summaryRepairedFullAttempt": {
+      "command": "npm run verify:core",
+      "status": "BUILD_FAILURE; RELEASE_BLOCKED",
+      "startedAt": "2026-11-28T20:24:39.187+08:00",
+      "endedAt": "2026-11-28T21:38:06.390+08:00",
+      "exitCode": 1,
+      "signal": null,
+      "spawnError": null,
+      "processExitObserved": true,
+      "childCloseObserved": true,
+      "passed": false,
+      "expected": {
+        "suites": 67,
+        "tests": 872,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 28
+      },
+      "suiteCount": 67,
+      "totals": {
+        "tests": 872,
+        "passed": 843,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 28
+      },
+      "sourceFiles": 166,
+      "sourcesUnchanged": true,
+      "entrypointsUnchanged": true,
+      "coverageVerified": true,
+      "schedulerVerified": true,
+      "collectionErrors": [],
+      "sourceManifestSha256": "bb26399ecb3e62de6681693da81548b902c458377d5750cb05f50037bf194697",
+      "invocation": ".runtime/alpha33-context-20261128/summary-main-full-first/invocation.json",
+      "summary": ".runtime/alpha33-context-20261128/summary-main-full-first/summary.json",
+      "summarySha256": "cd88253bf408ab90131f0e1e210e8455da83543b3a320601652eac6c3c2197fc",
+      "log": ".runtime/alpha33-context-20261128/summary-main-full-first/core-clean-verify-final.log",
+      "logSha256": "18868d2f57981a1ad58ce6e4691465d0151ef7a8e96c7290b73a126f0f3c04fb",
+      "failure": {
+        "suite": "dev.agentworkbench.TeamExecutionTest",
+        "test": "conflictingParentEditCannotBeOverwrittenByChildAdoption",
+        "line": 491,
+        "waitSeconds": 40,
+        "waitingFor": "REJECTED",
+        "assertionMessage": "[]",
+        "suiteXmlSha256": "443513012586f3629119b7b4af9a0d6fc153ed48818d654c21eedcd6db9cf0f4",
+        "scope": "Original wait exhausted; later business assertions did not run. Root cause remains undetermined"
+      },
+      "previousTargetPreservation": ".runtime/alpha33-context-20261128/summary-main-directed-target-preservation/receipt.json",
+      "preservedTargetFiles": 436,
+      "preservedTargetInventorySha256": "0c154a07077284a228f5da7db5fdf39d811e8db99f27695b1c4224e9ed3af110",
+      "prelaunchProcessObservation": ".runtime/alpha33-context-20261128/summary-main-full-prelaunch-processes.json",
+      "independentTerminalAudit": {
+        "summary": ".runtime/alpha33-context-20261128/summary-main-full-independent-audit-first/summary.json",
+        "summarySha256": "fb8e5944b3dbc66b7fc5c751a343405f0b9aa6a9dea824f24ec8d287144c2c07",
+        "collectorSha256": "8396f1788152ab9ace85a228d9479fe082aa125835674d59a1ba3a590a6cffd3",
+        "status": "AUDIT_NOT_PASSED",
+        "sourceFiles": 166,
+        "artifactFiles": 481,
+        "suiteCount": 67,
+        "totalsFromActualXmlTestcases": {
+          "tests": 872,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 28
+        },
+        "issues": [
+          "Actual full testcase result is not the required passing result",
+          "Full process or collection did not pass"
+        ],
+        "jar": null,
+        "scope": "Independent static terminal-evidence audit only; not final-JAR protocol acceptance or exact-commit CI"
+      },
+      "wholeTargetPreservation": {
+        "receipt": ".runtime/alpha33-context-20261128/summary-main-full-failed-target-preservation/receipt.json",
+        "receiptSha256": "e8a7d13f0d561dc6af776629bd77c7771bf8b33aa1be04e2e9999d26831a5ab5",
+        "destination": ".runtime/alpha33-context-20261128/summary-main-full-failed-target",
+        "sourceAbsent": true,
+        "destinationPresent": true,
+        "targetFiles": 1977,
+        "targetBytes": 61462263,
+        "targetInventoryUnchanged": true,
+        "sourcesUnchanged": true,
+        "targetBeforeSha256": "96514c1f26d3d86b951a189b7709ac77c0ef882640d55cf7b117564111d1609f",
+        "targetAfterSha256": "96514c1f26d3d86b951a189b7709ac77c0ef882640d55cf7b117564111d1609f",
+        "scope": "Whole completed failed target renamed without deletion or retry; original fixture-copy gaps and non-atomic SQLite limits remain. This is not proof that the complete historical descendant tree stopped"
+      },
+      "fixtureCopyAnalysis": {
+        "summary": ".runtime/alpha33-context-20261128/summary-main-full-conflict-analysis-first/summary.json",
+        "summarySha256": "1c5ee4617cc0dfaf7d04e38207a151b3fe3f82cd056702e7cd6c8ed9a4ba26c2",
+        "helperSha256": "195ea2bde2ac6a0b22a6aee1fb56dd7ee3c20754a4003a64bfc448b5a5d26c52",
+        "originalReceiptSha256": "7711cbf6e5eb30f2d2f88097ef260ac8a9d14b5ac0624294317464e405f93e97",
+        "status": "ANALYZED_READ_ONLY_COPY",
+        "recordedAt": "2026-11-28T13:09:16.113585300Z",
+        "recordedFiles": 141,
+        "originalCopyGapCount": 3,
+        "originalCompleteCopy": false,
+        "gapSummary": "Locked .core.lock and writer.lock; workbench.sqlite-wal changed during original per-file copying",
+        "schemaVersion": 13,
+        "connectionStatus": "MODE_RO_AND_QUERY_ONLY",
+        "copyQuickCheckStatus": "OK",
+        "sourceTargetUnchanged": true,
+        "limits": "Read-only scalar SQL on a new analysis copy; no original database connection. Original per-file snapshot is not atomic SQLite/WAL state, and recordedAt is not an assertion-deadline snapshot. A readable copy and quick_check OK do not establish root cause or turn the failed test into a pass"
+      },
+      "pairedCoreWorkerObservation": {
+        "status": "ATTEMPT_FINISHED_EXIT_1; CORE_DISCOVERY_FAILED; NO_ATTACH; NO_NEW_JFR",
+        "sessionId": 96842,
+        "startedAt": "2026-11-28T22:01:01.477+08:00",
+        "endedAt": "2026-11-28T22:02:46.274+08:00",
+        "exitCode": 1,
+        "signal": null,
+        "spawnError": null,
+        "processExitObserved": true,
+        "childCloseObserved": true,
+        "sourceFiles": 166,
+        "sourcesUnchanged": true,
+        "mainSourcesUnchanged": true,
+        "pomModified": false,
+        "suiteCount": 1,
+        "totals": {
+          "tests": 1,
+          "passed": 0,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        "test": "dev.agentworkbench.TeamExecutionTest#conflictingParentEditCannotBeOverwrittenByChildAdoption",
+        "selectionVerified": true,
+        "coreWorkingDirectoryPosthocVerified": true,
+        "suiteXmlSha256": "c2413e99bf92efc4f0c476c95a3b53ad8d36e0094fc4298f8ceb3cb91c0f7c77",
+        "coreObserverStatus": "OBSERVATION_ABORTED_OR_UNKNOWN_NO_RETRY",
+        "workerObserverStatus": "NOT_ATTEMPTED_CORE_START_NOT_CONFIRMED",
+        "coreJcmdCalls": 0,
+        "workerJcmdCalls": 0,
+        "pairedStartCommandsSucceeded": false,
+        "coreJfrPayloadValidated": false,
+        "workerJfrPayloadValidated": false,
+        "rawJfrExpected": false,
+        "rootReviewedDiscoveryMismatch": "Windows Surefire used its default temporary booter directory; the frozen helper only recognized the case target booter path, so no core was selected and neither JFR.start was attempted. This explains the observer discovery failure, not the test failure",
+        "summary": ".runtime/alpha33-context-20261128/team-paired-current166-01/evidence/summary.json",
+        "summarySha256": "f3fdde6cf4edc0d08d4183c8b29d211823dab80caa4b1c276c80c502f95a28cb",
+        "processExit": ".runtime/alpha33-context-20261128/team-paired-current166-01/evidence/process-exit.json",
+        "processExitSha256": "4bafc94db4047a0d72016e7d8fd20fbbfabcdde9ce5c7d8d8e47675ef88fcb26",
+        "postTerminalProcessReview": {
+          "receipt": ".runtime/alpha33-context-20261128/team-paired-current166-01/evidence/post-terminal-processes-root-01.json",
+          "receiptSha256": "aba4457d71c215134190098e9a6c5c4957c2332ac33c85448e81639158f37fd7",
+          "completeDescendantTerminationProven": false,
+          "rawCommandLinesPersisted": false,
+          "rawEnvironmentPersisted": false,
+          "scope": "Fresh finite comparison of currently visible processes and known PID/birth identities only; not complete historical-tree termination or absence of unrelated load"
+        },
+        "targetPreservation": {
+          "receipt": ".runtime/alpha33-context-20261128/team-paired-current166-01/evidence/target-preservation-receipt-root-01.json",
+          "receiptSha256": "de7e1d2b8ce76a84790eed7b70e113f51ef7af33fe3613f07cf24d7d21bf9475",
+          "destination": ".runtime/alpha33-context-20261128/team-paired-current166-01/preserved-failed-target",
+          "sourceAbsent": true,
+          "destinationPresent": true,
+          "targetFiles": 560,
+          "targetBytes": 8993540,
+          "targetInventoryUnchanged": true,
+          "targetBeforeSha256": "d99fe7cce8e7cc2ff1b6585de3da2e55ef9ddcc5bc05584d140fbee091895898",
+          "targetAfterSha256": "d99fe7cce8e7cc2ff1b6585de3da2e55ef9ddcc5bc05584d140fbee091895898"
+        },
+        "scope": "Actual failed unchanged-source single-method attempt with no attach and no new JFR or paired event coverage. XML user.dir is only a posthoc check. The earlier 165-source core-only pass and this no-attach failure do not establish the full failure root cause or release acceptance. A separately reviewed case02 was subsequently executed and is recorded in pairedCoreWorkerObservationCase02; this case01 receipt remains unchanged evidence"
+      },
+      "pairedCoreWorkerObservationCase02": {
+        "status": "ATTEMPT_FINISHED_EXIT_1; PAIRED_RECORDINGS_SEALED; SCOPED_OFFLINE_PROJECTION_AUDIT_PASSED; RELEASE_BLOCKED",
+        "sessionId": 78015,
+        "startedAt": "2026-11-28T14:33:39.791Z",
+        "endedAt": "2026-11-28T14:35:22.390Z",
+        "exitCode": 1,
+        "signal": null,
+        "spawnError": null,
+        "processExitObserved": true,
+        "childCloseObserved": true,
+        "sourceFiles": 166,
+        "sourcesUnchangedDuringCase02": true,
+        "mainSourcesUnchangedDuringCase02": true,
+        "pomModified": false,
+        "test": "dev.agentworkbench.TeamExecutionTest#conflictingParentEditCannotBeOverwrittenByChildAdoption",
+        "selectionVerified": true,
+        "totals": {
+          "tests": 1,
+          "passed": 0,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        "originalWaitSeconds": 40,
+        "waitAndAssertionsModified": false,
+        "summary": ".runtime/alpha33-context-20261128/team-paired-current166-win32-02/evidence/summary.json",
+        "summarySha256": "07ffa22620dd888681a88e9128cdc96c31f904f84686392352b202385c217c3a",
+        "processExit": ".runtime/alpha33-context-20261128/team-paired-current166-win32-02/evidence/process-exit.json",
+        "processExitSha256": "17ccba72c8536a969f8e91d66d1702167862523f624f851e86ad597c57d7912c",
+        "startCommandEvidence": {
+          "coreJcmdCalls": 1,
+          "workerJcmdCalls": 1,
+          "coreCommandExitCode": 0,
+          "workerCommandExitCode": 0,
+          "coreJfrPayloadValidatedByRunner": false,
+          "workerJfrPayloadValidatedByRunner": false,
+          "scope": "One JFR.start command per role; command success did not validate payloads or event coverage at runner time"
+        },
+        "postTerminalProcessReview": {
+          "receipt": ".runtime/alpha33-context-20261128/team-paired-current166-win32-02/evidence/post-terminal-processes-root-02.json",
+          "receiptSha256": "f678e45bd8ea3d1dcc4c7b62c13b6285323411c0dcf749fad92de48548adb6fa",
+          "knownPidBirthIdentityCount": 10,
+          "completeHistoricalTreeTerminationProven": false,
+          "scope": "Finite currently visible PID/birth comparison; not exact OS ExitTime, complete historical-tree proof or absence of unrelated load"
+        },
+        "targetPreservation": {
+          "receipt": ".runtime/alpha33-context-20261128/team-paired-current166-win32-02/evidence/target-preservation-02/receipt.json",
+          "receiptSha256": "686bbc5cde83a0ca2beeeb91f25a17704f73d7f4e2709c5b735ee04bf012529e",
+          "destination": ".runtime/alpha33-context-20261128/team-paired-current166-win32-02/preserved-terminal-target",
+          "sourceAbsent": true,
+          "destinationPresent": true,
+          "targetFiles": 566,
+          "targetBytes": 9021438,
+          "targetInventoryUnchanged": true,
+          "targetBeforeSha256": "f76c52e76748bfc9737b18b0e2ed8a84dbeeec16af4267dc3a7b187635166769",
+          "targetAfterSha256": "f76c52e76748bfc9737b18b0e2ed8a84dbeeec16af4267dc3a7b187635166769"
+        },
+        "recordingSeal": {
+          "receipt": ".runtime/alpha33-context-20261128/team-paired-current166-win32-02/sealed-paired-recordings-01/receipt.json",
+          "receiptSha256": "38622c85e0cb40419469e9c1560bfaf3d83788d33be8d170aaffdab2f132d34c",
+          "pairedCopiesReadyForSeparateOfflineReview": true,
+          "stableJfrCopyCount": 2,
+          "artifacts": 24,
+          "gaps": [],
+          "sourceBeforeAfterAndSealedCopiesMatch": true,
+          "roles": {
+            "core": {
+              "recording": ".runtime/alpha33-context-20261128/team-paired-current166-win32-02/sealed-paired-recordings-01/core/recording.jfr",
+              "bytes": 390695,
+              "sha256": "041c15680f7b72fad19ec4c54719c8bc4f26dd52b06febd59adfe19ef805b07d"
+            },
+            "worker": {
+              "recording": ".runtime/alpha33-context-20261128/team-paired-current166-win32-02/sealed-paired-recordings-01/worker/recording.jfr",
+              "bytes": 247988,
+              "sha256": "c67cc5e2b7554205e18a6144b1234b5b723019addc2dbd5d4fdfc56e9746b4ce"
+            }
+          },
+          "scope": "Stable byte copies and role binding, not atomic files or continuous/semantic coverage; original external Worker Temp directory only, without broad Temp scanning"
+        },
+        "offlineProjection": {
+          "status": "COUNTS_COMPLETE_SCOPED_PROJECTION",
+          "receipt": ".runtime/alpha33-context-20261128/paired-jfr-safe-reader-build-case02-01/receipt.json",
+          "receiptSha256": "614ff1da5486bf7cc1c06a41e267ce25dc3ef02cedb6f25b39d3ad534c99900a",
+          "toolSequence": [
+            "javac",
+            "core jfr summary",
+            "worker jfr summary",
+            "reader"
+          ],
+          "actualToolExitCodes": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "allToolExitAndCloseObserved": true,
+          "actualExecutionsPerTool": 1,
+          "summary": ".runtime/alpha33-context-20261128/paired-jfr-case02-reader-output-01/summary.json",
+          "summaryBytes": 75023,
+          "summarySha256": "8628a8ca8673ec71eefd0f13f015ac2bd6ddd73e0d5a8cfae17ae5c51dbfa31e",
+          "events": 7252,
+          "eventsByRole": {
+            "core": 4631,
+            "worker": 2621
+          },
+          "safeEventTypes": 21,
+          "zeroInclusiveTypeComparisonsPassed": 42,
+          "stackDictionaryRows": 488,
+          "allStackReferencesResolved": true,
+          "allStackRowsReferenced": true,
+          "dataLossEvents": 0,
+          "countsCompleteOnStableInputs": true,
+          "projectionPartial": false,
+          "gaps": [],
+          "eventOrStackOrDataLossBudgetExhausted": false,
+          "omittedEventRows": 0,
+          "omittedStackReferences": 0,
+          "originalRecordingLimits": {
+            "recordedStackTruncatedEvents": 708,
+            "byRole": {
+              "core": 707,
+              "worker": 1
+            },
+            "uniqueRecordedTruncatedStacks": 53,
+            "notRecordedStackEvents": 756,
+            "readerProjectionTruncatedEvents": 0
+          },
+          "boundedSummary": {
+            "retainedAggregateKeys": 510,
+            "aggregateKeysShown": 50,
+            "aggregateKeysNotShown": 460,
+            "largestDurationEventsShown": 20,
+            "allEventRowsRemainAvailable": true
+          },
+          "safeEventEnvelopeIntersection": {
+            "startUtc": "2026-11-28T14:34:42.630377300Z",
+            "endUtc": "2026-11-28T14:35:19.530718800Z",
+            "durationNanos": "36900341500",
+            "scope": "Safe-event envelope overlap only, not continuous recording, phase or exact 40-second deadline coverage"
+          },
+          "limitations": "Zero observed DataLoss does not prove full instrumentation. Original recorded-stack limits remain despite no reader projection truncation; cross-thread/VM durations overlap and are not wall-clock or CPU shares"
+        },
+        "independentOutputAudit": {
+          "status": "PASS_FOR_SCOPED_PROJECTION_ANALYSIS_ONLY",
+          "json": ".runtime/alpha33-context-20261128/paired-jfr-case02-independent-output-audit-01.json",
+          "jsonSha256": "cd87c91591b22e2c8b037259d3e68cf267cbdcdd262d4f36c241605e971e42c9",
+          "report": ".runtime/alpha33-context-20261128/paired-jfr-case02-independent-output-audit-01.md",
+          "reportSha256": "414c0daf99d0051185df33e10ddd8c135bbd168ad584024a7413250b03f26e0b",
+          "checksPassed": 132,
+          "failedChecks": 0,
+          "independentlyHashedSavedStreams": 8,
+          "safeTypeCountComparisonsPassed": 42,
+          "compiledClassesManifestEntries": 12,
+          "rawJfrReopenedOrRehashedByAudit": false,
+          "classBytecodeReadByAudit": false,
+          "classShaStabilityBasis": "Reviewed wrapper post-compile and post-reader hash assertion, cross-checked with JSON receipts and current class-file metadata",
+          "inputStabilityBasis": "Receipt-chain comparison across seal, invocation, wrapper and reader; raw JFR not reopened in this audit",
+          "allowedToEnterScopedProjectionAnalysis": true,
+          "releaseOrTestPass": false
+        },
+        "scope": "Case02 is a separately executed, paired-instrumented single-method failure on the frozen 166-file source. Original full872 and case01 failures remain. Scoped offline integrity is not a root-cause finding, uninstrumented baseline, proof of historical process termination, candidate-code verification or release acceptance"
+      },
+      "constraints": "Existing clean verify entrypoint with explicit Java21; no skip, retries, test timeouts, assertion, test-selection or scheduler overrides. Actual exit/close preceded collection. Final JAR protocol acceptance, release and exact-commit three-platform CI remain blocked; a passing complete verification is still required"
+    },
+    "webBuild": {
+      "status": "passed",
+      "mainChunkKilobytes": 513.02,
+      "warning": "Main JavaScript chunk exceeds Vite's suggested 500 kB threshold",
+      "log": ".runtime/alpha33-context-20261128/web-build-final.log"
+    },
+    "fullProductionWebUi": {
+      "command": "WORKBENCH_PRESERVE_QA=1 node tools/web-ui-smoke.mjs",
+      "tests": 294,
+      "failures": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "browserChannel": "msedge",
+      "sourcesUnchanged": true,
+      "assetsUnchanged": true,
+      "historicalImagesPreserved": 46,
+      "receipt": ".runtime/ui-production-N5Bl1F/receipt.json",
+      "log": ".runtime/alpha33-context-20261128/ui-production-verified.log",
+      "visualReview": [
+        ".runtime/ui-production-N5Bl1F/generated-qa/model-requests-desktop.png",
+        ".runtime/ui-production-N5Bl1F/generated-qa/model-requests-narrow.png"
+      ],
+      "scope": "Retained prior actual 294/294 production UI evidence and unchanged recorded frontend sources/assets. This UI run is not rerun against the later full02 JAR; exact-commit CI remains separate.",
+      "retainedIdentityAudit": {
+        "path": ".runtime/alpha33-context-20261128/retained-web-native-descendant-audit-01.json",
+        "bytes": 855,
+        "sha256": "ee78dca4dde87787b4b4c13decd749c58ad0ea01f5a203a85dc038b4c8ab374a"
+      }
+    },
+    "javaCommentAudit": {
+      "previousAudit": {
+        "modifiedOrNewJavaFiles": 21,
+        "originalCommentsPreserved": 167,
+        "missingOriginalComments": 0,
+        "addedComments": 15,
+        "newJavadocs": 13,
+        "invalidNewJavadocs": 0,
+        "receipt": ".runtime/alpha33-context-20261128/java-comment-audit-after-summary.json",
+        "previousReceipt": ".runtime/alpha33-context-20261128/java-comment-audit.json"
+      },
+      "modifiedOrNewJavaFiles": 28,
+      "originalCommentsPreserved": 183,
+      "missingOriginalComments": 0,
+      "addedComments": 24,
+      "newJavadocs": 22,
+      "invalidNewJavadocs": 0,
+      "receipt": {
+        "path": ".runtime/alpha33-context-20261128/java-comment-preservation-lock-boundary-01/summary.json",
+        "bytes": 18750,
+        "sha256": "8631a030f84612dacbf0ee59d4555ec2128fb6460161d221a86bf73b195745c8"
+      },
+      "scope": "Read-only lexical check of changed/new Java files against HEAD. Comment tokens preserve order and exact content after CRLF-to-LF normalization; newly added Javadoc uses separate delimiter/body lines. This is not Java compilation, semantic attribution, full-source review, or a build/test result. Unicode-escape preprocessing is outside this lexical check."
+    },
+    "versionVerification": "passed; all declarations are 0.2.0-alpha.33",
+    "finalSuccessfulCompleteVerify": {
+      "startedAt": "2026-11-29T04:48:51.438Z",
+      "endedAt": "2026-11-29T05:43:08.209Z",
+      "exitCode": 0,
+      "signal": null,
+      "spawnError": null,
+      "childPid": 13000,
+      "processExitObserved": true,
+      "childCloseObserved": true,
+      "passed": true,
+      "sourceFiles": 168,
+      "sourcesUnchanged": true,
+      "entrypointsUnchanged": true,
+      "coverageVerified": true,
+      "schedulerVerified": true,
+      "suiteCount": 68,
+      "totals": {
+        "tests": 889,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 28,
+        "passed": 861
+      },
+      "logSha256": "b26f69e42c00653cc821531202a5d4d0b96d7280f5435257788cbab3a62c273b",
+      "copiedReportFiles": 137,
+      "collectionErrors": [],
+      "buildArtifact": {
+        "path": "core/target/agent-workbench-core-0.2.0-alpha.33.jar",
+        "copiedPath": "build-artifact/agent-workbench-core-0.2.0-alpha.33.jar",
+        "bytes": 44566406,
+        "sha256": "ba0365e5b1c3177a5af1bcdf0b36d3665a665f92e0dcf0241e7c5dac8d30ac9c",
+        "scope": "Byte-identical JAR copied after this clean verify exited successfully; source and build-entrypoint identity are recorded separately."
+      },
+      "sourceManifestSha256": "b639f3bd370543ae1fee221bb092ebe3056466bcb1a0fdbaed1ef8182b7d2ccd",
+      "scope": "Complete main clean verify after the native-lock test boundary correction; earlier failed full and its target remain preserved. Actual exit/close, every available report and any successfully built JAR are recorded without retry. Not final JAR protocol acceptance, descendant-stop proof or exact-commit CI.",
+      "summary": {
+        "path": ".runtime/alpha33-context-20261128/native-lock-boundary-main-full-02/summary.json",
+        "bytes": 45946,
+        "sha256": "bb59ae61ea36e15aa82be67235deea55177a01ed5cca688999d1799eb87168de"
+      },
+      "artifactsManifest": {
+        "path": ".runtime/alpha33-context-20261128/native-lock-boundary-main-full-02/artifacts-manifest.json",
+        "bytes": 96540,
+        "sha256": "0cf575676076d79e7b5ecc4181342304bf96f42d3a5e742e0e2f6faf2066f1c1"
+      },
+      "independentAudit": {
+        "status": "PASS",
+        "checksPassed": 10,
+        "checksTotal": 10,
+        "receipt": {
+          "path": ".runtime/alpha33-context-20261128/native-lock-boundary-main-full-02-independent-audit-02/audit-receipt-01.json",
+          "bytes": 1018,
+          "sha256": "8447897bef27f2bf1bcdf32e2c3620d4921f3f99eede6f35661748dc05a88cd8"
+        },
+        "review": {
+          "path": ".runtime/alpha33-context-20261128/native-lock-boundary-main-full-02-independent-audit-02/independent-review-01.json",
+          "bytes": 15687,
+          "sha256": "323a972b4c88e930431c6fb97c90fe1280d85c8fcb5e03feb894e5b0dbfa36cf"
+        },
+        "firstAuditFailureRetained": true,
+        "scope": "All 68 XML suites, 168 source entries, 4 entrypoints, 489 artifacts, 137 report files and direct archived JAR checked. First auditor erroneously required optional absent Failsafe paths; both absent and zero entries confirmed without reducing actual report checks. Original full01 and earlier failures remain unchanged."
+      }
+    },
+    "finalJarGenericAcceptance": {
+      "startedAt": "2026-11-29T06:00:17.587Z",
+      "endedAt": "2026-11-29T06:04:09.692Z",
+      "exitCode": 0,
+      "signal": null,
+      "spawnError": null,
+      "processExitObserved": true,
+      "childCloseObserved": true,
+      "passed": true,
+      "fullPrerequisitesUnchanged": true,
+      "sourceFiles": 168,
+      "sourcesUnchanged": true,
+      "entrypointsUnchanged": true,
+      "jarAfter": {
+        "path": "core/target/agent-workbench-core-0.2.0-alpha.33.jar",
+        "bytes": 44566406,
+        "sha256": "ba0365e5b1c3177a5af1bcdf0b36d3665a665f92e0dcf0241e7c5dac8d30ac9c"
+      },
+      "jarUnchanged": true,
+      "completeCiCopy": true,
+      "errors": [],
+      "scope": "Exactly one original generic 36-check local JAR protocol invocation. This is not complete alpha33 compaction/99-round acceptance, complete original descendant-stop proof, external-provider certification, long-load acceptance, cross-platform certification or exact-commit CI.",
+      "checksPassed": 36,
+      "checksTotal": 36,
+      "summary": {
+        "path": ".runtime/alpha33-context-20261128/native-lock-boundary-final-jar-03/summary.json",
+        "bytes": 10834,
+        "sha256": "2d95a39bfcd5c6d1e1db1d9a248d6d42ddae64411e2774707337e672863db39a"
+      },
+      "artifactsManifest": {
+        "path": ".runtime/alpha33-context-20261128/native-lock-boundary-final-jar-03/artifacts-manifest.json",
+        "bytes": 240813,
+        "sha256": "e1c3c5e0f490afa040299e7e4394369924cae830f94658c89cbe20b05660461c"
+      }
+    },
+    "finalJarCompactionAttempts": [
+      {
+        "attempt": "blackbox03",
+        "status": "FAILED_EVIDENCE_COLLECTION_HTTP400_NOT_RELEASE_ACCEPTANCE",
+        "sessionId": 62126,
+        "nodeExitCode": 1,
+        "startedAt": "2026-11-29T06:16:13.044Z",
+        "endedAt": "2026-11-29T06:17:10.418Z",
+        "passed": false,
+        "scenarioFailure": null,
+        "evidenceCollectionErrors": [
+          {
+            "stage": "retain:task-workflow-runs.json",
+            "name": "Error",
+            "message": "API endpoint returned unexpected HTTP status: /tasks/355678b5-f1b3-4abe-bb2e-2bbad2cb880e/workflow-runs?limit=100",
+            "stack": "Error: API endpoint returned unexpected HTTP status: /tasks/355678b5-f1b3-4abe-bb2e-2bbad2cb880e/workflow-runs?limit=100\n    at must (D:\\Projects\\多Agent研发工作台\\.runtime\\alpha33-context-20261128\\jar-alpha33-compaction-blackbox-03.cjs:36:62)\n    at api (D:\\Projects\\多Agent研发工作台\\.runtime\\alpha33-context-20261128\\jar-alpha33-compaction-blackbox-03.cjs:314:7)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async retainEvidence (D:\\Projects\\多Agent研发工作台\\.runtime\\alpha33-context-20261128\\jar-alpha33-compaction-blackbox-03.cjs:287:24)\n    at async main (D:\\Projects\\多Agent研发工作台\\.runtime\\alpha33-context-20261128\\jar-alpha33-compaction-blackbox-03.cjs:439:5)",
+            "at": "2026-11-29T06:17:08.496Z"
+          }
+        ],
+        "lifecycle": {
+          "startedAt": "2026-11-29T06:16:13.044Z",
+          "endedAt": "2026-11-29T06:17:10.418Z",
+          "corePid": 19428,
+          "spawnError": null,
+          "exitEvent": {
+            "exitCode": 0,
+            "signal": null,
+            "at": "2026-11-29T06:17:10.083Z"
+          },
+          "closeEvent": {
+            "exitCode": 0,
+            "signal": null,
+            "at": "2026-11-29T06:17:10.083Z"
+          },
+          "processExitObserved": true,
+          "childCloseObserved": true,
+          "forcedKill": false,
+          "exitCode": 0,
+          "signal": null,
+          "runtimeDirectory": ".runtime/c33-MQYkzX",
+          "scope": "OBSERVED_CORE_EXIT_AND_CLOSE_ONLY; COMPLETE_ORIGINAL_PROCESS_TREE_REQUIRES_SEPARATE_RECOVERY_ACCEPTANCE"
+        },
+        "sourcesUnchanged": true,
+        "entrypointsUnchanged": true,
+        "jarUnchanged": true,
+        "prerequisitesUnchanged": true,
+        "sourceFiles": 168,
+        "jarAfter": {
+          "path": "core/target/agent-workbench-core-0.2.0-alpha.33.jar",
+          "bytes": 44566406,
+          "sha256": "ba0365e5b1c3177a5af1bcdf0b36d3665a665f92e0dcf0241e7c5dac8d30ac9c"
+        },
+        "observed": {
+          "ordinaryTurns": 100,
+          "summaries": 1,
+          "independentReviewRequests": 2,
+          "targetRunId": "d5848364-f91d-4aaf-9f4a-f860941cf58b",
+          "totalFixtureHttpCalls": 103,
+          "preparedObserved": true,
+          "appliedBeforeOrdinary100": true,
+          "targetRunCalls": 101,
+          "rootUsedCalls": 103,
+          "persistedRequests": 103
+        },
+        "residualCoverage": [
+          "BYTE_LIMIT actual JAR trigger",
+          "hard 1.5MB rejection",
+          "198-turn repeated compaction",
+          "1000-request limit",
+          "invalid summary",
+          "budget denial",
+          "cancel/disconnect/unknown",
+          "credential change during preparation",
+          "unpaired UTF16",
+          "Worker restart/replay",
+          "whole original process tree shutdown"
+        ],
+        "scope": "One deterministic real JAR -> authenticated API -> independent Worker -> loopback model acceptance for 99 prior successful ordinary MODEL_RESPONSE source identities, persisted summary/run identity, and complete paired list_files assistant/tool results observed in fixture HTTP, then ordinary response100 and original root verification/review. No 99-record persisted list_files tool-operation certification, external-provider, byte-trigger/failure-branch, original whole-process-tree-stop or full alpha33 release certification.",
+        "checksPassed": 12,
+        "checksTotal": 12,
+        "summary": {
+          "path": ".runtime/alpha33-context-20261128/native-lock-boundary-compaction-jar-03/summary.json",
+          "bytes": 12218,
+          "sha256": "d0dd172baa7b25353cfc16c751ea012e7281efbae07944c7955b1c099f22e08f"
+        },
+        "artifactsManifest": {
+          "path": ".runtime/alpha33-context-20261128/native-lock-boundary-compaction-jar-03/artifacts-manifest.json",
+          "bytes": 45863,
+          "sha256": "d2569397da271abd19ab968d80d8cadde6520650320f34f66de474dbadf878fd"
+        },
+        "diagnosis": "Workflow-runs Engine API accepts limit1..30; collector sent100 and archived HTTP400. No product bug established, failed attempt is immutable.",
+        "independentFailedAudit": {
+          "outcome": "FAILED_CONFIRMED",
+          "acceptancePassed": false,
+          "auditComplete": true,
+          "receipt": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-compaction-jar-03-independent-audit-01/audit-receipt-01.json",
+            "bytes": 737,
+            "sha256": "0479a7e608e1b53195afc21784662f593149c06560a827abddd0e5cd97d4d398"
+          },
+          "review": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-compaction-jar-03-independent-audit-01/independent-failed-review-01.json",
+            "bytes": 16989,
+            "sha256": "57b32a63a53fa34d6439890062dff391daa638af3f6cf24d6eaff4744dc17e9c"
+          },
+          "scope": "All 240 artifact items, 310 retained runtime files and scoped99/summary/usage identities checked. No missing workflow-run file synthesized; HTTP400 collector misuse remains a whole-attempt failure."
+        }
+      },
+      {
+        "attempt": "blackbox04",
+        "status": "COMPLETED_PASSED_12_AND_FIRST_INDEPENDENT_AUDIT13_WITHIN_EXPLICIT_SCOPE",
+        "runner": {
+          "path": ".runtime/alpha33-context-20261128/jar-alpha33-compaction-blackbox-04.cjs",
+          "bytes": 49803,
+          "sha256": "c9ca93bdead136275299a1a9d943b0e1a1dbcedcf0797c1ff5e30fca29f25b9f"
+        },
+        "receipt": {
+          "path": ".runtime/alpha33-context-20261128/blackbox04-collector-repair-01/preparation-receipt.json",
+          "bytes": 1861,
+          "sha256": "55170628dd2f24b482e9aef463c89fe16f54ea49514c5dfb0d43c8b7eb1268c1"
+        },
+        "change": "Only new fixed output/self-archive filename and workflow-runs limit100 to30. Original 12 checks, 120s task gate, budgets, source/prerequisite pins and blocking collection/secrets gates unchanged. One page retained; actual hasMore/run identity must be audited.",
+        "executed": true,
+        "sessionId": 21880,
+        "nodeExitCode": 0,
+        "repairIndependentReview": {
+          "receipt": {
+            "path": ".runtime/alpha33-context-20261128/blackbox04-collector-repair-independent-review-01-receipt.json",
+            "bytes": 7059,
+            "sha256": "20b261c3350f80e8dcdc599ae51962f654154a2d78d463a6cc2e7735e4631494"
+          },
+          "report": {
+            "path": ".runtime/alpha33-context-20261128/blackbox04-collector-repair-independent-review-01.md",
+            "bytes": 7932,
+            "sha256": "23af24604fd3110a60f53459c6e226221a2d07fb4c2bad55b035857091f45bbe"
+          }
+        },
+        "terminalResult": {
+          "startedAt": "2026-11-29T06:24:15.957Z",
+          "endedAt": "2026-11-29T06:25:57.365Z",
+          "platform": "win32",
+          "version": "0.2.0-alpha.33",
+          "passed": true,
+          "failures": [],
+          "scenarioFailure": null,
+          "evidenceCollectionErrors": [],
+          "lifecycle": {
+            "startedAt": "2026-11-29T06:24:15.957Z",
+            "endedAt": "2026-11-29T06:25:57.365Z",
+            "corePid": 44880,
+            "spawnError": null,
+            "exitEvent": {
+              "exitCode": 0,
+              "signal": null,
+              "at": "2026-11-29T06:25:57.059Z"
+            },
+            "closeEvent": {
+              "exitCode": 0,
+              "signal": null,
+              "at": "2026-11-29T06:25:57.060Z"
+            },
+            "processExitObserved": true,
+            "childCloseObserved": true,
+            "forcedKill": false,
+            "exitCode": 0,
+            "signal": null,
+            "runtimeDirectory": ".runtime/c33-PARCgr",
+            "scope": "OBSERVED_CORE_EXIT_AND_CLOSE_ONLY; COMPLETE_ORIGINAL_PROCESS_TREE_REQUIRES_SEPARATE_RECOVERY_ACCEPTANCE"
+          },
+          "sourcesUnchanged": true,
+          "entrypointsUnchanged": true,
+          "jarUnchanged": true,
+          "prerequisitesUnchanged": true,
+          "sourceFiles": 168,
+          "jarBefore": {
+            "path": "core/target/agent-workbench-core-0.2.0-alpha.33.jar",
+            "bytes": 44566406,
+            "sha256": "ba0365e5b1c3177a5af1bcdf0b36d3665a665f92e0dcf0241e7c5dac8d30ac9c"
+          },
+          "jarAfter": {
+            "path": "core/target/agent-workbench-core-0.2.0-alpha.33.jar",
+            "bytes": 44566406,
+            "sha256": "ba0365e5b1c3177a5af1bcdf0b36d3665a665f92e0dcf0241e7c5dac8d30ac9c"
+          },
+          "observed": {
+            "ordinaryTurns": 100,
+            "summaries": 1,
+            "independentReviewRequests": 2,
+            "targetRunId": "48d4a771-8fce-4275-b624-ada11101e252",
+            "totalFixtureHttpCalls": 103,
+            "preparedObserved": true,
+            "appliedBeforeOrdinary100": true,
+            "targetRunCalls": 101,
+            "rootUsedCalls": 103,
+            "persistedRequests": 103
+          },
+          "residualCoverage": [
+            "BYTE_LIMIT actual JAR trigger",
+            "hard 1.5MB rejection",
+            "198-turn repeated compaction",
+            "1000-request limit",
+            "invalid summary",
+            "budget denial",
+            "cancel/disconnect/unknown",
+            "credential change during preparation",
+            "unpaired UTF16",
+            "Worker restart/replay",
+            "whole original process tree shutdown"
+          ],
+          "scope": "One deterministic real JAR -> authenticated API -> independent Worker -> loopback model acceptance for 99 prior successful ordinary MODEL_RESPONSE source identities, persisted summary/run identity, and complete paired list_files assistant/tool results observed in fixture HTTP, then ordinary response100 and original root verification/review. No 99-record persisted list_files tool-operation certification, external-provider, byte-trigger/failure-branch, original whole-process-tree-stop or full alpha33 release certification.",
+          "checksPassed": 12,
+          "checksTotal": 12,
+          "summary": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-compaction-jar-04/summary.json",
+            "bytes": 10086,
+            "sha256": "4020f76e0da6dcea2bb2320691d84296f9565becf923d243dd90206d545dc5c0"
+          },
+          "artifactsManifest": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-compaction-jar-04/artifacts-manifest.json",
+            "bytes": 46010,
+            "sha256": "56ebf01d765fb571f86cea31cee09c94b8e797a7aab3fababd4a525184636a7e"
+          }
+        },
+        "independentTerminalAudit": {
+          "status": "PASS_WITHIN_EXPLICIT_SCOPE",
+          "checksPassed": 13,
+          "checksTotal": 13,
+          "originalScenarioChecks": 12,
+          "firstResultRetained": true,
+          "receipt": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-compaction-jar-04-independent-audit-01/audit-receipt-01.json",
+            "bytes": 751,
+            "sha256": "ac4e2727bebb5bc8c394a8d2be0136c861c948a85d95b2e83fc705a8103d420a"
+          },
+          "review": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-compaction-jar-04-independent-audit-01/independent-review-01.json",
+            "bytes": 17790,
+            "sha256": "7ffc338a18a4c227329457afb45dbd57e987dda0237f29da94e4618306bed3a4"
+          },
+          "artifacts": 241,
+          "retainedRuntimeFiles": 310,
+          "safeCollectionAttempts": 10,
+          "apiSnapshots": 443,
+          "workflowPage": {
+            "runs": 1,
+            "hasMore": false,
+            "next": 1,
+            "identity": "Strict task/fixed definition/version/digest/node-attempt/both AgentRuns/all103 requests binding verified"
+          },
+          "scope": "99 same-run successful ordinary MODEL_RESPONSE source identities; persisted summary/PREPARED/APPLIED-before100; actual complete HTTP list_files pairs/latest8; 101+2=103 usage/Worker identities; complete JAR/source/prerequisite custody chain and unchanged failed03. Not99 persisted tool-operation journal entries, atomic SQLite/WAL, whole descendant shutdown, reproducible build or full failure matrix. Unknown ephemeral random secrets were not retained; offline exact-value absence for unknown token cannot be reconstructed, while original-before-sanitize blocking scan control flow and generated-credential-format decoded scans were independently checked."
+        }
+      }
+    ]
+  },
+  "windowsDescendantSnapshotCandidate": {
+    "status": "FOCUSED03_PASSED; FULL01_ERROR_RETAINED; NATIVE_LOCK_BOUNDARY_FOCUSED8_PASSED; FULL02_PASSED_889_WITH_28_CONDITIONAL_SKIPS; GENERIC03_PASSED_36; BLACKBOX03_COLLECTION_FAILURE_RETAINED; BLACKBOX04_PASSED_12_AUDITED13; EXACT_COMMIT_CI_PENDING",
+    "files": [
+      "WindowsProcessSnapshot.java",
+      "WindowsDescendantSnapshot.java",
+      "ManagedProcessLedger.java"
+    ],
+    "changes": "captureDetails/parseDetails collects one native process-metadata snapshot; a new pure WindowsDescendantSnapshot selector checks the parent before/after and child birth identities; ManagedProcessLedger.originalDescendants uses it with the legacy fallback on failure",
+    "testSuitesAddedOrUpdated": 3,
+    "testsRun": true,
+    "performanceImprovementEstablished": false,
+    "correctnessImprovementEstablished": false,
+    "sourceProvenance": "The 168-file candidate source/POM snapshot is exact across focused03 main-before/main-after/isolated-after manifests; original Team source, 40-second wait and POM are unchanged. Earlier case02 frozen 166-file provenance remains separate",
+    "remainingGates": "Exact-new-commit Ubuntu/Windows/macOS CI after push. Successful local full02/generic03/blackbox04 evidence and explicit independent audits are complete; earlier failures remain unchanged.",
+    "focusedAttempts": [
+      {
+        "attempt": "focused01",
+        "status": "LAUNCHER_FAILED_BEFORE_TESTS",
+        "summary": ".runtime/alpha33-context-20261128/native-descendant-focused-01/evidence/summary.json",
+        "summarySha256": "0628f62e561a973d7d6940ac375106f697653be4b4ba8925c275b450c16b8fbc",
+        "startedAt": "2026-11-28T15:09:26.233Z",
+        "endedAt": "2026-11-28T15:09:26.350Z",
+        "exitCode": 1,
+        "signal": null,
+        "spawnError": null,
+        "processExitObserved": true,
+        "childCloseObserved": true,
+        "totals": {
+          "tests": 0,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "sourceFiles": 168,
+        "mainSourcesUnchanged": true,
+        "isolatedSourcesUnchanged": true,
+        "originalTeamDeadlineAndAssertionsUnchanged": true,
+        "pomUnchanged": true,
+        "schedulerParallelism": 2,
+        "schedulerMaxPoolSize": 2,
+        "cause": "cmd launcher quoting without windowsVerbatimArguments; no tests ran"
+      },
+      {
+        "attempt": "focused02",
+        "status": "FAILED_RUNNER_PATH_ENVIRONMENT; NOT_A_PRODUCT_PASS",
+        "summary": ".runtime/alpha33-context-20261128/native-descendant-focused-02/evidence/summary.json",
+        "summarySha256": "9301cc3696d1bbf22f418199e42ce1f7147ac2960868b248b98feb1fddf7dc5f",
+        "startedAt": "2026-11-28T15:10:19.939Z",
+        "endedAt": "2026-11-28T15:10:40.032Z",
+        "exitCode": 1,
+        "signal": null,
+        "spawnError": null,
+        "processExitObserved": true,
+        "childCloseObserved": true,
+        "totals": {
+          "tests": 41,
+          "failures": 0,
+          "errors": 3,
+          "skipped": 1,
+          "passed": 37
+        },
+        "sourceFiles": 168,
+        "mainSourcesUnchanged": true,
+        "isolatedSourcesUnchanged": true,
+        "originalTeamDeadlineAndAssertionsUnchanged": true,
+        "pomUnchanged": true,
+        "schedulerParallelism": 2,
+        "schedulerMaxPoolSize": 2,
+        "cause": "Runner inherited-PATH construction lost Windows Path; two node launches and one git setup failed with CreateProcess error=2. The failed attempt remains preserved"
+      },
+      {
+        "attempt": "focused03",
+        "status": "PASSED_WITH_ONE_EXISTING_CONDITIONAL_SKIP",
+        "summary": ".runtime/alpha33-context-20261128/native-descendant-focused-03/evidence/summary.json",
+        "summarySha256": "64bb7152a2e2045b419f519a6797044eaa764d093b3c1e38c13cf172ccfa9c49",
+        "startedAt": "2026-11-29T01:32:10.558Z",
+        "endedAt": "2026-11-29T01:33:05.184Z",
+        "exitCode": 0,
+        "signal": null,
+        "spawnError": null,
+        "processExitObserved": true,
+        "childCloseObserved": true,
+        "totals": {
+          "tests": 41,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1,
+          "passed": 40
+        },
+        "sourceFiles": 168,
+        "mainSourcesUnchanged": true,
+        "isolatedSourcesUnchanged": true,
+        "originalTeamDeadlineAndAssertionsUnchanged": true,
+        "pomUnchanged": true,
+        "schedulerParallelism": 2,
+        "schedulerMaxPoolSize": 2,
+        "suites": [
+          {
+            "file": "TEST-dev.agentworkbench.ManagedProcessLedgerTest.xml",
+            "sha256": "1f3827f5d2331261cf60db637012b36f94b9574b58856769c7abda96e12ac5dc",
+            "bytes": 28109,
+            "name": "dev.agentworkbench.ManagedProcessLedgerTest",
+            "tests": 22,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 1,
+            "seconds": 6.796
+          },
+          {
+            "file": "TEST-dev.agentworkbench.TeamExecutionTest.xml",
+            "sha256": "2c4595aa75d3bd51f60fbbb77901ccf857f63743fa3a11c41252680ff587b9bf",
+            "bytes": 23365,
+            "name": "dev.agentworkbench.TeamExecutionTest",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0,
+            "seconds": 20.962
+          },
+          {
+            "file": "TEST-dev.agentworkbench.WindowsDescendantSnapshotTest.xml",
+            "sha256": "b96b0fc0ca0f6b07ec6847a779aee06c93aff12c14848d14742d2fd540a156cd",
+            "bytes": 24493,
+            "name": "dev.agentworkbench.WindowsDescendantSnapshotTest",
+            "tests": 8,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0,
+            "seconds": 0.077
+          },
+          {
+            "file": "TEST-dev.agentworkbench.WindowsProcessSnapshotTest.xml",
+            "sha256": "a3ff081bed64e41a5cdb92acd2edb2f0381444070cd0953b8fe31b9e63f475e0",
+            "bytes": 24748,
+            "name": "dev.agentworkbench.WindowsProcessSnapshotTest",
+            "tests": 10,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0,
+            "seconds": 0.08
+          }
+        ],
+        "teamConflictMethod": {
+          "tests": 1,
+          "passed": 1,
+          "suiteSeconds": 20.962,
+          "scope": "Suite elapsed time only; not exact REJECTED latency or a performance comparison with instrumented case02"
+        },
+        "conditionalSkip": {
+          "test": "actualRestrictedWindowsPidReuseLeavesTheReplacementRunning",
+          "reason": "TestAbortedException / Assumption failed / No restricted live PID",
+          "existingEnvironmentCondition": true
+        },
+        "streams": {
+          "stderr": {
+            "bytes": 1008,
+            "sha256": "d604abc12521ef1351d540e7ca628215f50e9ac02621ed14c49f94f9ebf234fe"
+          },
+          "stdout": {
+            "bytes": 4905,
+            "sha256": "c67cdee52cc08b752699b1322c407210c8b505758bccdf850eb0bfd7458eb3a2"
+          }
+        }
+      }
+    ],
+    "focused03IndependentTerminalAudit": {
+      "status": "PASS",
+      "reviewer": "alpha31_final_review",
+      "recordType": "Reviewer message excerpt; no separate formal audit file",
+      "messageExcerpt": ".runtime/alpha33-context-20261128/context-current-20261129-0940.md",
+      "messageExcerptSha256": "ae6141633798990a0ff923605ccd0e0c301294ea1c8b3ec137080b39f79faa1d",
+      "scope": "Read-only actual exit/child-close, four XML reports, both saved streams and all 168 source entries; signal/spawnError null, counts and scheduler 2/2 match. Prior focused01/02 failures preserved; not complete-suite or release acceptance",
+      "sourceManifestFiles": 3,
+      "sourceEntriesPerManifest": 168,
+      "sourceManifestBytes": 31724,
+      "sourceManifestSha256": "a4736ed910a636859067fd70b2bc1bd91a76ab09c7a6d923fe2861c1c0a3902b"
+    },
+    "fullVerification": {
+      "status": "COMPLETE_RUN_FAILED; RELEASE_BLOCKED",
+      "sessionId": 45688,
+      "startedAt": "2026-11-29T01:45:10.000Z",
+      "command": "npm run verify:core",
+      "invocation": ".runtime/alpha33-context-20261128/native-descendant-main-full-01/invocation.json",
+      "invocationSha256": "0e713f85583184a3eb920420c1c221f69a0ccca6c5ee4bb33f24a6eef16fc5f0",
+      "runnerSha256": "4e691b42cb3ff7450399c5ac73c17c3f07bae82b951af99438f68fba1c339324",
+      "expectedCoverageOnly": {
+        "suiteCount": 68,
+        "tests": 889,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 28
+      },
+      "actualTerminalResult": {
+        "endedAt": "2026-11-29T02:36:10.825Z",
+        "exitCode": 1,
+        "signal": null,
+        "spawnError": null,
+        "processExitObserved": true,
+        "childCloseObserved": true,
+        "passed": false,
+        "suiteCount": 68,
+        "totals": {
+          "tests": 889,
+          "passed": 860,
+          "failures": 0,
+          "errors": 1,
+          "skipped": 28
+        },
+        "sourceFiles": 168,
+        "sourcesUnchanged": true,
+        "entrypointsUnchanged": true,
+        "coverageVerified": true,
+        "schedulerVerified": true,
+        "collectionErrors": [],
+        "summary": ".runtime/alpha33-context-20261128/native-descendant-main-full-01/summary.json",
+        "summarySha256": "5efe9a3621bdbf44628f88dfdf85d6fee9910b665613dc5fd9b04fb425435c3f",
+        "logSha256": "f2f8068f6d7878881fbaf9ba1c7f0216874e97e67c928f1b0bee1e0e823912e0",
+        "independentReview": ".runtime/alpha33-context-20261128/native-descendant-main-full-01-independent-terminal-review-protocol-contract-01.md",
+        "independentReviewSha256": "e8c0995d85614118469b83ccc20de9f225aa7c300ec2d2d8215e1d23cc160305",
+        "teamSuite": {
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "onlyError": "WorkspaceWriteGuardTest.physicalAliasCompetesWithTheSameOriginalJvmLockAndCrashDoesNotAuthorizeTakeover:117; release rejected unavailable native lock; exact cause unproven",
+        "preservedTarget": {
+          "copy": ".runtime/alpha33-context-20261128/native-descendant-main-full-01-preserved-target-01/target",
+          "retiredOriginal": ".runtime/alpha33-context-20261128/native-descendant-main-full-01-original-target-01",
+          "fileCount": 1837,
+          "totalBytes": 56817219,
+          "directoryCount": 684,
+          "identicalBeforeAfterAndCopy": true,
+          "inventorySha256": "b14356fba35a2b8c7e9eb9d781c72d6fb88dd6813546fc12afe128ad3e438490",
+          "receiptSha256": "0a0778e0d0836400ab2836a7d780138047b6ae9d9bef52dafbe94c2d92364475",
+          "scope": "Stable byte-for-byte target copy and same-volume retirement; excludes system Temp fixture and does not prove complete historical descendant termination"
+        }
+      },
+      "scope": "Actual complete failed invocation and all 68 archived XML reports verified; directed success cannot replace this failure"
+    },
+    "nativeLockBoundaryCorrection": {
+      "status": "ISOLATED_SUITE_PASSED_8; FULL02_PASSED; GENERIC03_PASSED_36; BLACKBOX03_COLLECTION_FAILURE_RETAINED; BLACKBOX04_PASSED_12_AUDITED13; EXACT_COMMIT_CI_PENDING",
+      "changedSource": "core/src/test/java/dev/agentworkbench/runtime/WorkspaceWriteGuardTest.java",
+      "changedSourceSha256": "cc6da2e5189079dd0c68e13f1b2ac6b9dcb19cd8a0968cb37f308ffd6f5c6c03",
+      "productionGuardUnchangedSha256": "ecee6413ef6c85651054e22d36c9ca36151d39920f4840e5556fbaeae60e4360",
+      "correction": "After the original process stop and before the original post-crash acquire rejection, use the existing 10s/20ms await to obtain and close the same native lock; preserve file identity, every original assertion, 5s stop confirmation and immediate production rejection. Only a null lock is retried; other exceptions fail",
+      "summary": ".runtime/alpha33-context-20261128/native-lock-boundary-focused-01/evidence/summary.json",
+      "summarySha256": "2fc2c6f6b22c5fe651d0cb55b43d1a991cbbc70067d9c6a8617ccc6cf5c00cba",
+      "startedAt": "2026-11-29T03:04:21.139Z",
+      "endedAt": "2026-11-29T03:05:10.924Z",
+      "exitCode": 0,
+      "processExitObserved": true,
+      "childCloseObserved": true,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "schedulerVerified": true,
+      "sourcesUnchanged": true,
+      "sourceFiles": 168,
+      "threeSourceManifestsSha256": "b639f3bd370543ae1fee221bb092ebe3056466bcb1a0fdbaed1ef8182b7d2ccd",
+      "xmlSha256": "307a9fe86b639b119552abd02ead1005edcc4b8be7fe233b5e0dae98a5379bb1",
+      "causeLimit": "The API contract supports explicit native-lock synchronization; neither static review nor this isolated pass proves the cause of the previous full error",
+      "newCompleteVerification": {
+        "status": "COMPLETED_PASSED_WITH_28_EXISTING_CONDITIONAL_SKIPS",
+        "sessionId": 91292,
+        "startedAt": "2026-11-29T04:48:51.438Z",
+        "startedAtLocal": "2026-11-29T12:48:51.438+08:00",
+        "evidenceDirectory": ".runtime/alpha33-context-20261128/native-lock-boundary-main-full-02",
+        "runnerSha256": "efae6d4f973b5351e48845f16fc1a267f9713324d1e97010e41b4a01384ed477",
+        "expectedCoverageOnly": {
+          "suiteCount": 68,
+          "tests": 889,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 28
+        },
+        "terminalResult": {
+          "startedAt": "2026-11-29T04:48:51.438Z",
+          "endedAt": "2026-11-29T05:43:08.209Z",
+          "exitCode": 0,
+          "signal": null,
+          "spawnError": null,
+          "childPid": 13000,
+          "processExitObserved": true,
+          "childCloseObserved": true,
+          "passed": true,
+          "sourceFiles": 168,
+          "sourcesUnchanged": true,
+          "entrypointsUnchanged": true,
+          "coverageVerified": true,
+          "schedulerVerified": true,
+          "suiteCount": 68,
+          "totals": {
+            "tests": 889,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 28,
+            "passed": 861
+          },
+          "logSha256": "b26f69e42c00653cc821531202a5d4d0b96d7280f5435257788cbab3a62c273b",
+          "copiedReportFiles": 137,
+          "collectionErrors": [],
+          "buildArtifact": {
+            "path": "core/target/agent-workbench-core-0.2.0-alpha.33.jar",
+            "copiedPath": "build-artifact/agent-workbench-core-0.2.0-alpha.33.jar",
+            "bytes": 44566406,
+            "sha256": "ba0365e5b1c3177a5af1bcdf0b36d3665a665f92e0dcf0241e7c5dac8d30ac9c",
+            "scope": "Byte-identical JAR copied after this clean verify exited successfully; source and build-entrypoint identity are recorded separately."
+          },
+          "sourceManifestSha256": "b639f3bd370543ae1fee221bb092ebe3056466bcb1a0fdbaed1ef8182b7d2ccd",
+          "scope": "Complete main clean verify after the native-lock test boundary correction; earlier failed full and its target remain preserved. Actual exit/close, every available report and any successfully built JAR are recorded without retry. Not final JAR protocol acceptance, descendant-stop proof or exact-commit CI.",
+          "summary": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-main-full-02/summary.json",
+            "bytes": 45946,
+            "sha256": "bb59ae61ea36e15aa82be67235deea55177a01ed5cca688999d1799eb87168de"
+          },
+          "artifactsManifest": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-main-full-02/artifacts-manifest.json",
+            "bytes": 96540,
+            "sha256": "0cf575676076d79e7b5ecc4181342304bf96f42d3a5e742e0e2f6faf2066f1c1"
+          },
+          "independentAudit": {
+            "status": "PASS",
+            "checksPassed": 10,
+            "checksTotal": 10,
+            "receipt": {
+              "path": ".runtime/alpha33-context-20261128/native-lock-boundary-main-full-02-independent-audit-02/audit-receipt-01.json",
+              "bytes": 1018,
+              "sha256": "8447897bef27f2bf1bcdf32e2c3620d4921f3f99eede6f35661748dc05a88cd8"
+            },
+            "review": {
+              "path": ".runtime/alpha33-context-20261128/native-lock-boundary-main-full-02-independent-audit-02/independent-review-01.json",
+              "bytes": 15687,
+              "sha256": "323a972b4c88e930431c6fb97c90fe1280d85c8fcb5e03feb894e5b0dbfa36cf"
+            },
+            "firstAuditFailureRetained": true,
+            "scope": "All 68 XML suites, 168 source entries, 4 entrypoints, 489 artifacts, 137 report files and direct archived JAR checked. First auditor erroneously required optional absent Failsafe paths; both absent and zero entries confirmed without reducing actual report checks. Original full01 and earlier failures remain unchanged."
+          }
+        }
+      },
+      "generic03Preparation": {
+        "originalUnboundPreparation": {
+          "runner": ".runtime/alpha33-context-20261128/run-native-lock-boundary-final-jar-03.mjs",
+          "runnerSha256": "019d6d2483d675b05bd9999c74301941b6d3ea0782d7ad8c83f042259a88e108",
+          "notes": ".runtime/alpha33-context-20261128/run-native-lock-boundary-final-jar-03-notes.md",
+          "notesSha256": "da27d468934574edc6ddbf98c51e12e46edf9362ce05ffd7cb6b56ddc8c21251",
+          "independentReview": "IN_PROGRESS",
+          "fullSummarySha256": null,
+          "executed": false
+        },
+        "status": "BOUND_ONCE_EXECUTED_PASSED_AND_INDEPENDENTLY_AUDITED",
+        "runner": {
+          "path": ".runtime/alpha33-context-20261128/run-native-lock-boundary-final-jar-03.mjs",
+          "bytes": 46683,
+          "sha256": "bbd08bc1f38e0f856e0d7bcb5f63a68bbb229b69bf7db03a7e97b66a383043c7"
+        },
+        "fullSummarySha256": "bb59ae61ea36e15aa82be67235deea55177a01ed5cca688999d1799eb87168de",
+        "bindingReceipt": {
+          "path": ".runtime/alpha33-context-20261128/generic03-binding-01/binding-receipt.json",
+          "bytes": 729,
+          "sha256": "e31e45a0db80ff885e229ad834a03657b74208e00a55d31cec7729f10b4c937e"
+        },
+        "bindingReview": {
+          "path": ".runtime/alpha33-context-20261128/generic03-binding-independent-review-01.md",
+          "bytes": 3127,
+          "sha256": "faca9f50fa1c7f4954721c4c244837acbb0a0f02f357eab7aeb46536ce633ad6"
+        },
+        "executed": true,
+        "sessionId": 74439,
+        "terminalResult": {
+          "startedAt": "2026-11-29T06:00:17.587Z",
+          "endedAt": "2026-11-29T06:04:09.692Z",
+          "exitCode": 0,
+          "signal": null,
+          "spawnError": null,
+          "processExitObserved": true,
+          "childCloseObserved": true,
+          "passed": true,
+          "fullPrerequisitesUnchanged": true,
+          "sourceFiles": 168,
+          "sourcesUnchanged": true,
+          "entrypointsUnchanged": true,
+          "jarAfter": {
+            "path": "core/target/agent-workbench-core-0.2.0-alpha.33.jar",
+            "bytes": 44566406,
+            "sha256": "ba0365e5b1c3177a5af1bcdf0b36d3665a665f92e0dcf0241e7c5dac8d30ac9c"
+          },
+          "jarUnchanged": true,
+          "completeCiCopy": true,
+          "errors": [],
+          "scope": "Exactly one original generic 36-check local JAR protocol invocation. This is not complete alpha33 compaction/99-round acceptance, complete original descendant-stop proof, external-provider certification, long-load acceptance, cross-platform certification or exact-commit CI.",
+          "checksPassed": 36,
+          "checksTotal": 36,
+          "summary": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-final-jar-03/summary.json",
+            "bytes": 10834,
+            "sha256": "2d95a39bfcd5c6d1e1db1d9a248d6d42ddae64411e2774707337e672863db39a"
+          },
+          "artifactsManifest": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-final-jar-03/artifacts-manifest.json",
+            "bytes": 240813,
+            "sha256": "e1c3c5e0f490afa040299e7e4394369924cae830f94658c89cbe20b05660461c"
+          }
+        },
+        "independentAudit": {
+          "status": "PASS",
+          "checksPassed": 12,
+          "checksTotal": 12,
+          "receipt": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-final-jar-03-independent-audit-01/audit-receipt-01.json",
+            "bytes": 846,
+            "sha256": "9fca24adb321efde352ce258731860b49270ba467d218c8fa9d95f87de009630"
+          },
+          "review": {
+            "path": ".runtime/alpha33-context-20261128/native-lock-boundary-final-jar-03-independent-audit-01/independent-review-01.json",
+            "bytes": 23862,
+            "sha256": "6cc34dae047a937e420ee8557ecaa88f18c92eaff891bc4d7b449f8fd60b7a32"
+          },
+          "scope": "Complete 1013-item generic inventory, 489 full items, original/copy CI 813 files, 38 stream events, original 36 checks/order and four ZIP CRCs; same JAR bytes and sources. Local original generic fixture only."
+        }
+      },
+      "jarAcceptance": "Generic03 completed36/36 with independent12/12 audit. Failedblackbox03 remains immutable. Correctedblackbox04 completed12/12, Nodeexit0/coreexit-close0 and zero collection errors, with first independent terminal audit13/13 PASS_WITHIN_EXPLICIT_SCOPE. Its single complete Workflow page is strictly identity-bound. V02 remains bound to failedfull01 and must not run. This is deterministic local fixture acceptance, not external-provider/all-failure-branch/full-release certification."
+    }
+  },
+  "independentReviews": [
+    {
+      "scope": "Final promoted canonical-summary source, distinct credential-set generation, Unicode, Worker callback provenance, version and current contract/status consistency",
+      "result": "No new confirmed blocker in the reviewed scope; all 166 core source/POM files match promotion, all 167 original Java comments remain and 13 new Javadocs use multiline form. Full verification was still running at review time; its later 872-test failure is recorded separately in summaryRepairedFullAttempt and remains a release blocker",
+      "mode": "Read-only source/text/hash review, no Java, Maven, test, JFR or database execution",
+      "receipt": ".runtime/alpha33-context-20261128/final-summary-consistency-review.md",
+      "receiptSha256": "857118b29b72f0330fada128bdc10a6aa8bdbd86d5cfb2dd810c27e9941bff0e"
+    },
+    {
+      "scope": "Promoted summary-repair main directed evidence: full artifact inventory, current and archived source, exact XML testcase selection, terminal runner ordering and recorded exit",
+      "result": "No blocker; 186 artifact entries and 166 source files matched, with seven suites and exactly 91 testcases, zero failures, errors or skips",
+      "mode": "Read-only file/hash/XML audit; no Java, Maven, JFR, database or test execution",
+      "receipt": ".runtime/alpha33-context-20261128/summary-main-directed-first-audit.md"
+    },
+    {
+      "scope": "Final API preview sanitization, compaction-output persistence, related regression coverage and Java comment format",
+      "result": "No confirmed blocker in the reviewed final source",
+      "mode": "Read-only; no files changed and no Maven commands run"
+    },
+    {
+      "scope": "Release declarations, numeric defaults, compaction contract, schema references and alpha32 exact-commit CI evidence",
+      "result": "Two stale current-state descriptions corrected: README schema 11 to 13; F21 alpha32 CI pending to verified three-platform success",
+      "mode": "Read-only review; corrections applied separately by the primary agent"
+    },
+    {
+      "scope": "Promoted WorkerLedger entity-bucket guard, deterministic lease regression and strengthened actual-Worker adoption/message source checks",
+      "result": "No blocker; exactly three promoted files match the tested isolated copy, existing comments remain intact, and strict ProcessWorkspaceRuntime checks are unchanged from the pre-repair alpha33 manifest",
+      "mode": "Read-only source and evidence review; no Maven commands run and no core files changed",
+      "receipt": ".runtime/alpha33-context-20261128/final-worker-source-review.md"
+    },
+    {
+      "scope": "Successful complete full02 and generic03 actual terminal evidence; see explicit nested audit receipts",
+      "result": "At that review-recording time,10/10 full and12/12 generic audits passed, blackbox03 remained failed collection and correctedblackbox04 was unexecuted. Later actual04 execution is recorded in finalJarCompactionAttempts; no earlier failure is reclassified.",
+      "mode": "Read-only full inventories, source/entrypoint/hash/XML/stream/ZIP checks; no test reruns"
+    },
+    {
+      "scope": "Alpha33 full release static diff, 45 changed tracked and9 new files at captured identities",
+      "result": "STATIC_REVIEW_NO_BLOCKER_FOUND / RUNTIME_AND_EXACT_COMMIT_CI_PENDING at review time; no new substantive blocker found",
+      "receipt": {
+        "path": ".runtime/alpha33-context-20261128/alpha33-release-static-review-01-receipt.json",
+        "bytes": 14038,
+        "sha256": "6bd499a355485465396bcca8718cb34cf9b742884ae15ad7ce4503f979a4c186"
+      },
+      "report": {
+        "path": ".runtime/alpha33-context-20261128/alpha33-release-static-review-01.md",
+        "bytes": 10728,
+        "sha256": "3f5e40b6c020fe2e2c79b6394b64be0ce2e07dd372007e79bc51e0afac59736d"
+      },
+      "mode": "Read-only static/version/comment/hash checks; no Java, Node, tests or network; docs changed afterward for actual04 result require final consistency check"
+    }
+  ],
+  "reviewFindingsAddressed": [
+    "Evaluate compaction after receiving inbox material and before the next ordinary request",
+    "Require API message.role=assistant and distinguish pre-dispatch cancellation from budget denial",
+    "Keep UNKNOWN transport/application facts during AgentRun and database-reopen cleanup",
+    "Recognize host-created checkpoint objects rather than matching model-controlled text prefixes",
+    "Decode summary JSON strings before credential replacement; reject trailing JSON tokens",
+    "Do not persist raw compaction output previews; redact nested API preview values and field names before truncation",
+    "Omit unsafe structured previews on parsing/depth errors or redacted-key collisions",
+    "Verify all stored actual-Worker request previews and reopen SQLite; preserve internal checkpoint-marker assertions before HTTP serialization"
+  ],
+  "retainedEarlierAttempts": [
+    {
+      "kind": "worker-source repaired main directed tests",
+      "tests": 61,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "finishedAt": "2026-11-28T16:34:22+08:00",
+      "log": ".runtime/alpha33-context-20261128/repaired-final/directed-tests.log",
+      "summary": ".runtime/alpha33-context-20261128/repaired-final/directed-summary.json",
+      "scope": "Six suites and 165 files before the summary-integrity repair; retained separately from the new 91-test main run"
+    },
+    {
+      "kind": "preview-directed tests",
+      "tests": 32,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "log": ".runtime/alpha33-context-20261128/preview-directed-tests.log",
+      "scope": "Before the Worker lease repair; superseded by the repaired-main 61-test directed run"
+    },
+    {
+      "kind": "directed tests",
+      "tests": 27,
+      "failures": 0,
+      "log": ".runtime/alpha33-context-20261128/directed-tests.log",
+      "scope": "Earlier source snapshot; superseded"
+    },
+    {
+      "kind": "Worker-inclusive directed tests",
+      "tests": 45,
+      "failures": 0,
+      "log": ".runtime/alpha33-context-20261128/worker-directed-tests.log",
+      "scope": "Earlier compiled snapshot, before final preview and marker-test fixes; not proof for final source"
+    },
+    {
+      "kind": "first full UI",
+      "passed": 293,
+      "failed": 1,
+      "directory": ".runtime/ui-production-6gTgsb",
+      "cause": "Task-creation fixture still expected the former 24/4 default budget; corrected to 128/6"
+    },
+    {
+      "kind": "second full UI",
+      "passed": 292,
+      "failed": 2,
+      "directory": ".runtime/ui-production-YZPMOa",
+      "cause": "A request-status text locator matched both the filter option and detail value; scoped to the actual detail field"
+    },
+    {
+      "kind": "initial clean verify",
+      "result": "BUILD FAILURE before tests",
+      "log": ".runtime/alpha33-context-20261128/core-clean-verify.log",
+      "cause": "Maven could not delete a retained native-terminal Git-object fixture",
+      "preservation": ".runtime/alpha33-context-20261128/preserved-clean-target",
+      "scope": "Remaining build target preserved, then clean verify restarted; not counted as a test failure or success"
+    }
+  ],
+  "limitations": [
+    "Exact-commit three-platform CI must be tracked after the release commit is pushed; alpha32 CI is separate evidence",
+    "Model-generated natural-language facts are source-linked but are not guaranteed semantically correct",
+    "Redaction covers known configured credentials and supported JSON representations, not every encoding or all sensitive project data",
+    "No user transcript counter, cross-AgentRun turn continuation, CLI internal requests, or provider billing reconciliation",
+    "Complete backup/restore, remote scheduling coordination, long-duration load, and full plan exit criteria remain open"
+  ],
+  "exactCommitCi": {
+    "status": "PENDING_AFTER_RELEASE_COMMIT_PUSH",
+    "recordedAt": "2026-11-29T06:33:05.754Z",
+    "releaseCommitSha": null,
+    "platforms": [
+      "ubuntu-latest",
+      "windows-latest",
+      "macos-latest"
+    ],
+    "historicalAlpha32IsSeparate": true,
+    "observer": {
+      "path": ".runtime/alpha33-context-20261128/check-alpha33-exact-ci-02.mjs",
+      "bytes": 27160,
+      "sha256": "784e9287a3d1583e14c99642f5617c79bed956a2b364090f3c8f57fd0f7bbc13"
+    },
+    "scope": "This pre-push receipt records local acceptance. No alpha33 commit or exact-commit CI result exists yet; the sealed GET-only observer requires the new exact40-character release commit SHA, all attempt/page observations, exact matrix job/step and six artifact metadata gates. It does not rerun jobs or download artifact ZIPs."
+  }
+}

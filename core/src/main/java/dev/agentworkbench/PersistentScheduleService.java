@@ -214,7 +214,7 @@ public final class PersistentScheduleService {
         Map<String, Object> budget = map(task.get("budget"));
         if (budget.containsKey("maxCalls")) requireIntegerRange(budget, "maxCalls", 2, 1000, "总调用预算");
         if (budget.containsKey("reserveCalls")) requireIntegerRange(budget, "reserveCalls", 1, 999, "验证预留");
-        int maxCalls = num(budget, "maxCalls", 24), reserveCalls = num(budget, "reserveCalls", 6);
+        int maxCalls = num(budget, "maxCalls", 128), reserveCalls = num(budget, "reserveCalls", 6);
         if (maxCalls < 2 || maxCalls > 1000 || reserveCalls < 1 || reserveCalls >= maxCalls) throw new ApiException(400, "调用上限应为 2 至 1000，验证预留必须大于 0 且小于总额度");
         if (task.containsKey("includeChanges") && !(task.get("includeChanges") instanceof Boolean)) throw new ApiException(400, "includeChanges 必须为布尔值");
         String mode = str(task, "mode").toUpperCase();

@@ -110,7 +110,8 @@ final class WorkerLedger {
                 "workerEpoch", worker.get("epoch"), "repositoryBindingId", execution.getOrDefault("repositoryBindingId", ""), "bindingVersion", execution.getOrDefault("bindingVersion", 0), "workingDirectory", lease.get("workingDirectory"), "dispatchCount", 1));
             for (String key : List.of("deployment", "executorPid", "processStartedAt", "corePid", "processSessionId")) if (lease.containsKey(key)) operation.put(key, lease.get(key));
             Map<String, List<Map<String, Object>>> records = new LinkedHashMap<>(); records.put(kind, List.of(operation)); records.put("workerLease", List.of(lease));
-            if (!str(operation, "agentRunId").isBlank()) {
+            // 嵌套团队操作保留自己的租约，不替换所属运行的来源。
+            if ("operation".equals(kind) && !str(operation, "agentRunId").isBlank()) {
                 Map<String, Object> run = store.get("agentRun", str(operation, "agentRunId"));
                 for (String key : List.of("workerLeaseId", "workspaceWriteLeaseId", "workerId", "workerEpoch", "executionNodeId", "repositoryBindingId", "bindingVersion", "deployment", "executorPid", "processStartedAt", "corePid", "processSessionId")) if (operation.containsKey(key)) run.put(key, operation.get(key));
                 records.put("agentRun", List.of(run));

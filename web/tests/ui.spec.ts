@@ -77,7 +77,7 @@ test('完成约定、锁定和预留随任务提交，创建不会自动批准',
   expect(actions[0].body.contract.acceptance).toEqual(['空参数返回明确提示', '已有测试通过']);
   expect(actions[0].body.contract.commands).toEqual(['npm test', 'npm run build']);
   expect(actions[0].body.locks.routeId).toBe('route-fixture');
-  expect(actions[0].body.budget).toEqual({ maxCalls: 24, reserveCalls: 4 });
+  expect(actions[0].body.budget).toEqual({ maxCalls: 128, reserveCalls: 6 });
   expect(actions[0].body.mcpBindings).toEqual([{ serverId: 'mcp-fixture', name: 'write_note', configVersion: 3, definitionVersion: 'fixture-def', fixedArguments: { query: 'confirmed value' }, timeoutMs: 30000 }]);
   expect(actions[0].body.mcpBudget).toEqual({ maxCalls: 8, maxDurationMs: 240000 });
 });
@@ -216,6 +216,15 @@ for (const width of [1440, 430]) {
       const url = new URL(route.request().url()); queries.push(url.search);
       const failed = url.searchParams.get('state') === 'FAILED'; const older = Number(url.searchParams.get('before')) > 0;
       if (url.searchParams.get('state') === 'UNKNOWN') return route.fulfill({ json: { requests: [{ ...request, state: 'UNKNOWN', httpStatus: undefined, errorType: 'ExecutionException', errorChain: 'java.util.concurrent.ExecutionException -> <script>java.net.ConnectException</script>', remoteOutcome: 'UNKNOWN' }], cursor: 30, hasMore: false } });
+      if (url.searchParams.get('q') === 'compaction-fixture') return route.fulfill({ json: { requests: [{
+        ...request, id: 'compaction-request', sequence: 100, state: 'SUCCEEDED', requestKind: 'CONTEXT_COMPACTION', errorType: 'COMPACTION_VALIDATION',
+        contextCompaction: {
+          status: 'FAILED', trigger: 'TURN_LIMIT', turnStart: 1, turnEnd: 99, turnsSincePrevious: 99,
+          sourceDigest: 'b'.repeat(64), sourceMessageCount: 198, sourceRequestIds: ['request-source-1', 'request-source-2'],
+          summaryDigest: 'c'.repeat(64), summary: '{"objective":"保留原始任务目标","requirements":[],"decisions":[],"completed":[],"active":[],"blocked":[],"failures":[],"unknowns":[],"unresolved":[],"nextSteps":[]}',
+          reason: '压缩摘要结构校验失败',
+        },
+      }], cursor: 30, hasMore: false } });
       return route.fulfill({ json: { requests: [{ ...request, id: older ? 'request-older' : request.id, sequence: older ? 1 : 3, ...(failed ? { state: 'FAILED', httpStatus: 429, errorType: 'HTTP_429', reason: '未自动重试' } : {}) }], cursor: older ? 1 : 30, hasMore: !older && !failed } });
     });
     await page.goto('/'); await page.getByRole('button', { name: /验证恢复流程/ }).click();
@@ -245,6 +254,21 @@ for (const width of [1440, 430]) {
     await panel.getByText('查看脱敏输出片段', { exact: true }).click();
     await expect(panel.getByText('<script>仅显示的输出 [REDACTED]</script>', { exact: true })).toBeVisible();
     expect(await panel.locator('script').count()).toBe(0);
+    await panel.getByLabel('检索请求记录').fill('compaction-fixture'); await panel.getByRole('button', { name: '检索', exact: true }).click();
+    await expect(panel.getByText('上下文压缩 · 第 100 次 API 请求')).toBeVisible();
+    await expect(panel.locator('.badge')).toHaveText('压缩失败');
+    await expect(panel.getByText('SUCCEEDED', { exact: true })).toBeVisible();
+    await expect(panel.locator('dd').filter({ hasText: /^SUCCEEDED · 已收到结果$/ })).toBeVisible();
+    await expect(panel.getByText(/第 1–99 轮 · 距上次压缩 99 轮/)).toBeVisible();
+    await expect(panel.getByText('TURN_LIMIT', { exact: true })).toBeVisible();
+    await expect(panel.getByText('198 条', { exact: false })).toBeVisible();
+    await expect(panel.getByText('request-source-1', { exact: true })).toBeVisible();
+    await expect(panel.getByText('request-source-2', { exact: true })).toBeVisible();
+    await expect(panel.getByText('b'.repeat(64), { exact: true })).toBeVisible();
+    await expect(panel.getByText('c'.repeat(64), { exact: true })).toBeVisible();
+    await expect(panel.locator('.agent-run-reason')).toContainText('压缩摘要结构校验失败');
+    await panel.getByText('查看压缩摘要', { exact: true }).click();
+    await expect(panel.getByText('{"objective":"保留原始任务目标","requirements":[],"decisions":[],"completed":[],"active":[],"blocked":[],"failures":[],"unknowns":[],"unresolved":[],"nextSteps":[]}', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `qa/model-requests-${width === 430 ? 'narrow' : 'desktop'}.png`, fullPage: true });
   });

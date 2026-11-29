@@ -273,7 +273,16 @@ class TeamExecutionTest {
                 if (results.size() == 1) return call("delegate_agent", obj("definitionId", "agent-reviewer", "title", "dependent reader", "goal", "CHILD_READ", "scope", List.of("src/"), "dependsOn", List.of(str(first, "subtaskId"))));
                 if (results.size() == 2) return call("wait_agent", obj("subtaskId", map(result(results, 1), "agent").get("subtaskId")));
                 if (results.size() == 3) return call("adopt_agent_changes", obj("subtaskId", first.get("subtaskId")));
-                if (results.size() == 4) { assertEquals("ACKNOWLEDGED", str(result(results, 3), "state")); return call("send_team_message", obj("content", "adopted observed source", "recipient", first.get("agentRunId"))); }
+                if (results.size() == 4) {
+                    assertEquals("ACKNOWLEDGED", str(result(results, 3), "state"));
+                    Map<String, Object> child = store.get("subtask", str(first, "subtaskId")), parent = store.get("agentRun", str(child, "parentRunId"));
+                    Map<String, Object> model = store.get("operation", str(parent, "operationId")), adoption = store.list("teamOperation").getFirst();
+                    assertEquals("MODEL", model.get("kind")); assertEquals(model.get("workerLeaseId"), parent.get("workerLeaseId"));
+                    assertEquals("ACTIVE", store.get("workerLease", str(model, "workerLeaseId")).get("state"));
+                    assertNotEquals(model.get("workerLeaseId"), adoption.get("workerLeaseId"));
+                    assertEquals("RELEASED", store.get("workerLease", str(adoption, "workerLeaseId")).get("state"));
+                    return call("send_team_message", obj("content", "adopted observed source", "recipient", first.get("agentRunId")));
+                }
                 return answer("Integrated bounded writer; root verification remains required.");
             }
             return ordinary(prompt);
@@ -290,7 +299,16 @@ class TeamExecutionTest {
         assertTrue(store.list("modelRequest").stream().allMatch(request -> taskId.equals(str(request, "rootTaskId"))));
         assertEquals(1, store.list("teamOperation").size()); assertEquals("ACKNOWLEDGED", str(store.list("teamOperation").getFirst(), "state"));
         assertTrue(store.list("operation").stream().anyMatch(operation -> "SUBAGENT_DEPENDENCIES".equals(str(operation, "kind")) && "ACKNOWLEDGED".equals(str(operation, "state"))));
-        assertEquals(1, objects(store.teamMessages(taskId, 0, 0, 40, "").get("messages")).size());
+        List<Map<String, Object>> messages = objects(store.teamMessages(taskId, 0, 0, 40, "").get("messages")); assertEquals(1, messages.size());
+        Map<String, Object> message = messages.getFirst(), request = store.get("modelRequest", str(message, "requestId"));
+        Map<String, Object> parent = store.get("agentRun", str(message, "sender")), model = store.get("operation", str(parent, "operationId"));
+        Map<String, Object> adoption = store.list("teamOperation").getFirst();
+        assertEquals("adopted observed source", message.get("content")); assertEquals(adoption.get("agentRunId"), message.get("sender"));
+        assertEquals(children.stream().filter(child -> "ADOPTED".equals(str(child, "integrationState"))).findFirst().orElseThrow().get("agentRunId"), message.get("recipient"));
+        assertEquals(parent.get("id"), request.get("agentRunId")); assertEquals("SUCCEEDED", request.get("state"));
+        assertEquals(model.get("workerLeaseId"), request.get("workerLeaseId")); assertNotEquals(adoption.get("workerLeaseId"), request.get("workerLeaseId"));
+        assertTrue(store.list("modelRequest").stream().filter(value -> parent.get("id").equals(value.get("agentRunId"))).allMatch(value -> model.get("workerLeaseId").equals(value.get("workerLeaseId"))));
+        assertEquals("ACKNOWLEDGED", model.get("state")); assertEquals("RELEASED", store.get("workerLease", str(model, "workerLeaseId")).get("state"));
         assertTrue(peak.get() <= 2); assertEquals(0, resources.activeModels()); assertTrue(errors.isEmpty(), errors.toString());
         engine.action(taskId, "accept", obj()); assertEquals("COMPLETED", str(store.get("task", taskId), "state"));
     }

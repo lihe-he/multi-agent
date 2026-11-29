@@ -37,7 +37,7 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
   const [useWorkflow, setUseWorkflow] = useState(false); const [reviewedWorkflow, setReviewedWorkflow] = useState<ReviewedWorkflowSelection | null>(null);
   const [workflowInvalidation, setWorkflowInvalidation] = useState(0);
   const [scope, setScope] = useState('.'); const [acceptance, setAcceptance] = useState(''); const [commands, setCommands] = useState('');
-  const [maxCalls, setMaxCalls] = useState(24); const [reserveCalls, setReserveCalls] = useState(4);
+  const [maxCalls, setMaxCalls] = useState(128); const [reserveCalls, setReserveCalls] = useState(6);
   const [lockRoute, setLockRoute] = useState(false); const [lockModel, setLockModel] = useState(false);
   const [lockEngine, setLockEngine] = useState(false); const [lockProvider, setLockProvider] = useState(false);
   const [includeChanges, setIncludeChanges] = useState(false);

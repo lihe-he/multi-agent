@@ -49,7 +49,7 @@ class ProcessWorkspaceRuntimeTest {
         final CountDownLatch entered = new CountDownLatch(1), released = new CountDownLatch(1);
         final java.util.concurrent.ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
         final HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        final String key = "worker-test-private-api-key";
+        final String key;
         final LocalExecutionWorker worker;
         final Map<String, Object> route;
         final String workspace;
@@ -57,12 +57,16 @@ class ProcessWorkspaceRuntimeTest {
         final byte[] sourceIndex, sourceConfig;
         volatile BiFunction<Integer, Map<String, Object>, Map<String, Object>> response = (round, request) -> obj("role", "assistant", "content", "actual HTTP response");
         volatile Consumer<Map<String, Object>> afterObservation = ignored -> {};
+        volatile Consumer<Map<String, Object>> beforeCompactionFinished = ignored -> {};
         volatile Consumer<Map<String, Object>> beforeStageInput = ignored -> {};
         volatile Runnable beforeWorkerCheck = () -> {};
 
         Fixture() throws Exception { this(null); }
 
-        Fixture(String strategy) throws Exception {
+        Fixture(String strategy) throws Exception { this(strategy, "worker-test-private-api-key"); }
+
+        Fixture(String strategy, String credential) throws Exception {
+            key = credential;
             LocalExecutionWorker opened = null;
             try {
             Files.writeString(source.resolve("app.txt"), "base\n"); git(source, "init", "--initial-branch=main"); git(source, "config", "user.name", "Worker Test");
@@ -136,6 +140,11 @@ class ProcessWorkspaceRuntimeTest {
                 @Override public void end(Map<String, Object> observation) { trace.end(observation); afterObservation.accept(observation); }
                 @Override public AgentToolSession tools() { return tools; }
                 @Override public String lastRequestId() { return trace.lastRequestId(); }
+                @Override public String redactContextSummary(String summary) { return trace.redactContextSummary(summary); }
+                @Override public void contextCompactionFinished(String requestId, String state, Map<String, Object> details) {
+                    beforeCompactionFinished.accept(obj("requestId", requestId, "state", state, "details", details));
+                    trace.contextCompactionFinished(requestId, state, details);
+                }
                 @Override public Map<String, Object> stageInput(Map<String, Object> lease) { beforeStageInput.accept(lease); return Map.of(); }
             };
             return runtime.run(route, key, workspace, "private prompt " + key, false, List.of("**"), callCancelled, ignored -> {}, observer);
@@ -260,6 +269,167 @@ class ProcessWorkspaceRuntimeTest {
             assertEquals(fixture.worker.identity().get("id"), request.get("workerId"));
             assertEquals("UNKNOWN", map(request, "usage").get("cost"));
             assertTrue(fixture.errors.isEmpty());
+        }
+    }
+
+    @Test
+    void actualWorkerCompactsNinetyNineToolTurnsAndUsesTheCoreRedactedCheckpoint() throws Exception {
+        String compactionId;
+        try (var fixture = new Fixture(null, "worker-\"key\\segment")) {
+            fixture.store.editTask("root", task -> map(task, "budget").put("maxCalls", 110), null, "");
+            AtomicInteger ordinary = new AtomicInteger(), compactions = new AtomicInteger();
+            fixture.response = (round, request) -> {
+                if (!request.containsKey("tools")) {
+                    compactions.incrementAndGet(); assertEquals(99, ordinary.get());
+                    assertEquals(99, objects(request.get("messages")).stream().filter(message -> "tool".equals(str(message, "role"))).count());
+                    String sourceId = str(fixture.store.list("modelRequest").stream().filter(value -> "MODEL_RESPONSE".equals(str(value, "requestKind")) && "SUCCEEDED".equals(str(value, "state"))).findFirst().orElseThrow(), "id");
+                    String summary = compactionSummary(sourceId, "Keep the original task and redact " + fixture.key, "Observed the file listing using " + fixture.key);
+                    return obj("role", "assistant", "content", summary.replace("worker-", "\\u0077orker-"));
+                }
+                int turn = ordinary.incrementAndGet();
+                if (turn <= 99) return listFilesTurn(turn);
+                assertEquals(100, turn);
+                String checkpoint = objects(request.get("messages")).stream().filter(message -> str(message, "content").startsWith("上下文检查点")).findFirst().orElseThrow().get("content").toString();
+                assertRedactedCompactionSummary(checkpoint.substring(checkpoint.indexOf('\n') + 1), fixture.key);
+                assertTrue(objects(request.get("messages")).stream().filter(message -> "tool".equals(str(message, "role"))).count() <= 8);
+                return obj("role", "assistant", "content", "actual compacted Worker complete");
+            };
+            Map<String, Object> result = fixture.run(); assertEquals("SUCCEEDED", result.get("status"), result.toString());
+            assertEquals(100, ordinary.get()); assertEquals(1, compactions.get()); assertEquals(101, fixture.httpCalls.get());
+            List<Map<String, Object>> requests = fixture.store.list("modelRequest"); assertEquals(101, requests.size());
+            for (Map<String, Object> request : requests) {
+                assertDecodedPreviewDoesNotContainCredential(str(request, "inputPreview"), fixture.key);
+                assertDecodedPreviewDoesNotContainCredential(str(request, "outputPreview"), fixture.key);
+            }
+            Map<String, Object> compacted = requests.stream().filter(request -> "CONTEXT_COMPACTION".equals(str(request, "requestKind"))).findFirst().orElseThrow(); compactionId = str(compacted, "id");
+            assertEquals("SUCCEEDED", compacted.get("state")); assertEquals("APPLIED", map(compacted, "contextCompaction").get("status"));
+            assertEquals(99, ((List<?>) map(compacted, "contextCompaction").get("sourceRequestIds")).size());
+            assertRedactedCompactionSummary(str(map(compacted, "contextCompaction"), "summary"), fixture.key);
+            assertEquals(101, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1)); assertEquals(101, num(fixture.store.get("agentRun", str(compacted, "agentRunId")), "calls", -1));
+            assertEquals(101, num(map(result, "usage"), "modelRequests", -1)); assertTrue(fixture.errors.isEmpty(), fixture.errors.toString());
+            assertEquals(0, fixture.resources.activeModels());
+        }
+        try (var reopened = new ExecutionStore(mapper, directory.resolve("core-data").toString())) {
+            assertEquals("APPLIED", map(reopened.get("modelRequest", compactionId), "contextCompaction").get("status"));
+            for (Map<String, Object> request : reopened.list("modelRequest")) {
+                assertDecodedPreviewDoesNotContainCredential(str(request, "inputPreview"), "worker-\"key\\segment");
+                assertDecodedPreviewDoesNotContainCredential(str(request, "outputPreview"), "worker-\"key\\segment");
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void actualWorkerCompactionFailurePersistsWithoutAnotherOrdinaryRequest(boolean applicationFailure) throws Exception {
+        try (var fixture = new Fixture()) {
+            fixture.store.editTask("root", task -> map(task, "budget").put("maxCalls", 110), null, "");
+            AtomicInteger ordinary = new AtomicInteger(), appliedCallbacks = new AtomicInteger(), failedCallbacks = new AtomicInteger();
+            fixture.beforeCompactionFinished = callback -> {
+                if ("APPLIED".equals(str(callback, "state"))) { appliedCallbacks.incrementAndGet(); if (applicationFailure) throw new IllegalArgumentException("fixture application rejected"); }
+                if ("FAILED".equals(str(callback, "state"))) failedCallbacks.incrementAndGet();
+            };
+            fixture.response = (round, request) -> {
+                if (request.containsKey("tools")) { int turn = ordinary.incrementAndGet(); assertTrue(turn <= 99); return listFilesTurn(turn); }
+                assertEquals(99, ordinary.get());
+                String sourceId = str(fixture.store.list("modelRequest").stream().filter(value -> "MODEL_RESPONSE".equals(str(value, "requestKind")) && "SUCCEEDED".equals(str(value, "state"))).findFirst().orElseThrow(), "id");
+                return obj("role", "assistant", "content", applicationFailure ? compactionSummary(sourceId, "Preserve the original work") : "{}");
+            };
+            Map<String, Object> result = fixture.run(); assertEquals("FAILED", result.get("status"), result.toString());
+            assertEquals(99, ordinary.get()); assertEquals(100, fixture.httpCalls.get()); assertEquals(100, fixture.store.list("modelRequest").size());
+            assertEquals(applicationFailure ? 1 : 0, appliedCallbacks.get()); assertEquals(1, failedCallbacks.get());
+            Map<String, Object> compacted = fixture.store.list("modelRequest").stream().filter(request -> "CONTEXT_COMPACTION".equals(str(request, "requestKind"))).findFirst().orElseThrow();
+            assertEquals("SUCCEEDED", compacted.get("state")); assertEquals("FAILED", map(compacted, "contextCompaction").get("status"));
+            assertEquals(100, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1)); assertEquals(100, num(map(result, "usage"), "modelRequests", -1));
+            assertTrue(fixture.errors.isEmpty(), fixture.errors.toString()); assertEquals(0, fixture.resources.activeModels());
+        }
+    }
+
+    @Test
+    void actualWorkerKeepsOneCanonicalSummaryAcrossCoreApplicationAndRestart() throws Exception {
+        String compactionId, persistedSummary, persistedDigest;
+        var checkpoint = new java.util.concurrent.atomic.AtomicReference<String>();
+        var sourceRequestId = new java.util.concurrent.atomic.AtomicReference<String>();
+        String prefix = "原始目标😀 REDACTED ";
+        String objective = prefix + "界".repeat(4_000 - prefix.length() - 2);
+        try (var fixture = new Fixture(null, "REDACTED")) {
+            AtomicInteger ordinary = new AtomicInteger(), compactions = new AtomicInteger();
+            fixture.response = (round, request) -> {
+                if (!request.containsKey("tools")) {
+                    compactions.incrementAndGet(); assertEquals(1, ordinary.get());
+                    String sourceId = str(fixture.store.list("modelRequest").stream().filter(value -> "MODEL_RESPONSE".equals(str(value, "requestKind")) && "SUCCEEDED".equals(str(value, "state"))).findFirst().orElseThrow(), "id");
+                    sourceRequestId.set(sourceId);
+                    return obj("role", "assistant", "content", compactionSummary(sourceId, objective, "已观察😀 REDACTED 与引号\"和反斜线\\"));
+                }
+                int turn = ordinary.incrementAndGet();
+                if (turn == 1) {
+                    Map<String, Object> message = listFilesTurn(turn);
+                    message.put("content", "界".repeat(350_000));
+                    return message;
+                }
+                assertEquals(2, turn);
+                String content = objects(request.get("messages")).stream().map(message -> str(message, "content")).filter(value -> value.startsWith("上下文检查点")).findFirst().orElseThrow();
+                checkpoint.set(content.substring(content.indexOf('\n') + 1));
+                return obj("role", "assistant", "content", "canonical checkpoint accepted");
+            };
+            Map<String, Object> result = fixture.run(); assertEquals("SUCCEEDED", result.get("status"), result.toString());
+            assertEquals(2, ordinary.get()); assertEquals(1, compactions.get()); assertEquals(3, fixture.httpCalls.get());
+            Map<String, Object> compacted = fixture.store.list("modelRequest").stream().filter(request -> "CONTEXT_COMPACTION".equals(str(request, "requestKind"))).findFirst().orElseThrow();
+            compactionId = str(compacted, "id"); Map<String, Object> details = map(compacted, "contextCompaction");
+            assertEquals("SUCCEEDED", compacted.get("state")); assertEquals("APPLIED", details.get("status")); assertEquals("BYTE_LIMIT", details.get("trigger"));
+            assertEquals(List.of(sourceRequestId.get()), details.get("sourceRequestIds")); assertEquals(0, num(details, "retainedTurns", -1));
+            persistedSummary = str(details, "summary"); persistedDigest = str(details, "summaryDigest");
+            assertEquals(checkpoint.get(), persistedSummary);
+            Map<String, Object> summary = mapper.readValue(persistedSummary, new com.fasterxml.jackson.core.type.TypeReference<>() {});
+            assertEquals(objective.replace("REDACTED", "[REDACTED]"), summary.get("objective"));
+            assertEquals(4_000, str(summary, "objective").length()); assertFalse(persistedSummary.contains("[[REDACTED]]"));
+            assertTrue(str(objects(summary.get("completed")).getFirst(), "text").contains("😀 [REDACTED]"));
+            assertEquals(java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(mapper.writeValueAsBytes(summary))), persistedDigest);
+            assertEquals(3, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1));
+            assertEquals(3, num(map(result, "usage"), "modelRequests", -1)); assertEquals(0, fixture.resources.activeModels());
+            assertTrue(fixture.resources.snapshot().values().stream().allMatch(value -> value == 0)); assertFalse(fixture.cancelled.get()); assertTrue(fixture.errors.isEmpty(), fixture.errors.toString());
+        }
+        try (var reopened = new ExecutionStore(mapper, directory.resolve("core-data").toString())) {
+            Map<String, Object> details = map(reopened.get("modelRequest", compactionId), "contextCompaction");
+            assertEquals("APPLIED", details.get("status")); assertEquals(persistedSummary, details.get("summary")); assertEquals(persistedDigest, details.get("summaryDigest"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CREDENTIAL_CHANGE", "DIGEST_MISMATCH", "UNPAIRED_SURROGATE"})
+    void actualWorkerStopsAfterCoreSummaryIntegrityRejection(String rejection) throws Exception {
+        String compactionId;
+        try (var fixture = new Fixture()) {
+            AtomicInteger ordinary = new AtomicInteger(), appliedCallbacks = new AtomicInteger(), failedCallbacks = new AtomicInteger();
+            fixture.beforeCompactionFinished = callback -> {
+                if ("APPLIED".equals(str(callback, "state"))) {
+                    appliedCallbacks.incrementAndGet();
+                    if ("CREDENTIAL_CHANGE".equals(rejection)) {
+                        Map<String, Object> route = new java.util.LinkedHashMap<>(fixture.route);
+                        route.put("apiKey", "new-credential-after-summary-preparation"); fixture.catalog.saveRoute(route);
+                    } else if ("DIGEST_MISMATCH".equals(rejection)) map(callback, "details").put("summaryDigest", "0".repeat(64));
+                } else if ("FAILED".equals(str(callback, "state"))) failedCallbacks.incrementAndGet();
+            };
+            fixture.response = (round, request) -> {
+                if (request.containsKey("tools")) {
+                    assertEquals(1, ordinary.incrementAndGet(), "A rejected summary must stop further ordinary HTTP requests");
+                    Map<String, Object> message = listFilesTurn(1); message.put("content", "界".repeat(350_000)); return message;
+                }
+                String sourceId = str(fixture.store.list("modelRequest").stream().filter(value -> "MODEL_RESPONSE".equals(str(value, "requestKind")) && "SUCCEEDED".equals(str(value, "state"))).findFirst().orElseThrow(), "id");
+                String objective = "UNPAIRED_SURROGATE".equals(rejection) ? "Invalid " + Character.toString((char) 0xD800) : "Preserve the original work";
+                return obj("role", "assistant", "content", compactionSummary(sourceId, objective));
+            };
+            Map<String, Object> result = fixture.run(); assertEquals("FAILED", result.get("status"), result.toString());
+            assertEquals(1, ordinary.get()); assertEquals(2, fixture.httpCalls.get()); assertEquals(2, fixture.store.list("modelRequest").size());
+            assertEquals("UNPAIRED_SURROGATE".equals(rejection) ? 0 : 1, appliedCallbacks.get()); assertEquals(1, failedCallbacks.get());
+            Map<String, Object> compacted = fixture.store.list("modelRequest").stream().filter(request -> "CONTEXT_COMPACTION".equals(str(request, "requestKind"))).findFirst().orElseThrow();
+            compactionId = str(compacted, "id"); assertEquals("SUCCEEDED", compacted.get("state"));
+            assertEquals("FAILED", map(compacted, "contextCompaction").get("status")); assertFalse(map(compacted, "contextCompaction").containsKey("summary"));
+            assertEquals(2, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1)); assertEquals(2, num(map(result, "usage"), "modelRequests", -1));
+            assertEquals(0, fixture.resources.activeModels()); assertTrue(fixture.resources.snapshot().values().stream().allMatch(value -> value == 0)); assertFalse(fixture.cancelled.get()); assertTrue(fixture.errors.isEmpty(), fixture.errors.toString());
+        }
+        try (var reopened = new ExecutionStore(mapper, directory.resolve("core-data").toString())) {
+            Map<String, Object> details = map(reopened.get("modelRequest", compactionId), "contextCompaction");
+            assertEquals("FAILED", details.get("status")); assertFalse(details.containsKey("summary")); assertEquals(2, reopened.list("modelRequest").size());
         }
     }
 
@@ -408,6 +578,57 @@ class ProcessWorkspaceRuntimeTest {
             }
             assertEquals(3, round); return obj("role", "assistant", "content", completed);
         } catch (java.io.IOException exception) { throw new AssertionError("Actual file read receipt could not be parsed", exception); }
+    }
+
+    private static Map<String, Object> listFilesTurn(int turn) {
+        return obj("role", "assistant", "content", null, "tool_calls", List.of(obj("id", "compact-list-" + turn, "type", "function", "function", obj("name", "list_files", "arguments", "{}"))));
+    }
+
+    private String compactionSummary(String sourceId, String objective) {
+        return compactionSummary(sourceId, objective, "Observed the original file listing");
+    }
+
+    private String compactionSummary(String sourceId, String objective, String completed) {
+        try {
+            Map<String, Object> summary = obj("objective", objective);
+            for (String field : List.of("requirements", "decisions", "completed", "active", "blocked", "failures", "unknowns", "unresolved", "nextSteps")) summary.put(field, List.of());
+            summary.put("completed", List.of(obj("text", completed, "sourceRequestIds", List.of(sourceId))));
+            return mapper.writeValueAsString(summary);
+        } catch (java.io.IOException exception) { throw new AssertionError(exception); }
+    }
+
+    private void assertRedactedCompactionSummary(String encoded, String credential) {
+        try {
+            var summary = mapper.readTree(encoded);
+            for (String text : List.of(summary.path("objective").asText(), summary.path("completed").path(0).path("text").asText())) {
+                assertFalse(text.contains(credential)); assertTrue(text.contains("[REDACTED]"));
+            }
+        } catch (java.io.IOException exception) { throw new AssertionError("The actual checkpoint must remain parseable JSON", exception); }
+    }
+
+    private void assertDecodedPreviewDoesNotContainCredential(String encoded, String credential) {
+        var pending = new java.util.ArrayDeque<com.fasterxml.jackson.databind.JsonNode>();
+        var seen = new java.util.HashSet<String>();
+        pending.add(mapper.getNodeFactory().textNode(encoded));
+        while (!pending.isEmpty()) {
+            var node = pending.removeFirst();
+            if (node.isContainerNode()) {
+                node.elements().forEachRemaining(pending::addLast);
+            } else if (node.isTextual() && seen.add(node.textValue())) {
+                String text = node.textValue(), escaped = credential;
+                for (int layer = 0; layer < 5; layer++) {
+                    assertFalse(text.contains(escaped), "Stored request previews must not retain a credential after JSON decoding");
+                    try {
+                        String quoted = mapper.writeValueAsString(escaped);
+                        escaped = quoted.substring(1, quoted.length() - 1);
+                    } catch (java.io.IOException exception) { throw new AssertionError(exception); }
+                }
+                try {
+                    var decoded = mapper.readTree(text);
+                    if (decoded != null && (decoded.isContainerNode() || decoded.isTextual())) pending.add(decoded);
+                } catch (java.io.IOException ignored) { }
+            }
+        }
     }
 
     private static void git(Path workspace, String... arguments) throws Exception {

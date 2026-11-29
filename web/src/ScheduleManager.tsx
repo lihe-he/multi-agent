@@ -182,7 +182,7 @@ function ScheduleEditor({ schedule, projects, routes, onClose, onSaved }: {
   const [mode, setMode] = useState(original?.mode || 'LEAD');
   const [acceptance, setAcceptance] = useState(original?.contract?.acceptance?.join('\n') || '关键变化已检查并记录\n所有指定验证均通过');
   const [commands, setCommands] = useState(original?.contract?.commands?.join('\n') || 'npm test');
-  const [maxCalls, setMaxCalls] = useState(original?.budget?.maxCalls || 24);
+  const [maxCalls, setMaxCalls] = useState(original?.budget?.maxCalls || 128);
   const [reserveCalls, setReserveCalls] = useState(original?.budget?.reserveCalls || 6);
   const [includeChanges, setIncludeChanges] = useState(Boolean(original?.includeChanges));
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');

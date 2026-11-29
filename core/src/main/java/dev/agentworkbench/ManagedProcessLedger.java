@@ -369,9 +369,43 @@ public final class ManagedProcessLedger {
      * 后代快照前后均核验原父进程；身份变化或无法核验时不采用新增后代。
      */
     public static List<ProcessHandle> originalDescendants(ProcessHandle parent, String startedAt) {
+        if (System.getProperty("os.name", "").startsWith("Windows"))
+            return originalDescendants(parent, startedAt, () -> windowsDescendants(parent.pid(), startedAt));
         if (!originalParent(parent, startedAt)) return List.of();
         List<ProcessHandle> captured = parent.descendants().toList();
         return originalParent(parent, startedAt) ? captured : List.of();
+    }
+
+    /**
+     * 快照失败重新使用原枚举；回退前与完成后仍核验同一父身份。
+     */
+    static List<ProcessHandle> originalDescendants(ProcessHandle parent, String startedAt, java.util.function.Supplier<List<ProcessHandle>> snapshot) {
+        if (!originalParent(parent, startedAt)) return List.of();
+        List<ProcessHandle> captured;
+        try { captured = snapshot.get(); }
+        catch (RuntimeException | LinkageError exception) {
+            if (!originalParent(parent, startedAt)) return List.of();
+            captured = parent.descendants().toList();
+        }
+        return originalParent(parent, startedAt) ? captured : List.of();
+    }
+
+    /**
+     * 每次重新捕获 Windows 关系，仅为选中后代读取句柄并核验出生时间。
+     */
+    private static List<ProcessHandle> windowsDescendants(long pid, String startedAt) {
+        return windowsDescendants(pid, startedAt, WindowsProcessSnapshot.captureDetails(), ProcessHandle::of);
+    }
+
+    static List<ProcessHandle> windowsDescendants(long pid, String startedAt, Map<Long, WindowsProcessSnapshot.ProcessDetails> snapshot,
+                                                 java.util.function.LongFunction<java.util.Optional<ProcessHandle>> handles) {
+        List<ProcessHandle> captured = new ArrayList<>();
+        for (WindowsProcessSnapshot.ProcessDetails child : WindowsDescendantSnapshot.select(snapshot, pid, startedAt)) {
+            ProcessHandle handle = handles.apply(child.pid()).orElseThrow(() -> new IllegalStateException("Windows 后代已离开原快照"));
+            if (!originalParent(handle, child.birth())) throw new IllegalStateException("Windows 后代身份已变化或无法核验");
+            captured.add(handle);
+        }
+        return List.copyOf(captured);
     }
 
     private static boolean originalParent(ProcessHandle parent, String startedAt) {

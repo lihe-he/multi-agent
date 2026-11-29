@@ -2,6 +2,8 @@ package dev.agentworkbench.runtime;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
@@ -53,6 +55,24 @@ class WorkspaceWriteGuardTest {
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < until) { if (condition.getAsBoolean()) return; Thread.sleep(20); }
         fail("original guard process did not reach its recorded boundary");
+    }
+
+    /**
+     * 原进程退出不等于原生锁立即可用，先核对同一锁文件已释放。
+     */
+    private void awaitNativeLock(Map<String, Object> grant) throws Exception {
+        Path lock = Path.of(str(grant, "lockPath")); String expectedKey = str(grant, "fileKey"); assertFalse(expectedKey.isBlank());
+        try (var channel = FileChannel.open(lock, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
+            await(() -> {
+                try {
+                    assertEquals(expectedKey, WorkspaceFileIdentity.key(lock));
+                    try (FileLock nativeLock = channel.tryLock()) {
+                        if (nativeLock == null) return false;
+                        assertEquals(expectedKey, WorkspaceFileIdentity.key(lock)); return true;
+                    }
+                } catch (IOException exception) { throw new UncheckedIOException(exception); }
+            });
+        }
     }
 
     @Test
@@ -112,6 +132,7 @@ class WorkspaceWriteGuardTest {
             try (var competitor = guard(alias)) {
                 assertThrows(IllegalArgumentException.class, () -> competitor.acquire(identityUnchecked(data, "alias-competitor")));
                 stop(child, str(grant, "processStartedAt"));
+                awaitNativeLock(grant);
                 assertThrows(IllegalArgumentException.class, () -> competitor.acquire(identityUnchecked(data, "alias-competitor")));
                 assertIdentity(original, map(read(Path.of(str(grant, "manifestPath"))), "identity"));
                 competitor.release(original, "original crashed JVM and effects checked");

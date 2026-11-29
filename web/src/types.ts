@@ -154,6 +154,13 @@ export interface TeamMessage { id: string; sequence: number; content: string; se
 export interface ModelRequest {
   id: string; taskId: string; agentRunId: string; stage: string; sequence: number; attempt: number;
   engine: string; model?: string; state: string; unit: string; createdAt: string; endedAt?: string; elapsedMs?: number;
+  requestKind?: string;
+  contextCompaction?: {
+    status: 'PREPARED' | 'APPLIED' | 'FAILED' | 'UNKNOWN';
+    trigger?: string; turnStart?: number; turnEnd?: number; turnsSincePrevious?: number;
+    sourceDigest?: string; sourceMessageCount?: number; sourceRequestIds?: string[];
+    summaryDigest?: string; summary?: string; reason?: string;
+  };
   httpStatus?: number; providerRequestId?: string; responseId?: string; responseModel?: string; finishReason?: string;
   inputBytes?: number; inputDigest?: string; messageCount?: number; toolCount?: number;
   inputPreview?: string; inputTruncated?: boolean;

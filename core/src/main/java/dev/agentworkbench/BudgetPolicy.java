@@ -10,7 +10,7 @@ public final class BudgetPolicy {
     private BudgetPolicy() { }
 
     public static boolean acquire(Map<String, Object> budget, boolean verification) {
-        int max = num(budget, "maxCalls", 24);
+        int max = num(budget, "maxCalls", 128);
         int used = num(budget, "usedCalls", 0);
         int reserved = Math.max(0, num(budget, "reserveCalls", 6) - num(budget, "usedReservedCalls", 0));
         if (used >= max || (!verification && used + reserved >= max)) { return false; }

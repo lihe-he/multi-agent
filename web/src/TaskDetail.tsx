@@ -142,8 +142,8 @@ function EvidenceCard({ item, target = false, invalidated = false }: { item: Evi
 }
 
 function BudgetDialog({ task, onClose, onSaved }: { task: Task; onClose: () => void; onSaved: () => Promise<void> }) {
-  const [max, setMax] = useState(task.budget?.maxCalls || 24);
-  const [reserve, setReserve] = useState(task.budget?.reserveCalls || 4);
+  const [max, setMax] = useState(task.budget?.maxCalls || 128);
+  const [reserve, setReserve] = useState(task.budget?.reserveCalls || 6);
   const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
   return <Modal title="调整根任务预算" description={`此前已使用 ${task.budget?.usedCalls || 0} 次调用，累计计数不会重置。`} onClose={onClose}><form onSubmit={async e => { e.preventDefault(); setSaving(true); setError(''); try { if (reserve >= max) throw new Error('验证预留必须小于总预算'); await api(`/tasks/${task.id}/budget`, { method: 'POST', body: JSON.stringify({ maxCalls: max, reserveCalls: reserve }) }); await onSaved(); onClose(); } catch (e) { setError((e as Error).message); } finally { setSaving(false); } }}><div className="form-body"><Field label="总调用预算"><input type="number" min={Math.max(2, task.budget?.usedCalls || 0)} max={1000} value={max} onChange={e => setMax(Number(e.target.value))} /></Field><Field label="验证与审查预留"><input type="number" min={1} max={999} value={reserve} onChange={e => setReserve(Number(e.target.value))} /></Field>{error && <div className="form-error" role="alert">{error}</div>}</div><footer><button className="button secondary" type="button" onClick={onClose}>取消</button><SaveButton busy={saving}>更新预算</SaveButton></footer></form></Modal>;
 }

@@ -13,6 +13,16 @@ public interface ModelCallObserver extends BooleanSupplier {
     default String lastRequestId() { return ""; }
 
     /**
+     * 上下文摘要落入历史前由核心执行凭据脱敏。
+     */
+    default String redactContextSummary(String summary) { return summary; }
+
+    /**
+     * 保存独立的摘要校验和应用终态，不改写供应商请求回执。
+     */
+    default void contextCompactionFinished(String requestId, String state, Map<String, Object> details) { }
+
+    /**
      * 可选的阶段输入只由核心按原领取投影，不从模型或 Worker 参数取得。
      */
     default Map<String, Object> stageInput(Map<String, Object> lease) { return Map.of(); }

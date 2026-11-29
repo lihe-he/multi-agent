@@ -1,6 +1,6 @@
 # 模型请求追踪协议
 
-适用版本：0.2.0-alpha.7 起，alpha.8 增加动态团队来源。`ModelRequest` 表示一次已承诺根预算的 API 请求或 CLI 会话，归属一个实际 AgentRun。请求收到结果、Agent 阶段完成、独立审查意见和根任务人工验收分别记录。
+适用版本：0.2.0-alpha.7 起，alpha.8 增加动态团队来源，alpha.33 增加 API 上下文压缩来源与应用状态。`ModelRequest` 表示一次已承诺根预算的 API 请求或 CLI 会话，归属一个实际 AgentRun。请求收到结果、摘要应用、Agent 阶段完成、独立审查意见和根任务人工验收分别记录。
 
 ## 查询与交付
 
@@ -19,6 +19,8 @@
 | `taskExecutionId`, `dispatchActionId` | alpha.12 原 AgentRun 所属根尝试与动作；请求终态和来源不因根核对或新尝试改变，历史缺失来源不补造 |
 | `teamId`, `subtaskId`, `parentRunId`, `definitionId`, `definitionVersion`, `depth` | alpha.8 动态运行存在时从实际 AgentRun 派生的团队、父子与固定定义来源；没有该关系的旧请求不补造 |
 | `sequence`, `round`, `attempt` | 运行内已承诺调用的序号、运行器协议轮次、请求尝试号；当前不自动重试，attempt 固定为 1 |
+| `requestKind` | alpha.33 起由运行器记录 `MODEL_RESPONSE`、`CONTEXT_COMPACTION` 或 `CLI_SESSION`；旧记录缺少该字段时不推测补写 |
+| `contextCompaction` | 仅压缩请求具有的来源、触发原因和摘要应用状态，字段与状态见下文；不替代请求自身的传输终态 |
 | `routeId`, `routeVersion`, `engine`, `model`, `unit` | 运行的固定路由和调用单位；unit 为 API_REQUEST 或 CLI_SESSION，不复制密钥和整个路由配置 |
 | `state`, `createdAt`, `endedAt`, `elapsedMs` | 派发状态、UTC 开始/结束时间及本地耗时；请求结束前没有结束字段 |
 | `inputBytes`, `inputDigest`, `messageCount`, `toolCount` | API 序列化请求体或 CLI 提示词的 UTF-8 字节数和 SHA-256，API 消息及工具定义数量；不包含 Authorization 头 |
@@ -33,7 +35,7 @@
 
 构造可发送请求后，核心在同一事务写入根预算、AgentRun 调用数、请求身份及事件，然后才允许派发。预算拒绝不创建请求；存储失败全部回滚，并封闭新增派发。已经承诺但未成功发送的额度不退款，调用数字不能当作供应商计费凭证。
 
-alpha.12 根恢复见[根派发协议](./task-dispatch-contract.md)。原已领取尝试缺少回执时，原请求和累计预算不重放；核对后新尝试使用新的根身份。数据库 schema 为 6，请求实体版本与 API 仍为 1。
+alpha.12 根恢复见[根派发协议](./task-dispatch-contract.md)。原已领取尝试缺少回执时，原请求和累计预算不重放；核对后新尝试使用新的根身份。alpha.12 当时的数据库 schema 为 6；当前 schema 为 13，请求实体版本与 API 仍为 1。
 
 | 状态 | 可证明的事实 |
 | --- | --- |
@@ -47,6 +49,42 @@ alpha.12 根恢复见[根派发协议](./task-dispatch-contract.md)。原已领�
 
 API 追踪围住每轮传输和协议回执，工具执行另走原权限、预算与证据路径。取消在途 HTTP 等待会取消本地 future，但请求仍记 UNKNOWN/LOCAL_CANCEL_WAIT，不能证明供应商停止执行或取消费用。当前没有请求重试或单独的请求恢复接口。
 
+## API 上下文压缩
+
+alpha.33 的计数单位是单个 API AgentRun 内通过协议校验的成功 assistant 响应轮。一轮包含该响应的全部工具调用及其完整回执；无工具的最终回答结束运行，不为最终回答另发压缩请求。计数不跨 AgentRun 延续，不代表用户与工作台的对话轮数；CLI 内部轮次不可观测，不纳入计数。
+
+每次下一普通模型请求前，运行器先纳入可用的团队收件箱资料，再检查是否已累计 99 个响应轮，或当前序列化消息达到 1,000,000 个 UTF-8 字节；任一条件满足即触发压缩。99 轮为周期阈值，1,000,000 字节为提前触发阈值，1,500,000 字节为硬上限，不是模型 Token 窗口估算。压缩只在完整工具调用组的边界发生，摘要请求本身也不得超过硬上限；无法在边界内安全压缩时停止后续请求。
+
+压缩继续使用当前运行的固定 API 路由和原模型请求观察路径。摘要请求承诺一次根预算、一次 AgentRun 调用并累计可观测用量，但不增加响应轮数；成功应用后才重新累计下一周期的响应轮。根任务默认总预算为 128、验证与独立审查预留为 6；现有任务保存的预算不因默认值变化而改写。摘要不能借用当前运行原本无权使用的验证预留，也不产生额外权限。
+
+候选上下文保留原始系统规则和完整初始任务目标，以 assistant 资料消息加入结构化摘要，并保留最多 8 个最近完整轮；为满足字节阈值可以少留近期轮次，不能只保留半组工具调用或回执。摘要固定包含 `objective`、`requirements`、`decisions`、`completed`、`active`、`blocked`、`failures`、`unknowns`、`unresolved` 与 `nextSteps`；除 `objective` 外，各事实项使用 `text` 和非空 `sourceRequestIds`。引用必须属于当前 AgentRun 中先前成功的普通 `MODEL_RESPONSE` 请求，不能引用压缩请求、其他运行或失败/未知请求。来源集合在当前运行内累计，第二次压缩不会只保留最近 99 个来源身份；来源引用用于定位原请求，不证明模型摘要的自然语言判断必然正确。摘要不改写原授权、文件版本、工具账本或完整持久请求历史。
+
+核心为当前观察器持有的同一成功 `CONTEXT_COMPACTION` 请求回执，在其应用状态仍为 `PREPARED` 时暂存首次核心脱敏后的规范 `summary`。再次准备必须提交与缓存逐字符相同的规范摘要，直接返回原值；提交不同摘要返回 409 并使该准备失效。准备缓存只属于该观察器及原回执，不持久化为可恢复的应用授权；开始或结束下一请求、完成一次应用或失败回调尝试时均清除。
+
+`APPLIED` 回调须复核原任务、AgentRun、当前观察器的同一准备与成功回执、`requestKind=CONTEXT_COMPACTION`、`state=SUCCEEDED` 及 `contextCompaction.status=PREPARED`，并要求回调 `summary` 与缓存精确相同。核心随后重新校验完整十字段结构、字段长度及该回执允许的来源，复核 `summaryDigest` 后直接保存缓存值，不再次脱敏。`summaryDigest` 是验证后 Map 经 Jackson `writeValueAsBytes(validatedMap)` 序列化字节的 SHA-256，不能替换为规范摘要字符串直接编码成 UTF-8 后的摘要。
+
+准备时同时固定参与脱敏的去重凭据值集合代次；准备后该集合发生过变化，旧准备即不能应用，不能用旧摘要继续派发。路由版本或数量变化若未改变该去重集合，已有准备继续有效，包括以同一凭据保存路由。摘要原始文本、JSON 解码后的字段名与字符串值、脱敏后的文本均拒绝未配对 UTF-16 代理项；合法代理对和 emoji 不因此被拒绝。
+
+`contextCompaction` 保存以下来源与结果：
+
+| 字段 | 含义 |
+| --- | --- |
+| `trigger` | `TURN_LIMIT` 或 `BYTE_LIMIT` |
+| `turnStart`, `turnEnd`, `turnsSincePrevious` | 本次周期的响应轮范围与轮数；不以请求 `round` 或 `sequence` 代替 |
+| `sourceDigest`, `sourceMessageCount` | 压缩前序列化消息的 SHA-256 与消息数 |
+| `sourceRequestIds` | 当前 AgentRun 中此前成功普通请求的累计去重身份，持久层复核同运行、成功状态、普通类型及先后次序 |
+| `status`, `reason`, `finishedAt` | 摘要准备/应用状态、存在时的失败或未知原因与完成时间 |
+| `summary`, `summaryDigest`, `retainedTurns` | 应用成功时保存的脱敏结构化摘要、摘要 SHA-256 与实际保留的近期完整轮数 |
+
+| 摘要状态 | 可证明的事实 |
+| --- | --- |
+| `PREPARED` | 来源与请求身份已经持久化，尚未收到摘要应用终态；即使请求 `state=SUCCEEDED` 也不能据此认定已应用 |
+| `APPLIED` | 摘要通过结构校验，候选上下文已准备且应用结果已保存，可以继续下一普通请求 |
+| `FAILED` | 摘要请求明确失败，或成功响应后的摘要校验/应用失败；请求自身仍保留已收到响应的真实终态 |
+| `UNKNOWN` | 传输、停止等待、重启或运行收尾时缺少可证明的摘要应用结果；不自动重试或推测应用成功 |
+
+摘要校验或应用失败、取消、预算不足、传输结果未知及硬上限拒绝时，运行器保留压缩前上下文并停止后续普通请求，不带着未确认摘要继续执行。预算不足或派发前拒绝可能根本没有创建压缩请求，不能为其补造 `FAILED` ModelRequest。已承诺的请求额度不退款，已成功的普通请求和工具事实不被压缩状态覆盖。来源与自定策略见[压缩研究](./research/context-compaction-2026-11-28.md)。
+
 ## 用量与内容边界
 
 API 将 `prompt_tokens`、`completion_tokens`、`prompt_tokens_details.cached_tokens` 和 `completion_tokens_details.reasoning_tokens` 分别映射到 inputTokens、outputTokens、cachedInputTokens、reasoningTokens。缺失、负数或非整数值为字符串 `UNKNOWN`；明确返回的 0 保留为数字 0。费用始终 UNKNOWN，尚未接入供应商账单或价格换算。
@@ -55,6 +93,6 @@ AgentRun 的运行器汇总只有在每次已承诺请求都提供相应 Token �
 
 CLI 只观测一次会话，内部模型请求数、Token 和费用均未知，不使用一条会话记录推测其内部调用。CLI 的本地耗时包含整个会话；API 请求耗时包含本地等待和解析，不包含后续工具执行。
 
-已配置路由凭据在截断前经现有脱敏器移除，身份和异常文本也走同一规则；原始 HTTP 错误体不进入请求记录。片段以纯文本呈现。当前本机工作台保存这些片段，用于任务内输入输出核对；脱敏只覆盖已知凭据，不代表删除了项目内容或全部个人信息。记录没有发送到遥测服务，内容采集开关、保留治理与完整敏感内容识别仍待实现。
+已配置路由凭据在截断前经现有脱敏器移除，身份和异常文本也走同一规则；原始 HTTP 错误体不进入请求记录。alpha.33 的 API 输入输出预览逐层解码 JSON 后对文本值和字段名脱敏，最多处理 16 层；结构化片段解析失败、深度超限或脱敏后字段重名时省略对应内容。压缩请求不保存原始输出预览，只有通过结构校验的脱敏摘要才独立保存。CLI 原文本预览沿用既有脱敏路径。片段以纯文本呈现。当前本机工作台保存这些片段，用于任务内输入输出核对；脱敏只覆盖已知凭据，不代表删除了项目内容或全部个人信息。记录没有发送到遥测服务，内容采集开关、保留治理与完整敏感内容识别仍待实现。
 
-复用 SQLite `entities` 的 modelRequest 类型及局部索引，数据库 schema 仍为 3，API 仍为 1。旧版本不存在的内部请求不推测补造。alpha.8 的[动态团队协议](./team-contract.md)使用该次成功请求的持久身份关联委派、消息、采纳和 MCP 原来源，全部后代仍使用原根预算。本协议完成 F16 的逐轮定位基础；alpha.30 的用量趋势见[独立契约](./usage-trends-contract.md)。供应商计费核对、定时调度和完整 F21 继续实施。
+复用 SQLite `entities` 的 modelRequest 类型及局部索引；首次引入时数据库 schema 为 3，当前为 13，alpha.33 不新增迁移，API 仍为 1。旧版本不存在的内部请求不推测补造。alpha.8 的[动态团队协议](./team-contract.md)使用该次成功请求的持久身份关联委派、消息、采纳和 MCP 原来源，全部后代仍使用原根预算。本协议完成 F16 的逐轮定位基础；alpha.30 的用量趋势见[独立契约](./usage-trends-contract.md)，alpha.31–32 的本机每日调度见[调度契约](./schedule-contract.md)。供应商计费核对、跨核心/远程调度、完整备份恢复及其余 F21 范围继续实施。

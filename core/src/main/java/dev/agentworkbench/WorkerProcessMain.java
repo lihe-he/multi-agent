@@ -408,7 +408,7 @@ public final class WorkerProcessMain {
                     "processStartedAt", startedAt, "callSequence", sequence, "callbackSequence", ++callbacks, "action", action, "arguments", arguments));
                 try {
                     while (true) {
-                        if (stopped() && !Set.of("MODEL_END", "RESOURCE_CLOSE", "MCP", "TOOL", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END").contains(action)) throw new CancellationException("原 Worker 调用已停止");
+                        if (stopped() && !Set.of("MODEL_END", "CONTEXT_COMPACTION_FINISHED", "RESOURCE_CLOSE", "MCP", "TOOL", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END").contains(action)) throw new CancellationException("原 Worker 调用已停止");
                         try { return result.get(150, TimeUnit.MILLISECONDS); } catch (TimeoutException ignored) { }
                     }
                 } catch (InterruptedException exception) { Thread.currentThread().interrupt(); throw new CancellationException("原 Worker 回调被停止"); }
@@ -446,6 +446,16 @@ public final class WorkerProcessMain {
             @Override public boolean begin(Map<String, Object> metadata) { receiptId = ""; return Boolean.TRUE.equals(callback("MODEL_BEGIN", obj("metadata", metadata))); }
             @Override public void end(Map<String, Object> observation) { receiptId = java.util.Objects.toString(callback("MODEL_END", obj("observation", observation)), ""); }
             @Override public String lastRequestId() { return receiptId; }
+            @Override public String redactContextSummary(String summary) {
+                Object safe = callback("CONTEXT_SUMMARY_REDACT", obj("requestId", receiptId, "summary", summary));
+                if (!(safe instanceof String text)) throw new IllegalStateException("核心上下文摘要缺少脱敏回执");
+                return text;
+            }
+            @Override public void contextCompactionFinished(String requestId, String state, Map<String, Object> details) {
+                if (!Boolean.TRUE.equals(callback("CONTEXT_COMPACTION_FINISHED", obj("requestId", requestId, "state", state, "details", details)))) {
+                    throw new IllegalStateException("核心上下文压缩缺少原完成回执");
+                }
+            }
             @Override public Map<String, Object> checkpointContext() { return bool(parameters, "hasCheckpoints", false) ? valueMap(callback("CHECKPOINT_CONTEXT", obj())) : obj(); }
             @Override public void checkpoint(Map<String, Object> descriptor) { callback("CHECKPOINT", obj("descriptor", descriptor)); }
             @Override public AgentToolSession tools() { return bool(parameters, "hasTools", false) ? tools : null; }

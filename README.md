@@ -4,7 +4,9 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发版本为 **0.2.0-alpha.29**。显式要求操作系统沙箱的原生 CLI 路由在 Linux 上使用 bubblewrap：只挂载系统运行目录与当前工作区，隔离用户目录、临时文件和继承环境，强制只读或工作区写入及网络权限。启动前实际验证命名空间与 seccomp；能力缺失、外部 Git 元数据或共享对象依赖会在交付提示及承诺模型预算前拒绝。Windows、macOS 的严格策略仍为 `UNAVAILABLE`。Linux 运行要求和验证边界见[沙箱约定](./docs/native-sandbox-contract.md)与[固定开源研究](./docs/research/linux-native-sandbox-2026-11-26.md)。
+当前开发版本为 **0.2.0-alpha.33**。API AgentRun 每 99 个成功 assistant 响应轮自动压缩上下文，达到 1,000,000 字节时提前触发；摘要与工具来源、调用额度及应用终态分别保存。该轮数只在单次 API 运行中累计，不代表用户会话轮次，CLI 内部轮次仍不可观测。完整规则见[模型请求协议](./docs/model-request-contract.md#api-上下文压缩)与[开源研究](./docs/research/context-compaction-2026-11-28.md)。
+
+显式要求操作系统沙箱的原生 CLI 路由在 Linux 上使用 bubblewrap：只挂载系统运行目录与当前工作区，隔离用户目录、临时文件和继承环境，强制只读或工作区写入及网络权限。启动前实际验证命名空间与 seccomp；能力缺失、外部 Git 元数据或共享对象依赖会在交付提示及承诺模型预算前拒绝。Windows、macOS 的严格策略仍为 `UNAVAILABLE`。Linux 运行要求和验证边界见[沙箱约定](./docs/native-sandbox-contract.md)与[固定开源研究](./docs/research/linux-native-sandbox-2026-11-26.md)。
 
 原生 CLI 继续根据结构化终态、独立 stdout 和原进程收尾事实判断结果；中间输出、非零退出冲突、截断或缺少终态保持 `UNKNOWN`，原会话预算保留。Workflow 在首次模型请求前收到暂停时使用原 Worker 的取消回执收尾，已有请求或未确认效果继续保留 `UNKNOWN`。真实官方 CLI 登录兼容性和混合阶段仍在实施。
 
@@ -34,7 +36,7 @@ alpha.19 生产提交 `eb666f4` 的 Windows、macOS、Linux CI 已通过，三�
 
 计划确认与显式继续同事务保存根执行尝试和待派发动作。未领取动作可跨重启保留原编号，门禁满足后领取一次；已领取后缺少结果保持 UNKNOWN，核对后继续建立新尝试并沿用累计预算。“任务派发”页和 ZIP 保存完整历史，执行结束与人工验收分别记录。边界见[根派发协议](./docs/task-dispatch-contract.md)。
 
-创建任务可从实际本地或远程分支选择提交，以独立 clone 或锁定的 detached Git worktree 执行。计划保存所选 SHA、源文件与 index 快照，排队期间源变化会要求重新确认；完整 READY 现场在核对原目录、关联、归属和内容后可复用，原未知尝试与规则保留在历史和 ZIP 中。SQLite schema 为 11，API 与 Worker 帧协议仍为 1；旧核心不能打开新库。协议见[启动现场约定](./docs/workspace-selection-contract.md)。
+创建任务可从实际本地或远程分支选择提交，以独立 clone 或锁定的 detached Git worktree 执行。计划保存所选 SHA、源文件与 index 快照，排队期间源变化会要求重新确认；完整 READY 现场在核对原目录、关联、归属和内容后可复用，原未知尝试与规则保留在历史和 ZIP 中。SQLite schema 为 13，API 与 Worker 帧协议仍为 1；旧核心不能打开新库。协议见[启动现场约定](./docs/workspace-selection-contract.md)。
 
 原 Worker 从准备到根收尾持有实际文件锁，写入意图与根领取、授予与操作 ACK 分别同事务保存。模型容量释放和客户端退出保留根保护；丢失回执保持原 UNKNOWN，核对原进程及效果后释放保护，下一次恢复建立新的写入编号。Worker 页、请求/MCP 来源和 ZIP 可查看完整记录，边界见[根写入保护协议](./docs/workspace-write-contract.md)。当前目录执行、跨核心共享现场协调与完整 worktree 归档恢复继续实施。
 

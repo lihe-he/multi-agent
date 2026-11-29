@@ -25,6 +25,10 @@ public class WorkbenchCatalog {
     private final ExecutionNodes nodes;
     private final WorkflowCatalog workflows;
     private final Map<String, String> credentials = new ConcurrentHashMap<>();
+    /**
+     * 凭据版本和路由数量不改变脱敏集合时，已有摘要准备回执继续有效。
+     */
+    private long credentialSetGeneration;
 
     public WorkbenchCatalog(ExecutionStore store, WorkspaceRuntime runtime, PlanValidator validator) {
         this.store = store; this.runtime = runtime; this.validator = validator; this.nodes = new ExecutionNodes(store, runtime); this.workflows = new WorkflowCatalog(store);
@@ -102,7 +106,7 @@ public class WorkbenchCatalog {
         if (!projectId.isBlank()) store.get("project", projectId);
         if (!routeId.isBlank() && !"API".equals(str(store.get("route", routeId), "engine"))) throw new ApiException(400, "动态 Agent 定义只支持 API 路由");
         int maxCalls = num(input, "maxCalls", 8);
-        if (maxCalls < 1 || maxCalls > 32) throw new ApiException(400, "单次副 Agent 调用上限为 1 至 32");
+        if (maxCalls < 1 || maxCalls > 1000) throw new ApiException(400, "单次副 Agent 调用上限为 1 至 1000");
         Map<String, Object> definition = obj("id", definitionId, "version", previous == null ? 1 : num(previous, "version", 1) + 1,
             "projectId", projectId, "routeId", routeId, "name", required(input, "name", 160), "role", required(input, "role", 64),
             "instructions", required(input, "instructions", 24000), "capabilities", AgentPermissions.capabilities(input.get("capabilities")),
@@ -173,6 +177,7 @@ public class WorkbenchCatalog {
             "version", prior == null ? 1 : num(prior, "version", 0) + 1, "updatedAt", now(),
             "budgetType", "API".equals(engine) ? "REQUEST_COUNT" : "SOFT_SESSION_COUNT",
             "capabilityNote", "API".equals(engine) ? "平台工具边界；费用与实际模型行为须通过端点验证" : "可信项目中的原生 CLI；请求数、费用与进程外副作用不可完全观测");
+        Set<String> previousCredentials = Set.copyOf(credentials.values());
         if (body.containsKey("apiKey")) {
             String key = str(body, "apiKey");
             if (key.isBlank()) { credentials.keySet().removeIf(identity -> identity.startsWith(routeId + ":")); }
@@ -183,6 +188,7 @@ public class WorkbenchCatalog {
         } else if (prior != null && !sameCredentialIdentity(prior, route)) {
             route.put("credentialNotice", "运行器、供应商或 API 地址已变化；旧密钥不会自动发送到新端点，请重新提供凭据");
         }
+        if (!previousCredentials.equals(Set.copyOf(credentials.values()))) credentialSetGeneration++;
         store.put("route", route);
         return publicRoute(route);
     }
@@ -200,6 +206,11 @@ public class WorkbenchCatalog {
     }
 
     public String credential(String routeId, int version) { return credentials.getOrDefault(routeId + ":" + version, ""); }
+
+    /**
+     * 仅实际脱敏凭据集合变化时递增；摘要准备和落盘在目录监视器内核对。
+     */
+    synchronized long credentialSetGeneration() { return credentialSetGeneration; }
 
     public String redact(String text) {
         String result = text;
@@ -300,7 +311,7 @@ public class WorkbenchCatalog {
         scope = AgentPermissions.scope(scope);
         Map<String, Object> contract = obj("id", id(), "version", 1, "scope", scope, "acceptance", acceptance, "commands", commands,
             "permissions", List.of("read", "search", "write", "verify"), "createdAt", now(), "confirmed", false);
-        int max = num(map(body, "budget"), "maxCalls", 24), reserve = num(map(body, "budget"), "reserveCalls", 6);
+        int max = num(map(body, "budget"), "maxCalls", 128), reserve = num(map(body, "budget"), "reserveCalls", 6);
         if (max < 2 || max > 1000 || reserve < 1 || reserve >= max) { throw new ApiException(400, "调用上限应为 2 至 1000，验证预留必须大于 0 且小于总额度"); }
         String mode = str(body, "mode").toUpperCase(), reason = "由用户指定协作模式";
         if (mode.isBlank() || "AUTO".equals(mode)) {

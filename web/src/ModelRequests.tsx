@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { api } from './api';
 import type { ModelRequest } from './types';
 import { Badge, formatTime } from './ui';
@@ -6,6 +6,15 @@ import { Badge, formatTime } from './ui';
 type RequestPage = { requests: ModelRequest[]; cursor: number; hasMore: boolean };
 const token = (value: number | string | undefined) => typeof value === 'number' ? value.toLocaleString() : '未知';
 const requestLabels: Record<string, string> = { DISPATCHING: '派发中', SUCCEEDED: '已收到结果', FAILED: '请求失败', UNKNOWN: '结果待核对', CANCELLED: '本地已取消' };
+const compactionLabels: Record<string, string> = { PREPARED: '处理中', APPLIED: '已应用', FAILED: '压缩失败', UNKNOWN: '结果待核对' };
+const requestKindLabels: Record<string, string> = { CONTEXT_COMPACTION: '上下文压缩' };
+
+function compactTurnRange(start?: number, end?: number) {
+  if (start === undefined && end === undefined) return '未提供';
+  if (start === undefined) return `至第 ${end} 轮`;
+  if (end === undefined) return `从第 ${start} 轮起`;
+  return start === end ? `第 ${start} 轮` : `第 ${start}–${end} 轮`;
+}
 
 export function ModelRequests({ taskId, runId = '', initialQuery = '' }: { taskId: string; runId?: string; initialQuery?: string }) {
   const [page, setPage] = useState<RequestPage | null>(null);
@@ -33,9 +42,21 @@ export function ModelRequests({ taskId, runId = '', initialQuery = '' }: { taskI
     {error && <p role="alert" className="form-error">{error}</p>}
     {!page && !error && <p className="muted-text">正在读取请求记录…</p>}
     {page && !page.requests.length && <p className="muted-text">尚无匹配的模型请求。旧版本的内部请求不会推测补造。</p>}
-    <div className="agent-run-list">{page?.requests.map(request => <article key={request.id} className="card agent-run request-card">
-      <header><div><h3>{request.stage} · 第 {request.sequence} 次{request.unit === 'CLI_SESSION' ? ' CLI 会话' : ' API 请求'}</h3><p>{request.engine} · {request.model} · {formatTime(request.createdAt)}</p></div><Badge state={request.state}>{requestLabels[request.state]}</Badge></header>
+    <div className="agent-run-list">{page?.requests.map(request => {
+      const compaction = request.contextCompaction;
+      const requestKindLabel = request.requestKind ? requestKindLabels[request.requestKind] || '' : '';
+      const compactionState = compaction?.status;
+      return <article key={request.id} className="card agent-run request-card">
+      <header><div><h3>{requestKindLabel || request.stage} · 第 {request.sequence} 次{request.unit === 'CLI_SESSION' ? ' CLI 会话' : ' API 请求'}</h3><p>{request.engine} · {request.model} · {formatTime(request.createdAt)}</p></div><Badge state={compactionState || request.state}>{compactionState ? compactionLabels[compactionState] || compactionState : requestLabels[request.state]}</Badge></header>
       <dl><dt>耗时</dt><dd>{request.elapsedMs === undefined ? '等待回执' : `${(request.elapsedMs / 1000).toFixed(2)} 秒`}{request.httpStatus !== undefined && ` · HTTP ${request.httpStatus}`}</dd>
+        {request.requestKind && <><dt>请求类型</dt><dd><code>{request.requestKind}</code></dd></>}
+        {compaction && <>
+          <dt>请求状态</dt><dd><code>{request.state}</code> · {requestLabels[request.state] || request.state}</dd>
+          <dt>压缩轮次</dt><dd>{compactTurnRange(compaction.turnStart, compaction.turnEnd)}{compaction.turnsSincePrevious !== undefined && ` · 距上次压缩 ${compaction.turnsSincePrevious} 轮`}</dd>
+          <dt>压缩状态</dt><dd><code>{compaction.status}</code> · {compactionLabels[compaction.status] || compaction.status}{compaction.trigger && <> · 触发 <code>{compaction.trigger}</code></>}</dd>
+          <dt>来源</dt><dd>消息 {compaction.sourceMessageCount ?? '未知'} 条<br />摘要 <code>{compaction.sourceDigest || '未提供'}</code><br />请求 {compaction.sourceRequestIds?.length ? compaction.sourceRequestIds.map(id => <Fragment key={id}><code>{id}</code><br /></Fragment>) : '未提供'}</dd>
+          {(compaction.summaryDigest || compaction.summary) && <><dt>压缩摘要</dt><dd>{compaction.summaryDigest && <><span>摘要 SHA-256 </span><code>{compaction.summaryDigest}</code><br /></>}{compaction.summary && <details><summary>查看压缩摘要</summary><pre className="request-output">{compaction.summary}</pre></details>}</dd></>}
+        </>}
         <dt>用量</dt><dd>输入 {token(request.usage?.inputTokens)} · 输出 {token(request.usage?.outputTokens)} · 缓存读取 {token(request.usage?.cachedInputTokens)} · 推理 {token(request.usage?.reasoningTokens)}<br />费用未知{request.unit === 'CLI_SESSION' && ' · CLI 内部模型请求数未知'}</dd>
         <dt>输入摘要</dt><dd>{request.inputBytes === undefined ? '运行器未提供' : `${request.inputBytes.toLocaleString()} 字节 · ${request.messageCount ?? '未知'} 条消息 · ${request.toolCount ?? '未知'} 项工具`}<br /><code>{request.inputDigest || '摘要未提供'}</code></dd>
         <dt>来源</dt><dd><code>RUN {request.agentRunId}</code><br /><code>REQ {request.id}</code></dd>
@@ -43,12 +64,13 @@ export function ModelRequests({ taskId, runId = '', initialQuery = '' }: { taskI
         {request.workspaceWriteLeaseId && <><dt>现场写入保护</dt><dd><code>{request.workspaceWriteLeaseId}</code></dd></>}
         {(request.providerRequestId || request.responseId) && <><dt>供应商</dt><dd>请求 {request.providerRequestId || '未提供'}<br />响应 {request.responseId || '未提供'}{request.responseModel && ` · ${request.responseModel}`}{request.finishReason && ` · ${request.finishReason}`}</dd></>}
       </dl>
-      {request.errorType && <p className="agent-run-reason"><b>{request.errorType}</b> · {request.reason || '运行未取得成功回执'}</p>}
+      {(request.errorType || compaction?.reason) && <p className="agent-run-reason">{request.errorType && <><b>{request.errorType}</b> · </>}{compaction?.reason || request.reason || '运行未取得成功回执'}</p>}
       {request.errorChain && <details><summary>查看异常类型链</summary><pre className="request-output">{request.errorChain}</pre></details>}
       {request.remoteOutcome === 'UNKNOWN' && <p className="form-note">远端执行和费用仍未知，本地停止等待不能证明远端停止。</p>}
       {request.inputPreview && <details><summary>查看脱敏输入片段{request.inputTruncated ? '（已截断）' : ''}</summary><pre className="request-output">{request.inputPreview}</pre></details>}
       {request.outputPreview && <details><summary>查看脱敏输出片段{request.outputTruncated ? '（已截断）' : ''}</summary><pre className="request-output">{request.outputPreview}</pre></details>}
-    </article>)}</div>
+    </article>;
+    })}</div>
     <div className="agent-run-pagination">{before > 0 && <button className="button secondary small" onClick={() => setBefore(0)}>返回最新请求</button>}{page?.hasMore && <button className="button secondary small" onClick={() => setBefore(page.cursor)}>加载更早请求</button>}</div>
   </section>;
 }

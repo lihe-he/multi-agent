@@ -873,6 +873,10 @@ public class ExecutionStore implements AutoCloseable {
         if (!Set.of("SUCCEEDED", "FAILED", "UNKNOWN", "CANCELLED", "PAUSED", "WAITING_INPUT", "BUDGET_EXHAUSTED").contains(state)) throw new ApiException(400, "无效 Agent 结束状态");
         Map<String, Object> run = get("agentRun", runId);
         if (!Set.of("WAITING_RESOURCE", "WAITING_TOOL", "WAITING_CHILDREN", "WAITING_DEPENDENCY", "RUNNING").contains(str(run, "state"))) throw new ApiException(409, "已结束的 Agent 运行不可覆盖");
+        List<Map<String, Object>> pendingCompactions;
+        try { pendingCompactions = pendingContextCompactions(runId); }
+        catch (Exception exception) { throw failure(exception); }
+        if ("SUCCEEDED".equals(state) && !pendingCompactions.isEmpty()) throw new ApiException(409, "上下文摘要尚未确认应用，不能发布成功");
         run.put("state", state); run.put("reason", reason); run.put("endedAt", now());
         long elapsed = java.time.Duration.between(java.time.Instant.parse(str(run, "createdAt")), java.time.Instant.parse(str(run, "endedAt"))).toMillis();
         run.put("elapsedMs", Math.max(0, elapsed));
@@ -881,6 +885,7 @@ public class ExecutionStore implements AutoCloseable {
             for (Map<String, Object> request : pendingModelRequests(runId)) {
                 endModelRequest(request, obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "MISSING_OBSERVATION", "reason", "执行已结束但请求回执缺失，不推测成功或自动重试"));
             }
+            for (Map<String, Object> request : pendingCompactions) finishContextCompactionUnknown(request, "AgentRun 在摘要验证或应用完成前结束");
             write("agentRun", run); appendEvent(str(run, "taskId"), "AGENT_FINISHED", str(run, "stage") + " · AgentRun " + runId + "：" + state);
         });
     }
@@ -894,13 +899,15 @@ public class ExecutionStore implements AutoCloseable {
                 || !str(attempt, "id").equals(str(run, "workflowNodeAttemptId")) || !WorkflowLedger.LIVE.contains(str(run, "state"))
                 || !Set.of("SUCCEEDED", "FAILED", "UNKNOWN", "CANCELLED", "PAUSED", "WAITING_INPUT", "BUDGET_EXHAUSTED").contains(state)) throw new ApiException(409, "流程节点终态缺少原运行归属");
         List<Map<String, Object>> pending;
-        try { pending = pendingModelRequests(str(run, "id")); }
+        List<Map<String, Object>> pendingCompactions;
+        try { pending = pendingModelRequests(str(run, "id")); pendingCompactions = pendingContextCompactions(str(run, "id")); }
         catch (Exception exception) { throw failure(exception); }
-        if ("SUCCEEDED".equals(state) && !pending.isEmpty()) throw new ApiException(409, "节点原请求仍在途，不能发布成功");
+        if ("SUCCEEDED".equals(state) && (!pending.isEmpty() || !pendingCompactions.isEmpty())) throw new ApiException(409, "节点原请求或上下文摘要仍待确认，不能发布成功");
         run.putAll(obj("state", state, "reason", reason, "endedAt", attempt.get("endedAt")));
         run.put("elapsedMs", Math.max(0, java.time.Duration.between(java.time.Instant.parse(str(run, "createdAt")), java.time.Instant.parse(str(run, "endedAt"))).toMillis()));
         transaction(() -> {
             for (Map<String, Object> request : pending) endModelRequest(request, obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "MISSING_OBSERVATION", "reason", "节点结束但原请求缺少回执，不自动重试"));
+            for (Map<String, Object> request : pendingCompactions) finishContextCompactionUnknown(request, "Workflow 节点在摘要验证或应用完成前结束");
             write("agentRun", run); write("workflowNodeAttempt", attempt); write("workflowRun", workflow);
             appendEvent(str(run, "taskId"), "WORKFLOW_NODE_FINISHED", str(attempt, "nodeId") + " · 第 " + num(attempt, "attempt", 1) + " 次：" + state);
         });
@@ -918,6 +925,36 @@ public class ExecutionStore implements AutoCloseable {
             "sequence", num(run, "calls", 0) + 1, "state", "DISPATCHING", "createdAt", now(), "attempt", 1,
             "routeId", run.get("routeId"), "routeVersion", run.get("routeVersion"), "engine", run.get("engine"), "model", run.get("model"),
             "unit", run.get("callUnit"), "usage", obj("cost", "UNKNOWN"));
+        String requestKind = str(metadata, "requestKind");
+        if (requestKind.isBlank()) requestKind = "CLI_SESSION".equals(str(run, "callUnit")) ? "CLI_SESSION" : "MODEL_RESPONSE";
+        if (!Set.of("CLI_SESSION", "MODEL_RESPONSE", "CONTEXT_COMPACTION").contains(requestKind)) throw new ApiException(400, "模型请求类型无效");
+        if ("CONTEXT_COMPACTION".equals(requestKind) && !"API_REQUEST".equals(str(run, "callUnit"))) throw new ApiException(400, "CLI_SESSION 无法声明可观测的上下文压缩轮次");
+        request.put("requestKind", requestKind);
+        if ("CONTEXT_COMPACTION".equals(requestKind)) {
+            if (!(metadata.get("contextCompaction") instanceof Map<?, ?> rawCompaction)) throw new ApiException(400, "上下文压缩请求缺少来源记录");
+            Map<String, Object> compaction = new LinkedHashMap<>();
+            rawCompaction.forEach((key, value) -> { if (key instanceof String name) compaction.put(name, value); });
+            if (!Set.of("TURN_LIMIT", "BYTE_LIMIT").contains(str(compaction, "trigger"))
+                    || !str(compaction, "sourceDigest").matches("[0-9a-f]{64}")
+                    || !(compaction.get("sourceRequestIds") instanceof List<?> sourceIds) || sourceIds.isEmpty() || sourceIds.size() > 1000
+                    || !positiveInt(compaction.get("sourceMessageCount")) || !positiveInt(compaction.get("turnStart"))
+                    || !positiveInt(compaction.get("turnEnd")) || !positiveInt(compaction.get("turnsSincePrevious"))
+                    || num(compaction, "turnEnd", -1) < num(compaction, "turnStart", 0)
+                    || num(compaction, "turnsSincePrevious", -1) != num(compaction, "turnEnd", 0) - num(compaction, "turnStart", 0) + 1) {
+                throw new ApiException(400, "上下文压缩来源记录无效");
+            }
+            Set<String> uniqueSources = new java.util.LinkedHashSet<>();
+            for (Object value : sourceIds) {
+                if (!(value instanceof String sourceId) || !uniqueSources.add(sourceId)) throw new ApiException(400, "上下文压缩请求来源重复或无效");
+                Map<String, Object> source = get("modelRequest", sourceId);
+                if (!runId.equals(str(source, "agentRunId")) || !"MODEL_RESPONSE".equals(str(source, "requestKind"))
+                        || !"SUCCEEDED".equals(str(source, "state")) || num(source, "sequence", Integer.MAX_VALUE) >= num(request, "sequence", 0)) {
+                    throw new ApiException(400, "上下文压缩请求引用了当前 AgentRun 之外的模型结果");
+                }
+            }
+            compaction.put("status", "PREPARED");
+            request.put("contextCompaction", compaction);
+        }
         for (String key : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "teamId", "subtaskId", "parentRunId", "definitionId", "definitionVersion", "depth", "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "workerLeaseId", "workerId", "workerEpoch", "executionNodeId", "repositoryBindingId", "bindingVersion", "deployment", "executorPid", "processStartedAt", "corePid", "processSessionId")) if (run.containsKey(key)) request.put(key, run.get(key));
         for (String key : List.of("round", "messageCount", "inputBytes", "inputDigest", "toolCount", "inputPreview", "inputTruncated")) {
             if (metadata.containsKey(key)) request.put(key, metadata.get(key));
@@ -942,10 +979,51 @@ public class ExecutionStore implements AutoCloseable {
             if (observation.containsKey(key)) request.put(key, observation.get(key));
         }
         if (observation.containsKey("nativeReceipt")) request.put("nativeReceipt", NativeCliReceipt.metadata(observation.get("nativeReceipt")));
+        Map<String, Object> compaction = map(request, "contextCompaction");
+        if ("PREPARED".equals(str(compaction, "status")) && !"SUCCEEDED".equals(str(observation, "state"))) {
+            compaction.put("status", "FAILED".equals(str(observation, "state")) ? "FAILED" : "UNKNOWN");
+            compaction.put("reason", observation.getOrDefault("reason", "摘要请求未取得可验证响应"));
+            compaction.put("finishedAt", now());
+        }
         request.put("endedAt", now());
         request.put("elapsedMs", Math.max(0, java.time.Duration.between(java.time.Instant.parse(str(request, "createdAt")), java.time.Instant.parse(str(request, "endedAt"))).toMillis()));
         write("modelRequest", request);
         appendEvent(str(request, "taskId"), "MODEL_RESPONSE", str(request, "stage") + " · 请求 " + request.get("id") + "：" + request.get("state"));
+    }
+
+    public synchronized void finishContextCompaction(String requestId, String state, Map<String, Object> details) {
+        if (!Set.of("APPLIED", "FAILED").contains(state)) throw new ApiException(400, "上下文压缩终态无效");
+        Map<String, Object> request = get("modelRequest", requestId), compaction = map(request, "contextCompaction");
+        if (!"CONTEXT_COMPACTION".equals(str(request, "requestKind")) || !"SUCCEEDED".equals(str(request, "state"))
+                || !"PREPARED".equals(str(compaction, "status"))) throw new ApiException(409, "上下文摘要请求不再等待应用结果");
+        if ("APPLIED".equals(state) && (!str(details, "summaryDigest").matches("[0-9a-f]{64}")
+                || !(details.get("summary") instanceof String summary) || summary.isBlank() || summary.length() > dev.agentworkbench.runtime.ContextCompaction.MAX_SUMMARY_CHARS
+                || !(details.get("retainedTurns") instanceof Number retained) || retained.intValue() < 0 || retained.intValue() > dev.agentworkbench.runtime.ContextCompaction.MAX_RECENT_TURNS)) {
+            throw new ApiException(400, "已应用的上下文摘要缺少有效摘要、摘要摘要或近期轮次");
+        }
+        for (String field : List.of("summaryDigest", "summary", "retainedTurns", "reason")) if (details.containsKey(field)) compaction.put(field, details.get(field));
+        compaction.put("status", state); compaction.put("finishedAt", now());
+        transaction(() -> {
+            write("modelRequest", request);
+            appendEvent(str(request, "taskId"), "CONTEXT_COMPACTION", str(request, "stage") + " · 上下文压缩 " + state + " · 请求 " + requestId);
+        });
+    }
+
+    private List<Map<String, Object>> pendingContextCompactions(String runId) throws Exception {
+        List<Map<String, Object>> requests = new ArrayList<>();
+        try (var query = connection.prepareStatement("SELECT body FROM entities WHERE kind='modelRequest' AND json_extract(body,'$.agentRunId')=? AND json_extract(body,'$.contextCompaction.status')='PREPARED'")) {
+            query.setString(1, runId);
+            try (var rows = query.executeQuery()) { while (rows.next()) requests.add(decode(rows.getString(1))); }
+        }
+        return requests;
+    }
+
+    private void finishContextCompactionUnknown(Map<String, Object> pending, String reason) throws Exception {
+        Map<String, Object> request = get("modelRequest", str(pending, "id"));
+        Map<String, Object> compaction = map(request, "contextCompaction");
+        if (!"PREPARED".equals(str(compaction, "status"))) return;
+        compaction.put("status", "UNKNOWN"); compaction.put("reason", reason); compaction.put("finishedAt", now());
+        write("modelRequest", request);
     }
 
     private List<Map<String, Object>> pendingModelRequests(String runId) throws Exception {
@@ -1497,6 +1575,11 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     private Map<String, Object> decode(String text) throws Exception { return mapper.readValue(text, new TypeReference<>() { }); }
+
+    private static boolean positiveInt(Object value) {
+        return value instanceof Number number && Double.isFinite(number.doubleValue())
+            && number.doubleValue() == number.intValue() && number.intValue() > 0;
+    }
 
     /**
      * 根尝试来源从原任务或父运行传递；历史记录没有来源时不推测补造。
