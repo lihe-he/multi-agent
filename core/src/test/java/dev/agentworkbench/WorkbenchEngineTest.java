@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -74,7 +75,11 @@ class WorkbenchEngineTest {
     }
 
     private Map<String, Object> task(int maximum, int reserve) {
-        return catalog.createTask(obj("projectId", project.get("id"), "title", "make sample work", "goal", "implement sample behavior", "mode", "LEAD", "routeId", route.get("id"),
+        return task(maximum, reserve, "implement sample behavior");
+    }
+
+    private Map<String, Object> task(int maximum, int reserve, String goal) {
+        return catalog.createTask(obj("projectId", project.get("id"), "title", "make sample work", "goal", goal, "mode", "LEAD", "routeId", route.get("id"),
             "contract", obj("scope", List.of("**"), "acceptance", List.of("sample works"), "commands", List.of("node check.js")), "budget", obj("maxCalls", maximum, "reserveCalls", reserve)));
     }
 
@@ -96,6 +101,158 @@ class WorkbenchEngineTest {
     }
 
     private static Map<String, Object> success(String output) { return obj("status", "SUCCEEDED", "exitCode", 0, "output", output, "usage", obj("cost", "UNKNOWN")); }
+
+    private String persistedAnalysis(String taskId, String state) {
+        Map<String, Object> task = store.get("task", taskId); String sessionId = id();
+        store.put("processSession", obj("id", sessionId, "type", "LANGUAGE_ANALYSIS", "taskId", taskId, "projectId", task.get("projectId"),
+            "taskExecutionId", str(task, "taskExecutionId"), "dispatchActionId", str(task, "dispatchActionId"),
+            "ownerCorePid", ProcessHandle.current().pid(), "ownerCoreStartedAt", ProcessHandle.current().info().startInstant().orElseThrow().toString(), "ownerCoreSessionId", store.coreSessionId(),
+            "state", state, "launchPhase", "START_REQUESTED", "launchReceipt", "MISSING", "coverage", "OBSERVED_ONLY", "createdAt", now(),
+            "analysisRequestId", "persisted-" + sessionId, "analysisIdentity", obj("snapshotId", "snapshot-1", "generationId", "generation-1", "authorizationVersion", 1)));
+        return sessionId;
+    }
+
+    private Map<String, Object> persistedWriteProtection(String taskId) {
+        Map<String, Object> task = store.get("task", taskId); String leaseId = id();
+        Map<String, Object> lease = obj("id", leaseId, "taskId", taskId, "projectId", task.get("projectId"), "taskExecutionId", str(task, "taskExecutionId"),
+            "dispatchActionId", str(task, "dispatchActionId"), "scopeKey", "analysis-test-" + leaseId, "state", "HELD", "protectionReleased", false, "ownerCoreSessionId", store.coreSessionId());
+        store.put("workspaceWriteLease", lease);
+        store.editTask(taskId, value -> value.put("workspaceWriteLeaseId", leaseId), "TEST_WRITE_PROTECTION", "持久门禁夹具，不表示实际OS写入锁");
+        for (String kind : List.of("taskExecution", "dispatchAction")) {
+            Map<String, Object> source = store.find(kind, str(task, kind.equals("taskExecution") ? "taskExecutionId" : "dispatchActionId"));
+            if (source != null) { source.put("workspaceWriteLeaseId", leaseId); store.put(kind, source); }
+        }
+        return lease;
+    }
+
+    private Map<String, Object> awaitRootReceipt(String taskId) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+        while (System.nanoTime() < deadline) {
+            Map<String, Object> task = store.get("task", taskId), action = store.find("dispatchAction", str(task, "dispatchActionId"));
+            if (action != null && action.containsKey("endedAt")) return task;
+            Thread.sleep(10);
+        }
+        fail("Original root did not finish: " + store.get("task", taskId)); return obj();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LAUNCHING", "RUNNING", "STOP_REQUESTED", "UNKNOWN"})
+    void persistedAnalysisWithoutAControlCannotPublishAStoppedTask(String state) {
+        for (String action : List.of("pause", "cancel")) {
+            String taskId = str(task(16, 5, "persisted analysis " + action + " stop gate"), "id"); persistedAnalysis(taskId, state);
+            assertTrue(engine.languageAnalysis().hasUnsettledTask(taskId));
+            assertEquals("UNKNOWN", engine.action(taskId, action, obj()).get("state"));
+            assertNotEquals("CANCELLED", store.get("task", taskId).get("outcome"));
+            assertEquals(409, assertThrows(ApiException.class, () -> engine.requireExecutionSettled(taskId)).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true, "note", "A checkbox cannot clear analysis"))).status());
+        }
+        String other = str(task(16, 5, "unrelated task stop control"), "id"); assertEquals("PAUSED", engine.action(other, "pause", obj()).get("state"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pause", "cancel"})
+    void pendingRootAndWriteProtectionRemainOriginalWhenAnalysisIsUnsettled(String action) {
+        String taskId = str(task(16, 5), "id");
+        new TaskDispatchQueue(store).enqueue(taskId, "USER_APPROVAL", value -> map(value, "contract").put("confirmed", true));
+        Map<String, Object> lease = persistedWriteProtection(taskId), task = store.get("task", taskId);
+        Map<String, Object> execution = store.get("taskExecution", str(task, "taskExecutionId")), dispatch = store.get("dispatchAction", str(task, "dispatchActionId"));
+        persistedAnalysis(taskId, "LAUNCHING");
+        assertEquals("UNKNOWN", engine.action(taskId, action, obj()).get("state"));
+        assertEquals(execution, store.get("taskExecution", str(execution, "id"))); assertEquals(dispatch, store.get("dispatchAction", str(dispatch, "id")));
+        assertEquals("PENDING", dispatch.get("state")); assertEquals(0, num(dispatch, "dispatchCount", -1));
+        assertEquals("UNKNOWN", store.get("workspaceWriteLease", str(lease, "id")).get("state"));
+        assertFalse(bool(store.get("workspaceWriteLease", str(lease, "id")), "protectionReleased", true));
+        verify(runtime, never()).releaseWorkspaceWrite(anyMap(), anyString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LAUNCHING", "RUNNING", "STOP_REQUESTED", "UNKNOWN"})
+    void activeRootFinishesUnknownWhilePersistedAnalysisStillNeedsReconciliation(String state) throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            BooleanSupplier cancelled = invocation.getArgument(6); BooleanSupplier acquire = invocation.getArgument(8);
+            acquire.getAsBoolean(); entered.countDown();
+            while (!cancelled.getAsBoolean()) Thread.sleep(10);
+            return obj("status", "CANCELLED", "exitCode", -1, "output", "ordinary model fixture returned");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+        String taskId = str(task(16, 5), "id"); engine.action(taskId, "approve", obj()); assertTrue(entered.await(3, TimeUnit.SECONDS));
+        Map<String, Object> original = store.get("task", taskId); String sessionId = persistedAnalysis(taskId, state);
+        engine.action(taskId, "cancel", obj()); Map<String, Object> stopped = awaitRootReceipt(taskId);
+        assertEquals("UNKNOWN", stopped.get("state")); assertNotEquals("CANCELLED", stopped.get("outcome"));
+        assertEquals(original.get("taskExecutionId"), stopped.get("taskExecutionId")); assertEquals(original.get("dispatchActionId"), stopped.get("dispatchActionId"));
+        assertEquals(1, num(store.get("dispatchAction", str(stopped, "dispatchActionId")), "dispatchCount", -1));
+        assertEquals("UNKNOWN", store.get("dispatchAction", str(stopped, "dispatchActionId")).get("state"));
+        assertTrue(store.list("operation").stream().noneMatch(operation -> taskId.equals(str(operation, "taskId")) && Set.of("PREPARED", "DISPATCHED", "UNKNOWN").contains(str(operation, "state"))));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.requireExecutionSettled(taskId)).status());
+        engine.shutdown(); engine = null; store.close();
+        store = new ExecutionStore(new ObjectMapper(), directory.resolve("data").toString());
+        assertEquals("LANGUAGE_ANALYSIS", store.get("processSession", sessionId).get("type"));
+        assertEquals(original.get("taskExecutionId"), store.get("processSession", sessionId).get("taskExecutionId"));
+        catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper());
+        assertTrue(engine.languageAnalysis().hasUnsettledTask(taskId));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.requireExecutionSettled(taskId)).status());
+        assertEquals("UNKNOWN", store.get("task", taskId).get("state"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pause", "cancel"})
+    void analysisAppearingAfterAStopReceiptIsRecheckedBeforeFinalWriteSettlement(String action) throws Exception {
+        engine.shutdown(); store.close(); AtomicBoolean inserted = new AtomicBoolean(); AtomicReference<String> leaseId = new AtomicReference<>();
+        ObjectMapper mapper = new ObjectMapper();
+        store = new ExecutionStore(mapper, directory.resolve("analysis-finally").toString()) {
+            @Override public Map<String, Object> editTask(String id, java.util.function.Consumer<Map<String, Object>> edit, String type, String message) {
+                Map<String, Object> result = super.editTask(id, edit, type, message);
+                if ("STOPPED".equals(type) && inserted.compareAndSet(false, true)) {
+                    synchronized (this) { persistedAnalysis(id, "UNKNOWN"); leaseId.set(str(persistedWriteProtection(id), "id")); }
+                }
+                return result;
+            }
+        };
+        catalog = new WorkbenchCatalog(store, runtime, new PlanValidator()); catalog.defaults();
+        project = catalog.importProject(obj("name", "analysis final gate", "path", directory.resolve("source").toString()));
+        route = catalog.saveRoute(obj("name", "local final gate", "engine", "API", "model", "fixture", "baseUrl", "http://127.0.0.1:18901/v1", "enabled", true));
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper);
+        CountDownLatch entered = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            BooleanSupplier cancelled = invocation.getArgument(6); entered.countDown();
+            while (!cancelled.getAsBoolean()) Thread.sleep(10);
+            return obj("status", "CANCELLED", "exitCode", -1, "output", "ordinary model fixture returned");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+        String taskId = str(task(16, 5), "id"); engine.action(taskId, "approve", obj()); assertTrue(entered.await(3, TimeUnit.SECONDS));
+        Map<String, Object> original = store.get("task", taskId); engine.action(taskId, action, obj());
+        Map<String, Object> stopped = awaitRootReceipt(taskId);
+        assertTrue(inserted.get()); assertEquals("UNKNOWN", stopped.get("state")); assertNotEquals("CANCELLED", stopped.get("outcome"));
+        assertEquals(original.get("taskExecutionId"), stopped.get("taskExecutionId")); assertEquals(original.get("dispatchActionId"), stopped.get("dispatchActionId"));
+        assertEquals("UNKNOWN", store.get("taskExecution", str(stopped, "taskExecutionId")).get("state"));
+        assertEquals("UNKNOWN", store.get("workspaceWriteLease", leaseId.get()).get("state")); assertFalse(bool(store.get("workspaceWriteLease", leaseId.get()), "protectionReleased", true));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.requireExecutionSettled(taskId)).status());
+        verify(runtime, never()).releaseWorkspaceWrite(anyMap(), anyString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CLOSED", "RECONCILED"})
+    void settledPersistedAnalysisDoesNotPermanentlyBlockTaskCancellation(String state) {
+        String taskId = str(task(16, 5), "id"); persistedAnalysis(taskId, state);
+        assertFalse(engine.languageAnalysis().hasUnsettledTask(taskId)); engine.languageAnalysis().requireTaskStopped(taskId);
+        assertEquals("CANCELLED", engine.action(taskId, "cancel", obj()).get("state")); engine.requireExecutionSettled(taskId);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LAUNCHING", "RUNNING", "STOP_REQUESTED", "UNKNOWN"})
+    void shutdownKeepsPersistentAnalysisAndWriteProtectionUnconfirmed(String state) {
+        String taskId = str(task(16, 5, "retain original analysis shutdown protection"), "id"), other = str(task(16, 5, "independent task survives analysis shutdown"), "id");
+        new TaskDispatchQueue(store).enqueue(taskId, "USER_APPROVAL", value -> map(value, "contract").put("confirmed", true));
+        Map<String, Object> lease = persistedWriteProtection(taskId); String sessionId = persistedAnalysis(taskId, state);
+        Map<String, Object> original = store.get("task", taskId), dispatch = store.get("dispatchAction", str(original, "dispatchActionId"));
+        store.editTask(taskId, value -> { value.put("state", "PAUSED"); value.put("outcome", "CANCELLED"); }, "TEST_STALE_STOP", "持久会话尚未核对，文字终态不能证明停止");
+        engine.shutdown();
+        assertEquals("UNKNOWN", store.get("task", taskId).get("state")); assertNotEquals("CANCELLED", store.get("task", taskId).get("outcome"));
+        assertEquals(dispatch, store.get("dispatchAction", str(dispatch, "id"))); assertEquals("DRAFT", store.get("task", other).get("state"));
+        assertFalse(bool(store.get("workspaceWriteLease", str(lease, "id")), "protectionReleased", true));
+        assertEquals("LANGUAGE_ANALYSIS", store.get("processSession", sessionId).get("type")); assertTrue(engine.languageAnalysis().hasUnsettledTask(taskId));
+        verify(runtime, never()).releaseWorkspaceWrite(anyMap(), anyString());
+    }
 
     @Test
     void requestOutputRedactsCredentialsBeforeTruncatingAndRestartKeepsUnknown() throws Exception {

@@ -2,7 +2,27 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-11-29。
 
-## alpha.34 候选：私有语言分析与 Java compiler runtime 准备
+## alpha.35 候选：私有语言分析父侧监管
+
+新增由核心持有的单请求 supervisor 与显式配置的固定 TypeScript launcher，复用现有 store、共享 process 容量与 `ManagedProcessLedger`。输入发送前保存原启动意图和 PID/出生身份；排队有独立期限，启动准备、启动返回、管道、分析和退出观察共用父侧运行期限。迟到启动句柄继续保留，停止观察与协议结果分开。最终当前 owner 检查与接受 CAS 共用 store monitor；根来源替换、节点/绑定撤权或任务不再运行时拒绝接受。根暂停/取消、UNKNOWN、写入保护释放、检查点、终端与 shutdown 考虑分析未决事实，包括没有内存 Control 的持久会话。
+
+首轮隔离源码定向测试实际退出 1：128 项中 4 失败、8 错误、1 既有条件跳过；四个 launcher/real 用例未通过，八个 Engine 错误源于测试任务同 goal 去重。首轮没有保留 launcher 原异常 reason；静态复核发现原测试的 Windows 短路径会先于资产校验被规范路径守卫拒绝，不能把推导记成原日志已记录的原因。仅规范化测试临时目录并为独立测试任务使用不同 goal，生产路径守卫、去重和原业务断言保持。第二轮实际退出 1：128 项中 126 通过、1 失败、0 错误、1 既有条件跳过；唯一失败是新真实 TypeScript 测试把引用定义显示签名错写为裸名称。固定 compiler 源码与非作者复核确认预期应为 `function original(): number`，同时增加手写声明/调用 UTF-16 半开范围和角色断言。
+
+首次新 CI 驱动在冻结副本中实际运行修正后的真实方法，Maven exit/close 为 0，1 项、零失败/错误/跳过；外驱动因错误预期 Surefire 的 suite 后缀格式，exit/close 为 1，整次仍记 FAILED。原报告实际套件名为 `类名(后缀)`，文件名为 `TEST-类名-后缀.xml`，两者不能混用。首败、修正、新执行以及主/副本输入和原 `core/target` 字节清单分别保留；后续完整核心和最终 JAR/协议的独立结果见下文。
+
+修正后的第二次驱动绑定 alpha.35 POM，外驱动与内 Maven 均实际 exit/close 0，真实方法 **1/1、零跳过**；272 项主/副本输入及 428 项原 target 保持，完整源码回归仍另验。worker 的独立冻结回归也实际退出 0，**37/37、零跳过**，99 项主/副本输入一致，并经非作者逐项复核 TAP 名称、顺序与字节；这是本机 Windows/Node 24.18.0 结果，不替代修正后的 macOS 或 CI Node 22。第一、第二轮定向失败和第一次驱动失败继续保留。详见[alpha.35 QA 回执](qa/alpha35-language-supervision-win32.json)。
+
+完整核心在冻结副本执行一次 `mvn -o -B -ntp -Dworkbench.analysis.typescript.real.required=true clean verify`，Maven 与 XML 解析器均实际 exit/close 0：**70 套、971 项，943 通过、28 条件跳过、零失败和错误**，真实 TypeScript 方法一次且零跳过。原外层门禁因预期 `969` 而失败，不能将原结果改成通过；`969` 的历史推导尚未找到。随后新建只读门禁，逐项复核同次原始 XML、760 个方法及参数序号、178 项当前/副本输入、原 target、隔离构建与可信资产，经非作者独立接受；没有重跑 Maven 或测试。28 项跳过分别为 21 项 OS disabled、4 项平台 assumption 和 3 项动态环境条件，不能全部称为 OS disabled。
+
+新 JAR 为 **44,631,689 字节**，SHA-256 `95176b5265897f42c3317210de8e8aec3b560908d002e08cbe530540e49d0669`，247 项类与资源匹配隔离构建。原 428 项 target 不变，只独占新增该 JAR。随后一次原本机 HTTP/JAR 协议 **36/36 通过**，JAR 检查与协议包装器均实际 exit/close 0，输入、报告副本和原检查名称/顺序均经独立审查接受。直接核心仅有原启动器的 exit 0 证据，不声称独立 close 或完整历史进程树停止。
+
+全新生产 Web 构建和完整浏览器协议夹具实际 exit/close 0，**294/294 通过，零失败、跳过、flaky 或重试**，已获非作者独立接受。113 项源输入、13 个实际安装包完整清单、14 个精确工具输入及 5 个启动器已记录；20 项新构建、冻结与实际服务资产前后相同，46 张历史截图、全部既有 `web/qa` 文件和原 QA 文档保全。原 `timeout=30000/retries=0/workers=2/msedge` 保持，无 selection、安装、下载或失败重跑。实际使用 Playwright 1.64.1、Vite 8.3.6、TypeScript 5.7.2；不能把本机 Node 24 与实际依赖清单当成 CI Node 22 或锁文件安装证明，准确提交三端 CI 仍待核验。
+
+root/web package 与 lock、core/POM 已同步为 `0.2.0-alpha.35`，实际版本校验通过；版本声明和本机结果不等于准确提交的三端 CI、发布或完整产品验收。本轮的固定 OpenJDK 来源、精确实现边界和配置见[监管研究](research/language-analysis-supervision-2026-11-29.md)与[私有契约](language-analysis-worker-contract.md)。
+
+进程覆盖始终为 `OBSERVED_ONLY`，空列表、根退出或已发送 kill 不证明完整历史后代停止。持久化抛异常时不交付候选响应；**最终 CAS 接受后若存储永久阻塞，Future 仍可能无法按父期限完成**。本轮没有统一 Catalog/API/MCP/UI 检索入口、独立 SOURCE 授权、持久快照/overlay/并发代次发布、Java 分析 worker、严格 CPU/RSS 或 OS 沙箱，不签署完整 M1/T31。Java compiler SPI isolation-03 仍为未执行，不能用本轮 supervisor 夹具替代。
+
+## alpha.34：私有语言分析与 Java compiler runtime 准备
 
 新增固定 TypeScript 5.7.2 引擎及独立标准库身份的单请求私有 worker，支持捕获文本中的符号、定义、引用与 UTF-16 精确范围。导航先按捕获 SOURCE 投影再计结果预算，同一 Program 的 AST 与 checker 身份区分同名词法绑定、merged/overload 声明和 shorthand 属性。最新冻结字节回归 **37/37 通过**，非作者独审结论为 `NO_CONFIRMED_BLOCKER_FOR_REVIEWED_PRIVATE_WORKER_FIXES`；首次名称跨度失败、随后范围/声明及 shorthand 回归失败均保留。调用者自报来源不等于宿主授权，完整特殊声明矩阵、最坏性能和峰值内存尚未验证。
 
@@ -10,7 +30,7 @@
 
 root/web package 与 lock、core/POM 已同步为 `0.2.0-alpha.34`，版本校验通过；新增本地 `test:symbols`、`test:java-runtime` 入口与三平台 CI 对应步骤。新版本离线 fresh Maven **仅执行 `-DskipTests package`** 并成功，整个旧 target 已先改名保全，当前 JAR 为 **44,577,295 字节**、SHA-256 `2b26adc9807ef1f60812356a050eb657c81e6f6f5c64f3aebad6e3d0d44b3937`，包内 worker 与当前源码逐字节一致，构建 properties 与 manifest 版本均正确。该打包不等于核心测试通过。
 
-新版本生产 Web 构建及完整 UI 已实际退出 0，**294/294 通过**，0 失败、跳过或重试；113 项源输入、13 包清单及 20 项构建/冻结/实际服务资产前后相同，46 张历史图原字节保全。保留原 `timeout=30000/retries=0/workers=2/msedge`，没有 selection；原 alpha.33 的 Web 验证仍单独保留。相同 alpha.34 JAR 的原本机协议夹具于 **2026-11-29 15:52:43（UTC+8）实际退出 0、36/36 通过**，六项脚本/JAR 输入前后不变，核心退出已观察；这不是外部供应商或完整历史后代树终止证明。准确新提交 CI 尚待推送后核验，详见[alpha.34 本机回执](qa/alpha34-language-foundation-win32.json)。
+新版本生产 Web 构建及完整 UI 已实际退出 0，**294/294 通过**，0 失败、跳过或重试；113 项源输入、13 包清单及 20 项构建/冻结/实际服务资产前后相同，46 张历史图原字节保全。保留原 `timeout=30000/retries=0/workers=2/msedge`，没有 selection；原 alpha.33 的 Web 验证仍单独保留。相同 alpha.34 JAR 的原本机协议夹具于 **2026-11-29 15:52:43（UTC+8）实际退出 0、36/36 通过**，六项脚本/JAR 输入前后不变，核心退出已观察；这不是外部供应商或完整历史后代树终止证明。准确提交 `05c7238f6c2d2fdef199b56f87fd8884071cc4ee` 的原 attempt 1、CI Run `46240877982` 已终态 **failure**：Ubuntu、Windows 成功，macOS 在第 11 步 worker 夹具第 18 项中预期 `ENGINE_VERSION_MISMATCH`、实际 `ENGINE_LINK_NOT_ALLOWED`。原失败日志和完整终态记录保留；5 份 artifact 只取得 metadata，ZIP 字节未核验。alpha.35 的临时路径夹具修正不改写该失败，仍需新准确提交验证。详见[alpha.34 回执](qa/alpha34-language-foundation-win32.json)。
 
 此轮是内部基础，不包含统一 Catalog/API/MCP/UI 检索入口、Java 分析 worker、权限快照/overlay、代次 publication、硬超时 supervisor、取消与完整进程回收，也不签署 M1 或 M0–M3 完成。Java 公共 compiler SPI 的 isolation-03 已获非作者独立静态结论 `STATIC_REVIEW_NO_CONFIRMED_EXECUTION_BLOCKER`；随后父启动器因观察到其他项目 Java/Maven 负载，在独占窗口预检处退出 1，未创建执行授权或 `run-01`，实验调用为 0 次。原预检证据保留，待新执行窗口另验，不从静态封存外推运行或操作系统隔离通过。接口及固定开源依据见[私有契约](language-analysis-worker-contract.md)与[研究记录](research/language-analysis-foundation-2026-11-29.md)。
 
@@ -802,7 +822,7 @@ run `42229839029` 验证 Linux 的 `--no-sandbox` 修复成功；随后 macOS UI
 | T25–T26 | 模型容量二推进、等待环与取消 | 实际调度/HTTP 场景中两个父执行者释放容量、两个子请求同时前进；同父已创建依赖限制、整体资源申请及等待取消通过。远程租约/任意 workflow 等待环与原生挂起仍需验证 |
 | T27–T28 | 验证预留、平台开销、硬锁定 | 预算不可越界、已用预留不重复扣算、无额度不发请求及硬锁定拒绝通过 |
 | T29–T30 | 基线失败与有限复现，保留全部结果 | 基线及修改后成功实测，同版本基线失败不能被后续成功抹除的回归通过；完整失败归因组合待验 |
-| T31 | 索引覆盖、来源与无语义服务的降级 | 关键词来源、行号与覆盖说明接口通过；符号及语义检索未实现 |
+| T31 | 索引覆盖、来源与无语义服务的降级 | 关键词来源、行号与覆盖说明接口通过；固定 TypeScript 私有 worker 与父侧 supervisor 候选已加入，统一符号入口、SOURCE 权限、持久索引代次及嵌入式语义检索尚未完成 |
 | T32 | 职责模板版本与权限 | 导入未支持权限拒绝通过；版本迁移回退的完整流程待验 |
 | T33–T34 | 必要降级、持久事件续读、负载下控制响应 | SQLite 重开、有界事件分页及游标续读通过；长期负载与全故障组合待验 |
 | T35–T36 | 跨仓库与验收重开 | M4，待实现 |

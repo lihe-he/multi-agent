@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "release": "0.2.0-alpha.34",
   "recordedAt": "2026-11-29T08:02:39.819Z",
-  "status": "LOCAL_FOUNDATION_AND_PROTOCOL_CHECKS_PASSED_EXACT_COMMIT_CI_PENDING",
+  "status": "LOCAL_FOUNDATION_AND_PROTOCOL_CHECKS_PASSED_EXACT_COMMIT_CI_NONPASS",
   "baseCommit": "16b86927de7380c1d5275f648281039d1897d739",
   "scope": "Private TypeScript analysis and trusted Java21 packaging foundations. No Catalog/HTTP/MCP/UI symbol-search entry point or M1 completion claim.",
   "typescript": {
@@ -121,8 +121,22 @@
     "scope": "Local deterministic model protocol fixture only; not external provider, CLI or cross-platform certification. Lifecycle observes core exit only and does not prove complete original process-tree termination."
   },
   "exactCommitCi": {
-    "status": "NOT_YET_PUSHED",
-    "note": "The earlier alpha33 fix run is tracked separately; it cannot verify the new alpha34 commit."
+    "status": "ORIGINAL_ATTEMPT_TERMINAL_NONPASS",
+    "headSha": "05c7238f6c2d2fdef199b56f87fd8884071cc4ee",
+    "runId": 46240877982,
+    "attempt": 1,
+    "terminalObservedAt": "2026-11-29T08:58:21.540Z",
+    "overallConclusion": "failure",
+    "platforms": {
+      "ubuntu": "success",
+      "windows": "success",
+      "macos": "failure"
+    },
+    "failure": "macOS step 11 Private TypeScript semantic worker fixtures, test 18: ENGINE_VERSION_MISMATCH expected, ENGINE_LINK_NOT_ALLOWED actual",
+    "evidence": ".runtime/alpha34-ci-05c7238-01/final-receipt.json",
+    "evidenceSha256": "561d480e117d6dae7c6d59033a376cffa0c00d044a607dbd0e23cf8b6878037d",
+    "artifactZipBytesVerified": false,
+    "qualification": "All three exact-attempt jobs are terminal. Five artifact metadata entries are recorded; ZIP body downloads were not verified. The later canonical-temp-path fixture correction belongs to alpha35 and does not change this original failure."
   },
   "evidence": [
     {

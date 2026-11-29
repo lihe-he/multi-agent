@@ -1,5 +1,19 @@
 # 版本记录
 
+## 0.2.0-alpha.35 候选 — 私有语言分析父侧监管
+
+增加核心私有 `LanguageAnalysisSupervisor` 和固定 TypeScript launcher，复用共享 process 容量与原进程账本，分别核验捕获输入、当前根归属、单行协议、父侧取消/期限、实际退出和已观察后代停止。分析未决事实纳入根任务暂停/取消、检查点、终端收尾及现场写入保护门禁；缺少显式可信配置保持不可用。
+
+新增真实 TypeScript 单方法 CI 驱动，要求实际执行一项且零跳过。验证过程中保留两轮定向失败：128 项中分别为 4 失败/8 错误/1 条件跳过及 1 失败/0 错误/1 条件跳过。最窄夹具修正包括规范化临时路径、为独立任务提供不同 goal，以及按固定引擎语义匹配引用定义显示签名并增加精确范围/角色断言。首次驱动内真实方法 1/1 通过，但驱动因 Surefire 套件后缀格式检查错误仍整体失败；修正和后续执行分别保全。
+
+第二次驱动在 alpha.35 POM 下实际退出 0，真实方法 **1/1、零跳过**；完整 worker 冻结回归 **37/37、零跳过**，输入字节保持并经独立读回。完整核心单次离线 `clean verify` 实际为 **70 套、971 项：943 通过、28 条件跳过、零失败和错误**，其中真实 TypeScript 方法执行一次且零跳过。原外层门禁因固定预期 `969` 与实际 `971` 不符而失败，原记录保留；另设只读门禁核对同一次执行的 760 个方法、参数序号、原始 XML 和冻结输入，经独立接受，没有重跑 Maven 或测试。`969` 的历史推导尚未找到。
+
+新 alpha.35 JAR 的 247 项类与资源逐项匹配隔离构建；相同 JAR 的原本机协议 **36/36 通过**，实际 exit/close 0，并经独立审查。原 428 项 target 保全，只另加新 JAR；原核心启动器仅记录核心 exit 0，不扩展为独立 close 或完整历史后代树终止证明。本机使用 Node 24，不能代替 CI 锁定 Node 22 或三端结果，详见[alpha.35 回执](./docs/qa/alpha35-language-supervision-win32.json)。
+
+全新生产 Web 构建和完整 UI 实际退出 0，**294/294 通过，零失败、跳过和重试**，并经非作者独立复核；113 项输入、13 个实际安装包清单及 20 项构建/冻结/实际服务资产相符，46 张历史截图和原 QA 文档保全。保留原 `timeout=30000/retries=0/workers=2/msedge`，没有 selection、安装或浏览器下载。该本机 Node 24／实际依赖环境不等于 CI Node 22／锁文件安装；准确提交的三平台 CI 继续单独跟进。
+
+覆盖始终为 `OBSERVED_ONLY`，不证明完整历史后代树停止；最终接受后若存储永久阻塞，Future 截止完成保证仍未解决。统一检索产品入口、SOURCE 授权、持久快照/overlay/代次发布、Java 分析 worker、操作系统隔离与完整 M1/T31 均未由本增量交付。来源与实际结果见[监管研究](./docs/research/language-analysis-supervision-2026-11-29.md)、[契约](./docs/language-analysis-worker-contract.md)和[实施记录](./docs/implementation-status.md)。
+
 ## 0.2.0-alpha.34 — 私有语言分析与 compiler runtime 准备
 
 增加固定 TypeScript 5.7.2 分发的单请求私有 worker，对明确捕获的 SOURCE/LIB 分析符号、定义和引用；结果携带快照、代次、来源身份及 UTF-16 精确范围，保留 PARTIAL、超限、引擎不可用和失败语义。同名词法绑定、merged/overload 声明、shorthand 及 node_modules 中的显式 SOURCE 均有固定预期回归。最新 worker **37/37** 通过，非作者静态复审未发现已证实阻断；旧失败原始记录保留。
@@ -7,6 +21,8 @@
 桌面打包显式包含 `jdk.compiler`、`jdk.zipfs`，以 Java 21 源 JDK 内容和实际 image 清单标识缓存，每次复用仍运行候选 Java 的 compiler/JAR 绑定探测。候选验证后才归档旧 image、发布新 image，命令失败即停止后续打包并保留可得回执；两次 rename 之间有固定路径空窗，不声明整体原子更新。11 项模拟生命周期检查通过，真实 Windows 的初建、无 jlink 缓存重探测及 image 内容漂移重建通过，旧 image 字节保持。
 
 新增 `npm run test:symbols`、`npm run test:java-runtime`，并接入三平台 CI。升级版本后的新生产 Web 构建与完整 UI **294/294 通过**，46 张历史截图保全；alpha.34 JAR 离线 fresh package 成功，包内 worker 源码与版本核验一致，该次 `-DskipTests` 打包不代表核心全量通过。同一 JAR 的原本机协议夹具 **36/36 通过、实际退出 0**；准确提交 CI 单独跟进。独立输入授权、持久快照、硬超时及进程回收、Java 分析 worker、统一 Catalog/API/MCP/UI、三平台实际发布和 M1 仍未完成。来源、接口和证据见[研究](./docs/research/language-analysis-foundation-2026-11-29.md)、[契约](./docs/language-analysis-worker-contract.md)和[实施记录](./docs/implementation-status.md)。
+
+准确提交 `05c7238f6c2d2fdef199b56f87fd8884071cc4ee` 的 CI Run `46240877982` 原 attempt 1 已终态失败：Ubuntu、Windows 成功，macOS worker 第 18 项预期 `ENGINE_VERSION_MISMATCH`、实际 `ENGINE_LINK_NOT_ALLOWED`。原日志保留，artifact 仅有 metadata、ZIP 未核验；alpha.35 的夹具修正与新 CI 分别验收。
 
 ## 0.2.0-alpha.33 — API 运行内上下文检查点
 

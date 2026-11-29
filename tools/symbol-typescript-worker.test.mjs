@@ -234,7 +234,7 @@ test('source and trusted engine bytes must match their independently supplied id
 });
 
 test('a correctly hashed asset of another engine version is still unavailable', async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-ts-version-'));
+  const directory = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-ts-version-')));
   try {
     const enginePath = path.join(directory, 'wrong-version.cjs');
     const bytes = Buffer.from('var ts = { version: "5.7.3", createLanguageService() {}, ScriptSnapshot: { fromString() {} } };');

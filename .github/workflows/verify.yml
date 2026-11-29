@@ -71,6 +71,8 @@ jobs:
         run: node --test tools/packaged-java-runtime.test.mjs
       - name: Web dependency install
         run: npm ci --prefix web --cache .runtime/npm-cache
+      - name: Required real TypeScript supervisor roundtrip
+        run: node tools/language-analysis-smoke.mjs
       - name: Private TypeScript semantic worker fixtures
         run: npm run test:symbols
       - name: Web build

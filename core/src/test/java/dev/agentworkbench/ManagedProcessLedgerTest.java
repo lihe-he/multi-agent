@@ -39,6 +39,48 @@ class ManagedProcessLedgerTest {
     }
 
     @Test
+    void privateAnalysisPreservesItsOriginalRequestAndNestedIdentity() throws Exception {
+        try (var store = store(directory.resolve("analysis-source"))) {
+            var ledger = new ManagedProcessLedger(store, 100, "core", new ProcessFixture());
+            Map<String, Object> identity = obj("snapshotId", "snapshot-1", "generationId", "generation-1", "authorizationVersion", 3);
+            var tracking = ledger.begin("LANGUAGE_ANALYSIS", obj("taskId", "task", "projectId", "project", "analysisRequestId", "analysis-1", "analysisIdentity", identity));
+            identity.put("generationId", "caller-mutation");
+            Map<String, Object> original = store.get("processSession", tracking.id());
+            assertEquals("LANGUAGE_ANALYSIS", original.get("type")); assertEquals("analysis-1", original.get("analysisRequestId"));
+            assertEquals("generation-1", map(original, "analysisIdentity").get("generationId"));
+            tracking.bind(obj("analysisRequestId", "analysis-1", "analysisIdentity", map(original, "analysisIdentity")));
+            assertEquals(409, assertThrows(ApiException.class, () -> tracking.bind(obj("analysisRequestId", "analysis-2"))).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> tracking.bind(obj("analysisIdentity", obj("snapshotId", "snapshot-2", "generationId", "generation-1", "authorizationVersion", 3)))).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> tracking.bind(obj("analysisIdentity", obj("snapshotId", "snapshot-1", "generationId", "generation-1", "authorizationVersion", 4)))).status());
+            assertEquals(original, store.get("processSession", tracking.id()));
+        }
+    }
+
+    @Test
+    void privateAnalysisLaunchGapsUseTheExistingPersistentRecoveryGate() throws Exception {
+        Path data = directory.resolve("analysis-launch-gaps"); String prepared, attempted;
+        try (var initial = store(data)) {
+            var ledger = new ManagedProcessLedger(initial, 100, "old-core", new ProcessFixture());
+            prepared = ledger.begin("LANGUAGE_ANALYSIS", obj("taskId", "task", "analysisRequestId", "not-started", "analysisIdentity", obj("generationId", "generation-1"))).id();
+            var tracking = ledger.begin("LANGUAGE_ANALYSIS", obj("taskId", "task", "analysisRequestId", "start-pending", "analysisIdentity", obj("generationId", "generation-2")));
+            attempted = tracking.id(); tracking.starting();
+        }
+        try (var reopened = store(data)) {
+            var ledger = new ManagedProcessLedger(reopened, 101, "new-core", new ProcessFixture()); ledger.recoverWorkers();
+            assertEquals("NOT_STARTED", reopened.get("processSession", prepared).get("launchReceipt"));
+            assertEquals("CLOSED", reopened.get("processSession", prepared).get("state"));
+            assertEquals("START_REQUESTED", reopened.get("processSession", attempted).get("launchPhase"));
+            assertEquals("MISSING", reopened.get("processSession", attempted).get("launchReceipt"));
+            assertEquals("start-pending", reopened.get("processSession", attempted).get("analysisRequestId"));
+            assertEquals("generation-2", map(reopened.get("processSession", attempted), "analysisIdentity").get("generationId"));
+            assertEquals(409, assertThrows(ApiException.class, ledger::requireDispatch).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> ledger.requireTaskStopped("task")).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> ledger.begin("LANGUAGE_ANALYSIS", obj("analysisRequestId", "replacement"))).status());
+            assertEquals(2, reopened.list("processSession").size()); assertTrue(reopened.list("processObservation").isEmpty());
+        }
+    }
+
+    @Test
     void descendantSnapshotRequiresTheOriginalParentBeforeAndAfterEnumeration() {
         ProcessHandle parent = mock(ProcessHandle.class), child = mock(ProcessHandle.class);
         ProcessHandle.Info original = mock(ProcessHandle.Info.class), replacement = mock(ProcessHandle.Info.class);

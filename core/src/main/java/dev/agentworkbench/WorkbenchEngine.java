@@ -42,6 +42,7 @@ public class WorkbenchEngine {
     private final WorkflowProposals workflowProposals;
     private final LocalExecutionWorker executionWorker;
     private final ManagedProcessLedger processLedger;
+    private final LanguageAnalysisSupervisor languageAnalysis;
     private final TaskDispatchQueue dispatchQueue;
     private final WorkspaceWriteLedger workspaceWrites;
     private final CheckpointLedger checkpoints;
@@ -72,12 +73,14 @@ public class WorkbenchEngine {
         this.executionWorker = runtime instanceof ProcessWorkspaceRuntime processRuntime ? processRuntime.startWorker(store, catalog.nodes()) : new LocalExecutionWorker(store, catalog.nodes());
         this.dispatchQueue = runtime instanceof ProcessWorkspaceRuntime ? new TaskDispatchQueue(store, workspaceWrites, executionWorker::identity) : new TaskDispatchQueue(store);
         this.processLedger = runtime instanceof ProcessWorkspaceRuntime processRuntime ? processRuntime.managedProcesses() : new ManagedProcessLedger(store);
+        this.languageAnalysis = new LanguageAnalysisSupervisor(store, catalog.nodes(), processLedger, resources, mapper);
         this.teams = new TeamCoordinator(store, catalog, runtime, resources, mapper, mcp, workers, executionWorker);
         this.workflows = new WorkflowCoordinator(store, catalog, runtime, resources, mapper, teams, executionWorker, workers);
         this.workflowProposals = new WorkflowProposals(store, catalog.workflows(), mapper);
     }
 
     Map<String, Object> workerIdentity() { return executionWorker.identity(); }
+    LanguageAnalysisSupervisor languageAnalysis() { return languageAnalysis; }
     public Map<String, Object> processRecovery() { return processLedger.snapshot(); }
     public Map<String, Object> processSession(String id) { return processLedger.detail(id); }
     public List<Map<String, Object>> taskProcessSessions(String taskId) { store.get("task", taskId); return processLedger.taskSessions(taskId); }
@@ -180,6 +183,7 @@ public class WorkbenchEngine {
     void requireExecutionSettled(String taskId) {
         dispatchGate.lock();
         try {
+            languageAnalysis.requireTaskStopped(taskId);
             Map<String, Object> task = store.get("task", taskId);
             Map<String, Object> execution = store.find("taskExecution", str(task, "taskExecutionId")), action = store.find("dispatchAction", str(task, "dispatchActionId"));
             if (controls.containsKey(taskId) || (execution != null && Set.of("QUEUED", "RUNNING").contains(str(execution, "state")))
@@ -225,7 +229,7 @@ public class WorkbenchEngine {
         if (hasUnknownOperation(taskId)) throw new ApiException(409, "先核对原执行和未知效果，不能开始新生成");
         if (!(body.get("expectedSnapshotDigest") instanceof String) || !(body.get("expectedRunId") instanceof String)
                 || !str(body, "expectedSnapshotDigest").equals(str(map(task, "workflow"), "snapshotDigest")) || !str(body, "expectedRunId").equals(str(task, "workflowRunId"))) throw new ApiException(409, "任务流程或运行代次已变化，请刷新后生成");
-        catalog.nodes().requireCurrent(task); teams.requireStopped(taskId); workflows.requireStopped(taskId); executionWorker.requireStopped(taskId);
+        catalog.nodes().requireCurrent(task); teams.requireStopped(taskId); workflows.requireStopped(taskId); languageAnalysis.requireTaskStopped(taskId); executionWorker.requireStopped(taskId);
         if (!str(task, "workspace").isBlank()) {
             runtime.requireWorkspaceOwnership(taskId, str(task, "workspace"), task);
             if (!(body.get("expectedVersion") instanceof String) || !str(body, "expectedVersion").equals(runtime.fingerprint(str(task, "workspace")))) throw new ApiException(409, "原现场已变化，请核对当前版本再生成");
@@ -251,7 +255,7 @@ public class WorkbenchEngine {
         if (started && !restart) throw new ApiException(409, "已有执行现场，请明确重新开始流程并保留原运行记录");
         if (restart && (!(body.get("note") instanceof String) || str(body, "note").isBlank() || str(body, "note").length() > 3000)) throw new ApiException(400, "重新开始流程需要记录依据");
         if (hasUnknownOperation(taskId)) throw new ApiException(409, "请先核对原进程和未知效果，不能直接重开流程");
-        teams.requireStopped(taskId); workflows.requireStopped(taskId); processLedger.requireTaskStopped(taskId); executionWorker.requireStopped(taskId);
+        teams.requireStopped(taskId); workflows.requireStopped(taskId); processLedger.requireTaskStopped(taskId); languageAnalysis.requireTaskStopped(taskId); executionWorker.requireStopped(taskId);
         if (mcp != null) mcp.requireTaskStopped(taskId);
         String workspace = str(task, "workspace"), version = workspace.isBlank() ? str(task, "version") : runtime.fingerprint(workspace);
         if (!workspace.isBlank()) {
@@ -396,7 +400,7 @@ public class WorkbenchEngine {
         if (!store.healthy()) throw new ApiException(503, "存储不可写，不能保存或撤销文件检查点。");
         if (hasUnknownOperation(taskId) || !str(task, "pendingCheckpointRestoreId").isBlank()) throw new ApiException(409, "原根或撤销仍有未核对结果，请先核对原执行。");
         if (!checkpoints.available(task)) throw new ApiException(409, "任务尚无可保存的实际隔离现场。");
-        teams.requireStopped(taskId); processLedger.requireTaskStopped(taskId); executionWorker.requireStopped(taskId);
+        teams.requireStopped(taskId); processLedger.requireTaskStopped(taskId); languageAnalysis.requireTaskStopped(taskId); executionWorker.requireStopped(taskId);
         if (mcp != null) mcp.requireTaskCallsReturned(taskId);
         if (ownership) runtime.requireWorkspaceOwnership(taskId, str(task, "workspace"), task);
     }
@@ -407,9 +411,17 @@ public class WorkbenchEngine {
     private void requestStop(String taskId, String action) {
         synchronized (store) {
             String state = str(store.get("task", taskId), "state");
+            languageAnalysis.requestTaskStop(taskId);
+            Control control = controls.get(taskId);
+            if ((control == null || Set.of("COMPLETED", "CANCELLED", "UNKNOWN").contains(state)) && retainUnsettledAnalysis(taskId)) {
+                if (control != null) {
+                    control.reason = "用户请求" + ("cancel".equals(action) ? "取消" : "暂停"); control.request = "cancel".equals(action) ? "CANCEL" : "PAUSE";
+                    workers.submit(() -> runtime.stop(taskId));
+                }
+                return;
+            }
             if (Set.of("COMPLETED", "CANCELLED").contains(state)) throw new ApiException(409, "任务已经结束");
             if ("UNKNOWN".equals(state)) throw new ApiException(409, "执行结果未知，请先核对停止状态；取消请求不能证明外部效果已撤销");
-            Control control = controls.get(taskId);
             if (control == null) {
                 if (dispatchQueue.withdraw(taskId, "cancel".equals(action) ? "CANCELLED" : "PAUSED", "任务已" + ("cancel".equals(action) ? "取消" : "暂停"))) return;
                 store.editTask(taskId, value -> { value.put("state", "cancel".equals(action) ? "CANCELLED" : "PAUSED"); if ("cancel".equals(action)) value.put("outcome", "CANCELLED"); }, "CONTROL", "任务已" + ("cancel".equals(action) ? "取消" : "暂停"));
@@ -431,6 +443,7 @@ public class WorkbenchEngine {
         teams.requireStopped(taskId);
         workflows.requireStopped(taskId);
         processLedger.requireTaskStopped(taskId);
+        languageAnalysis.requireTaskStopped(taskId);
         executionWorker.requireStopped(taskId);
         if (mcp != null) mcp.requireTaskStopped(taskId);
         for (Map<String, Object> lease : store.taskDispatchRecords("workspaceWriteLease", taskId)) if (!bool(lease, "protectionReleased", false)) {
@@ -763,7 +776,7 @@ public class WorkbenchEngine {
             finally {
                 try {
                     if (store.healthy()) {
-                        if ("UNKNOWN".equals(str(store.get("task", taskId), "state")) || store.hasUnknownEffects(taskId)) checkpoints.unknown(taskId, "原根收尾存在未确认效果，撤销必须人工核对");
+                        if ("UNKNOWN".equals(str(store.get("task", taskId), "state")) || store.hasUnknownEffects(taskId) || languageAnalysis.hasUnsettledTask(taskId)) checkpoints.unknown(taskId, "原根收尾存在未确认效果，撤销必须人工核对");
                         checkpoints.stopBeforeUndo(taskId); captureFinalCheckpoint(taskId);
                     }
                     synchronized (store) { settleRequestedStop(control); }
@@ -821,12 +834,13 @@ public class WorkbenchEngine {
             if (runtime instanceof ProcessWorkspaceRuntime && !(exception instanceof dev.agentworkbench.runtime.CheckpointRestoreRejected)
                     && !"REJECTED".equals(str(store.get("operation", str(operation, "id")), "state"))) throw exception;
             executionWorker.finish(str(operation, "id"), "REJECTED", obj("reason", safeMessage(exception), "effectsStarted", false));
+            fenceAnalysisSubmission(taskId);
             checkpoints.rejected(taskId, safeMessage(exception)); return;
         }
         if (!"ACKNOWLEDGED".equals(str(result, "state"))) throw new UnknownResult("原撤销缺少完整文件回执，保留现场供核对");
         checkpoints.returned(taskId, str(operation, "id"), result);
         executionWorker.finish(str(operation, "id"), "ACKNOWLEDGED", result);
-        try { checkpoints.completed(taskId, result); }
+        try { fenceAnalysisSubmission(taskId); checkpoints.completed(taskId, result); }
         catch (RuntimeException exception) { throw new UnknownResult("原文件撤销回执已返回，但任务状态或检查点引用未完整发布；保留原回执并核对，不自动重放"); }
     }
 
@@ -841,7 +855,8 @@ public class WorkbenchEngine {
         try (var ignored = terminals.actionGate(terminalId)) {
             boolean known = Set.of("EXITED", "CANCELLED").contains(str(result, "status"));
             executionWorker.finish(str(operation, "id"), known ? "ACKNOWLEDGED" : "UNKNOWN", result);
-            Map<String, Object> completed = terminals.completed(terminalId, result, runtime.fingerprint(str(task, "workspace")));
+            String version = runtime.fingerprint(str(task, "workspace")); fenceAnalysisSubmission(taskId);
+            Map<String, Object> completed = terminals.completed(terminalId, result, version);
             if ("UNKNOWN".equals(str(completed, "state"))) throw new UnknownResult("原终端收尾存在未知输入、进程或输出回执，保留原效果供核对");
         }
     }
@@ -850,7 +865,7 @@ public class WorkbenchEngine {
         Map<String, Object> task = store.get("task", taskId);
         if (!str(task, "pendingWorkflowGenerationId").isBlank() || !checkpoints.available(task)) return;
         try {
-            teams.requireStopped(taskId); processLedger.requireTaskStopped(taskId); executionWorker.requireStopped(taskId);
+            teams.requireStopped(taskId); processLedger.requireTaskStopped(taskId); languageAnalysis.requireTaskStopped(taskId); executionWorker.requireStopped(taskId);
             if (mcp != null) mcp.requireTaskCallsReturned(taskId);
             automaticCheckpoint(taskId, "EXECUTION_END", str(task, "currentStage"));
         } catch (RuntimeException exception) {
@@ -862,13 +877,45 @@ public class WorkbenchEngine {
      * 在存储锁内复查停止请求；释放等待期间保留控制句柄，根终态与移除句柄一起收尾。
      */
     private void settleRequestedStop(Control control) {
+        if (store.healthy() && retainUnsettledAnalysis(control.taskId)) return;
         if (store.healthy() && !"NONE".equals(control.request) && !Set.of("UNKNOWN", "PAUSED", "CANCELLED", "COMPLETED").contains(str(store.get("task", control.taskId), "state"))) stopped(control);
+    }
+
+    /**
+     * 分析启动或停止尚未核对时保留原根与现场，文字终态不能提前释放保护。
+     */
+    private boolean retainUnsettledAnalysis(String taskId) {
+        synchronized (store) {
+            if (!languageAnalysis.hasUnsettledTask(taskId)) return false;
+            languageAnalysis.requestTaskStop(taskId);
+            Map<String, Object> lease = workspaceWrites.current(taskId);
+            if (!lease.isEmpty() && !bool(lease, "protectionReleased", false)) workspaceWrites.unknown(str(lease, "id"), "私有分析进程仍在启动、执行或停止未核对，原现场保护继续保留");
+            store.editTask(taskId, task -> {
+                task.put("state", "UNKNOWN"); task.put("error", "私有分析进程尚未完成停止核对，保留原根与写入现场");
+                if ("CANCELLED".equals(str(task, "outcome"))) task.remove("outcome");
+            }, "ANALYSIS_STOP_UNKNOWN", "私有分析未收尾，不能确认根停止或释放原现场");
+            return true;
+        }
+    }
+
+    /**
+     * 回执核验前退出可提交分析的运行态，文件核验和实际释放仍在存储锁外执行。
+     */
+    private void fenceAnalysisSubmission(String taskId) {
+        synchronized (store) {
+            languageAnalysis.requireTaskStopped(taskId);
+            if ("RUNNING".equals(str(store.get("task", taskId), "state"))) store.editTask(taskId, task -> task.put("state", "PAUSING"), "STOP_FINALIZING", "原根已进入回执收尾，不再接受新的私有分析");
+        }
     }
 
     /**
      * 根调用和团队实际收尾后释放原保护；未知效果和缺失回执保留原归属供核对。
      */
     private void settleWorkspaceWrite(String taskId) {
+        synchronized (store) {
+            if (retainUnsettledAnalysis(taskId)) return;
+            fenceAnalysisSubmission(taskId);
+        }
         Map<String, Object> lease = workspaceWrites.current(taskId);
         if (lease.isEmpty() || bool(lease, "protectionReleased", false)) return;
         if ("UNKNOWN".equals(str(store.get("task", taskId), "state")) || store.hasUnknownEffects(taskId)) {
@@ -876,6 +923,7 @@ public class WorkbenchEngine {
         }
         try {
             teams.requireStopped(taskId); executionWorker.requireStopped(taskId); if (mcp != null) mcp.requireTaskCallsReturned(taskId);
+            languageAnalysis.requireTaskStopped(taskId);
             workspaceWrites.released(str(lease, "id"), runtime.releaseWorkspaceWrite(WorkspaceWriteLedger.identity(lease), ""), "");
         } catch (RuntimeException exception) {
             workspaceWrites.unknown(str(lease, "id"), "原现场写入保护未取得完整释放回执：" + safeMessage(exception));
@@ -1072,6 +1120,7 @@ public class WorkbenchEngine {
         enforceGates(task);
         store.editTask(taskId, value -> {
             if (Set.of("PAUSING", "CANCELLING", "UNKNOWN").contains(str(value, "state"))) throw new CancellationException();
+            languageAnalysis.requireTaskStopped(taskId);
             enforceContextCurrent(value); value.put("state", "AWAITING_ACCEPTANCE"); value.put("outcome", "UNDETERMINED"); value.put("readyAt", now());
         }, "READY_FOR_ACCEPTANCE", "必要验证和独立审查通过，等待用户验收；尚未写入原项目");
     }
@@ -1081,6 +1130,7 @@ public class WorkbenchEngine {
         enforceGates(task);
         String version = str(task, "version");
         store.editTask(taskId, value -> {
+            languageAnalysis.requireTaskStopped(taskId);
             enforceContextCurrent(value);
             value.put("state", "COMPLETED"); value.put("outcome", "SUCCESS"); value.put("acceptedAt", now());
             value.put("acceptanceRecord", obj("id", id(), "version", version, "contractId", map(value, "contract").get("id"), "contractVersion", map(value, "contract").get("version"), "actor", "USER", "createdAt", now()));
@@ -1199,7 +1249,8 @@ public class WorkbenchEngine {
     }
 
     private boolean hasUnknownOperation(String taskId) {
-        return store.hasUnknownTaskExecution(taskId)
+        return languageAnalysis.hasUnsettledTask(taskId)
+            || store.hasUnknownTaskExecution(taskId)
             || store.hasUnknownTerminalEffects(taskId)
             || store.list("operation").stream().anyMatch(operation -> taskId.equals(str(operation, "taskId")) && Set.of("PREPARED", "DISPATCHED", "UNKNOWN").contains(str(operation, "state")))
             || store.list("mcpOperation").stream().anyMatch(operation -> taskId.equals(str(operation, "taskId")) && Set.of("PREPARED", "DISPATCHED", "UNKNOWN").contains(str(operation, "state")))
@@ -1260,12 +1311,14 @@ public class WorkbenchEngine {
     private void checkStopped(Control control) { if (cancelled(control)) { throw new CancellationException(); } }
 
     private void stopped(Control control) {
+        languageAnalysis.requestTaskStop(control.taskId);
         if (!store.healthy()) { runtime.stop(control.taskId); return; }
         store.editTask(control.taskId, task -> {
             boolean unknown = hasUnknownOperation(control.taskId);
             task.put("state", unknown ? "UNKNOWN" : "CANCEL".equals(control.request) ? "CANCELLED" : "PAUSED");
             task.put("error", unknown ? "仍有未确认操作，保留写入现场供核对" : control.reason);
             if ("CANCEL".equals(control.request) && !unknown) { task.put("outcome", "CANCELLED"); }
+            else if (unknown && "CANCELLED".equals(str(task, "outcome"))) task.remove("outcome");
             task.put("stoppedAt", now());
             if (str(task, "pendingWorkflowGenerationId").isBlank()) resetRunningStages(task);
         }, "STOPPED", "运行器已返回，已记录实际停止状态与未确认操作");
@@ -1313,11 +1366,18 @@ public class WorkbenchEngine {
         dispatchGate.lock();
         try { shuttingDown = true; dispatcher.shutdownNow(); }
         finally { dispatchGate.unlock(); }
-        for (Control control : controls.values()) { control.request = "PAUSE"; control.reason = "核心正常退出"; runtime.stop(control.taskId); }
-        workers.shutdown();
-        try { if (!workers.awaitTermination(15, java.util.concurrent.TimeUnit.SECONDS)) { workers.shutdownNow(); } }
-        catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
-        executionWorker.close();
+        for (Control control : controls.values()) { control.request = "PAUSE"; control.reason = "核心正常退出"; languageAnalysis.requestTaskStop(control.taskId); }
+        try { languageAnalysis.close(); }
+        finally {
+            for (Control control : controls.values()) { try { runtime.stop(control.taskId); } catch (RuntimeException ignored) { } }
+            workers.shutdown();
+            try { if (!workers.awaitTermination(15, java.util.concurrent.TimeUnit.SECONDS)) { workers.shutdownNow(); } }
+            catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
+            try { executionWorker.close(); }
+            finally {
+                if (store.healthy()) for (Map<String, Object> task : store.list("task")) retainUnsettledAnalysis(str(task, "id"));
+            }
+        }
     }
 
     /**

@@ -1,0 +1,393 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.35",
+  "recordedAt": "2026-11-29T10:57:43.1664661Z",
+  "baseCommit": "05c7238f6c2d2fdef199b56f87fd8884071cc4ee",
+  "status": "LOCAL_CORE_JAR_WEB_INDEPENDENTLY_ACCEPTED_EXACT_COMMIT_CI_PENDING",
+  "scope": "Private core-owned single-request language analysis supervision; not a user-facing symbol-search product, SOURCE authorization, OS isolation, or M1/T31 completion.",
+  "environment": {
+    "platform": "win32-x64",
+    "node": "24.18.0",
+    "java": "21.0.13+9",
+    "maven": "3.9.11",
+    "ciNode": "22",
+    "localProvesCi": false
+  },
+  "targetedRuns": [
+    {
+      "evidence": ".runtime/alpha35-core-targeted-01",
+      "status": "FAILED",
+      "startedAt": "2026-11-29T08:30:50.051Z",
+      "finishedAt": "2026-11-29T08:32:37.601Z",
+      "exitCode": 1,
+      "closeObserved": true,
+      "tests": 128,
+      "passed": 115,
+      "failures": 4,
+      "errors": 8,
+      "skipped": 1,
+      "checks": {
+        "sourcesUnchanged": true,
+        "originalTargetUnchanged": true
+      },
+      "sourceInputs": 174,
+      "originalTargetFiles": 428,
+      "qualification": "Original launcher reason was not preserved. Windows short-path rejection is static diagnosis, not a reason captured by the original exception log. Engine duplicate-goal errors are in original XML."
+    },
+    {
+      "evidence": ".runtime/alpha35-core-targeted-02",
+      "status": "FAILED",
+      "startedAt": "2026-11-29T08:39:18.220Z",
+      "finishedAt": "2026-11-29T08:40:59.724Z",
+      "exitCode": 1,
+      "closeObserved": true,
+      "tests": 128,
+      "passed": 126,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 1,
+      "checks": {
+        "sourcesUnchanged": true,
+        "originalTargetUnchanged": true
+      },
+      "sourceInputs": 174,
+      "originalTargetFiles": 428,
+      "qualification": "Only real fixture exact definition-name assertion failed. Later CLOSED/capacity assertions in that testcase had not run; other suites passed with one existing ledger skip."
+    }
+  ],
+  "realCiDriverRuns": [
+    {
+      "evidence": ".runtime/alpha35-smoke-driver-01",
+      "status": "FAILED",
+      "outerExit": 1,
+      "innerExit": 0,
+      "innerTests": 1,
+      "innerFailures": 0,
+      "innerErrors": 0,
+      "innerSkipped": 0,
+      "checks": {
+        "sourcesUnchanged": true,
+        "originalTargetUnchanged": true
+      },
+      "failure": "Unexpected Surefire suite: filename uses class-suffix.xml but suite name uses class(suffix). Original raw XML retained."
+    },
+    {
+      "evidence": ".runtime/alpha35-smoke-driver-02",
+      "status": "LOCAL_FROZEN_DRIVER_AND_REAL_ROUNDTRIP_PASSED_AND_INDEPENDENTLY_VERIFIED",
+      "outerExit": 0,
+      "innerExit": 0,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "checks": {
+        "sourcesUnchanged": true,
+        "originalTargetUnchanged": true
+      },
+      "frozenInputs": 272,
+      "driverSha256": "3def2b8ac3d791e78586687dc2acacb195ddac5377c905bc621f27ea89b41ffc",
+      "qualification": "Required real TypeScript executed under strict corrected suite/class checks, exact definition signature and authored UTF16 ranges/roles; provisioned Node hash binds the fixture only."
+    }
+  ],
+  "workerFixtures": {
+    "evidence": ".runtime/alpha35-worker-fixtures-01",
+    "status": "COMPLETE_FROZEN_FIXTURE_RUN_37_OF_37_PASSED",
+    "startedAt": "2026-11-29T08:48:05.647Z",
+    "finishedAt": "2026-11-29T08:48:47.185Z",
+    "exitCode": 0,
+    "closeCode": 0,
+    "counts": {
+      "tests": 37,
+      "pass": 37,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "topLevelOkCount": 37,
+      "topLevelNotOkCount": 0,
+      "fullPlanCount": 1
+    },
+    "inputs": 99,
+    "allInputByteIdentitiesMatch": true,
+    "workerSha256": "7b12599325efc982b6da84f091e09dd33a98b1931d905c0a6fbfb7e4e9c00a4a",
+    "qualification": "Windows/Node24 only. The one canonical-temp-path fixture correction preserves the original precise reason assertion and unchanged production link guard. Not a corrected macOS CI result."
+  },
+  "completeCore": {
+    "status": "ORIGINAL_969_FAILED_NEW_SAME_EXECUTION_971_INDEPENDENTLY_ACCEPTED",
+    "startedAt": "2026-11-29T08:53:59.965Z",
+    "finishedAt": "2026-11-29T10:09:41.411Z",
+    "evidence": ".runtime/alpha35-full-core-01",
+    "command": "mvn -o -B -ntp -Dworkbench.analysis.typescript.real.required=true clean verify",
+    "qualification": "The original harness remains FAILED: its exact tests=969 assertion rejected the actual 971 cases. Maven and the original XML parser each recorded exit/close 0. A separate read-only same-execution971 gate was executed once and independently accepted against the preterminal source map, all760 method/parameter ordinals and fresh file identities. No Maven or test rerun occurred. The original969 gate remains unaccepted; no historical derivation of969 is asserted. Final JAR/protocol and Web/UI have their own records below.",
+    "terminalObservation": {
+      "originalResultStatus": "FAILED",
+      "originalExpectedTests": 969,
+      "actualXmlTotals": {
+        "suites": 70,
+        "tests": 971,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 28
+      },
+      "mavenExit": 0,
+      "mavenClose": 0,
+      "xmlParserExit": 0,
+      "xmlParserClose": 0,
+      "onlyOriginalError": "xml: Full core tests mismatch; 971 !== 969",
+      "originalFinallyChecksAllTrue": true,
+      "result": {
+        "path": ".runtime/alpha35-full-core-01/result.json",
+        "sha256": "1f4e3975f239e5530553da7b1c59ca2bc6f1be6e647e2c0c4ca36b751a19f5dd"
+      },
+      "independentFacts": {
+        "path": ".runtime/alpha35-full-core-independent-terminal-01/receipt.json",
+        "sha256": "cf8ad678bd38f6b291a0e37a3881a9b1e135e714b014eadf5932dd21087b1c63",
+        "status": "INDEPENDENT_AUDIT_FACTS_ONLY_ORIGINAL_GATE_NOT_ACCEPTED",
+        "acceptanceGranted": false,
+        "mappedMethodsChecked": 760,
+        "methodAndParameterOrdinalDifferences": 0,
+        "inventoryComparisonGroups": 14,
+        "inventoryDifferences": 0,
+        "skipSummaryCorrection": {
+          "path": ".runtime/alpha35-full-core-independent-terminal-01/audit-readback.json",
+          "sha256": "0d3790d869e8c3dbd0d2ef70c5ab4407278161b66394581629dfcfd77cd7334f",
+          "osDisabled": 21,
+          "platformAssumptions": 4,
+          "dynamicEnvironmentConditions": 3
+        },
+        "qualification": "The original skip-category summary has a preserved empty-name aggregation defect; per-case reasons and original XML remain unchanged. The bound read-back corrects only that derived summary to 21 OS-disabled, 4 platform assumptions and 3 dynamic environment conditions. This does not accept the original count gate."
+      }
+    },
+    "sameExecutionCountCorrection": {
+      "status": "SAME_EXECUTION_COUNT_CORRECTION_INDEPENDENTLY_ACCEPTED",
+      "actualNodeExitCode": 0,
+      "newGateAcceptanceGranted": true,
+      "originalGateAccepted": false,
+      "mavenOrTestRerun": false,
+      "result": {
+        "path": ".runtime/alpha35-full-core-count-revalidation-01/result.json",
+        "sha256": "d832bf16971a4e6292b9dd8fe5189e75a4219cbdb4ed8e5c9f6acda50c223e33"
+      },
+      "postOutputVerification": {
+        "path": ".runtime/alpha35-full-core-count-revalidation-01/post-output-verification.json",
+        "sha256": "fe1a7011222d7621afe1d1ba7a1f3c73e0dfc9bf6442b10f923294fe9122763d"
+      },
+      "independentAcceptance": {
+        "path": ".runtime/alpha35-count-revalidation-independent-01/acceptance-receipt.json",
+        "sha256": "0c1b346bb40895243a07555b55a8dd28c8a74106cc8a81a82d251a84981f3abd"
+      },
+      "passed": 943,
+      "skipped": 28,
+      "mappedMethodsChecked": 760,
+      "methodAndParameterOrdinalDifferences": 0,
+      "qualification": "Accepts only the separate same-execution count correction on Windows/Node24. The original FAILED/969 and both reviewer-wrapper diagnostics remain preserved. Finite endpoint checks do not prove continuous immutability, absence of ABA, atomic cross-file capture or complete historical process-tree termination."
+    },
+    "preterminalCountAudit": {
+      "status": "STATIC_971_VS_SUPPLIED_969_UNRESOLVED_NO_FULL_ACCEPTANCE",
+      "originalExpectedTests": 969,
+      "staticMappedTests": 971,
+      "expectedCountsChanged": false,
+      "fullCountAccepted": false,
+      "completedXmlObservedAt": "2026-11-29T09:36:39.2213404Z",
+      "completedSuites": 40,
+      "completedXmlTests": 628,
+      "completedStaticMappedTests": 628,
+      "completedClassCountDifferences": 0,
+      "completedMethodCountDifferences": 0,
+      "staticMapping": {
+        "path": ".runtime/alpha35-full-method-static-sanity-02/mapping.json",
+        "sha256": "0ef22ef6694a7f2b5cd7eef14de487de4c4d09c2f3524fe25c954d6771f77eaa"
+      },
+      "completedXmlComparison": {
+        "path": ".runtime/alpha35-count-diagnostic-01/expanded-receipt-20261129T093639221Z.json",
+        "sha256": "3fd444480b6109da0bf313152e92e69dd8da611078a0b80cf2ad0a6988aa1f09"
+      },
+      "expectedCountOrigin": {
+        "status": "LITERAL_969_LOCATED_HISTORICAL_DERIVATION_NOT_LOCATED",
+        "path": ".runtime/alpha35-count-origin-01/receipt.json",
+        "sha256": "cbf38136d04b68cb6763ea2728154ea05e2a2517a9cb3482f6541d25984c9614"
+      },
+      "qualification": "The 40-suite observation is partial, not a full pass. Disabled parameter templates were already counted once in the static mapping and cannot be subtracted again. The original 969 remains an unchanged harness literal with no historical derivation located in the scoped evidence; this does not establish that 969 is wrong or identify the cause of the difference. Preserve the original terminal result and verify actual full XML and method coverage before any acceptance decision."
+    }
+  },
+  "finalJarProtocol": {
+    "status": "FINAL_JAR_AND_ORIGINAL_PROTOCOL_INDEPENDENTLY_ACCEPTED",
+    "evidence": ".runtime/alpha35-final-jar-protocol-count-corrected-01",
+    "startedAt": "2026-11-29T10:34:36.271Z",
+    "finishedAt": "2026-11-29T10:37:25.358Z",
+    "actualNodeExitCode": 0,
+    "jarInspectionExit": 0,
+    "jarInspectionClose": 0,
+    "protocolExit": 0,
+    "protocolClose": 0,
+    "checksPassed": 36,
+    "classAndResourceCount": 247,
+    "jarBytes": 44631689,
+    "jarSha256": "95176b5265897f42c3317210de8e8aec3b560908d002e08cbe530540e49d0669",
+    "original428TargetFilesPreserved": true,
+    "onlyCandidateJarAddedExclusively": true,
+    "result": {
+      "path": ".runtime/alpha35-final-jar-protocol-count-corrected-01/result.json",
+      "sha256": "e804b7981e51d49978744e79cb722566bafeb96fbd21d3cf2d26443fbcdbb871"
+    },
+    "independentAcceptance": {
+      "path": ".runtime/alpha35-final-jar-protocol-independent-01/acceptance-receipt.json",
+      "bytes": 5953,
+      "sha256": "bbc013c66a141c3a0c0b6c961eadbab6d8707d64f6c8337090546760a61ed55d"
+    },
+    "qualification": "One run of the original36 local deterministic HTTP/JAR protocol checks, after exclusive binding to the independently accepted new count gate; independently accepted for this exact local Windows/Node24 execution only. No Maven or test rerun. Direct core exit0 is recorded by the original launcher; no separate direct-core close or complete historical descendant-termination proof is claimed. No Web, cross-platform, release or M1/T31 acceptance follows."
+  },
+  "productionWeb": {
+    "status": "PRODUCTION_WEB_AND_COMPLETE294_UI_INDEPENDENTLY_ACCEPTED",
+    "evidence": ".runtime/alpha35-web-validation-01",
+    "operation": ".runtime/ui-production-opxtdg",
+    "startedAt": "2026-11-29T10:46:41.78Z",
+    "finishedAt": "2026-11-29T10:50:47.139Z",
+    "actualNodeExitCode": 0,
+    "buildExitAndCloseCode": 0,
+    "uiExitAndCloseCode": 0,
+    "tests": 294,
+    "passed": 294,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "workers": 2,
+    "retries": 0,
+    "timeoutMs": 30000,
+    "browserChannel": "msedge",
+    "selection": [],
+    "sourceInputs": 113,
+    "installedPackageInventories": 13,
+    "preciseToolInputs": 14,
+    "launcherInputs": 5,
+    "productionAssets": 20,
+    "trackedHistoricalImagesPreserved": 46,
+    "allPreexistingHistoricalFilesPreserved": true,
+    "all15ChecksPassed": true,
+    "result": {
+      "path": ".runtime/alpha35-web-validation-01/result.json",
+      "bytes": 27984,
+      "sha256": "ab19f83216c1f1138cc2c23a2dc5aef139e4cc4f976aeddf10c36630ebf00c18"
+    },
+    "buildReceipt": {
+      "path": ".runtime/alpha35-web-validation-01/build/receipt.json",
+      "bytes": 23528,
+      "sha256": "8ec0922a85d6182cfec3d62990ec2005dc1c2ac131c781843e2720f9c5bbb845"
+    },
+    "actualInputProvenance": {
+      "path": ".runtime/alpha35-web-validation-01/inputs.json",
+      "bytes": 25617,
+      "sha256": "17b1b4d5bac8d32b4a87a0b6f8a5810d78af7f7039e42eadb40bbc40869e73fa"
+    },
+    "rootExit": {
+      "path": ".runtime/alpha35-web-validation-root-01/root-exit-01.json",
+      "bytes": 664,
+      "sha256": "0cabd9c43033f6249c813dfbfcf8c986773ca4accb1b86b7a6ab7e9b70665dd3"
+    },
+    "independentAcceptance": {
+      "path": ".runtime/alpha35-web-validation-independent-01/acceptance-receipt.json",
+      "bytes": 5602,
+      "sha256": "24395cf36f51838a70ebc1afea18b3f01627c837c3484ab5fedee88974a4c183"
+    },
+    "priorEvidence": "docs/qa/alpha34-language-foundation-win32.json",
+    "qualification": "One fresh alpha35 production build and unchanged complete294 browser protocol fixture execution, independently accepted only for local Windows/Node24/msedge; no install, download, selection, retry or fallback subset. Actual installed versions and complete inventories are recorded; local dependencies do not prove the lockfile environment or CI Node22. Prior alpha34 evidence remains historical. No native, external-provider, cross-platform, release or M1/T31 acceptance is implied."
+  },
+  "exactCommitCi": {
+    "status": "PENDING_EXACT_COMMIT_ORIGINAL_ATTEMPT_CI",
+    "priorAlpha34": {
+      "runId": 46240877982,
+      "attempt": 1,
+      "headSha": "05c7238f6c2d2fdef199b56f87fd8884071cc4ee",
+      "macos": "FAILURE_ORIGINAL_TEST18_ENGINE_VERSION_MISMATCH_EXPECTED_ENGINE_LINK_NOT_ALLOWED_ACTUAL",
+      "ubuntu": "SUCCESS",
+      "windows": "SUCCESS",
+      "overallTerminalObserved": true,
+      "overallConclusion": "FAILURE",
+      "terminalObservedAt": "2026-11-29T08:58:21.540Z",
+      "artifactZipBytesVerified": false,
+      "evidence": ".runtime/alpha34-ci-05c7238-01"
+    }
+  },
+  "sourceReview": {
+    "status": "NO_CONFIRMED_BLOCKER_IN_REVIEWED_SOURCE_SCOPE",
+    "frozenInputsMatched": 178,
+    "existingJavaCommentsPreserved": 32,
+    "newMultilineJavadocs": 15,
+    "dependencyRepins": false,
+    "receipt": {
+      "path": ".runtime/alpha35-final-source-review-01/receipt.json",
+      "bytes": 1786,
+      "sha256": "edf5682d4371096d79016b218dfb5d3a386ec84399447225f673c4e361201fcd"
+    },
+    "qualification": "Scoped static review only, not a new test run or whole-product acceptance. Root separately verified all178 raw-byte inputs at the precommit endpoint; Java comments were not rewritten for style."
+  },
+  "limitations": [
+    "Coverage always OBSERVED_ONLY; empty descendants and root exit do not establish complete historical process-tree termination.",
+    "After final owner check and acceptance CAS, a permanently blocked final persistence call can prevent Future completion. Throwing persistence errors suppress candidate delivery.",
+    "No production Node supply-chain proof, OS filesystem/network sandbox, strict RSS/CPU bound, or hostile ancestor/asset replacement protection claim.",
+    "No Catalog/HTTP/MCP/UI symbol-search entry point, independent SOURCE authorization, persistent snapshots/overlay/publication generations, or Java analysis worker.",
+    "Java compiler SPI isolation-03 remains NOT EXECUTED; this suite is separate."
+  ],
+  "evidence": [
+    {
+      "path": ".runtime/alpha35-core-targeted-01/result.json",
+      "bytes": 4107,
+      "sha256": "26823e6205d1e88da5cc103faed653c1ce45e595b83eb3232c0bd276972f1954"
+    },
+    {
+      "path": ".runtime/alpha35-core-targeted-02/result.json",
+      "bytes": 4226,
+      "sha256": "10d78ed713274ea380cd5e0a5a688ff4313e99d1c7d53ad19d1e805dc7e04c7b"
+    },
+    {
+      "path": ".runtime/alpha35-smoke-driver-01/result.json",
+      "bytes": 2371,
+      "sha256": "6a73d13fca16d987712e74437d3ff6e7653d65abeafaac2ec6d4fca001daac89"
+    },
+    {
+      "path": ".runtime/alpha35-smoke-driver-02/result.json",
+      "bytes": 2211,
+      "sha256": "06daf3a355ebf838c38fca3f21e72f4dd69f95433a2ead6a45410144e579e632"
+    },
+    {
+      "path": ".runtime/alpha35-worker-fixtures-01/final-receipt.json",
+      "bytes": 83579,
+      "sha256": "6b12ae526102cc10e2d524d47069dc60bed0731b9bcf2dd01715057d8763e168"
+    },
+    {
+      "path": ".runtime/alpha35-release-doc-review-01/receipt.json",
+      "bytes": 2177,
+      "sha256": "83ad048d5041b0de46da3d6ed16e8a3584e5581e2a72664b999dd9ff5bd613f5"
+    },
+    {
+      "path": ".runtime/alpha35-version-change-01/receipt.json",
+      "bytes": 1387,
+      "sha256": "1089202545908f7945b9238dcf2de3d570f1b8382d0d6ca0b1934210ad9e4f56"
+    },
+    {
+      "path": ".runtime/alpha35-smoke-driver-02-independent-review-01/verification.json",
+      "bytes": 3489,
+      "sha256": "f3fdfa27d7ea7d577d4dd5133f75e5f2bdc0300d2f04a4d6526cefec3e02b8e1"
+    },
+    {
+      "path": ".runtime/alpha35-worker-fixtures-independent-review-01/verification.json",
+      "bytes": 2593,
+      "sha256": "4a6540477880f7f37eca801f3ad9d0073418efb03917604792a3d925c5a6c20b"
+    },
+    {
+      "path": ".runtime/alpha35-production-independent-review-01/receipt.json",
+      "bytes": 1702,
+      "sha256": "cc62c6f5d96e077020e9715a4d6bff136b8c166236eb7ef5dfccdfbb03fe5253"
+    },
+    {
+      "path": ".runtime/alpha35-engine-ledger-independent-review-01/receipt.json",
+      "bytes": 9376,
+      "sha256": "26b50d44e09d8b33b712f4866541a7fd69e8dda6f603f5d0115f1281d91e37d8"
+    },
+    {
+      "path": ".runtime/alpha34-ci-05c7238-01/final-receipt.json",
+      "bytes": 2431302,
+      "sha256": "561d480e117d6dae7c6d59033a376cffa0c00d044a607dbd0e23cf8b6878037d"
+    }
+  ]
+}

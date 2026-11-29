@@ -4,7 +4,9 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发版本为 **0.2.0-alpha.34**。本轮增加私有 TypeScript 符号、定义与引用分析基础，并在桌面打包时实际验证 Java 21 compiler/JAR 分析能力及 runtime 缓存内容；统一检索入口、权限快照、代次发布和硬超时 supervisor 仍在实施。接口、开源依据与当前验证范围见[私有语言分析契约](./docs/language-analysis-worker-contract.md)、[研究记录](./docs/research/language-analysis-foundation-2026-11-29.md)及[实施记录](./docs/implementation-status.md)。
+当前开发候选版本为 **0.2.0-alpha.35**。本轮增加核心持有的单请求私有语言分析 supervisor 和固定 TypeScript launcher，将父侧取消、运行期限、进程停止观察与根现场保护分别记录。进程覆盖仅为 `OBSERVED_ONLY`；最终接受后若存储永久阻塞，Future 仍可能无法按期完成。统一检索入口、SOURCE 权限快照、持久代次发布和 Java 分析 worker 继续实施。接口、固定开源依据与实际验证状态见[私有语言分析契约](./docs/language-analysis-worker-contract.md)、[监管研究](./docs/research/language-analysis-supervision-2026-11-29.md)及[实施记录](./docs/implementation-status.md)。
+
+本候选的本机 JAR 协议 **36/36**、全新生产 Web/UI **294/294** 已实际执行通过；完整核心执行、原计数门禁失败及后续独立复核分别记录于 [alpha.35 QA 回执](./docs/qa/alpha35-language-supervision-win32.json)。准确提交的三平台 CI 仍待核验，本机结果不代表发布或完整产品验收。
 
 API AgentRun 每 99 个成功 assistant 响应轮自动压缩上下文，达到 1,000,000 字节时提前触发；摘要与工具来源、调用额度及应用终态分别保存。该轮数只在单次 API 运行中累计，不代表用户会话轮次，CLI 内部轮次仍不可观测。完整规则见[模型请求协议](./docs/model-request-contract.md#api-上下文压缩)与[开源研究](./docs/research/context-compaction-2026-11-28.md)。
 

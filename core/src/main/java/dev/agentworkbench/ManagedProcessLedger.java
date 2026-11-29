@@ -16,7 +16,7 @@ import static dev.agentworkbench.Json.*;
  * 原启动意图、PID 与观察来源持久保存；旧进程停止和历史覆盖核对分别约束新派发。
  */
 public final class ManagedProcessLedger {
-    private static final Set<String> SOURCE_FIELDS = Set.of("workerId", "workerEpoch", "executionNodeId", "taskId", "projectId", "operationId", "serverId", "serverIdentity", "taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId");
+    private static final Set<String> SOURCE_FIELDS = Set.of("workerId", "workerEpoch", "executionNodeId", "taskId", "projectId", "operationId", "serverId", "serverIdentity", "taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "analysisRequestId", "analysisIdentity");
     private static final NativeProcessAccess NATIVE_PROCESSES = new NativeProcessAccess();
     private final ExecutionStore store;
     private final long corePid;
@@ -36,7 +36,7 @@ public final class ManagedProcessLedger {
      * 新核心可以建立空闲 Worker 会话；所有任务与 MCP 派发仍须通过旧进程门禁。
      */
     public Tracking begin(String type, Map<String, Object> source) {
-        if (!Set.of("WORKER", "MCP_STDIO").contains(type)) throw new IllegalArgumentException("无效本机进程会话类型");
+        if (!Set.of("WORKER", "MCP_STDIO", "LANGUAGE_ANALYSIS").contains(type)) throw new IllegalArgumentException("无效本机进程会话类型");
         if (coreStartedAt.isBlank()) throw new ApiException(503, "核心出生时间无法核验，不能启动新的本机执行进程");
         if (!"WORKER".equals(type)) requireDispatch();
         Map<String, Object> session = obj("id", id(), "type", type, "ownerCorePid", corePid, "ownerCoreStartedAt", coreStartedAt,
