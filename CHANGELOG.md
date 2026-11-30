@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.2.0-alpha.39 开发候选 — 固定快照关键词查询基础
+
+新增 `QueryCoordinator`，只消费已捕获快照，在 `CAPTURED` 文本上执行受限的大小写不敏感字面关键词查询。匹配契约明确采用 `JAVA_SIMPLE_CODE_POINT_CASE_INSENSITIVE_V1`：对每个码点使用一对一 Java uppercase/lowercase 映射，保留来源位置；不实现 `ß`→`SS` 等 Unicode full case folding 多字符扩展。候选绑定 manifest digest、文件内容摘要、行摘要及确定性候选 ID，提供一基行号、UTF-16 字符范围和 UTF-8 字节范围；扫描覆盖与 top-K 截断分开记录，失败捕获不返回候选。对希腊终 sigma、预览截断和 simple/full 策略区别增加回归。
+
+Java 21 Windows 定向回归：`QueryCoordinatorTest` 10/10、`TextSnapshotCaptureTest` 12/12，共 22/22 通过，零失败、错误、跳过。当前仍无用户主体解析、授权查询 API、SQLite 查询持久化、来源对象发布、上下文选择与真实请求绑定、诊断 UI、反馈或 144 次评测；本增量属于查询基础设施阶段。
+
 ## 0.2.0-alpha.38 开发候选 — 统一检索来源基础
 
 新增有界 generic text capture 基础设施，为统一查询的来源、遗漏和覆盖账本提供确定性输入。捕获支持稳定排序、UTF-8 校验、逐项 SHA-256、manifest 摘要、敏感/构建/隐藏/链接排除、文件与总量上限，以及文件/目录身份变化检测。独立审查后修正完整性标记：任何 OMITTED 条目与普通读取失败都会降低来源覆盖，目录不可读还标记枚举不完整；读取期间变化保持 FAILED。增加读拒绝、目录不可读、静态超限和读取期间增长四项回归；Windows Java 21 定向测试 12/12 通过。生产 UI 夹具增加连接状态和目标按钮的显式可见等待，相关回归 2/2 通过并发 10/10 通过。

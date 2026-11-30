@@ -4,7 +4,7 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发候选版本为 **0.2.0-alpha.38**。本轮开始统一检索切片：先以有界、稳定排序的 generic text capture 记录源码/文档、遗漏原因、内容摘要和覆盖状态，再接入授权查询、确定性候选、上下文选入和真实请求绑定。当前已交付的是独立捕获基础设施及其 8 项定向回归；它不宣称统一查询 API、持久对象库、模型注入或完整 M1/T31 已完成。上一轮 alpha.37 的 SOURCE 分析仍保留原授权和 TypeScript `source_symbols` 边界，详见[实施记录](./docs/implementation-status.md)与[alpha.38 设计](./.runtime/alpha38-scope/implementation-proposal.md)。
+当前开发候选版本为 **0.2.0-alpha.39**。统一检索切片已具备有界文本快照和基于固定快照的关键词查询基础：可记录来源遗漏与覆盖状态，生成稳定候选身份及 UTF-16/UTF-8 位置，并区分扫描完整和 top-K 截断。关键词大小写策略明确为 Java simple code-point mapping，不展开 `ß`→`SS` 等多字符大小写映射。新增捕获和查询协调器定向回归共 22 项通过。当前仍处于“查询基础设施阶段”，尚未交付公共查询 API、持久查询账本、上下文选择与模型请求绑定、诊断 UI、反馈或完整 M1/T31；详见[实施记录](./docs/implementation-status.md)与[alpha.38 设计](./.runtime/alpha38-scope/implementation-proposal.md)。
 
 SOURCE 运行时须显式配置可信 Node、固定 worker、TypeScript 5.7.2 compiler 与 95 份标准库及各自摘要；缺配置时工具返回不可用，模型阶段可继续。当前捕获保留依赖闭包未证明的 PARTIAL，不将空结果解释为完整无匹配；IMPLEMENT 写入改变原输入指纹后，旧快照查询被拒绝。初次本机隔离定向 **559 项（556 通过、3 条件跳过）**、真实 SOURCE 驱动 **27/27**、原默认监管驱动 **1/1** 通过。worker 实际 **63/63**，原 wrapper 因只识别 TAP 摘要而失败的回执保留，同次 spec 日志另经只读核验。alpha.37 生产 Web 已构建，108 项输入和 20 项产物已冻结，详见 [alpha.37 QA](./docs/qa/alpha37-source-integration-win32.json)。
 

@@ -2,6 +2,12 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-11-30。
 
+## alpha.39 查询基础设施：固定快照关键词协调
+
+版本声明已推进至 `0.2.0-alpha.39`。新增 `publicsearch.QueryCoordinator`，输入仅为已完成的 `TextSnapshotCapture.Snapshot` 和关键词/结果上限，不接收根目录、主体或权限参数，也不自行读取文件系统。它只扫描 `CAPTURED` 条目，按记录的 `JAVA_SIMPLE_CODE_POINT_CASE_INSENSITIVE_V1` 策略执行字面匹配：逐码点执行一对一 uppercase/lowercase 映射以保持范围对应；该策略不是 Unicode full case folding，不把 `ß` 展开为 `SS`。每行最多生成一个候选，按快照路径与行序稳定排列，并绑定 manifest digest、文件摘要和行摘要。候选同时记录一基行号、零起始 UTF-16 字符范围与零起始 UTF-8 字节范围，长行预览有界且不切断 surrogate pair。查询 coverage 分开表示扫描/来源完整性与结果 top-K 截断；捕获已失败时不返回任何候选。
+
+Windows Java 21 定向回归 `QueryCoordinatorTest` **10/10** 与 `TextSnapshotCaptureTest` **12/12**，合计 **22/22**，零失败、错误、跳过，Maven exit/close 0。独立审查修正希腊终 sigma 上下文大小写映射差异，并确认 simple code-point 策略的限制已写入查询记录和测试；最终独立复审结论为 **PASS，无新 finding**。证据见 [alpha.39 查询协调器 QA](qa/alpha39-query-coordinator-win32.json)。此阶段没有用户/任务主体解算、授权查询 API、专用 SQLite 账本、不可变对象发布、ACTIVE memory/session 索引、候选持久分页、上下文选择/真实请求绑定、UI、反馈或 144 次评测；状态仍为“查询基础设施阶段”，不代表 I1/T31/M1 闭环。
+
 ## alpha.38 统一检索切片：generic text capture 基础设施
 
 版本声明已推进到 `0.2.0-alpha.38`。本轮先交付 I1 的来源基础：新增 `TextSnapshotCapture`，在调用方完成授权之前不读取任何模型或外部服务；它对真实目录进行稳定相对路径排序，保留 CAPTURED/OMITTED/FAILED 条目、逐项原因、UTF-8 内容摘要、文件身份和确定性 manifest 摘要，并对单文件、总字节、来源数、目录数、深度和时间设置上限。敏感、隐藏、构建、符号链接/重解析点、二进制、非法 UTF-8 和不支持类型均在读取或发布前明确记账；前后身份变化会终止捕获为 `FAILED/SOURCE_CHANGED_DURING_CAPTURE`。该实现是观察到的稳定读取，不冒称操作系统原子快照，也未接入 SQLite、授权主体、查询 API、候选选择、上下文注入或对象持久化。

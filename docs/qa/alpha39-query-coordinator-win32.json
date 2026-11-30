@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.39",
+  "recordedAt": "2026-11-30T21:16:53+08:00",
+  "status": "QUERY_COORDINATOR_TARGETED_PASSED",
+  "scope": "Deterministic keyword query over a supplied immutable capture result; no public endpoint, authority resolver, durable query ledger, object publication or model injection was changed.",
+  "sources": [
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryCoordinator.java",
+      "testPath": "core/src/test/java/dev/agentworkbench/publicsearch/QueryCoordinatorTest.java",
+      "sha256": "3959e79dc3c7054a7e1937f0a717e07645e713ae02e3cffb933287a977c45c33",
+      "testSha256": "aec44a6fc522a519eb30d1011ac733f975773b05d2fc6eb3393070e233ffc22a"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/TextSnapshotCapture.java",
+      "testPath": "core/src/test/java/dev/agentworkbench/publicsearch/TextSnapshotCaptureTest.java",
+      "sha256": "bf3ac43a50672d721ba1b38ef5382e189812e2da42f12d8fda61b4ac8fb17a9e",
+      "testSha256": "ea6ce24a2aeeeb28788405c82c7a4327c878f3fe0496bac6a2c6551626afc169"
+    }
+  ],
+  "verification": {
+    "platform": "Windows",
+    "java": "21.0.12.1",
+    "command": "mvn -o -B -ntp -Dtest=dev.agentworkbench.publicsearch.TextSnapshotCaptureTest,dev.agentworkbench.publicsearch.QueryCoordinatorTest test",
+    "tests": 22,
+    "passed": 22,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "mavenExitCode": 0,
+    "mavenCloseCode": 0
+  },
+  "coverage": [
+    "literal matching with regex metacharacters treated literally under JAVA_SIMPLE_CODE_POINT_CASE_INSENSITIVE_V1",
+    "stable path and line ordering with deterministic candidate identity for a fixed snapshot",
+    "half-open UTF-16 character and UTF-8 byte positions, including supplementary characters",
+    "Greek sigma/final-sigma variants use the same simple per-code-point mapping for source and query",
+    "simple code-point matching does not expand ß into SS and reports that policy in query records",
+    "bounded preview preserves surrogate pairs",
+    "top-K truncation is distinct from complete scan coverage",
+    "partial omissions preserve their reason counts for hits and empty results",
+    "failed capture returns no query candidates",
+    "query and result-limit validation"
+  ],
+  "limitations": [
+    "The coordinator accepts a snapshot from its caller and does not resolve project or task authority.",
+    "Query records and candidate bodies are in-memory only and are not durable or paginated by HTTP.",
+    "No user-visible source viewer, context selection, model-request binding, feedback or production UI is included.",
+    "The alpha.38 frozen 144-run evaluation and full I1/M1/T31 closure remain incomplete."
+  ]
+}
