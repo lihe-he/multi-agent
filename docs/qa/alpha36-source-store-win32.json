@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "release": "0.2.0-alpha.36",
   "baseCommit": "d885b90ec20378d7555a4b5d2b34a6994d2e4d2f",
-  "recordedAt": "2026-11-30T02:40:00Z",
-  "status": "TARGETED_AND_PRODUCTION_WEB_PASSED_FINAL_CORE_AND_JAR_PENDING_CANDIDATE_NOT_RELEASED",
+  "recordedAt": "2026-11-30T03:39:19.413Z",
+  "status": "SCHEMA_REGRESSION_FIXED_63_TARGETED_PASSED_OLD_FULL_AND_CI_FAILED_FINAL_CI_AND_JAR_PENDING",
   "scope": "Private SOURCE metadata persistence; no live SOURCE authority, object-store capture, registered-snapshot consumption, unified retrieval or M1/T31 acceptance.",
   "environment": {
     "platform": "win32-x64",
@@ -20,14 +20,35 @@
     "finishedAt": "2026-11-30T10:18:53.9371760+08:00",
     "exitCode": 0,
     "suites": [
-      { "name": "ExecutionStoreTest", "tests": 6, "failures": 0, "errors": 0, "skipped": 0 },
-      { "name": "SourceCaptureStoreTest", "tests": 21, "failures": 0, "errors": 0, "skipped": 0 },
-      { "name": "SourceSnapshotMetadataTest", "tests": 17, "failures": 0, "errors": 0, "skipped": 0 }
+      {
+        "name": "ExecutionStoreTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "SourceCaptureStoreTest",
+        "tests": 21,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "SourceSnapshotMetadataTest",
+        "tests": 17,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
     ],
     "sourceInputs": 177,
     "mainAndCopyUnchanged": true,
     "initialLauncherFailure": "PowerShell parse error before Maven execution; preserved separately, corrected command produced the passed results.",
-    "priorTargetedRun": { "tests": 41, "status": "PASSED_EARLIER_METADATA_BYTES_NOT_FINAL_REVISION" }
+    "priorTargetedRun": {
+      "tests": 41,
+      "status": "PASSED_EARLIER_METADATA_BYTES_NOT_FINAL_REVISION"
+    }
   },
   "supersededFull": {
     "evidence": ".runtime/alpha36-source-store-20261130",
@@ -44,7 +65,43 @@
     "evidence": ".runtime/alpha36-final-20261130",
     "startedAt": "2026-11-30T02:22:09.128Z",
     "command": "mvn -o -B -ntp -Dworkbench.analysis.typescript.real.required=true clean verify",
-    "status": "RUNNING_RESULT_NOT_YET_OBSERVED"
+    "status": "TERMINAL_FAILED_SUPERSEDED_TEST_AND_SMOKE_INPUTS",
+    "observedFailure": "PersistentScheduleServiceTest old schemaTwelveUpgradesToThirteen assertion expected 13, actual 14",
+    "qualification": "The old candidate finished with the schema assertion failure. The scheduling test and smoke fixture changed after compilation; original input inventory and reports are retained. This is neither a final-source pass nor a running process. Production Java/resource/POM bytes were unchanged by this correction.",
+    "finishedAt": "2026-11-30T03:28:40.425Z",
+    "exitCode": 1,
+    "closeCode": 1,
+    "sourceInputsUnchanged": false,
+    "suites": 72,
+    "tests": 1009,
+    "passed": 980,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 28
+  },
+  "schemaRegressionCorrection": {
+    "evidence": ".runtime/alpha36-schema-regression-fix-01",
+    "finishedAt": "2026-11-30T10:47:26.1578247+08:00",
+    "exitCode": 0,
+    "tests": 63,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suites": {
+      "ExecutionStoreTest": 6,
+      "PersistentScheduleServiceTest": 19,
+      "SourceCaptureStoreTest": 21,
+      "SourceSnapshotMetadataTest": 17
+    },
+    "sourceInputs": 177,
+    "mainAndCopyUnchangedDuringTargetedRun": true,
+    "independentReview": "NO_CONFIRMED_P1_OR_P2; original recovery index assertion retained; source table and project preservation assertions added; literal 14 remains in SOURCE migration tests",
+    "commandReceiptCorrection": "Original result.command used a descriptive frozen-core/pom.xml; actual argument resolves to this evidence directory core/pom.xml. Original receipt retained, exact argv recorded in command-description-correction.json.",
+    "smokeFixturesUpdated": 10,
+    "terminalReportSchemaFieldsUpdated": 2,
+    "smokeSyntaxChecksPassed": 10,
+    "actualJarSmokeRun": "PENDING_FINAL_JAR_NOT_PROVEN_BY_SYNTAX_CHECKS",
+    "smokeSuccessDescriptionsUpdated": 4
   },
   "workerAndRuntime": {
     "evidence": ".runtime/alpha36-final-20261130/worker.log",
@@ -61,7 +118,11 @@
   "independentReview": {
     "scope": "SOURCE store, migration, CAS/transaction fault injection, corruption reads, strict metadata and final lookup/reason fixes",
     "status": "NO_CONFIRMED_P1_OR_P2_BLOCKER_IN_REVIEWED_FOUNDATION",
-    "resolved": ["Captured file versus MISSING/OMITTED lookup contradiction", "OMITTED file missing a specific sealed reason", "Clarified identity-column corruption returns 503 rather than metadata CORRUPT/409 path"],
+    "resolved": [
+      "Captured file versus MISSING/OMITTED lookup contradiction",
+      "OMITTED file missing a specific sealed reason",
+      "Clarified identity-column corruption returns 503 rather than metadata CORRUPT/409 path"
+    ],
     "executionStoreSha256": "55632e9209e5ff0cef99f43ed23a095d569677bc2078c85960fbe72125b41f6c",
     "sourceCaptureStoreTestSha256": "e29ef9db1409ff8ed90088400eb0301c69fcd82553c2867050334a6f9f761c30",
     "metadataSha256": "2587e81fc3c6fbe8152c5239c2cae78c11c87c258b854f9e9d90f4046439b1f9",
@@ -75,7 +136,13 @@
     "ubuntu": "success",
     "windows": "success",
     "macos": "failure",
-    "macosUi": { "passed": 293, "failed": 1, "skipped": 0, "reason": "1440px checkpoint testcase timed out waiting for task button; 430px passed", "exactRootCause": "UNCONFIRMED_NO_ORIGINAL_TRACE_OR_CONTEXT_BYTES" },
+    "macosUi": {
+      "passed": 293,
+      "failed": 1,
+      "skipped": 0,
+      "reason": "1440px checkpoint testcase timed out waiting for task button; 430px passed",
+      "exactRootCause": "UNCONFIRMED_NO_ORIGINAL_TRACE_OR_CONTEXT_BYTES"
+    },
     "qualification": "Windows controlled delayed-config reproduction identifies a fixture dependency and a failure mechanism; it does not prove the original macOS config request timed out."
   },
   "web": {
@@ -119,11 +186,49 @@
     "testTimeoutChanged": false,
     "retriesAdded": false
   },
-  "jarProtocol": { "status": "PENDING_FINAL_JAR" },
+  "jarProtocol": {
+    "status": "PENDING_FINAL_JAR"
+  },
   "exactCommitCi": {
     "status": "POST_PUSH_BINDING_AND_ORIGINAL_RUN_OBSERVATION_REQUIRED",
-    "evidenceDirectory": ".runtime/alpha36-ci-final-01",
+    "evidenceDirectory": ".runtime/alpha36-ci-schema-fix-01",
     "qualification": "This precommit receipt cannot contain its own commit SHA; create exact SHA/run binding only after a confirmed push. No CI success is claimed."
+  },
+  "supersededCandidateCi": {
+    "headSha": "c3807dfd7e12259b7e5174b899ce3abdc5f97078",
+    "runId": 46342625939,
+    "attempt": 1,
+    "status": "ORIGINAL_ATTEMPT_TERMINAL_FAILURE_ALL_THREE_PLATFORMS",
+    "evidence": ".runtime/alpha36-ci-final-01",
+    "observerInitialInvocation": "Fresh evidence root identity guard rejected copied old directory name before observer HTTP work; fixed guard then observed same bound original run. Initial script preserved.",
+    "finishedObservationAt": "2026-11-30T03:17:24.764Z",
+    "conclusion": "failure",
+    "platforms": [
+      {
+        "os": "ubuntu-latest",
+        "tests": 1016,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 13
+      },
+      {
+        "os": "windows-latest",
+        "tests": 1009,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 27
+      },
+      {
+        "os": "macos-latest",
+        "tests": 1009,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 31
+      }
+    ],
+    "failure": "All three original jobs failed the same old schema 13 assertion, actual 14; subsequent JAR/UI steps were skipped.",
+    "originalLogsRetained": true,
+    "artifactZipBytesVerified": false
   },
   "remainingProductGates": [
     "Persist host-generated actor/operation/run/Worker lease authority reference; a digest alone cannot reconstruct authorization",

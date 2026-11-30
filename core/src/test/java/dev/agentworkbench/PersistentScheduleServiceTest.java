@@ -481,11 +481,13 @@ class PersistentScheduleServiceTest {
     }
 
     @Test
-    void schemaTwelveUpgradesToThirteenAndAddsScheduleRecoveryIndex() throws Exception {
+    void schemaTwelveUpgradesToCurrentSchemaWithScheduleAndSourceTables() throws Exception {
         store.close();
         try (var database = DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("data/workbench.sqlite"));
              var statement = database.createStatement()) {
             statement.execute("DROP INDEX entities_schedule_recovery_occurrence");
+            statement.execute("DROP TABLE source_snapshots");
+            statement.execute("DROP TABLE source_captures");
             statement.execute("PRAGMA user_version=12");
         }
         store = new ExecutionStore(new ObjectMapper(), directory.resolve("data").toString());
@@ -493,13 +495,20 @@ class PersistentScheduleServiceTest {
              var statement = database.createStatement();
              var version = statement.executeQuery("PRAGMA user_version")) {
             assertTrue(version.next());
-            assertEquals(13, version.getInt(1));
+            assertEquals(ExecutionStore.SCHEMA_VERSION, version.getInt(1));
         }
         try (var database = DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("data/workbench.sqlite"));
              var statement = database.createStatement();
              var index = statement.executeQuery("SELECT 1 FROM sqlite_master WHERE type='index' AND name='entities_schedule_recovery_occurrence'")) {
             assertTrue(index.next());
         }
+        try (var database = DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("data/workbench.sqlite"));
+             var statement = database.createStatement();
+             var tables = statement.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('source_captures','source_snapshots')")) {
+            assertTrue(tables.next());
+            assertEquals(2, tables.getInt(1));
+        }
+        assertEquals(projectId, store.get("project", projectId).get("id"));
     }
 
     private Map<String, Object> occurrence(String id, Map<String, Object> schedule, Map<String, Object> template, int version) {

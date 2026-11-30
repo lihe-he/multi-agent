@@ -8,7 +8,9 @@ schema 13→14，新增私有 capture/snapshot 表、唯一预留 UUID 及复合
 
 修复后定向测试 **44/44**，既有 TypeScript worker 与 Java runtime 夹具 **48/48**、生产 Web/UI **294/294** 通过，零 UI 失败、跳过或重试。工作区 UI 协议夹具补充固定运行时配置，三组延迟配置/状态对照验证了依赖隔离；该机制复现不证明旧 macOS 的准确根因。首次诊断脚本的按钮精确名称误判及结果文件重名失败保留，修正后在新目录执行。生产期限、重试和原 corpus 断言未改。
 
-修复前正在运行的全量因源码被替换而显式停止，原日志、部分报告及整个 target 保全；该次不是已完成回归。最终源码完整回归正在执行，JAR 协议与准确提交 CI 单独验收，见[QA 回执](./docs/qa/alpha36-source-store-win32.json)。
+修复前正在运行的全量因源码被替换而显式停止，原日志、部分报告及整个 target 保全；该次不是已完成回归。随后候选的全量于 2026-11-30 11:28:40（UTC+8）失败结束，1009 项中 1 失败、0 错误、28 条件跳过，唯一失败为旧 schema 断言；输入漂移已记录。原候选 `c3807df` 的 CI Run `46342625939` 三端也均因同一旧断言失败，原日志保留。修正提交的完整验证、JAR 协议与准确 CI 单独验收，见[QA 回执](./docs/qa/alpha36-source-store-win32.json)。
+
+后续完整回归发现历史调度迁移测试仍断言 schema 13，实际已是 14；原失败保留。测试现从删除 recovery index 与两张 SOURCE 表后的 schema 12 迁移到当前版本，保留原索引断言并增加 SOURCE 表及旧项目保留断言；四套冻结定向 **63/63**、177 项输入前后相同，非作者复审未发现阻断。十份 JAR 验收脚本的健康检查及两份终端回执版本也同步为 14，均通过语法检查，但不以此代替真实 JAR 验收。生产 DDL/版本未因测试失败回退；修正提交的完整三端 CI 仍待核验。
 
 这只是持久元数据基础，尚无实际 SOURCE 授权捕获、对象库、registered-snapshot 分析消费或统一查询入口，不宣称 M1/T31 完成。后续接入还须补可回解的宿主 authority 归属、UUID 与分析 view 身份映射、resolution metadata 消费及覆盖合并。实现边界与固定开源依据见[契约](./docs/source-snapshot-store-contract.md)和[研究](./docs/research/source-snapshot-store-2026-11-30.md)。
 

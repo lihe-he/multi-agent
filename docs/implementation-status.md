@@ -8,7 +8,11 @@ schema 13→14 新增专用 capture/snapshot 表、唯一预留 UUID 和复合�
 
 修复后冻结副本三套定向 **44/44**，177 项源码/POM 在主目录与副本前后相同；此前 41 项结果属于修复前字节，不替代新结果。首次副本启动器有 PowerShell 解析错误，Maven 未启动，原失败保留。既有 TypeScript worker 与 Java runtime 夹具合计 **48/48**，实际 exit/close 0、源输入前后相同。
 
-修复前全量于 2026-11-30 10:20:13（UTC+8）因源码被修复替换而显式停止，exit/close 1、sourceInputsUnchanged=false，不记为已完成回归；原日志、部分报告及整个 target 已归档并核对字节。最终源码的完整 `clean verify` 于 10:22:09（UTC+8）启动，并显式要求真实 TypeScript 方法执行；当前仍在运行，最终 JAR 协议与准确提交三平台 CI 待单独核验，见[alpha.36 QA 回执](qa/alpha36-source-store-win32.json)。
+修复前全量于 2026-11-30 10:20:13（UTC+8）因源码被修复替换而显式停止，exit/close 1、sourceInputsUnchanged=false，不记为已完成回归；原日志、部分报告及整个 target 已归档并核对字节。随后候选的完整 `clean verify` 于 10:22:09（UTC+8）启动，并显式要求真实 TypeScript 方法执行，于 11:28:40（UTC+8）实际 exit/close 1。72 套、1009 项中 980 通过、1 失败、0 错误、28 条件跳过，唯一失败为旧调度迁移断言 expected 13/actual 14；sourceInputsUnchanged=false，不称为最终源码通过。修正后的完整验证、最终 JAR 协议与准确提交三平台 CI 待单独核验，见[alpha.36 QA 回执](qa/alpha36-source-store-win32.json)。
+
+原候选 `c3807dfd7e12259b7e5174b899ce3abdc5f97078` 已推送并绑定 CI Run `46342625939`，原 attempt 1 已终态失败：Ubuntu 1016 项/13 跳过、Windows 1009 项/27 跳过、macOS 1009 项/31 跳过，各有同一旧 schema 断言失败且零错误，后续 JAR/UI 步骤未执行；原日志及 artifact metadata 保留，ZIP 未下载核验。调度测试现删除 schema 13 的 recovery index 和 schema 14 两张 SOURCE 表后设为 12，检查升级到当前版本、原索引恢复、SOURCE 表创建与旧项目保留；新 SOURCE 测试仍明确约束 literal 14，未撤销任何原断言。修正后的四套冻结回归于 10:47:26（UTC+8）实际 exit 0、**63/63**、零失败/错误/跳过，177 项输入前后相同，独立复审接受。原回执的描述命令误写 frozen-core 路径，另存更正文件指出实际为 core/pom.xml，原回执未覆盖。
+
+全仓检查还发现十份 JAR 验收脚本沿用 schema 13 健康检查，以及两处终端回执版本；仅将其预期/报告同步为 14，十份脚本语法检查通过，真实 JAR 执行仍待构建完成。此后测试与验收脚本变化会使旧全量的完整输入清单产生漂移；保全的原输入与编译产物不改，不用后续定向结果改写原全量失败。
 
 上一准确提交 `d885b90ec20378d7555a4b5d2b34a6994d2e4d2f` 的 CI Run `46260107919` 中 Ubuntu、Windows 成功，macOS 完整 UI 为 293 通过、1 失败；1440px checkpoint 用例等待任务按钮 30 秒超时，430px 通过。本机对应单例与 checkpoint 套件通过不解释原 macOS 根因；原失败及 artifact 下载权限缺口保留。
 
