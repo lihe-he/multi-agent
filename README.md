@@ -6,7 +6,7 @@
 
 当前开发候选版本为 **0.2.0-alpha.36**。本轮增加私有 SOURCE 捕获意图与快照元数据存储：登记使用 SQL CAS，快照、状态和审计事件共事务，回读重新核对 canonical 字节与摘要，并保留逐文件遗漏原因及覆盖缺口。接口、固定 SQLite 开源依据与边界见[SOURCE 存储契约](./docs/source-snapshot-store-contract.md)、[研究](./docs/research/source-snapshot-store-2026-11-30.md)和[实施记录](./docs/implementation-status.md)。实际 SOURCE 授权捕获、保护对象库、已登记快照的分析消费、统一检索入口及 Java 分析 worker 继续实施。
 
-本候选的存储、元数据与调度迁移定向测试 **63/63**、既有 TypeScript 与 Java runtime 夹具 **48/48**、生产 Web/UI **294/294** 已通过。上一代码候选的本机完整核心回归和三平台 CI 均因历史迁移测试仍预期 schema 13 而失败；现已保留原失败、加强旧版本迁移用例并同步十份 JAR 验收脚本的 schema 14 预期，后者真实 JAR 执行仍待验证。修正提交的完整验证、JAR 协议及准确提交三平台 CI 分别记录于 [alpha.36 QA 回执](./docs/qa/alpha36-source-store-win32.json)。工作区 UI 夹具显式模拟运行时配置，三组配置延迟对照通过，生产五秒配置期限及失败重试专测保持。alpha.35 的旧 macOS UI 超时原始根因仍未确认，本机结果不代表发布或完整产品验收。
+本候选的存储、元数据与调度迁移定向测试 **63/63**、既有 TypeScript 与 Java runtime 夹具 **48/48**、生产 Web/UI **294/294** 已通过。schema 修正提交 `b2975c9d8cc1c503bf1b98c2772f40ef811d085e` 的原 CI Run `46348679274` attempt 1 已三平台成功：Ubuntu 核心 1016 项/13 跳过、Windows 1009 项/27 跳过、macOS 1009 项/31 跳过，均零失败和错误；三端 UI 各 294 项通过，本机协议各 36 项通过。原始 job 日志已保存，artifact 仅取得 metadata，未核验 ZIP 字节。本机新 schema 14 JAR 另经实际 **36/36** 协议检查通过；该打包使用 `-DskipTests`，不替代完整核心回归。上一候选的本机全量及三端旧 schema 断言失败原样保留，详见 [alpha.36 QA 回执](./docs/qa/alpha36-source-store-win32.json)。工作区 UI 夹具的生产五秒配置期限及失败重试专测保持；alpha.35 旧 macOS UI 超时的原始根因仍未确认，不据本轮成功推定其原因或完整产品验收。
 
 API AgentRun 每 99 个成功 assistant 响应轮自动压缩上下文，达到 1,000,000 字节时提前触发；摘要与工具来源、调用额度及应用终态分别保存。该轮数只在单次 API 运行中累计，不代表用户会话轮次，CLI 内部轮次仍不可观测。完整规则见[模型请求协议](./docs/model-request-contract.md#api-上下文压缩)与[开源研究](./docs/research/context-compaction-2026-11-28.md)。
 

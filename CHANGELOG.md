@@ -10,7 +10,9 @@ schema 13→14，新增私有 capture/snapshot 表、唯一预留 UUID 及复合
 
 修复前正在运行的全量因源码被替换而显式停止，原日志、部分报告及整个 target 保全；该次不是已完成回归。随后候选的全量于 2026-11-30 11:28:40（UTC+8）失败结束，1009 项中 1 失败、0 错误、28 条件跳过，唯一失败为旧 schema 断言；输入漂移已记录。原候选 `c3807df` 的 CI Run `46342625939` 三端也均因同一旧断言失败，原日志保留。修正提交的完整验证、JAR 协议与准确 CI 单独验收，见[QA 回执](./docs/qa/alpha36-source-store-win32.json)。
 
-后续完整回归发现历史调度迁移测试仍断言 schema 13，实际已是 14；原失败保留。测试现从删除 recovery index 与两张 SOURCE 表后的 schema 12 迁移到当前版本，保留原索引断言并增加 SOURCE 表及旧项目保留断言；四套冻结定向 **63/63**、177 项输入前后相同，非作者复审未发现阻断。十份 JAR 验收脚本的健康检查及两份终端回执版本也同步为 14，均通过语法检查，但不以此代替真实 JAR 验收。生产 DDL/版本未因测试失败回退；修正提交的完整三端 CI 仍待核验。
+后续完整回归发现历史调度迁移测试仍断言 schema 13，实际已是 14；原失败保留。测试现从删除 recovery index 与两张 SOURCE 表后的 schema 12 迁移到当前版本，保留原索引断言并增加 SOURCE 表及旧项目保留断言；四套冻结定向 **63/63**、177 项输入前后相同，非作者复审未发现阻断。十份 JAR 验收脚本的健康检查及两份终端回执版本也同步为 14。新本机 JAR 为 44,648,391 字节、SHA-256 `31a4761c411e3ae7e1dd14bd9df1e1a1630fb5ebecf8c516a7f6582ae1c6e1ee`，251 项类/资源与隔离构建一致，原本机 HTTP 协议实际 **36/36**、exit/close 0；构建显式跳过测试，原 target 保全。
+
+准确修正提交 `b2975c9d8cc1c503bf1b98c2772f40ef811d085e` 的原 push CI Run `46348679274` attempt 1 于 2026-11-30 12:48（UTC+8）观察到三端成功。Ubuntu 核心 1016 项/13 跳过、Windows 1009 项/27 跳过、macOS 1009 项/31 跳过，均零失败和错误；三端实际固定 TypeScript 往返步骤、37 项 worker 夹具、36 项本机协议、294 项 UI 及各自适用的桌面/打包步骤通过。原始三份 job 日志与精确提交绑定已留存；artifact 只有 metadata，ZIP 未下载核验。原候选失败不改写，CI 成功不代表外部供应商或 M1/T31 验收。
 
 这只是持久元数据基础，尚无实际 SOURCE 授权捕获、对象库、registered-snapshot 分析消费或统一查询入口，不宣称 M1/T31 完成。后续接入还须补可回解的宿主 authority 归属、UUID 与分析 view 身份映射、resolution metadata 消费及覆盖合并。实现边界与固定开源依据见[契约](./docs/source-snapshot-store-contract.md)和[研究](./docs/research/source-snapshot-store-2026-11-30.md)。
 

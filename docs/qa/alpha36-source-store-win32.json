@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "release": "0.2.0-alpha.36",
   "baseCommit": "d885b90ec20378d7555a4b5d2b34a6994d2e4d2f",
-  "recordedAt": "2026-11-30T03:39:19.413Z",
-  "status": "SCHEMA_REGRESSION_FIXED_63_TARGETED_PASSED_OLD_FULL_AND_CI_FAILED_FINAL_CI_AND_JAR_PENDING",
+  "recordedAt": "2026-11-30T04:54:28.394Z",
+  "status": "CORRECTED_EXACT_COMMIT_THREE_PLATFORM_CI_PASSED_LOCAL_JAR_PROTOCOL_36_PASSED_OLD_FAILURES_RETAINED",
   "scope": "Private SOURCE metadata persistence; no live SOURCE authority, object-store capture, registered-snapshot consumption, unified retrieval or M1/T31 acceptance.",
   "environment": {
     "platform": "win32-x64",
@@ -100,7 +100,7 @@
     "smokeFixturesUpdated": 10,
     "terminalReportSchemaFieldsUpdated": 2,
     "smokeSyntaxChecksPassed": 10,
-    "actualJarSmokeRun": "PENDING_FINAL_JAR_NOT_PROVEN_BY_SYNTAX_CHECKS",
+    "actualJarSmokeRun": "PASSED_36_OF_36_REAL_NODE_EXIT_CLOSE_0_SCHEMA14_FROZEN_SMOKE",
     "smokeSuccessDescriptionsUpdated": 4
   },
   "workerAndRuntime": {
@@ -187,12 +187,301 @@
     "retriesAdded": false
   },
   "jarProtocol": {
-    "status": "PENDING_FINAL_JAR"
+    "status": "PASSED_WITH_BOUNDED_SCOPE",
+    "evidence": ".runtime/alpha36-jar-schema-fix-01/evidence-receipt.json",
+    "evidenceSha256": "bd6abcef8c6c238f4b51d9d54d1883f85bb9576a0c8f26f37dd28884a6cc5b38",
+    "build": {
+      "command": "D:\\JAVA\\Apahce-Maven\\apache-maven-3.9.11\\bin\\mvn.cmd",
+      "args": [
+        "-o",
+        "-B",
+        "-ntp",
+        "-DskipTests",
+        "clean",
+        "package"
+      ],
+      "cwd": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha36-jar-schema-fix-01\\core",
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "observedAt": "2026-11-30T03:43:09.472Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "observedAt": "2026-11-30T03:43:10.121Z"
+      },
+      "testsSkipped": true,
+      "targeted63TestsRerun": false,
+      "fullTestSuiteClaimed": false
+    },
+    "jar": {
+      "version": "0.2.0-alpha.36",
+      "isolatedPath": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha36-jar-schema-fix-01\\core\\target\\agent-workbench-core-0.2.0-alpha.36.jar",
+      "mainPath": "D:\\Projects\\多Agent研发工作台\\core\\target\\agent-workbench-core-0.2.0-alpha.36.jar",
+      "bytes": 44648391,
+      "sha256": "31a4761c411e3ae7e1dd14bd9df1e1a1630fb5ebecf8c516a7f6582ae1c6e1ee",
+      "productionClassResourceCount": 251,
+      "allClassResourcesMatchIsolatedTarget": true,
+      "preparationCandidatesAbsent": true,
+      "testClassesAbsent": true,
+      "schema14ConstantObserved": true,
+      "mainInstallationUsedExclusiveCreate": true
+    },
+    "protocol": {
+      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "args": [
+        "tools/ci-smoke.mjs"
+      ],
+      "cwd": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha36-jar-schema-fix-01",
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "observedAt": "2026-11-30T03:52:19.354Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "observedAt": "2026-11-30T03:52:19.354Z"
+      },
+      "report": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha36-jar-schema-fix-01\\.runtime\\ci-soyH0N\\report.json",
+      "fixtureReport": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha36-jar-schema-fix-01\\.runtime\\ci-soyH0N\\fixtures\\agent-workbench-smoke-sWFxHg\\smoke-report.json",
+      "reportCopiesByteIdentical": true,
+      "status": "passed",
+      "checks": 36,
+      "passed": 36,
+      "failed": 0,
+      "apiFixtureCalls": 62,
+      "dynamicTeamReports": 1,
+      "runtimeHealthAssertions": {
+        "schemaVersion": 14,
+        "apiVersion": 1,
+        "frozenScript": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha36-jar-schema-fix-01\\tools\\smoke-test.mjs",
+        "line": 221
+      },
+      "fileToolProtocolVersionHealthResponseSeparatelyCaptured": false,
+      "fileToolProtocolVersionNote": "Frozen original smoke asserts schema14/API1, not fileToolProtocolVersion; the byte-matched production controller source declares fileToolProtocolVersion=2.",
+      "scope": "Local deterministic model protocol fixture only; not external provider, CLI or cross-platform certification."
+    },
+    "lifecycle": {
+      "originalLifecycleFile": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha36-jar-schema-fix-01\\.runtime\\ci-soyH0N\\lifecycle.json",
+      "originalCorePid": 32152,
+      "originalCoreExitCode": 0,
+      "originalCoreSignalCode": null,
+      "originalLifecycleScope": "OBSERVED_CORE_EXIT_ONLY; COMPLETE_ORIGINAL_PROCESS_TREE_REQUIRES_SEPARATE_RECOVERY_ACCEPTANCE",
+      "observerExit": {
+        "code": 0,
+        "signal": null,
+        "observedAt": "2026-11-30T03:52:22.713Z"
+      },
+      "observerClose": {
+        "code": 0,
+        "signal": null,
+        "observedAt": "2026-11-30T03:52:22.713Z"
+      },
+      "observedProcessIdentityCount": 154,
+      "finallyCheckedProcessIdentityCount": 154,
+      "allObservedOriginalIdentitiesNotRunningAtFinalCheck": true,
+      "originalJavaIdentities": [
+        {
+          "kind": "OBSERVED",
+          "pid": 32152,
+          "parentPid": 36164,
+          "name": "java.exe",
+          "processStartedAt": "2026-11-30T03:49:11.2212560Z",
+          "commandLine": "D:\\Projects\\多Agent研发工作台\\.runtime\\jdk-21.0.13+9\\bin\\java.exe -Dfile.encoding=UTF-8 -Djdk.virtualThreadScheduler.parallelism=2 -Djdk.virtualThreadScheduler.maxPoolSize=2 -Djdk.net.unixdomain.tmpdir=.runtime\\ci-soyH0N -jar core\\target\\agent-workbench-core-0.2.0-alpha.36.jar",
+          "observedAt": "2026-11-30T03:49:12.8730263Z",
+          "finalIdentityObservation": {
+            "kind": "FINAL_ORIGINAL_IDENTITY",
+            "pid": 32152,
+            "name": "java.exe",
+            "processStartedAt": "2026-11-30T03:49:11.2212560Z",
+            "stillRunningSameIdentity": false,
+            "checkedAt": "2026-11-30T03:52:22.2909622Z"
+          }
+        },
+        {
+          "kind": "OBSERVED",
+          "pid": 60940,
+          "parentPid": 32152,
+          "name": "javaw.exe",
+          "processStartedAt": "2026-11-30T03:49:15.1645230Z",
+          "commandLine": "D:\\Projects\\多Agent研发工作台\\.runtime\\jdk-21.0.13+9\\bin\\javaw.exe -Dfile.encoding=UTF-8 -Djdk.net.unixdomain.tmpdir=D:\\Projects\\多Agent研发工作台\\.runtime\\alpha36-jar-schema-fix-01\\.runtime\\ci-soyH0N\\nio-tmp\\workbench-jdk-loopback -jar D:\\Projects\\多Agent研发工作台\\.runtime\\alpha36-jar-schema-fix-01\\core\\target\\agent-workbench-core-0.2.0-alpha.36.jar --workbench-internal-worker",
+          "observedAt": "2026-11-30T03:49:16.1048736Z",
+          "finalIdentityObservation": {
+            "kind": "FINAL_ORIGINAL_IDENTITY",
+            "pid": 60940,
+            "name": "javaw.exe",
+            "processStartedAt": "2026-11-30T03:49:15.1645230Z",
+            "stillRunningSameIdentity": false,
+            "checkedAt": "2026-11-30T03:52:21.1479813Z"
+          }
+        }
+      ],
+      "scope": "ORIGINAL_CORE_EXIT_PLUS_SEPARATE_PID_AND_CREATION_TIME_OBSERVATION; NOT_COMPLETE_RECOVERY_ACCEPTANCE"
+    },
+    "preservation": {
+      "recordedAt": "2026-11-30T03:54:23.218311+00:00",
+      "sourceInputsUnchanged": true,
+      "frozenInputsUnchanged": true,
+      "mainAndFrozenInputsIdentical": true,
+      "originalMainTargetFilesUnchanged": true,
+      "originalMainTargetFileCount": 1870,
+      "originalMainTargetBytes": 57496429,
+      "mainTargetAddedFiles": [
+        {
+          "path": "agent-workbench-core-0.2.0-alpha.36.jar",
+          "bytes": 44648391,
+          "sha256": "31a4761c411e3ae7e1dd14bd9df1e1a1630fb5ebecf8c516a7f6582ae1c6e1ee"
+        }
+      ],
+      "mainTargetOnlyPermittedJarAdded": true,
+      "mainDocsQaUnchanged": true,
+      "sourceJarUnchanged": true,
+      "mainJarMatchesVerifiedSource": true
+    },
+    "limitations": [
+      "Package command skipped test execution; no full regression or targeted63 rerun is claimed.",
+      "Smoke is a deterministic local fixture, not external provider, CLI, or cross-platform certification.",
+      "Observer checks the original identities it observed; this is not a complete crash/recovery acceptance matrix.",
+      "TEMP/TMP were isolated; absence of all system-cache writes was not independently established.",
+      "No main source, version, POM, package, documentation, or branch edits were made by this task."
+    ]
   },
   "exactCommitCi": {
-    "status": "POST_PUSH_BINDING_AND_ORIGINAL_RUN_OBSERVATION_REQUIRED",
+    "status": "THREE_ORIGINAL_JOBS_SUCCESS_AND_RAW_LOGS_SAVED",
+    "headSha": "b2975c9d8cc1c503bf1b98c2772f40ef811d085e",
+    "runId": 46348679274,
+    "attempt": 1,
+    "event": "push",
+    "branch": "main",
+    "workflowPath": ".github/workflows/verify.yml",
     "evidenceDirectory": ".runtime/alpha36-ci-schema-fix-01",
-    "qualification": "This precommit receipt cannot contain its own commit SHA; create exact SHA/run binding only after a confirmed push. No CI success is claimed."
+    "originalObserverTerminalObserved": true,
+    "originalObserverOutcome": "ORIGINAL_ATTEMPT_THREE_PLATFORM_SUCCESS",
+    "originalObserverFinishedAt": "2026-11-30T04:48:46.669Z",
+    "rawLogsEvidence": ".runtime/alpha36-ci-schema-fix-01/success-log-collection-01/receipt.json",
+    "rawLogsReceiptSha256": "c6bd561c8611ccca159371ac13e7d53ebc8673406901a209025ced3f4f804045",
+    "jobs": [
+      {
+        "id": 141616912313,
+        "name": "verify (windows-latest)",
+        "status": "completed",
+        "conclusion": "success",
+        "completedAt": "2026-11-30T04:48:34Z",
+        "core": {
+          "tests": 1009,
+          "skipped": 27,
+          "failures": 0,
+          "errors": 0
+        },
+        "workerFixtures": {
+          "tests": 37,
+          "passed": 37
+        },
+        "protocol": {
+          "checks": 36,
+          "passed": 36
+        },
+        "ui": {
+          "passed": 294
+        },
+        "requiredRealTypeScriptStep": "success",
+        "failedSteps": [],
+        "conditionalSkippedSteps": [
+          "Linux native sandbox dependencies",
+          "Mandatory Linux native sandbox boundaries",
+          "Actual desktop session previews with virtual display",
+          "Standalone lifecycle with virtual display",
+          "Actual packaged session previews with virtual display"
+        ]
+      },
+      {
+        "id": 141616912496,
+        "name": "verify (ubuntu-latest)",
+        "status": "completed",
+        "conclusion": "success",
+        "completedAt": "2026-11-30T04:08:27Z",
+        "core": {
+          "tests": 1016,
+          "skipped": 13,
+          "failures": 0,
+          "errors": 0
+        },
+        "workerFixtures": {
+          "tests": 37,
+          "passed": 37
+        },
+        "protocol": {
+          "checks": 36,
+          "passed": 36
+        },
+        "ui": {
+          "passed": 294
+        },
+        "requiredRealTypeScriptStep": "success",
+        "failedSteps": [],
+        "conditionalSkippedSteps": [
+          "Actual desktop session previews and persistent login",
+          "Standalone browser and attached desktop lifecycle",
+          "Actual packaged session previews without external Java or Node"
+        ]
+      },
+      {
+        "id": 141616912498,
+        "name": "verify (macos-latest)",
+        "status": "completed",
+        "conclusion": "success",
+        "completedAt": "2026-11-30T04:16:06Z",
+        "core": {
+          "tests": 1009,
+          "skipped": 31,
+          "failures": 0,
+          "errors": 0
+        },
+        "workerFixtures": {
+          "tests": 37,
+          "passed": 37
+        },
+        "protocol": {
+          "checks": 36,
+          "passed": 36
+        },
+        "ui": {
+          "passed": 294
+        },
+        "requiredRealTypeScriptStep": "success",
+        "failedSteps": [],
+        "conditionalSkippedSteps": [
+          "Linux native sandbox dependencies",
+          "Mandatory Linux native sandbox boundaries",
+          "Actual desktop session previews with virtual display",
+          "Standalone lifecycle with virtual display",
+          "Actual packaged session previews with virtual display"
+        ]
+      }
+    ],
+    "rawLogFiles": [
+      {
+        "name": "job-141616912313.log",
+        "byteLength": 271150,
+        "sha256": "24ab4c55a6fbaea5d509fd7cc96570dae4f91dbede5f81073458ab2b2be4b032"
+      },
+      {
+        "name": "job-141616912496.log",
+        "byteLength": 294727,
+        "sha256": "36317c8fcefbc48b6a35b5a0177f9f2eb54e33a3b557adfbcc24086b930e2cc2"
+      },
+      {
+        "name": "job-141616912498.log",
+        "byteLength": 263464,
+        "sha256": "079fac31b15506d90e618bafa1d62f5c1f60f7edab8235cdb87abe4d7dca3811"
+      }
+    ],
+    "rerunRequested": false,
+    "originalRunAndAttemptKept": true,
+    "artifactScope": "API metadata only; no ZIP download or byte verification",
+    "qualification": "Exact correction commit CI succeeds. Historical failed local full and old candidate CI remain separate; this does not certify alpha37 candidates, external providers or complete M1/T31."
   },
   "supersededCandidateCi": {
     "headSha": "c3807dfd7e12259b7e5174b899ce3abdc5f97078",
