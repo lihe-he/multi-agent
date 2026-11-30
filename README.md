@@ -4,9 +4,9 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发候选版本为 **0.2.0-alpha.35**。本轮增加核心持有的单请求私有语言分析 supervisor 和固定 TypeScript launcher，将父侧取消、运行期限、进程停止观察与根现场保护分别记录。进程覆盖仅为 `OBSERVED_ONLY`；最终接受后若存储永久阻塞，Future 仍可能无法按期完成。统一检索入口、SOURCE 权限快照、持久代次发布和 Java 分析 worker 继续实施。接口、固定开源依据与实际验证状态见[私有语言分析契约](./docs/language-analysis-worker-contract.md)、[监管研究](./docs/research/language-analysis-supervision-2026-11-29.md)及[实施记录](./docs/implementation-status.md)。
+当前开发候选版本为 **0.2.0-alpha.36**。本轮增加私有 SOURCE 捕获意图与快照元数据存储：登记使用 SQL CAS，快照、状态和审计事件共事务，回读重新核对 canonical 字节与摘要，并保留逐文件遗漏原因及覆盖缺口。接口、固定 SQLite 开源依据与边界见[SOURCE 存储契约](./docs/source-snapshot-store-contract.md)、[研究](./docs/research/source-snapshot-store-2026-11-30.md)和[实施记录](./docs/implementation-status.md)。实际 SOURCE 授权捕获、保护对象库、已登记快照的分析消费、统一检索入口及 Java 分析 worker 继续实施。
 
-本候选的本机 JAR 协议 **36/36**、全新生产 Web/UI **294/294** 已实际执行通过；完整核心执行、原计数门禁失败及后续独立复核分别记录于 [alpha.35 QA 回执](./docs/qa/alpha35-language-supervision-win32.json)。准确提交的三平台 CI 仍待核验，本机结果不代表发布或完整产品验收。
+本候选修复后的存储/元数据定向测试 **44/44**、既有 TypeScript 与 Java runtime 夹具 **48/48**、生产 Web/UI **294/294** 已通过；最终源码完整回归正在执行，JAR 协议及准确提交三平台 CI 分别记录于 [alpha.36 QA 回执](./docs/qa/alpha36-source-store-win32.json)。工作区 UI 夹具显式模拟运行时配置，三组配置延迟对照通过，生产五秒配置期限及失败重试专测保持。alpha.35 准确提交 `d885b90` 的 CI 中 Ubuntu、Windows 通过，macOS UI 有一项等待任务按钮超时，仍未确认原始根因。本机结果不代表发布或完整产品验收。
 
 API AgentRun 每 99 个成功 assistant 响应轮自动压缩上下文，达到 1,000,000 字节时提前触发；摘要与工具来源、调用额度及应用终态分别保存。该轮数只在单次 API 运行中累计，不代表用户会话轮次，CLI 内部轮次仍不可观测。完整规则见[模型请求协议](./docs/model-request-contract.md#api-上下文压缩)与[开源研究](./docs/research/context-compaction-2026-11-28.md)。
 

@@ -1,6 +1,22 @@
 # 实施与验收记录
 
-产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-11-29。
+产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-11-30。
+
+## alpha.36 候选：SOURCE 快照元数据存储
+
+schema 13→14 新增专用 capture/snapshot 表、唯一预留 UUID 和复合外键。capture CAS、snapshot 登记和准备事件同事务，失效/损坏/删除为不可恢复终态。manifest/coverage 使用独立 mapper，严格验证封闭结构、canonical 确切字节、摘要、路径、文件引用与覆盖计数。非作者审查发现的 lookup/文件状态矛盾、OMITTED 缺少具体原因两项已修复，并用有效摘要下的反例覆盖；store 事务、真实 trigger 失败注入和迁移回滚复审未发现新阻断。
+
+修复后冻结副本三套定向 **44/44**，177 项源码/POM 在主目录与副本前后相同；此前 41 项结果属于修复前字节，不替代新结果。首次副本启动器有 PowerShell 解析错误，Maven 未启动，原失败保留。既有 TypeScript worker 与 Java runtime 夹具合计 **48/48**，实际 exit/close 0、源输入前后相同。
+
+修复前全量于 2026-11-30 10:20:13（UTC+8）因源码被修复替换而显式停止，exit/close 1、sourceInputsUnchanged=false，不记为已完成回归；原日志、部分报告及整个 target 已归档并核对字节。最终源码的完整 `clean verify` 于 10:22:09（UTC+8）启动，并显式要求真实 TypeScript 方法执行；当前仍在运行，最终 JAR 协议与准确提交三平台 CI 待单独核验，见[alpha.36 QA 回执](qa/alpha36-source-store-win32.json)。
+
+上一准确提交 `d885b90ec20378d7555a4b5d2b34a6994d2e4d2f` 的 CI Run `46260107919` 中 Ubuntu、Windows 成功，macOS 完整 UI 为 293 通过、1 失败；1440px checkpoint 用例等待任务按钮 30 秒超时，430px 通过。本机对应单例与 checkpoint 套件通过不解释原 macOS 根因；原失败及 artifact 下载权限缺口保留。
+
+受控 Windows 生产 Web 对照确认：未隔离的静态配置响应延迟 5,600ms 会触发原五秒期限，`/api/state` 零读取、任务按钮缺席，明确重试才恢复；此证据不证明旧 macOS 当时实际发生配置超时。仅给 `workspaceFixture` 补充同源空 apiBaseUrl 的配置 mock 后，静态配置服务器零读取，先导航再释放 state 的原 helper 仍可打开任务。首次诊断脚本误用按钮完整名称匹配，随后包装器又遇到结果文件重名，原失败及脚本归档保留；修正后新目录三组对照通过，未重跑生产构建而是核对同一构建的源码/资产摘要。
+
+相同 alpha.36 新构建的完整 UI 实际 exit/close 0，**294/294**，零失败、跳过、flaky 或重试；103 项 Web 源输入、20 项构建/实际服务资产保持，46 张历史图保全。测试保留 `timeout=30000/retries=0/workers=2/msedge`，生产五秒配置期限和原配置失败/重试专测保持。本机实际 Playwright 1.64.1、Node 24.18.0，不代替 CI Node 22/锁文件安装结果。证据为 `.runtime/alpha36-ui-final-20261130-retry01/` 与 `.runtime/ui-production-ZRdYpX/`。
+
+本轮只登记并复验私有元数据，不证明实际授权、文件枚举完整、可信 LIB 或对象存在。尚未交付宿主 authority envelope、SOURCE 捕获与对象库、已登记 snapshot 的分析消费、统一查询入口或 M1/T31 完成。下一产品闭环的接入门禁见[存储契约](source-snapshot-store-contract.md#后续接入门禁)，固定开源依据见[SQLite 研究](research/source-snapshot-store-2026-11-30.md)。
 
 ## alpha.35 候选：私有语言分析父侧监管
 

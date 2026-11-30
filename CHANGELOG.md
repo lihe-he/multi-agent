@@ -1,5 +1,17 @@
 # 版本记录
 
+## 0.2.0-alpha.36 候选 — SOURCE 快照元数据存储
+
+schema 13→14，新增私有 capture/snapshot 表、唯一预留 UUID 及复合外键。capture CAS 更新、snapshot 插入和准备事件同事务，snapshot 失效/损坏/删除为不可恢复终态；回读重新验证 manifest、coverage、摘要和 canonical 确切字节，损坏审计失败封闭存储。
+
+新增封闭 manifest v1，拒绝重复 JSON 键、尾随根、非法 Unicode、浮点/整数溢出、越界路径、未知 payload 字段及矛盾的覆盖声明。独立审查补齐 lookup 与文件状态交叉门禁，以及每个 OMITTED 文件的具体原因；反例重新计算有效摘要后测试对应门禁。
+
+修复后定向测试 **44/44**，既有 TypeScript worker 与 Java runtime 夹具 **48/48**、生产 Web/UI **294/294** 通过，零 UI 失败、跳过或重试。工作区 UI 协议夹具补充固定运行时配置，三组延迟配置/状态对照验证了依赖隔离；该机制复现不证明旧 macOS 的准确根因。首次诊断脚本的按钮精确名称误判及结果文件重名失败保留，修正后在新目录执行。生产期限、重试和原 corpus 断言未改。
+
+修复前正在运行的全量因源码被替换而显式停止，原日志、部分报告及整个 target 保全；该次不是已完成回归。最终源码完整回归正在执行，JAR 协议与准确提交 CI 单独验收，见[QA 回执](./docs/qa/alpha36-source-store-win32.json)。
+
+这只是持久元数据基础，尚无实际 SOURCE 授权捕获、对象库、registered-snapshot 分析消费或统一查询入口，不宣称 M1/T31 完成。后续接入还须补可回解的宿主 authority 归属、UUID 与分析 view 身份映射、resolution metadata 消费及覆盖合并。实现边界与固定开源依据见[契约](./docs/source-snapshot-store-contract.md)和[研究](./docs/research/source-snapshot-store-2026-11-30.md)。
+
 ## 0.2.0-alpha.35 候选 — 私有语言分析父侧监管
 
 增加核心私有 `LanguageAnalysisSupervisor` 和固定 TypeScript launcher，复用共享 process 容量与原进程账本，分别核验捕获输入、当前根归属、单行协议、父侧取消/期限、实际退出和已观察后代停止。分析未决事实纳入根任务暂停/取消、检查点、终端收尾及现场写入保护门禁；缺少显式可信配置保持不可用。

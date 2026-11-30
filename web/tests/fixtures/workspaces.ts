@@ -5,6 +5,8 @@ export const remoteRef = 'refs/remotes/origin/review<script>literal</script>';
 export const head = '1'.repeat(40), featureHead = '2'.repeat(40), otherHead = '3'.repeat(40);
 
 export async function workspaceFixture(page: Page) {
+  // Connection failures and config deadlines have dedicated fixtures; keep this workspace protocol fixture self-contained.
+  await page.route('**/workbench-config.json', intercepted => intercepted.fulfill({ json: { apiBaseUrl: '' } }));
   const node = { id: 'local-node', name: '本机节点', version: 1, protocolVersion: 1, type: 'LOCAL', deployment: 'LOCAL_PROCESS', enabled: true, epoch: 1, state: 'ONLINE' };
   const project = { id: 'workspace-project', name: '所选提交项目', path: 'C:\\Projects\\中文 repo', repositoryBindingId: 'binding-a', executionNodeId: node.id };
   const bindings = [{ id: 'binding-a', projectId: project.id, executionNodeId: node.id, path: project.path, name: '原仓库绑定', version: 1, enabled: true },

@@ -1,6 +1,8 @@
 # 私有语言分析与打包准备契约
 
-日期：2026-11-29。当前文件描述内部基础，不是已经发布的 Catalog、HTTP、工具、MCP 或 UI 能力。计划书的完整语义检索、权限投影、持久代次和 M1 验收仍待实现。
+日期：2026-11-30。当前文件描述内部基础，不是已经发布的 Catalog、HTTP、工具、MCP 或 UI 能力。计划书的完整语义检索、权限投影、持久代次和 M1 验收仍待实现。
+
+alpha.36 新增[私有 SOURCE 元数据存储](source-snapshot-store-contract.md)，只持久化捕获意图、manifest/coverage、CAS 状态和审计，不捕获或读取 SOURCE 字节。authority 摘要仍不能代替宿主授权；实际捕获、对象库、可重解算的 actor 归属及 registered-snapshot 消费链尚待接入。
 
 ## TypeScript worker
 

@@ -36,7 +36,7 @@ public class ExecutionStore implements AutoCloseable {
     /**
      * 结构化状态版本包含终端会话、原动作与字节游标索引。
      */
-    public static final int SCHEMA_VERSION = 13;
+    public static final int SCHEMA_VERSION = 14;
     private final Connection connection;
     private final ObjectMapper mapper;
     private final Path directory;
@@ -78,10 +78,15 @@ public class ExecutionStore implements AutoCloseable {
                 statement.execute("PRAGMA journal_mode=WAL");
                 statement.execute("PRAGMA synchronous=FULL");
                 statement.execute("PRAGMA busy_timeout=5000");
+                statement.execute("PRAGMA foreign_keys=ON");
                 opened.setAutoCommit(false);
                 statement.execute("CREATE TABLE IF NOT EXISTS entities(kind TEXT NOT NULL,id TEXT NOT NULL,body TEXT NOT NULL,PRIMARY KEY(kind,id))");
                 statement.execute("CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,task_id TEXT NOT NULL,type TEXT NOT NULL,message TEXT NOT NULL,created_at TEXT NOT NULL)");
                 statement.execute("CREATE INDEX IF NOT EXISTS events_task_id ON events(task_id,id)");
+                statement.execute("CREATE TABLE IF NOT EXISTS source_captures(capture_id TEXT NOT NULL PRIMARY KEY,snapshot_id TEXT NOT NULL UNIQUE,task_id TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>=0),state TEXT NOT NULL CHECK(state IN ('CAPTURING','PREPARED','REJECTED','FAILED','UNKNOWN')),authority_digest TEXT NOT NULL CHECK(length(authority_digest)=64),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,UNIQUE(capture_id,snapshot_id,task_id,authority_digest))");
+                statement.execute("CREATE INDEX IF NOT EXISTS source_captures_task_state ON source_captures(task_id,state,revision)");
+                statement.execute("CREATE TABLE IF NOT EXISTS source_snapshots(snapshot_id TEXT NOT NULL PRIMARY KEY,capture_id TEXT NOT NULL UNIQUE,task_id TEXT NOT NULL,authority_digest TEXT NOT NULL CHECK(length(authority_digest)=64),state TEXT NOT NULL CHECK(state IN ('PREPARED','INVALIDATED','CORRUPT','DELETED')),revision INTEGER NOT NULL CHECK(revision>=0),manifest_json TEXT NOT NULL,coverage_json TEXT NOT NULL,manifest_digest TEXT NOT NULL CHECK(length(manifest_digest)=64),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(capture_id,snapshot_id,task_id,authority_digest) REFERENCES source_captures(capture_id,snapshot_id,task_id,authority_digest))");
+                statement.execute("CREATE INDEX IF NOT EXISTS source_snapshots_task ON source_snapshots(task_id,state,created_at)");
                 statement.execute("CREATE TABLE IF NOT EXISTS session_messages(sequence INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,session_id TEXT NOT NULL,request_id TEXT NOT NULL,body TEXT NOT NULL,UNIQUE(session_id,request_id))");
                 statement.execute("CREATE INDEX IF NOT EXISTS session_messages_cursor ON session_messages(session_id,sequence)");
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_session_project ON entities(kind,json_extract(body,'$.projectId'))");
@@ -182,6 +187,148 @@ public class ExecutionStore implements AutoCloseable {
     public synchronized Map<String, Object> put(String kind, Map<String, Object> entity) {
         transaction(() -> write(kind, entity));
         return entity;
+    }
+
+    /**
+     * 只登记私有捕获意图；摘要比较不代替宿主授权，也不表示对象已写入。
+     */
+    synchronized boolean beginSourceCapture(String captureId, String taskId, String authorityDigest, String snapshotId) {
+        requireSourceUuid(captureId, "captureId"); requireSourceUuid(snapshotId, "snapshotId");
+        requireSourceTaskId(taskId); requireSourceSha256(authorityDigest);
+        int[] inserted = {0}; String timestamp = now();
+        transaction(() -> {
+            try (var statement = connection.prepareStatement("INSERT INTO source_captures(capture_id,snapshot_id,task_id,revision,state,authority_digest,created_at,updated_at) VALUES(?,?,?,0,'CAPTURING',?,?,?) ON CONFLICT DO NOTHING")) {
+                statement.setString(1, captureId); statement.setString(2, snapshotId); statement.setString(3, taskId);
+                statement.setString(4, authorityDigest); statement.setString(5, timestamp); statement.setString(6, timestamp);
+                inserted[0] = statement.executeUpdate();
+            }
+        });
+        return inserted[0] == 1;
+    }
+
+    /**
+     * 捕获终态只允许从 CAPTURING 按任务、修订号和 authority 摘要 CAS 写入。
+     */
+    synchronized boolean transitionSourceCapture(String captureId, String taskId, long expectedRevision, String expectedState, String expectedAuthorityDigest, String nextState) {
+        requireSourceUuid(captureId, "captureId"); requireSourceTaskId(taskId);
+        requireSourceCas(expectedRevision, expectedState, expectedAuthorityDigest, Set.of("CAPTURING", "PREPARED", "REJECTED", "FAILED", "UNKNOWN"));
+        if (nextState == null || !Set.of("REJECTED", "FAILED", "UNKNOWN").contains(nextState)) throw new ApiException(400, "无效的 SOURCE 捕获终态");
+        if (!"CAPTURING".equals(expectedState)) return false;
+        int[] changed = {0};
+        transaction(() -> {
+            try (var update = connection.prepareStatement("UPDATE source_captures SET state=?,revision=revision+1,updated_at=? WHERE capture_id=? AND task_id=? AND revision=? AND state=? AND authority_digest=?")) {
+                update.setString(1, nextState); update.setString(2, now()); update.setString(3, captureId); update.setString(4, taskId);
+                update.setLong(5, expectedRevision); update.setString(6, expectedState); update.setString(7, expectedAuthorityDigest);
+                changed[0] = update.executeUpdate();
+            }
+        });
+        return changed[0] == 1;
+    }
+
+    /**
+     * 元数据登记与准备事件共用 CAS 事务；调用方仍须另行证明活跃授权和对象完整性。
+     */
+    synchronized boolean prepareSourceSnapshot(String captureId, String taskId, long expectedRevision, String expectedState, String expectedAuthorityDigest,
+                                                String snapshotId, String manifestJson, String coverageJson, String manifestDigest) {
+        requireSourceUuid(captureId, "captureId"); requireSourceUuid(snapshotId, "snapshotId"); requireSourceTaskId(taskId);
+        requireSourceCas(expectedRevision, expectedState, expectedAuthorityDigest, Set.of("CAPTURING", "PREPARED", "REJECTED", "FAILED", "UNKNOWN"));
+        SourceSnapshotMetadata.Validated metadata = SourceSnapshotMetadata.validate(captureId, taskId, expectedAuthorityDigest, snapshotId, manifestJson, coverageJson, manifestDigest);
+        if (!"CAPTURING".equals(expectedState)) return false;
+        boolean[] prepared = {false}; String timestamp = now();
+        transaction(() -> {
+            try (var update = connection.prepareStatement("UPDATE source_captures SET state='PREPARED',revision=revision+1,updated_at=? WHERE capture_id=? AND snapshot_id=? AND task_id=? AND revision=? AND state=? AND authority_digest=?")) {
+                update.setString(1, timestamp); update.setString(2, captureId); update.setString(3, snapshotId); update.setString(4, taskId);
+                update.setLong(5, expectedRevision); update.setString(6, expectedState); update.setString(7, expectedAuthorityDigest);
+                if (update.executeUpdate() != 1) return;
+            }
+            try (var insert = connection.prepareStatement("INSERT INTO source_snapshots(snapshot_id,capture_id,task_id,authority_digest,state,revision,manifest_json,coverage_json,manifest_digest,created_at,updated_at) VALUES(?,?,?,?,'PREPARED',0,?,?,?,?,?)")) {
+                insert.setString(1, snapshotId); insert.setString(2, captureId); insert.setString(3, taskId); insert.setString(4, expectedAuthorityDigest);
+                insert.setString(5, metadata.manifestJson()); insert.setString(6, metadata.coverageJson()); insert.setString(7, metadata.manifestDigest());
+                insert.setString(8, timestamp); insert.setString(9, timestamp); insert.executeUpdate();
+            }
+            appendEvent(taskId, "SOURCE_SNAPSHOT_PREPARED", "SOURCE snapshot " + snapshotId + " prepared"); prepared[0] = true;
+        });
+        return prepared[0];
+    }
+
+    /**
+     * 元数据快照终态不可恢复，撤销与损坏不会回落为可消费状态。
+     */
+    synchronized boolean transitionSourceSnapshot(String snapshotId, String taskId, long expectedRevision, String expectedAuthorityDigest, String nextState) {
+        requireSourceUuid(snapshotId, "snapshotId"); requireSourceTaskId(taskId); requireSourceSha256(expectedAuthorityDigest);
+        if (expectedRevision < 0 || expectedRevision == Long.MAX_VALUE || nextState == null || !Set.of("INVALIDATED", "CORRUPT", "DELETED").contains(nextState)) throw new ApiException(400, "无效的 SOURCE 快照 CAS 条件");
+        int[] changed = {0};
+        transaction(() -> {
+            try (var update = connection.prepareStatement("UPDATE source_snapshots SET state=?,revision=revision+1,updated_at=? WHERE snapshot_id=? AND task_id=? AND revision=? AND state='PREPARED' AND authority_digest=?")) {
+                update.setString(1, nextState); update.setString(2, now()); update.setString(3, snapshotId); update.setString(4, taskId);
+                update.setLong(5, expectedRevision); update.setString(6, expectedAuthorityDigest); changed[0] = update.executeUpdate();
+            }
+            if (changed[0] == 1) appendEvent(taskId, "SOURCE_SNAPSHOT_" + nextState, "SOURCE snapshot " + snapshotId + " " + nextState);
+        });
+        return changed[0] == 1;
+    }
+
+    synchronized Map<String, Object> sourceCapture(String captureId) {
+        requireSourceUuid(captureId, "captureId");
+        try (var query = connection.prepareStatement("SELECT capture_id,snapshot_id,task_id,revision,state,authority_digest,created_at,updated_at FROM source_captures WHERE capture_id=?")) {
+            query.setString(1, captureId);
+            try (var rows = query.executeQuery()) {
+                return rows.next() ? obj("captureId", rows.getString(1), "snapshotId", rows.getString(2), "taskId", rows.getString(3), "revision", rows.getLong(4),
+                    "state", rows.getString(5), "authorityDigest", rows.getString(6), "createdAt", rows.getString(7), "updatedAt", rows.getString(8)) : null;
+            }
+        } catch (Exception exception) { throw failure(exception); }
+    }
+
+    /**
+     * 只回读并重验登记元数据；不提供 SOURCE 字节或证明当前 actor 有权消费。
+     */
+    synchronized Map<String, Object> sourceSnapshot(String snapshotId) {
+        requireSourceUuid(snapshotId, "snapshotId");
+        Map<String, Object> record;
+        try (var query = connection.prepareStatement("SELECT snapshot_id,capture_id,task_id,authority_digest,state,revision,manifest_json,coverage_json,manifest_digest,created_at,updated_at FROM source_snapshots WHERE snapshot_id=?")) {
+            query.setString(1, snapshotId);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) return null;
+                record = obj("snapshotId", rows.getString(1), "captureId", rows.getString(2), "taskId", rows.getString(3), "authorityDigest", rows.getString(4),
+                    "state", rows.getString(5), "revision", rows.getLong(6), "manifestJson", rows.getString(7), "coverageJson", rows.getString(8),
+                    "manifestDigest", rows.getString(9), "createdAt", rows.getString(10), "updatedAt", rows.getString(11));
+                requireSourceUuid(str(record, "captureId"), "captureId"); requireSourceTaskId(str(record, "taskId"));
+                requireSourceSha256(str(record, "authorityDigest"));
+                if (rows.getLong(6) < 0 || rows.getLong(6) == Long.MAX_VALUE || !Set.of("PREPARED", "INVALIDATED", "CORRUPT", "DELETED").contains(str(record, "state"))) throw new IllegalStateException("Invalid SOURCE snapshot identity");
+            }
+        } catch (Exception exception) { throw failure(exception); }
+        try {
+            SourceSnapshotMetadata.Validated metadata = SourceSnapshotMetadata.validate(str(record, "captureId"), str(record, "taskId"), str(record, "authorityDigest"), snapshotId,
+                str(record, "manifestJson"), str(record, "coverageJson"), str(record, "manifestDigest"));
+            if (!metadata.manifestJson().equals(record.get("manifestJson")) || !metadata.coverageJson().equals(record.get("coverageJson"))) throw new ApiException(400, "SOURCE 持久元数据字节已变化");
+            return record;
+        } catch (ApiException exception) {
+            if (exception.status() != 400) throw exception;
+            if ("PREPARED".equals(str(record, "state"))) {
+                boolean changed = transitionSourceSnapshot(snapshotId, str(record, "taskId"), ((Number) record.get("revision")).longValue(), str(record, "authorityDigest"), "CORRUPT");
+                if (!changed) throw new ApiException(409, "SOURCE 快照状态已变化，请重新核对");
+            }
+            throw new ApiException(409, "SOURCE 快照元数据损坏，已拒绝读取");
+        }
+    }
+
+    private static void requireSourceCas(long expectedRevision, String expectedState, String expectedAuthorityDigest, Set<String> states) {
+        if (expectedRevision < 0 || expectedRevision == Long.MAX_VALUE || expectedState == null || !states.contains(expectedState)) throw new ApiException(400, "无效的 SOURCE 捕获 CAS 条件");
+        requireSourceSha256(expectedAuthorityDigest);
+    }
+
+    private static void requireSourceUuid(String value, String field) {
+        try {
+            if (value == null || !java.util.UUID.fromString(value).toString().equals(value)) throw new IllegalArgumentException();
+        } catch (IllegalArgumentException exception) { throw new ApiException(400, "无效的 SOURCE " + field); }
+    }
+
+    private static void requireSourceTaskId(String taskId) {
+        if (taskId == null || !taskId.matches("[A-Za-z0-9._:-]{1,200}")) throw new ApiException(400, "无效的 SOURCE taskId");
+    }
+
+    private static void requireSourceSha256(String digest) {
+        if (digest == null || !digest.matches("[0-9a-f]{64}")) throw new ApiException(400, "无效的 SOURCE authorityDigest");
     }
 
     synchronized boolean createScheduleOccurrenceIfAbsent(Map<String, Object> occurrence) {
