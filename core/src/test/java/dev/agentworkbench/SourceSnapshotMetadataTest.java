@@ -243,6 +243,79 @@ class SourceSnapshotMetadataTest {
         rejected(tooMany);
     }
 
+    @Test
+    void v2SeparatesProjectAndLibraryPathsWithoutChangingLegacyV1() {
+        ObjectNode manifest = v2();
+        addCaptured(manifest, "project", "lib.es5.d.ts", "SOURCE", 4);
+        addCaptured(manifest, "library", "lib.es5.d.ts", "LIB", 8);
+        ((ObjectNode) manifest.withArray("files").get(0)).put("namespace", "PROJECT");
+        ((ObjectNode) manifest.withArray("files").get(1)).put("namespace", "LIB");
+        addLookup(manifest, "lib.es5.d.ts", "SOURCE", true, "FOUND", "project");
+        addLookup(manifest, "lib.es5.d.ts", "LIB", true, "FOUND", "library");
+        ((ObjectNode) manifest.withArray("lookups").get(0)).put("namespace", "PROJECT");
+        ((ObjectNode) manifest.withArray("lookups").get(1)).put("namespace", "LIB");
+        coverage(manifest).put("candidateCount", 2).put("capturedCount", 2);
+        assertNotNull(validate(manifest));
+        manifest.put("schemaVersion", 1); ((ObjectNode) manifest.get("view")).put("protocolVersion", 1);
+        rejected(manifest);
+    }
+
+    @Test
+    void v2RejectsMismatchedNamespaceUnknownFieldsAndRoleCollisions() {
+        for (Consumer<ObjectNode> change : List.<Consumer<ObjectNode>>of(
+            value -> file(value).remove("namespace"), value -> file(value).put("namespace", "LIB"),
+            value -> file(value).put("namespace", "project"), value -> file(value).put("extra", true),
+            value -> file(value).put("role", "LIB"), value -> file(value).put("role", "RESOLUTION_METADATA"),
+            value -> ((ObjectNode) value.get("view")).put("protocolVersion", 1))) {
+            ObjectNode manifest = v2(); addCaptured(manifest, "one", "src/a.ts", "SOURCE", 1);
+            file(manifest).put("namespace", "PROJECT"); coverage(manifest).put("candidateCount", 1).put("capturedCount", 1);
+            change.accept(manifest); rejected(manifest);
+        }
+        ObjectNode collision = v2();
+        addCaptured(collision, "source", "package.json", "SOURCE", 1); file(collision).put("namespace", "PROJECT");
+        addCaptured(collision, "metadata", "package.json", "RESOLUTION_METADATA", 1);
+        ((ObjectNode) collision.withArray("files").get(1)).put("namespace", "PROJECT");
+        coverage(collision).put("candidateCount", 2).put("capturedCount", 2); rejected(collision);
+    }
+
+    @Test
+    void v2ResolutionMetadataCanOnlyContainPackageJsonInProjectNamespace() {
+        ObjectNode manifest = v2(); addCaptured(manifest, "metadata", "node_modules/a/package.json", "RESOLUTION_METADATA", 1);
+        file(manifest).put("namespace", "PROJECT"); coverage(manifest).put("candidateCount", 1).put("capturedCount", 1);
+        assertNotNull(validate(manifest));
+        file(manifest).put("path", "tsconfig.json"); rejected(manifest);
+    }
+
+    @Test
+    void v2DependencyPolicyGapPreservesTrueEnumerationWithoutInventingClosure() {
+        ObjectNode manifest = v2();
+        coverage(manifest).put("status", "PARTIAL").put("omissionCount", 1).put("dependencyClosureComplete", false);
+        addGap(manifest, "capture-policy", "DEPENDENCY_CLOSURE_UNPROVEN", "DEPENDENCY_CLOSURE");
+        assertNotNull(validate(manifest));
+        for (Consumer<ObjectNode> change : List.<Consumer<ObjectNode>>of(
+            value -> ((ObjectNode) coverage(value).withArray("gaps").get(0)).put("path", "not-the-policy"),
+            value -> ((ObjectNode) coverage(value).withArray("gaps").get(0)).put("impact", "SOURCE_SET"),
+            value -> coverage(value).put("dependencyClosureComplete", true),
+            value -> value.put("schemaVersion", 1))) {
+            ObjectNode changed = manifest.deepCopy(); change.accept(changed); rejected(changed);
+        }
+        manifest.put("schemaVersion", 1); ((ObjectNode) manifest.get("view")).put("protocolVersion", 1); rejected(manifest);
+    }
+
+    @Test
+    void v2LookupCannotCrossNamespacesOrInventMissingCapturedPaths() {
+        ObjectNode manifest = v2(); addCaptured(manifest, "source", "lib.es5.d.ts", "SOURCE", 1);
+        file(manifest).put("namespace", "PROJECT"); coverage(manifest).put("candidateCount", 1).put("capturedCount", 1);
+        addLookup(manifest, "lib.es5.d.ts", "SOURCE", true, "FOUND", "source"); lookup(manifest).put("namespace", "PROJECT");
+        assertNotNull(validate(manifest));
+        lookup(manifest).put("namespace", "LIB"); rejected(manifest);
+        lookup(manifest).put("namespace", "PROJECT").put("status", "MISSING").putNull("sourceId"); rejected(manifest);
+    }
+
+    private static ObjectNode v2() {
+        ObjectNode manifest = manifest(); manifest.put("schemaVersion", 2); ((ObjectNode) manifest.get("view")).put("protocolVersion", 2); return manifest;
+    }
+
     private static ObjectNode manifest() {
         ObjectNode node = MAPPER.createObjectNode().put("schemaVersion", 1).put("captureId", CAPTURE).put("snapshotId", SNAPSHOT)
             .put("taskId", TASK).put("authorityDigest", AUTHORITY).put("scopeDigest", SCOPE);

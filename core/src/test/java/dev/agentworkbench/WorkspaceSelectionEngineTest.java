@@ -81,7 +81,7 @@ class WorkspaceSelectionEngineTest {
 
     // 此夹具隔离自动文件归档；真实检查点、普通根计划和 Worker 在 CheckpointEngineTest 中单独验证。
     private void engine() {
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper) {
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null) {
             @Override void automaticCheckpoint(String taskId, String kind, String stage) { }
         };
     }
@@ -90,7 +90,7 @@ class WorkspaceSelectionEngineTest {
         controlled = Executors.newSingleThreadExecutor(); release = new CountDownLatch(1); CountDownLatch entered = new CountDownLatch(1);
         controlled.submit(() -> { entered.countDown(); try { release.await(); } catch (InterruptedException exception) { Thread.currentThread().interrupt(); } });
         assertTrue(entered.await(3, TimeUnit.SECONDS));
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper, null, controlled) {
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper, null, controlled, ignored -> null) {
             @Override void automaticCheckpoint(String taskId, String kind, String stage) { }
         };
     }

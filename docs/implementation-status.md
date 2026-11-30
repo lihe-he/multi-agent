@@ -2,6 +2,24 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-11-30。
 
+## alpha.37 候选：API 根阶段 SOURCE 捕获与分析
+
+当前主源码与版本声明已更新为 `0.2.0-alpha.37`。在 API 普通根与团队根的原 MODEL dispatch 后准备 SOURCE，使用原 operationId 解算 ROOT_STAGE authority，复核当前根尝试、派发动作、AgentRun、Worker 私有 claim/lease、节点、route、team、权限和实际 workspace。schema 14→15 新增持久 authority/envelope、capture 关联及 analysis view；对象 I/O 在 store 锁外，公布与最终接受前核对原宿主/登记事实。持久摘要不恢复过期授权，旧 schema 14 快照缺少原 authority 绑定时拒绝产品消费。
+
+实际捕获支持 `.ts/.tsx/.d.ts` 与 `package.json` metadata，并登记固定 95 份 LIB。PROJECT 和 LIB 分开命名，metadata 仅用于固定标准解析器，不执行项目配置、脚本或插件。捕获排除敏感路径、node_modules 及构建目录，保留遗漏原因和 `DEPENDENCY_CLOSURE_UNPROVEN`；capture/analyzer/合并 coverage 分别保存，整体状态及 capture/合并 coverage 保持 PARTIAL，analyzerCoverage 没有 status 字段，空结果不代表完整范围无匹配。每次查询读取已登记并复验的对象，不从实时 workspace 补漏；真实 physical verifier 仍要求现场 fingerprint 等于原 run.inputVersion，IMPLEMENT 写入后旧 envelope 失效，不能拿 service 的显式 verifier 夹具推导真实 Engine 写后可读旧 snapshot。
+
+工具 `source_symbols` 仅接受 query 内的 symbols/definition/references；模型不能提供 actor、scope、snapshot、options、runtime 或文件字节。原成功普通 MODEL_RESPONSE 的 requestId/toolCallId 须与同 task、AgentRun、Worker 租约关联。固定 ES2022/CommonJS/Node10/Preserve/strict 选项、原 captureCoverage、可信 library manifest 及排序文件身份组成持久 analysisViewId，launcher 和 worker 分别复算。SOURCE 工具输出超过原 512,000 字符上限时交付完整紧凑 REJECTED 及原监管引用，不截断 JSON。普通根在分析等待前释放原模型容量，下一模型请求重新取得，团队根保留原 session 行为；停止未知仍为 UNKNOWN。
+
+运行时使用显式 `workbench.analysis.typescript.*` 系统属性或对应环境变量，须同时提供可信 Node、worker、compiler、libraryDirectory 及各自摘要；仅明确缺配置返回 `SOURCE_RUNTIME_NOT_CONFIGURED` 并允许原模型流程继续，其他授权、pin、资产和存储错误不伪装成缺配置。worker 固定为协议 2 源码 pin，compiler 及 95 库 pin 保持。Windows 长期目录守卫修正为实际申请 LIST_DIRECTORY 与 READ_ATTRIBUTES，并保留原核验点的 native reparse/type/fileId 检查；原不合格性能候选及 3 项原生守卫失败证据保留，不以其 1.515 秒计时宣传性能成功。路径检查仍含多次系统调用，不能排除全部敌意替换/ABA 或声称 OS 沙箱。接口与配置详见[SOURCE 分析契约](source-analysis-contract.md)，固定 SHA 文件比对与上游取舍见[研究记录](research/source-integration-2026-11-30.md)。
+
+隔离集成 attempt4 于 **2026-11-30 13:32:49（UTC+8）** 实际 Maven exit/close 0，**559 项：556 通过、3 条件跳过、零失败和错误**，输入与受保护主树前后相同；证据为 `.runtime/alpha37-engine-integration/attempt4/result.json`。该次为显式选择的定向套件，不等于完整核心回归。此前 attempt3 的 536 项中 1 error、3 skip 及更早夹具/驱动失败继续保留，不被新结果覆盖。
+
+原默认真实 TypeScript 监管驱动于 **13:33:43（UTC+8）** 完成，**1/1、零失败/错误/跳过**，实际命令 exit 0；证据为 `.runtime/alpha37-engine-integration/.runtime/ci-language-analysis-nH1CkK/result.json`。最终 SOURCE 驱动于 **13:46:25（UTC+8）** 完成，实际命令 exit 0、**27/27、零失败/错误/跳过**：普通根/团队根真实 SOURCE 工具往返与缺显式配置原模型流程 3 项，加实际捕获 24 项。证据为 `.runtime/alpha37-engine-integration/.runtime/ci-language-analysis-source-SZQWiY/result.json`，原始 XML 及 stdout/stderr 另存并带摘要。新增 `npm run test:source` 与 CI 必跑步骤严格核对全部方法：Windows 要求零跳过，Linux/macOS 仅允许原 Windows junction 方法跳过一项；尚未取得本候选准确提交三平台 CI 结果。
+
+冻结 worker 原 v1 的 37 项与新增 v2 的 26 项实际 **63/63**，子进程 exit/close 0、stderr0 字节、101 项输入保持。外层 wrapper 因只认识 TAP `#` 汇总而未解析 Node 24 默认 spec 输出，原 `worker-fixtures-01/result.json` 仍是 FAILED、计数 null。随后仅对同次保存的原 spec 日志、逐项名称和摘要进行独立只读核验，`spec-verification.json` 记录 63 通过；没有改原回执、没有为消除该失败重跑，也没有放宽期限或断言。此为本机 Windows/Node 24 协议夹具证据，不替代 CI Node 22 或其他平台。
+
+生产 Web 于 **13:56:16（UTC+8）** 构建成功，实际 exit/close 0；108 项输入前后相同，20 项新产物冻结，原 20 项 dist 和 46 张历史图另存且未改写。主源码完整 `clean verify` 在独立 target 执行，最终 JAR/协议、完整 UI 及准确提交三平台 CI 待各自真实结果；当前证据见 [alpha.37 QA](qa/alpha37-source-integration-win32.json)。Java 独审确认 36 个改动文件的 157 条原注释原文和格式保留，72 条新增 JavaDoc 全部多行，主树、冻结副本和验证副本 214 项源码/POM 匹配。Engine 往返使用本机确定性 HTTP 模型夹具和原 Worker，验收范围仅为 workspace 不变的首个 INVESTIGATE 阶段，不能称为真实外部供应商或完整任务验收。尚无 Java 分析 worker、跨并发 Prepared 的数据库唯一预留/exactly-once、overlay/代次发布、统一检索 API/MCP/UI 及完整 M1/T31；整体项目继续实施。alpha.36 证据和失败历史完整保留在下文。
+
 ## alpha.36 候选：SOURCE 快照元数据存储
 
 schema 13→14 新增专用 capture/snapshot 表、唯一预留 UUID 和复合外键。capture CAS、snapshot 登记和准备事件同事务，失效/损坏/删除为不可恢复终态。manifest/coverage 使用独立 mapper，严格验证封闭结构、canonical 确切字节、摘要、路径、文件引用与覆盖计数。非作者审查发现的 lookup/文件状态矛盾、OMITTED 缺少具体原因两项已修复，并用有效摘要下的反例覆盖；store 事务、真实 trigger 失败注入和迁移回滚复审未发现新阻断。

@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -229,7 +230,7 @@ class TeamRecordsTest {
         try (var reopened = new ExecutionStore(new ObjectMapper(), directory.toString())) {
             assertEquals("DISPATCHED", str(reopened.get("teamOperation", operationId), "state")); assertEquals("NOT_ADOPTED", reopened.subtask(taskId, childId).get("integrationState"));
             WorkspaceRuntime runtime = mock(WorkspaceRuntime.class); WorkbenchCatalog catalog = new WorkbenchCatalog(reopened, runtime, new PlanValidator());
-            WorkbenchEngine engine = new WorkbenchEngine(reopened, catalog, runtime, new ResourceManager(), new ObjectMapper());
+            WorkbenchEngine engine = new WorkbenchEngine(reopened, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
             try { engine.recover(); assertEquals("UNKNOWN", str(reopened.get("teamOperation", operationId), "state")); assertEquals("SUCCEEDED", str(reopened.subtask(taskId, childId), "state")); verifyNoInteractions(runtime); }
             finally { engine.shutdown(); }
         }

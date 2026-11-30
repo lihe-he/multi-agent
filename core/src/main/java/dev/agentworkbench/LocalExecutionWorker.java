@@ -53,6 +53,27 @@ final class LocalExecutionWorker implements ExecutionWorker {
     }
 
     @Override public Map<String, Object> identity() { return new java.util.LinkedHashMap<>(identity); }
+
+    /**
+     * SOURCE 只取得本实例仍持有的 claim 摘要；不从数据库摘要重建令牌或执行文件 I/O。
+     */
+    SourceAuthorityResolver.HostClaim requireSourceClaim(String operationId) {
+        synchronized (store) {
+            if (closed.get() || disposed.get() || !store.healthy() || (processRuntime != null && !processRuntime.available())) throw new ApiException(409, "SOURCE 原 Worker 已失效");
+            String token = claims.get(operationId);
+            if (token == null) throw new ApiException(403, "SOURCE 缺少原 Worker 私有领取");
+            Instant time = clock.instant(); requireContinuity(time); ledger.requireOwner(identity, time);
+            Map<String, Object> operation = store.get("operation", operationId);
+            Map<String, Object> lease = store.get("workerLease", str(operation, "workerLeaseId"));
+            String digest = SourceSnapshotMetadata.digest(token);
+            if (!"MODEL".equals(str(operation, "kind")) || !"DISPATCHED".equals(str(operation, "state"))
+                    || !"ACTIVE".equals(str(lease, "state")) || !time.isBefore(Instant.parse(str(lease, "expiresAt")))
+                    || !digest.equals(str(lease, "claimDigest")) || !operationId.equals(str(lease, "operationId"))
+                    || !str(identity, "id").equals(str(lease, "workerId")) || num(identity, "epoch", -1) != num(lease, "epoch", -2)) throw new ApiException(403, "SOURCE 原领取与活动操作不符");
+            return new SourceAuthorityResolver.HostClaim(identity, digest);
+        }
+    }
+
     @Override public boolean current(String taskId) {
         if (closed.get() || !store.healthy() || (processRuntime != null && !processRuntime.available())) return false;
         try { if (processRuntime != null) processRuntime.requireDispatch(); requireContinuity(clock.instant()); ledger.requireOwner(identity, clock.instant()); nodes.requireCurrent(store.get("task", taskId)); return !store.hasUnknownEffects(taskId); }

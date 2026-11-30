@@ -4,9 +4,11 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发候选版本为 **0.2.0-alpha.36**。本轮增加私有 SOURCE 捕获意图与快照元数据存储：登记使用 SQL CAS，快照、状态和审计事件共事务，回读重新核对 canonical 字节与摘要，并保留逐文件遗漏原因及覆盖缺口。接口、固定 SQLite 开源依据与边界见[SOURCE 存储契约](./docs/source-snapshot-store-contract.md)、[研究](./docs/research/source-snapshot-store-2026-11-30.md)和[实施记录](./docs/implementation-status.md)。实际 SOURCE 授权捕获、保护对象库、已登记快照的分析消费、统一检索入口及 Java 分析 worker 继续实施。
+当前开发候选版本为 **0.2.0-alpha.37**。本轮将实际 SOURCE 捕获、对象库与已登记快照接入 API 根模型阶段的 `source_symbols` 工具，支持捕获 TypeScript 源码的符号、定义和引用查询。授权来自原任务、AgentRun、MODEL operation、根派发及活跃 Worker 私有 claim；模型只能提供封闭 query，不能自行指定源码、快照或权限。schema 升至 15，持久保存 authority 与固定 analysis view，查询逐对象核验原登记内容。接口、配置与固定 TypeScript 开源依据见[SOURCE 分析契约](./docs/source-analysis-contract.md)、[研究](./docs/research/source-integration-2026-11-30.md)和[实施记录](./docs/implementation-status.md)。
 
-本候选的存储、元数据与调度迁移定向测试 **63/63**、既有 TypeScript 与 Java runtime 夹具 **48/48**、生产 Web/UI **294/294** 已通过。schema 修正提交 `b2975c9d8cc1c503bf1b98c2772f40ef811d085e` 的原 CI Run `46348679274` attempt 1 已三平台成功：Ubuntu 核心 1016 项/13 跳过、Windows 1009 项/27 跳过、macOS 1009 项/31 跳过，均零失败和错误；三端 UI 各 294 项通过，本机协议各 36 项通过。原始 job 日志已保存，artifact 仅取得 metadata，未核验 ZIP 字节。本机新 schema 14 JAR 另经实际 **36/36** 协议检查通过；该打包使用 `-DskipTests`，不替代完整核心回归。上一候选的本机全量及三端旧 schema 断言失败原样保留，详见 [alpha.36 QA 回执](./docs/qa/alpha36-source-store-win32.json)。工作区 UI 夹具的生产五秒配置期限及失败重试专测保持；alpha.35 旧 macOS UI 超时的原始根因仍未确认，不据本轮成功推定其原因或完整产品验收。
+SOURCE 运行时须显式配置可信 Node、固定 worker、TypeScript 5.7.2 compiler 与 95 份标准库及各自摘要；缺配置时工具返回不可用，模型阶段可继续。当前捕获保留依赖闭包未证明的 PARTIAL，不将空结果解释为完整无匹配；IMPLEMENT 写入改变原输入指纹后，旧快照查询被拒绝。当前本机隔离定向 **559 项（556 通过、3 条件跳过）**、真实 SOURCE 驱动 **27/27**、原默认监管驱动 **1/1** 通过。worker 实际 **63/63**，原 wrapper 因只识别 TAP 摘要而失败的回执保留，同次 spec 日志另经只读核验，没有为消除该失败重跑。alpha.37 生产 Web 已构建，108 项输入和 20 项产物已冻结；完整核心回归正在独立 target 执行，最终 JAR、完整 UI 和准确提交三平台 CI 仍单独验收，见 [alpha.37 QA](./docs/qa/alpha37-source-integration-win32.json)。本增量不代表统一检索界面、Java 分析 worker、完整 M1/T31 或整个项目完成。
+
+上一轮 alpha.36 的存储、元数据与调度迁移定向测试 **63/63**、既有 TypeScript 与 Java runtime 夹具 **48/48**、生产 Web/UI **294/294** 已通过。schema 修正提交 `b2975c9d8cc1c503bf1b98c2772f40ef811d085e` 的原 CI Run `46348679274` attempt 1 已三平台成功：Ubuntu 核心 1016 项/13 跳过、Windows 1009 项/27 跳过、macOS 1009 项/31 跳过，均零失败和错误；三端 UI 各 294 项通过，本机协议各 36 项通过。原始 job 日志已保存，artifact 仅取得 metadata，未核验 ZIP 字节。本机新 schema 14 JAR 另经实际 **36/36** 协议检查通过；该打包使用 `-DskipTests`，不替代完整核心回归。上一候选的本机全量及三端旧 schema 断言失败原样保留，详见 [alpha.36 QA 回执](./docs/qa/alpha36-source-store-win32.json)。工作区 UI 夹具的生产五秒配置期限及失败重试专测保持；alpha.35 旧 macOS UI 超时的原始根因仍未确认，不据本轮成功推定其原因或完整产品验收。
 
 API AgentRun 每 99 个成功 assistant 响应轮自动压缩上下文，达到 1,000,000 字节时提前触发；摘要与工具来源、调用额度及应用终态分别保存。该轮数只在单次 API 运行中累计，不代表用户会话轮次，CLI 内部轮次仍不可观测。完整规则见[模型请求协议](./docs/model-request-contract.md#api-上下文压缩)与[开源研究](./docs/research/context-compaction-2026-11-28.md)。
 
@@ -40,7 +42,7 @@ alpha.19 生产提交 `eb666f4` 的 Windows、macOS、Linux CI 已通过，三�
 
 计划确认与显式继续同事务保存根执行尝试和待派发动作。未领取动作可跨重启保留原编号，门禁满足后领取一次；已领取后缺少结果保持 UNKNOWN，核对后继续建立新尝试并沿用累计预算。“任务派发”页和 ZIP 保存完整历史，执行结束与人工验收分别记录。边界见[根派发协议](./docs/task-dispatch-contract.md)。
 
-创建任务可从实际本地或远程分支选择提交，以独立 clone 或锁定的 detached Git worktree 执行。计划保存所选 SHA、源文件与 index 快照，排队期间源变化会要求重新确认；完整 READY 现场在核对原目录、关联、归属和内容后可复用，原未知尝试与规则保留在历史和 ZIP 中。SQLite schema 为 13，API 与 Worker 帧协议仍为 1；旧核心不能打开新库。协议见[启动现场约定](./docs/workspace-selection-contract.md)。
+创建任务可从实际本地或远程分支选择提交，以独立 clone 或锁定的 detached Git worktree 执行。计划保存所选 SHA、源文件与 index 快照，排队期间源变化会要求重新确认；完整 READY 现场在核对原目录、关联、归属和内容后可复用，原未知尝试与规则保留在历史和 ZIP 中。SQLite schema 为 15，API 与 Worker 帧协议仍为 1；旧核心不能打开新库。协议见[启动现场约定](./docs/workspace-selection-contract.md)。
 
 原 Worker 从准备到根收尾持有实际文件锁，写入意图与根领取、授予与操作 ACK 分别同事务保存。模型容量释放和客户端退出保留根保护；丢失回执保持原 UNKNOWN，核对原进程及效果后释放保护，下一次恢复建立新的写入编号。Worker 页、请求/MCP 来源和 ZIP 可查看完整记录，边界见[根写入保护协议](./docs/workspace-write-contract.md)。当前目录执行、跨核心共享现场协调与完整 worktree 归档恢复继续实施。
 
@@ -93,6 +95,8 @@ npm run start
 `setup` 准备项目依赖，`build` 构建核心和网页界面，`start` 启动桌面工作台。Windows 也提供 `start.ps1` 启动入口。开发时运行 `npm run dev`。
 
 `npm run verify:core` 执行核心的 `mvn clean verify`，重新编译后运行完整核心测试并打包。`clean` 会删除 `core/target`；若其中保存了待分析的失败现场、日志或旧 class，请先归档。做过源码负对照或恢复文件时间后，不能只凭增量构建或源码摘要断言已执行新实现，应核对实际重编译及 JAR 内 class。
+
+`npm run test:source` 显式运行固定 TypeScript 的真实 SOURCE 捕获与普通/团队根模型工具往返，并严格核对全部 27 项实际执行、零跳过；测试使用本机确定性模型 HTTP 夹具。产品运行仍须按[SOURCE 配置表](./docs/source-analysis-contract.md#显式运行时配置)配置 `workbench.analysis.typescript.*` 或对应 `WORKBENCH_ANALYSIS_TYPESCRIPT_*`，不搜索项目运行时。`npm run test:symbols` 检查原 v1 及新增 v2 的 63 项 worker 协议夹具。
 
 这些命令的实际验证环境与结果记录在实施记录中；尚未验证的平台不据此视为支持完成。
 

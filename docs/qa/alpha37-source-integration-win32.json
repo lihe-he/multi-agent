@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.37",
+  "baseCommit": "f6358f54b084983740b2ec145d384c26b31f4e62",
+  "recordedAt": "2026-11-30T05:59:46.204Z",
+  "status": "TARGETED_SOURCE_AND_WORKER_PASSED_PRODUCTION_WEB_BUILT_FULL_CORE_RUNNING_EXACT_COMMIT_CI_PENDING",
+  "scope": "Private authorized SOURCE capture, immutable object store, registered snapshot/view, and API root model-tool consumption. First immutable INVESTIGATE fixtures only; no full M1/T31 or whole-product acceptance.",
+  "environment": {
+    "platform": "win32-x64",
+    "node": "24.18.0",
+    "java": "21.0.13+9",
+    "maven": "3.9.11",
+    "ciNode": "22",
+    "localProvesCi": false
+  },
+  "implementation": {
+    "databaseSchema": 15,
+    "apiProtocol": 1,
+    "workerFrameProtocol": 1,
+    "analysisProtocol": 2,
+    "alias": "source_symbols",
+    "modelArguments": "Closed query only: symbols, definition, references; no source bytes, snapshot, scope or authority arguments.",
+    "authority": "Re-derived original MODEL operation, task/root/run, dispatch, node/repository/route, permissions, active Worker lease and private claim; persisted digests do not authorize.",
+    "objects": "Fresh exact length/SHA reads; guarded writer and batch read session retain per-object native checks; no live workspace fallback.",
+    "options": {
+      "target": "ES2022",
+      "module": "CommonJS",
+      "moduleResolution": "Node10",
+      "jsx": "Preserve",
+      "strict": true
+    },
+    "coverage": "Preserves original analysis, captureCoverage, analyzerCoverage and merged coverage. DEPENDENCY_CLOSURE_UNPROVEN keeps capture and merged coverage PARTIAL; analyzerCoverage has no status field.",
+    "changedWorkspace": "Default physical verifier rejects old run.inputVersion after IMPLEMENT writes; no silent recapture or claim of post-write real Engine SOURCE acceptance.",
+    "unavailable": "Only explicit missing runtime configuration degrades to UNAVAILABLE; wrong pins, damaged assets, authorization and storage errors retain failure.",
+    "outputLimit": "Over 512000 SOURCE result characters yields complete compact rejection JSON with original bounded supervisor references; no truncated JSON or invented coverage."
+  },
+  "research": {
+    "document": "docs/research/source-integration-2026-11-30.md",
+    "upstream": "microsoft/TypeScript",
+    "tag": "v5.7.2",
+    "observedTarget": "d701d908d534e68cfab24b6df15539014ac348a3",
+    "fixedFilesByteCompared": 3,
+    "tagSignatureOrObjectTypeVerified": false,
+    "workerSha256": "43e5f4584bdfdbf1adfb293aaa0b4d32aec1fada7b6d4ed02b6e1a50e9b0b195",
+    "compilerSha256": "9e2becd9f76b5b1048ff907b824c61cc164efcfbe1e3b34681c20b9adc912d3a",
+    "libraryCount": 95,
+    "libraryManifestSha256": "b3db88f6ecaa17dd7766c30326204777f4e1bdc69255e289abd44b1a45d8d9ac"
+  },
+  "targeted": {
+    "path": ".runtime/alpha37-engine-integration/attempt4/result.json",
+    "sha256": "3628794a52e285333ad9ff893eccd3f0c8e4d0349dad43fd988894cc79bb4cd2",
+    "exitCode": 0,
+    "closeCode": 0,
+    "suites": 19,
+    "tests": 559,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 3,
+    "passed": 556,
+    "frozenInputsUnchanged": true,
+    "mainUnchangedDuringRun": true,
+    "skips": [
+      "Existing optional real supervisor assumption",
+      "POSIX-only object guard",
+      "Object symlink privilege assumption"
+    ],
+    "qualification": "Explicit integration/regression suites; not a full core verification."
+  },
+  "realSourceDriver": {
+    "path": ".runtime/alpha37-engine-integration/.runtime/ci-language-analysis-source-SZQWiY/result.json",
+    "sha256": "3263d67096ed9801a6bfc323573cee8dfbff9e1f84730f09b8fe62918f62a52c",
+    "status": "REQUIRED_SOURCE_ENGINE_AND_CAPTURE_FIXTURES_PASSED",
+    "exitCode": 0,
+    "closeCode": 0,
+    "tests": 27,
+    "passed": 27,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suites": [
+      {
+        "name": "dev.agentworkbench.SourceEngineRoundtrip",
+        "tests": 3,
+        "reportSha256": "4e3d5b6ac15eb62c626cb47beb801b7bae1090962be702244424ccf6b6f5692d"
+      },
+      {
+        "name": "dev.agentworkbench.SourceSnapshotCaptureRoundtrip",
+        "tests": 24,
+        "reportSha256": "97369848ec953f7178186bc6fbe6e4ec74f7d4b5f4f1b59f99b9a9e7e6765dde"
+      }
+    ],
+    "driver": {
+      "path": "tools/language-analysis-smoke.mjs",
+      "sha256": "33829a16566425b5083d8d3804a321ea03cd88a091edecebaa0c87a5f452fc21"
+    },
+    "qualification": "Driver records assets, command, actual exit/close and exact method sets; complete source before/after equality is established by separate frozen integration receipts, not by this driver alone.",
+    "earlierDefault": {
+      "path": ".runtime/alpha37-engine-integration/.runtime/ci-language-analysis-nH1CkK/result.json",
+      "sha256": "cd4ab5ef0b71be43262906fe93d7a13f021aa274afdb1669cb8950efdf693b37",
+      "tests": 1,
+      "passed": 1,
+      "skipped": 0,
+      "qualification": "Default driver succeeded before TEMP/TMP correction; final CI must run the latest no-argument driver."
+    }
+  },
+  "engineReview": {
+    "path": ".runtime/alpha37-engine-integration/e2e-review.json",
+    "sha256": "e8a51a8cbd31b8030ce9f1c043085daf207702d9c76beaf11fef382b6a0a9050",
+    "facts": ".runtime/alpha37-engine-integration/e2e-review-evidence",
+    "actualSeparateWorkers": true,
+    "ordinaryWorkerPid": 28052,
+    "teamWorkerPid": 37844,
+    "unavailableWorkerPid": 21836,
+    "corePid": 50464,
+    "availableProcessPermits": 1,
+    "meansOneOsProcess": false,
+    "originalDeadlineSeconds": 60,
+    "caseSeconds": [
+      22.986,
+      20.74,
+      15.371
+    ],
+    "taskFinalState": "WAITING_INPUT",
+    "scope": "Original successful MODEL_RESPONSE/tool/Worker/snapshot/view/analysis identities; first INVESTIGATE and budget exhaustion, not full task acceptance.",
+    "canonicalDatabaseOfflineRecomputation": false,
+    "processStopScope": "STOP_CONFIRMED_OBSERVED / OBSERVED_ONLY; no complete historical descendant-tree proof."
+  },
+  "workerProtocol": {
+    "path": ".runtime/alpha37-engine-integration/worker-fixtures-01/spec-verification.json",
+    "sha256": "7304cb54285bbdf55b697b41fa20380c6cb3ddc1e618314f6f18b5146a833267",
+    "tests": 63,
+    "suites": 0,
+    "pass": 63,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "exitCode": 0,
+    "closeCode": 0,
+    "v1": 37,
+    "v2": 26,
+    "inputCount": 101,
+    "inputsUnchanged": true,
+    "originalWrapper": {
+      "path": ".runtime/alpha37-engine-integration/worker-fixtures-01/result.json",
+      "sha256": "b073192ff8f968c3f64b177c02499727175ffcb964abb7d440c3f2d7f94236ee",
+      "status": "FAILED",
+      "reason": "Original wrapper expected TAP but Node24 emitted spec; original failure remains. Independent read-only exact-case/spec parsing verifies the same child execution; no rerun."
+    }
+  },
+  "objectLifecycleOptimization": {
+    "path": ".runtime/alpha37-source-integration-prep/object-store-perf/fixed-candidate-receipt.json",
+    "sha256": "6af9a5a5e7d6740cc34dcbc676c91ba1baeb9a70a845ade0cb33fa5daad0e2e0",
+    "sameLibraryCount": 95,
+    "sameBytes": 2429365,
+    "baselineSeconds": 128.19,
+    "finalSeconds": 2.387,
+    "scope": "Object lifecycle probe only, not complete Engine performance.",
+    "unchangedChecks": "Per-object native reparse/type/id/stamp, exact length/SHA and fresh reads remain; close failure prevents successful publication.",
+    "limitations": "No hostile-path sandbox/complete ABA proof or Windows directory power-loss durability guarantee; historical attempt2 post-close AccessDenied remains unexplained."
+  },
+  "fullCore": {
+    "status": "RUNNING_NOT_A_PASS",
+    "path": ".runtime/alpha37-final-verification/spawn.json",
+    "sha256": "e5f8e9a8952117159377aeec361c643b44b9ab877e73c939bc396921393c1512",
+    "startedAt": "2026-11-30T05:52:36.773Z",
+    "observedLauncherPid": 52084,
+    "command": "mvn.cmd",
+    "args": [
+      "-o",
+      "-B",
+      "-ntp",
+      "-Djava.io.tmpdir=D:\\Projects\\多Agent研发工作台\\.runtime\\alpha37-final-verification\\tmp",
+      "-Dworkbench.analysis.typescript.real.required=true",
+      "clean",
+      "verify"
+    ],
+    "cwd": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha37-final-verification\\core",
+    "frozenInputManifest": ".runtime/alpha37-final-verification/inputs-before.json",
+    "mainTargetTouched": false,
+    "terminalObserved": false
+  },
+  "webBuild": {
+    "path": ".runtime/alpha37-web-build-01/build-receipt.json",
+    "sha256": "056b710744fcf82948134cc97c6aad17d25d53f5641aa715efea01f7136b4765",
+    "status": "passed",
+    "sources": 108,
+    "output": 20,
+    "version": "0.2.0-alpha.37",
+    "sourcesUnchanged": true,
+    "historicalDistFilesPreserved": 20,
+    "historicalQaImagesPreserved": 46,
+    "completeUiExecutedForThisIncrement": false,
+    "qualification": "New production build only; exact commit CI will run the full browser corpus."
+  },
+  "independentReview": [
+    {
+      "path": ".runtime/alpha37-final-review/review.json",
+      "sha256": "4665d88d7d1f4d0c73bb78ee8b12a2660a9a936d6dd385847540f0403ab9cc7e"
+    },
+    {
+      "path": ".runtime/alpha37-final-review/object-store-review.json",
+      "sha256": "54cbcb68ca6edcf363eca86b6d8df18a46ea000c9ba96909e678d0b30d3b7b57"
+    },
+    {
+      "path": ".runtime/alpha37-final-review/comments-source-review.json",
+      "sha256": "c7cb47cc848f28340e1f60a14989380cd3fedc4d49c30b4f47e6837df5d90233",
+      "javaFiles": 36,
+      "originalCommentsPreserved": 157,
+      "newMultilineJavadocs": 72,
+      "frozenSourceFilesMatch": 214
+    }
+  ],
+  "preservedFailures": [
+    {
+      "path": ".runtime/alpha37-engine-integration/attempt1",
+      "reason": "Wrong runtime.AgentPermissions import; corrected import only. Missing original Maven exit/close receipt was explicitly reconciled, never fabricated."
+    },
+    {
+      "path": ".runtime/alpha37-engine-integration/attempt3",
+      "reason": "Missing explicit trusted-libraries capture fixture property; 536 tests, one error, three skips; original inputs and failure remain."
+    },
+    {
+      "path": ".runtime/alpha37-engine-integration/.runtime/ci-language-analysis-source-AtAkbp",
+      "reason": "Engine3 passed; capture24 initialization errors at Windows short TEMP alias."
+    },
+    {
+      "path": ".runtime/alpha37-engine-integration/.runtime/ci-language-analysis-source-W9Ajuo",
+      "reason": "java.io.tmpdir alone did not change cached short TEMP; capture initialization still failed. Final driver sets TEMP and TMP before JVM launch."
+    },
+    {
+      "path": ".runtime/alpha37-engine-integration/worker-fixtures-01/result.json",
+      "reason": "Wrapper report parser failure despite actual child tests passing; separate read-only reconciliation retained."
+    },
+    {
+      "path": ".runtime/alpha37-source-integration-prep/object-store-perf",
+      "reason": "Original guard and post-close attempts retained, including unexplained attempt2 AccessDenied; no retry logic or deadline relaxation."
+    }
+  ],
+  "finalJarProtocol": {
+    "status": "PENDING_FULL_CORE_BUILD",
+    "testsExpected": 36
+  },
+  "exactCommitCi": {
+    "status": "PENDING_PUSH_AND_EXACT_ORIGINAL_ATTEMPT_BINDING",
+    "branch": "main",
+    "attempt": 1,
+    "expectedPlatforms": [
+      "ubuntu-latest",
+      "windows-latest",
+      "macos-latest"
+    ],
+    "alpha36CiIsAlpha37Evidence": false
+  },
+  "remaining": [
+    "Full M1/T31/product acceptance",
+    "Java analysis worker",
+    "Overlay and concurrent-generation publication",
+    "Public unified search API/MCP/UI",
+    "Exactly-once across concurrent Prepared instances",
+    "Complete original process tree and hostile filesystem isolation"
+  ]
+}

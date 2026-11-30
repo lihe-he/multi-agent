@@ -3,6 +3,7 @@ package dev.agentworkbench;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -216,6 +217,61 @@ class WorkerLeaseTest {
             fixture.nodes.bindImportedProject(obj("id", "other-project", "name", "other", "path", fixture.source.toString()));
             assertEquals(403, assertThrows(ApiException.class, () -> fixture.nodes.snapshot("other-project", obj("repositoryBindingId", binding.get("id")), 1)).status());
             assertEquals(400, assertThrows(ApiException.class, () -> fixture.nodes.saveNode(obj("id", snapshot.get("executionNodeId"), "expectedVersion", 1, "name", "spoof", "epoch", 99))).status()); assertTrue(fixture.store.healthy());
+        }
+    }
+
+    @Test
+    void sourceClaimComesFromPrivateOriginalDispatchAndDisappearsAfterReceipt() throws Exception {
+        try (var fixture = new Fixture()) {
+            String operation = str(fixture.store.beginOperation("task", "investigate", "MODEL", fixture.source.toString()), "id");
+            assertEquals(403, assertThrows(ApiException.class, () -> fixture.worker.requireSourceClaim(operation)).status());
+            fixture.worker.dispatch(operation, fixture.source.toString(), obj());
+            SourceAuthorityResolver.HostClaim claim;
+            synchronized (fixture.store) { claim = fixture.worker.requireSourceClaim(operation); }
+            assertEquals(fixture.lease(operation).get("claimDigest"), claim.claimDigest());
+            assertEquals(fixture.worker.identity(), claim.workerIdentity());
+            assertThrows(UnsupportedOperationException.class, () -> claim.workerIdentity().clear());
+            fixture.worker.finish(operation, "ACKNOWLEDGED", obj());
+            assertEquals(403, assertThrows(ApiException.class, () -> fixture.worker.requireSourceClaim(operation)).status());
+        }
+    }
+
+    @Test
+    void sourceClaimCannotBeReconstructedFromDatabaseDigestOrNonModelOperation() throws Exception {
+        try (var fixture = new Fixture()) {
+            String operation = str(fixture.store.beginOperation("task", "investigate", "MODEL", fixture.source.toString()), "id");
+            new WorkerLedger(fixture.store, fixture.nodes).claim(fixture.worker.identity(), "operation", operation, fixture.source.toString(), "known-ledger-token", obj(), fixture.clock.instant());
+            assertEquals(403, assertThrows(ApiException.class, () -> fixture.worker.requireSourceClaim(operation)).status());
+            String verification = fixture.operation(); fixture.worker.dispatch(verification, fixture.source.toString(), obj());
+            assertEquals(403, assertThrows(ApiException.class, () -> fixture.worker.requireSourceClaim(verification)).status());
+        }
+    }
+
+    @Test
+    void sourceClaimRejectsLeaseDigestTamperAndClosedWorker() throws Exception {
+        try (var fixture = new Fixture()) {
+            String operation = str(fixture.store.beginOperation("task", "investigate", "MODEL", fixture.source.toString()), "id");
+            fixture.worker.dispatch(operation, fixture.source.toString(), obj());
+            Map<String, Object> lease = fixture.lease(operation); lease.put("claimDigest", "0".repeat(64)); fixture.store.put("workerLease", lease);
+            assertEquals(403, assertThrows(ApiException.class, () -> fixture.worker.requireSourceClaim(operation)).status());
+            fixture.worker.close();
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.worker.requireSourceClaim(operation)).status());
+        }
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"WALL_EXPIRY", "MONOTONIC_EXPIRY", "CLOCK_ROLLBACK"})
+    void sourceClaimCannotOutliveOriginalContinuousWorker(String mutation) throws Exception {
+        try (var fixture = new Fixture()) {
+            fixture.worker.close(); var elapsed = new java.util.concurrent.atomic.AtomicLong();
+            try (var worker = new LocalExecutionWorker(fixture.store, fixture.nodes, fixture.clock, false, elapsed::get)) {
+                String operation = str(fixture.store.beginOperation("task", "investigate", "MODEL", fixture.source.toString()), "id");
+                worker.dispatch(operation, fixture.source.toString(), obj()); assertNotNull(worker.requireSourceClaim(operation));
+                if (mutation.equals("WALL_EXPIRY")) fixture.clock.advance(30_000);
+                else if (mutation.equals("MONOTONIC_EXPIRY")) elapsed.set(java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(30_000));
+                else fixture.clock.advance(-1_001);
+                assertEquals(409, assertThrows(ApiException.class, () -> worker.requireSourceClaim(operation)).status());
+            }
         }
     }
 

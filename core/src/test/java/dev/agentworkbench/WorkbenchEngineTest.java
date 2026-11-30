@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -56,7 +57,7 @@ class WorkbenchEngineTest {
         when(runtime.verify(anyString(), anyString(), any(), any())).thenReturn(success("check passed"));
         normalModel();
         catalog = new WorkbenchCatalog(store, runtime, new PlanValidator()); catalog.defaults();
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper);
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
         project = catalog.importProject(obj("name", "sample", "path", source.toString()));
         route = catalog.saveRoute(obj("name", "local endpoint", "engine", "API", "model", "fixture", "provider", "fixture", "baseUrl", "http://127.0.0.1:18901/v1", "enabled", true));
     }
@@ -189,7 +190,7 @@ class WorkbenchEngineTest {
         assertEquals("LANGUAGE_ANALYSIS", store.get("processSession", sessionId).get("type"));
         assertEquals(original.get("taskExecutionId"), store.get("processSession", sessionId).get("taskExecutionId"));
         catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper());
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
         assertTrue(engine.languageAnalysis().hasUnsettledTask(taskId));
         assertEquals(409, assertThrows(ApiException.class, () -> engine.requireExecutionSettled(taskId)).status());
         assertEquals("UNKNOWN", store.get("task", taskId).get("state"));
@@ -212,7 +213,7 @@ class WorkbenchEngineTest {
         catalog = new WorkbenchCatalog(store, runtime, new PlanValidator()); catalog.defaults();
         project = catalog.importProject(obj("name", "analysis final gate", "path", directory.resolve("source").toString()));
         route = catalog.saveRoute(obj("name", "local final gate", "engine", "API", "model", "fixture", "baseUrl", "http://127.0.0.1:18901/v1", "enabled", true));
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper);
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
         CountDownLatch entered = new CountDownLatch(1);
         doAnswer(invocation -> {
             BooleanSupplier cancelled = invocation.getArgument(6); entered.countDown();
@@ -331,7 +332,7 @@ class WorkbenchEngineTest {
             Map<String, Object> discovery = manager.probe(str(saved, "id"));
             Map<String, Object> binding = obj("serverId", saved.get("id"), "name", "write_note", "configVersion", saved.get("version"),
                 "definitionVersion", discovery.get("definitionVersion"), "fixedArguments", obj("text", "confirmed"), "timeoutMs", 5000);
-            engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, manager);
+            engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, manager, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
             when(runtime.runWithMcp(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any(), anyList(), any())).thenAnswer(invocation -> {
                 ModelCallObserver observed = invocation.getArgument(8);
                 if (!observed.begin(obj("round", 1))) return obj("status", "FAILED", "exitCode", 1, "output", "budget stopped");
@@ -380,7 +381,7 @@ class WorkbenchEngineTest {
                 assertThrows(ApiException.class, () -> engine.action(taskId, "resume", obj()));
                 assertThrows(ApiException.class, () -> engine.action(taskId, "accept", obj()));
                 engine.shutdown();
-                engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, manager);
+                engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, manager, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
                 var reconciled = engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true, "note", "Fixture action observed once; transport stopped"));
                 assertEquals("PAUSED", str(reconciled, "state"));
                 assertEquals("RECONCILED", str(store.list("mcpOperation").getFirst(), "state"));
@@ -535,7 +536,7 @@ class WorkbenchEngineTest {
     void cancellingResourceWaitRecordsNoModelDispatchOrBudgetCharge() throws Exception {
         engine.shutdown();
         ResourceManager resources = new ResourceManager();
-        engine = new WorkbenchEngine(store, catalog, runtime, resources, new ObjectMapper());
+        engine = new WorkbenchEngine(store, catalog, runtime, resources, new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
         try (var held = resources.acquire(Map.of("model", 2), () -> false)) {
             String taskId = str(task(16, 5), "id"); engine.action(taskId, "approve", obj());
             await(taskId, Set.of("WAITING_RESOURCE"));
@@ -569,7 +570,7 @@ class WorkbenchEngineTest {
         catalog = new WorkbenchCatalog(store, runtime, new PlanValidator()); catalog.defaults();
         project = catalog.importProject(obj("name", "cancel race", "path", directory.resolve("source").toString()));
         route = catalog.saveRoute(obj("name", "local race endpoint", "engine", "API", "model", "fixture", "baseUrl", "http://127.0.0.1:18901/v1", "enabled", true));
-        ResourceManager resources = new ResourceManager(); engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper);
+        ResourceManager resources = new ResourceManager(); engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
         try (var held = resources.acquire(Map.of("model", 2), () -> false)) {
             String taskId = str(task(16, 5), "id"); engine.action(taskId, "approve", obj()); await(taskId, Set.of("WAITING_RESOURCE"));
             engine.action(taskId, "cancel", obj()); Map<String, Object> result = await(taskId, Set.of("CANCELLED"));

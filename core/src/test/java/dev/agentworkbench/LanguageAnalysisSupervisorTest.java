@@ -14,11 +14,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -106,6 +109,73 @@ class LanguageAnalysisSupervisorTest {
     private void revokeNode() {
         Map<String, Object> node = nodes.localNode();
         nodes.saveNode(obj("id", node.get("id"), "expectedVersion", node.get("version"), "name", node.get("name"), "enabled", false));
+    }
+
+    @Test
+    void physicalOwnerCheckReleasesStoreAndRechecksRevocationBeforeQueueing() throws Exception {
+        supervisor.close();
+        ExecutionNodes checkedNodes = spy(nodes);
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        AtomicInteger checks = new AtomicInteger(), starts = new AtomicInteger();
+        doAnswer(call -> {
+            assertFalse(Thread.holdsLock(store));
+            if (checks.incrementAndGet() == 1) {
+                entered.countDown();
+                assertTrue(release.await(5, TimeUnit.SECONDS));
+            }
+            return call.callRealMethod();
+        }).when(checkedNodes).requireCurrent(anyMap());
+        supervisor = new LanguageAnalysisSupervisor(store, checkedNodes, ledger, resources, mapper, builder -> {
+            starts.incrementAndGet(); return builder.start();
+        });
+        var input = request();
+        var submitted = CompletableFuture.supplyAsync(() -> supervisor.submit(taskId, input, fixture("echo"), limits(4_000)));
+        try {
+            assertTrue(entered.await(3, TimeUnit.SECONDS));
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
+                synchronized (store) { store.editTask(taskId, task -> task.put("state", "PAUSED"), "FIXTURE", "revoke during physical check"); }
+            });
+        } finally { release.countDown(); }
+        ExecutionException failure = assertThrows(ExecutionException.class, () -> submitted.get(5, TimeUnit.SECONDS));
+        assertInstanceOf(ApiException.class, failure.getCause());
+        assertEquals(0, starts.get());
+        assertTrue(store.list("processSession").isEmpty());
+        assertEquals(0, resources.snapshot().getOrDefault("process", 0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"content", "options", "coverage"})
+    void sourceInputMutationCannotStartWithOriginalRegisteredView(String field) throws Exception {
+        Map<String, Object> wire;
+        try (var stream = getClass().getResourceAsStream("/symbols/launcher-v2/symbols.input.json")) {
+            assertNotNull(stream);
+            wire = mapper.readValue(stream, new TypeReference<>() { });
+        }
+        if (field.equals("content")) {
+            Map<String, Object> file = objects(wire.get("files")).stream().filter(value -> "SOURCE".equals(value.get("kind"))).findFirst().orElseThrow();
+            String changed = str(file, "content") + "\nexport const inserted = 1;";
+            String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(changed.getBytes(StandardCharsets.UTF_8)));
+            file.put("content", changed); file.put("sha256", hash); file.put("version", "sha256:" + hash);
+        } else if (field.equals("options")) map(wire, "options").put("strict", !bool(map(wire, "options"), "strict", false));
+        else {
+            Map<String, Object> coverage = map(wire, "captureCoverage");
+            coverage.put("status", "PARTIAL"); coverage.put("dependencyClosureComplete", false); coverage.put("omissionCount", 1);
+            coverage.put("gaps", List.of(obj("reason", "DEPENDENCY_CLOSURE_UNPROVEN", "path", "capture-policy", "impact", "DEPENDENCY_CLOSURE")));
+        }
+        assertNotEquals(str(wire, "analysisViewId"), new TypeScriptAnalysisLauncher(mapper, null).analysisViewId(wire));
+        var captured = new LanguageAnalysisSupervisor.CapturedRequest(str(wire, "requestId"), str(wire, "snapshotId"), str(wire, "generationId"), mapper.writeValueAsBytes(wire));
+        SourceSnapshotRegistry registry = mock(SourceSnapshotRegistry.class);
+        SourceSnapshotRegistry.Snapshot snapshot = mock(SourceSnapshotRegistry.Snapshot.class);
+        when(snapshot.id()).thenReturn(captured.snapshotId());
+        AtomicInteger starts = new AtomicInteger();
+        supervisor.close();
+        supervisor = new LanguageAnalysisSupervisor(store, nodes, ledger, resources, mapper, builder -> {
+            starts.incrementAndGet(); return builder.start();
+        });
+        assertEquals(400, assertThrows(ApiException.class, () -> supervisor.submitSource(registry, snapshot, captured, "request", "tool", fixture("echo"), limits(4_000))).status());
+        assertEquals(0, starts.get());
+        verifyNoInteractions(registry);
+        assertTrue(store.list("processSession").isEmpty());
     }
 
     @Test

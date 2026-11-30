@@ -1,5 +1,17 @@
 # 版本记录
 
+## 0.2.0-alpha.37 候选 — API 根阶段 SOURCE 分析
+
+将宿主 authority 解算、实际 TypeScript/metadata 捕获、保护对象库、登记快照与 `source_symbols` 模型工具接入 API 普通根和团队根。模型仅提供封闭 query；原 operation、根派发、AgentRun、活跃 Worker 私有 claim、权限与实际 workspace 持续复验。schema 14→15 增加持久 authority、capture 绑定和 analysis view；固定 optionsDigest、可信库 manifest、namespace/文件身份与原 captureCoverage 共同绑定查询视图。v1 保持兼容，产品 SOURCE 显式使用协议 2。
+
+固定 TypeScript 5.7.2 标准解析器只读取捕获的 PROJECT 源码、package metadata 及独立可信 LIB。实际捕获排除 node_modules、构建产物与敏感内容，保留逐文件遗漏及 `DEPENDENCY_CLOSURE_UNPROVEN`，结果保持 PARTIAL。默认 physical verifier 仍比较现场指纹与原 run.inputVersion，IMPLEMENT 写入后拒绝旧 envelope 查询，不静默重捕获或放宽授权。SOURCE 超工具输出上限时返回完整的紧凑拒绝与原监管引用，不截断 JSON 或补造 coverage。
+
+运行时须显式配置可信 Node、固定 worker、compiler、95 库及各自 pin；仅缺配置允许不可用降级，错误 pin、损坏资产、授权与存储错误保持原失败。Windows 对象读写使用原生目录守卫并保留每个原核验点的身份/reparse 检查，仍不声称敌意路径沙箱或消除 ABA。配置、模型工具、覆盖与重放边界见[契约](./docs/source-analysis-contract.md)，固定源码及取舍见[研究](./docs/research/source-integration-2026-11-30.md)。
+
+本机隔离 attempt4 实际 Maven exit/close 0，**559 项：556 通过、3 条件跳过、零失败和错误**；原默认真实监管驱动 **1/1**，新 SOURCE 驱动 **27/27、零跳过** 通过，覆盖普通/团队根、缺配置模型流程及 24 项实际捕获夹具。worker 实际 **63/63**，子进程 exit/close 0；原 wrapper 因仅识别 TAP 而未解析 Node 24 的 spec 报告，保留 FAILED，另对同次原日志独立只读核验，不改原回执或重跑。此前集成与驱动失败原样保留。完整核心、最终 JAR、生产 Web/UI 及准确提交三平台 CI 仍单独验收，尚不记录本候选提交推送成功。
+
+生产 Web 已构建，108 项源输入前后相同，20 项产物冻结；157 条原 Java 注释原文和格式保留，72 条新增 JavaDoc 均为标准多行。完整核心仍在独立 target 执行，真实终态另见 [alpha.37 QA](./docs/qa/alpha37-source-integration-win32.json)。当前 Engine 往返只证明 workspace 不变的首个 INVESTIGATE 阶段，不证明真实外部供应商或完整任务交付；没有 Java 分析 worker、跨并发 Prepared 的 exactly-once、overlay/代次发布、统一查询 API/MCP/UI 或完整 M1/T31 验收。alpha.36 原验证与失败历史保留在下文。
+
 ## 0.2.0-alpha.36 候选 — SOURCE 快照元数据存储
 
 schema 13→14，新增私有 capture/snapshot 表、唯一预留 UUID 及复合外键。capture CAS 更新、snapshot 插入和准备事件同事务，snapshot 失效/损坏/删除为不可恢复终态；回读重新验证 manifest、coverage、摘要和 canonical 确切字节，损坏审计失败封闭存储。

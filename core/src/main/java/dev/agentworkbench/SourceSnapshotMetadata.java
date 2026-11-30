@@ -44,7 +44,7 @@ final class SourceSnapshotMetadata {
 
     record Validated(String manifestJson, String coverageJson, String manifestDigest) { }
 
-    private record FileIdentity(String sourceId, String path, String role, boolean captured) { }
+    private record FileIdentity(String sourceId, String path, String namespace, String role, boolean captured) { }
 
     private record Files(Map<String, FileIdentity> byId, Map<String, FileIdentity> byPathRole, int capturedCount, int omittedCount, boolean sourceOmitted) { }
 
@@ -56,14 +56,15 @@ final class SourceSnapshotMetadata {
         uuid(captureId); uuid(snapshotId); identifier(taskId); sha256(authorityDigest); sha256(manifestDigest);
         JsonNode manifest = parse(manifestJson), coverage = parse(coverageJson);
         fields(manifest, "schemaVersion", "captureId", "snapshotId", "taskId", "authorityDigest", "workspace", "scopeDigest", "view", "files", "lookups", "coverage");
-        version(manifest, "schemaVersion");
+        long schemaVersion = count(manifest, "schemaVersion");
+        if (schemaVersion != 1 && schemaVersion != 2) throw invalid();
         same(text(manifest, "captureId"), captureId); same(text(manifest, "snapshotId"), snapshotId);
         same(text(manifest, "taskId"), taskId); same(text(manifest, "authorityDigest"), authorityDigest);
         String scopeDigest = text(manifest, "scopeDigest"); sha256(scopeDigest);
-        workspace(manifest.get("workspace"), taskId); view(manifest.get("view"));
-        Files files = files(manifest.get("files"));
-        boolean requiredLookupMissing = lookups(manifest.get("lookups"), files);
-        coverage(coverage, scopeDigest, files, requiredLookupMissing);
+        workspace(manifest.get("workspace"), taskId); view(manifest.get("view"), schemaVersion);
+        Files files = files(manifest.get("files"), schemaVersion == 2);
+        boolean requiredLookupMissing = lookups(manifest.get("lookups"), files, schemaVersion == 2);
+        coverage(coverage, scopeDigest, files, requiredLookupMissing, schemaVersion == 2);
         String canonicalCoverage = encode(coverage);
         same(encode(manifest.get("coverage")), canonicalCoverage);
         String canonicalManifest = encode(manifest);
@@ -138,24 +139,27 @@ final class SourceSnapshotMetadata {
         sha256(text(node, "identityDigest"));
     }
 
-    private static void view(JsonNode node) {
+    private static void view(JsonNode node, long schemaVersion) {
         fields(node, "protocolVersion", "engine", "engineVersion", "optionsDigest", "libraryManifestDigest");
-        version(node, "protocolVersion"); same(text(node, "engine"), "typescript"); same(text(node, "engineVersion"), "5.7.2");
+        if (count(node, "protocolVersion") != schemaVersion) throw invalid();
+        same(text(node, "engine"), "typescript"); same(text(node, "engineVersion"), "5.7.2");
         sha256(text(node, "optionsDigest")); sha256(text(node, "libraryManifestDigest"));
     }
 
-    private static Files files(JsonNode values) {
+    private static Files files(JsonNode values, boolean namespaced) {
         array(values); Map<String, FileIdentity> byId = new HashMap<>(), byPathRole = new HashMap<>(); Set<String> paths = new HashSet<>();
         int captured = 0, omitted = 0; long total = 0; boolean sourceOmitted = false;
         for (JsonNode node : values) {
-            fields(node, "sourceId", "path", "role", "state", "reason", "byteLength", "contentSha256", "objectId");
+            if (namespaced) fields(node, "sourceId", "path", "namespace", "role", "state", "reason", "byteLength", "contentSha256", "objectId");
+            else fields(node, "sourceId", "path", "role", "state", "reason", "byteLength", "contentSha256", "objectId");
             String sourceId = text(node, "sourceId"); identifier(sourceId);
             String path = path(node, "path"), role = enumeration(node, "role", ROLES);
+            String namespace = namespace(node, role, namespaced);
             String state = enumeration(node, "state", Set.of("CAPTURED", "OMITTED"));
             boolean included = "CAPTURED".equals(state);
-            FileIdentity file = new FileIdentity(sourceId, path, role, included);
-            if (byId.putIfAbsent(sourceId, file) != null || !paths.add(path.toLowerCase(Locale.ROOT))) throw invalid();
-            byPathRole.put(pathRole(path, role), file);
+            FileIdentity file = new FileIdentity(sourceId, path, namespace, role, included);
+            if (byId.putIfAbsent(sourceId, file) != null || !paths.add(namespace + ":" + path.toLowerCase(Locale.ROOT))) throw invalid();
+            byPathRole.put(pathRole(path, role, namespace), file);
             if (included) {
                 nullValue(node, "reason");
                 long size = count(node, "byteLength");
@@ -173,19 +177,21 @@ final class SourceSnapshotMetadata {
     /**
      * FOUND 引用已捕获文件，OMITTED 引用已记原因的遗漏文件；MISSING 仅用于清单中不存在的 path/role。
      */
-    private static boolean lookups(JsonNode values, Files files) {
+    private static boolean lookups(JsonNode values, Files files, boolean namespaced) {
         array(values); Set<String> keys = new HashSet<>(); boolean missing = false;
         for (JsonNode node : values) {
-            fields(node, "path", "role", "required", "status", "sourceId");
+            if (namespaced) fields(node, "path", "namespace", "role", "required", "status", "sourceId");
+            else fields(node, "path", "role", "required", "status", "sourceId");
             String path = path(node, "path"), role = enumeration(node, "role", ROLES);
-            String key = pathRole(path, role);
+            String namespace = namespace(node, role, namespaced);
+            String key = pathRole(path, role, namespace);
             if (!keys.add(key)) throw invalid();
             boolean required = flag(node, "required");
             String status = enumeration(node, "status", Set.of("FOUND", "MISSING", "OMITTED"));
             FileIdentity corresponding = files.byPathRole().get(key);
             if ("FOUND".equals(status)) {
                 FileIdentity file = files.byId().get(text(node, "sourceId"));
-                if (file == null || !file.captured() || !file.path().equals(path) || !file.role().equals(role)) throw invalid();
+                if (file == null || !file.captured() || !file.path().equals(path) || !file.namespace().equals(namespace) || !file.role().equals(role)) throw invalid();
             } else if ("OMITTED".equals(status)) {
                 if (corresponding == null || corresponding.captured() || !corresponding.path().equals(path)) throw invalid();
                 same(text(node, "sourceId"), corresponding.sourceId()); missing |= required;
@@ -197,9 +203,21 @@ final class SourceSnapshotMetadata {
         return missing;
     }
 
-    private static String pathRole(String path, String role) { return role + ":" + path.toLowerCase(Locale.ROOT); }
+    private static String pathRole(String path, String role, String namespace) { return namespace + ":" + role + ":" + path.toLowerCase(Locale.ROOT); }
 
-    private static void coverage(JsonNode node, String scopeDigest, Files files, boolean requiredLookupMissing) {
+    /**
+     * manifest v2 的标准库与项目分命名空间；coverage v1 的目录缺口始终指项目范围。
+     */
+    private static String namespace(JsonNode node, String role, boolean namespaced) {
+        if (!namespaced) return "";
+        String expected = "LIB".equals(role) ? "LIB" : "PROJECT";
+        String actual = enumeration(node, "namespace", Set.of("PROJECT", "LIB"));
+        same(actual, expected);
+        if ("RESOLUTION_METADATA".equals(role) && !(text(node, "path").equals("package.json") || text(node, "path").endsWith("/package.json"))) throw invalid();
+        return actual;
+    }
+
+    private static void coverage(JsonNode node, String scopeDigest, Files files, boolean requiredLookupMissing, boolean namespaced) {
         fields(node, "schemaVersion", "status", "universe", "scopeDigest", "candidateCount", "capturedCount", "omissionCount",
             "enumerationComplete", "sourceSetComplete", "dependencyClosureComplete", "gaps");
         version(node, "schemaVersion"); same(text(node, "universe"), "EFFECTIVE_AUTHORIZED_SCOPE"); same(text(node, "scopeDigest"), scopeDigest);
@@ -207,8 +225,10 @@ final class SourceSnapshotMetadata {
         boolean enumerationComplete = flag(node, "enumerationComplete"), sourceComplete = flag(node, "sourceSetComplete"), closureComplete = flag(node, "dependencyClosureComplete");
         JsonNode gaps = node.get("gaps"); array(gaps); boolean sourceGap = false, closureGap = false; Set<String> gapKeys = new HashSet<>();
         for (JsonNode gap : gaps) {
-            fields(gap, "path", "reason", "impact"); String path = path(gap, "path"), reason = enumeration(gap, "reason", GAP_REASONS);
+            fields(gap, "path", "reason", "impact"); String path = path(gap, "path"), reason = text(gap, "reason");
+            if (!GAP_REASONS.contains(reason) && !(namespaced && "DEPENDENCY_CLOSURE_UNPROVEN".equals(reason))) throw invalid();
             String impact = enumeration(gap, "impact", Set.of("SOURCE_SET", "DEPENDENCY_CLOSURE", "BOTH"));
+            if ("DEPENDENCY_CLOSURE_UNPROVEN".equals(reason) && !("capture-policy".equals(path) && "DEPENDENCY_CLOSURE".equals(impact))) throw invalid();
             if (!gapKeys.add(path.toLowerCase(Locale.ROOT) + ":" + reason + ":" + impact)) throw invalid();
             sourceGap |= !"DEPENDENCY_CLOSURE".equals(impact); closureGap |= !"SOURCE_SET".equals(impact);
         }

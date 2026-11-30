@@ -31,9 +31,9 @@ class SourceCaptureStoreTest {
     @Test
     void schemaThirteenMigrationAddsDedicatedTablesAndPreservesExistingData() throws Exception {
         try (var old = open()) { old.put("task", obj("id", "legacy", "goal", "preserved")); }
-        sql("DROP TABLE source_snapshots"); sql("DROP TABLE source_captures"); sql("PRAGMA user_version=13");
+        sql("DROP TABLE source_analysis_views"); sql("DROP TABLE source_capture_authorities"); sql("DROP TABLE source_authorities"); sql("DROP TABLE source_snapshots"); sql("DROP TABLE source_captures"); sql("PRAGMA user_version=13");
         try (var migrated = open()) {
-            assertEquals(14, scalar("PRAGMA user_version")); assertEquals("preserved", migrated.get("task", "legacy").get("goal"));
+            assertEquals(15, scalar("PRAGMA user_version")); assertEquals("preserved", migrated.get("task", "legacy").get("goal"));
             assertEquals(2, scalar("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('source_captures','source_snapshots') AND type='table'"));
             assertEquals(0, scalar("SELECT COUNT(*) FROM source_captures")); assertEquals(0, scalar("SELECT COUNT(*) FROM source_snapshots"));
             assertNull(migrated.sourceCapture(CAPTURE_ID)); assertNull(migrated.sourceSnapshot(SNAPSHOT_ID));
@@ -47,7 +47,7 @@ class SourceCaptureStoreTest {
         assertEquals(13, scalar("PRAGMA user_version"));
         assertEquals(0, scalar("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('source_snapshots','entities','events')"));
         sql("DROP TABLE source_captures");
-        try (var restored = open()) { assertTrue(restored.healthy()); assertEquals(14, scalar("PRAGMA user_version")); }
+        try (var restored = open()) { assertTrue(restored.healthy()); assertEquals(15, scalar("PRAGMA user_version")); }
     }
 
     @Test
@@ -226,6 +226,22 @@ class SourceCaptureStoreTest {
             assertEquals(400, assertThrows(ApiException.class, () -> store.beginSourceCapture("invalid", TASK, AUTHORITY, SNAPSHOT_ID)).status());
             assertEquals(400, assertThrows(ApiException.class, () -> store.beginSourceCapture(CAPTURE_ID, "task\nbody", AUTHORITY, SNAPSHOT_ID)).status());
             assertTrue(store.healthy());
+        }
+    }
+
+    @Test
+    void schemaFourteenMigrationPreservesLegacyMetadataWithoutInventingAuthority() throws Exception {
+        Metadata original = metadata(CAPTURE_ID, TASK, AUTHORITY, SNAPSHOT_ID);
+        try (var store = open()) { assertTrue(begin(store)); assertTrue(prepare(store)); }
+        sql("DROP TABLE source_analysis_views"); sql("DROP TABLE source_capture_authorities"); sql("DROP TABLE source_authorities");
+        sql("DROP INDEX source_snapshots_authority_reference"); sql("PRAGMA user_version=14");
+        try (var migrated = open()) {
+            assertEquals(15, scalar("PRAGMA user_version"));
+            assertEquals(original.manifest(), migrated.sourceSnapshot(SNAPSHOT_ID).get("manifestJson"));
+            assertEquals("PREPARED", migrated.sourceSnapshot(SNAPSHOT_ID).get("state"));
+            assertNull(migrated.sourceSnapshotAuthority(SNAPSHOT_ID));
+            assertEquals(3, scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('source_authorities','source_capture_authorities','source_analysis_views')"));
+            assertEquals(0, scalar("SELECT COUNT(*) FROM source_authorities")); assertEquals(0, scalar("SELECT COUNT(*) FROM source_capture_authorities"));
         }
     }
 

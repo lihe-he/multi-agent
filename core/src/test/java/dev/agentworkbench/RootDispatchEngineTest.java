@@ -72,7 +72,7 @@ class RootDispatchEngineTest {
         controlled = Executors.newSingleThreadExecutor(); release = new CountDownLatch(1); CountDownLatch entered = new CountDownLatch(1);
         controlled.submit(() -> { entered.countDown(); try { release.await(); } catch (InterruptedException exception) { Thread.currentThread().interrupt(); } });
         assertTrue(entered.await(3, TimeUnit.SECONDS));
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, controlled);
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, controlled, ignored -> null);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
@@ -83,7 +83,7 @@ class RootDispatchEngineTest {
 
     @Test
     void failedApprovalNeverRunsWorkerOrLeavesConfirmedDraft() throws Exception {
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper()); String taskId = task();
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null); String taskId = task();
         try (var database = DriverManager.getConnection("jdbc:sqlite:" + store.directory().resolve("workbench.sqlite")); var sql = database.createStatement()) {
             sql.execute("CREATE TRIGGER fail_dispatch BEFORE INSERT ON entities WHEN new.kind='dispatchAction' BEGIN SELECT RAISE(ABORT,'dispatch fault'); END");
         }
@@ -108,7 +108,7 @@ class RootDispatchEngineTest {
     @Test
     void rejectedExecutorPreservesPendingWithoutControlOrExecution() throws Exception {
         controlled = Executors.newSingleThreadExecutor(); controlled.shutdown();
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, controlled);
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, controlled, ignored -> null);
         String taskId = task(); engine.action(taskId, "approve", obj());
         await(() -> !str(map(store.get("task", taskId), "dispatch"), "waitReason").isBlank());
         assertEquals("PENDING", str(map(store.get("task", taskId), "dispatch"), "state")); assertEquals(0, prepared.get());
@@ -122,7 +122,7 @@ class RootDispatchEngineTest {
         controlled.shutdownNow(); engine.shutdown(); engine = null;
         assertEquals("PENDING", str(store.get("dispatchAction", actionId), "state")); assertEquals(0, prepared.get());
         store.close(); store = new ExecutionStore(new ObjectMapper(), directory.resolve("data").toString()); catalog = new WorkbenchCatalog(store, runtime, new PlanValidator()); catalog.defaults();
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper()); engine.recover();
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null); engine.recover();
         await(() -> "SUCCEEDED".equals(str(store.get("taskExecution", executionId), "state")));
         assertEquals("AWAITING_ACCEPTANCE", str(store.get("task", taskId), "state")); assertEquals(actionId, str(store.get("task", taskId), "dispatchActionId"));
         assertEquals(1, prepared.get()); assertEquals(3, calls.get()); assertEquals(1, num(store.get("dispatchAction", actionId), "dispatchCount", 0)); assertEquals(1, store.list("taskExecution").size());
@@ -134,7 +134,7 @@ class RootDispatchEngineTest {
 
     @Test
     void oldQueuedTaskWithoutDispatchRecordStillRecoversUnknown() throws Exception {
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper()); String taskId = task();
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null); String taskId = task();
         store.editTask(taskId, task -> { task.put("state", "QUEUED"); map(task, "contract").put("confirmed", true); }, null, ""); engine.recover();
         assertEquals("UNKNOWN", str(store.get("task", taskId), "state")); assertTrue(store.list("taskExecution").isEmpty()); assertEquals(0, prepared.get());
     }
@@ -154,7 +154,7 @@ class RootDispatchEngineTest {
     void runningCancellationUsesExistingWorkerStopAndSettlesClaimedAttempt() throws Exception {
         CountDownLatch preparing = new CountDownLatch(1), finishPrepare = new CountDownLatch(1);
         doAnswer(invocation -> { prepared.incrementAndGet(); preparing.countDown(); assertTrue(finishPrepare.await(5, TimeUnit.SECONDS)); return obj("workspace", directory.resolve("任务 现场").toString(), "baseline", "base", "version", "v1"); }).when(runtime).prepare(anyString(), anyString(), anyBoolean());
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper()); String taskId = task(); engine.action(taskId, "approve", obj());
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null); String taskId = task(); engine.action(taskId, "approve", obj());
         try {
             assertTrue(preparing.await(3, TimeUnit.SECONDS)); engine.action(taskId, "cancel", obj()); verify(runtime, timeout(2000)).stop(taskId);
         } finally { finishPrepare.countDown(); }
@@ -165,7 +165,7 @@ class RootDispatchEngineTest {
 
     @Test
     void workerLeaseRejectsMissingOrEndedRootSource() throws Exception {
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper()); String taskId = task();
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null); String taskId = task();
         TaskDispatchQueue queue = new TaskDispatchQueue(store); Map<String, Object> action = queue.enqueue(taskId, "USER_APPROVAL", task -> map(task, "contract").put("confirmed", true));
         queue.claim(str(action, "id"), 1, ignored -> {}); WorkerLedger ledger = new WorkerLedger(store, catalog.nodes());
         String source = str(map(store.get("task", taskId), "execution"), "sourcePath"); Map<String, Object> operation = store.beginOperation(taskId, "prepare", "WORKSPACE", source);
@@ -194,7 +194,7 @@ class RootDispatchEngineTest {
 
     @Test
     void awaitingAcceptanceRequiresRootReceiptBeforeAcceptOrExport() throws Exception {
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper()); String taskId = task();
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null); String taskId = task();
         TaskDispatchQueue queue = new TaskDispatchQueue(store); Map<String, Object> action = queue.enqueue(taskId, "USER_APPROVAL", task -> map(task, "contract").put("confirmed", true));
         queue.claim(str(action, "id"), 1, ignored -> {});
         store.editTask(taskId, task -> task.putAll(obj("state", "AWAITING_ACCEPTANCE", "workspace", directory.resolve("任务 现场").toString(), "version", "v1",
@@ -212,7 +212,7 @@ class RootDispatchEngineTest {
 
     @Test
     void exportRejectsConcurrentTaskMutationInsteadOfMixedHistory() throws Exception {
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper()); String taskId = task();
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null); String taskId = task();
         store.editTask(taskId, task -> task.putAll(obj("state", "PAUSED", "workspace", directory.resolve("任务 现场").toString(), "version", "v1")), null, "");
         WorkbenchController controller = new WorkbenchController(store, catalog, engine, runtime, new ResourceManager(), new PlanValidator(), new ObjectMapper(), null);
         when(runtime.exportPatch(anyString())).thenAnswer(ignored -> { store.editTask(taskId, task -> task.put("concurrentExportNote", "changed during patch extraction"), null, ""); return ""; });

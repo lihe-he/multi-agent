@@ -73,6 +73,8 @@ jobs:
         run: npm ci --prefix web --cache .runtime/npm-cache
       - name: Required real TypeScript supervisor roundtrip
         run: node tools/language-analysis-smoke.mjs
+      - name: Required real SOURCE capture and Engine model-tool roundtrip
+        run: npm run test:source
       - name: Private TypeScript semantic worker fixtures
         run: npm run test:symbols
       - name: Web build
@@ -271,6 +273,7 @@ jobs:
             .runtime/diff-view-*/data/workspaces/
             .runtime/diff-view-*/中文 diff source/
             core/target/diff-view-evidence-*/
+            core/target/source-engine-*/
             .runtime/checkpoints-*/reports/
             .runtime/checkpoints-*/fixture-classes/
             .runtime/checkpoints-*/data/workbench.sqlite*

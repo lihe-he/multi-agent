@@ -486,6 +486,9 @@ class PersistentScheduleServiceTest {
         try (var database = DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("data/workbench.sqlite"));
              var statement = database.createStatement()) {
             statement.execute("DROP INDEX entities_schedule_recovery_occurrence");
+            statement.execute("DROP TABLE source_analysis_views");
+            statement.execute("DROP TABLE source_capture_authorities");
+            statement.execute("DROP TABLE source_authorities");
             statement.execute("DROP TABLE source_snapshots");
             statement.execute("DROP TABLE source_captures");
             statement.execute("PRAGMA user_version=12");

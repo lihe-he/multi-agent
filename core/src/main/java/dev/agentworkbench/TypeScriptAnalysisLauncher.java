@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
 public final class TypeScriptAnalysisLauncher implements LanguageAnalysisSupervisor.Launcher {
     public static final String TYPESCRIPT_VERSION = "5.7.2";
     public static final String COMPILER_SHA256 = "9e2becd9f76b5b1048ff907b824c61cc164efcfbe1e3b34681c20b9adc912d3a";
-    public static final String WORKER_SHA256 = "7b12599325efc982b6da84f091e09dd33a98b1931d905c0a6fbfb7e4e9c00a4a";
+    public static final String WORKER_SHA256 = "43e5f4584bdfdbf1adfb293aaa0b4d32aec1fada7b6d4ed02b6e1a50e9b0b195";
     public static final String LIBRARY_MANIFEST_SHA256 = "b3db88f6ecaa17dd7766c30326204777f4e1bdc69255e289abd44b1a45d8d9ac";
     public static final int LIBRARY_COUNT = 95;
     private static final int MIB = 1024 * 1024;
@@ -192,6 +192,8 @@ public final class TypeScriptAnalysisLauncher implements LanguageAnalysisSupervi
 
     @Override
     public Map<String, Object> validate(byte[] stdout, int exitCode, LanguageAnalysisSupervisor.CapturedRequest request) throws Exception {
+        JsonNode inputProtocol = parse(request.input(), 32 * MIB);
+        if (integer(inputProtocol, "schemaVersion", 1, 2) == 2) return new TypeScriptAnalysisProtocolV2(mapper).validate(stdout, exitCode, request);
         JsonNode response = parse(stdout, MIB);
         for (String name : List.of("requestId", "snapshotId", "generationId")) {
             String expected = switch (name) { case "requestId" -> request.requestId(); case "snapshotId" -> request.snapshotId(); default -> request.generationId(); };
@@ -216,6 +218,21 @@ public final class TypeScriptAnalysisLauncher implements LanguageAnalysisSupervi
             validateSuccess(response, request, groups, count, status);
         }
         return mapper.convertValue(response, new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+    }
+
+    /**
+     * v2 在启动前核对全部捕获投影；v1 继续采用原回执校验，不静默转换协议。
+     */
+    void validateInput(LanguageAnalysisSupervisor.CapturedRequest request) throws Exception {
+        JsonNode input = parse(request.input(), 32 * MIB);
+        if (integer(input, "schemaVersion", 1, 2) == 2) new TypeScriptAnalysisProtocolV2(mapper).validateInput(request);
+    }
+
+    /**
+     * 从已核验捕获投影派生独立分析视图；不将 UUID 或 digest 当读取授权。
+     */
+    String analysisViewId(Map<String, Object> wire) throws Exception {
+        return new TypeScriptAnalysisProtocolV2(mapper).analysisViewId(wire);
     }
 
     private void validateSuccess(JsonNode response, LanguageAnalysisSupervisor.CapturedRequest request, JsonNode groups, int count, String status) throws Exception {

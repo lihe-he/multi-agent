@@ -68,7 +68,16 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
         Result { response = Map.copyOf(response); receipt = Map.copyOf(receipt); }
     }
 
-    private record Owner(String taskId, Map<String, Object> source, Map<String, Object> execution) { }
+    private record SourceOwner(SourceSnapshotRegistry registry, SourceSnapshotRegistry.Snapshot snapshot, String modelRequestId, String toolCallId, String analysisViewId) {
+        Map<String, Object> fields() {
+            Map<String, Object> references = map(snapshot.authority().fields(), "references");
+            return obj("snapshotId", snapshot.id(), "authorityDigest", snapshot.authority().digest(), "operationId", snapshot.authority().operationId(),
+                "agentRunId", references.get("agentRunId"), "workerLeaseId", references.get("workerLeaseId"), "modelRequestId", modelRequestId,
+                "toolCallId", toolCallId, "analysisViewId", analysisViewId);
+        }
+    }
+
+    private record Owner(String taskId, Map<String, Object> source, Map<String, Object> execution, SourceOwner sourceOwner) { }
     private record Observed(long pid, String birth) { }
     private final ExecutionStore store;
     private final ExecutionNodes nodes;
@@ -97,15 +106,49 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
      * 入口仅接核心已捕获文本，不把调用者自报的文件摘要当作权限授权。
      */
     Run submit(String taskId, CapturedRequest request, Launcher launcher, Limits limits) {
+        try {
+            if (num(json(request.input), "schemaVersion", 0) != 1) throw new ApiException(400, "SOURCE v2 只能通过原登记快照入口派发");
+        } catch (ApiException exception) { throw exception; }
+        catch (Exception exception) { throw new ApiException(400, "分析输入不是有效 JSON"); }
+        return submitBound(taskId, request, launcher, limits, null);
+    }
+
+    /**
+     * SOURCE v2 绑定已登记快照和原成功普通模型回执，不能走自报文本的旧入口。
+     */
+    Run submitSource(SourceSnapshotRegistry registry, SourceSnapshotRegistry.Snapshot snapshot, CapturedRequest request,
+                     String modelRequestId, String toolCallId, Launcher launcher, Limits limits) {
+        if (Thread.holdsLock(store)) throw new ApiException(409, "SOURCE 输入复验必须在 store 锁外");
+        try {
+            Map<String, Object> input = json(request.input);
+            String viewId = str(input, "analysisViewId");
+            if (num(input, "schemaVersion", 0) != 2 || !snapshot.id().equals(request.snapshotId()) || !viewId.matches("sha256:[0-9a-f]{64}")
+                    || modelRequestId == null || modelRequestId.isBlank() || toolCallId == null || !toolCallId.matches("[A-Za-z0-9._:-]{1,200}")) throw new ApiException(400, "SOURCE 分析缺少原快照、view 或模型工具身份");
+            new TypeScriptAnalysisProtocolV2(mapper).validateInput(request);
+            SourceOwner sourceOwner = new SourceOwner(registry, snapshot, modelRequestId, toolCallId, viewId);
+            return submitBound(snapshot.authority().taskId(), request, launcher, limits, sourceOwner);
+        } catch (ApiException exception) { throw exception; }
+        catch (Exception exception) { throw new ApiException(400, "SOURCE v2 输入无效"); }
+    }
+
+    private Run submitBound(String taskId, CapturedRequest request, Launcher launcher, Limits limits, SourceOwner sourceOwner) {
         if (request.input.length > limits.inputBytes()) throw new ApiException(400, "分析请求超过输入额度");
         try { requireIdentity(json(request.input), request); }
         catch (Exception exception) { throw new ApiException(400, "分析输入不是同一请求的有效 UTF-8 JSON 对象"); }
+        Owner owner;
+        synchronized (store) {
+            if (closed.get()) throw new ApiException(503, "分析 supervisor 已关闭");
+            if (runs.size() >= 32) throw new ApiException(429, "分析等待队列已满");
+            requireTaskStopped(taskId);
+            owner = capture(taskId, sourceOwner);
+        }
+        requireOwner(owner, true);
         Run run;
         synchronized (store) {
             if (closed.get()) throw new ApiException(503, "分析 supervisor 已关闭");
             if (runs.size() >= 32) throw new ApiException(429, "分析等待队列已满");
             requireTaskStopped(taskId);
-            Owner owner = capture(taskId);
+            requireOwner(owner, false);
             run = new Run(owner, request, launcher, limits);
             runs.put(run.id, run);
         }
@@ -230,6 +273,7 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
             source.put("analysisRequestId", run.request.requestId());
             source.put("analysisIdentity", obj("requestId", run.request.requestId(), "snapshotId", run.request.snapshotId(),
                 "generationId", run.request.generationId(), "inputSha256", run.inputSha256, "owner", run.owner.source, "launcher", spec.identity()));
+            if (run.owner.sourceOwner != null) map(source, "analysisIdentity").put("hostSource", run.owner.sourceOwner.fields());
             run.tracking = ledger.begin("LANGUAGE_ANALYSIS", source);
             if (run.decision.get() != null) return;
             run.tracking.starting();
@@ -318,7 +362,7 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
         }
     }
 
-    private Owner capture(String taskId) {
+    private Owner capture(String taskId, SourceOwner sourceOwner) {
         Map<String, Object> task = store.get("task", taskId), execution = new LinkedHashMap<>(map(task, "execution"));
         Map<String, Object> source = obj("taskId", taskId, "projectId", str(task, "projectId"), "taskExecutionId", str(task, "taskExecutionId"),
             "dispatchActionId", str(task, "dispatchActionId"), "workspaceWriteLeaseId", str(task, "workspaceWriteLeaseId"),
@@ -326,14 +370,24 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
             "bindingVersion", num(execution, "bindingVersion", 0), "nodeVersion", num(execution, "nodeVersion", 0), "authorizationVersion", num(execution, "version", 0));
         for (String key : List.of("projectId", "taskExecutionId", "dispatchActionId", "executionNodeId", "repositoryBindingId")) if (str(source, key).isBlank()) throw new ApiException(409, "分析请求缺少完整当前根归属");
         if (num(execution, "version", 0) < 1 || num(execution, "nodeVersion", 0) < 1 || num(execution, "bindingVersion", 0) < 1) throw new ApiException(409, "分析请求缺少授权版本");
-        Owner owner = new Owner(taskId, Map.copyOf(source), Map.copyOf(execution));
-        requireOwner(owner, true); return owner;
+        Owner owner = new Owner(taskId, Map.copyOf(source), Map.copyOf(execution), sourceOwner);
+        requireOwner(owner, false); return owner;
     }
 
     /**
      * 最终归属复查与接受 CAS 共用 store 锁；锁内不等待管道或系统进程。
      */
     private void requireOwner(Owner owner, boolean filesystem) {
+        if (filesystem && Thread.holdsLock(store)) throw new IllegalStateException("分析物理归属检查不能持有 store 锁");
+        Map<String, Object> task;
+        synchronized (store) { task = requireOwnerFacts(owner); }
+        if (filesystem) {
+            nodes.requireCurrent(task);
+            synchronized (store) { requireOwnerFacts(owner); }
+        }
+    }
+
+    private Map<String, Object> requireOwnerFacts(Owner owner) {
         synchronized (store) {
             Map<String, Object> task = store.get("task", owner.taskId);
             if (!"RUNNING".equals(str(task, "state")) || !str(owner.source, "projectId").equals(str(task, "projectId"))
@@ -349,8 +403,18 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
                     || !str(node, "id").equals(str(binding, "executionNodeId"))
                     || !str(owner.source, "projectId").equals(str(binding, "projectId"))
                     || !str(owner.execution, "sourcePath").equals(str(binding, "path"))) throw new ApiException(409, "分析请求节点或仓库绑定已失效");
-            if (filesystem) nodes.requireCurrent(task);
+            if (owner.sourceOwner != null) requireSourceOwner(owner.sourceOwner);
+            return task;
         }
+    }
+
+    private void requireSourceOwner(SourceOwner owner) {
+        owner.registry.requireAnalysisViewFacts(owner.snapshot, owner.analysisViewId);
+        Map<String, Object> references = map(owner.snapshot.authority().fields(), "references");
+        Map<String, Object> request = store.get("modelRequest", owner.modelRequestId);
+        if (!owner.snapshot.authority().taskId().equals(request.get("taskId")) || !references.get("agentRunId").equals(request.get("agentRunId"))
+                || !references.get("workerLeaseId").equals(request.get("workerLeaseId")) || !"MODEL_RESPONSE".equals(request.get("requestKind"))
+                || !"SUCCEEDED".equals(request.get("state"))) throw new ApiException(403, "SOURCE 分析不属于原成功 Worker 模型回执");
     }
 
     private void observe(Run run) {
@@ -449,11 +513,15 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
         return json(bytes);
     }
 
-    private static void requireIdentity(Map<String, Object> response, CapturedRequest request) {
-        Object version = response.get("schemaVersion");
-        if (!(version instanceof Integer || version instanceof Long) || ((Number) version).longValue() != 1
+    private void requireIdentity(Map<String, Object> response, CapturedRequest request) throws Exception {
+        Map<String, Object> input = json(request.input);
+        Object version = response.get("schemaVersion"), expected = input.get("schemaVersion");
+        if (!(expected instanceof Integer || expected instanceof Long) || !Set.of(1L, 2L).contains(((Number) expected).longValue())
+                || !(version instanceof Integer || version instanceof Long) || ((Number) version).longValue() != ((Number) expected).longValue()
                 || !request.requestId.equals(response.get("requestId")) || !request.snapshotId.equals(response.get("snapshotId"))
                 || !request.generationId.equals(response.get("generationId"))) throw new IllegalArgumentException("分析响应不属于原捕获请求");
+        if (((Number) expected).longValue() == 2 && (!(input.get("analysisViewId") instanceof String view) || !view.matches("sha256:[0-9a-f]{64}")
+                || !view.equals(response.get("analysisViewId")))) throw new IllegalArgumentException("分析响应不属于原登记 view");
     }
 
     private void saveOutcome(Run run) {

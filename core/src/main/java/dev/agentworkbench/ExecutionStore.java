@@ -36,7 +36,7 @@ public class ExecutionStore implements AutoCloseable {
     /**
      * 结构化状态版本包含终端会话、原动作与字节游标索引。
      */
-    public static final int SCHEMA_VERSION = 14;
+    public static final int SCHEMA_VERSION = 15;
     private final Connection connection;
     private final ObjectMapper mapper;
     private final Path directory;
@@ -87,6 +87,10 @@ public class ExecutionStore implements AutoCloseable {
                 statement.execute("CREATE INDEX IF NOT EXISTS source_captures_task_state ON source_captures(task_id,state,revision)");
                 statement.execute("CREATE TABLE IF NOT EXISTS source_snapshots(snapshot_id TEXT NOT NULL PRIMARY KEY,capture_id TEXT NOT NULL UNIQUE,task_id TEXT NOT NULL,authority_digest TEXT NOT NULL CHECK(length(authority_digest)=64),state TEXT NOT NULL CHECK(state IN ('PREPARED','INVALIDATED','CORRUPT','DELETED')),revision INTEGER NOT NULL CHECK(revision>=0),manifest_json TEXT NOT NULL,coverage_json TEXT NOT NULL,manifest_digest TEXT NOT NULL CHECK(length(manifest_digest)=64),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(capture_id,snapshot_id,task_id,authority_digest) REFERENCES source_captures(capture_id,snapshot_id,task_id,authority_digest))");
                 statement.execute("CREATE INDEX IF NOT EXISTS source_snapshots_task ON source_snapshots(task_id,state,created_at)");
+                statement.execute("CREATE TABLE IF NOT EXISTS source_authorities(authority_digest TEXT NOT NULL PRIMARY KEY CHECK(length(authority_digest)=64),task_id TEXT NOT NULL,operation_id TEXT NOT NULL,envelope_json TEXT NOT NULL,created_at TEXT NOT NULL,UNIQUE(authority_digest,task_id,operation_id))");
+                statement.execute("CREATE TABLE IF NOT EXISTS source_capture_authorities(capture_id TEXT NOT NULL PRIMARY KEY,snapshot_id TEXT NOT NULL UNIQUE,task_id TEXT NOT NULL,authority_digest TEXT NOT NULL,operation_id TEXT NOT NULL,FOREIGN KEY(capture_id,snapshot_id,task_id,authority_digest) REFERENCES source_captures(capture_id,snapshot_id,task_id,authority_digest),FOREIGN KEY(authority_digest,task_id,operation_id) REFERENCES source_authorities(authority_digest,task_id,operation_id))");
+                statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS source_snapshots_authority_reference ON source_snapshots(snapshot_id,task_id,authority_digest)");
+                statement.execute("CREATE TABLE IF NOT EXISTS source_analysis_views(analysis_view_id TEXT NOT NULL PRIMARY KEY,snapshot_id TEXT NOT NULL,task_id TEXT NOT NULL,authority_digest TEXT NOT NULL,descriptor_json TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(snapshot_id,task_id,authority_digest) REFERENCES source_snapshots(snapshot_id,task_id,authority_digest))");
                 statement.execute("CREATE TABLE IF NOT EXISTS session_messages(sequence INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,session_id TEXT NOT NULL,request_id TEXT NOT NULL,body TEXT NOT NULL,UNIQUE(session_id,request_id))");
                 statement.execute("CREATE INDEX IF NOT EXISTS session_messages_cursor ON session_messages(session_id,sequence)");
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_session_project ON entities(kind,json_extract(body,'$.projectId'))");
@@ -204,6 +208,94 @@ public class ExecutionStore implements AutoCloseable {
             }
         });
         return inserted[0] == 1;
+    }
+
+    /**
+     * 由宿主 envelope 同事务保存捕获意图与可回解引用；调用者在此边界复核当前宿主事实。
+     */
+    synchronized boolean beginAuthorizedSourceCapture(SourceAuthorityResolver.Envelope authority, String captureId, String snapshotId) {
+        requireSourceUuid(captureId, "captureId"); requireSourceUuid(snapshotId, "snapshotId");
+        requireSourceTaskId(authority.taskId()); requireSourceSha256(authority.digest());
+        boolean[] created = {false}; String timestamp = now();
+        transaction(() -> {
+            try (var existing = connection.prepareStatement("SELECT 1 FROM source_captures WHERE capture_id=? OR snapshot_id=?")) {
+                existing.setString(1, captureId); existing.setString(2, snapshotId);
+                try (var rows = existing.executeQuery()) { if (rows.next()) return; }
+            }
+            try (var insert = connection.prepareStatement("INSERT INTO source_authorities(authority_digest,task_id,operation_id,envelope_json,created_at) VALUES(?,?,?,?,?) ON CONFLICT(authority_digest) DO NOTHING")) {
+                insert.setString(1, authority.digest()); insert.setString(2, authority.taskId()); insert.setString(3, authority.operationId());
+                insert.setString(4, authority.canonicalJson()); insert.setString(5, timestamp); insert.executeUpdate();
+            }
+            try (var existing = connection.prepareStatement("SELECT task_id,operation_id,envelope_json FROM source_authorities WHERE authority_digest=?")) {
+                existing.setString(1, authority.digest());
+                try (var rows = existing.executeQuery()) {
+                    if (!rows.next() || !authority.taskId().equals(rows.getString(1)) || !authority.operationId().equals(rows.getString(2))
+                            || !authority.canonicalJson().equals(rows.getString(3))) throw new SQLException("SOURCE authority identity conflict");
+                }
+            }
+            try (var insert = connection.prepareStatement("INSERT INTO source_captures(capture_id,snapshot_id,task_id,revision,state,authority_digest,created_at,updated_at) VALUES(?,?,?,0,'CAPTURING',?,?,?)")) {
+                insert.setString(1, captureId); insert.setString(2, snapshotId); insert.setString(3, authority.taskId());
+                insert.setString(4, authority.digest()); insert.setString(5, timestamp); insert.setString(6, timestamp); insert.executeUpdate();
+            }
+            try (var insert = connection.prepareStatement("INSERT INTO source_capture_authorities(capture_id,snapshot_id,task_id,authority_digest,operation_id) VALUES(?,?,?,?,?)")) {
+                insert.setString(1, captureId); insert.setString(2, snapshotId); insert.setString(3, authority.taskId());
+                insert.setString(4, authority.digest()); insert.setString(5, authority.operationId()); insert.executeUpdate();
+            }
+            appendEvent(authority.taskId(), "SOURCE_CAPTURE_STARTED", "SOURCE capture " + captureId + " reserved");
+            created[0] = true;
+        });
+        return created[0];
+    }
+
+    /**
+     * 私有绑定只提供后续原 actor 重解算的字节；缺少绑定的历史元数据不能据此消费源码。
+     */
+    synchronized Map<String, Object> sourceSnapshotAuthority(String snapshotId) {
+        requireSourceUuid(snapshotId, "snapshotId");
+        try (var query = connection.prepareStatement("SELECT b.capture_id,b.snapshot_id,b.task_id,b.authority_digest,b.operation_id,a.envelope_json FROM source_capture_authorities b JOIN source_authorities a ON a.authority_digest=b.authority_digest AND a.task_id=b.task_id AND a.operation_id=b.operation_id WHERE b.snapshot_id=?")) {
+            query.setString(1, snapshotId);
+            try (var rows = query.executeQuery()) {
+                return rows.next() ? obj("captureId", rows.getString(1), "snapshotId", rows.getString(2), "taskId", rows.getString(3),
+                    "authorityDigest", rows.getString(4), "operationId", rows.getString(5), "envelopeJson", rows.getString(6)) : null;
+            }
+        } catch (Exception exception) { throw failure(exception); }
+    }
+
+    /**
+     * 分析 view 与已准备、已绑定原授权的 UUID 快照持久关联；相同身份不能替换描述字节。
+     */
+    synchronized boolean bindSourceAnalysisView(String snapshotId, String taskId, String authorityDigest, String viewId, String descriptorJson) {
+        requireSourceUuid(snapshotId, "snapshotId"); requireSourceTaskId(taskId); requireSourceSha256(authorityDigest);
+        if (viewId == null || !viewId.matches("sha256:[0-9a-f]{64}") || descriptorJson == null || !descriptorJson.equals(SourceSnapshotMetadata.canonicalJson(descriptorJson))
+                || !viewId.equals("sha256:" + SourceSnapshotMetadata.digest(descriptorJson))) throw new ApiException(400, "SOURCE 分析视图身份无效");
+        boolean[] bound = {false};
+        transaction(() -> {
+            try (var query = connection.prepareStatement("SELECT 1 FROM source_snapshots s JOIN source_capture_authorities b ON b.snapshot_id=s.snapshot_id AND b.capture_id=s.capture_id AND b.task_id=s.task_id AND b.authority_digest=s.authority_digest WHERE s.snapshot_id=? AND s.task_id=? AND s.authority_digest=? AND s.state='PREPARED'")) {
+                query.setString(1, snapshotId); query.setString(2, taskId); query.setString(3, authorityDigest);
+                try (var rows = query.executeQuery()) { if (!rows.next()) return; }
+            }
+            int inserted;
+            try (var insert = connection.prepareStatement("INSERT INTO source_analysis_views(analysis_view_id,snapshot_id,task_id,authority_digest,descriptor_json,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(analysis_view_id) DO NOTHING")) {
+                insert.setString(1, viewId); insert.setString(2, snapshotId); insert.setString(3, taskId); insert.setString(4, authorityDigest);
+                insert.setString(5, descriptorJson); insert.setString(6, now()); inserted = insert.executeUpdate();
+            }
+            Map<String, Object> stored = sourceAnalysisView(viewId);
+            if (stored == null || !snapshotId.equals(stored.get("snapshotId")) || !taskId.equals(stored.get("taskId"))
+                    || !authorityDigest.equals(stored.get("authorityDigest")) || !descriptorJson.equals(stored.get("descriptorJson"))) throw new SQLException("SOURCE analysis view identity conflict");
+            if (inserted == 1) appendEvent(taskId, "SOURCE_ANALYSIS_VIEW_REGISTERED", "SOURCE analysis view " + viewId + " registered");
+            bound[0] = true;
+        });
+        return bound[0];
+    }
+
+    synchronized Map<String, Object> sourceAnalysisView(String viewId) {
+        if (viewId == null || !viewId.matches("sha256:[0-9a-f]{64}")) throw new ApiException(400, "SOURCE 分析视图身份无效");
+        try (var query = connection.prepareStatement("SELECT snapshot_id,task_id,authority_digest,descriptor_json FROM source_analysis_views WHERE analysis_view_id=?")) {
+            query.setString(1, viewId);
+            try (var rows = query.executeQuery()) {
+                return rows.next() ? obj("snapshotId", rows.getString(1), "taskId", rows.getString(2), "authorityDigest", rows.getString(3), "descriptorJson", rows.getString(4)) : null;
+            }
+        } catch (Exception exception) { throw failure(exception); }
     }
 
     /**

@@ -1,6 +1,6 @@
 {
   "name": "multi-agent-workbench",
-  "version": "0.2.0-alpha.36",
+  "version": "0.2.0-alpha.37",
   "description": "本地多 Agent 智能研发工作台",
   "private": true,
   "main": "desktop/main.cjs",
@@ -34,7 +34,7 @@
     "test:diff-view": "node tools/diff-view-smoke.mjs",
     "test:checkpoints": "node tools/checkpoint-smoke.mjs",
     "test:ui:production": "node tools/web-ui-smoke.mjs",
-    "test:symbols": "node --test tools/symbol-typescript-worker.test.mjs",
+    "test:symbols": "node --test tools/symbol-typescript-worker.test.mjs tools/symbol-typescript-worker-v2.test.mjs",
     "test:java-runtime": "node --test tools/packaged-java-runtime.test.mjs",
     "test:terminals:http": "node tools/terminal-http-smoke.mjs",
     "test:terminals:ui": "node tools/terminal-native-ui-smoke.mjs",
@@ -47,7 +47,8 @@
     "test:layout:packaged": "node tools/ci-layout-desktop.mjs",
     "test:bundled-writer": "node tools/bundled-workspace-write-smoke.mjs",
     "package": "node tools/manage.mjs package",
-    "package:prepared": "node tools/manage.mjs package:prepared"
+    "package:prepared": "node tools/manage.mjs package:prepared",
+    "test:source": "node tools/language-analysis-smoke.mjs --source"
   },
   "devDependencies": {
     "electron": "39.2.7",

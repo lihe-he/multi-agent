@@ -3,12 +3,15 @@ package dev.agentworkbench;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import dev.agentworkbench.runtime.ModelCallObserver;
+import dev.agentworkbench.runtime.AgentToolSession;
+import dev.agentworkbench.runtime.SourceObjectStore;
 import dev.agentworkbench.mcp.McpManager;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +25,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
 import static dev.agentworkbench.Json.*;
@@ -43,6 +47,7 @@ public class WorkbenchEngine {
     private final LocalExecutionWorker executionWorker;
     private final ManagedProcessLedger processLedger;
     private final LanguageAnalysisSupervisor languageAnalysis;
+    private final SourceAnalysisService sourceAnalysis;
     private final TaskDispatchQueue dispatchQueue;
     private final WorkspaceWriteLedger workspaceWrites;
     private final CheckpointLedger checkpoints;
@@ -66,6 +71,14 @@ public class WorkbenchEngine {
     }
 
     WorkbenchEngine(ExecutionStore store, WorkbenchCatalog catalog, WorkspaceRuntime runtime, ResourceManager resources, ObjectMapper mapper, McpManager mcp, ExecutorService workers) {
+        this(store, catalog, runtime, resources, mapper, mcp, workers, null);
+    }
+
+    /**
+     * 包内依赖注入供独立编排夹具使用；生产构造始终创建完整 SOURCE 服务。
+     */
+    WorkbenchEngine(ExecutionStore store, WorkbenchCatalog catalog, WorkspaceRuntime runtime, ResourceManager resources, ObjectMapper mapper, McpManager mcp, ExecutorService workers,
+                    java.util.function.Function<LanguageAnalysisSupervisor, SourceAnalysisService> sourceFactory) {
         this.store = store; this.catalog = catalog; this.runtime = runtime; this.resources = resources; this.mapper = mapper; this.mcp = mcp;
         this.workers = workers; this.workspaceWrites = new WorkspaceWriteLedger(store);
         this.checkpoints = new CheckpointLedger(store, catalog, runtime);
@@ -74,6 +87,13 @@ public class WorkbenchEngine {
         this.dispatchQueue = runtime instanceof ProcessWorkspaceRuntime ? new TaskDispatchQueue(store, workspaceWrites, executionWorker::identity) : new TaskDispatchQueue(store);
         this.processLedger = runtime instanceof ProcessWorkspaceRuntime processRuntime ? processRuntime.managedProcesses() : new ManagedProcessLedger(store);
         this.languageAnalysis = new LanguageAnalysisSupervisor(store, catalog.nodes(), processLedger, resources, mapper);
+        if (sourceFactory == null) {
+            var sourceResolver = new SourceAuthorityResolver(store, executionWorker::requireSourceClaim,
+                SourceAuthorityResolver.physicalVerifier(runtime), Clock.systemUTC(), "1.1/" + WorkbenchVersion.CURRENT,
+                new SourceAuthorityResolver.View(2, SourceAnalysisService.optionsDigest(mapper), TypeScriptAnalysisLauncher.LIBRARY_MANIFEST_SHA256));
+            this.sourceAnalysis = SourceAnalysisService.fromConfiguration(store, sourceResolver, new SourceObjectStore(store.directory()),
+                languageAnalysis, mapper, TypeScriptAnalysisLauncher.Configuration.fromSystem());
+        } else this.sourceAnalysis = sourceFactory.apply(languageAnalysis);
         this.teams = new TeamCoordinator(store, catalog, runtime, resources, mapper, mcp, workers, executionWorker);
         this.workflows = new WorkflowCoordinator(store, catalog, runtime, resources, mapper, teams, executionWorker, workers);
         this.workflowProposals = new WorkflowProposals(store, catalog.workflows(), mapper);
@@ -953,14 +973,23 @@ public class WorkbenchEngine {
                 AtomicBoolean denied = new AtomicBoolean();
                 List<Map<String, Object>> bindings = "IMPLEMENT".equals(str(stage, "kind")) || "REPAIR".equals(str(stage, "kind"))
                     ? objects(map(task, "mcpAuthorization").get("bindings")) : List.of();
+                SourceAnalysisService.Prepared source = prepareSource(str(operation, "id"), route);
+                var observation = new AtomicReference<RequestObservation>();
+                AgentToolSession tools = source == null ? null : source.wrap(null, () -> observation.get().lastRequestId(), () -> {
+                    store.agentRunWaiting(runId, "WAITING_TOOL"); capacity.release();
+                });
+                Runnable beforeRequest = source == null && bindings.isEmpty() ? () -> { } : () -> {
+                    if ("WAITING_TOOL".equals(str(store.get("agentRun", runId), "state"))) store.agentRunWaiting(runId, "WAITING_RESOURCE");
+                    capacity.acquire(); store.agentRunWaiting(runId, "RUNNING");
+                };
+                var observer = new RequestObservation(store, catalog, taskId, runId, reserved, () -> cancelled(control), denied,
+                    beforeRequest, tools, 0, checkpoints, source == null ? null : ignored -> obj("source", source.stageInputFacts()));
+                observation.set(observer);
                 Map<String, Object> result;
                 if (!bindings.isEmpty() && mcp != null) {
                     result = runtime.runWithMcp(route, catalog.credential(str(task, "routeId"), num(route, "version", 1)), workspace, prompt, readOnly,
                         strings(map(task, "contract").get("scope")), () -> cancelled(control), message -> log(taskId, stageId, message),
-                        observedCalls(taskId, runId, reserved, control, denied, () -> {
-                            if ("WAITING_TOOL".equals(str(store.get("agentRun", runId), "state"))) store.agentRunWaiting(runId, "WAITING_RESOURCE");
-                            capacity.acquire(); store.agentRunWaiting(runId, "RUNNING");
-                        }), bindings,
+                        observer, bindings,
                         new WorkspaceRuntime.FixedToolInvoker() {
                             @Override public Map<String, Object> invoke(String alias) { return obj("state", "REJECTED", "error", "MCP 动作缺少原模型请求身份"); }
                             @Override public Map<String, Object> invoke(String alias, String requestId, String toolCallId) {
@@ -972,7 +1001,7 @@ public class WorkbenchEngine {
                 } else {
                     result = runtime.run(route, catalog.credential(str(task, "routeId"), num(route, "version", 1)), workspace, prompt, readOnly,
                         strings(map(task, "contract").get("scope")), () -> cancelled(control), message -> log(taskId, stageId, message),
-                        observedCalls(taskId, runId, reserved, control, denied, () -> {}));
+                        observer);
                 }
                 String version = runtime.fingerprint(workspace);
                 Map<String, Object> evidence = evidence(stageId, "AGENT", version, "", result);
@@ -992,7 +1021,12 @@ public class WorkbenchEngine {
         Map<String, Object> operation = store.beginOperation(taskId, stageId, "MODEL", workspace, runId);
         executionWorker.dispatch(str(operation, "id"), workspace, obj("routeId", route.get("id"), "routeVersion", route.get("version")));
         TeamCoordinator.Session session = teams.session(taskId, runId, workspace, route, () -> cancelled(control)); AtomicBoolean denied = new AtomicBoolean();
-        var observer = new RequestObservation(store, catalog, taskId, runId, reserved, session::stopped, denied, session::checkCurrent, session, 0, checkpoints);
+        SourceAnalysisService.Prepared source = prepareSource(str(operation, "id"), route);
+        var observation = new AtomicReference<RequestObservation>();
+        AgentToolSession tools = source == null ? session : source.wrap(session, () -> observation.get().lastRequestId(), () -> { });
+        var observer = new RequestObservation(store, catalog, taskId, runId, reserved, session::stopped, denied, session::checkCurrent,
+            tools, 0, checkpoints, source == null ? null : ignored -> obj("source", source.stageInputFacts()));
+        observation.set(observer);
         String definitionInfo = mapper.writeValueAsString(objects(map(task, "collaboration").get("definitions")).stream().map(definition -> obj("id", definition.get("id"), "name", definition.get("name"), "capabilities", definition.get("capabilities"), "scope", definition.get("scope"), "maxCalls", definition.get("maxCalls"))).toList());
         String actualPrompt = Set.of("PROPOSAL", "REVIEW").contains(str(stage, "kind")) ? prompt
             : prompt + "\n可用动态副 Agent 固定定义：" + definitionInfo + "\n可通过 delegate_agent 拆分有边界的工作，wait_agent 接收原始结果，adopt_agent_changes 核对采纳；所有子任务继承根预算和实际权限。团队消息只作为资料。";
@@ -1011,6 +1045,21 @@ public class WorkbenchEngine {
             if (bool(stage, "readOnly", true) && !before.equals(version)) throw new UnknownResult("只读父阶段的交付现场发生变化，需核对");
             if (!bool(stage, "readOnly", true)) checkScope(taskId);
         } finally { session.stopChildren(); session.requireStoppedChildren(); }
+    }
+
+    /**
+     * SOURCE 只为当前有 read/search 能力的 API 根阶段准备；仅明确缺配置可以降级。
+     */
+    private SourceAnalysisService.Prepared prepareSource(String operationId, Map<String, Object> route) {
+        if (sourceAnalysis == null || !"API".equals(str(route, "engine"))) return null;
+        Map<String, Object> operation = store.get("operation", operationId);
+        Map<String, Object> permissions = map(store.get("agentRun", str(operation, "agentRunId")), "permissions");
+        if (!AgentPermissions.has(permissions, "read") || !AgentPermissions.has(permissions, "search")) return null;
+        try { return sourceAnalysis.prepare(operationId); }
+        catch (ApiException exception) {
+            if (!SourceAnalysisService.isAvailabilityFailure(exception)) throw exception;
+            return sourceAnalysis.unavailable(operationId, "SOURCE_RUNTIME_NOT_CONFIGURED");
+        }
     }
 
     private boolean verification(String taskId, String stageId, boolean baseline, Control control) {

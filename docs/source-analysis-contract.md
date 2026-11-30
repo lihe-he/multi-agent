@@ -1,0 +1,86 @@
+# API 根阶段 SOURCE 分析契约
+
+日期：2026-11-30；本文约定 alpha.37 的 SOURCE 集成边界。执行结果、平台覆盖和发布身份以当轮 QA 与[实施记录](implementation-status.md)为准；本契约不签署完整 M1/T31。此前的 [SOURCE 元数据存储契约](source-snapshot-store-contract.md)记录 alpha.36 基础，本增量补上实际捕获、持久 authority/view 与模型工具消费链。
+
+## 入口与原宿主身份
+
+新增工具别名为 `source_symbols`，只接入使用 API 路由、具备显式 read/search 权限的 Engine 根模型阶段。普通根与团队根使用同一 SOURCE 服务；团队工具、权限、资源租用及收尾能力仍由原 session 透传。子 Agent、workflow、review 操作、CLI 和任意外部调用者不能凭 taskId、snapshotId 或摘要建立 SOURCE 授权。本轮没有独立的公共 HTTP 查询端点、Catalog 搜索页或 MCP 工具。
+
+宿主只用原 `operationId` 解算 `ROOT_STAGE` authority。解算核对 task、AgentRun、当前根尝试、已派发一次的原 MODEL operation、dispatch action、ACTIVE Worker lease/epoch、节点和仓库绑定版本、route、team、实际 workspace 与有效 read/search scope。Worker 连续性来自本核心实例的私有 claim；复读数据库 claimDigest 不足以授权，token 不进入 envelope 或模型上下文。read scope 与 write scope 分开验证。
+
+authority 包含宿主 canonical envelope 及其摘要。消费时仍从原 operation 重新解算，并核对当前权限、原引用与物理身份。core 重启后若私有 claim 不存在，持久 envelope 不会恢复授权。路径检查和物理 I/O 不在 store monitor 内进行；锁内只核对宿主/登记事实及提交 CAS，不能在最终接受回调中重捕获、读对象或等待进程。
+
+## 一次阶段捕获与持久登记
+
+在原 MODEL dispatch 后、模型阶段运行前准备一个 `Prepared`。流程为解算 authority、预留独立 capture/snapshot UUID、枚举并捕获、复验对象、SQL 发布 PREPARED、登记固定 analysis view，再将不含源码和物理路径的引用加入 stageInput。失败保留原尝试并结束对应捕获，不自动重放文件读取。
+
+schema 15 在原 capture/snapshot 表外新增 `source_authorities`、`source_capture_authorities` 与 `source_analysis_views`，持久保存 canonical envelope、原 operation 关联和分析 descriptor。UUID、task、authority 与快照通过引用约束关联；状态更新与审计保持原事务/CAS 规则。历史 schema14 快照可以保留，但缺少原授权绑定的记录不能被当作产品 SOURCE 输入。
+
+实际枚举以已授权的任务 workspace 为根，对目录和文件复验身份，拒绝已识别的链接、reparse、硬链接、特殊文件、路径碰撞、变化中的内容或不合法 UTF-8。支持的项目文件是 `.ts`、`.tsx`（包含 `.d.ts`）与文件名严格为 `package.json` 的解析 metadata。`.git` 不遍历；敏感组件及 node_modules、target、dist、build、.runtime 等目录按策略排除或记录 gap。其他已遇到文件按明确原因记 OMITTED，不能默默纳入完整性声明。
+
+默认上限为每文件 2 MiB、每快照 16 MiB、10,000 个逻辑文件，其中预留固定的 95 份可信 LIB；另有目录数与递归深度上限。重复内容复用同快照物理对象，但逻辑文件与字节仍计额。`candidateCount/capturedCount` 包含 LIB，不是项目源码数量。
+
+对象位于可信 data root 下由 snapshot UUID 与 SHA-256 派生的私有目录。写入使用独占创建，完成写入、force、独立重读与长度/摘要核验后才交付引用；DB 后续公布引用前对象不可消费。登记和每次查询均重新验证 PREPARED、原 authority、manifest/view 及对象字节；不能从实时 workspace 补入旧快照遗漏的文件。
+
+已捕获对象不会随现场内容改变而更新，但真实默认 physical verifier 仍要求 `runtime.fingerprint(workspace)` 等于原 run.inputVersion。IMPLEMENT 阶段写入现场后，原 envelope 的输入身份失效，继续查询原快照会被拒绝；不会放松指纹或静默刷新以延续授权。使用显式 physical verifier 夹具的 service 往返不能证明真实 Engine 写入后仍能消费旧快照。当前 Engine 往返的边界是 workspace 保持不变的首个 INVESTIGATE 阶段，不是完整任务验收。
+
+## manifest v2 与 analysis view
+
+manifest v2 保留捕获 UUID、task/authority、workspace、scopeDigest、view、files、lookups 和原 captureCoverage；文件新增显式 namespace。PROJECT 允许 SOURCE/RESOLUTION_METADATA，LIB 只允许 LIB。同 namespace 下路径去重并拒绝大小写碰撞；PROJECT 与 LIB 的同名文件保持不同身份。metadata 仅参与标准解析，不成为可分析源码或运行配置。
+
+宿主 view 固定 TypeScript 5.7.2、协议2、optionsDigest 与可信 libraryManifestDigest。产品 options 固定为：
+
+```json
+{"target":"ES2022","module":"CommonJS","moduleResolution":"Node10","jsx":"Preserve","strict":true}
+```
+
+Registry 先比较 canonical options 的 SHA-256 与 authority.optionsDigest，再登记 `analysisViewId=sha256:<digest>`。descriptor 覆盖 snapshot UUID、固定库 manifest、按 namespace/path 排序的 CAPTURED 文件身份（sourceId、role、内容版本、摘要、字节数）、确切 options 和原 captureCoverage。查询、requestId、generationId、timeout 不进入 view；单次 symbol/group 身份仍绑定 generation。
+
+wire2 只从 Registry 复验后的 CAPTURED 对象构造，显式把 `role` 投影为 `kind`，内容版本为 `sha256:` 加原对象摘要。固定95库必须已经登记，launcher 不能暗补。Java validator 与 worker 分别复算 view，校验封闭结构、namespace/role、内容摘要、覆盖、位置及结果预算。v2 不回退 v1；旧 v1 的内部协议兼容性不授予产品 SOURCE 权限。
+
+## 模型查询与回执
+
+模型只能提供唯一外层字段 `query`，未知字段拒绝。例如：
+
+```json
+{"query":{"operation":"symbols","name":"Thing","limit":100}}
+```
+
+| operation | 查询字段 |
+| --- | --- |
+| `symbols`（默认） | 必填非空 name，最多256个 UTF-16 code units；limit 默认100，允许1..500。 |
+| `definition` | 必填 path 与 position；position 仅含零起始 line/character；limit 同上。 |
+| `references` | 与 definition 相同，另允许 includeDeclaration，默认 true。 |
+
+definition/references 的 path 和 UTF-16 位置必须落在确切捕获的 PROJECT/SOURCE 上，结果可指向参与同一 Program 的 SOURCE 或可信 LIB。模型不能提供文件字节、actor、scope、snapshot、options、runtime、hash 或 authority。package metadata、tsconfig、插件和 scripts 不被执行；标准解析器只访问捕获 map 与独立可信库根，不回退实际目录。
+
+SOURCE invoke 必须带当前原 requestId 与合法 toolCallId，并核对同 task、AgentRun、原 workerLease 的 SUCCEEDED 普通 `MODEL_RESPONSE`；缺失身份的两参调用拒绝。普通根在分析等待前释放外层模型容量，下一模型请求重新申请；团队根继续使用原 session 的容量机制。等待均在 store 锁外。
+
+返回值分开保存工具 state、原始 worker analysis 以及 supervisor 的 outcome、cleanup、receipt。`captureCoverage`、`analyzerCoverage` 与合并 coverage 分开，worker 的状态不被服务改写。当前实际捕获始终保留 `DEPENDENCY_CLOSURE_UNPROVEN`，`dependencyClosureComplete=false`；即使 SOURCE 全部可分析，也保持 PARTIAL，空结果只能表示未知覆盖，不能声称完整范围无匹配。
+
+Runtime 保留原工具消息字符上限。SOURCE 序列化结果超出512,000字符时，交付完整的紧凑 JSON：`state=REJECTED`、`error=SOURCE_RESULT_LIMIT_REACHED`、`analysisOmitted=true` 及可用的原 supervisorReference。不得截断 SOURCE JSON 或假造被省略的 worker 状态/三份 coverage；引用供原监管记录核对，不承诺整个分析正文已进入模型上下文。
+
+## 显式运行时配置
+
+使用系统属性前缀 `workbench.analysis.typescript.`；系统属性优先于环境变量，显式空值不回退。以下四组路径与摘要均须由宿主明确配置：
+
+| 系统属性后缀 | 环境变量后缀（前缀 `WORKBENCH_ANALYSIS_TYPESCRIPT_`） |
+| --- | --- |
+| `node` / `nodeSha256` | `NODE` / `NODE_SHA256` |
+| `worker` / `workerSha256` | `WORKER` / `WORKER_SHA256` |
+| `compiler` / `compilerSha256` | `COMPILER` / `COMPILER_SHA256` |
+| `libraryDirectory` / `libraryManifestSha256` | `LIBRARY_DIRECTORY` / `LIBRARY_MANIFEST_SHA256` |
+
+路径须为明确可信的绝对规范路径，资产按实际字节验证；不搜索 PATH、项目 Node、Electron 或项目 node_modules。协议2 worker pin 为 `43e5f4584bdfdbf1adfb293aaa0b4d32aec1fada7b6d4ed02b6e1a50e9b0b195`；compiler pin 为 `9e2becd9f76b5b1048ff907b824c61cc164efcfbe1e3b34681c20b9adc912d3a`；95库 manifest pin 为 `b3db88f6ecaa17dd7766c30326204777f4e1bdc69255e289abd44b1a45d8d9ac`。Node 摘要对应宿主自行选定的可信可执行文件。
+
+服务初始化保存配置，可信库在首次已授权 prepare 时懒加载；每次实际 worker 启动仍验证资产。只有明确缺少配置可以提供 `SOURCE_RUNTIME_NOT_CONFIGURED` 的不可用工具回执，让模型阶段继续。错误 pin、资产损坏、权限或存储故障不伪装为缺配置。每次分析使用独立 cwd/HOME/tmp，固定 compiler VM 移除 ambient Node 能力；这些措施不构成 OS 文件、网络或 native loader 隔离。
+
+## 重放、清理与未完成边界
+
+一个 Prepared 维护最多1000条 toolCallId 内存记录。同一原成功 requestId、同一 toolCallId、同一 canonical query 才能返回原回执，重放前仍复验授权、登记 view 和对象。跨请求复用或修改参数拒绝；新 Prepared 若发现持久分析记录已有同 operation/toolCallId，也拒绝重复启动。这不是跨并发 Prepared 的数据库唯一预留或 exactly-once 保证，Engine 每个原阶段只建立一次 Prepared。
+
+Supervisor 延续[私有分析监管契约](language-analysis-worker-contract.md)的容量、父侧期限、原进程身份与持久接受门禁；`STOP_UNKNOWN` 不能包装为正常可继续结果，工具 state 保持 UNKNOWN。清理覆盖为 `OBSERVED_ONLY`，并非完整历史进程树证明；存储永久阻塞和未知停止事实仍需原归属核对。
+
+捕获与对象访问包含多次基于路径的系统调用，检查之间仍可能存在敌意改名、reparse/ABA 或替换窗口；不宣称 handle-relative I/O、完整敌意目录沙箱、断电持久性或文件系统与 SQLite 整体原子发布。可信 data root、宿主账号和可信运行时是部署前提。
+
+本增量没有 Java 分析 worker、项目 tsconfig/插件执行、未捕获 node_modules 依赖补全、编辑器 overlay、跨并发代次发布、孤立对象回收、公共检索 API/MCP/UI 或完整 M1/T31 验收。开源依据及其实际核验范围见[研究记录](research/source-integration-2026-11-30.md)。

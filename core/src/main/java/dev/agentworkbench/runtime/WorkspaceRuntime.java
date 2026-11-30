@@ -935,7 +935,7 @@ public class WorkspaceRuntime {
                         } catch (IllegalArgumentException exception) { observation = object("state", "REJECTED", "error", "团队工具参数无效"); }
                         String state = Objects.toString(observation.get("state"), "");
                         if (Set.of("UNKNOWN", "CANCELLED", "WAITING_INPUT").contains(state)) return result(-1, json.writeValueAsString(observation), state);
-                        messages.add(object("role", "tool", "tool_call_id", call.get("id"), "content", cap(json.writeValueAsString(observation))));
+                        messages.add(object("role", "tool", "tool_call_id", call.get("id"), "content", sessionToolResult(name, observation)));
                         continue;
                     }
                     if (mcpByAlias.containsKey(name)) {
@@ -1036,6 +1036,23 @@ public class WorkspaceRuntime {
         } catch (ModelCallFailure e) { return e.result; }
         catch (CancellationException e) { return result(-1, "根任务已停止，不再派发模型或工具", "CANCELLED"); }
         catch (Exception e) { return result(-1, "模型调用中断，结果未知：" + e.getClass().getSimpleName(), "UNKNOWN"); }
+    }
+
+    /**
+     * SOURCE 超限时交付完整拒绝及原监管引用，不能截断 JSON 后丢失覆盖声明。
+     */
+    String sessionToolResult(String alias, Map<String, Object> observation) throws Exception {
+        String serialized = json.writeValueAsString(observation);
+        if (!"source_symbols".equals(alias)) return cap(serialized);
+        if (serialized.length() <= MAX_OUTPUT) return serialized;
+        Map<String, Object> reference = new LinkedHashMap<>();
+        Object supervisor = observation.get("supervisor");
+        if (supervisor instanceof Map<?, ?> details && details.get("receipt") instanceof Map<?, ?> receipt) {
+            for (String field : List.of("analysisRequestId", "supervisorRunId", "processSessionId", "snapshotId", "generationId", "inputSha256")) {
+                if (receipt.get(field) instanceof String value && !value.isBlank() && value.length() <= 128) reference.put(field, value);
+            }
+        }
+        return json.writeValueAsString(object("state", "REJECTED", "error", "SOURCE_RESULT_LIMIT_REACHED", "analysisOmitted", true, "supervisorReference", reference));
     }
 
     /**

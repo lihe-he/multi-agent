@@ -5,14 +5,45 @@ import { accessSync, appendFileSync, constants, copyFileSync, existsSync, mkdirS
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const flags = process.argv.slice(2);
+assert.ok(flags.length === 0 || (flags.length === 1 && flags[0] === '--source'), 'Only --source or no arguments are supported');
+const sourceMode = flags.length === 1;
 const root = realpathSync.native(resolve(dirname(fileURLToPath(import.meta.url)), '..'));
 const runtime = join(root, '.runtime'); mkdirSync(runtime, { recursive: true });
-const operation = realpathSync.native(mkdtempSync(join(realpathSync.native(runtime), 'ci-language-analysis-')));
-const testClass = 'dev.agentworkbench.LanguageAnalysisSupervisorTest';
-const testMethod = 'explicitlyRequiredPinnedTypeScriptPerformsARealSupervisorRoundtrip';
+const operation = realpathSync.native(mkdtempSync(join(realpathSync.native(runtime), sourceMode ? 'ci-language-analysis-source-' : 'ci-language-analysis-')));
+const temporary = join(operation, 'tmp'); mkdirSync(temporary);
+const testClass = sourceMode ? 'dev.agentworkbench.SourceEngineRoundtrip' : 'dev.agentworkbench.LanguageAnalysisSupervisorTest';
+const testMethod = sourceMode ? null : 'explicitlyRequiredPinnedTypeScriptPerformsARealSupervisorRoundtrip';
+const expectedMethods = Object.freeze(sourceMode ? [
+  'registeredSourceRoundtripUsesOriginalWorkerAndReleasesTheOnlyProcessSlot(boolean)[1]',
+  'registeredSourceRoundtripUsesOriginalWorkerAndReleasesTheOnlyProcessSlot(boolean)[2]',
+  'absentExplicitRuntimeKeepsTheActualModelFlowAndReportsUnavailable'
+] : [testMethod]);
+const captureWindowsMethod = 'windowsJunctionIsActuallyCreatedAndCannotExposeExternalSource';
+const captureMethods = Object.freeze([
+  'projectMetadataAndPinnedLibrariesProduceStrictNamespacedManifest2',
+  'projectLibraryNamedSourceDoesNotCollideWithTrustedLibraryRoot',
+  ...Array.from({ length: 11 }, (_, index) => `sensitivePathsAreNeverOpened(String)[${index + 1}]`),
+  'invalidUtf8IsOmittedAndValidUtf8IsPreservedWithoutNormalization',
+  'fileByteTotalByteAndCountLimitsKeepExplicitOmissions',
+  'modificationAfterReadIsOmittedBeforeObjectPublication',
+  'deniedScopesAndGitPathsAreNotOpenedOrAddedToManifest',
+  'unsupportedFilesAndExcludedDirectoriesCannotClaimCompleteSourceSet',
+  'depthLimitIsAnExplicitDirectoryGap',
+  'directoryReadFailureProducesExplicitGapWithoutOpeningProjectFiles',
+  'hardLinksAreActuallyCreatedAndRejectedBeforeReading',
+  captureWindowsMethod,
+  'invalidIdsLocksAndUntrustedLibrariesFailBeforeWriterReservation',
+  'registeredObjectReadDoesNotFallBackToLaterWorkspaceBytes'
+]);
+const fixtures = Object.freeze([
+  Object.freeze({ testClass, expectedMethods, skippedMethods: Object.freeze([]) }),
+  ...(sourceMode ? [Object.freeze({ testClass: 'dev.agentworkbench.SourceSnapshotCaptureRoundtrip', expectedMethods: captureMethods,
+    skippedMethods: Object.freeze(process.platform === 'win32' ? [] : [captureWindowsMethod]) })] : [])
+]);
 const pins = Object.freeze({
   version: '5.7.2', libraryCount: 95,
-  workerSha256: '7b12599325efc982b6da84f091e09dd33a98b1931d905c0a6fbfb7e4e9c00a4a',
+  workerSha256: '43e5f4584bdfdbf1adfb293aaa0b4d32aec1fada7b6d4ed02b6e1a50e9b0b195',
   compilerSha256: '9e2becd9f76b5b1048ff907b824c61cc164efcfbe1e3b34681c20b9adc912d3a',
   libraryManifestSha256: 'b3db88f6ecaa17dd7766c30326204777f4e1bdc69255e289abd44b1a45d8d9ac'
 });
@@ -25,9 +56,9 @@ writeFileSync(join(operation, 'driver-source.mjs'), driverBytes, { flag: 'wx' })
 save('driver-source.json', { recordedAt: now(), path: driverPath, savedAs: 'driver-source.mjs', byteLength: driverBytes.length, sha256: sha256(driverBytes) });
 const logs = Object.fromEntries(['stdout', 'stderr'].map(name => [name, join(operation, `${name}.log`)]));
 for (const path of Object.values(logs)) writeFileSync(path, '', { flag: 'wx' });
-save('start.json', { recordedAt: now(), root, operation, testClass, testMethod,
+save('start.json', { recordedAt: now(), root, operation, sourceMode, testClass, testMethod, expectedMethods, fixtures,
   scope: 'Explicit CI fixture using already provisioned Node and Maven; this does not establish production Node supply-chain trust.' });
-const result = { status: 'FAILED', startedAt: now(), operation, testClass, testMethod };
+const result = { status: 'FAILED', startedAt: now(), operation, sourceMode, testClass, testMethod, expectedMethods, fixtures, reports: [] };
 
 function executable(name, env) {
   const searchPath = Object.entries(env).find(([key]) => key.toUpperCase() === 'PATH')?.[1];
@@ -89,8 +120,10 @@ try {
 
   const env = { ...process.env };
   const injections = new Set(['JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JDK_JAVA_OPTIONS', 'JDK_JAVAC_OPTIONS', 'CLASSPATH', 'MAVEN_OPTS', 'MAVEN_ARGS']);
-  for (const key of Object.keys(env)) if (injections.has(key.toUpperCase()) || key.toUpperCase().startsWith('WORKBENCH_ANALYSIS_TYPESCRIPT_')) delete env[key];
+  for (const key of Object.keys(env)) if (injections.has(key.toUpperCase()) || ['TEMP', 'TMP'].includes(key.toUpperCase()) || key.toUpperCase().startsWith('WORKBENCH_ANALYSIS_TYPESCRIPT_')) delete env[key];
   Object.assign(env, {
+    TEMP: temporary,
+    TMP: temporary,
     WORKBENCH_ANALYSIS_TYPESCRIPT_NODE: node,
     WORKBENCH_ANALYSIS_TYPESCRIPT_NODE_SHA256: nodeSha256,
     WORKBENCH_ANALYSIS_TYPESCRIPT_WORKER: worker,
@@ -103,7 +136,9 @@ try {
   const maven = executable(process.platform === 'win32' ? 'mvn.cmd' : 'mvn', env);
   const suffix = basename(operation);
   const args = ['-B', '-ntp', '-f', realpathSync.native(join(root, 'core/pom.xml')),
-    '-Dworkbench.analysis.typescript.real.required=true', `-Dtest=LanguageAnalysisSupervisorTest#${testMethod}`,
+    `-Djava.io.tmpdir=${temporary}`,
+    '-Dworkbench.analysis.typescript.real.required=true', `-Dtest=${sourceMode ? fixtures.map(fixture => fixture.testClass.split('.').at(-1)).join(',') : `LanguageAnalysisSupervisorTest#${testMethod}`}`,
+    ...(sourceMode ? [`-Dworkbench.source.test.node=${node}`, `-Dworkbench.source.test.compiler=${compiler}`, `-Dworkbench.capture.trustedLibraries=${libraryDirectory}`] : []),
     '-DfailIfNoTests=true', '-Dsurefire.failIfNoSpecifiedTests=true', `-Dsurefire.reportNameSuffix=${suffix}`, 'test'];
   save('inputs.json', { recordedAt: now(), node: { path: node, version: process.version, sha256: nodeSha256 },
     worker, compiler, libraryDirectory, pins, libraries, maven, args,
@@ -117,34 +152,53 @@ try {
     const script = `$ErrorActionPreference = 'Stop'; & ${[maven, ...args].map(quote).join(' ')}; if ($null -eq $LASTEXITCODE) { exit 1 }; exit $LASTEXITCODE`;
     commandArgs = ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
   }
+  const expectedReports = fixtures.map(fixture => ({ fixture,
+    path: join(root, 'core/target/surefire-reports', `TEST-${fixture.testClass}-${suffix}.xml`),
+    savedAs: sourceMode ? `surefire-${fixture.testClass.split('.').at(-1)}.xml` : 'surefire.xml'
+  }));
+  for (const report of expectedReports) assert.equal(existsSync(report.path), false, 'Required unique Surefire report already exists before execution');
   const outcome = await invoke(command, commandArgs, env);
   result.command = outcome;
-  const expectedReport = join(root, 'core/target/surefire-reports', `TEST-${testClass}-${suffix}.xml`);
-  let reportBytes;
-  if (existsSync(expectedReport)) {
-    const reportPath = realpathSync.native(expectedReport);
-    copyFileSync(reportPath, join(operation, 'surefire.xml'), constants.COPYFILE_EXCL);
-    reportBytes = readFileSync(reportPath);
-    result.report = { source: reportPath, savedAs: 'surefire.xml', sha256: sha256(reportBytes) };
+  for (const report of expectedReports) {
+    if (!existsSync(report.path)) continue;
+    const reportPath = realpathSync.native(report.path);
+    copyFileSync(reportPath, join(operation, report.savedAs), constants.COPYFILE_EXCL);
+    report.bytes = readFileSync(reportPath);
+    report.receipt = { testClass: report.fixture.testClass, source: reportPath, savedAs: report.savedAs, sha256: sha256(report.bytes) };
+    result.reports.push(report.receipt);
   }
+  result.report = result.reports[0];
   assert.equal(outcome.failure, null, 'Maven launch failed');
   assert.equal(outcome.code, 0, 'Required real TypeScript Maven fixture failed');
   assert.equal(outcome.signal, null, 'Required Maven fixture was interrupted');
-  const exit = JSON.parse(readFileSync(join(operation, 'exit.json'), 'utf8'));
-  assert.equal(exit.observed, true); assert.equal(exit.code, 0); assert.equal(exit.signal, null);
-  assert.ok(reportBytes, 'Required unique Surefire report is missing');
-  const xml = reportBytes.toString('utf8');
-  const suite = xml.match(/<testsuite\b([^>]*)>/);
-  assert.ok(suite, 'Required Surefire testsuite report is missing');
-  for (const [name, expected] of Object.entries({ tests: '1', errors: '0', failures: '0', skipped: '0' })) assert.equal(attribute(suite[1], name), expected, `Required fixture ${name} mismatch`);
-  assert.equal(attribute(suite[1], 'name'), `${testClass}(${suffix})`, 'Unexpected Surefire suite');
-  const cases = [...xml.matchAll(/<testcase\b([^>]*)>/g)];
-  assert.equal(cases.length, 1, 'Exactly the requested fixture must execute');
-  assert.equal(attribute(cases[0][1], 'name'), testMethod, 'Wrong real fixture executed');
-  assert.equal(attribute(cases[0][1], 'classname'), testClass, 'Unexpected fixture class');
-  assert.ok(!/<(?:skipped|failure|error)\b/.test(xml), 'Required fixture was skipped or failed');
-  Object.assign(result.report, { tests: 1, errors: 0, failures: 0, skipped: 0 });
-  result.status = 'REQUIRED_REAL_TYPESCRIPT_FIXTURE_PASSED';
+  for (const name of ['exit', 'close']) {
+    const observation = JSON.parse(readFileSync(join(operation, `${name}.json`), 'utf8'));
+    assert.equal(observation.observed, true); assert.equal(observation.code, 0); assert.equal(observation.signal, null);
+  }
+  const observedReports = readdirSync(join(root, 'core/target/surefire-reports')).filter(name => name.startsWith('TEST-') && name.endsWith(`-${suffix}.xml`)).sort();
+  assert.deepEqual(observedReports, expectedReports.map(report => basename(report.path)).sort(), 'Unexpected unique Surefire report set');
+  for (const report of expectedReports) {
+    assert.ok(report.bytes, `Required unique Surefire report is missing: ${report.fixture.testClass}`);
+    const xml = report.bytes.toString('utf8');
+    const suites = [...xml.matchAll(/<testsuite\b([^>]*)>/g)];
+    assert.equal(suites.length, 1, 'Exactly one Surefire testsuite per report is required');
+    const fixture = report.fixture;
+    for (const [name, expected] of Object.entries({ tests: String(fixture.expectedMethods.length), errors: '0', failures: '0', skipped: String(fixture.skippedMethods.length) })) {
+      assert.equal(attribute(suites[0][1], name), expected, `Required fixture ${fixture.testClass} ${name} mismatch`);
+    }
+    assert.equal(attribute(suites[0][1], 'name'), `${fixture.testClass}(${suffix})`, 'Unexpected Surefire suite');
+    const cases = [...xml.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)];
+    assert.equal(cases.length, fixture.expectedMethods.length, 'Exactly the requested fixtures must execute');
+    assert.deepEqual(cases.map(item => attribute(item[1], 'name')).sort(), [...fixture.expectedMethods].sort(), 'Wrong real fixtures executed');
+    for (const item of cases) assert.equal(attribute(item[1], 'classname'), fixture.testClass, 'Unexpected fixture class');
+    assert.ok(!/<(?:failure|error)\b/.test(xml), 'Required fixture failed');
+    const skippedMethods = cases.filter(item => /<skipped\b/.test(item[2] ?? '')).map(item => attribute(item[1], 'name')).sort();
+    assert.deepEqual(skippedMethods, [...fixture.skippedMethods].sort(), 'Only the existing Windows junction test may skip on a non-Windows platform');
+    assert.equal([...xml.matchAll(/<skipped\b/g)].length, fixture.skippedMethods.length, 'Unexpected skipped fixture count');
+    Object.assign(report.receipt, { tests: fixture.expectedMethods.length, passed: fixture.expectedMethods.length - fixture.skippedMethods.length,
+      errors: 0, failures: 0, skipped: fixture.skippedMethods.length, methods: [...fixture.expectedMethods], skippedMethods });
+  }
+  result.status = sourceMode ? 'REQUIRED_SOURCE_ENGINE_AND_CAPTURE_FIXTURES_PASSED' : 'REQUIRED_REAL_TYPESCRIPT_FIXTURE_PASSED';
 } catch (error) {
   result.failure = { name: error.name, code: error.code ?? null, message: error.message };
   process.exitCode = 1;
@@ -152,5 +206,5 @@ try {
   for (const name of ['exit', 'close']) if (!existsSync(join(operation, `${name}.json`))) save(`${name}.json`, { observed: false, recordedAt: now() });
   result.logs = Object.entries(logs).map(([stream, path]) => { const bytes = readFileSync(path); return { stream, file: basename(path), byteLength: bytes.length, sha256: sha256(bytes) }; });
   result.finishedAt = now(); save('result.json', result);
-  console.log(`Private TypeScript fixture: ${result.status}; evidence: ${operation}`);
+  console.log(`${sourceMode ? 'SOURCE Engine' : 'Private TypeScript'} fixture: ${result.status}; evidence: ${operation}`);
 }

@@ -15,6 +15,9 @@
  * by path and hash canonical [{path,sha256,byteLength}] records. Root supplies
  * already authorized captures; their self-consistency is not authorization.
  * Results preserve engine groups and 0-based, end-exclusive UTF-16 ranges.
+ * Stdin v2 is explicit: UUID snapshotId, independently recomputed analysisViewId,
+ * captureCoverage, and SOURCE/RESOLUTION_METADATA/LIB captures. Package metadata
+ * is resolver input only. V1 keeps its original wire shape and semantics.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -25,6 +28,7 @@ const { TextDecoder } = require('node:util');
 const ROOT = '/__workbench__/';
 const LIB_ROOT = '/__workbench_lib__/';
 const HASH = /^[a-f0-9]{64}$/;
+const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 const CAPS = Object.freeze({ stdin: 32 * 1024 * 1024, engine: 16 * 1024 * 1024,
   files: 10_000, file: 2 * 1024 * 1024, sourceBytes: 16 * 1024 * 1024,
@@ -148,27 +152,41 @@ function parseJson(input) {
 }
 
 function validate(input) {
-  record(input, ['schemaVersion', 'requestId', 'snapshotId', 'generationId', 'libraryManifestSha256', 'scope', 'files', 'options', 'query', 'timeoutMs'],
-    ['schemaVersion', 'requestId', 'snapshotId', 'generationId', 'libraryManifestSha256', 'scope', 'files', 'options', 'query']);
-  if (input.schemaVersion !== 1) fail('UNSUPPORTED_PROTOCOL');
+  if (input?.schemaVersion !== 1 && input?.schemaVersion !== 2) fail('UNSUPPORTED_PROTOCOL');
+  const v2 = input.schemaVersion === 2;
+  const fields = ['schemaVersion', 'requestId', 'snapshotId', 'generationId', 'libraryManifestSha256', 'files', 'options', 'query'];
+  fields.push(...(v2 ? ['analysisViewId', 'captureCoverage'] : ['scope']));
+  record(input, [...fields, 'timeoutMs'], fields);
   identifier(input.requestId); identifier(input.generationId);
-  if (typeof input.snapshotId !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(input.snapshotId)) fail('INVALID_SNAPSHOT_ID');
+  if (typeof input.snapshotId !== 'string' || !(v2 ? UUID : /^sha256:[a-f0-9]{64}$/).test(input.snapshotId)) fail('INVALID_SNAPSHOT_ID');
+  if (v2 && (typeof input.analysisViewId !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(input.analysisViewId))) fail('INVALID_ANALYSIS_VIEW_ID');
   hash(input.libraryManifestSha256);
-  record(input.scope, ['sourceSetDeclaredComplete', 'dependencyClosureComplete']);
-  if (Object.values(input.scope).some(value => typeof value !== 'boolean')) fail('INVALID_SCOPE_COMPLETENESS');
+  if (!v2) {
+    record(input.scope, ['sourceSetDeclaredComplete', 'dependencyClosureComplete']);
+    if (Object.values(input.scope).some(value => typeof value !== 'boolean')) fail('INVALID_SCOPE_COMPLETENESS');
+  }
   if (!Array.isArray(input.files)) fail('FILES_ARRAY_REQUIRED');
   if (input.files.length > CAPS.files) fail('FILE_COUNT_LIMIT', 'LIMIT_REACHED');
   const ids = new Set(), paths = new Set(), foldedPaths = new Set(), files = new Map();
   let totalBytes = 0;
   for (const file of input.files) {
-    record(file, ['sourceId', 'path', 'kind', 'version', 'sha256', 'content']);
+    record(file, ['sourceId', 'path', 'kind', 'version', 'sha256', 'content', ...(v2 ? ['namespace'] : [])]);
     identifier(file.sourceId); identifier(file.version); hash(file.sha256); relative(file.path);
-    if (!['SOURCE', 'LIB'].includes(file.kind)) fail('INVALID_FILE_KIND');
-    if (file.kind === 'LIB' ? !/^lib\.[a-z0-9.]+\.d\.ts$/.test(file.path) : !/\.(?:ts|tsx)$/.test(file.path)) fail('UNSUPPORTED_SOURCE_PATH');
+    if (v2 && file.version !== 'sha256:' + file.sha256) fail('CONTENT_VERSION_MISMATCH');
+    if (v2 && !((file.namespace === 'PROJECT' && ['SOURCE', 'RESOLUTION_METADATA'].includes(file.kind))
+      || (file.namespace === 'LIB' && file.kind === 'LIB'))) fail('INVALID_NAMESPACE_ROLE');
+    if (v2 && file.path.split('/').some(component => component.toLowerCase() === '.git' || !component.trim())) fail('INVALID_PATH');
+    if (!(v2 ? ['SOURCE', 'RESOLUTION_METADATA', 'LIB'] : ['SOURCE', 'LIB']).includes(file.kind)) fail('INVALID_FILE_KIND');
+    if (file.kind === 'LIB' ? !/^lib\.[a-z0-9.]+\.d\.ts$/.test(file.path)
+      : file.kind === 'RESOLUTION_METADATA' ? path.posix.basename(file.path) !== 'package.json' : !/\.(?:ts|tsx)$/.test(file.path)) fail('UNSUPPORTED_SOURCE_PATH');
     text(file.content, CAPS.stdin, true);
     const bytes = Buffer.byteLength(file.content, 'utf8');
     if (bytes > CAPS.file || (totalBytes += bytes) > CAPS.sourceBytes) fail('SOURCE_BYTE_LIMIT', 'LIMIT_REACHED');
     if (digest(Buffer.from(file.content, 'utf8')) !== file.sha256) fail('SOURCE_HASH_MISMATCH');
+    if (file.kind === 'RESOLUTION_METADATA') {
+      const metadata = parseJson(file.content);
+      if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) fail('INVALID_RESOLUTION_METADATA');
+    }
     const virtual = (file.kind === 'LIB' ? LIB_ROOT : ROOT) + file.path;
     if (ids.has(file.sourceId) || paths.has(virtual) || foldedPaths.has(virtual.toLowerCase())) fail('DUPLICATE_SOURCE_OR_PATH');
     ids.add(file.sourceId); paths.add(virtual); foldedPaths.add(virtual.toLowerCase());
@@ -188,6 +206,14 @@ function validate(input) {
     .map(file => ({ path: file.path, sha256: file.sha256, byteLength: file.bytes }));
   if (digest(Buffer.from(canonical(libraries))) !== input.libraryManifestSha256) fail('LIBRARY_MANIFEST_MISMATCH');
   validateOptions(input.options);
+  if (v2) {
+    validateCaptureCoverage(input.captureCoverage, files.size);
+    const view = { schemaVersion: 2, snapshotId: input.snapshotId, libraryManifestSha256: input.libraryManifestSha256,
+      files: [...files.values()].map(file => ({ sourceId: file.sourceId, namespace: file.namespace, path: file.path, role: file.kind, contentVersion: file.version,
+        sha256: file.sha256, byteLength: file.bytes })).sort((a, b) => a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : a.path < b.path ? -1 : a.path > b.path ? 1 : 0),
+      options: input.options, captureCoverage: input.captureCoverage };
+    if ('sha256:' + digest(Buffer.from(canonical(view))) !== input.analysisViewId) fail('ANALYSIS_VIEW_ID_MISMATCH');
+  }
   record(input.query, ['operation', 'name', 'path', 'position', 'includeDeclaration', 'limit'], ['operation', 'limit']);
   if (!['symbols', 'definition', 'references'].includes(input.query.operation)) fail('UNSUPPORTED_OPERATION');
   integer(input.query.limit, 1, CAPS.results);
@@ -206,7 +232,40 @@ function validate(input) {
     } else if (own(input.query, 'includeDeclaration')) fail('INVALID_DEFINITION_QUERY');
   }
   const timeoutMs = own(input, 'timeoutMs') ? integer(input.timeoutMs, 1, CAPS.timeoutMs) : 15_000;
-  return { input, files, timeoutMs, libraries };
+  const scope = v2 ? { sourceSetDeclaredComplete: input.captureCoverage.enumerationComplete && input.captureCoverage.sourceSetComplete,
+    dependencyClosureComplete: input.captureCoverage.enumerationComplete && input.captureCoverage.dependencyClosureComplete } : input.scope;
+  return { input, files, timeoutMs, libraries, v2, scope };
+}
+
+// The DB manifest validator remains responsible for omitted-record/lookup binding.
+// Here we bind the exact supplied capture summary to the view and never upgrade it.
+function validateCaptureCoverage(value, capturedCount) {
+  record(value, ['schemaVersion', 'status', 'universe', 'scopeDigest', 'candidateCount', 'capturedCount', 'omissionCount',
+    'enumerationComplete', 'sourceSetComplete', 'dependencyClosureComplete', 'gaps']);
+  if (value.schemaVersion !== 1 || !['COMPLETE', 'PARTIAL'].includes(value.status) || value.universe !== 'EFFECTIVE_AUTHORIZED_SCOPE') fail('INVALID_CAPTURE_COVERAGE');
+  hash(value.scopeDigest);
+  for (const name of ['enumerationComplete', 'sourceSetComplete', 'dependencyClosureComplete']) if (typeof value[name] !== 'boolean') fail('INVALID_CAPTURE_COVERAGE');
+  integer(value.candidateCount, 0, CAPS.files); integer(value.capturedCount, 0, CAPS.files); integer(value.omissionCount, 0, 2 * CAPS.files);
+  if (value.capturedCount !== capturedCount || value.candidateCount < capturedCount || !Array.isArray(value.gaps) || value.gaps.length > CAPS.files) fail('INVALID_CAPTURE_COVERAGE');
+  const omitted = value.candidateCount - capturedCount;
+  if (value.omissionCount !== omitted + value.gaps.length) fail('INVALID_CAPTURE_COVERAGE');
+  let sourceGap = false, closureGap = false;
+  const seen = new Set();
+  for (const gap of value.gaps) {
+    record(gap, ['path', 'reason', 'impact']); relative(gap.path);
+    if (gap.path.split('/').some(component => component.toLowerCase() === '.git' || !component.trim())) fail('INVALID_PATH');
+    if (!['DIRECTORY_UNREADABLE', 'ENUMERATION_FAILED', 'FILE_LIMIT', 'BYTE_LIMIT', 'UNSUPPORTED_FILE_TYPE', 'EXCLUDED_SENSITIVE',
+      'CHANGED_DURING_CAPTURE', 'SYMLINK_OR_REPARSE', 'SPECIAL_FILE', 'UNSUPPORTED_ENCODING', 'UNREADABLE', 'PATH_COLLISION', 'DEPENDENCY_CLOSURE_UNPROVEN'].includes(gap.reason)
+      || !['SOURCE_SET', 'DEPENDENCY_CLOSURE', 'BOTH'].includes(gap.impact)) fail('INVALID_CAPTURE_COVERAGE');
+    if (gap.reason === 'DEPENDENCY_CLOSURE_UNPROVEN' && (gap.path !== 'capture-policy' || gap.impact !== 'DEPENDENCY_CLOSURE')) fail('INVALID_CAPTURE_COVERAGE');
+    const key = canonical([gap.path.toLowerCase(), gap.reason, gap.impact]);
+    if (seen.has(key)) fail('INVALID_CAPTURE_COVERAGE'); seen.add(key);
+    sourceGap ||= gap.impact !== 'DEPENDENCY_CLOSURE'; closureGap ||= gap.impact !== 'SOURCE_SET';
+  }
+  if ((!value.enumerationComplete && (value.sourceSetComplete || value.dependencyClosureComplete))
+    || (sourceGap && value.sourceSetComplete) || ((closureGap || omitted) && value.dependencyClosureComplete)) fail('INVALID_CAPTURE_COVERAGE');
+  const complete = value.enumerationComplete && value.sourceSetComplete && value.dependencyClosureComplete && !omitted && !value.gaps.length;
+  if ((value.status === 'COMPLETE') !== complete) fail('INVALID_CAPTURE_COVERAGE');
 }
 
 function validateOptions(options) {
@@ -286,7 +345,7 @@ function loadCompiler(argv, libraryManifestSha256) {
 }
 
 function analyze(captured, engine) {
-  const { input, files, timeoutMs } = captured, { ts } = engine;
+  const { input, files, timeoutMs, v2, scope } = captured, { ts } = engine;
   const deadline = Date.now() + timeoutMs;
   const cancellation = { isCancellationRequested: () => Date.now() >= deadline,
     throwIfCancellationRequested() { if (Date.now() >= deadline) fail('ANALYSIS_TIMEOUT', 'LIMIT_REACHED'); } };
@@ -303,7 +362,8 @@ function analyze(captured, engine) {
   if (own(input.options, 'lib')) settings.lib = input.options.lib.map(name => LIB_ROOT + name);
   if (own(input.options, 'jsxImportSource')) settings.jsxImportSource = input.options.jsxImportSource;
   const sourceFiles = [...files.values()].filter(file => file.kind === 'SOURCE');
-  const snapshots = new Map([...files].map(([name, file]) => [name, ts.ScriptSnapshot.fromString(file.content)]));
+  const snapshots = new Map([...files].filter(([, file]) => file.kind !== 'RESOLUTION_METADATA')
+    .map(([name, file]) => [name, ts.ScriptSnapshot.fromString(file.content)]));
   const directories = new Set([ROOT.slice(0, -1), LIB_ROOT.slice(0, -1)]);
   for (const name of files.keys()) {
     let directory = path.posix.dirname(name);
@@ -313,7 +373,7 @@ function analyze(captured, engine) {
     getCompilationSettings: () => settings,
     getScriptFileNames: () => sourceFiles.map(file => file.virtual),
     getScriptVersion: name => files.get(name)?.version ?? 'missing',
-    getProjectVersion: () => input.snapshotId,
+    getProjectVersion: () => v2 ? input.analysisViewId : input.snapshotId,
     getScriptSnapshot: name => snapshots.get(name),
     getScriptKind: name => name.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
     getCurrentDirectory: () => ROOT.slice(0, -1),
@@ -332,6 +392,39 @@ function analyze(captured, engine) {
     getCancellationToken: () => cancellation,
     // No require, custom transformers, package manager, watch hooks or plugins.
   };
+  if (v2) {
+    // All resolver callbacks are captured-memory-only. In particular, do not use
+    // ts.sys or a CompilerHost default that could consult cwd or project config.
+    const sourceName = name => typeof name === 'string' && name.startsWith(ROOT) && path.posix.normalize(name) === name;
+    const resolutionHost = {
+      fileExists: name => sourceName(name) && files.has(name) && files.get(name).kind !== 'LIB',
+      readFile: name => sourceName(name) && files.get(name)?.kind !== 'LIB' ? files.get(name)?.content : undefined,
+      directoryExists: name => (name === ROOT.slice(0, -1) || sourceName(name)) && directories.has(name.replace(/\/$/, '')),
+      getCurrentDirectory: host.getCurrentDirectory, getDirectories: name => sourceName(name + '/') ? host.getDirectories(name) : [],
+      realpath: value => value, useCaseSensitiveFileNames: true,
+    };
+    host.resolveModuleNameLiterals = (literals, containingFile, redirected, options, containingSourceFile) => literals.map(literal => {
+      check();
+      const resolved = ts.resolveModuleName(literal.text, containingFile, options, resolutionHost, undefined, redirected,
+        ts.getModeForUsageLocation(containingSourceFile, literal, options));
+      if (resolved.resolvedModule && files.get(resolved.resolvedModule.resolvedFileName)?.kind !== 'SOURCE') fail('RESOLVER_ROLE_MISMATCH', 'FAILED');
+      return resolved;
+    });
+    host.resolveTypeReferenceDirectiveReferences = (references, containingFile, redirected, options, containingSourceFile) => references.map(reference => {
+      check();
+      const resolved = ts.resolveTypeReferenceDirective(typeof reference === 'string' ? reference : reference.fileName,
+        containingFile, options, resolutionHost, redirected, undefined,
+        typeof reference === 'string' ? containingSourceFile?.impliedNodeFormat : reference.resolutionMode ?? containingSourceFile?.impliedNodeFormat);
+      if (resolved.resolvedTypeReferenceDirective && files.get(resolved.resolvedTypeReferenceDirective.resolvedFileName)?.kind !== 'SOURCE') fail('RESOLVER_ROLE_MISMATCH', 'FAILED');
+      return resolved;
+    });
+    for (const file of sourceFiles) {
+      for (const reference of ts.preProcessFile(file.content).referencedFiles) {
+        const name = path.posix.resolve(path.posix.dirname(file.virtual), reference.fileName.replaceAll('\\', '/'));
+        if (!sourceName(name)) fail('VIRTUAL_NAMESPACE_ESCAPE');
+      }
+    }
+  }
   let service;
   try {
     check(); service = ts.createLanguageService(host);
@@ -348,7 +441,8 @@ function analyze(captured, engine) {
         try { range = { start: offsetPosition(file, item.start), end: offsetPosition(file, item.start + item.length) }; } catch { /* A diagnostic without a legal source span still remains a failure. */ }
       }
       const message = diagnosticText(ts.flattenDiagnosticMessageText(item.messageText, '\n').split(ROOT).join('').split(LIB_ROOT).join('lib:'));
-      const row = { code: item.code, category: ts.DiagnosticCategory[item.category], sourceId: file?.sourceId ?? null, path: file?.path ?? null, range, message };
+      const row = { code: item.code, category: ts.DiagnosticCategory[item.category], sourceId: file?.sourceId ?? null, path: file?.path ?? null,
+        ...(v2 ? { kind: file?.kind ?? null, namespace: file?.namespace ?? null } : {}), range, message };
       const key = canonical(row);
       if (diagnosticKeys.has(key)) return;
       diagnosticKeys.add(key);
@@ -360,27 +454,35 @@ function analyze(captured, engine) {
     for (const syntax of program.getSourceFiles()) {
       check();
       if (!files.has(syntax.fileName)) fail('ENGINE_ACCESSED_UNCAPTURED_SOURCE', 'FAILED');
+      if (files.get(syntax.fileName).kind === 'RESOLUTION_METADATA') fail('ENGINE_ACCESSED_NON_SOURCE_METADATA', 'FAILED');
       analyzed.add(syntax.fileName);
       for (const item of service.getSyntacticDiagnostics(syntax.fileName)) diagnostic(item);
       for (const item of service.getSemanticDiagnostics(syntax.fileName)) diagnostic(item);
     }
     if (globalErrors || failedFiles.size) reasons.add('COMPILER_DIAGNOSTICS');
-    if (!input.scope.sourceSetDeclaredComplete) reasons.add('SOURCE_SET_INCOMPLETE');
-    if (!input.scope.dependencyClosureComplete) reasons.add('DEPENDENCY_CLOSURE_INCOMPLETE');
+    if (!scope.sourceSetDeclaredComplete) reasons.add('SOURCE_SET_INCOMPLETE');
+    if (!scope.dependencyClosureComplete) reasons.add('DEPENDENCY_CLOSURE_INCOMPLETE');
+    if (v2 && input.captureCoverage.status !== 'COMPLETE') reasons.add('CAPTURE_COVERAGE_PARTIAL');
     const coverageFiles = sourceFiles.map(file => {
       const complete = analyzed.has(file.virtual) && !globalErrors && !failedFiles.has(file.virtual);
       return { sourceId: file.sourceId, path: file.path, sha256: file.sha256, version: file.version, byteLength: file.bytes,
+        ...(v2 ? { namespace: file.namespace } : {}),
         state: complete ? 'COMPLETE' : 'FAILED', reasons: complete ? [] : [analyzed.has(file.virtual) ? 'COMPILER_DIAGNOSTICS' : 'SOURCE_NOT_ANALYZED'] };
     });
     const eligible = name => analyzed.has(name) && !globalErrors && !failedFiles.has(name);
     const coverage = { sourceCount: sourceFiles.length, completeSourceCount: coverageFiles.filter(file => file.state === 'COMPLETE').length,
       files: coverageFiles, loadedLibraryCount: [...analyzed].filter(name => files.get(name).kind === 'LIB').length,
       capturedLibraryCount: captured.libraries.length, diagnosticLimitReached };
-    const response = { schemaVersion: 1, requestId: input.requestId, snapshotId: input.snapshotId, generationId: input.generationId,
+    const response = { schemaVersion: input.schemaVersion, requestId: input.requestId, snapshotId: input.snapshotId, generationId: input.generationId,
+      ...(v2 ? { analysisViewId: input.analysisViewId } : {}),
       engine: { name: 'typescript', version: ts.version, sha256: engine.sha256, libraryManifestSha256: input.libraryManifestSha256,
         effectiveOptionsSha256: digest(Buffer.from(canonical(input.options))) }, operation: input.query.operation,
       status: reasons.size ? 'PARTIAL' : 'OK', semanticLevel: 'CONFIRMED_BINDING', emptyMeaning: null,
       reasons: [], coverage, diagnostics, resultCount: 0, groups: [] };
+    if (v2) {
+      response.captureCoverage = input.captureCoverage;
+      response.analyzerCoverage = { ...coverage, capturedResolutionMetadataCount: [...files.values()].filter(file => file.kind === 'RESOLUTION_METADATA').length };
+    }
     function navigationDefinition(item) {
       const file = files.get(item.fileName), syntax = program.getSourceFile(item.fileName), span = item.textSpan;
       if (!file || !syntax || !eligible(item.fileName)) { reasons.add('INCOMPLETE_BINDING_SOURCE'); return null; }
@@ -423,7 +525,7 @@ function analyze(captured, engine) {
       const file = files.get(info.fileName), span = info.textSpan;
       if (!file || !span || !eligible(info.fileName)) { reasons.add('INCOMPLETE_BINDING_SOURCE'); return null; }
       if (!Number.isSafeInteger(span.start) || !Number.isSafeInteger(span.length) || span.length < 1) fail('INVALID_ENGINE_SPAN', 'FAILED');
-      return { sourceId: file.sourceId, path: file.path, kind: file.kind, sha256: file.sha256, version: file.version,
+      return { sourceId: file.sourceId, path: file.path, kind: file.kind, ...(v2 ? { namespace: file.namespace } : {}), sha256: file.sha256, version: file.version,
         range: { start: offsetPosition(file, span.start), end: offsetPosition(file, span.start + span.length) }, start: span.start, length: span.length };
     }
     const declarationNames = new Map();
@@ -463,7 +565,9 @@ function analyze(captured, engine) {
       const declaration = location(info);
       if (!declaration) return;
       const definition = { name: info.name, kind: info.kind, containerName: info.containerName ?? '', containerKind: info.containerKind ?? '', location: declaration, ...extra };
-      const identity = canonical({ generationId: input.generationId, sourceId: declaration.sourceId, sha256: declaration.sha256, start: declaration.start, length: declaration.length,
+      const identity = canonical({ generationId: input.generationId,
+        ...(v2 ? { snapshotId: input.snapshotId, analysisViewId: input.analysisViewId } : {}),
+        sourceId: declaration.sourceId, sha256: declaration.sha256, start: declaration.start, length: declaration.length,
         kind: info.kind, containerName: info.containerName ?? '' });
       const boundDefinitions = references.length ? declarationSymbols(info.fileName, info.textSpan) : new Set();
       if (references.some(reference => typeof reference.isDefinition !== 'boolean') && boundDefinitions.size !== 1) fail('REFERENCE_DECLARATION_IDENTITY_UNRESOLVED', 'FAILED');
@@ -518,6 +622,10 @@ function analyze(captured, engine) {
     check();
     response.reasons = [...reasons].sort();
     response.status = reasons.size ? 'PARTIAL' : 'OK';
+    if (v2) response.coverage = { status: response.status === 'OK' ? 'COMPLETE' : 'PARTIAL',
+      sourceSetComplete: scope.sourceSetDeclaredComplete && coverage.completeSourceCount === coverage.sourceCount && !globalErrors,
+      dependencyClosureComplete: scope.dependencyClosureComplete && !globalErrors && !failedFiles.size && !reasons.size,
+      reasons: response.reasons };
     response.resultCount = resultCount;
     response.emptyMeaning = resultCount ? 'NOT_EMPTY' : response.status === 'OK' ? 'NO_MATCH_IN_COMPLETE_DECLARED_SCOPE' : 'UNKNOWN_COVERAGE';
     return response;
@@ -530,8 +638,10 @@ function analyze(captured, engine) {
 function errorResponse(error, input) {
   const known = error instanceof WorkerError;
   const timeout = error?.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT';
-  return { schemaVersion: 1, requestId: typeof input?.requestId === 'string' && ID.test(input.requestId) ? input.requestId : null,
-    snapshotId: typeof input?.snapshotId === 'string' && /^sha256:[a-f0-9]{64}$/.test(input.snapshotId) ? input.snapshotId : null,
+  const v2 = input?.schemaVersion === 2;
+  return { schemaVersion: v2 ? 2 : 1, requestId: typeof input?.requestId === 'string' && ID.test(input.requestId) ? input.requestId : null,
+    snapshotId: typeof input?.snapshotId === 'string' && (v2 ? UUID : /^sha256:[a-f0-9]{64}$/).test(input.snapshotId) ? input.snapshotId : null,
+    ...(v2 ? { analysisViewId: typeof input?.analysisViewId === 'string' && /^sha256:[a-f0-9]{64}$/.test(input.analysisViewId) ? input.analysisViewId : null } : {}),
     generationId: typeof input?.generationId === 'string' && ID.test(input.generationId) ? input.generationId : null,
     status: known ? error.status : timeout ? 'LIMIT_REACHED' : 'FAILED', semanticLevel: 'NONE', emptyMeaning: 'NOT_EVALUATED',
     reasons: [known ? error.code : timeout ? 'ANALYSIS_TIMEOUT' : 'WORKER_EXECUTION_FAILED'], resultCount: 0, groups: [] };
