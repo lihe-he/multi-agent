@@ -6,6 +6,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import dev.agentworkbench.mcp.McpAccessRegistry;
 import dev.agentworkbench.mcp.StageInputMcpRegistry;
+import dev.agentworkbench.publicsearch.QuerySubject;
 import java.time.Duration;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -57,6 +58,22 @@ class LocalAccessFilterTest {
         assertEquals(200, invoke(filter, "POST", "/api/mcp/rpc/project-a", str(grant, "token")));
         assertEquals(401, invoke(filter, "POST", "/api/mcp/rpc/project-b", str(grant, "token")));
         assertEquals(401, invoke(filter, "POST", "/api/mcp/rpc/project-a/extra", str(grant, "token")));
+    }
+
+    @Test
+    void authenticatedRequestsCarryTypedQuerySubject() throws Exception {
+        var desktop = new LocalAccessFilter(TOKEN); var request = new MockHttpServletRequest("GET", "/api/state");
+        request.setRemoteAddr("127.0.0.1"); request.addHeader("Authorization", "Bearer " + TOKEN);
+        desktop.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        assertEquals(QuerySubject.Kind.LOCAL_OWNER, ((QuerySubject) request.getAttribute(QuerySubject.REQUEST_ATTRIBUTE)).kind());
+
+        var registry = new McpAccessRegistry(); var grant = registry.issue("project-a");
+        var mcp = new LocalAccessFilter(TOKEN, registry); var rpc = new MockHttpServletRequest("POST", "/api/mcp/rpc/project-a");
+        rpc.setRemoteAddr("127.0.0.1"); rpc.addHeader("Authorization", "Bearer " + str(grant, "token"));
+        mcp.doFilter(rpc, new MockHttpServletResponse(), new MockFilterChain());
+        QuerySubject subject = (QuerySubject) rpc.getAttribute(QuerySubject.REQUEST_ATTRIBUTE);
+        assertEquals(QuerySubject.Kind.PROJECT_GRANT, subject.kind());
+        assertEquals("project-a", subject.projectId());
     }
 
     @Test

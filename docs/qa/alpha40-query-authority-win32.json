@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.40",
+  "recordedAt": "2026-11-30T22:18:44+08:00",
+  "status": "QUERY_AUTHORITY_CONTRACT_TARGETED_PASSED",
+  "scope": "Strict keyword condition, explicit capability degradation, server-resolved project/task subjects, and desktop/MCP request identity projection. No HTTP query route, durable query ledger, or model-context injection was added.",
+  "sources": [
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryCondition.java",
+      "sha256": "ee4777282f3d44df56fbb70cc5972300dce140f42ba0ea797b23030af2dff592",
+      "testPath": "core/src/test/java/dev/agentworkbench/publicsearch/QueryConditionTest.java",
+      "testSha256": "e433791cee1d14f9d47b2b3945161debb18c51f36fe73539ea5a4cbaebf25e50"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryCapabilities.java",
+      "sha256": "af12c797823580dd02cc6210bd7c2602b7da02b6a852a4debd02be6d2c129752"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/QuerySubject.java",
+      "sha256": "86340b399352d9b3ad14ea381a4305154b1845fb2092ac91bbeffc0f75002c27"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryAuthorityResolver.java",
+      "sha256": "89a2e41c0c86055162a254b5f05248f15d9b637fae0cf47175c3315c2e517fbd",
+      "testPath": "core/src/test/java/dev/agentworkbench/publicsearch/QueryAuthorityResolverTest.java",
+      "testSha256": "1c9884033b4a011b6f1ac191899c585b889caf634386840a89c17583d085f347"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/LocalAccessFilter.java",
+      "sha256": "6dea96f9f05f95d87291e3a09697acc00acc19b2d755efcce4563e2bbec5eb2b"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/mcp/McpAccessRegistry.java",
+      "sha256": "7769321125e02a9ee6be5acf9ef01d8d61505e5e9a05b6286c27d16c7eb84948"
+    },
+    {
+      "path": "core/src/test/java/dev/agentworkbench/LocalAccessFilterTest.java",
+      "sha256": "329ab598d517bcf96b6588a1dcc13c7828eb5f5a5b93ef19b1c736f7a9bdf7a3"
+    }
+  ],
+  "verification": {
+    "platform": "Windows",
+    "java": "21.0.12.1",
+    "command": "mvn -o -B -ntp -Dtest=dev.agentworkbench.publicsearch.TextSnapshotCaptureTest,dev.agentworkbench.publicsearch.QueryCoordinatorTest,dev.agentworkbench.publicsearch.QueryConditionTest,dev.agentworkbench.publicsearch.QueryAuthorityResolverTest,dev.agentworkbench.LocalAccessFilterTest test",
+    "tests": 44,
+    "passed": 44,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "mavenExitCode": 0,
+    "mavenCloseCode": 0
+  },
+  "coverage": [
+    "KEYWORD_V1 rejects unknown fields, unsupported kinds and source types",
+    "keyword length is bounded in UTF-16 units and result limit is 1..500",
+    "oversized integral limit cannot wrap during DTO parsing",
+    "capability states distinguish keyword availability, unsupported actor and unconfigured semantic search",
+    "project subject resolves through project, repository binding and execution node",
+    "task subject rechecks project, execution binding/node versions, actual path and scope digest",
+    "cross-project binding, disabled node/binding and stale authorization are rejected",
+    "ROOT_STAGE cannot be constructed from the public subject resolver",
+    "MCP grant subject is project-scoped and must be revalidated against active grant and current project facts",
+    "desktop token and MCP token are projected to distinct typed request subjects"
+  ],
+  "limitations": [
+    "QuerySubject local-owner projection represents the current local desktop token, not multi-user identity or an operating-system login principal.",
+    "ProjectGrant validation requires a fresh grant resolver at each authorization boundary; cached subjects without grant revalidation are rejected.",
+    "No public query endpoint or persistence, source capture-to-query orchestration, candidate pagination, session/memory indexing, context selection, request binding, feedback UI or 144-run evaluation is included."
+  ]
+}

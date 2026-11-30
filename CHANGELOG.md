@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.2.0-alpha.40 开发候选 — 查询主体与条件契约
+
+新增受约束的 `QueryCondition`、`QueryCapabilities`、`QuerySubject` 与 `QueryAuthorityResolver`。查询条件仅接受固定 `KEYWORD_V1`，严格校验来源类型、UTF-16 长度、结果上限和未知字段；能力摘要明确关键词可用、符号因缺少可证明 actor 而不可用、语义未配置。项目与任务主体从当前项目、仓库绑定、执行节点和任务执行版本重解算，拒绝跨项目绑定、停用节点、版本变化、伪造 ROOT_STAGE、越界路径和无效范围摘要。桌面令牌与项目限定 MCP 令牌在本地过滤器中投影为不同类型主体，MCP 不获得任务主体。
+
+Windows Java 21 定向回归新增 `QueryConditionTest` 5/5、`QueryAuthorityResolverTest` 5/5，并复验 `LocalAccessFilterTest` 12/12；本轮 alpha.40 定向集合共 22/22 通过。该版本仍未接入持久查询账本、异步查询 API、上下文选择、模型请求绑定、反馈或完整 M1/T31 评测。
+
 ## 0.2.0-alpha.39 开发候选 — 固定快照关键词查询基础
 
 新增 `QueryCoordinator`，只消费已捕获快照，在 `CAPTURED` 文本上执行受限的大小写不敏感字面关键词查询。匹配契约明确采用 `JAVA_SIMPLE_CODE_POINT_CASE_INSENSITIVE_V1`：对每个码点使用一对一 Java uppercase/lowercase 映射，保留来源位置；不实现 `ß`→`SS` 等 Unicode full case folding 多字符扩展。候选绑定 manifest digest、文件内容摘要、行摘要及确定性候选 ID，提供一基行号、UTF-16 字符范围和 UTF-8 字节范围；扫描覆盖与 top-K 截断分开记录，失败捕获不返回候选。对希腊终 sigma、预览截断和 simple/full 策略区别增加回归。

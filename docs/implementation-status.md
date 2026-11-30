@@ -2,6 +2,14 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-11-30。
 
+## alpha.40 查询主体与条件契约
+
+版本声明已推进至 `0.2.0-alpha.40`。新增 `publicsearch.QueryCondition`，只接受固定 `KEYWORD_V1` 字面查询，严格检查未知字段、来源类型、控制字符、UTF-16 长度和 1—500 结果上限；正则、任意路径、快照身份和 digest 不属于公共条件。`QueryCapabilities` 将关键词标为 `AVAILABLE`，符号标为缺少可证明主体的 `ACTOR_UNSUPPORTED`，语义标为 `NOT_CONFIGURED`，不因查询文本或模型输入改变能力事实。
+
+新增 `QuerySubject` 与 `QueryAuthorityResolver`。项目主体从当前 project→repositoryBinding→executionNode 重解算实际目录和版本；任务主体还要求当前 task.project、execution.binding/node 版本、实际目录和有界 scope digest 一致。跨项目绑定、停用对象、伪造 ROOT_STAGE、路径越界、任务授权版本变化和无效范围摘要均拒绝。`LocalAccessFilter` 把桌面令牌投影为 `LOCAL_OWNER`，MCP 项目令牌投影为 `PROJECT_GRANT`；MCP 令牌不能得到 `TASK_USER` 或 ROOT_STAGE 主体。
+
+Windows Java 21 定向回归：`QueryConditionTest` 5/5、`QueryAuthorityResolverTest` 5/5、`LocalAccessFilterTest` 12/12，合计 **22/22**，零失败、错误、跳过。alpha.39 的固定快照查询仍由独立 QA 回执证明 22/22。此切片尚未接入公共查询 HTTP 路由、持久查询账本、候选分页、ACTIVE memory/session、上下文选择、真实模型请求、反馈或 144 次评测，仍不代表 M1/T31 闭环。
+
 ## alpha.39 查询基础设施：固定快照关键词协调
 
 版本声明已推进至 `0.2.0-alpha.39`。新增 `publicsearch.QueryCoordinator`，输入仅为已完成的 `TextSnapshotCapture.Snapshot` 和关键词/结果上限，不接收根目录、主体或权限参数，也不自行读取文件系统。它只扫描 `CAPTURED` 条目，按记录的 `JAVA_SIMPLE_CODE_POINT_CASE_INSENSITIVE_V1` 策略执行字面匹配：逐码点执行一对一 uppercase/lowercase 映射以保持范围对应；该策略不是 Unicode full case folding，不把 `ß` 展开为 `SS`。每行最多生成一个候选，按快照路径与行序稳定排列，并绑定 manifest digest、文件摘要和行摘要。候选同时记录一基行号、零起始 UTF-16 字符范围与零起始 UTF-8 字节范围，长行预览有界且不切断 surrogate pair。查询 coverage 分开表示扫描/来源完整性与结果 top-K 截断；捕获已失败时不返回任何候选。

@@ -1,6 +1,7 @@
 package dev.agentworkbench.mcp;
 
 import dev.agentworkbench.ApiException;
+import dev.agentworkbench.publicsearch.QuerySubject;
 import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -36,11 +37,25 @@ public class McpAccessRegistry {
 
     public boolean permits(String authorization, String requestPath, String method) {
         if (authorization == null || !authorization.startsWith("Bearer mcp_") || !Set.of("GET", "POST").contains(method)) { return false; }
-        byte[] actual = digest(authorization.substring("Bearer ".length()));
-        return grants.values().stream().anyMatch(grant -> requestPath.equals("/api/mcp/rpc/" + grant.projectId()) && MessageDigest.isEqual(grant.tokenHash(), actual));
+        Grant grant = find(authorization);
+        return grant != null && requestPath.equals("/api/mcp/rpc/" + grant.projectId());
+    }
+
+    /**
+     * 返回已验证的项目主体；未知、撤销或重启后的 MCP 令牌不产生主体。
+     */
+    public QuerySubject subject(String authorization) {
+        Grant grant = find(authorization);
+        return grant == null ? null : QuerySubject.projectGrant(grant.projectId(), grant.id());
     }
 
     private Map<String, Object> visible(Grant grant) { return obj("id", grant.id(), "projectId", grant.projectId(), "endpoint", "/api/mcp/rpc/" + grant.projectId(), "createdAt", grant.createdAt(), "scope", "PROJECT_READ_ONLY", "credentialStorage", "SESSION_ONLY"); }
+
+    private Grant find(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer mcp_")) return null;
+        byte[] actual = digest(authorization.substring("Bearer ".length()));
+        return grants.values().stream().filter(grant -> MessageDigest.isEqual(grant.tokenHash(), actual)).findFirst().orElse(null);
+    }
 
     private byte[] digest(String value) {
         try { return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)); }

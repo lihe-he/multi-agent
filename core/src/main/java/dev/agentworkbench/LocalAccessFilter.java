@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import dev.agentworkbench.mcp.McpAccessRegistry;
 import dev.agentworkbench.mcp.StageInputMcpRegistry;
+import dev.agentworkbench.publicsearch.QuerySubject;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.net.URI;
@@ -68,9 +69,14 @@ public class LocalAccessFilter extends OncePerRequestFilter {
         String authorization = request.getHeader("Authorization");
         byte[] actual = authorization == null ? new byte[0] : authorization.getBytes(StandardCharsets.UTF_8);
         boolean stagePath = request.getRequestURI().startsWith("/api/mcp/stage-input/");
-        boolean authorized = stagePath ? stageInputs.permits(authorization, request.getRequestURI(), request.getMethod())
-            : MessageDigest.isEqual(("Bearer " + token).getBytes(StandardCharsets.UTF_8), actual) || mcpAccess.permits(authorization, request.getRequestURI(), request.getMethod());
+        boolean desktopToken = MessageDigest.isEqual(("Bearer " + token).getBytes(StandardCharsets.UTF_8), actual);
+        boolean mcpToken = mcpAccess.permits(authorization, request.getRequestURI(), request.getMethod());
+        boolean authorized = stagePath ? stageInputs.permits(authorization, request.getRequestURI(), request.getMethod()) : desktopToken || mcpToken;
         if (!authorized) { reject(response, 401, "连接令牌无效、已撤销或不适用于此范围"); return; }
+        if (!stagePath) {
+            QuerySubject subject = desktopToken ? QuerySubject.localOwner() : mcpAccess.subject(authorization);
+            if (subject != null) request.setAttribute(QuerySubject.REQUEST_ATTRIBUTE, subject);
+        }
         if (TerminalRequestBody.applies(request)) {
             try { request = TerminalRequestBody.bounded(request); }
             catch (TerminalRequestBody.TooLarge exception) { reject(response, 413, "终端请求体超过允许范围，未派发到原 shell"); return; }
