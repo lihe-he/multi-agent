@@ -45,7 +45,7 @@ class SourceSnapshotCaptureRoundtrip {
     }
 
     private final class Fixture implements AutoCloseable {
-        final Path data = Files.createDirectories(temporary.resolve(UUID.randomUUID().toString()));
+        final Path data = Files.createDirectories(temporary.resolve(UUID.randomUUID().toString())).toRealPath();
         final Path source = Files.createDirectories(data.resolve("source")).toRealPath();
         final Path workspace = Files.createDirectories(data.resolve("workspaces/task/work")).toRealPath();
         final ExecutionStore store = new ExecutionStore(JSON, data.toString());

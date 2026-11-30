@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.37",
+  "baselineHead": "50e137e74c894a5b23a5de344abbc7c75fdde5d7",
+  "recordedAt": "2026-11-30T17:10:00+08:00",
+  "status": "WINDOWS_FIXTURE_ONLY_PASSED_MACOS_RETEST_AND_EXACT_CANDIDATE_CI_PENDING",
+  "scope": "Canonicalize the fresh fixture data path used by SOURCE capture tests; no production object store behavior changes.",
+  "change": {
+    "path": "core/src/test/java/dev/agentworkbench/SourceSnapshotCaptureRoundtrip.java",
+    "diff": "The newly created UUID data directory is resolved with Path.toRealPath() before it is passed to SourceObjectStore.",
+    "sourceSha256": "55d598af8c647ae53a85ca78be79a929a4a397132bd073832ec1a31118f6ec5b",
+    "assertionsAndDeadlinesChanged": false,
+    "productionSourceObjectStoreChanged": false
+  },
+  "staticReview": {
+    "result": "PASS_WITH_LIMITS",
+    "candidateDiffScope": "One fixture-test source line only.",
+    "limits": [
+      "The recorded macOS artifact does not identify the actual temporary fixture path.",
+      "The review cannot prove the original macOS failure cause or macOS effectiveness of the candidate."
+    ]
+  },
+  "windowsTargetedVerification": {
+    "result": "PASSED",
+    "platform": "Windows",
+    "suite": "dev.agentworkbench.SourceSnapshotCaptureRoundtrip",
+    "tests": 24,
+    "passed": 24,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "mavenExitCode": 0,
+    "mavenCloseCode": 0,
+    "xmlSha256": "dc30ae9e8cb10bb0b0b8a10bcbe02943cf983edce7a58932109c373a9ba81c4c",
+    "inputsUnchanged": true,
+    "mainInputsUnchanged": true,
+    "mainTargetUnchanged": true,
+    "mainPackageUnchanged": true,
+    "evidence": ".runtime/alpha37-macos-capture-fix-02/verification-summary.json"
+  },
+  "otherDiagnostics": {
+    "originalFullCoreVerification": {
+      "status": "FAILED",
+      "tests": 1341,
+      "failures": 1,
+      "errors": 4,
+      "skipped": 31,
+      "terminalFailure": "TerminalEngineTest: original terminal condition did not arrive within 45 seconds",
+      "longPathErrors": "Four Git errors could not read .git/config under the long validation temp root.",
+      "evidence": ".runtime/alpha37-repair-verification/result.json"
+    },
+    "shortAsciiLongPathRetest": {
+      "status": "PASSED",
+      "baselineHead": "50e137e74c894a5b23a5de344abbc7c75fdde5d7",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xmlSha256": "855d3a6a1e9206f8bc1e01c4a7094afcee112ad805864aee5a2bcf15a560bf4f",
+      "evidence": ".runtime/alpha37-macos-capture-fix-02/short-ascii-longpath-diagnostic/diagnostic-receipt.json",
+      "receiptSha256": "da62868006bcc52cbfc3d23091f84f2e8c40dc21c91aa6e9db37c858abfcb90a",
+      "rawMavenOutputSha256": "ee1df04655d2966a32fe2b89a4e42ca03f5bcdbf50f27234bb5c153b0060e156",
+      "sourceXmlPath": ".runtime/alpha37-macos-capture-fix-02/short-ascii-longpath-diagnostic/WorkspaceLongPathTest.xml",
+      "qualification": "Supports a test-root path-length effect; does not replace the failed full-core result."
+    },
+    "windowsSupervisorCleanupDiagnostic": {
+      "status": "NOT_REPRODUCED",
+      "suite": "dev.agentworkbench.LanguageAnalysisSupervisorTest#observedChildOutlivingRootCannotDeliverAnEarlyResponse",
+      "tests": 1,
+      "failures": 1,
+      "errors": 0,
+      "mavenExitCode": 1,
+      "failedBeforeCleanup": "The original 3-second child-ready wait expired before the test reached JUnit TempDir cleanup.",
+      "evidence": ".runtime/alpha37-windows-supervisor-diagnostic-01/result.json",
+      "qualification": "Does not identify the original CI cleanup-error cause."
+    }
+  },
+  "originalExactCommitCi": {
+    "runId": 46370538183,
+    "attempt": 1,
+    "headSha": "50e137e74c894a5b23a5de344abbc7c75fdde5d7",
+    "result": "FAILURE",
+    "ubuntu": "success",
+    "macos": "failure in required SOURCE capture and Engine model-tool roundtrip",
+    "windows": "failure in core tests and package",
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/46370538183",
+    "candidateCommitCi": "PENDING"
+  },
+  "limitations": [
+    "Windows targeted fixture success does not prove macOS cause or behavior.",
+    "The complete local core run remains failed; targeted green suites do not override it.",
+    "The Windows supervisor cleanup error remains unexplained.",
+    "No full M1, M2, or M3 acceptance is claimed."
+  ]
+}

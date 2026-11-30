@@ -2,6 +2,14 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-11-30。
 
+## alpha.37 SOURCE 捕获跨平台夹具复验
+
+针对准确提交 `50e137e74c894a5b23a5de344abbc7c75fdde5d7` 的原 push CI [Run 46370538183 attempt 1](https://github.com/lihe-he/multi-agent/actions/runs/46370538183)，macOS 在 SOURCE 捕获/Engine 往返步骤失败，Windows 在核心回归步骤失败，Ubuntu 通过。macOS 报告指向 `SourceObjectStore` 目录身份检查，但没有记录实际 UUID fixture 路径，无法据此确认路径别名是根因。候选仅把捕获夹具新建的 `data` 目录改为其真实路径；对象库生产代码、断言和期限不变。独立静态审查为 `PASS_WITH_LIMITS`。Windows 隔离 Maven 实测 `SourceSnapshotCaptureRoundtrip` **24/24 通过，零失败/错误/跳过，exit/close 0**；候选源码摘要与当前改动相符，输入、主源码/POM、历史 `core/target` 和 `package.json` 均保持。此结果不是 macOS 实测，不证明原 macOS 失败根因或修复有效性，也不是完整回归。回执见 [alpha.37 SOURCE 夹具复验](qa/alpha37-capture-fixture-repair-win32.json)。
+
+原本机隔离完整核心回归仍为 **1341 项、1 failure、4 errors、31 skipped**，实际失败且未生成 JAR。唯一失败为 `TerminalEngineTest` 的原生终态等待超过原有 45 秒期限；4 项 `WorkspaceLongPathTest` 错误报告 Git 因验证临时根过长无法读取 `.git/config`。随后基于未修改的 `50e137e` 源码/POM副本，在短 ASCII 临时根隔离重跑该长路径套件，**4/4 通过**。这支持验证根路径影响该四项错误的判断，不重写原全量失败，也不替代全量复跑。
+
+Windows `LanguageAnalysisSupervisorTest.observedChildOutlivingRootCannotDeliverAnEarlyResponse` 的独立观测尝试在其原始 3 秒 `child-ready` 等待处失败，没有到达 JUnit 临时目录清理阶段；exit/close 1。该次未能复现 CI 清理错误，不能确认占用进程、修复该错误或将根因归于进程工作目录。该诊断回执见 `.runtime/alpha37-windows-supervisor-diagnostic-01/result.json`。当前生产源码的三平台 CI、macOS 根因及完整核心回归仍待验证；以上定向结果不能合并宣称整体通过。
+
 ## alpha.37 候选：API 根阶段 SOURCE 捕获与分析
 
 当前主源码与版本声明已更新为 `0.2.0-alpha.37`。在 API 普通根与团队根的原 MODEL dispatch 后准备 SOURCE，使用原 operationId 解算 ROOT_STAGE authority，复核当前根尝试、派发动作、AgentRun、Worker 私有 claim/lease、节点、route、team、权限和实际 workspace。schema 14→15 新增持久 authority/envelope、capture 关联及 analysis view；对象 I/O 在 store 锁外，公布与最终接受前核对原宿主/登记事实。持久摘要不恢复过期授权，旧 schema 14 快照缺少原 authority 绑定时拒绝产品消费。
