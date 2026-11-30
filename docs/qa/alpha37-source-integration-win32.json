@@ -3,7 +3,7 @@
   "release": "0.2.0-alpha.37",
   "baseCommit": "f6358f54b084983740b2ec145d384c26b31f4e62",
   "recordedAt": "2026-11-30T05:59:46.204Z",
-  "status": "TARGETED_SOURCE_AND_WORKER_PASSED_PRODUCTION_WEB_BUILT_FULL_CORE_RUNNING_EXACT_COMMIT_CI_PENDING",
+  "status": "ORIGINAL_EXACT_COMMIT_CI_FAILED_CORRECTION_IN_ISOLATED_VALIDATION",
   "scope": "Private authorized SOURCE capture, immutable object store, registered snapshot/view, and API root model-tool consumption. First immutable INVESTIGATE fixtures only; no full M1/T31 or whole-product acceptance.",
   "environment": {
     "platform": "win32-x64",
@@ -160,25 +160,54 @@
     "limitations": "No hostile-path sandbox/complete ABA proof or Windows directory power-loss durability guarantee; historical attempt2 post-close AccessDenied remains unexplained."
   },
   "fullCore": {
-    "status": "RUNNING_NOT_A_PASS",
-    "path": ".runtime/alpha37-final-verification/spawn.json",
-    "sha256": "e5f8e9a8952117159377aeec361c643b44b9ab877e73c939bc396921393c1512",
-    "startedAt": "2026-11-30T05:52:36.773Z",
-    "observedLauncherPid": 52084,
-    "command": "mvn.cmd",
-    "args": [
-      "-o",
-      "-B",
-      "-ntp",
-      "-Djava.io.tmpdir=D:\\Projects\\多Agent研发工作台\\.runtime\\alpha37-final-verification\\tmp",
-      "-Dworkbench.analysis.typescript.real.required=true",
-      "clean",
-      "verify"
-    ],
-    "cwd": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha37-final-verification\\core",
-    "frozenInputManifest": ".runtime/alpha37-final-verification/inputs-before.json",
+    "status": "EXPLICITLY_STOPPED_SUPERSEDED_NOT_COMPLETED_REGRESSION",
+    "path": ".runtime/alpha37-final-verification/result.json",
+    "sha256": "4c7e7322b5235208cc7a8e80633771888e50898c17c5d5e107f72a344a76011a",
+    "terminalObserved": true,
+    "exitCode": 1,
+    "closeCode": 1,
+    "partialTotals": {
+      "tests": 24,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "completedFullRegression": false,
+    "inputsUnchanged": true,
+    "mainUnchanged": true,
     "mainTargetTouched": false,
-    "terminalObserved": false
+    "jarProduced": false,
+    "explicitStop": {
+      "path": ".runtime/alpha37-final-verification/explicit-supersession-stop.json",
+      "sha256": "8f9c3a4197f43a85c81c19615cd9409e04a3e45bc4f2385d2c251d7e81e40968"
+    },
+    "reconciliation": {
+      "path": ".runtime/alpha37-final-verification/superseded-completion.json",
+      "sha256": "b0aa208c0f997826a88a4d93d2af819c602afb0e402c24e678d66cd98a79ce49"
+    },
+    "reason": "Original exact CI requires production corrections; this configured full run was explicitly superseded. Its 24 completed cases do not establish a complete core pass.",
+    "processScope": "At final observation no selected original PID was running; does not prove complete historical process-tree coverage",
+    "initialRunningObservation": {
+      "status": "RUNNING_NOT_A_PASS",
+      "path": ".runtime/alpha37-final-verification/spawn.json",
+      "sha256": "e5f8e9a8952117159377aeec361c643b44b9ab877e73c939bc396921393c1512",
+      "startedAt": "2026-11-30T05:52:36.773Z",
+      "observedLauncherPid": 52084,
+      "command": "mvn.cmd",
+      "args": [
+        "-o",
+        "-B",
+        "-ntp",
+        "-Djava.io.tmpdir=D:\\Projects\\多Agent研发工作台\\.runtime\\alpha37-final-verification\\tmp",
+        "-Dworkbench.analysis.typescript.real.required=true",
+        "clean",
+        "verify"
+      ],
+      "cwd": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha37-final-verification\\core",
+      "frozenInputManifest": ".runtime/alpha37-final-verification/inputs-before.json",
+      "mainTargetTouched": false,
+      "terminalObserved": false
+    }
   },
   "webBuild": {
     "path": ".runtime/alpha37-web-build-01/build-receipt.json",
@@ -242,15 +271,135 @@
     "testsExpected": 36
   },
   "exactCommitCi": {
-    "status": "PENDING_PUSH_AND_EXACT_ORIGINAL_ATTEMPT_BINDING",
-    "branch": "main",
+    "status": "ORIGINAL_ATTEMPT_TERMINAL_FAILURE",
+    "path": ".runtime/alpha37-ci-final-01/final-receipt.json",
+    "sha256": "a51963f15b5052471065b060412df68f3b94e1aec4054677c413db0c18635b82",
+    "headSha": "5dc06c322ec0d873252e0c876fe3503b0836b058",
+    "runId": 46363546313,
     "attempt": 1,
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/46363546313",
+    "branch": "main",
+    "terminalObserved": true,
     "expectedPlatforms": [
       "ubuntu-latest",
       "windows-latest",
       "macos-latest"
     ],
-    "alpha36CiIsAlpha37Evidence": false
+    "jobs": [
+      {
+        "id": 141663891570,
+        "name": "verify (windows-latest)",
+        "status": "completed",
+        "conclusion": "failure",
+        "failedSteps": [
+          {
+            "number": 8,
+            "name": "Core tests and package",
+            "status": "completed",
+            "conclusion": "failure",
+            "startedAt": "2026-11-30T06:02:32Z",
+            "completedAt": "2026-11-30T06:21:11Z"
+          }
+        ]
+      },
+      {
+        "id": 141663891879,
+        "name": "verify (macos-latest)",
+        "status": "completed",
+        "conclusion": "failure",
+        "failedSteps": [
+          {
+            "number": 8,
+            "name": "Core tests and package",
+            "status": "completed",
+            "conclusion": "failure",
+            "startedAt": "2026-11-30T06:02:22Z",
+            "completedAt": "2026-11-30T06:07:51Z"
+          }
+        ]
+      },
+      {
+        "id": 141663891910,
+        "name": "verify (ubuntu-latest)",
+        "status": "completed",
+        "conclusion": "failure",
+        "failedSteps": [
+          {
+            "number": 15,
+            "name": "Full local protocol lifecycle",
+            "status": "completed",
+            "conclusion": "failure",
+            "startedAt": "2026-11-30T06:11:41Z",
+            "completedAt": "2026-11-30T06:11:46Z"
+          }
+        ]
+      }
+    ],
+    "originalFailureLogs": [
+      {
+        "jobId": 141663891879,
+        "jobName": "verify (macos-latest)",
+        "runId": 46363546313,
+        "attempt": 1,
+        "conclusion": "failure",
+        "failedSteps": [
+          {
+            "number": 8,
+            "name": "Core tests and package",
+            "status": "completed",
+            "conclusion": "failure",
+            "startedAt": "2026-11-30T06:02:22Z",
+            "completedAt": "2026-11-30T06:07:51Z"
+          }
+        ],
+        "name": "job-141663891879-attempt-1-original.log",
+        "byteLength": 302145,
+        "sha256": "5b3ea0fd778a02b2a501abfe4f2907fce345069deffeb1ea492bc9859f3839da"
+      },
+      {
+        "jobId": 141663891910,
+        "jobName": "verify (ubuntu-latest)",
+        "runId": 46363546313,
+        "attempt": 1,
+        "conclusion": "failure",
+        "failedSteps": [
+          {
+            "number": 15,
+            "name": "Full local protocol lifecycle",
+            "status": "completed",
+            "conclusion": "failure",
+            "startedAt": "2026-11-30T06:11:41Z",
+            "completedAt": "2026-11-30T06:11:46Z"
+          }
+        ],
+        "name": "job-141663891910-attempt-1-original.log",
+        "byteLength": 120491,
+        "sha256": "110a8b0d089f6c9e78b0fa73dc9efcf090c0882dbe0dcf09ae14766f0e89ea49"
+      },
+      {
+        "jobId": 141663891570,
+        "jobName": "verify (windows-latest)",
+        "runId": 46363546313,
+        "attempt": 1,
+        "conclusion": "failure",
+        "failedSteps": [
+          {
+            "number": 8,
+            "name": "Core tests and package",
+            "status": "completed",
+            "conclusion": "failure",
+            "startedAt": "2026-11-30T06:02:32Z",
+            "completedAt": "2026-11-30T06:21:11Z"
+          }
+        ],
+        "name": "job-141663891570-attempt-1-original.log",
+        "byteLength": 409382,
+        "sha256": "7b241f59f279323abb20417d338db1bfad8a3a12eebff9a08c65f32a545aa253"
+      }
+    ],
+    "artifactsDownloaded": 0,
+    "artifactZipBytesVerified": false,
+    "correctionAcceptance": "Separate new source SHA and original attempt required; this failure stays preserved."
   },
   "remaining": [
     "Full M1/T31/product acceptance",
@@ -259,5 +408,6 @@
     "Public unified search API/MCP/UI",
     "Exactly-once across concurrent Prepared instances",
     "Complete original process tree and hostile filesystem isolation"
-  ]
+  ],
+  "updatedAt": "2026-11-30T14:45:04+08:00"
 }

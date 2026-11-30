@@ -91,12 +91,20 @@ public class WorkbenchEngine {
             var sourceResolver = new SourceAuthorityResolver(store, executionWorker::requireSourceClaim,
                 SourceAuthorityResolver.physicalVerifier(runtime), Clock.systemUTC(), "1.1/" + WorkbenchVersion.CURRENT,
                 new SourceAuthorityResolver.View(2, SourceAnalysisService.optionsDigest(mapper), TypeScriptAnalysisLauncher.LIBRARY_MANIFEST_SHA256));
-            this.sourceAnalysis = SourceAnalysisService.fromConfiguration(store, sourceResolver, new SourceObjectStore(store.directory()),
+            this.sourceAnalysis = SourceAnalysisService.fromConfiguration(store, sourceResolver, sourceObjects(store),
                 languageAnalysis, mapper, TypeScriptAnalysisLauncher.Configuration.fromSystem());
         } else this.sourceAnalysis = sourceFactory.apply(languageAnalysis);
         this.teams = new TeamCoordinator(store, catalog, runtime, resources, mapper, mcp, workers, executionWorker);
         this.workflows = new WorkflowCoordinator(store, catalog, runtime, resources, mapper, teams, executionWorker, workers);
         this.workflowProposals = new WorkflowProposals(store, catalog.workflows(), mapper);
+    }
+
+    /**
+     * 宿主解析自己已创建并持锁的数据根；对象库仍只接受真实目录，解析失败保持初始化失败。
+     */
+    private static SourceObjectStore sourceObjects(ExecutionStore store) {
+        try { return new SourceObjectStore(store.directory().toRealPath()); }
+        catch (java.io.IOException exception) { throw new IllegalStateException("SOURCE 宿主数据目录无法解析", exception); }
     }
 
     Map<String, Object> workerIdentity() { return executionWorker.identity(); }

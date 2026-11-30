@@ -8,9 +8,13 @@
 
 运行时须显式配置可信 Node、固定 worker、compiler、95 库及各自 pin；仅缺配置允许不可用降级，错误 pin、损坏资产、授权与存储错误保持原失败。Windows 对象读写使用原生目录守卫并保留每个原核验点的身份/reparse 检查，仍不声称敌意路径沙箱或消除 ABA。配置、模型工具、覆盖与重放边界见[契约](./docs/source-analysis-contract.md)，固定源码及取舍见[研究](./docs/research/source-integration-2026-11-30.md)。
 
-本机隔离 attempt4 实际 Maven exit/close 0，**559 项：556 通过、3 条件跳过、零失败和错误**；原默认真实监管驱动 **1/1**，新 SOURCE 驱动 **27/27、零跳过** 通过，覆盖普通/团队根、缺配置模型流程及 24 项实际捕获夹具。worker 实际 **63/63**，子进程 exit/close 0；原 wrapper 因仅识别 TAP 而未解析 Node 24 的 spec 报告，保留 FAILED，另对同次原日志独立只读核验，不改原回执或重跑。此前集成与驱动失败原样保留。完整核心、最终 JAR、生产 Web/UI 及准确提交三平台 CI 仍单独验收，尚不记录本候选提交推送成功。
+本机隔离 attempt4 实际 Maven exit/close 0，**559 项：556 通过、3 条件跳过、零失败和错误**；原默认真实监管驱动 **1/1**，新 SOURCE 驱动 **27/27、零跳过** 通过，覆盖普通/团队根、缺配置模型流程及 24 项实际捕获夹具。worker 实际 **63/63**，子进程 exit/close 0；原 wrapper 因仅识别 TAP 而未解析 Node 24 的 spec 报告，保留 FAILED，另对同次原日志独立只读核验，不改原回执或重跑。此前集成与驱动失败原样保留。
 
-生产 Web 已构建，108 项源输入前后相同，20 项产物冻结；157 条原 Java 注释原文和格式保留，72 条新增 JavaDoc 均为标准多行。完整核心仍在独立 target 执行，真实终态另见 [alpha.37 QA](./docs/qa/alpha37-source-integration-win32.json)。当前 Engine 往返只证明 workspace 不变的首个 INVESTIGATE 阶段，不证明真实外部供应商或完整任务交付；没有 Java 分析 worker、跨并发 Prepared 的 exactly-once、overlay/代次发布、统一查询 API/MCP/UI 或完整 M1/T31 验收。alpha.36 原验证与失败历史保留在下文。
+生产 Web 已构建，108 项源输入前后相同，20 项产物冻结；157 条原 Java 注释原文和格式保留，72 条新增 JavaDoc 均为标准多行。原配置全量因 CI 暴露的新缺陷被显式替代，实际 exit/close 1，仅完成 24 项，未产生最终 JAR；详见 [alpha.37 QA](./docs/qa/alpha37-source-integration-win32.json)。原提交 `5dc06c3` 已推送，其 [CI Run 46363546313](https://github.com/lihe-he/multi-agent/actions/runs/46363546313) attempt 1 三端终态失败，原日志均保留。
+
+跟进修复由宿主解析已创建并持锁的数据根，直接 authority 测试也先规范化临时目录；`SourceObjectStore` 原路径守卫保持。SOURCE 附加会话使用宿主布尔标记保留普通根内置工具的原语义，默认委派标记仍为 false，MCP 检查、只读、写入范围和命令白名单保持。新增真实目录别名与 Engine/HTTP/独立 Worker 回归，分别在原生产版复现构造失败和缺失 `run_command`。修正后六套 **237/237** 通过；另有原生运行器 **57 项、56 通过、1 条件跳过**。前次 294 项运行仍记为 FAILED，其中三项来自 PowerShell 5.1 按 CP936 读取无 BOM UTF-8 脚本中的中文临时路径，实际 BOM/ASCII 对照探针确认机制；复验仅调整父验证环境。修复另保留 114 条原注释、4 条新增多行 JavaDoc，完整构建/JAR/新 SOURCE 与 CI 继续验收，详见[修复回执](./docs/qa/alpha37-ci-repair-win32.json)。
+
+实际配置 SOURCE 的 Engine 往返仍只证明 workspace 不变的首个 INVESTIGATE 阶段，不证明真实外部供应商或完整任务交付；没有 Java 分析 worker、跨并发 Prepared 的 exactly-once、overlay/代次发布、统一查询 API/MCP/UI 或完整 M1/T31 验收。alpha.36 原验证与失败历史保留在下文。
 
 ## 0.2.0-alpha.36 候选 — SOURCE 快照元数据存储
 

@@ -18,7 +18,15 @@
 
 冻结 worker 原 v1 的 37 项与新增 v2 的 26 项实际 **63/63**，子进程 exit/close 0、stderr0 字节、101 项输入保持。外层 wrapper 因只认识 TAP `#` 汇总而未解析 Node 24 默认 spec 输出，原 `worker-fixtures-01/result.json` 仍是 FAILED、计数 null。随后仅对同次保存的原 spec 日志、逐项名称和摘要进行独立只读核验，`spec-verification.json` 记录 63 通过；没有改原回执、没有为消除该失败重跑，也没有放宽期限或断言。此为本机 Windows/Node 24 协议夹具证据，不替代 CI Node 22 或其他平台。
 
-生产 Web 于 **13:56:16（UTC+8）** 构建成功，实际 exit/close 0；108 项输入前后相同，20 项新产物冻结，原 20 项 dist 和 46 张历史图另存且未改写。主源码完整 `clean verify` 在独立 target 执行，最终 JAR/协议、完整 UI 及准确提交三平台 CI 待各自真实结果；当前证据见 [alpha.37 QA](qa/alpha37-source-integration-win32.json)。Java 独审确认 36 个改动文件的 157 条原注释原文和格式保留，72 条新增 JavaDoc 全部多行，主树、冻结副本和验证副本 214 项源码/POM 匹配。Engine 往返使用本机确定性 HTTP 模型夹具和原 Worker，验收范围仅为 workspace 不变的首个 INVESTIGATE 阶段，不能称为真实外部供应商或完整任务验收。尚无 Java 分析 worker、跨并发 Prepared 的数据库唯一预留/exactly-once、overlay/代次发布、统一检索 API/MCP/UI 及完整 M1/T31；整体项目继续实施。alpha.36 证据和失败历史完整保留在下文。
+生产 Web 于 **13:56:16（UTC+8）** 构建成功，实际 exit/close 0；108 项输入前后相同，20 项新产物冻结，原 20 项 dist 和 46 张历史图另存且未改写。原配置完整 `clean verify` 因准确 CI 暴露的新缺陷被显式停止替代，实际 exit/close 1、仅完成 24 项、未产生 JAR，原日志、输入和 target 保留；不能计为完整回归通过。当前证据见 [alpha.37 QA](qa/alpha37-source-integration-win32.json)。Java 独审确认原 36 个改动文件的 157 条原注释原文和格式保留，72 条新增 JavaDoc 全部多行，主树、冻结副本和验证副本 214 项源码/POM 匹配。
+
+原生产提交 `5dc06c322ec0d873252e0c876fe3503b0836b058` 的 [CI Run 46363546313](https://github.com/lihe-he/multi-agent/actions/runs/46363546313) attempt 1 已终态 failure，Windows 最后 job 于 **14:21:11（UTC+8）** 结束，原 observer 没有更换 run 或 attempt。Windows 为 1339 项/69 errors/28 skips，macOS 为 1339 项/69 errors/40 skips，均无 assertion failure；69 个主错误分别为 58 次 Engine 构造和 11 次 authority 夹具直接构造对象库。底层异常已净化，不能据日志单独认定准确别名路径。Ubuntu 核心 1346 项/22 skips、零失败和错误，默认 supervisor、新 SOURCE 27 方法、worker 63 项及 Web build 通过；随后原协议第 16 项因受限根工具中缺失白名单 `run_command` 而失败。三端后续步骤跳过不能视为通过，三份原始 job 日志带 SHA 保留，artifact 仅取 metadata，未核验 ZIP。
+
+修复限定在宿主入口：Engine 对已创建并持锁的数据根调用 `toRealPath()` 后交给原对象库，authority 直接测试在 `BeforeEach` 规范化临时根；对象库源码和原路径守卫保持。SOURCE wrapper 仅在没有委派 session 时标记普通根内置工具，布尔值由宿主传给 Worker，委派默认 false 并透传；原只读、写入范围、命令白名单和 MCP 检查保留。两项新增回归分别使用实际目录别名、真实 Engine/HTTP/独立 Worker，原生产代码各失败一次，后者明确失败于缺少 `run_command` 声明。候选 9 文件经独审，114 条原 Java 注释原字节保留，4 条新增 JavaDoc 均为多行，原断言及 60 秒期限保持。
+
+首次修复测试编译失败来自 Predicate 内调用 checked-exception 摘要方法，预计算摘要后重新冻结。第二轮实际 exit/close 1，294 项中 2 failures、1 error、1 skip，六套共 **237/237** 通过；三项失败都来自未改动的原生运行器夹具。独立实际探针证明本机 PowerShell 5.1/CP936 会误读无 BOM UTF-8 脚本中的中文临时路径，写入失败后仍可能输出成功协议并退出 0；相同正文仅加 BOM、或使用规范化 ASCII TEMP 均生成预期文件。第三轮只调整父验证环境，原运行器套件于 **14:52:53（UTC+8）** 实际 exit/close 0，**57 项、56 通过、1 既有条件跳过**。第二轮失败保持，分次结果不表述为单次完整回归。新默认全量从主树冻结到独立 target，显式真实 SOURCE 另以严格 27 方法驱动复验，最终 JAR/36 项协议和准确修复提交 CI 各自验收，详见[修复回执](qa/alpha37-ci-repair-win32.json)。
+
+实际配置 SOURCE 的 Engine 往返使用本机确定性 HTTP 模型夹具和原 Worker，验收范围仅为 workspace 不变的首个 INVESTIGATE 阶段，不能称为真实外部供应商或完整任务验收；新的根工具回归在显式缺 SOURCE runtime 时完成实现、验证和独审，不能据此扩大已配置 SOURCE 的验收范围。尚无 Java 分析 worker、跨并发 Prepared 的数据库唯一预留/exactly-once、overlay/代次发布、统一检索 API/MCP/UI 及完整 M1/T31；整体项目继续实施。alpha.36 证据和失败历史完整保留在下文。
 
 ## alpha.36 候选：SOURCE 快照元数据存储
 

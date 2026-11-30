@@ -2,6 +2,7 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,6 +38,9 @@ class SourceAuthorityResolverTest {
     private static final String DROP = "<REMOVE-FIELD>";
     private static final ObjectMapper JSON = new ObjectMapper();
     @TempDir Path directory;
+
+    @BeforeEach
+    void canonicalTemporaryRoot() throws Exception { directory = directory.toRealPath(); }
 
     private final class Fixture implements AutoCloseable {
         final Path data = Files.createDirectories(directory.resolve("data"));

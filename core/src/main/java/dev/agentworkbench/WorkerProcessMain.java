@@ -428,6 +428,7 @@ public final class WorkerProcessMain {
             private final AgentToolSession tools = new AgentToolSession() {
                 @Override public List<Map<String, Object>> definitions() { return objects(parameters.get("definitions")); }
                 @Override public Map<String, Object> permissions() { return map(parameters, "permissions"); }
+                @Override public boolean usesRootBuiltinTools() { return bool(parameters, "usesRootBuiltinTools", false); }
                 @Override public List<Map<String, Object>> inbox() { return objects(callback("INBOX", obj())); }
                 @Override public void checkCurrent() { callback("CHECK_CURRENT", obj()); }
                 @Override public AutoCloseable acquireModel() { return resource("MODEL_ACQUIRE"); }

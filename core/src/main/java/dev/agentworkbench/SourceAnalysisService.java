@@ -173,6 +173,7 @@ final class SourceAnalysisService {
                 @Override public AutoCloseable acquireModel() { return delegate == null ? () -> { } : delegate.acquireModel(); }
                 @Override public AutoCloseable acquireTool() { return delegate == null ? () -> { } : delegate.acquireTool(); }
                 @Override public Map<String, Object> permissions() { return delegate == null ? permissions : delegate.permissions(); }
+                @Override public boolean usesRootBuiltinTools() { return delegate == null || delegate.usesRootBuiltinTools(); }
                 @Override public List<Map<String, Object>> inbox() { return delegate == null ? List.of() : delegate.inbox(); }
                 @Override public void checkCurrent() {
                     if (delegate != null) delegate.checkCurrent();

@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.37",
+  "baseCommit": "5dc06c322ec0d873252e0c876fe3503b0836b058",
+  "recordedAt": "2026-11-30T14:53:59+08:00",
+  "status": "CORRECTIONS_PROMOTED_AFTER_TARGETED_REPAIR_EVIDENCE_FULL_CORE_JAR_AND_NEW_CI_PENDING",
+  "scope": "Host-owned data root alias and original ordinary-root builtin semantics while attaching SOURCE; not full M1/T31 acceptance.",
+  "originalCi": {
+    "path": ".runtime/alpha37-ci-final-01/final-receipt.json",
+    "sha256": "a51963f15b5052471065b060412df68f3b94e1aec4054677c413db0c18635b82",
+    "runId": 46363546313,
+    "attempt": 1,
+    "headSha": "5dc06c322ec0d873252e0c876fe3503b0836b058",
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/46363546313",
+    "outcome": "FAILURE",
+    "platforms": {
+      "windows": {
+        "tests": 1339,
+        "failures": 0,
+        "errors": 69,
+        "skipped": 28,
+        "review": {
+          "path": ".runtime/alpha37-ci-repair-01/windows-original-ci-review.json",
+          "sha256": "c20e41d47da86c54f96eaf004170d84e5608f1f7c26dc58a7607dfdc2ca96c6c"
+        }
+      },
+      "macos": {
+        "tests": 1339,
+        "failures": 0,
+        "errors": 69,
+        "skipped": 40,
+        "qualification": "Sanitized object-store errors do not reveal the exact underlying alias/path."
+      },
+      "ubuntu": {
+        "tests": 1346,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 22,
+        "failedStep": "Full local protocol lifecycle: original check 16 missing implementation run_command"
+      }
+    },
+    "artifactsDownloaded": 0,
+    "artifactZipBytesVerified": false
+  },
+  "corrections": {
+    "canonicalRoot": "Engine resolves its already-created, store-locked host data root with toRealPath. SourceObjectStore canonical and link checks retain original bytes. Direct authority fixtures resolve the temporary root before construction.",
+    "rootBuiltins": "Host-only usesRootBuiltinTools defaults false; only SOURCE wrapping a null root session enables it. Worker receives the host value, while delegated sessions preserve their original value. Original readOnly/write scope/allowedCommands and separate MCP checks remain.",
+    "changedSourceFiles": [
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ProcessWorkspaceRuntime.java",
+        "status": "MODIFIED",
+        "sha256": "cbeda0bfce04f747f3c5560be3b28d42d2e2f7e2daf7a8ed92503462041bf43f"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/SourceAnalysisService.java",
+        "status": "MODIFIED",
+        "sha256": "a616ad989c692ec270c69200a979f4b5172d4ced906fe25de29750cbd0829ad6"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkbenchEngine.java",
+        "status": "MODIFIED",
+        "sha256": "11fd33fae34df8bad1263bbff3827fe94856bea1a94d845eeadcbb5bb0f3a45e"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkerProcessMain.java",
+        "status": "MODIFIED",
+        "sha256": "96594323648d574fa048bd8c732537bd2af4e740337c4b9df3e255b76abb9054"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/AgentToolSession.java",
+        "status": "MODIFIED",
+        "sha256": "735adfebe11c188c763a4cbade68481cd12385a93002f77fd6d011662eab7a87"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/WorkspaceRuntime.java",
+        "status": "MODIFIED",
+        "sha256": "ea1d82f8212b9abb9d6d07585b275d60fec8162a000d3b67f20d8b1a751d46d7"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceAuthorityResolverTest.java",
+        "status": "MODIFIED",
+        "sha256": "436cd909385584696c715ad205528d2419817cb9c5ef3fbef4df05dcf4bf45b6"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceRootToolsTest.java",
+        "status": "ADDED",
+        "sha256": "ac150a695f2c8f741a56d9d1e65ef298002a621fbbf112437b6bddda3a2bf136"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkbenchEngineSourceRootTest.java",
+        "status": "ADDED",
+        "sha256": "154b1426985678cb0ace72d647ee3ea7e6086fcf4d7b8b532ab5526bd2a08cf9"
+      }
+    ],
+    "promotion": {
+      "path": ".runtime/alpha37-ci-repair-01/promotion.json",
+      "sha256": "41f7693ed88ba6023224e94d8f75ef19b88431a6101aed5bb514e91b723e2d61"
+    }
+  },
+  "reproduction": [
+    {
+      "path": ".runtime/alpha37-ci-repair-01/baseline-targeted-01/result.json",
+      "sha256": "bea1afc2c38147f10fe604d488e2c5e34e250e6c10ba55e46fc8087a00839976",
+      "tests": 1,
+      "errors": 1,
+      "reason": "Actual root alias fails original Engine object-store construction"
+    },
+    {
+      "path": ".runtime/alpha37-ci-repair-01/baseline-targeted-02/result.json",
+      "sha256": "d9697e384c25716e427785aad2f45dc3ab783173414ba68e8289b394ed6f73f9",
+      "tests": 1,
+      "failures": 1,
+      "reason": "Same real root tools test rejects missing run_command advertisement in original production"
+    }
+  ],
+  "validation": {
+    "initialCompileFailure": {
+      "path": ".runtime/alpha37-ci-repair-01/fixed-targeted-01/result.json",
+      "sha256": "0d46df5011b9ba9c1c066be2f362a19946bfde0436ece90f371657069d8b5f31",
+      "tests": 0,
+      "exitCode": 1,
+      "closeCode": 1,
+      "correction": "Precompute inputDigest outside the Predicate; no assertion change."
+    },
+    "originalTargetedAttempt": {
+      "path": ".runtime/alpha37-ci-repair-01/fixed-targeted-02/result.json",
+      "sha256": "5cece06d1eec831ec5b51f09fb8de3d1ceed05d89175718ee13ccc763e95ec15",
+      "status": "FAILED",
+      "tests": 294,
+      "failures": 2,
+      "errors": 1,
+      "skipped": 1,
+      "exitCode": 1,
+      "closeCode": 1
+    },
+    "unchangedSixSuites": {
+      "tests": 237,
+      "passed": 237,
+      "path": ".runtime/alpha37-ci-repair-01/fixed-targeted-02/result.json",
+      "sha256": "5cece06d1eec831ec5b51f09fb8de3d1ceed05d89175718ee13ccc763e95ec15"
+    },
+    "runtimeEnvironmentProbe": {
+      "path": ".runtime/alpha37-ci-repair-01/native-fixture-encoding-probe/report.json",
+      "sha256": "a91321c4a24f9fd49f9b9db5313e2ebf8a60f0bd8cc1d52932e280dadf5bf42a",
+      "conclusion": "PowerShell 5.1 CP936 misdecodes UTF-8 scripts without BOM containing Chinese temp paths. Same-body BOM and fresh canonical ASCII temp controls succeed. No original test was changed."
+    },
+    "runtimeSuiteAfterEnvironmentCorrection": {
+      "tests": 57,
+      "passed": 56,
+      "skipped": 1,
+      "path": ".runtime/alpha37-ci-repair-01/fixed-targeted-03/result.json",
+      "sha256": "4e85718833647368429497cd182831c163b30f7a2a00ef750ea7ed261a0b2727"
+    },
+    "realSourceDriver": {
+      "status": "PENDING_UPDATED_PRODUCTION_27_CASE_EXECUTION"
+    },
+    "fullCore": {
+      "status": "RUNNING_NOT_A_PASS",
+      "harness": ".runtime/alpha37-repair-verification/run.mjs",
+      "startedAt": "2026-11-30T06:55:34.049Z",
+      "start": {
+        "path": ".runtime/alpha37-repair-verification/start.json",
+        "sha256": "7b1b4c045f6243f3462310aae1912d280a15204038e927e583062fa11e38d002"
+      },
+      "observedLauncherPid": 22060,
+      "command": "D:\\JAVA\\Apahce-Maven\\apache-maven-3.9.11\\bin\\mvn.cmd",
+      "args": [
+        "-o",
+        "-B",
+        "-ntp",
+        "-Djava.io.tmpdir=D:\\Projects\\multi-agent-validation\\alpha37-repair-verification-tmp",
+        "clean",
+        "verify"
+      ],
+      "sourceRuntime": "ABSENT; explicit real source driver separate",
+      "terminalObserved": false
+    },
+    "finalJarProtocol": {
+      "status": "PENDING_COMPLETE_BUILD",
+      "expected": 36
+    },
+    "exactCommitCi": {
+      "status": "PENDING_CORRECTION_COMMIT_PUSH_AND_ORIGINAL_ATTEMPT_BINDING",
+      "expectedPlatforms": [
+        "windows-latest",
+        "ubuntu-latest",
+        "macos-latest"
+      ]
+    }
+  },
+  "independentReview": {
+    "path": ".runtime/alpha37-ci-repair-01/final-source-review.json",
+    "sha256": "6d17e56de54b9d2d1a6520704f7bcc22084c2dbae5652efe00c08f8aec19bffb",
+    "originalCommentsPreserved": 114,
+    "newMultilineJavadocs": 4,
+    "originalAssertionsAndDeadlinePreserved": true
+  },
+  "historicalFullRun": {
+    "path": ".runtime/alpha37-final-verification/superseded-completion.json",
+    "sha256": "b0aa208c0f997826a88a4d93d2af819c602afb0e402c24e678d66cd98a79ce49",
+    "status": "EXPLICITLY_STOPPED_SUPERSEDED_NOT_COMPLETED_REGRESSION",
+    "partialTests": 24,
+    "exitCode": 1,
+    "closeCode": 1
+  },
+  "limitations": [
+    "No new complete core/JAR/UI/CI success yet",
+    "Private SOURCE remains dependency-closure PARTIAL",
+    "No Java analysis worker or public unified query API/MCP/UI",
+    "No whole-product or complete M1/T31 acceptance"
+  ]
+}

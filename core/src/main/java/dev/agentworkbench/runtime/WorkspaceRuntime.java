@@ -828,6 +828,7 @@ public class WorkspaceRuntime {
             definitions.removeIf(tool -> {
                 String name = Objects.toString(((Map<?, ?>) tool.get("function")).get("name"), "");
                 if (mcpBindings.stream().anyMatch(binding -> name.equals(str(binding, "alias", "")))) return !AgentPermissions.has(session.permissions(), "mcp");
+                if (session.usesRootBuiltinTools()) return false;
                 try { AgentPermissions.requireTool(session.permissions(), name, object("path", "__definition_check__")); }
                 catch (IllegalArgumentException exception) {
                     String capability = switch (name) { case "list_files", "read_file", "inspect_file" -> "read"; case "search_files" -> "search"; case "write_file", "delete_file" -> "write"; case "run_command" -> "verify"; default -> ""; };
@@ -1194,11 +1195,12 @@ public class WorkspaceRuntime {
 
     private Object invokeTool(Path root, String name, Map<String, Object> args, boolean readOnly, List<String> scope,
                               Map<String, Object> route, BooleanSupplier cancelled, Consumer<String> log, AgentToolSession session, FileEditSession fileEdits, String operationId) throws IOException {
-        if (session != null) AgentPermissions.requireTool(session.permissions(), name, args);
+        boolean rootBuiltinTools = session == null || session.usesRootBuiltinTools();
+        if (!rootBuiltinTools) AgentPermissions.requireTool(session.permissions(), name, args);
         switch (name) {
             case "list_files": {
                 String prefix = str(args, "path", "");
-                if (session == null) {
+                if (rootBuiltinTools) {
                     Path directory = prefix.isBlank() || prefix.equals(".") ? root : safePath(root, prefix, true);
                     return object("files", files(directory, 2000));
                 }
@@ -1219,7 +1221,7 @@ public class WorkspaceRuntime {
                 Path path = safePath(root, nameArg, false);
                 return fileEdits.inspect(path, root.relativize(path).toString().replace('\\', '/'), operationId);
             }
-            case "search_files": return session == null ? search(root.toString(), str(args, "query", ""), 80) : scopedSearch(root, str(args, "query", ""), session.permissions());
+            case "search_files": return rootBuiltinTools ? search(root.toString(), str(args, "query", ""), 80) : scopedSearch(root, str(args, "query", ""), session.permissions());
             case "write_file": {
                 requireWrite(readOnly, scope, str(args, "path", ""));
                 Path path = safePath(root, str(args, "path", ""), false);
