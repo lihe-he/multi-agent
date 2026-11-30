@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 // Browser protocol fixtures; Git association, ownership and source preservation use real Java/Jar checks.
 export const remoteRef = 'refs/remotes/origin/review<script>literal</script>';
@@ -84,7 +84,12 @@ export async function workspaceFixture(page: Page) {
 }
 
 export async function openWorkspaceTask(page: Page) {
-  await page.goto('/'); await page.getByRole('button', { name: '研发任务', exact: true }).click(); await page.getByRole('button', { name: '固定启动现场的任务' }).click();
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: '本地核心已连接', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '研发任务', exact: true }).click();
+  const task = page.getByRole('button', { name: '固定启动现场的任务' });
+  await expect(task).toBeVisible();
+  await task.click();
 }
 
 export async function fillWorkspaceTask(page: Page) {

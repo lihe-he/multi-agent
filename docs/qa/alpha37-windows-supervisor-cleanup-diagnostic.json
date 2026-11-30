@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "diagnosticType": "windows-supervisor-cleanup",
+  "release": "0.2.0-alpha.37",
+  "candidateCommit": "371b245c8215a853e757a268f619688a1ff797d4",
+  "ci": {
+    "runId": 46393814566,
+    "attempt": 1,
+    "job": "verify (windows-latest)",
+    "logSha256": "dd5479d0ed5c47f67369c03767279e8f496d60bae018a329444d59bf89563a57",
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/46393814566"
+  },
+  "scope": "Read-only comparison of LanguageAnalysisSupervisor stopKnown/stopped, ManagedProcessLedger stop/inspect and the descendant fixture; no production, test or deadline changes.",
+  "failure": {
+    "suite": "dev.agentworkbench.LanguageAnalysisSupervisorTest",
+    "test": "observedChildOutlivingRootCannotDeliverAnEarlyResponse",
+    "result": "ERROR",
+    "testElapsedSeconds": 4.752,
+    "error": "JUnit TempDir close failed; Windows FileSystemException reported data\\analysis\\<runId> in use by another process",
+    "evidence": ".runtime/alpha37-capture-repair-ci-02/job-141762612971-attempt-1-original.log"
+  },
+  "fixtureFacts": {
+    "mode": "descendant",
+    "child": "new Java process with inheritIO() and working directory data/analysis/<runId>",
+    "childLifetime": "120s sleep",
+    "parent": "waits for release marker, writes response, exits"
+  },
+  "supervisorFacts": {
+    "stopGraceMillis": 600,
+    "stopKnown": "observes and destroyForcibly matches root/descendant pid and birth",
+    "stopped": "ProcessAccess.inspect reports not alive or birth changed",
+    "pipeClose": "three stream closes are scheduled asynchronously on the IO executor",
+    "close": "supervisor.close shuts down controllers without awaiting controller or IO termination"
+  },
+  "lifecycleOrdering": [
+    "closePipes schedules asynchronous close",
+    "tracking.finished/saveOutcome",
+    "release",
+    "result.complete",
+    "controlFinished=true",
+    "supervisor.close calls shutdown without bounded await",
+    "JUnit TempDir cleanup"
+  ],
+  "confirmedFindings": [
+    "The failing cleanup target is the analysis run directory, not a reported SQLite or assertion failure.",
+    "The failure occurs during JUnit TempDir cleanup after the test body.",
+    "The CI log does not identify a locking PID or complete process/pipe cleanup timing."
+  ],
+  "diagnosis": "CLEANUP_RACE_PLAUSIBLE_UNCONFIRMED",
+  "safeFixDecision": "NO_PRODUCTION_CHANGE_UNTIL_REPRODUCED",
+  "candidateFixesIfConfirmed": [
+    "Retain exact pid and birth handles and add bounded ProcessHandle.onExit completion before confirming stopped.",
+    "Make pipe close completion part of bounded control cleanup; unresolved closure remains UNKNOWN.",
+    "Require consecutive stable stopped observations only if an isolated trace demonstrates an observation race."
+  ],
+  "unsafeShortcuts": [
+    "Do not add arbitrary test sleep.",
+    "Do not loosen stopped() or mark cleanup successful on missing observations.",
+    "Do not change assertions or deadlines to hide TempDir cleanup failure."
+  ],
+  "teamExecutionFailure": {
+    "test": "TeamExecutionTest.actualDelegationSharesRootBudgetAndDependencySnapshotBeforeGuardedAdoption",
+    "status": "UNKNOWN_ROOT_CAUSE",
+    "observed": "SUBAGENT_DEPENDENCIES Worker INTEGRATE ended UNKNOWN / WORKER_REMOTE_ERROR_UNKNOWN_500; bounded writer succeeded; baseline verify exited 0; dependent reader did not start.",
+    "qualification": "WorkerRpc redacts non-API exception details; no root-cause claim or fix is made."
+  },
+  "conclusion": "NOT_REPRODUCED_ROOT_CAUSE_UNKNOWN"
+}

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.38",
+  "recordedAt": "2026-11-30T20:19:51+08:00",
+  "status": "TEXT_SNAPSHOT_CAPTURE_TARGETED_PASSED_WITH_BOUNDARY_FIXES",
+  "scope": "Standalone bounded generic text capture slice for the alpha.38 retrieval design; no authorization, persistence, query API or model injection was changed.",
+  "source": {
+    "path": "core/src/main/java/dev/agentworkbench/publicsearch/TextSnapshotCapture.java",
+    "testPath": "core/src/test/java/dev/agentworkbench/publicsearch/TextSnapshotCaptureTest.java",
+    "sha256": "bf3ac43a50672d721ba1b38ef5382e189812e2da42f12d8fda61b4ac8fb17a9e",
+    "testSha256": "ea6ce24a2aeeeb28788405c82c7a4327c878f3fe0496bac6a2c6551626afc169",
+    "sensitiveFilenameFix": "credentials.<extension> is excluded before any file read",
+    "coverageFix": "all OMITTED and FAILED entries lower sourceSetComplete; unreadable directories also lower enumerationComplete; changed content stays FAILED",
+    "productionExistingSearchChanged": false
+  },
+  "verification": {
+    "platform": "Windows",
+    "suite": "dev.agentworkbench.publicsearch.TextSnapshotCaptureTest",
+    "tests": 12,
+    "passed": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "mavenExitCode": 0,
+    "mavenCloseCode": 0,
+    "java": "21.0.12.1",
+    "command": "mvn -o -B -ntp -Dtest=dev.agentworkbench.publicsearch.TextSnapshotCaptureTest test"
+  },
+  "coverage": [
+    "stable relative traversal and deterministic manifest digest",
+    "bounded file, total-byte, source-count, directory-count, depth and duration limits, including over-limit incompleteness",
+    "UTF-8 validation and NUL binary rejection",
+    "sensitive, hidden, build and symlink/reparse exclusions",
+    "pre/post file identity and directory mutation detection",
+    "read-denial and unreadable-directory completeness reporting",
+    "file growth beyond the read bound fails the capture"
+  ],
+  "limitations": [
+    "Standalone capture does not establish caller authorization or persist an immutable object snapshot.",
+    "Observed stability is not an operating-system atomic snapshot.",
+    "No query coordinator, candidate selection, request binding or UI/Engine roundtrip is claimed.",
+    "The full 144-run alpha.38 evaluation has not been executed."
+  ]
+}

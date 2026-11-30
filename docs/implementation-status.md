@@ -2,7 +2,19 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-11-30。
 
+## alpha.38 统一检索切片：generic text capture 基础设施
+
+版本声明已推进到 `0.2.0-alpha.38`。本轮先交付 I1 的来源基础：新增 `TextSnapshotCapture`，在调用方完成授权之前不读取任何模型或外部服务；它对真实目录进行稳定相对路径排序，保留 CAPTURED/OMITTED/FAILED 条目、逐项原因、UTF-8 内容摘要、文件身份和确定性 manifest 摘要，并对单文件、总字节、来源数、目录数、深度和时间设置上限。敏感、隐藏、构建、符号链接/重解析点、二进制、非法 UTF-8 和不支持类型均在读取或发布前明确记账；前后身份变化会终止捕获为 `FAILED/SOURCE_CHANGED_DURING_CAPTURE`。该实现是观察到的稳定读取，不冒称操作系统原子快照，也未接入 SQLite、授权主体、查询 API、候选选择、上下文注入或对象持久化。
+
+Windows Java 21 定向回归 `TextSnapshotCaptureTest` **12/12 通过，零失败/错误/跳过，Maven exit/close 0**；首次测试暴露 `credentials.txt` 被误读，已修正为在读取前按 `credentials.<extension>` 排除。独立审查发现普通读取失败、超大文件以及已记录的符号链接/特殊文件遗漏会被错误标记为完整；现在任何 OMITTED/FAILED 都降低来源集完整性，不可读目录也降低枚举完整性，读取期间变化导致 FAILED。回归覆盖读拒绝、目录不可读、静态超限、读取期间增长，以及完整/不完整来源集断言。证据见 [alpha.38 文本快照回执](qa/alpha38-text-snapshot-win32.json)。这项切片不能替代设计要求的授权查询、真实 Engine/HTTP 往返或 144 次 scenario-run。
+
+同轮修正了生产 UI 测试夹具的冷启动竞态：`openWorkspaceTask` 在进入研发任务页前等待“本地核心已连接”，再等待固定启动现场按钮可见；没有改全局超时、业务断言或产品逻辑。相关 1440/430px 测试 2/2 通过，1440px 并发重复 10/10 通过。准确候选 CI 的 macOS 原失败仍保留为历史事实，需以新提交的三端 CI 重新验证。
+
 ## alpha.37 SOURCE 捕获跨平台夹具复验
+
+准确候选提交 `371b245c8215a853e757a268f619688a1ff797d4` 的三平台 CI [Run 46393814566 attempt 1](https://github.com/lihe-he/multi-agent/actions/runs/46393814566) 已取得终态但整体失败：Ubuntu 通过；Windows 在核心回归中报告 `LanguageAnalysisSupervisorTest.observedChildOutlivingRootCannotDeliverAnEarlyResponse` 的 JUnit 临时目录清理占用错误，以及 `TeamExecutionTest.actualDelegationSharesRootBudgetAndDependencySnapshotBeforeGuardedAdoption` 的依赖读取任务 `UNKNOWN` / `WORKER_REMOTE_ERROR_UNKNOWN_500`；macOS 核心 1341 项通过，但生产 UI 的 293 项中 `checkpoints.spec.ts:57` 等待“固定启动现场的任务”按钮超时（293 通过、1 失败）。这些日志尚不足以证明任一根因或修复。准确回执的 Windows 失败日志 SHA-256 为 `dd5479d0ed5c47f67369c03767279e8f496d60bae018a329444d59bf89563a57`，macOS 为 `1386c7405b7cc742a9d9eba79113948c349f15f05d5c17664a9cd416120966b7`。
+
+候选提交的隔离全量核心回归没有终态：48 份 Surefire 报告共记录 916 项、零失败/错误、31 跳过，但缺少 `TeamExecutionTest` 报告，日志没有 Maven 成功或失败结论，检查时也没有活跃测试进程。因此它是不完整验证，不能记为通过。上述事实已写入 [alpha.37 QA 回执](qa/alpha37-capture-fixture-repair-win32.json)，不覆盖原有完整回归失败记录。
 
 针对准确提交 `50e137e74c894a5b23a5de344abbc7c75fdde5d7` 的原 push CI [Run 46370538183 attempt 1](https://github.com/lihe-he/multi-agent/actions/runs/46370538183)，macOS 在 SOURCE 捕获/Engine 往返步骤失败，Windows 在核心回归步骤失败，Ubuntu 通过。macOS 报告指向 `SourceObjectStore` 目录身份检查，但没有记录实际 UUID fixture 路径，无法据此确认路径别名是根因。候选仅把捕获夹具新建的 `data` 目录改为其真实路径；对象库生产代码、断言和期限不变。独立静态审查为 `PASS_WITH_LIMITS`。Windows 隔离 Maven 实测 `SourceSnapshotCaptureRoundtrip` **24/24 通过，零失败/错误/跳过，exit/close 0**；候选源码摘要与当前改动相符，输入、主源码/POM、历史 `core/target` 和 `package.json` 均保持。此结果不是 macOS 实测，不证明原 macOS 失败根因或修复有效性，也不是完整回归。回执见 [alpha.37 SOURCE 夹具复验](qa/alpha37-capture-fixture-repair-win32.json)。
 

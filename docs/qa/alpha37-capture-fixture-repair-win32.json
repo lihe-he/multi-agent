@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "release": "0.2.0-alpha.37",
   "baselineHead": "50e137e74c894a5b23a5de344abbc7c75fdde5d7",
-  "recordedAt": "2026-11-30T17:10:00+08:00",
-  "status": "WINDOWS_FIXTURE_ONLY_PASSED_MACOS_RETEST_AND_EXACT_CANDIDATE_CI_PENDING",
+  "recordedAt": "2026-11-30T20:30:00+08:00",
+  "status": "WINDOWS_FIXTURE_ONLY_PASSED_CANDIDATE_CI_FAILED",
   "scope": "Canonicalize the fresh fixture data path used by SOURCE capture tests; no production object store behavior changes.",
   "change": {
     "path": "core/src/test/java/dev/agentworkbench/SourceSnapshotCaptureRoundtrip.java",
@@ -71,8 +71,22 @@
       "errors": 0,
       "mavenExitCode": 1,
       "failedBeforeCleanup": "The original 3-second child-ready wait expired before the test reached JUnit TempDir cleanup.",
+      "stopGraceMillis": 600,
+      "lifecycleOrdering": [
+        "closePipes schedules asynchronous close",
+        "tracking.finished/saveOutcome",
+        "release",
+        "result.complete",
+        "controlFinished=true"
+      ],
+      "testTeardown": [
+        "supervisor.close calls controllers.shutdown without awaiting controller or IO termination",
+        "test waits for resources==0",
+        "JUnit TempDir cleanup runs"
+      ],
       "evidence": ".runtime/alpha37-windows-supervisor-diagnostic-01/result.json",
-      "qualification": "Does not identify the original CI cleanup-error cause."
+      "diagnosis": "CLEANUP_RACE_PLAUSIBLE_UNCONFIRMED",
+      "qualification": "Does not identify the original CI cleanup-error cause; no production change is justified until process, pipe and cleanup completion ordering is observed in an isolated reproduction."
     }
   },
   "originalExactCommitCi": {
@@ -84,11 +98,42 @@
     "macos": "failure in required SOURCE capture and Engine model-tool roundtrip",
     "windows": "failure in core tests and package",
     "url": "https://github.com/lihe-he/multi-agent/actions/runs/46370538183",
-    "candidateCommitCi": "PENDING"
+    "candidateCommitCi": {
+      "runId": 46393814566,
+      "attempt": 1,
+      "headSha": "371b245c8215a853e757a268f619688a1ff797d4",
+      "result": "FAILURE",
+      "ubuntu": "success",
+      "macos": "failure in UI interaction tests: checkpoints.spec.ts:57 timed out waiting for the fixed-start-task button; 293 passed, 1 failed",
+      "windows": "failure in core tests and package: LanguageAnalysisSupervisorTest temp-directory cleanup error and TeamExecutionTest dependency-reader UNKNOWN_500 timeout",
+      "failureLogSha256": {
+        "windows": "dd5479d0ed5c47f67369c03767279e8f496d60bae018a329444d59bf89563a57",
+        "macos": "1386c7405b7cc742a9d9eba79113948c349f15f05d5c17664a9cd416120966b7"
+      },
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/46393814566"
+    }
+  },
+  "candidateFullCoreVerification": {
+    "status": "INCOMPLETE_NO_TERMINAL_RESULT",
+    "reports": 48,
+    "testsReported": 916,
+    "failuresReported": 0,
+    "errorsReported": 0,
+    "skipped": 31,
+    "missingReport": "dev.agentworkbench.TeamExecutionTest",
+    "mavenTerminalResult": null,
+    "activeProcessAtInspection": false,
+    "evidence": {
+      "observer": ".runtime/alpha37-full-core-shortpath-01/stdout.log",
+      "isolatedReports": "D:\\a37f-20261130\\target\\surefire-reports",
+      "startReceipt": ".runtime/alpha37-full-core-shortpath-01/start.json"
+    },
+    "qualification": "Partial Surefire reports and the absence of a live process do not establish a full-core pass or failure; the run has no Maven terminal outcome."
   },
   "limitations": [
     "Windows targeted fixture success does not prove macOS cause or behavior.",
-    "The complete local core run remains failed; targeted green suites do not override it.",
+    "The previous full local core run remains failed; the candidate full-core run is incomplete and has no terminal result.",
+    "Candidate commit 371b245c8215a853e757a268f619688a1ff797d4 failed exact three-platform CI.",
     "The Windows supervisor cleanup error remains unexplained.",
     "No full M1, M2, or M3 acceptance is claimed."
   ]

@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.2.0-alpha.38 开发候选 — 统一检索来源基础
+
+新增有界 generic text capture 基础设施，为统一查询的来源、遗漏和覆盖账本提供确定性输入。捕获支持稳定排序、UTF-8 校验、逐项 SHA-256、manifest 摘要、敏感/构建/隐藏/链接排除、文件与总量上限，以及文件/目录身份变化检测。独立审查后修正完整性标记：任何 OMITTED 条目与普通读取失败都会降低来源覆盖，目录不可读还标记枚举不完整；读取期间变化保持 FAILED。增加读拒绝、目录不可读、静态超限和读取期间增长四项回归；Windows Java 21 定向测试 12/12 通过。生产 UI 夹具增加连接状态和目标按钮的显式可见等待，相关回归 2/2 通过并发 10/10 通过。
+
+本候选仍未完成统一查询 API、公共浏览主体、持久化查询/选择/反馈记录、真实 Engine/HTTP 上下文绑定、144 次评测或完整 M1/T31。alpha.37 的准确候选 CI 失败和 Windows supervisor/Team Worker 未确认根因均保留在 QA 记录中。
+
 ## 0.2.0-alpha.37 候选 — API 根阶段 SOURCE 分析
 
 将宿主 authority 解算、实际 TypeScript/metadata 捕获、保护对象库、登记快照与 `source_symbols` 模型工具接入 API 普通根和团队根。模型仅提供封闭 query；原 operation、根派发、AgentRun、活跃 Worker 私有 claim、权限与实际 workspace 持续复验。schema 14→15 增加持久 authority、capture 绑定和 analysis view；固定 optionsDigest、可信库 manifest、namespace/文件身份与原 captureCoverage 共同绑定查询视图。v1 保持兼容，产品 SOURCE 显式使用协议 2。

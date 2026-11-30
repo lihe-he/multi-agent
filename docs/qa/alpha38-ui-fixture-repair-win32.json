@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.38",
+  "recordedAt": "2026-11-30T19:22:00+08:00",
+  "status": "UI_FIXTURE_TARGETED_PASSED",
+  "scope": "Stabilize the browser fixture cold-start navigation after the alpha.37 macOS UI timeout; no product component, business assertion or global timeout changed.",
+  "change": {
+    "path": "web/tests/fixtures/workspaces.ts",
+    "sha256": "7DB747E9426AABAC309417A029F2FD7A76A1C8BA2CE4210FF05EE547D9100A4B",
+    "behavior": [
+      "wait for the local core connected button after page.goto",
+      "wait for the fixed-start-task button after opening the tasks page",
+      "retain the existing click and business assertions"
+    ]
+  },
+  "verification": [
+    {
+      "command": "npm run test:ui -- --grep \"撤销失效成果保留原成功回执并要求新现场验证\" --workers=1",
+      "tests": 2,
+      "passed": 2,
+      "failures": 0,
+      "errors": 0,
+      "workers": 1
+    },
+    {
+      "command": "npm run test:ui -- --grep \"撤销失效成果保留原成功回执并要求新现场验证 1440px\" --workers=2 --repeat-each=10",
+      "tests": 10,
+      "passed": 10,
+      "failures": 0,
+      "errors": 0,
+      "workers": 2,
+      "repeatEach": 10
+    }
+  ],
+  "qualification": "These targeted Windows runs support the fixture race diagnosis but do not establish macOS CI success or full UI acceptance."
+}
