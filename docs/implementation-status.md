@@ -2,6 +2,18 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-12-01。
 
+## alpha.45 公共项目文件查询与检索账本业务闭环
+
+版本声明推进至 `0.2.0-alpha.45`。本轮将 alpha.38—alpha.41 的捕获、关键词协调器、主体解析和账本 schema 接成受限同步服务。`PublicQueryService` 只接受本地桌面 `LOCAL_OWNER`，并只读取当前项目绑定的 `PROJECT_FILES`；条件固定为 `KEYWORD_V1`。新增创建、读取和候选分页三个 HTTP 路由。创建在项目作用域内以 `requestId` 幂等，重用时比较 canonical 条件、主体和授权摘要；不一致返回 409。响应移除绝对 `sourcePath`。
+
+账本在同一 store 事务内保存查询头、状态修订、状态事件、来源快照、候选和遗漏。状态以 revision、expected state 与 authority digest 做 CAS；捕获完成后先进入 `RUNNING`，再在同事务内写入快照、候选、遗漏、覆盖/计时/终态摘要并发布 `COMPLETED`、`PARTIAL` 或 `FAILED`。候选发布后没有更新入口。查询候选使用 queryId 绑定的明文 `afterOrdinal` keyset 游标，每页限制 1—100；它不是不透明的跨查询 cursor。核心重新打开时将 `QUEUED`、`CAPTURING`、`RUNNING` 和 `CANCEL_REQUESTED` 标记为 `INTERRUPTED/CORE_REOPENED_NO_REPLAY`，不自动重放。
+
+文件捕获在数据库锁外执行；开始、发布、读取和分页前在宿主事实锁内重新解析并核对授权。捕获后核验或发布前核验发现授权变化时，查询收口为 `INTERRUPTED/AUTHORITY_CHANGED_BEFORE_PUBLICATION`，不发布快照或候选。realpath/目录身份核验仍在锁外，无法锁住外部目录同时变化；结果只能表述为观察到的稳定捕获，不能宣称操作系统级原子快照。
+
+Windows 固定 OpenJDK 21 的 alpha.45 定向集合为 **93/93**（9 套，零失败、错误、跳过，Maven `BUILD SUCCESS`）；最终审查后的公共查询与路由回归为 **15/15**，覆盖空 manifest 和捕获失败时授权漂移；完整核心 `verify` 为 **1453 项，0 失败、0 错误、31 条件跳过，BUILD SUCCESS**。完整核心运行发生在最后两项边界修复之前；随后以 `-DskipTests package` 重新编译并生成最终 alpha.45 JAR，QA 另保存修复后的 15 项焦点回归，不能把两次执行合并为一次全量结果。证据与首次 JSON 失败记录见 [alpha.45 QA](qa/alpha45-public-query-win32.json)，固定 Cassandra keyset 分页和 Temporal CAS/恢复的取舍见 [公共查询研究](research/public-query-2026-12-01.md)。
+
+本轮不宣称 MCP/TASK_USER 查询、异步队列或取消 API、memory/session 来源、上下文选择、真实模型请求绑定、诊断 UI、反馈、语义检索、144 次固定评测或完整 M1/T31 已完成。准确提交的三端 CI、长期运行和发布验收仍需后续迭代。
+
 ## alpha.44 授权范围捕获 no-follow 边界
 
 版本声明推进至 `0.2.0-alpha.44`。范围捕获在授权主体的稳定投影内遍历：范围外普通文件以及属性失败后无法安全分类的子项不会改变公开状态、枚举/来源覆盖、原因计数或 manifest。必要祖先仅由显式目录事实或 `SecureDirectoryStream.newDirectoryStream(..., NOFOLLOW_LINKS)` 的安全探针确认后产生匿名枚举缺口；不再使用会跟随符号链接的目录探测。精确授权文件属性失败仍发布 `FAILED/READ_ATTRIBUTES_FAILED`，通用 `scope == null` 路径保持原语义。

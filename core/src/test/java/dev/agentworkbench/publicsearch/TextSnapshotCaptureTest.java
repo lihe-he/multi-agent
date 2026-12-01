@@ -1,5 +1,7 @@
 package dev.agentworkbench.publicsearch;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -7,7 +9,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -36,6 +40,32 @@ class TextSnapshotCaptureTest {
         assertEquals("BUILD_DIRECTORY_EXCLUDED", snapshot.entries().get(2).reason());
         assertTrue(snapshot.manifestDigest().matches("[0-9a-f]{64}"));
         assertTrue(snapshot.manifestJson().contains("OBSERVED_STABLE_CAPTURE"));
+        assertWellFormedManifest(snapshot, 1);
+    }
+
+    @Test
+    void scopedManifestIsOneCompleteJsonObjectBoundToItsDigest() throws Exception {
+        write("src/main.ts", "export const main = 1;\n");
+        TextSnapshotCapture.Scope scope = new TextSnapshotCapture.Scope() {
+            @Override public String digest() { return "c".repeat(64); }
+            @Override public boolean permits(String path) { return QueryPathScope.relative(path, false); }
+            @Override public boolean mayDescend(String directory) { return QueryPathScope.relative(directory, true); }
+        };
+        JsonNode manifest = assertWellFormedManifest(new TextSnapshotCapture().capture(temporary, scope), 2);
+        assertEquals("c".repeat(64), manifest.get("scopeDigest").asText());
+        assertEquals("SCOPED_TEXT_CAPTURE_V1", manifest.get("capturePolicy").asText());
+    }
+
+    private static JsonNode assertWellFormedManifest(TextSnapshotCapture.Snapshot snapshot, int schemaVersion) throws Exception {
+        JsonNode manifest = new ObjectMapper().readTree(snapshot.manifestJson());
+        assertTrue(manifest.isObject());
+        assertEquals(schemaVersion, manifest.get("schemaVersion").asInt());
+        assertEquals("OBSERVED_STABLE_CAPTURE", manifest.get("policy").asText());
+        assertEquals(snapshot.coverage().status(), manifest.get("coverage").get("status").asText());
+        assertEquals(snapshot.entries().size(), manifest.get("entries").size());
+        assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(snapshot.manifestJson().getBytes(StandardCharsets.UTF_8))),
+            snapshot.manifestDigest());
+        return manifest;
     }
 
     @Test

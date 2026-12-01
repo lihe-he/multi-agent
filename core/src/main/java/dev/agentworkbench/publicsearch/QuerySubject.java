@@ -49,6 +49,10 @@ public final class QuerySubject {
     public String sourcePath() { return optional("sourcePath"); }
     public String scopeDigest() { return optional("scopeDigest"); }
     public Map<String, Object> asMap() { return fields; }
+    /**
+     * 返回完整已解析授权投影的稳定摘要；账本 CAS 与读取归属都以它为准。
+     */
+    public String authorityDigest() { return QueryAuthorityJson.digest(fields); }
 
     /**
      * 任务用户查询携带可执行的冻结范围；未解析令牌主体不能据此读取文件。

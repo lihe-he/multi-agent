@@ -720,7 +720,7 @@ public final class TextSnapshotCapture {
             if (reasonIndex++ > 0) builder.append(',');
             builder.append(json(reason.getKey())).append(':').append(reason.getValue());
         }
-        builder.append("},\"policy\":\"OBSERVED_STABLE_CAPTURE\"}");
+        builder.append("}},\"policy\":\"OBSERVED_STABLE_CAPTURE\"}");
         return builder.toString();
     }
 

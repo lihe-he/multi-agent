@@ -92,6 +92,7 @@ public class ExecutionStore implements AutoCloseable {
                 statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS source_snapshots_authority_reference ON source_snapshots(snapshot_id,task_id,authority_digest)");
                 statement.execute("CREATE TABLE IF NOT EXISTS source_analysis_views(analysis_view_id TEXT NOT NULL PRIMARY KEY,snapshot_id TEXT NOT NULL,task_id TEXT NOT NULL,authority_digest TEXT NOT NULL,descriptor_json TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(snapshot_id,task_id,authority_digest) REFERENCES source_snapshots(snapshot_id,task_id,authority_digest))");
                 RetrievalLedgerSchema.initialize(statement);
+                RetrievalLedger.recover(opened);
                 statement.execute("CREATE TABLE IF NOT EXISTS session_messages(sequence INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,session_id TEXT NOT NULL,request_id TEXT NOT NULL,body TEXT NOT NULL,UNIQUE(session_id,request_id))");
                 statement.execute("CREATE INDEX IF NOT EXISTS session_messages_cursor ON session_messages(session_id,sequence)");
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_session_project ON entities(kind,json_extract(body,'$.projectId'))");
@@ -404,6 +405,90 @@ public class ExecutionStore implements AutoCloseable {
             throw new ApiException(409, "SOURCE 快照元数据损坏，已拒绝读取");
         }
     }
+
+    synchronized RetrievalStart beginRetrievalQuery(String queryId, String requestId, dev.agentworkbench.publicsearch.QuerySubject subject,
+                                                    dev.agentworkbench.publicsearch.QueryCondition condition,
+                                                    Map<String, Object> capabilities) {
+        if (subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_USER) throw new ApiException(403, "公共项目文件查询需要已解析的本地项目主体");
+        if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{8,160}")) throw new ApiException(400, "查询 requestId 必须为 8 至 160 个安全字符");
+        String scope = "PROJECT_USER:" + subject.projectId();
+        Map<String, Object> existing;
+        try { existing = RetrievalLedger.find(connection, scope, requestId); }
+        catch (Exception exception) { throw failure(exception); }
+        if (existing != null) {
+            if (!condition.digest().equals(existing.get("conditionDigest")) || !subject.authorityDigest().equals(existing.get("authorityDigest"))
+                    || !subject.asMap().equals(existing.get("subject")) || !condition.toMap().equals(existing.get("condition"))) {
+                throw new ApiException(409, "查询 requestId 已用于不同条件或授权版本");
+            }
+            return new RetrievalStart(existing, false);
+        }
+        java.util.concurrent.atomic.AtomicReference<Map<String, Object>> created = new java.util.concurrent.atomic.AtomicReference<>();
+        transaction(() -> {
+            RetrievalLedger.create(connection, queryId, requestId, subject, condition, capabilities);
+            created.set(RetrievalLedger.query(connection, queryId));
+        });
+        return new RetrievalStart(created.get(), true);
+    }
+
+    synchronized boolean transitionRetrievalQuery(String queryId, long revision, String from, String authorityDigest, String to, String reason) {
+        java.util.concurrent.atomic.AtomicBoolean changed = new java.util.concurrent.atomic.AtomicBoolean();
+        transaction(() -> changed.set(RetrievalLedger.transition(connection, queryId, revision, from, authorityDigest, to, reason)));
+        return changed.get();
+    }
+
+    synchronized boolean publishRetrievalQuery(String queryId, long revision, String authorityDigest, String snapshotId,
+                                               Map<String, Object> snapshot, List<Map<String, Object>> candidates,
+                                               List<Map<String, Object>> omissions, Map<String, Object> coverage,
+                                               Map<String, Object> timing, Map<String, Object> result, String finalStatus) {
+        if (!Set.of("COMPLETED", "PARTIAL", "FAILED").contains(finalStatus)) throw new ApiException(400, "查询终态无效");
+        RetrievalLedger.validatePublication(snapshot, candidates, omissions, coverage, timing, result);
+        java.util.concurrent.atomic.AtomicBoolean published = new java.util.concurrent.atomic.AtomicBoolean();
+        transaction(() -> {
+            if (!RetrievalLedger.transition(connection, queryId, revision, "CAPTURING", authorityDigest, "RUNNING", "CAPTURE_COMPLETE_PUBLICATION_STARTED")) return;
+            RetrievalLedger.publish(connection, queryId, snapshotId, snapshot, candidates, omissions, coverage, timing, result);
+            if (!RetrievalLedger.transition(connection, queryId, revision + 1, "RUNNING", authorityDigest, finalStatus, "IMMUTABLE_RESULT_PUBLISHED")) throw new SQLException("retrieval publication CAS lost");
+            published.set(true);
+        });
+        return published.get();
+    }
+
+    synchronized boolean finishRetrievalQuery(String queryId, long revision, String expectedState, String authorityDigest,
+                                              String finalStatus, String reason, Map<String, Object> coverage,
+                                              Map<String, Object> timing, Map<String, Object> result) {
+        if (!Set.of("FAILED", "INTERRUPTED", "CANCELLED", "UNKNOWN").contains(finalStatus)) throw new ApiException(400, "查询失败终态无效");
+        java.util.concurrent.atomic.AtomicBoolean changed = new java.util.concurrent.atomic.AtomicBoolean();
+        transaction(() -> {
+            if (!RetrievalLedger.transition(connection, queryId, revision, expectedState, authorityDigest, finalStatus, reason)) return;
+            RetrievalLedger.failure(connection, queryId, coverage, timing, result); changed.set(true);
+        });
+        return changed.get();
+    }
+
+    synchronized Map<String, Object> retrievalQuery(String queryId) {
+        try { return RetrievalLedger.query(connection, queryId); }
+        catch (Exception exception) { throw failure(exception); }
+    }
+
+    synchronized Map<String, Object> retrievalQueryForRequest(String projectId, String requestId) {
+        try { return RetrievalLedger.find(connection, "PROJECT_USER:" + projectId, requestId); }
+        catch (Exception exception) { throw failure(exception); }
+    }
+
+    synchronized Map<String, Object> retrievalCandidatePage(String queryId, long afterOrdinal, int requestedLimit) {
+        if (afterOrdinal < 0 || requestedLimit < 1 || requestedLimit > 100) throw new ApiException(400, "候选游标或每页上限无效");
+        try { return RetrievalLedger.candidates(connection, queryId, afterOrdinal, requestedLimit); }
+        catch (Exception exception) { throw failure(exception); }
+    }
+
+    synchronized List<Map<String, Object>> retrievalQueryEvents(String queryId) {
+        try (var query = connection.prepareStatement("SELECT sequence,from_status,to_status,revision,authority_digest,reason,observed_at FROM retrieval_query_events WHERE query_id=? ORDER BY sequence")) {
+            query.setString(1, queryId); List<Map<String, Object>> result = new ArrayList<>();
+            try (var rows = query.executeQuery()) { while (rows.next()) result.add(obj("sequence", rows.getLong(1), "fromStatus", rows.getString(2), "toStatus", rows.getString(3), "revision", rows.getLong(4), "authorityDigest", rows.getString(5), "reason", rows.getString(6), "observedAt", rows.getString(7))); }
+            return result;
+        } catch (Exception exception) { throw failure(exception); }
+    }
+
+    record RetrievalStart(Map<String, Object> query, boolean created) { }
 
     private static void requireSourceCas(long expectedRevision, String expectedState, String expectedAuthorityDigest, Set<String> states) {
         if (expectedRevision < 0 || expectedRevision == Long.MAX_VALUE || expectedState == null || !states.contains(expectedState)) throw new ApiException(400, "无效的 SOURCE 捕获 CAS 条件");

@@ -37,6 +37,7 @@ public class WorkbenchController {
     private final FileToolHistory fileTools;
     private final CheckpointExportHistory checkpointHistory;
     private final TerminalExportHistory terminalHistory;
+    private final PublicQueryService publicQueries;
 
     public WorkbenchController(ExecutionStore store, WorkbenchCatalog catalog, WorkbenchEngine engine, WorkspaceRuntime runtime, ResourceManager resources, PlanValidator validator, ObjectMapper mapper, ConfigurableApplicationContext application) {
         this.store = store; this.catalog = catalog; this.engine = engine; this.runtime = runtime; this.resources = resources; this.validator = validator; this.mapper = mapper;
@@ -44,6 +45,7 @@ public class WorkbenchController {
         this.fileTools = new FileToolHistory(store, catalog, runtime);
         this.checkpointHistory = new CheckpointExportHistory(store, runtime, mapper);
         this.terminalHistory = new TerminalExportHistory(store, mapper);
+        this.publicQueries = runtime == null ? null : new PublicQueryService(store, runtime);
     }
 
     @GetMapping("/health")
@@ -133,6 +135,30 @@ public class WorkbenchController {
 
     @GetMapping("/projects/{id}/search")
     public Map<String, Object> search(@PathVariable String id, @RequestParam(defaultValue = "") String q) { return catalog.search(id, q); }
+
+    @PostMapping("/projects/{id}/queries")
+    public Map<String, Object> createProjectQuery(@PathVariable String id, @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject,
+                                                  @RequestBody Map<String, Object> body) {
+        return publicQueries().create(subject, id, body);
+    }
+
+    @GetMapping("/projects/{id}/queries/{queryId}")
+    public Map<String, Object> projectQuery(@PathVariable String id, @PathVariable String queryId,
+                                            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return publicQueries().get(subject, id, queryId);
+    }
+
+    @GetMapping("/projects/{id}/queries/{queryId}/candidates")
+    public Map<String, Object> projectQueryCandidates(@PathVariable String id, @PathVariable String queryId,
+            @RequestParam(defaultValue = "0") long afterOrdinal, @RequestParam(defaultValue = "50") int limit,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return publicQueries().candidates(subject, id, queryId, afterOrdinal, limit);
+    }
+
+    private PublicQueryService publicQueries() {
+        if (publicQueries == null) throw new ApiException(503, "公共检索服务未初始化");
+        return publicQueries;
+    }
 
     @GetMapping("/projects/{id}")
     public Map<String, Object> project(@PathVariable String id) { return store.get("project", id); }

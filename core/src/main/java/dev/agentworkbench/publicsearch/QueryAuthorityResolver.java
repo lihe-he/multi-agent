@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import static dev.agentworkbench.Json.obj;
 import static dev.agentworkbench.publicsearch.QueryAuthorityJson.denied;
@@ -114,6 +115,34 @@ public final class QueryAuthorityResolver {
             case PROJECT_GRANT -> throw denied("MCP 项目主体必须重新验证授权");
             case LOCAL_OWNER -> subject;
         };
+    }
+
+    /**
+     * 在宿主事实锁内复核持久授权事实，并在同一临界区执行只访问数据库的动作。
+     * 物理目录核验须先由 requireCurrent 在锁外完成；本方法不读取文件系统。
+     */
+    public <T> T withCurrentFacts(QuerySubject subject, Supplier<T> action) {
+        Objects.requireNonNull(subject); Objects.requireNonNull(action);
+        synchronized (facts.monitor()) {
+            requireCurrentFactsLocked(subject);
+            return action.get();
+        }
+    }
+
+    private void requireCurrentFactsLocked(QuerySubject subject) {
+        if (subject.kind() != QuerySubject.Kind.PROJECT_USER) throw denied("当前查询主体不支持锁内授权复核");
+        ProjectState current = projectState(subject.projectId(), "");
+        if (!samePath(QueryAuthorityJson.text(current.binding(), "path"), subject.sourcePath())) throw denied("查询目录绑定已变化，请重新查询");
+        same(subject, QuerySubject.resolvedProject(subject.projectId(), current.projectDigest(), QueryAuthorityJson.id(current.binding(), "id"),
+            QueryAuthorityJson.version(current.binding(), "version"), QueryAuthorityJson.id(current.node(), "id"),
+            QueryAuthorityJson.version(current.node(), "version"), subject.sourcePath()));
+    }
+
+    private static boolean samePath(String stored, String resolved) {
+        try {
+            Path expected = Path.of(stored);
+            return expected.isAbsolute() && expected.normalize().equals(Path.of(resolved).normalize());
+        } catch (java.nio.file.InvalidPathException exception) { return false; }
     }
 
     public QuerySubject requireCurrent(QuerySubject subject, GrantFacts grants) {

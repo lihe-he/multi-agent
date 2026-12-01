@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.45",
+  "recordedAt": "2026-12-01",
+  "status": "PUBLIC_QUERY_TARGETED_AND_CORE_PASSED_WITH_LIMITS",
+  "scope": "同步桌面 LOCAL_OWNER + PROJECT_FILES + KEYWORD_V1 公共查询、持久检索账本、授权复核、状态 CAS、不可变发布和 queryId 绑定的明文 afterOrdinal 分页",
+  "baseCommit": "3fdf60359df0f1fe90cee6976080409d7ece6c01",
+  "environment": {
+    "platform": "Windows",
+    "java": "21.0.13+9",
+    "node": "24.18.0",
+    "npm": "11.6.0"
+  },
+  "verification": {
+    "targetedBeforeFinalReview": {
+      "log": ".runtime/alpha45-targeted-attempt2.log",
+      "suites": 9,
+      "tests": 93,
+      "passed": 93,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "mavenResult": "BUILD SUCCESS"
+    },
+    "publicQueryServiceAfterNullManifestReview": {
+      "command": "mvn -B -ntp -Dtest=dev.agentworkbench.PublicQueryServiceTest test",
+      "tests": 10,
+      "passed": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "mavenResult": "BUILD SUCCESS",
+      "note": "Historical focused run retained; the later final-review run below supersedes it for the current source tree."
+    },
+    "publicQueryAndRouteAfterFinalReview": {
+      "log": ".runtime/alpha45-final-query-tests2.log",
+      "command": "mvn -B -ntp -Dtest=dev.agentworkbench.PublicQueryServiceTest,dev.agentworkbench.PublicQueryRouteTest test",
+      "tests": 15,
+      "passed": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "mavenResult": "BUILD SUCCESS",
+      "coverage": [
+        "idempotent replay and condition conflict",
+        "concurrent requestId creation",
+        "authority drift before replay/read and after capture",
+        "interrupted publication",
+        "store reopen recovery",
+        "empty manifest business validation returns ApiException 400",
+        "capture failure after authority drift is interrupted instead of failed"
+      ]
+    },
+    "coreVerifyBeforeNullManifestReview": {
+      "log": ".runtime/alpha45-core-verify-attempt2.log",
+      "tests": 1453,
+      "passed": 1453,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 31,
+      "mavenResult": "BUILD SUCCESS",
+      "jar": "core/target/agent-workbench-core-0.2.0-alpha.45.jar",
+      "finishedAt": "2026-12-01T17:25:37+08:00",
+      "note": "This full run preceded the final null-manifest and capture-failure authority-race fixes; the focused post-fix run above covers the changed paths."
+    },
+    "finalJarPackageAfterReview": {
+      "log": ".runtime/alpha45-final-package.log",
+      "command": "mvn -B -ntp -DskipTests package",
+      "mavenResult": "BUILD SUCCESS",
+      "jar": "core/target/agent-workbench-core-0.2.0-alpha.45.jar",
+      "note": "Recompiled and repackaged after the final production-code fixes; this is a package check, not a replacement for the full verify."
+    }
+  },
+  "implementationChecks": [
+    "LOCAL_OWNER is required at the service boundary; project-scoped MCP tokens are rejected by the local filter.",
+    "Only PROJECT_FILES and KEYWORD_V1 are accepted; memory/session sources are table-shape reservations.",
+    "requestId is compared with canonical condition, subject and authority digest within project scope.",
+    "CAS state transitions and events share the SQLite transaction; publication writes snapshot, candidates, omissions and final summaries together.",
+    "Capture and realpath checks run outside the database lock; publication/read authorization is rechecked under the host facts monitor.",
+    "Reopen marks QUEUED, CAPTURING, RUNNING and CANCEL_REQUESTED as INTERRUPTED without replay.",
+    "Candidate pagination is queryId-bound plain afterOrdinal keyset pagination, not an opaque public cursor."
+  ],
+  "retainedFailures": [
+    {
+      "path": ".runtime/alpha45-targeted-failure1/",
+      "status": "FAILED_RETAINED",
+      "reason": "An earlier isolated publication attempt exposed a JSON EOF/storage-shape failure; the attempt was retained and is not counted as a passing verification."
+    }
+  ],
+  "limitations": [
+    "The full core run and focused fix run are separate executions; the focused run does not replace the full run, and the full run preceded the null-manifest fix.",
+    "No exact alpha.45 commit three-platform CI result has been verified yet.",
+    "No MCP/TASK_USER query, asynchronous queue/cancel API, ACTIVE memory/session source, context selection/model binding, diagnostics UI, feedback, semantic retrieval or 144-run evaluation is delivered.",
+    "Filesystem identity verification is outside the database lock and cannot prevent an external directory change after verification.",
+    "This is a synchronous observed capture, not an operating-system atomic snapshot or a complete M1/T31 acceptance."
+  ],
+  "openSourceResearch": "docs/research/public-query-2026-12-01.md"
+}

@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.2.0-alpha.45 开发候选 — 公共项目文件查询与检索账本业务闭环
+
+新增受限的同步公共查询服务和三个桌面 HTTP 路由：创建查询、读取查询、读取候选分页。入口只接受本地桌面 `LOCAL_OWNER`，查询条件只接受 `KEYWORD_V1` 与 `PROJECT_FILES`。`requestId` 在项目作用域内幂等；条件或当前授权摘要不同返回冲突。查询账本新增请求头、状态修订与事件、来源快照、候选、遗漏、覆盖/计时/终态摘要；创建、`CAPTURING`、发布和失败收口使用事务内 CAS，结果发布后不改写候选。捕获和发布前文件 I/O 在数据库锁外执行，发布/读取前在锁内重新核验授权；捕获期授权变化收口为 `INTERRUPTED`，核心重开将未终结查询标记为 `INTERRUPTED/CORE_REOPENED_NO_REPLAY`。
+
+查询候选使用绑定 queryId 的明文 `afterOrdinal` keyset 游标，接口限制每页 1—100 条；这不是不透明的跨查询 cursor。当前不接入 MCP/TASK_USER、异步队列或取消 API、memory/session 来源、上下文选择、真实模型请求绑定、诊断 UI、反馈、语义检索或 144 次固定评测。Java 21 Windows 定向集合 **93/93 通过**（9 套，零失败、错误、跳过，Maven `BUILD SUCCESS`），最终审查后的公共查询与路由回归 **15/15 通过**；完整核心 **1453 项，0 失败、0 错误、31 条件跳过，BUILD SUCCESS**。完整核心运行早于最后两项边界修复，修复后的 15 项焦点回归单独记录。失败尝试 `.runtime/alpha45-targeted-failure1/` 与开源取舍记录分别保留，见 [alpha.45 QA](./docs/qa/alpha45-public-query-win32.json) 和 [公共查询研究](./docs/research/public-query-2026-12-01.md)。
+
 ## 0.2.0-alpha.44 开发候选 — 授权范围捕获的 no-follow 边界
 
 范围捕获现在将授权范围作为公开投影：范围外普通文件或无法安全分类的子项不会改变状态、覆盖率、原因计数或 manifest。必要祖先只在显式确认的目录或带 `NOFOLLOW_LINKS` 的安全目录句柄探针确认后产生匿名枚举缺口，任何目录探测都不跟随符号链接；精确授权文件属性失败仍保留为可见失败条目。新增 AccessDenied、二次属性失败、目录链接和必要祖先边界回归。固定 OpenJDK 21 隔离与主树定向回归均为 80/80，通过零失败、错误和跳过；交付包 manifest、patch 与源码摘要一致，独立复核为 `PASS_WITH_LIMITS`。公共 HTTP/MCP 查询、业务账本 CAS、不可变发布、memory/session、上下文绑定、诊断 UI、反馈及完整 M1/T31 仍待交付。

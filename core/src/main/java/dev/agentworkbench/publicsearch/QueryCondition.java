@@ -91,7 +91,7 @@ public record QueryCondition(String kind, String query, Set<SourceKind> sourceKi
     }
 
     public Map<String, Object> toMap() {
-        return new LinkedHashMap<>(Map.of("kind", kind, "query", query, "sourceKinds", sourceKinds.stream().map(Enum::name).toList(), "limit", limit));
+        return new LinkedHashMap<>(Map.of("kind", kind, "query", query, "sourceKinds", sourceKinds.stream().map(Enum::name).sorted().toList(), "limit", limit));
     }
 
     /**
