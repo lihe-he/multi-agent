@@ -2,6 +2,10 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-12-01。
 
+## alpha.43 终端超限提示与迟到回执
+
+版本声明推进至 `0.2.0-alpha.43`。终端控制提示由轻量 setter 更新；成功的 RESIZE/INPUT/STOP ACK 仅发布回执状态，不再无条件清空独立消息。新增长度超过 16 KiB 的 Unicode 粘贴和迟到 RESIZE ACK 交错回归；测试先观察 ACK 后动作历史刷新，再断言拒绝提示仍显示且没有 INPUT 请求。Web 生产构建通过，`terminals.spec.ts` 40/40 通过，相关终端/粘贴用例 19/19 通过。当前回执为浏览器协议 fixture UI 证据，不替代真实终端核心或三端 CI 验收。
+
 ## alpha.42 真实任务用户查询授权
 
 版本声明推进至 `0.2.0-alpha.42`，SQLite schema 保持 16。`WorkbenchCatalog` 在完成 workflow 对合同权限的扩充后生成 `execution.queryPermissions`；执行重新授权时重建该策略，客户端同名字段不被采纳。固定策略使用 read/search 能力与合同范围，要求已确认的当前合同与保存策略一致；旧任务缺少策略或授权变化时拒绝，不默认全项目范围。

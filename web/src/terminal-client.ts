@@ -126,22 +126,23 @@ export class TerminalActionChannel {
     if (!this.disposed) this.change({ controlled: !!this.lease, claiming: this.claiming, sending: this.sending, queuedBytes: this.queuedBytes,
       queuedActions: this.queue.length, stopping: this.stopping, message: this.message, unresolvedRequestId: this.unresolved?.requestId, lastAction: this.lastAction });
   }
+  private setMessage(value: string) { this.message = value; }
   private clearControl() { this.controlRevision++; this.lease = undefined; this.queue = []; this.queuedBytes = 0; this.requestedResize = undefined; }
   observe(session: TerminalSession) {
     if (session.id !== this.terminalId) return;
     this.observed = session;
     if (this.lease && (session.state !== 'RUNNING' || session.inputFenced || session.controllerGeneration !== this.lease.generation || session.controllerId !== this.lease.terminal.controllerId)) {
-      this.clearControl(); this.message = '当前控制已结束或被其他窗口接管，此窗口只查看原输出。'; this.publish();
+      this.clearControl(); this.setMessage('当前控制已结束或被其他窗口接管，此窗口只查看原输出。'); this.publish();
     }
   }
   setReadable(value: boolean) { this.readable = value; if (value) void this.drain(); }
-  leaveControl() { this.clearControl(); this.message = '已切回查看模式；原 shell 保留。'; this.publish(); }
+  leaveControl() { this.clearControl(); this.setMessage('已切回查看模式；原 shell 保留。'); this.publish(); }
   dispose() { this.disposed = true; this.clearControl(); }
 
   async acquire(expectedGeneration: number) {
     if (this.disposed || this.claiming || this.sending || this.unresolved) return;
     const revision = this.controlRevision;
-    this.claiming = true; this.message = ''; this.publish();
+    this.claiming = true; this.setMessage(''); this.publish();
     try {
       const controllerId = window.crypto.randomUUID();
       const lease = await terminalRequest<TerminalControl>(`/terminals/${encodeURIComponent(this.terminalId)}/control`, { expectedGeneration, controllerId });
@@ -152,23 +153,23 @@ export class TerminalActionChannel {
       if (!this.readable || this.observed?.state !== 'RUNNING' || this.observed.inputFenced
           || this.observed.controllerGeneration > lease.generation) throw new Error('原终端状态已变化，此窗口保持查看模式。');
       this.lease = lease; this.observed = lease.terminal; this.stopping = false;
-      this.metadata(lease.terminal); this.message = '此窗口已取得控制。关闭页面会保留原 shell。';
-    } catch (error) { if (!this.disposed && revision === this.controlRevision) { this.clearControl(); this.message = (error as Error).message; } }
+      this.metadata(lease.terminal); this.setMessage('此窗口已取得控制。关闭页面会保留原 shell。');
+    } catch (error) { if (!this.disposed && revision === this.controlRevision) { this.clearControl(); this.setMessage((error as Error).message); } }
     finally { this.claiming = false; this.publish(); }
   }
 
   input(bytes: Uint8Array) {
     if (!this.lease || !this.readable || this.stopping || this.unresolved || this.observed?.state !== 'RUNNING' || this.observed.inputFenced) return;
-    if (bytes.length < 1 || bytes.length > TERMINAL_INPUT_BYTES) { this.message = '一次输入最多 16 KiB；本次粘贴或输入未发送。'; this.publish(); return; }
-    if (this.queuedBytes + bytes.length > QUEUE_BYTES) { this.message = '待发送输入已达到 32 KiB；本次输入未发送，请等待原动作确认。'; this.publish(); return; }
+    if (bytes.length < 1 || bytes.length > TERMINAL_INPUT_BYTES) { this.setMessage('一次输入最多 16 KiB；本次粘贴或输入未发送。'); this.publish(); return; }
+    if (this.queuedBytes + bytes.length > QUEUE_BYTES) { this.setMessage('待发送输入已达到 32 KiB；本次输入未发送，请等待原动作确认。'); this.publish(); return; }
     const last = this.queue.at(-1);
     if (last?.kind === 'INPUT' && last.bytes.length + bytes.length <= TERMINAL_INPUT_BYTES) {
       const joined = new Uint8Array(last.bytes.length + bytes.length); joined.set(last.bytes); joined.set(bytes, last.bytes.length); last.bytes = joined;
     } else {
-      if (this.queue.length >= QUEUE_ACTIONS) { this.message = '终端待发送动作已满；本次输入未发送。'; this.publish(); return; }
+      if (this.queue.length >= QUEUE_ACTIONS) { this.setMessage('终端待发送动作已满；本次输入未发送。'); this.publish(); return; }
       this.queue.push({ kind: 'INPUT', bytes: new Uint8Array(bytes) });
     }
-    this.queuedBytes += bytes.length; this.publish(); void this.drain();
+    this.queuedBytes += bytes.length; this.setMessage(''); this.publish(); void this.drain();
   }
   resize(columns: number, rows: number) {
     if (!this.lease || this.stopping || this.unresolved || !this.readable) return;
@@ -184,7 +185,7 @@ export class TerminalActionChannel {
   }
   stop() {
     if (!this.lease || this.stopping || this.unresolved) return;
-    this.queue = []; this.queuedBytes = 0; this.stopping = true; this.queue.push({ kind: 'STOP' }); this.publish(); void this.drain();
+    this.queue = []; this.queuedBytes = 0; this.stopping = true; this.queue.push({ kind: 'STOP' }); this.setMessage(''); this.publish(); void this.drain();
   }
 
   private verify(action: TerminalAction, expected: ExpectedAction) {
@@ -210,8 +211,8 @@ export class TerminalActionChannel {
     if (!this.disposed) {
       this.lastAction = action;
       if (action && ['ACKNOWLEDGED', 'REJECTED', 'WITHDRAWN'].includes(action.state)) {
-        this.unresolved = undefined; this.message = `原动作已核对（${action.state}）；需显式重新取得控制。`;
-      } else this.message = '原动作仍未取得完整确认；只查看输出和原记录，不重发输入。';
+        this.unresolved = undefined; this.setMessage(`原动作已核对（${action.state}）；需显式重新取得控制。`);
+      } else this.setMessage('原动作仍未取得完整确认；只查看输出和原记录，不重发输入。');
       this.sending = false; this.publish();
     }
   }
@@ -241,15 +242,16 @@ export class TerminalActionChannel {
           lease.nextSequence = expected.sequence + 1;
           if (queued.kind === 'RESIZE' && this.observed) this.observed = { ...this.observed, columns: queued.columns, rows: queued.rows };
           if (queued.kind === 'STOP') this.clearControl();
-          this.message = ''; this.publish();
+          // Acknowledgements do not clear independent input refusals or control notices.
+          this.publish();
         } else {
           this.clearControl();
           if (!action || ['INTENT', 'DISPATCHED', 'UNKNOWN'].includes(action.state)) this.unresolved = expected;
-          this.message = action?.state === 'REJECTED' || action?.state === 'WITHDRAWN' ? '原动作已拒绝或撤回；需查看最新状态后重新取得控制。' : '原动作回执未确认；输入已停止，保留原编号供核对。';
+          this.setMessage(action?.state === 'REJECTED' || action?.state === 'WITHDRAWN' ? '原动作已拒绝或撤回；需查看最新状态后重新取得控制。' : '原动作回执未确认；输入已停止，保留原编号供核对。');
           this.publish();
         }
       }
-    } catch (error) { this.clearControl(); this.message = (error as Error).message; }
+    } catch (error) { this.clearControl(); this.setMessage((error as Error).message); }
     finally { this.sending = false; this.publish(); }
   }
 }

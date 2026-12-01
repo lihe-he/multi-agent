@@ -23,7 +23,7 @@ async function fixture(page: Page, options: { supported?: boolean; empty?: boole
   const sessions: any[] = options.empty ? [] : [original], actions = new Map<string, any>(), requests: any[] = [];
   base.task.terminalProtocolVersion = options.supported === false ? undefined : 1; base.task.workspace = original.workspace; base.task.version = 'a'.repeat(64);
   base.task.state = options.empty ? 'PAUSED' : 'RUNNING'; base.task.pendingTerminalId = options.empty ? undefined : original.id; base.task.terminal = options.empty ? undefined : original;
-  let secret = '', actionGate: Promise<void> | undefined, outputGate: Promise<void> | undefined, startGate: Promise<void> | undefined, controlGate: Promise<void> | undefined;
+  let secret = '', actionGate: Promise<void> | undefined, actionGateKind = 'INPUT', outputGate: Promise<void> | undefined, startGate: Promise<void> | undefined, controlGate: Promise<void> | undefined;
   const record = (request: any, body?: unknown) => requests.push({ method: request.method(), path: new URL(request.url()).pathname, query: new URL(request.url()).search,
     authorization: request.headers().authorization, body });
   await page.route('**/api/tasks/*/terminals**', async route => {
@@ -64,7 +64,7 @@ async function fixture(page: Page, options: { supported?: boolean; empty?: boole
       if (body.kind === 'RESIZE') { original.columns = columns; original.rows = rows; }
       if (body.kind === 'STOP') { original.state = 'CANCELLED'; original.inputFenced = true; original.outputIntegrity = 'COMPLETE'; base.task.state = 'PAUSED'; base.task.pendingTerminalId = undefined; }
       if (action.state === 'UNKNOWN') { original.state = 'UNKNOWN'; original.inputFenced = true; original.outputIntegrity = 'UNCONFIRMED'; }
-      if (body.kind === 'INPUT' && actionGate) await actionGate;
+      if (body.kind === actionGateKind && actionGate) await actionGate;
       if (body.kind === 'INPUT' && settings.loseAck) { settings.loseAck = false; return route.abort(); }
       return route.fulfill({ json: action });
     }
@@ -77,7 +77,7 @@ async function fixture(page: Page, options: { supported?: boolean; empty?: boole
     }
     return route.fulfill({ json: settings.metadataOverride || original });
   });
-  return { ...base, original, settings, sessions, actions, requests, setActionGate: (gate?: Promise<void>) => { actionGate = gate; },
+  return { ...base, original, settings, sessions, actions, requests, setActionGate: (gate?: Promise<void>, kind = 'INPUT') => { actionGate = gate; actionGateKind = kind; },
     setOutputGate: (gate?: Promise<void>) => { outputGate = gate; }, setStartGate: (gate?: Promise<void>) => { startGate = gate; },
     setControlGate: (gate?: Promise<void>) => { controlGate = gate; } };
 }
@@ -340,6 +340,24 @@ test('坏摘要保留最后排空的字节游标，不跳过原输出缺口', as
 test('超过16KiB的Unicode粘贴整次拒绝，不形成输入动作', async ({ page }) => {
   const source = await fixture(page), panel = await open(page); await control(page, panel); await paste(page, '测'.repeat(6000));
   await expect(panel.getByRole('status').filter({ hasText: '一次输入最多 16 KiB' })).toBeVisible(); expect(source.requests.filter(request => request.body?.kind === 'INPUT')).toEqual([]); expect(source.errors).toEqual([]);
+});
+test('旧尺寸调整回执不清除随后拒绝的大粘贴提示', async ({ page }) => {
+  const source = await fixture(page), panel = await open(page); let release!: () => void;
+  source.setActionGate(new Promise<void>(resolve => { release = resolve; }), 'RESIZE');
+  try {
+    await control(page, panel);
+    await expect.poll(() => source.requests.filter(request => request.body?.kind === 'RESIZE').length).toBe(1);
+    await paste(page, '测'.repeat(6000));
+    const notice = panel.getByRole('status').filter({ hasText: '一次输入最多 16 KiB' });
+    await expect(notice).toBeVisible();
+    await panel.locator('.terminal-actions summary').click();
+    await expect(panel.locator('.terminal-action-row')).toHaveCount(1);
+    const actionHistoryReads = source.requests.filter(request => request.path.endsWith('/actions') && request.method === 'GET').length;
+    release(); source.setActionGate(undefined);
+    await expect.poll(() => source.requests.filter(request => request.path.endsWith('/actions') && request.method === 'GET').length, { timeout: 1000 }).toBe(actionHistoryReads + 1);
+    await expect(notice).toBeVisible();
+    expect(source.requests.filter(request => request.body?.kind === 'INPUT')).toEqual([]); expect(source.errors).toEqual([]);
+  } finally { release(); source.setActionGate(undefined); }
 });
 test('新建响应丢失后读取原启动记录，禁止建立第二个shell', async ({ page }) => {
   const source = await fixture(page, { empty: true }); source.settings.loseStart = true; const panel = await open(page);
