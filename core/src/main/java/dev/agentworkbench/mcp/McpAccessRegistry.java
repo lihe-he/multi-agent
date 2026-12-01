@@ -17,7 +17,7 @@ import static dev.agentworkbench.Json.*;
  * 外部 MCP 客户端使用项目限定的会话令牌，不能取得桌面管理权限。
  */
 @Component
-public class McpAccessRegistry {
+public class McpAccessRegistry implements dev.agentworkbench.publicsearch.QueryAuthorityResolver.GrantFacts {
     private final Map<String, Grant> grants = new ConcurrentHashMap<>();
 
     public Map<String, Object> issue(String projectId) {
@@ -47,6 +47,16 @@ public class McpAccessRegistry {
     public QuerySubject subject(String authorization) {
         Grant grant = find(authorization);
         return grant == null ? null : QuerySubject.projectGrant(grant.projectId(), grant.id());
+    }
+
+    /**
+     * 返回当前 grant 绑定的项目；撤销或未知 grant 不产生授权事实。
+     */
+    @Override
+    public String projectId(String grantId) {
+        if (grantId == null || grantId.isBlank()) throw new ApiException(409, "MCP 项目授权不存在或已撤销");
+        return grants.values().stream().filter(grant -> grant.id().equals(grantId)).map(Grant::projectId).findFirst()
+            .orElseThrow(() -> new ApiException(409, "MCP 项目授权不存在或已撤销"));
     }
 
     private Map<String, Object> visible(Grant grant) { return obj("id", grant.id(), "projectId", grant.projectId(), "endpoint", "/api/mcp/rpc/" + grant.projectId(), "createdAt", grant.createdAt(), "scope", "PROJECT_READ_ONLY", "credentialStorage", "SESSION_ONLY"); }

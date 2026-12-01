@@ -41,14 +41,27 @@ final class RetrievalLedger {
         }
     }
 
+    static List<Map<String, Object>> pending(Connection connection, int limit) throws Exception {
+        List<String> ids = new java.util.ArrayList<>();
+        try (var query = connection.prepareStatement("SELECT query_id FROM retrieval_queries WHERE status='QUEUED' ORDER BY created_at,query_id LIMIT ?")) {
+            query.setInt(1, limit);
+            try (var rows = query.executeQuery()) { while (rows.next()) ids.add(rows.getString(1)); }
+        }
+        List<Map<String, Object>> result = new java.util.ArrayList<>();
+        for (String id : ids) result.add(query(connection, id));
+        return List.copyOf(result);
+    }
+
     static void create(Connection connection, String queryId, String requestId, QuerySubject subject, QueryCondition condition,
-                       Map<String, Object> capabilities) throws Exception {
+                       Map<String, Object> capabilities, String captureScopeDigest) throws Exception {
         String time = now(), authority = json(subject.asMap());
-        try (var insert = connection.prepareStatement("INSERT INTO retrieval_queries(query_id,project_id,subject_kind,subject_json,idempotency_scope,client_request_id,condition_json,condition_digest,authority_digest,policy_digest,capabilities_json,status,revision,created_at,updated_at) VALUES(?,?,'PROJECT_USER',?,?,?,?,?,?,?,?,'QUEUED',0,?,?)")) {
-            insert.setString(1, queryId); insert.setString(2, subject.projectId()); insert.setString(3, authority);
-            insert.setString(4, "PROJECT_USER:" + subject.projectId()); insert.setString(5, requestId); insert.setString(6, json(condition.toMap()));
-            insert.setString(7, condition.digest()); insert.setString(8, subject.authorityDigest()); insert.setString(9, subject.captureScope().digest());
-            insert.setString(10, json(capabilities)); insert.setString(11, time); insert.setString(12, time); insert.executeUpdate();
+        String scope = subject.kind() == QuerySubject.Kind.PROJECT_GRANT
+            ? "PROJECT_GRANT:" + subject.projectId() + ":" + subject.grantId() : "PROJECT_USER:" + subject.projectId();
+        try (var insert = connection.prepareStatement("INSERT INTO retrieval_queries(query_id,project_id,subject_kind,subject_json,idempotency_scope,client_request_id,condition_json,condition_digest,authority_digest,policy_digest,capabilities_json,status,revision,created_at,updated_at) VALUES(?,?,?, ?,?,?,?,?,?,?,?,'QUEUED',0,?,?)")) {
+            insert.setString(1, queryId); insert.setString(2, subject.projectId()); insert.setString(3, subject.kind().name()); insert.setString(4, authority);
+            insert.setString(5, scope); insert.setString(6, requestId); insert.setString(7, json(condition.toMap()));
+            insert.setString(8, condition.digest()); insert.setString(9, subject.authorityDigest()); insert.setString(10, captureScopeDigest);
+            insert.setString(11, json(capabilities)); insert.setString(12, time); insert.setString(13, time); insert.executeUpdate();
         }
         event(connection, queryId, "QUEUED", "QUEUED", 0, subject.authorityDigest(), "QUERY_CREATED");
     }

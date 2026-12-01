@@ -1,0 +1,29 @@
+[
+  {
+    "repository": "modelcontextprotocol/specification",
+    "commit": "fc5ae9668276a3acec47edcc16ef80f2e522c0f9",
+    "path": "docs/specification/2025-06-18/server/tools.mdx",
+    "url": "https://raw.githubusercontent.com/modelcontextprotocol/specification/fc5ae9668276a3acec47edcc16ef80f2e522c0f9/docs/specification/2025-06-18/server/tools.mdx",
+    "sha256": "43dbcfa261e70462c635ec9884bc6e86bd54bb4f43eea440922211e0ad542e81",
+    "bytes": 10457,
+    "capturedAt": "2026-12-01"
+  },
+  {
+    "repository": "modelcontextprotocol/typescript-sdk",
+    "commit": "5ee54ee30ddc00a914a3d981880f87fdce0e6246",
+    "path": "packages/server/src/server/mcp.ts",
+    "url": "https://raw.githubusercontent.com/modelcontextprotocol/typescript-sdk/5ee54ee30ddc00a914a3d981880f87fdce0e6246/packages/server/src/server/mcp.ts",
+    "sha256": "0ee0919815fc3e5132e1eba93b3f9d4740aaa290576e48cbfd744fd71c55d019",
+    "bytes": 74580,
+    "capturedAt": "2026-12-01"
+  },
+  {
+    "repository": "modelcontextprotocol/java-sdk",
+    "commit": "6c0a020b4f6acdafc29ae3760cec8926c0dad17f",
+    "path": "mcp-core/src/main/java/io/modelcontextprotocol/spec/McpSchema.java",
+    "url": "https://raw.githubusercontent.com/modelcontextprotocol/java-sdk/6c0a020b4f6acdafc29ae3760cec8926c0dad17f/mcp-core/src/main/java/io/modelcontextprotocol/spec/McpSchema.java",
+    "sha256": "7f54429093ceb615ed766d678d7f78ff1cc11e45729c0ea2d73284a123b6dfe3",
+    "bytes": 195019,
+    "capturedAt": "2026-12-01"
+  }
+]

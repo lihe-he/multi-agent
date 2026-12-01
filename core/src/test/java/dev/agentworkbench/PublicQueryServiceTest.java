@@ -88,6 +88,22 @@ class PublicQueryServiceTest {
     }
 
     @Test
+    void alpha45ProjectQueryPolicyRemainsReadableAndIdempotentWhenDirectoryIsUnchanged() throws Exception {
+        QuerySubject subject = QueryAuthorities.host(store, runtime).resolveProjectUser("project-a");
+        Map<String, Object> created = service.create(QuerySubject.localOwner(), "project-a", request("request-legacy-policy-01", "needle", 3));
+        String queryId = str(map(created, "query"), "id");
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("data/workbench.sqlite"));
+             var statement = connection.prepareStatement("UPDATE retrieval_queries SET policy_digest=? WHERE query_id=?")) {
+            statement.setString(1, subject.captureScope().digest()); statement.setString(2, queryId);
+            assertEquals(1, statement.executeUpdate());
+        }
+
+        assertEquals("COMPLETED", str(map(service.get(QuerySubject.localOwner(), "project-a", queryId), "query"), "status"));
+        Map<String, Object> replay = service.create(QuerySubject.localOwner(), "project-a", request("request-legacy-policy-01", "needle", 3));
+        assertEquals(queryId, str(map(replay, "query"), "id"));
+    }
+
+    @Test
     void reusedRequestIdWithDifferentConditionIsConflict() {
         service.create(QuerySubject.localOwner(), "project-a", request("request-reuse-01", "needle", 3));
         ApiException exception = assertThrows(ApiException.class,

@@ -1,11 +1,10 @@
 # 版本记录
 
-## 0.2.0-alpha.45 开发候选 — 公共项目文件查询与检索账本业务闭环
+## 0.2.0-alpha.46 开发候选 — MCP 公共查询与可取消检索队列基础
 
-新增受限的同步公共查询服务和三个桌面 HTTP 路由：创建查询、读取查询、读取候选分页。入口只接受本地桌面 `LOCAL_OWNER`，查询条件只接受 `KEYWORD_V1` 与 `PROJECT_FILES`。`requestId` 在项目作用域内幂等；条件或当前授权摘要不同返回冲突。查询账本新增请求头、状态修订与事件、来源快照、候选、遗漏、覆盖/计时/终态摘要；创建、`CAPTURING`、发布和失败收口使用事务内 CAS，结果发布后不改写候选。捕获和发布前文件 I/O 在数据库锁外执行，发布/读取前在锁内重新核验授权；捕获期授权变化收口为 `INTERRUPTED`，核心重开将未终结查询标记为 `INTERRUPTED/CORE_REOPENED_NO_REPLAY`。
+在 alpha.45 的同步项目文件查询账本上接入项目限定 MCP `project_query` 工具。`tools/list` 申报固定的 `requestId/query/limit` JSON Schema；`tools/call` 严格拒绝未知参数，令牌只能访问精确 `/api/mcp/rpc/{projectId}`，查询使用过滤器注入的 `PROJECT_GRANT`，并将 grant 账本主体与重新解析的项目捕获主体分离。查询创建、重放、发布、失败收口和结果读取都复核 grant 与 project/binding/node 当前事实，响应移除绝对 `sourcePath`；旧 `project_search` 保留为兼容入口，不冒充新账本证据。
 
-查询候选使用绑定 queryId 的明文 `afterOrdinal` keyset 游标，接口限制每页 1—100 条；这不是不透明的跨查询 cursor。当前不接入 MCP/TASK_USER、异步队列或取消 API、memory/session 来源、上下文选择、真实模型请求绑定、诊断 UI、反馈、语义检索或 144 次固定评测。Java 21 Windows 定向集合 **93/93 通过**（9 套，零失败、错误、跳过，Maven `BUILD SUCCESS`），最终审查后的公共查询与路由回归 **15/15 通过**；完整核心 **1453 项，0 失败、0 错误、31 条件跳过，BUILD SUCCESS**。完整核心运行早于最后两项边界修复，修复后的 15 项焦点回归单独记录。失败尝试 `.runtime/alpha45-targeted-failure1/` 与开源取舍记录分别保留，见 [alpha.45 QA](./docs/qa/alpha45-public-query-win32.json) 和 [公共查询研究](./docs/research/public-query-2026-12-01.md)。
-
+新增 `RetrievalQueryQueue` 和对应持久 CAS：按 `created_at/query_id` 扫描 `QUEUED` 查询，支持单次领取、领取前取消、捕获/发布期间取消竞争、有限并发、关闭取消请求和存储故障保护。独立审查后区分授权拒绝与 CAS 竞败，拒绝项以 CAS 收口，避免最老的无效查询饿死队列。MCP RPC 保留十进制原始精度，`limit` 使用精确整数转换；捕获策略摘要绑定实际来源目录的不可逆摘要，不在账本中记录绝对路径。队列目前是可注入执行基础，尚未接入公共路由，因此不宣称异步产品 API 已完成。固定 MCP 规范、TypeScript SDK 和 Java SDK 源码回执见 [MCP 研究](./docs/research/mcp-project-query-2026-12-01.md)。本轮仍未完成 TASK_USER 查询、统一 memory/session、上下文选择/模型绑定、诊断 UI、反馈、语义检索、144 次评测或完整 M1/T31。
 ## 0.2.0-alpha.44 开发候选 — 授权范围捕获的 no-follow 边界
 
 范围捕获现在将授权范围作为公开投影：范围外普通文件或无法安全分类的子项不会改变状态、覆盖率、原因计数或 manifest。必要祖先只在显式确认的目录或带 `NOFOLLOW_LINKS` 的安全目录句柄探针确认后产生匿名枚举缺口，任何目录探测都不跟随符号链接；精确授权文件属性失败仍保留为可见失败条目。新增 AccessDenied、二次属性失败、目录链接和必要祖先边界回归。固定 OpenJDK 21 隔离与主树定向回归均为 80/80，通过零失败、错误和跳过；交付包 manifest、patch 与源码摘要一致，独立复核为 `PASS_WITH_LIMITS`。公共 HTTP/MCP 查询、业务账本 CAS、不可变发布、memory/session、上下文绑定、诊断 UI、反馈及完整 M1/T31 仍待交付。

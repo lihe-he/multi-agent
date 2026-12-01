@@ -2,6 +2,11 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-12-01。
 
+## alpha.46 MCP 公共查询与可取消检索队列基础
+
+版本声明推进至 `0.2.0-alpha.46`。在 alpha.45 同步项目文件查询账本上接入项目限定 MCP `project_query`：`tools/list` 固定申报 `requestId/query/limit`，`tools/call` 严格拒绝未知字段并以精确保留的十进制解析校验整数；MCP 过滤器只允许精确 `/api/mcp/rpc/{projectId}`，服务端使用 `PROJECT_GRANT` 账本主体与重新解析的 `PROJECT_USER` 捕获主体，创建、重放、发布、失败收口和读取均复核授权事实，响应移除绝对 `sourcePath`。只保存的捕获策略摘要同时绑定实际捕获目录与读取范围，避免绑定目录未递增版本时旧候选被重放。alpha.45 `PROJECT_USER` 查询仅在原目录和范围摘要均匹配时兼容读取及幂等重放；含额外 JSON 根值的请求被拒绝。旧 `project_search` 保留兼容，但不作为新账本证据。
+
+新增 `RetrievalQueryQueue` 及持久 CAS 基础：扫描 `QUEUED`、单次领取、领取前取消、捕获/发布期间取消竞争、有限并发、关闭取消请求和存储故障保护。独立审查发现并修复授权拒绝可能让队首查询长期占用扫描窗口的问题；领取 CAS 竞败与授权拒绝采用不同结果，明确拒绝项由 revision/state/authority CAS 收口为 `INTERRUPTED`，临时领取异常不再被误判为授权拒绝，查询保持原持久状态，仍排队的查询可由后续扫描重试。队列尚未接入公共路由，不能视为异步 API 完成。当前源码 Windows OpenJDK 21 六套定向回归为 **66/66**、零失败/错误/跳过；完整核心验证 **1461 项、0 失败/错误、31 条件跳过** 的既有结果早于本次复审修复；修复后本机全量核心验证正在运行，准确提交三平台 CI 尚未执行。生产 Web 构建、版本一致性与最终 alpha.46 JAR 打包通过。固定开源源码摘要和逐项证据见 [alpha.46 QA](qa/alpha46-public-query-mcp-win32.json) 与 [MCP 研究](research/mcp-project-query-2026-12-01.md)。TASK_USER 查询、统一 memory/session、上下文选择与真实模型绑定、诊断 UI、反馈、语义检索、144 次评测和完整 M1/T31 仍未闭环。
 ## alpha.45 公共项目文件查询与检索账本业务闭环
 
 版本声明推进至 `0.2.0-alpha.45`。本轮将 alpha.38—alpha.41 的捕获、关键词协调器、主体解析和账本 schema 接成受限同步服务。`PublicQueryService` 只接受本地桌面 `LOCAL_OWNER`，并只读取当前项目绑定的 `PROJECT_FILES`；条件固定为 `KEYWORD_V1`。新增创建、读取和候选分页三个 HTTP 路由。创建在项目作用域内以 `requestId` 幂等，重用时比较 canonical 条件、主体和授权摘要；不一致返回 409。响应移除绝对 `sourcePath`。

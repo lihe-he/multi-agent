@@ -409,22 +409,34 @@ public class ExecutionStore implements AutoCloseable {
     synchronized RetrievalStart beginRetrievalQuery(String queryId, String requestId, dev.agentworkbench.publicsearch.QuerySubject subject,
                                                     dev.agentworkbench.publicsearch.QueryCondition condition,
                                                     Map<String, Object> capabilities) {
-        if (subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_USER) throw new ApiException(403, "公共项目文件查询需要已解析的本地项目主体");
+        return beginRetrievalQuery(queryId, requestId, subject, condition, capabilities, subject.captureScope().digest());
+    }
+
+    synchronized RetrievalStart beginRetrievalQuery(String queryId, String requestId, dev.agentworkbench.publicsearch.QuerySubject subject,
+                                                    dev.agentworkbench.publicsearch.QueryCondition condition,
+                                                    Map<String, Object> capabilities, String captureScopeDigest) {
+        if (subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_USER
+            && subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_GRANT) throw new ApiException(403, "公共项目文件查询需要已解析的项目主体");
+        if (captureScopeDigest == null || !captureScopeDigest.matches("[0-9a-f]{64}")) throw new ApiException(400, "查询捕获范围摘要无效");
         if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{8,160}")) throw new ApiException(400, "查询 requestId 必须为 8 至 160 个安全字符");
-        String scope = "PROJECT_USER:" + subject.projectId();
+        String scope = subject.kind() == dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_GRANT
+            ? "PROJECT_GRANT:" + subject.projectId() + ":" + subject.grantId() : "PROJECT_USER:" + subject.projectId();
         Map<String, Object> existing;
         try { existing = RetrievalLedger.find(connection, scope, requestId); }
         catch (Exception exception) { throw failure(exception); }
         if (existing != null) {
+            boolean legacyProjectPolicy = subject.kind() == dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_USER
+                && subject.captureScope().digest().equals(existing.get("policyDigest"));
             if (!condition.digest().equals(existing.get("conditionDigest")) || !subject.authorityDigest().equals(existing.get("authorityDigest"))
-                    || !subject.asMap().equals(existing.get("subject")) || !condition.toMap().equals(existing.get("condition"))) {
+                    || !subject.asMap().equals(existing.get("subject")) || !condition.toMap().equals(existing.get("condition"))
+                    || (!captureScopeDigest.equals(existing.get("policyDigest")) && !legacyProjectPolicy)) {
                 throw new ApiException(409, "查询 requestId 已用于不同条件或授权版本");
             }
             return new RetrievalStart(existing, false);
         }
         java.util.concurrent.atomic.AtomicReference<Map<String, Object>> created = new java.util.concurrent.atomic.AtomicReference<>();
         transaction(() -> {
-            RetrievalLedger.create(connection, queryId, requestId, subject, condition, capabilities);
+            RetrievalLedger.create(connection, queryId, requestId, subject, condition, capabilities, captureScopeDigest);
             created.set(RetrievalLedger.query(connection, queryId));
         });
         return new RetrievalStart(created.get(), true);
@@ -434,6 +446,61 @@ public class ExecutionStore implements AutoCloseable {
         java.util.concurrent.atomic.AtomicBoolean changed = new java.util.concurrent.atomic.AtomicBoolean();
         transaction(() -> changed.set(RetrievalLedger.transition(connection, queryId, revision, from, authorityDigest, to, reason)));
         return changed.get();
+    }
+
+    /**
+     * 只扫描未领取的持久查询；宿主在实际领取前仍须重新核验当前授权。
+     */
+    synchronized List<Map<String, Object>> pendingRetrievalQueries(int limit) {
+        if (limit < 1 || limit > 100) throw new ApiException(400, "查询队列扫描上限无效");
+        try { return RetrievalLedger.pending(connection, limit); }
+        catch (Exception exception) { throw failure(exception); }
+    }
+
+    /**
+     * 领取与取消竞争原修订和授权摘要；零行更新不产生捕获或状态事件。
+     */
+    synchronized boolean claimRetrievalQuery(String queryId, long revision, String authorityDigest) {
+        requireRetrievalCas(revision, authorityDigest);
+        return transitionRetrievalQuery(queryId, revision, "QUEUED", authorityDigest, "CAPTURING", "ASYNC_CAPTURE_CLAIMED");
+    }
+
+    /**
+     * 未领取查询在同事务取消；已开始查询先记录请求，由原执行者返回后确认停止。
+     * 调用方须在同一宿主授权临界区内核对查询归属。
+     */
+    synchronized boolean requestRetrievalCancellation(String queryId, long revision, String authorityDigest) {
+        return requestRetrievalCancellation(queryId, revision, authorityDigest, "USER_QUERY_CANCEL_REQUESTED");
+    }
+
+    synchronized boolean requestRetrievalCancellation(String queryId, long revision, String authorityDigest, String reason) {
+        requireRetrievalCas(revision, authorityDigest);
+        if (reason == null || !reason.matches("[A-Z0-9_]{1,120}")) throw new ApiException(400, "查询取消原因代码无效");
+        Map<String, Object> current = retrievalQuery(queryId);
+        if (current == null || ((Number) current.get("revision")).longValue() != revision
+                || !authorityDigest.equals(current.get("authorityDigest"))) return false;
+        String state = str(current, "status");
+        if (!Set.of("QUEUED", "CAPTURING", "RUNNING").contains(state)) return false;
+        java.util.concurrent.atomic.AtomicBoolean changed = new java.util.concurrent.atomic.AtomicBoolean();
+        transaction(() -> {
+            if (!RetrievalLedger.transition(connection, queryId, revision, state, authorityDigest, "CANCEL_REQUESTED", reason)) return;
+            if ("QUEUED".equals(state)) {
+                if (!RetrievalLedger.transition(connection, queryId, revision + 1, "CANCEL_REQUESTED", authorityDigest,
+                        "CANCELLED", "QUERY_CANCELLED_BEFORE_CAPTURE")) throw new SQLException("retrieval cancellation CAS lost");
+                RetrievalLedger.failure(connection, queryId, obj("scanComplete", false, "sourceSetComplete", false,
+                    "candidateCount", 0, "returnedCount", 0, "resultLimitTruncated", false,
+                    "reasonCounts", obj("QUERY_CANCELLED_BEFORE_CAPTURE", 1)), obj("completedAt", now()),
+                    obj("errorCode", "QUERY_CANCELLED_BEFORE_CAPTURE"));
+            }
+            changed.set(true);
+        });
+        return changed.get();
+    }
+
+    private static void requireRetrievalCas(long revision, String authorityDigest) {
+        if (revision < 0 || revision >= Long.MAX_VALUE - 1 || authorityDigest == null || !authorityDigest.matches("[0-9a-f]{64}")) {
+            throw new ApiException(400, "查询修订或授权摘要无效");
+        }
     }
 
     synchronized boolean publishRetrievalQuery(String queryId, long revision, String authorityDigest, String snapshotId,

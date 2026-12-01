@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.46",
+  "recordedAt": "2026-12-01",
+  "status": "TARGETED_PASS_LOCAL_FULL_CORE_RUNNING",
+  "scope": "项目限定 MCP PROJECT_FILES 查询、持久检索队列领取/取消基础及授权、请求解析、旧账本兼容",
+  "baseCommit": "4d3caaf9edbe77f46bbfd47a1baaa47f2776d107",
+  "environment": {
+    "platform": "Windows",
+    "java": "21.0.13+9",
+    "maven": "3.9.11",
+    "node": "24.18.0",
+    "npm": "11.6.0"
+  },
+  "verification": {
+    "coreVerifyBeforeFinalReviewFixes": {
+      "command": "mvn -B -ntp -f core/pom.xml verify",
+      "log": ".runtime/alpha46-core-verify-final.log",
+      "finishedAt": "2026-12-01T21:20:25+08:00",
+      "tests": 1461,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 31,
+      "mavenResult": "BUILD SUCCESS",
+      "note": "该完整核心运行早于最终复审修复，不能代替后续定向回归。"
+    },
+    "targetedAfterFinalReviewFixes": {
+      "command": "mvn -B -ntp -f core/pom.xml -Dtest=dev.agentworkbench.mcp.McpIntegrationTest,dev.agentworkbench.mcp.McpProjectQueryTest,dev.agentworkbench.PublicQueryRouteTest,dev.agentworkbench.PublicQueryServiceTest,dev.agentworkbench.RetrievalLedgerSchemaTest,dev.agentworkbench.RetrievalQueryQueueTest test",
+      "log": ".runtime/alpha46-targeted-after-reliability-fix.log",
+      "finishedAt": "2026-12-01T22:39:19+08:00",
+      "suites": 6,
+      "tests": 66,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "mavenResult": "BUILD SUCCESS",
+      "coverage": [
+        "MCP 项目查询成功、幂等重放、撤销授权、未知参数、高精度小数拒绝、整数小数接受、JSON null 与尾随根值拒绝、未递增版本的绑定目录变更拒绝",
+        "alpha.45 PROJECT_USER 查询在原目录和范围不变时仍可读取与幂等重放",
+        "队列授权拒绝释放队首、LOST_RACE 与授权拒绝并发抢占不终止另一 worker 已领取的查询、领取和取消 CAS、临时领取异常保留 QUEUED 并由后续扫描重试"
+      ]
+    },
+    "coreVerifyAfterQueueReviewFix": {
+      "command": "mvn -B -ntp -f core/pom.xml verify",
+      "log": ".runtime/alpha46-core-verify-final-current.log",
+      "resultAtCommit": "RUNNING; no pass/fail claim",
+      "note": "提交时仍在执行，完成后更新结果；不复用复审修复前的全量验证作为当前结果。"
+    },
+    "retainedFailedTargetedAttempt": {
+      "log": ".runtime/alpha46-targeted-after-review.log",
+      "tests": 39,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "reason": "队列测试夹具仍用旧范围摘要格式创建新记录；已改为当前目录加范围策略摘要，之后复审又补充领取异常重试回归，最新六套回归 66/66 通过。"
+    },
+    "webProductionBuild": {
+      "command": "npm run build:web",
+      "result": "PASS",
+      "bundler": "Vite 8.3.6",
+      "modulesTransformed": 1624,
+      "note": "生产构建通过；主 JavaScript chunk 有超过 500 kB 的建议性警告。"
+    },
+    "versionConsistency": {
+      "command": "node tools/verify-version.mjs",
+      "result": "PASS",
+      "version": "0.2.0-alpha.46"
+    },
+    "finalJarPackage": {
+      "command": "mvn -B -ntp -f core/pom.xml -DskipTests package",
+      "log": ".runtime/alpha46-final-package.log",
+      "finishedAt": "2026-12-01T21:49:54+08:00",
+      "mavenResult": "BUILD SUCCESS",
+      "jar": "core/target/agent-workbench-core-0.2.0-alpha.46.jar",
+      "jarBytes": 44946763,
+      "jarSha256": "4d8e79f8c74f4252b0eb6335b473f3ab216be9219647f5112c5564218a8818a9"
+    },
+    "diffCheck": {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  },
+  "independentReviews": [
+    {
+      "area": "MCP project_query authorization and protocol parsing",
+      "result": "PASS_AFTER_FIXES",
+      "findingsResolved": [
+        "保留原始十进制精度并精确校验 limit",
+        "捕获策略摘要绑定来源目录和范围而不落盘绝对目录",
+        "alpha.45 查询的受限兼容读取/重放",
+        "null 与额外 JSON 根值拒绝"
+      ]
+    },
+    {
+      "area": "retrieval queue liveness and claim races",
+      "result": "PASS_AFTER_FINAL_FIXES",
+      "findingsResolved": [
+        "授权拒绝不会永久占据有序队首",
+        "仅本次明确领取的 worker 可执行通用收尾",
+        "LOST_RACE 或授权拒绝不能误结束他方已领取查询",
+        "领取回调的临时异常保留 QUEUED 状态供后续扫描重试"
+      ]
+    }
+  ],
+  "openSourceResearch": {
+    "document": "docs/research/mcp-project-query-2026-12-01.md",
+    "receipt": "docs/research/mcp-project-query-sources.json",
+    "sourceDigestsVerified": true,
+    "repositories": [
+      "modelcontextprotocol/specification@fc5ae9668276a3acec47edcc16ef80f2e522c0f9",
+      "modelcontextprotocol/typescript-sdk@5ee54ee30ddc00a914a3d981880f87fdce0e6246",
+      "modelcontextprotocol/java-sdk@6c0a020b4f6acdafc29ae3760cec8926c0dad17f"
+    ]
+  },
+  "limitations": [
+    "RetrievalQueryQueue 尚未接入公共路由；异步查询和公共取消 API 未交付。",
+    "TASK_USER 检索、统一 memory/session、上下文选择及真实模型绑定、诊断 UI、反馈、语义检索、144 次评测与完整 M1/T31 仍未完成。",
+    "尚未执行当前 alpha.46 提交的 GitHub Actions 三平台 CI；不得沿用 alpha.45 的 CI 结果。",
+    "此 QA 仅证明本机 Windows 构建及所列回归，不代表 macOS/Linux 或正式发布验收。"
+  ]
+}

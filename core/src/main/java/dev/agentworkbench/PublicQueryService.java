@@ -8,6 +8,9 @@ import dev.agentworkbench.publicsearch.QueryCoordinator;
 import dev.agentworkbench.publicsearch.QuerySubject;
 import dev.agentworkbench.publicsearch.TextSnapshotCapture;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
+import dev.agentworkbench.mcp.McpAccessRegistry;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,23 +27,39 @@ import static dev.agentworkbench.Json.*;
 /**
  * 同步执行项目用户的项目文件关键词查询；账本写入与结果读取都在当前授权复核的同一临界区内完成。
  */
+@Component
 public final class PublicQueryService {
     private final ExecutionStore store;
     private final QueryAuthorityResolver authorities;
     private final TextSnapshotCapture capture;
+    private final QueryAuthorityResolver.GrantFacts grantFacts;
     private final QueryCoordinator coordinator = new QueryCoordinator();
     private final Map<String, Object> capabilities = obj("items", QueryCapabilities.keywordOnly().asList());
 
     public PublicQueryService(ExecutionStore store, WorkspaceRuntime runtime) {
-        this(store, QueryAuthorities.host(store, runtime), new TextSnapshotCapture());
+        this(store, QueryAuthorities.host(store, runtime), new TextSnapshotCapture(), null);
     }
 
     PublicQueryService(ExecutionStore store, QueryAuthorityResolver authorities, TextSnapshotCapture capture) {
-        this.store = store; this.authorities = authorities; this.capture = capture;
+        this(store, authorities, capture, null);
+    }
+
+    public PublicQueryService(ExecutionStore store, WorkspaceRuntime runtime, QueryAuthorityResolver.GrantFacts grantFacts) {
+        this(store, QueryAuthorities.host(store, runtime), new TextSnapshotCapture(), grantFacts);
+    }
+
+    @Autowired
+    public PublicQueryService(ExecutionStore store, WorkspaceRuntime runtime, McpAccessRegistry grants) {
+        this(store, QueryAuthorities.host(store, runtime), new TextSnapshotCapture(), grants);
+    }
+
+    PublicQueryService(ExecutionStore store, QueryAuthorityResolver authorities, TextSnapshotCapture capture,
+                       QueryAuthorityResolver.GrantFacts grantFacts) {
+        this.store = store; this.authorities = authorities; this.capture = capture; this.grantFacts = grantFacts;
     }
 
     public Map<String, Object> create(QuerySubject authenticatedSubject, String projectId, Map<String, Object> body) {
-        if (authenticatedSubject == null || authenticatedSubject.kind() != QuerySubject.Kind.LOCAL_OWNER) throw new ApiException(403, "公共检索只接受本地桌面认证");
+        Authorities resolved = resolve(authenticatedSubject, projectId);
         if (body == null || !Set.of("requestId", "condition").equals(body.keySet())) throw new ApiException(400, "查询请求必须且只能包含 requestId 与 condition");
         if (!(body.get("requestId") instanceof String requestId) || !(body.get("condition") instanceof Map<?, ?> raw)) throw new ApiException(400, "查询 requestId 或 condition 类型无效");
         Map<String, Object> input = new LinkedHashMap<>();
@@ -50,11 +69,13 @@ public final class PublicQueryService {
         }
         QueryCondition condition = QueryCondition.fromMap(input);
         if (!condition.sourceKinds().equals(Set.of(QueryCondition.SourceKind.PROJECT_FILES))) throw new ApiException(400, "当前公共查询切片只支持 PROJECT_FILES 来源");
-        QuerySubject subject = authorities.resolveProjectUser(projectId);
+        QuerySubject subject = resolved.ledger();
+        QuerySubject captureSubject = resolved.capture();
         String queryId = UUID.randomUUID().toString();
         String authorityDigest = subject.authorityDigest();
-        Optional<Map<String, Object>> replay = authorities.withCurrentFacts(subject, () -> {
-            ExecutionStore.RetrievalStart start = store.beginRetrievalQuery(queryId, requestId, subject, condition, capabilities);
+        String captureScopeDigest = capturePolicyDigest(captureSubject);
+        Optional<Map<String, Object>> replay = withCurrent(resolved, () -> {
+            ExecutionStore.RetrievalStart start = store.beginRetrievalQuery(queryId, requestId, subject, condition, capabilities, captureScopeDigest);
             if (!start.created()) return Optional.of(view(start.query(), 0, condition.limit()));
             if (!store.transitionRetrievalQuery(queryId, 0, "QUEUED", authorityDigest, "CAPTURING", "SYNCHRONOUS_CAPTURE_STARTED")) {
                 throw new ApiException(409, "查询状态已变化，请重新读取");
@@ -67,14 +88,18 @@ public final class PublicQueryService {
         String startedAt = Instant.now().toString();
         TextSnapshotCapture.Snapshot snapshot;
         try {
-            snapshot = capture.capture(java.nio.file.Path.of(subject.sourcePath()), subject.captureScope());
+            snapshot = capture.capture(java.nio.file.Path.of(captureSubject.sourcePath()), captureSubject.captureScope());
         } catch (RuntimeException exception) {
-            return fail(subject, queryId, startedNanos, startedAt, condition.limit(), "CAPTURE_FAILED", exception.getClass().getSimpleName());
+            return fail(resolved, queryId, startedNanos, startedAt, condition.limit(), "CAPTURE_FAILED", exception.getClass().getSimpleName());
         }
 
         try {
-            QuerySubject current = authorities.requireCurrent(subject);
-            if (!subject.equals(current)) throw new ApiException(409, "查询授权在捕获期间已变化");
+            QuerySubject currentCapture = authorities.requireCurrent(captureSubject);
+            if (!captureSubject.equals(currentCapture)) throw new ApiException(409, "查询授权在捕获期间已变化");
+            if (subject.kind() == QuerySubject.Kind.PROJECT_GRANT) {
+                QuerySubject currentGrant = authorities.requireCurrent(subject, grantFacts);
+                if (!subject.equals(currentGrant)) throw new ApiException(409, "MCP 项目授权在捕获期间已变化");
+            }
         } catch (RuntimeException exception) {
             throw interrupted(queryId, authorityDigest, startedNanos, startedAt, exception);
         }
@@ -92,7 +117,7 @@ public final class PublicQueryService {
             "manifestJson", snapshot.manifestJson(), "coverage", captureCoverage(snapshot));
         AtomicBoolean authorityCurrent = new AtomicBoolean();
         try {
-            return authorities.withCurrentFacts(subject, () -> {
+            return withCurrent(resolved, () -> {
                 authorityCurrent.set(true);
                 if (!store.publishRetrievalQuery(queryId, 1, authorityDigest, UUID.randomUUID().toString(), snapshotRecord,
                         candidates, omissions, coverage, timing, summary, status)) throw new ApiException(409, "查询结果未能按当前状态发布");
@@ -105,40 +130,78 @@ public final class PublicQueryService {
     }
 
     public Map<String, Object> get(QuerySubject authenticatedSubject, String projectId, String queryId) {
-        QuerySubject subject = resolve(authenticatedSubject, projectId);
-        return authorities.withCurrentFacts(subject, () -> {
-            Map<String, Object> query = ownedQuery(subject, queryId);
+        Authorities resolved = resolve(authenticatedSubject, projectId);
+        return withCurrent(resolved, () -> {
+            Map<String, Object> query = ownedQuery(resolved, queryId);
             return view(query, 0, conditionLimit(query));
         });
     }
 
     public Map<String, Object> candidates(QuerySubject authenticatedSubject, String projectId, String queryId, long after, int limit) {
-        QuerySubject subject = resolve(authenticatedSubject, projectId);
-        return authorities.withCurrentFacts(subject, () -> {
-            Map<String, Object> query = ownedQuery(subject, queryId);
+        Authorities resolved = resolve(authenticatedSubject, projectId);
+        return withCurrent(resolved, () -> {
+            Map<String, Object> query = ownedQuery(resolved, queryId);
             return obj("query", safeQuery(query), "page", store.retrievalCandidatePage(queryId, after, limit));
         });
     }
 
-    private QuerySubject resolve(QuerySubject authenticatedSubject, String projectId) {
-        if (authenticatedSubject == null || authenticatedSubject.kind() != QuerySubject.Kind.LOCAL_OWNER) throw new ApiException(403, "公共检索只接受本地桌面认证");
-        return authorities.resolveProjectUser(projectId);
+    private Authorities resolve(QuerySubject authenticatedSubject, String projectId) {
+        if (authenticatedSubject == null) throw new ApiException(403, "公共检索缺少认证主体");
+        if (authenticatedSubject.kind() == QuerySubject.Kind.LOCAL_OWNER) {
+            QuerySubject captureSubject = authorities.resolveProjectUser(projectId);
+            return new Authorities(captureSubject, captureSubject);
+        }
+        if (authenticatedSubject.kind() != QuerySubject.Kind.PROJECT_GRANT || grantFacts == null) {
+            throw new ApiException(403, "公共检索只接受本地桌面或当前项目 MCP 授权");
+        }
+        if (!projectId.equals(authenticatedSubject.projectId())) throw new ApiException(403, "MCP 项目授权与请求项目不一致");
+        QuerySubject ledgerSubject = authorities.resolveProjectGrant(authenticatedSubject.grantId(), grantFacts);
+        QuerySubject captureSubject = authorities.resolveProjectUser(projectId);
+        if (!ledgerSubject.projectId().equals(captureSubject.projectId())
+            || !ledgerSubject.projectIdentityDigest().equals(captureSubject.projectIdentityDigest())
+            || !ledgerSubject.bindingId().equals(captureSubject.bindingId())
+            || ledgerSubject.bindingVersion() != captureSubject.bindingVersion()
+            || !ledgerSubject.nodeId().equals(captureSubject.nodeId())
+            || ledgerSubject.nodeVersion() != captureSubject.nodeVersion()) {
+            throw new ApiException(409, "MCP 项目授权与当前项目绑定不一致");
+        }
+        return new Authorities(ledgerSubject, captureSubject);
     }
 
-    private Map<String, Object> ownedQuery(QuerySubject subject, String queryId) {
+    private <T> T withCurrent(Authorities resolved, java.util.function.Supplier<T> action) {
+        if (resolved.ledger().kind() == QuerySubject.Kind.PROJECT_GRANT) {
+            return authorities.withCurrentGrantFacts(resolved.ledger(), grantFacts,
+                () -> authorities.withCurrentFacts(resolved.capture(), action));
+        }
+        return authorities.withCurrentFacts(resolved.capture(), action);
+    }
+
+    private Map<String, Object> ownedQuery(Authorities resolved, String queryId) {
+        QuerySubject subject = resolved.ledger();
         Map<String, Object> query = store.retrievalQuery(queryId);
         if (query == null || !subject.projectId().equals(str(query, "projectId"))) throw new ApiException(404, "查询记录不存在");
         if (!subject.authorityDigest().equals(str(query, "authorityDigest"))) throw new ApiException(409, "查询授权版本已变化，拒绝读取旧结果");
+        String policyDigest = str(query, "policyDigest");
+        boolean policyMatches = capturePolicyDigest(resolved.capture()).equals(policyDigest);
+        boolean legacyProjectPolicy = "PROJECT_USER".equals(str(map(query, "subject"), "kind"))
+            && resolved.capture().sourcePath().equals(str(map(query, "subject"), "sourcePath"))
+            && resolved.capture().captureScope().digest().equals(policyDigest);
+        if (!policyMatches && !legacyProjectPolicy) throw new ApiException(409, "查询捕获目录或范围已变化，拒绝读取旧结果");
         return query;
     }
 
-    private Map<String, Object> fail(QuerySubject subject, String queryId, long startedNanos, String startedAt, int limit, String code, String detail) {
+    private static String capturePolicyDigest(QuerySubject captureSubject) {
+        return RetrievalLedger.digest(captureSubject.sourcePath() + "\n" + captureSubject.captureScope().digest());
+    }
+
+    private Map<String, Object> fail(Authorities resolved, String queryId, long startedNanos, String startedAt, int limit, String code, String detail) {
+        QuerySubject subject = resolved.ledger();
         Map<String, Object> coverage = obj("scanComplete", false, "sourceSetComplete", false, "candidateCount", 0,
             "returnedCount", 0, "resultLimitTruncated", false, "reasonCounts", obj(code, 1));
         Map<String, Object> timing = timing(startedAt, startedNanos);
         AtomicBoolean authorityCurrent = new AtomicBoolean();
         try {
-            return authorities.withCurrentFacts(subject, () -> {
+            return withCurrent(resolved, () -> {
                 authorityCurrent.set(true);
                 if (!store.finishRetrievalQuery(queryId, 1, "CAPTURING", subject.authorityDigest(), "FAILED", code, coverage, timing, obj("errorCode", code, "errorType", detail))) {
                     throw new ApiException(409, "查询失败状态已变化");
@@ -220,4 +283,6 @@ public final class PublicQueryService {
     private static Map<String, Object> timing(String startedAt, long startedNanos) {
         return obj("startedAt", startedAt, "completedAt", Instant.now().toString(), "elapsedMillis", Math.max(0, (System.nanoTime() - startedNanos) / 1_000_000L));
     }
+
+    private record Authorities(QuerySubject ledger, QuerySubject capture) { }
 }

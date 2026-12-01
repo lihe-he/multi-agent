@@ -129,6 +129,29 @@ public final class QueryAuthorityResolver {
         }
     }
 
+    /**
+     * 在宿主事实锁内复核项目限定 MCP 主体；令牌本身由调用方提供当前 grant 映射。
+     * 该路径只读取数据库事实，不把 grant 主体升级为可直接读文件的本地主体。
+     */
+    public <T> T withCurrentGrantFacts(QuerySubject subject, GrantFacts grants, Supplier<T> action) {
+        Objects.requireNonNull(subject); Objects.requireNonNull(grants); Objects.requireNonNull(action);
+        synchronized (facts.monitor()) {
+            requireCurrentGrantFactsLocked(subject, grants);
+            return action.get();
+        }
+    }
+
+    private void requireCurrentGrantFactsLocked(QuerySubject subject, GrantFacts grants) {
+        if (subject.kind() != QuerySubject.Kind.PROJECT_GRANT) throw denied("当前查询主体不是项目授权");
+        String projectId = grants.projectId(subject.grantId());
+        if (!subject.projectId().equals(projectId)) throw denied("MCP 项目授权范围已变化");
+        ProjectState current = projectState(projectId, "");
+        QuerySubject expected = QuerySubject.resolvedGrant(subject.grantId(), QuerySubject.resolvedProject(projectId,
+            current.projectDigest(), QueryAuthorityJson.id(current.binding(), "id"), QueryAuthorityJson.version(current.binding(), "version"),
+            QueryAuthorityJson.id(current.node(), "id"), QueryAuthorityJson.version(current.node(), "version"), QueryAuthorityJson.text(current.binding(), "path")));
+        same(subject, expected);
+    }
+
     private void requireCurrentFactsLocked(QuerySubject subject) {
         if (subject.kind() != QuerySubject.Kind.PROJECT_USER) throw denied("当前查询主体不支持锁内授权复核");
         ProjectState current = projectState(subject.projectId(), "");
