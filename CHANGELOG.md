@@ -1,5 +1,13 @@
 # 版本记录
 
+## 0.2.0-alpha.41 开发候选 — 检索账本 schema 基础
+
+SQLite schema 15→16，新增查询头、来源快照、候选、遗漏和查询事件五张 `STRICT` 专表。快照的项目/任务归属从查询头派生，候选和可选遗漏快照使用同查询复合外键；主体任务形状、合法对象 JSON、小写 SHA-256 hex、整数序号、幂等作用域唯一键及 manifest/一致性约束在数据库层校验。文件来源不能标记为数据库事务捕获。初始化复用原开库事务，末尾索引失败时回滚全部新表、保留旧实体与 SOURCE 记录并释放目录锁。
+
+Windows Java 21 隔离五套定向回归 **72/72 通过，零失败、错误、跳过，Maven exit/close 0**；229 项主树与冻结输入逐项一致，独立复核为 `PASS_WITH_LIMITS`。十份活跃 smoke 脚本的健康 schema 门禁同步为 16，语法检查不替代实际 JAR 验收。首次隔离启动的引号错误、零测试失败回执和此前主 `core/target` 清理部分执行后失败的事实保留。本轮未执行完整核心/UI/JAR 回归，准确提交三平台 CI 另行验收，详见 [alpha.41 QA](./docs/qa/alpha41-retrieval-schema-win32.json)。
+
+本版本只交付数据库结构基础，尚无查询业务写入、状态 CAS、不可变结果发布、取消恢复或公共分页 API。真实任务 workspace 授权、HTTP/MCP 查询、统一 memory/session、上下文选择与模型绑定、诊断 UI、反馈和 144 次评测继续开发，不代表完整 M1/T31 完成。契约与固定开源依据见[检索账本契约](./docs/retrieval-ledger-contract.md)和[研究](./docs/research/retrieval-ledger-2026-12-01.md)。
+
 ## 0.2.0-alpha.40 开发候选 — 查询主体与条件契约
 
 新增受约束的 `QueryCondition`、`QueryCapabilities`、`QuerySubject` 与 `QueryAuthorityResolver`。查询条件仅接受固定 `KEYWORD_V1`，严格校验来源类型、UTF-16 长度、结果上限和未知字段；能力摘要明确关键词可用、符号因缺少可证明 actor 而不可用、语义未配置。项目与任务主体从当前项目、仓库绑定、执行节点和任务执行版本重解算，拒绝跨项目绑定、停用节点、版本变化、伪造 ROOT_STAGE、越界路径和无效范围摘要。桌面令牌与项目限定 MCP 令牌在本地过滤器中投影为不同类型主体，MCP 不获得任务主体。

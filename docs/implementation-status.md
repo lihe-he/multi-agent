@@ -1,6 +1,18 @@
 # 实施与验收记录
 
-产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-11-30。
+产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-12-01。
+
+## alpha.41 检索账本 schema 基础
+
+版本声明推进至 `0.2.0-alpha.41`，SQLite schema 升至 16。`RetrievalLedgerSchema` 在原开库事务中创建查询头、来源快照、候选、遗漏和查询事件五张 `STRICT` 专表，不把旧实体或 SOURCE 记录转为历史检索。查询头保存可回解主体；任务主体必须携带 task，项目用户与项目 grant 不携带 task。快照不重复存项目/任务；候选与可选遗漏快照通过 `(query_id,snapshot_id)` 复合外键限定同查询，默认删除限制保留证据。
+
+数据库校验合法对象 JSON、64 位小写十六进制摘要、正整数 ordinal/sequence、非负整数 revision、状态枚举、作用域内请求唯一性，以及 PREPARED/PARTIAL 快照的 manifest 和已建立一致性。文件来源不能使用 `TRANSACTIONAL_DB_CAPTURE`。这些形状检查不证明 canonical 字节、摘要语义、当前权限或合法状态转换；SQL keyset 测试只证明表布局可支持分页，不代表公共分页已经实现。
+
+2026-12-01 **08:25:54.934（UTC+8）**结束的隔离验证 `verification-02` 实际 Maven exit/close 均为 0：`RetrievalLedgerSchemaTest` **12/12**、`SourceCaptureStoreTest` **22/22**、`ExecutionStoreTest` **6/6**、`SessionStoreTest` **13/13**、`PersistentScheduleServiceTest` **19/19**，合计 **72/72**，零失败、错误、跳过。229 项源码与 POM 的主树/冻结副本逐项摘要一致。独立只读复核原 XML、实际 testcase、输入集合与哈希及静态边界，结论为 `PASS_WITH_LIMITS`。故障用例在最后的检索事件索引注入冲突，确认此前新表/索引整体回滚、schema 15 和旧实体/SOURCE 保留、锁释放后可重开。
+
+十份活跃 smoke 脚本的健康 schema 门禁及两份新终端回执字段同步为 16，历史输入与失败回执不改写；十份脚本仅完成语法核验。首次隔离启动 `verification-01` 因命令引号错误 exit/close 1，未运行测试且无 XML，原日志和回执保留。此前曾对主 `core/target` 执行 Maven clean，部分删除后因历史 terminal fixture 的 Git 对象无法删除而失败，因此不能声称该旧 target 完整保全；本轮 72 项证据仅使用全新隔离目录，未继续清理主 target。
+
+当前仍在 M1/T31 的查询基础设施阶段：真实 TASK_USER workspace 授权、fresh resolve/grant 撤销、业务幂等比较、状态 CAS 与事件事务、不可变发布、取消/重启、HTTP/MCP/公共分页、ACTIVE memory/session、上下文选择和真实模型请求绑定、诊断 UI、反馈与 144 次评测均未由本轮交付。未运行完整核心/UI/JAR 回归，准确提交三平台 CI 尚待验收。证据见 [alpha.41 QA](qa/alpha41-retrieval-schema-win32.json)，设计和固定开源来源见[账本契约](retrieval-ledger-contract.md)及[研究](research/retrieval-ledger-2026-12-01.md)。
 
 ## alpha.40 查询主体与条件契约
 
@@ -906,7 +918,7 @@ run `42229839029` 验证 Linux 的 `--no-sandbox` 修复成功；随后 macOS UI
 | T25–T26 | 模型容量二推进、等待环与取消 | 实际调度/HTTP 场景中两个父执行者释放容量、两个子请求同时前进；同父已创建依赖限制、整体资源申请及等待取消通过。远程租约/任意 workflow 等待环与原生挂起仍需验证 |
 | T27–T28 | 验证预留、平台开销、硬锁定 | 预算不可越界、已用预留不重复扣算、无额度不发请求及硬锁定拒绝通过 |
 | T29–T30 | 基线失败与有限复现，保留全部结果 | 基线及修改后成功实测，同版本基线失败不能被后续成功抹除的回归通过；完整失败归因组合待验 |
-| T31 | 索引覆盖、来源与无语义服务的降级 | 关键词来源、行号与覆盖说明接口通过；固定 TypeScript 私有 worker 与父侧 supervisor 候选已加入，统一符号入口、SOURCE 权限、持久索引代次及嵌入式语义检索尚未完成 |
+| T31 | 索引覆盖、来源与无语义服务的降级 | 已有 SOURCE 根阶段捕获/分析、generic text capture、固定快照关键词协调、条件/主体契约及 alpha.41 检索 schema 16；本轮数据库基础定向 72/72 通过。真实任务查询授权、统一 HTTP/MCP/符号入口、候选发布/分页、memory/session、上下文选择与模型绑定、诊断/反馈、语义能力与 144 次评测尚未完成，T31 仍未闭环 |
 | T32 | 职责模板版本与权限 | 导入未支持权限拒绝通过；版本迁移回退的完整流程待验 |
 | T33–T34 | 必要降级、持久事件续读、负载下控制响应 | SQLite 重开、有界事件分页及游标续读通过；长期负载与全故障组合待验 |
 | T35–T36 | 跨仓库与验收重开 | M4，待实现 |

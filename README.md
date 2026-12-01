@@ -4,7 +4,7 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发候选版本为 **0.2.0-alpha.40**。统一检索切片已具备有界文本快照、固定快照关键词查询，以及查询条件、能力降级和项目/任务主体重解算契约：请求不能提交路径、快照或 ROOT_STAGE claim，桌面令牌与项目限定 MCP 令牌保持不同主体类型。当前仍处于“查询基础设施阶段”，尚未交付持久查询账本、异步查询 API、上下文选择与模型请求绑定、诊断 UI、反馈或完整 M1/T31；alpha.39 的捕获与查询回归为 22/22，alpha.40 主体与条件定向回归为 22/22。详见[实施记录](./docs/implementation-status.md)与[alpha.38 设计](./.runtime/alpha38-scope/implementation-proposal.md)。
+当前开发候选版本为 **0.2.0-alpha.41**。统一检索切片已具备有界文本快照、固定快照关键词查询、查询条件与能力降级契约、项目/任务主体重解算契约，以及专用 SQLite 检索账本 schema 16 的事务初始化与迁移回滚门禁：请求不能提交路径、快照或 ROOT_STAGE claim，桌面令牌与项目限定 MCP 令牌保持不同主体类型。当前仍处于“查询基础设施阶段”，尚未交付真实任务 workspace authority projection、公共查询 HTTP API、异步查询队列、候选发布/分页、ACTIVE memory/session 统一语料、上下文选择与模型请求绑定、诊断 UI、反馈或完整 M1/T31；alpha.41 本轮只验证账本 schema 迁移基础。详见[实施记录](./docs/implementation-status.md)与[alpha.38 设计](./.runtime/alpha38-scope/implementation-proposal.md)。
 
 SOURCE 运行时须显式配置可信 Node、固定 worker、TypeScript 5.7.2 compiler 与 95 份标准库及各自摘要；缺配置时工具返回不可用，模型阶段可继续。当前捕获保留依赖闭包未证明的 PARTIAL，不将空结果解释为完整无匹配；IMPLEMENT 写入改变原输入指纹后，旧快照查询被拒绝。初次本机隔离定向 **559 项（556 通过、3 条件跳过）**、真实 SOURCE 驱动 **27/27**、原默认监管驱动 **1/1** 通过。worker 实际 **63/63**，原 wrapper 因只识别 TAP 摘要而失败的回执保留，同次 spec 日志另经只读核验。alpha.37 生产 Web 已构建，108 项输入和 20 项产物已冻结，详见 [alpha.37 QA](./docs/qa/alpha37-source-integration-win32.json)。
 
@@ -44,7 +44,7 @@ alpha.19 生产提交 `eb666f4` 的 Windows、macOS、Linux CI 已通过，三�
 
 计划确认与显式继续同事务保存根执行尝试和待派发动作。未领取动作可跨重启保留原编号，门禁满足后领取一次；已领取后缺少结果保持 UNKNOWN，核对后继续建立新尝试并沿用累计预算。“任务派发”页和 ZIP 保存完整历史，执行结束与人工验收分别记录。边界见[根派发协议](./docs/task-dispatch-contract.md)。
 
-创建任务可从实际本地或远程分支选择提交，以独立 clone 或锁定的 detached Git worktree 执行。计划保存所选 SHA、源文件与 index 快照，排队期间源变化会要求重新确认；完整 READY 现场在核对原目录、关联、归属和内容后可复用，原未知尝试与规则保留在历史和 ZIP 中。SQLite schema 为 15，API 与 Worker 帧协议仍为 1；旧核心不能打开新库。协议见[启动现场约定](./docs/workspace-selection-contract.md)。
+创建任务可从实际本地或远程分支选择提交，以独立 clone 或锁定的 detached Git worktree 执行。计划保存所选 SHA、源文件与 index 快照，排队期间源变化会要求重新确认；完整 READY 现场在核对原目录、关联、归属和内容后可复用，原未知尝试与规则保留在历史和 ZIP 中。SQLite schema 为 16，API 与 Worker 帧协议仍为 1；旧核心不能打开新库。协议见[启动现场约定](./docs/workspace-selection-contract.md)。
 
 原 Worker 从准备到根收尾持有实际文件锁，写入意图与根领取、授予与操作 ACK 分别同事务保存。模型容量释放和客户端退出保留根保护；丢失回执保持原 UNKNOWN，核对原进程及效果后释放保护，下一次恢复建立新的写入编号。Worker 页、请求/MCP 来源和 ZIP 可查看完整记录，边界见[根写入保护协议](./docs/workspace-write-contract.md)。当前目录执行、跨核心共享现场协调与完整 worktree 归档恢复继续实施。
 

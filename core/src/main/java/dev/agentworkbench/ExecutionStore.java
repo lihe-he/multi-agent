@@ -36,7 +36,7 @@ public class ExecutionStore implements AutoCloseable {
     /**
      * 结构化状态版本包含终端会话、原动作与字节游标索引。
      */
-    public static final int SCHEMA_VERSION = 15;
+    public static final int SCHEMA_VERSION = 16;
     private final Connection connection;
     private final ObjectMapper mapper;
     private final Path directory;
@@ -91,6 +91,7 @@ public class ExecutionStore implements AutoCloseable {
                 statement.execute("CREATE TABLE IF NOT EXISTS source_capture_authorities(capture_id TEXT NOT NULL PRIMARY KEY,snapshot_id TEXT NOT NULL UNIQUE,task_id TEXT NOT NULL,authority_digest TEXT NOT NULL,operation_id TEXT NOT NULL,FOREIGN KEY(capture_id,snapshot_id,task_id,authority_digest) REFERENCES source_captures(capture_id,snapshot_id,task_id,authority_digest),FOREIGN KEY(authority_digest,task_id,operation_id) REFERENCES source_authorities(authority_digest,task_id,operation_id))");
                 statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS source_snapshots_authority_reference ON source_snapshots(snapshot_id,task_id,authority_digest)");
                 statement.execute("CREATE TABLE IF NOT EXISTS source_analysis_views(analysis_view_id TEXT NOT NULL PRIMARY KEY,snapshot_id TEXT NOT NULL,task_id TEXT NOT NULL,authority_digest TEXT NOT NULL,descriptor_json TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(snapshot_id,task_id,authority_digest) REFERENCES source_snapshots(snapshot_id,task_id,authority_digest))");
+                RetrievalLedgerSchema.initialize(statement);
                 statement.execute("CREATE TABLE IF NOT EXISTS session_messages(sequence INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,session_id TEXT NOT NULL,request_id TEXT NOT NULL,body TEXT NOT NULL,UNIQUE(session_id,request_id))");
                 statement.execute("CREATE INDEX IF NOT EXISTS session_messages_cursor ON session_messages(session_id,sequence)");
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_session_project ON entities(kind,json_extract(body,'$.projectId'))");

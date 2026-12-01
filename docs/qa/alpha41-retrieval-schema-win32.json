@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.41",
+  "recordedAt": "2026-12-01T00:58:01.026Z",
+  "status": "RETRIEVAL_SCHEMA_TARGETED_PASSED_WITH_LIMITS",
+  "scope": "SQLite schema 15 to 16, five STRICT retrieval tables, ownership/shape constraints and transactional initialization rollback. No retrieval business service or public API is delivered.",
+  "baseCommit": "388e757188edc8bd65c1bb9b491da14ab23aaee1",
+  "sources": [
+    {
+      "path": "core/src/main/java/dev/agentworkbench/RetrievalLedgerSchema.java",
+      "bytes": 8394,
+      "sha256": "61b3820951ef3147699ae606734821ca95c3d4935dcc09b4f0d999b3281bd4c3"
+    },
+    {
+      "path": "core/src/test/java/dev/agentworkbench/RetrievalLedgerSchemaTest.java",
+      "bytes": 27744,
+      "sha256": "7ab6a6d401475225d56df26570ce8fa38fd409c0eec13f18b9eb4b4ea97dc9e2"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/ExecutionStore.java",
+      "bytes": 153930,
+      "sha256": "70872690b9eff4eb7887ae5f43a31c36b252d13d0a074d9ec1054cceb3d5f595"
+    },
+    {
+      "path": "core/src/test/java/dev/agentworkbench/SourceCaptureStoreTest.java",
+      "bytes": 20564,
+      "sha256": "fbbfb87602dddefe2d05225fea157ce1b0e17841126faa72075c48ce0691a15d"
+    },
+    {
+      "path": "core/pom.xml",
+      "bytes": 2905,
+      "sha256": "9da22c44e9300047883516863610c34086d21cbc7ee1fdfe90059938d59dbe52"
+    },
+    {
+      "path": "docs/retrieval-ledger-contract.md",
+      "bytes": 4363,
+      "sha256": "d00a3247deabcc2ae0a9b12f459346e96d8de2ef98516233ba5cf7c838e5e34b"
+    },
+    {
+      "path": "docs/research/retrieval-ledger-2026-12-01.md",
+      "bytes": 2425,
+      "sha256": "bfd7bbda32e12c3255b1f6053e99d00b2a288805ac143c763c1153373607db2b"
+    },
+    {
+      "path": "tools/checkpoint-smoke.mjs",
+      "bytes": 42577,
+      "sha256": "94163e88ca319c07c3686a8dc7b8cd45f8674d744c6f36a90876e08077cb8c4d"
+    },
+    {
+      "path": "tools/diff-view-smoke.mjs",
+      "bytes": 32869,
+      "sha256": "e28054de78b4615e5016aa3587ac0c573a546ec8046d3cb188fdade92b243281"
+    },
+    {
+      "path": "tools/dispatch-queue-smoke.mjs",
+      "bytes": 29066,
+      "sha256": "d839965ef57b9cf6af68379840a590fdf8d1787fa8f45bc5329e119cbcf9bef4"
+    },
+    {
+      "path": "tools/file-version-smoke.mjs",
+      "bytes": 31152,
+      "sha256": "09d6d7fffeea725842d5e7ac68249a835c108bb2a2319d817a69c8ef1373e8ec"
+    },
+    {
+      "path": "tools/process-recovery-smoke.mjs",
+      "bytes": 33778,
+      "sha256": "68ce583c0bee6d318c0f2a593774d0fdc7bac6acad4aac32aebaad6ab1168865"
+    },
+    {
+      "path": "tools/smoke-test.mjs",
+      "bytes": 58683,
+      "sha256": "2abf569e7c70607a7bc0c9aaef0c9f10d85e2cfe53769858f0af50f12bc50ae7"
+    },
+    {
+      "path": "tools/terminal-http-smoke.mjs",
+      "bytes": 28710,
+      "sha256": "7e726df730638d3344187d783ec69cbb46c23a8a54ec2a7ac3e79a14f9b7da3c"
+    },
+    {
+      "path": "tools/terminal-native-ui-smoke.mjs",
+      "bytes": 34823,
+      "sha256": "827c2431256f5d6dd9a4ae0433176f82a4c96da6cfb8380abd8c77c44e99a70b"
+    },
+    {
+      "path": "tools/workspace-selection-smoke.mjs",
+      "bytes": 43497,
+      "sha256": "77cded547fb707185a378538a5fcae179173760256a7af7e4ddb58c11c7a11d3"
+    },
+    {
+      "path": "tools/workspace-write-smoke.mjs",
+      "bytes": 39340,
+      "sha256": "62d5b4b218887717283fd65289fbb9046cf1501888caf622ab3530e9930104cf"
+    }
+  ],
+  "verification": {
+    "platform": "Windows",
+    "java": "21.0.12.1",
+    "attempt": ".runtime/alpha41-retrieval-schema/verification-02",
+    "command": "mvn -o -B -ntp -Dtest=dev.agentworkbench.RetrievalLedgerSchemaTest,dev.agentworkbench.SourceCaptureStoreTest,dev.agentworkbench.ExecutionStoreTest,dev.agentworkbench.SessionStoreTest,dev.agentworkbench.PersistentScheduleServiceTest test",
+    "startedAt": "2026-12-01T00:24:53.160Z",
+    "endedAt": "2026-12-01T00:25:54.934Z",
+    "mavenExitCode": 0,
+    "mavenCloseCode": 0,
+    "unmapCode": 0,
+    "inputCount": 229,
+    "mainAndFrozenInputsUnchanged": true,
+    "tests": 72,
+    "passed": 72,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "reports": [
+      {
+        "suite": "RetrievalLedgerSchemaTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "b0c970984b298847174566c6198731f0303bbbb72efd041314dd5920fb6e8395"
+      },
+      {
+        "suite": "SourceCaptureStoreTest",
+        "tests": 22,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "6ddd6e9fecae622f01164a43cddc78bc1cda1fc3aea5e396617192bb663e24b6"
+      },
+      {
+        "suite": "ExecutionStoreTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "fe26cefd1898bd70ff5d0a81f195b02eaef3e4827fb0270b21309bfea8036814"
+      },
+      {
+        "suite": "SessionStoreTest",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "094a3cae27a3efaf1605beddf696f43a9b7f6b6d6476ee0b6798e4cc55da698b"
+      },
+      {
+        "suite": "PersistentScheduleServiceTest",
+        "tests": 19,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "4b0a56ddc5b67cf092b1060a11bb39d92b58cc8a568e206797872db7ab12556f"
+      }
+    ],
+    "evidence": [
+      {
+        "path": ".runtime/alpha41-retrieval-schema/verification-02/result.json",
+        "bytes": 1735,
+        "sha256": "88d8594e46dc2f55816eb0db46ead7eafa03b8d58f910b70991a6754b051ddda"
+      },
+      {
+        "path": ".runtime/alpha41-retrieval-schema/verification-02/inputs.json",
+        "bytes": 39176,
+        "sha256": "33b2c048e63cac0596ce29da917515acc92f007e7c998e71bc3b7775a3435464"
+      },
+      {
+        "path": ".runtime/alpha41-retrieval-schema/verification-02/stdout.log",
+        "bytes": 4239,
+        "sha256": "f18c521c5301bf4c0994dcad3b37689e53c706c8d9d43fe2ae417ab16ef591c2"
+      },
+      {
+        "path": ".runtime/alpha41-retrieval-schema/verification-02/stderr.log",
+        "bytes": 905,
+        "sha256": "188bd5331722fa938d78b1c2ccc4b34cac338c92641e9177b2a4c9c2f753fdd3"
+      }
+    ]
+  },
+  "checks": {
+    "version": "PASSED",
+    "whitespace": "PASSED",
+    "smokeScriptSyntax": {
+      "passed": 10,
+      "files": [
+        "tools/checkpoint-smoke.mjs",
+        "tools/diff-view-smoke.mjs",
+        "tools/dispatch-queue-smoke.mjs",
+        "tools/file-version-smoke.mjs",
+        "tools/process-recovery-smoke.mjs",
+        "tools/smoke-test.mjs",
+        "tools/terminal-http-smoke.mjs",
+        "tools/terminal-native-ui-smoke.mjs",
+        "tools/workspace-selection-smoke.mjs",
+        "tools/workspace-write-smoke.mjs"
+      ]
+    },
+    "originalJavaCommentsPreserved": true,
+    "newJavaDocMultiline": true,
+    "receipt": {
+      "path": ".runtime/alpha41-retrieval-schema/precommit-checks.json",
+      "bytes": 5196,
+      "sha256": "081fa22f220576ab8d4d3035e710c696bf32df4011e89d7bfe9b19d6343300ca"
+    }
+  },
+  "independentReview": {
+    "reviewer": "/root/alpha41_evidence_review",
+    "status": "PASS_WITH_LIMITS",
+    "basis": "Read-only review of source, contract, all 229 main/frozen inputs, suite attributes, 72 actual testcase elements, failure/skip elements, unique test identities, hashes, final stdout and original failed attempt.",
+    "confirmedNewBlockingFindings": 0,
+    "codeHashes": [
+      {
+        "path": "core/src/main/java/dev/agentworkbench/RetrievalLedgerSchema.java",
+        "bytes": 8394,
+        "sha256": "61b3820951ef3147699ae606734821ca95c3d4935dcc09b4f0d999b3281bd4c3"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/RetrievalLedgerSchemaTest.java",
+        "bytes": 27744,
+        "sha256": "7ab6a6d401475225d56df26570ce8fa38fd409c0eec13f18b9eb4b4ea97dc9e2"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ExecutionStore.java",
+        "bytes": 153930,
+        "sha256": "70872690b9eff4eb7887ae5f43a31c36b252d13d0a074d9ec1054cceb3d5f595"
+      }
+    ],
+    "limitation": "Schema-only review and five targeted suites; not full core/UI/JAR/cross-platform or product acceptance."
+  },
+  "coverage": [
+    "All five new retrieval tables are STRICT with schema 16 initialization.",
+    "PROJECT_USER, TASK_USER and PROJECT_GRANT task shape; LOCAL_OWNER cannot be persisted directly.",
+    "Idempotency request uniqueness within scope, reusable in another scope; no business replay semantics claimed.",
+    "Snapshot project/task ownership derives from query header; no duplicate ownership columns.",
+    "Candidate and optional omission snapshot compound foreign keys reject missing or foreign-query snapshots.",
+    "Positive integral candidate/omission ordinal and event sequence, uniqueness, object JSON, lowercase hex, state and revision constraints.",
+    "Prepared/partial snapshots require manifest and established consistency; files reject TRANSACTIONAL_DB_CAPTURE.",
+    "SQL keyset query-local ordered reads with lookahead; no public pagination API claimed.",
+    "Schema 15 migration preserves legacy entity and SOURCE data and creates five empty retrieval tables.",
+    "Final retrieval event index conflict rolls back earlier new tables/indexes and schema version, preserves legacy entity/SOURCE, releases lock and permits repaired reopen."
+  ],
+  "openSource": {
+    "project": "SQLite",
+    "commit": "a4643b451a2941f5e6965ab095d3057bc7cb2222",
+    "files": [
+      {
+        "path": ".runtime/alpha41-retrieval-schema/oss/fkey1.test",
+        "bytes": 8492,
+        "sha256": "a407aef580644667c06d12db92c5545b6fe44d09061af0b65bde5eba4e9c280c"
+      },
+      {
+        "path": ".runtime/alpha41-retrieval-schema/oss/strict1.test",
+        "bytes": 5278,
+        "sha256": "b88a974e7f3f71a2368e87b111a34e0f23d7189ee58b4066e6da12b106ab3ef8"
+      }
+    ],
+    "upstreamTestsExecuted": false,
+    "limitation": "Fixed-source design reference, not latest-version, tag-signature or JDBC binary-equivalence verification."
+  },
+  "retainedFailures": [
+    {
+      "attempt": ".runtime/alpha41-retrieval-schema/verification-01",
+      "status": "FAILED",
+      "mavenExitCode": 1,
+      "mavenCloseCode": 1,
+      "tests": 0,
+      "reason": "Wrapper command quoting failed before Maven suites ran; all five XML reports absent.",
+      "receipt": {
+        "path": ".runtime/alpha41-retrieval-schema/verification-01/result.json",
+        "bytes": 1026,
+        "sha256": "100fda576ee76da15992c934c1cf81185198b7b65f5aa74fb401f2b108e729d1"
+      }
+    },
+    {
+      "area": "Pre-isolation main core/target clean",
+      "status": "PARTIAL_DELETE_THEN_FAILED",
+      "reason": "Maven clean partially removed target before failing to delete historical terminal-fixture Git objects. Historical target was not fully preserved. It is not used as evidence for the current 12-method schema suite."
+    }
+  ],
+  "limitations": [
+    "No full core regression, UI build/test, production JAR smoke or installer verification was executed for alpha.41.",
+    "Exact-commit three-platform CI remains pending; script syntax checks are not JAR smoke results.",
+    "Real TASK_USER workspace ownership, separate workspace fingerprint/authorization version and executable query scope are not connected.",
+    "Fresh subject/grant revocation checks, canonical/hash semantic validation and business idempotent condition comparison are not implemented by this schema.",
+    "State/revision/authority CAS with transactional events, immutable publication and cancellation/restart reconciliation are not implemented.",
+    "No public HTTP/MCP query queue, candidate pagination, ACTIVE memory/session corpus, context selection/model-request binding, diagnostics UI, feedback or 144-run evaluation.",
+    "M0/M1/M2 remain partially implemented, M3 release acceptance incomplete; this slice does not complete M1/T31 or the overall project."
+  ]
+}

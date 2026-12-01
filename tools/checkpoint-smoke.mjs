@@ -83,7 +83,7 @@ async function startCore() {
   for (const stream of [child.stdout, child.stderr]) stream.on('data', bytes => core.logs += bytes.toString()); child.once('error', error => core.error = error);
   core.identity = probe('identity', child.pid, '-'); remember(core.identity);
   await until('Original ordinary Jar startup', () => { if (core.error) throw core.error; if (child.exitCode !== null || child.signalCode !== null) throw new Error('Original core exited during startup'); const port = core.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; } });
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.checkpointProtocolVersion, 1); assert.equal(health.schemaVersion, 15); assert.equal(health.apiVersion, 1); assert.equal(health.fileToolProtocolVersion, 2);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.checkpointProtocolVersion, 1); assert.equal(health.schemaVersion, 16); assert.equal(health.apiVersion, 1); assert.equal(health.fileToolProtocolVersion, 2);
   core.worker = (await api('/workers')).find(value => value.state === 'RUNNING'); assert.ok(core.worker); remember(core.worker); assert.notEqual(core.worker.pid, core.identity.pid); assert.equal(core.worker.deployment, 'LOCAL_PROCESS');
   assert.equal(probe('inspect', core.worker.pid, core.worker.processStartedAt).matchesOriginal, true); save(`core-${number}-started.json`, { health, identity: core.identity, worker: core.worker }); return core;
 }
