@@ -59,6 +59,28 @@ public final class QuerySubject {
     }
 
     /**
+     * 祖先遍历不扩张正文权限；未解析令牌和 grant 不能直接访问本地来源。
+     */
+    public boolean mayDescend(String relativeDirectory) {
+        if (kind == Kind.TASK_USER) return taskPolicy != null && taskPolicy.mayDescend(relativeDirectory);
+        return kind == Kind.PROJECT_USER && fields.containsKey("projectIdentityDigest") && QueryPathScope.relative(relativeDirectory, true);
+    }
+
+    /**
+     * 仅投影已解析主体的冻结范围；调用方仍须在捕获与发布边界重验当前授权。
+     */
+    public TextSnapshotCapture.Scope captureScope() {
+        if (kind == Kind.TASK_USER && taskPolicy != null) return taskPolicy;
+        if (kind != Kind.PROJECT_USER || !fields.containsKey("projectIdentityDigest")) throw QueryAuthorityJson.denied("查询主体尚未解析为本地读取范围");
+        String digest = QueryAuthorityJson.digest(Map.of("policyVersion", "PROJECT_USER_READ_SEARCH_V1", "readScope", "**", "searchScope", "**"));
+        return new TextSnapshotCapture.Scope() {
+            @Override public String digest() { return digest; }
+            @Override public boolean permits(String path) { return QueryPathScope.relative(path, false); }
+            @Override public boolean mayDescend(String directory) { return QueryPathScope.relative(directory, true); }
+        };
+    }
+
+    /**
      * 仅由 QueryAuthorityResolver 使用，字段来自存储重解算事实而不是 HTTP DTO。
      */
     static QuerySubject resolvedProject(String projectId, String projectIdentityDigest, String bindingId, int bindingVersion,

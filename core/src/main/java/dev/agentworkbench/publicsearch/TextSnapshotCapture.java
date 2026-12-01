@@ -41,6 +41,15 @@ public final class TextSnapshotCapture {
     public static final int DEFAULT_MAX_DEPTH = 64;
     public static final Duration DEFAULT_MAX_DURATION = Duration.ofSeconds(10);
 
+    /**
+     * 宿主提供的不可变范围；祖先遍历判断不授予文件读取或路径披露权限。
+     */
+    public interface Scope {
+        boolean permits(String relativePath);
+        boolean mayDescend(String relativeDirectory);
+        String digest();
+    }
+
     private static final Set<String> BUILD_DIRECTORIES = Set.of(
         "node_modules", "target", "dist", "build", "out", "coverage", ".runtime", ".workbench",
         ".idea", ".vscode", "__pycache__", ".gradle", "vendor"
@@ -88,6 +97,8 @@ public final class TextSnapshotCapture {
      */
     public interface Observation {
         default void beforeDirectory(String relativePath) throws IOException { }
+
+        default void beforeAttributes(String relativePath) throws IOException { }
 
         default void beforeRead(String relativePath) throws IOException { }
 
@@ -194,10 +205,31 @@ public final class TextSnapshotCapture {
         return collector.snapshot();
     }
 
+    /**
+     * 范围在属性、正文与可见诊断之前生效；调用方仍须重验当前主体及发布权限。
+     */
+    public Snapshot capture(Path suppliedRoot, Scope scope) {
+        Objects.requireNonNull(suppliedRoot, "root");
+        Objects.requireNonNull(scope, "scope");
+        String scopeDigest = requireDigest(scope.digest());
+        final Path root;
+        try {
+            root = suppliedRoot.toAbsolutePath().normalize().toRealPath(LinkOption.NOFOLLOW_LINKS);
+            if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw new IOException("root is not a directory");
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("capture root is not an accessible directory", exception);
+        }
+        Collector collector = new Collector(root, limits, observation, scope, scopeDigest);
+        collector.walk(root, "", 0);
+        return collector.snapshot();
+    }
+
     private static final class Collector {
         private final Path root;
         private final Limits limits;
         private final Observation observation;
+        private final Scope scope;
+        private final String scopeDigest;
         private final List<Entry> entries = new ArrayList<>();
         private final List<String> gaps = new ArrayList<>();
         private final Map<String, Integer> reasons = new LinkedHashMap<>();
@@ -210,9 +242,15 @@ public final class TextSnapshotCapture {
         private long capturedBytes;
 
         private Collector(Path root, Limits limits, Observation observation) {
+            this(root, limits, observation, null, "");
+        }
+
+        private Collector(Path root, Limits limits, Observation observation, Scope scope, String scopeDigest) {
             this.root = root;
             this.limits = limits;
             this.observation = observation;
+            this.scope = scope;
+            this.scopeDigest = scopeDigest;
             long durationNanos;
             try {
                 durationNanos = Math.addExact(System.nanoTime(), limits.maxDuration().toNanos());
@@ -223,6 +261,10 @@ public final class TextSnapshotCapture {
         }
 
         private void walk(Path directory, String relative, int depth) {
+            if (scope != null) {
+                walkScoped(directory, relative, depth);
+                return;
+            }
             if (expired()) {
                 stop("ENUMERATION_TIME_LIMIT");
                 return;
@@ -294,6 +336,10 @@ public final class TextSnapshotCapture {
         }
 
         private void captureFile(Path file, String relative) {
+            if (scope != null) {
+                if (!QueryPathScope.relative(relative, false) || !scope.permits(relative)) return;
+                if (sensitive(relative)) { scopedGap("SENSITIVE_EXCLUDED", false); return; }
+            }
             String role = role(relative);
             if (sensitive(relative)) {
                 omit(relative, role, "SENSITIVE_EXCLUDED");
@@ -303,14 +349,14 @@ public final class TextSnapshotCapture {
                 omit(relative, role, "UNSUPPORTED_TYPE");
                 return;
             }
-            if (entries.stream().filter(entry -> entry.state() != State.FAILED && !entry.role().equals("DIRECTORY")).count() >= limits.maxSources()) {
+            if ((scope == null ? entries.stream().filter(entry -> entry.state() != State.FAILED && !entry.role().equals("DIRECTORY")).count() : entries.size()) >= limits.maxSources()) {
                 omit(relative, role, "FILE_COUNT_LIMIT");
                 stop("UNENUMERATED_REMAINDER");
                 return;
             }
             Stamp before;
             try {
-                before = stamp(file);
+                before = fileStamp(file, relative);
             } catch (IOException exception) {
                 fail(relative, "READ_ATTRIBUTES_FAILED");
                 return;
@@ -347,7 +393,7 @@ public final class TextSnapshotCapture {
                 return;
             }
             try {
-                Stamp after = stamp(file);
+                Stamp after = fileStamp(file, relative);
                 if (!before.equals(after) || bytes.length != before.size) {
                     changed = true;
                     sourceSetComplete = false;
@@ -382,7 +428,151 @@ public final class TextSnapshotCapture {
             Coverage coverage = new Coverage(status, enumerationComplete, sourceSetComplete, entries.size(), captured,
                 omitted, failed, capturedBytes, reasons);
             String manifest = manifest(entries, gaps, coverage);
+            if (scope != null) {
+                manifest = "{\"schemaVersion\":2,\"universe\":\"DECLARED_AUTHORIZED_TEXT_SOURCES\",\"scopeDigest\":" + json(scopeDigest)
+                    + ",\"capturePolicy\":\"SCOPED_TEXT_CAPTURE_V1\"," + manifest.substring("{\"schemaVersion\":1,".length());
+            }
             return new Snapshot(root, status, entries, gaps, coverage, manifest, digest(manifest.getBytes(StandardCharsets.UTF_8)));
+        }
+
+        /**
+         * 目录只比较身份和授权成员投影，不把无关子项导致的目录 mtime 变化当作源码变化。
+         */
+        private void walkScoped(Path directory, String relative, int depth) {
+            if (!QueryPathScope.relative(relative, true) || !scope.mayDescend(relative)) return;
+            if (expired()) { stop("ENUMERATION_TIME_LIMIT"); return; }
+            if (++directories > limits.maxDirectories()) { stop("DIRECTORY_LIMIT"); return; }
+            if (depth > limits.maxDepth()) { scopedGap("DEPTH_LIMIT", true); return; }
+            ScopedProjection before;
+            try { before = projectDirectory(directory, relative); }
+            catch (ScopeLimit exception) { stop(exception.reason); return; }
+            catch (IOException | RuntimeException exception) { scopedGap("DIRECTORY_UNREADABLE", true); return; }
+            for (ScopedChild child : before.children()) {
+                if (expired()) { stop("ENUMERATION_TIME_LIMIT"); break; }
+                switch (child.kind()) {
+                    case "DIRECTORY" -> walkScoped(child.path(), child.relative(), depth + 1);
+                    case "FILE" -> captureFile(child.path(), child.relative());
+                    case "FAILED_ATTRIBUTES" -> fail(child.relative(), "READ_ATTRIBUTES_FAILED");
+                    case "LINK" -> omit(child.relative(), "LINK", "SYMLINK_OR_REPARSE");
+                    case "SPECIAL" -> omit(child.relative(), "SPECIAL", "SPECIAL_FILE");
+                    case "GAP" -> scopedGap(child.reason(), child.enumerationGap());
+                    default -> throw new IllegalStateException("scoped capture child kind is invalid");
+                }
+                if (changed || !enumerationComplete) break;
+            }
+            if (changed || !enumerationComplete) return;
+            try {
+                if (!before.equals(projectDirectory(directory, relative))) scopedChanged();
+            } catch (ScopeLimit exception) { stop(exception.reason); }
+            catch (IOException | RuntimeException exception) { scopedChanged(); }
+        }
+
+        private ScopedProjection projectDirectory(Path directory, String relative) throws IOException {
+            observation.beforeDirectory(relative);
+            observation.beforeAttributes(relative);
+            String identity = dev.agentworkbench.runtime.SourceWorkspaceIdentity.directoryKey(directory);
+            Map<String, ScopedChild> children = new TreeMap<>();
+            try (var stream = Files.newDirectoryStream(directory)) {
+                for (Path child : stream) {
+                    if (expired()) throw new ScopeLimit("ENUMERATION_TIME_LIMIT");
+                    String name = root.relativize(child).toString().replace('\\', '/');
+                    if (!QueryPathScope.relative(name, false)) continue;
+                    boolean permitted = scope.permits(name), ancestor = scope.mayDescend(name);
+                    if (!permitted && !ancestor) continue;
+                    if (permitted && sensitive(name)) {
+                        anonymous(children, "SENSITIVE_EXCLUDED");
+                        continue;
+                    }
+                    BasicFileAttributes attributes = null;
+                    try {
+                        observation.beforeAttributes(name);
+                        attributes = Files.readAttributes(child, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                        if (attributes.isSymbolicLink() || attributes.isOther()) {
+                            if (ancestor) anonymous(children, "UNFOLLOWED_ANCESTOR", true);
+                            else if (permitted) children.put(name, new ScopedChild(child, name, "LINK", "", ""));
+                        } else if (attributes.isDirectory()) {
+                            if (!ancestor) continue;
+                            if (sensitive(name)) anonymous(children, "SENSITIVE_EXCLUDED");
+                            else if (excludedDirectory(child.getFileName().toString())) anonymous(children, "BUILD_DIRECTORY_EXCLUDED");
+                            else {
+                                String key = dev.agentworkbench.runtime.SourceWorkspaceIdentity.directoryKey(child);
+                                children.put(name, new ScopedChild(child, name, "DIRECTORY", key, ""));
+                            }
+                        } else if (attributes.isRegularFile()) {
+                            if (permitted) children.put(name, new ScopedChild(child, name, "FILE", dev.agentworkbench.runtime.SourceWorkspaceIdentity.regularFileKey(child), ""));
+                        } else if (permitted) children.put(name, new ScopedChild(child, name, "SPECIAL", "", ""));
+                    } catch (IOException | RuntimeException exception) {
+                        if (ancestor && unavailableChildMayBeDirectory(stream, child)) {
+                            anonymous(children, Files.isSymbolicLink(child) ? "UNFOLLOWED_ANCESTOR" : "READ_ATTRIBUTES_FAILED", true);
+                        } else if (permitted) children.put(name, new ScopedChild(child, name, "FAILED_ATTRIBUTES", "", ""));
+                    }
+                    if (children.size() > limits.maxSources() + limits.maxDirectories()) throw new ScopeLimit("ENUMERATION_ENTRY_LIMIT");
+                }
+            }
+            return new ScopedProjection(identity, List.copyOf(children.values()));
+        }
+
+        private static boolean unavailableChildMayBeDirectory(java.nio.file.DirectoryStream<Path> parent, Path child) {
+            try {
+                BasicFileAttributes attributes = Files.readAttributes(child, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                return attributes.isDirectory() || attributes.isSymbolicLink() || attributes.isOther();
+            } catch (IOException | SecurityException exception) { }
+            if (parent instanceof java.nio.file.SecureDirectoryStream<Path> secureParent) {
+                try (var ignored = secureParent.newDirectoryStream(child.getFileName(), LinkOption.NOFOLLOW_LINKS)) {
+                    return true;
+                } catch (java.nio.file.NotDirectoryException exception) {
+                    return false;
+                } catch (IOException | SecurityException exception) {
+                    return false;
+                }
+            }
+            try {
+                return Files.isSymbolicLink(child) || Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS);
+            } catch (SecurityException exception) {
+                return false;
+            }
+        }
+
+        private static void anonymous(Map<String, ScopedChild> children, String reason) {
+            anonymous(children, reason, false);
+        }
+
+        /**
+         * 必要祖先未枚举的事实随匿名缺口保存；聚合不能把已确认的不完整标记降回完整。
+         */
+        private static void anonymous(Map<String, ScopedChild> children, String reason, boolean enumerationGap) {
+            String key = "\u0000" + reason;
+            ScopedChild previous = children.get(key);
+            children.put(key, new ScopedChild(null, "", "GAP", "", reason, enumerationGap || previous != null && previous.enumerationGap()));
+        }
+
+        private Stamp fileStamp(Path file, String relative) throws IOException {
+            if (scope == null) return stamp(file);
+            observation.beforeAttributes(relative);
+            BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!attributes.isRegularFile() || attributes.isSymbolicLink() || attributes.isOther()) throw new IOException("SYMLINK_OR_REPARSE");
+            return new Stamp(dev.agentworkbench.runtime.SourceWorkspaceIdentity.regularFileKey(file), attributes.size(), attributes.lastModifiedTime().toMillis());
+        }
+
+        private void scopedGap(String reason, boolean enumerationGap) {
+            sourceSetComplete = false;
+            if (enumerationGap) enumerationComplete = false;
+            if (!gaps.contains(reason)) addGap(reason);
+        }
+
+        private void scopedChanged() {
+            changed = true;
+            stop("SOURCE_CHANGED_DURING_CAPTURE");
+        }
+
+        private record ScopedChild(Path path, String relative, String kind, String identity, String reason, boolean enumerationGap) {
+            private ScopedChild(Path path, String relative, String kind, String identity, String reason) { this(path, relative, kind, identity, reason, false); }
+        }
+        private record ScopedProjection(String identity, List<ScopedChild> children) { }
+
+        private static final class ScopeLimit extends IOException {
+            private final String reason;
+            private ScopeLimit(String reason) { this.reason = reason; }
         }
 
         private void stop(String reason) {

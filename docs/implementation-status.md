@@ -2,6 +2,14 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-12-01。
 
+## alpha.44 授权范围捕获 no-follow 边界
+
+版本声明推进至 `0.2.0-alpha.44`。范围捕获在授权主体的稳定投影内遍历：范围外普通文件以及属性失败后无法安全分类的子项不会改变公开状态、枚举/来源覆盖、原因计数或 manifest。必要祖先仅由显式目录事实或 `SecureDirectoryStream.newDirectoryStream(..., NOFOLLOW_LINKS)` 的安全探针确认后产生匿名枚举缺口；不再使用会跟随符号链接的目录探测。精确授权文件属性失败仍发布 `FAILED/READ_ATTRIBUTES_FAILED`，通用 `scope == null` 路径保持原语义。
+
+隔离交付包 `.runtime/alpha43-scoped-capture-revision03-fix` 的最终 `complete-04` 使用冻结 alpha.42 基线运行十套 Maven suite，共 **80/80**，零失败、错误、跳过，Maven exit/close 均为 0。主树使用仓库固定 OpenJDK 21.0.13 对同一十套 suite 再验 **80/80**；独立只读复核为 `PASS_WITH_LIMITS`，随后更新 HANDOFF 为 complete-04 并核对 manifest、patch 和源码摘要一致。边界包括范围外普通文件双重属性失败、`AccessDeniedException`、二次文件消失、必要目录失败、必要链接祖先、符号链接不跟随和精确授权文件失败。
+
+本轮没有完整核心/UI/JAR 及准确提交三端 CI 终态，不能据此标记 M0–M3 或 T31 完成。公共 HTTP/MCP 查询、异步队列、查询账本业务 CAS、不可变结果发布/分页、统一 memory/session、上下文选择与真实模型请求绑定、诊断 UI、反馈、语义检索和完整三端长期验收继续开发。范围谓词现已具备捕获层基础，但尚未完成公共查询闭环。
+
 ## alpha.43 终端超限提示与迟到回执
 
 版本声明推进至 `0.2.0-alpha.43`。终端控制提示由轻量 setter 更新；成功的 RESIZE/INPUT/STOP ACK 仅发布回执状态，不再无条件清空独立消息。新增长度超过 16 KiB 的 Unicode 粘贴和迟到 RESIZE ACK 交错回归；测试先观察 ACK 后动作历史刷新，再断言拒绝提示仍显示且没有 INPUT 请求。Web 生产构建通过，`terminals.spec.ts` 40/40 通过，相关终端/粘贴用例 19/19 通过。当前回执为浏览器协议 fixture UI 证据，不替代真实终端核心或三端 CI 验收。

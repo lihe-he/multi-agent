@@ -14,7 +14,7 @@ import static dev.agentworkbench.publicsearch.QueryAuthorityJson.denied;
 /**
  * 任务用户查询采用完成约定内的独立只读策略，不借用 AgentRun 或 ROOT_STAGE 权限。
  */
-public final class TaskQueryPolicy {
+public final class TaskQueryPolicy implements TextSnapshotCapture.Scope {
     public static final String POLICY_VERSION = "TASK_USER_CONTRACT_SCOPE_V1";
     private final Map<String, Object> fields;
     private final String scopeDigest;
@@ -55,6 +55,7 @@ public final class TaskQueryPolicy {
 
     public Map<String, Object> asMap() { return fields; }
     public String scopeDigest() { return scopeDigest; }
+    @Override public String digest() { return scopeDigest; }
     public int authorizationVersion() { return QueryAuthorityJson.version(fields, "authorizationVersion"); }
     public int contractVersion() { return QueryAuthorityJson.version(fields, "contractVersion"); }
     public String contractId() { return QueryAuthorityJson.id(fields, "contractId"); }
@@ -63,12 +64,21 @@ public final class TaskQueryPolicy {
      * 层内为并集，read/search 各层和完成约定范围共同取交集。
      */
     public boolean permits(String relativePath) {
-        if (relativePath == null || relativePath.isBlank() || relativePath.equals(".")) return false;
+        if (!QueryPathScope.relative(relativePath, false)) return false;
         try {
             QueryAuthorityJson.unicode(relativePath);
             if (relativePath.codePoints().anyMatch(Character::isISOControl)) return false;
             return AgentPermissions.permits(fields, "read", relativePath) && AgentPermissions.permits(fields, "search", relativePath);
         } catch (RuntimeException exception) { return false; }
+    }
+
+    /**
+     * 只允许可能通向授权文件的祖先；不能用此结果读取文件正文或披露路径。
+     */
+    @Override
+    public boolean mayDescend(String relativeDirectory) {
+        return QueryPathScope.mayDescend(AgentPermissions.layers(fields, "read"), relativeDirectory)
+            && QueryPathScope.mayDescend(AgentPermissions.layers(fields, "search"), relativeDirectory);
     }
 
     private static List<String> scope(Object value) {
