@@ -1,0 +1,435 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.42",
+  "sqliteSchemaVersion": 16,
+  "recordedAt": "2026-12-01T01:25:56.175Z",
+  "status": "TASK_QUERY_AUTHORITY_TARGETED_PASSED_WITH_LIMITS",
+  "baseCommit": "3f777433c4e6fbd0c36b4df46db9527cc7c5b35e",
+  "scope": "Host-generated TASK_USER contract/execution policy, real prepared task workspace identity, separated authorization/contract/workspace versions and executable scope predicate; no public query or scoped capture integration.",
+  "sources": [
+    {
+      "path": "core/src/main/java/dev/agentworkbench/WorkbenchCatalog.java",
+      "bytes": 32433,
+      "sha256": "df4b325810cac6fc5c3138e6c2b683b87e2cb3dbf60453ac969bd0e727f6f504"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/WorkbenchEngine.java",
+      "bytes": 118413,
+      "sha256": "17c3a8bf1cafbf3192325e2d5892407d87dc3ba20373cb6af525e0be5fea1f88"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryAuthorities.java",
+      "bytes": 1706,
+      "sha256": "1e8d5986bcfc7b19ff14308ed0447bbaeca24a44fed822e95f206c4e46cd9e77"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryAuthorityJson.java",
+      "bytes": 7653,
+      "sha256": "c4080e314786f974489364bc3d3ffa3034f8bd72c7a560953692b23cfa86e6b0"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryAuthorityResolver.java",
+      "bytes": 13059,
+      "sha256": "ad149f2ba983c48d45fc364a2b13004bc857cde7f46455120cc805baf2133ab2"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/QuerySubject.java",
+      "bytes": 6682,
+      "sha256": "c03516904eece179666abaab61a1050ce8e910620e128736c607fcde10df2fd3"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/TaskQueryPolicy.java",
+      "bytes": 5050,
+      "sha256": "5a38e42955667a10552f784c65ea1362d184dcc8f9219f12d9105f2f416d0219"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/publicsearch/TaskQueryWorkspaceVerifier.java",
+      "bytes": 8906,
+      "sha256": "e301ab67ca30408509f30b218c4eee48dac41009357edc399004db59be35d39e"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/runtime/WorkspaceRuntime.java",
+      "bytes": 139674,
+      "sha256": "94805c66a633a037d873a93a5d3a94e56b7b4316ff958f96f49ab8ba339f2923"
+    },
+    {
+      "path": "core/src/test/java/dev/agentworkbench/TaskQueryAuthorityIntegrationTest.java",
+      "bytes": 9051,
+      "sha256": "74380ad4f209b8d911a407d365c90f80aa5644e9f9b4cda8bd3a3e5ce3587043"
+    },
+    {
+      "path": "core/src/test/java/dev/agentworkbench/publicsearch/QueryAuthorityResolverTest.java",
+      "bytes": 12695,
+      "sha256": "d43356c6b7b3de5e9f1be33c6e456876b0dd53836d8d3c38ac5c6ea920ffeaa8"
+    },
+    {
+      "path": "core/src/test/java/dev/agentworkbench/publicsearch/TaskQueryPolicyTest.java",
+      "bytes": 4573,
+      "sha256": "ba2601b1ff878cd0f373583e892bd6c845a7f6713d17f97293b3d79ec815c84f"
+    },
+    {
+      "path": "core/src/test/java/dev/agentworkbench/publicsearch/TaskQueryWorkspaceVerifierTest.java",
+      "bytes": 6131,
+      "sha256": "dd3d35a24bd361b1be9d17c907c06bb55b5cb2a583ba47bff5e98aefe0a40da5"
+    },
+    {
+      "path": "core/pom.xml",
+      "bytes": 2905,
+      "sha256": "de3dd7df328c64c9a1834d8a945018c3a32b55abee3ce7a37e088500e9d4d94e"
+    },
+    {
+      "path": "package.json",
+      "bytes": 3949,
+      "sha256": "ea6cdbc73345dd190a320d86ebb1a26291967e2a5b598294c43fd1a70052e236"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 104340,
+      "sha256": "6c0c46fa9dae5cb9a202a9ae7c2526088519fdf262b761019086984f29281ebf"
+    },
+    {
+      "path": "web/package.json",
+      "bytes": 658,
+      "sha256": "e290336e5d0f97ef03727847bc527566ac08cb7d86b1f12584a28b7b4431d21a"
+    },
+    {
+      "path": "web/package-lock.json",
+      "bytes": 30564,
+      "sha256": "6474d304abda084bc2b0b077a6d1e79ba0f8455dc1e105fd0704c9d711730fe2"
+    },
+    {
+      "path": "docs/task-query-authority-contract.md",
+      "bytes": 4334,
+      "sha256": "ec304e864d6ed2221a2245e3a86026d358e799d3075e005da53ecc17ce22aa5d"
+    },
+    {
+      "path": "docs/research/task-query-authority-2026-12-01.md",
+      "bytes": 2825,
+      "sha256": "aeb3400961b50de7ca4aa3cf071c708b1e3968e777457bcb3f024d1a8a45aba8"
+    }
+  ],
+  "verification": {
+    "platform": "Windows",
+    "java": "21.0.12.1",
+    "attempt": ".runtime/alpha42-task-query-authority/formal-01/",
+    "command": "mvn -o -B -ntp -Dtest=dev.agentworkbench.publicsearch.TaskQueryPolicyTest,dev.agentworkbench.publicsearch.QueryAuthorityResolverTest,dev.agentworkbench.publicsearch.TaskQueryWorkspaceVerifierTest,dev.agentworkbench.TaskQueryAuthorityIntegrationTest,dev.agentworkbench.publicsearch.QueryConditionTest,dev.agentworkbench.publicsearch.QueryCoordinatorTest,dev.agentworkbench.publicsearch.TextSnapshotCaptureTest,dev.agentworkbench.LocalAccessFilterTest,dev.agentworkbench.WorkbenchCatalogTest,dev.agentworkbench.WorkflowCatalogTest,dev.agentworkbench.PlanAndPolicyTest,dev.agentworkbench.WorkspaceSelectionEngineTest,dev.agentworkbench.SourceAuthorityResolverTest,dev.agentworkbench.PersistentScheduleServiceTest,dev.agentworkbench.RetrievalLedgerSchemaTest test",
+    "startedAt": "2026-12-01T01:09:44.186Z",
+    "endedAt": "2026-12-01T01:13:45.442Z",
+    "mavenExitCode": 0,
+    "mavenCloseCode": 0,
+    "unmapCode": 0,
+    "inputCount": 236,
+    "mainAndFrozenInputsUnchanged": true,
+    "suites": 15,
+    "tests": 293,
+    "passed": 293,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "reports": [
+      {
+        "suite": "dev.agentworkbench.publicsearch.TaskQueryPolicyTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 5,
+        "sha256": "d34d72061b1fb8297a49cb06537e3a1119b7c9b8a597225406881c812882d701"
+      },
+      {
+        "suite": "dev.agentworkbench.publicsearch.QueryAuthorityResolverTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 16,
+        "sha256": "bb852e741f4d2e3082395142ee721d541604907d0bef1f83db4fd5b037da0632"
+      },
+      {
+        "suite": "dev.agentworkbench.publicsearch.TaskQueryWorkspaceVerifierTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 5,
+        "sha256": "62a06a95121bbd3293ff08ac104e5f481c7511c3dcd03d60982778ab37a21ac5"
+      },
+      {
+        "suite": "dev.agentworkbench.TaskQueryAuthorityIntegrationTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 3,
+        "sha256": "57670a58f757707e36921d07453eb9024af0905f74e42d01de5e7ee85553a473"
+      },
+      {
+        "suite": "dev.agentworkbench.publicsearch.QueryConditionTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 5,
+        "sha256": "e90e1339d44aaca2379c9c73be447b0ab8107a1eab230e5bf6d1be12e0871aa1"
+      },
+      {
+        "suite": "dev.agentworkbench.publicsearch.QueryCoordinatorTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 10,
+        "sha256": "03c7a264398c0d62e8b418434368a2ef5e6c330047a01fddcda1bffab6299e83"
+      },
+      {
+        "suite": "dev.agentworkbench.publicsearch.TextSnapshotCaptureTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 12,
+        "sha256": "0e6232951abe2745597f906c3b378bdd923d493220516d36c51e0f0212cd2fd3"
+      },
+      {
+        "suite": "dev.agentworkbench.LocalAccessFilterTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 12,
+        "sha256": "79f34e34b0ba45481e1395bbc9c3309944b400a4805877be2437919ac3deacb6"
+      },
+      {
+        "suite": "dev.agentworkbench.WorkbenchCatalogTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 3,
+        "sha256": "d79ab1df1c117d1763f74e27fd7cd917646bcb6d2f9255bb92d9efcf7b2ff16d"
+      },
+      {
+        "suite": "dev.agentworkbench.WorkflowCatalogTest",
+        "tests": 17,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 17,
+        "sha256": "bb19522f564d1f28464908441f1e20e798356ebf23e567358efeb1bd7a1cd9d2"
+      },
+      {
+        "suite": "dev.agentworkbench.PlanAndPolicyTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 8,
+        "sha256": "cfce66dfb0039c1155cafb56f843db56e03737140251cb2f98bc6b53cc02cf1b"
+      },
+      {
+        "suite": "dev.agentworkbench.WorkspaceSelectionEngineTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 8,
+        "sha256": "f373ef0c9ed6cb59212e0bdefe86b9e291346ad67c7832c98f7b6621213a9099"
+      },
+      {
+        "suite": "dev.agentworkbench.SourceAuthorityResolverTest",
+        "tests": 158,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 158,
+        "sha256": "f7080efe89cd0f7825c3a58d684ed839dc3a3ea288a0f4bf60e5241bc07ea02a"
+      },
+      {
+        "suite": "dev.agentworkbench.PersistentScheduleServiceTest",
+        "tests": 19,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 19,
+        "sha256": "e265e433dda57dd2cb52219dcd938cf0d3fd948dd2ce14811a9e59aaf93837bc"
+      },
+      {
+        "suite": "dev.agentworkbench.RetrievalLedgerSchemaTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "testcases": 12,
+        "sha256": "67ddfa7896eb26679dfc8be51181e83f2a261d2a31ffb51f941141aa212016a9"
+      }
+    ],
+    "taskAuthoritySubgroup": {
+      "policy": 5,
+      "resolver": 16,
+      "physicalWorkspace": 5,
+      "catalogEngineIntegration": 3,
+      "total": 29
+    },
+    "evidence": [
+      {
+        "path": ".runtime/alpha42-task-query-authority/formal-01/result.json",
+        "bytes": 5218,
+        "sha256": "a9d31ffb1a4e1795d64d71c9794b15ddcccae1193c6530774b879fe850e449e8"
+      },
+      {
+        "path": ".runtime/alpha42-task-query-authority/formal-01/inputs.json",
+        "bytes": 40454,
+        "sha256": "0e482c6516beed1d86d954c22a819b481f05b54d71b0278abe5bffd270f6af8c"
+      },
+      {
+        "path": ".runtime/alpha42-task-query-authority/formal-01/stdout.log",
+        "bytes": 6322,
+        "sha256": "8734f6bb8ab9fcd76c49d02b4ffb93f2a6a8cbad348ca005740915bb0da308d9"
+      },
+      {
+        "path": ".runtime/alpha42-task-query-authority/formal-01/stderr.log",
+        "bytes": 905,
+        "sha256": "0211b2c9582fb9e70a3d242391861aef50dd140d1d6cf71b47ee3c23c2d49e93"
+      },
+      {
+        "path": ".runtime/alpha42-task-query-authority/formal-01/independent-review.json",
+        "bytes": 4231,
+        "sha256": "d83e77895bd23974eeff631d7c51032d5bd06cf68144879418029b3644f9127a"
+      }
+    ]
+  },
+  "independentReview": {
+    "reviewer": "/root/alpha42_production_review",
+    "staticResult": "STATIC_PASS_WITH_LIMITS",
+    "evidenceResult": "PASS_WITH_LIMITS",
+    "confirmedFindings": 2,
+    "fixedFindings": 2,
+    "receipt": {
+      "path": ".runtime/alpha42-task-query-authority/formal-01/independent-review.json",
+      "bytes": 4231,
+      "sha256": "d83e77895bd23974eeff631d7c51032d5bd06cf68144879418029b3644f9127a"
+    },
+    "limitation": "Independent final source and 15-suite input/XML evidence audit; not full core/UI/JAR/three-platform acceptance."
+  },
+  "checks": {
+    "recordedAt": "2026-12-01T01:25:55.937Z",
+    "status": "PASSED",
+    "inputs": 236,
+    "mainAndFrozenUnchanged": true,
+    "reportsAndUniqueCasesVerified": 293,
+    "version": {
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/verify-version.mjs"
+      ],
+      "exitCode": 0,
+      "stdout": "Verified release versions: 0.2.0-alpha.42",
+      "stderr": ""
+    },
+    "whitespace": {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": "warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'docs/implementation-status.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'docs/retrieval-ledger-contract.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'package-lock.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'web/package-lock.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'web/package.json', LF will be replaced by CRLF the next time Git touches it"
+    },
+    "comments": {
+      "parser": "Lexical Java string/character/text-block skipping, Git-normalized line terminators",
+      "retainedComments": 104,
+      "addedJavaDoc": 10,
+      "originalsPreserved": true,
+      "newJavaDocMultiline": true
+    },
+    "receipt": {
+      "path": ".runtime/alpha42-task-query-authority/precommit-checks.json",
+      "bytes": 1552,
+      "sha256": "c8693e7a36c10ad64d4f3606ac3495847d45f808db7d292cc24cf5f0a3fe36d8"
+    }
+  },
+  "fixedFindings": [
+    {
+      "priority": 1,
+      "issue": "Canonical directory redirection accepted without binding change; existed in alpha.40 and was carried by the draft.",
+      "fix": "Resolved canonical directory must equal the originally bound normalized path or reject with 409 and require rebinding.",
+      "redAttempt": ".runtime/alpha42-task-query-authority/red-01",
+      "redTests": 1,
+      "redFailures": 1,
+      "reproductionLimit": "The red test stopped at its first PROJECT_USER assertion; it did not separately execute grant/task red assertions. The fixed 16-method resolver suite executes all three refusal paths."
+    },
+    {
+      "priority": 2,
+      "issue": "Freezing the entire task with integer-only authority JSON rejected valid unrelated numeric MCP arguments/schema.",
+      "fix": "Project only ten task authority fields before strict freezing; preserve strict related-version rejection.",
+      "redAttempt": ".runtime/alpha42-task-query-authority/red-02",
+      "redTests": 2,
+      "redErrors": 2,
+      "reproduction": "Both resolver and actual Catalog/MCP-number-schema prepared-task tests report authority value type rejection before the fix."
+    }
+  ],
+  "retainedFailures": [
+    {
+      "scope": "Ignored early alpha42 draft",
+      "path": ".runtime/alpha42-task-query-draft/verify-02.log",
+      "reason": "New integration fixture close method did not declare checked exception; compilation failed. Original log and verify-core copy remain.",
+      "evidence": {
+        "path": ".runtime/alpha42-task-query-draft/verify-02.log",
+        "bytes": 3808,
+        "sha256": "e718a3278628a75f80f433e59f936f0659cf456526d5d7c685e133147043965a"
+      }
+    },
+    {
+      "attempt": ".runtime/alpha42-task-query-authority/red-01",
+      "status": "FAILED",
+      "receipt": {
+        "path": ".runtime/alpha42-task-query-authority/red-01/result.json",
+        "bytes": 909,
+        "sha256": "a952ff27297acc70ff9862c7343b07b716ae62e5ea3cebc2b08bc10d817e1ff5"
+      }
+    },
+    {
+      "attempt": ".runtime/alpha42-task-query-authority/red-02",
+      "status": "FAILED",
+      "receipt": {
+        "path": ".runtime/alpha42-task-query-authority/red-02/result.json",
+        "bytes": 1278,
+        "sha256": "c5f6e73b009fde156cadf887d5faa78cbe86a7699a7986f8d342a9d22b5aea67"
+      }
+    }
+  ],
+  "openSource": {
+    "project": "Git",
+    "revision": "c44beea485f0f2feaf460e2ac87fdd5608d63cf0",
+    "peeledTag": "v2.51.0",
+    "upstreamTestsExecuted": false,
+    "evidence": [
+      {
+        "path": ".runtime/alpha42-task-query-research/oss/git-rev-parse.adoc",
+        "bytes": 16924,
+        "sha256": "f5ff18499a1cf6ada45d2521a072e817d678b892a70a38328d331f8ad811ec9f"
+      },
+      {
+        "path": ".runtime/alpha42-task-query-research/oss/git-worktree.adoc",
+        "bytes": 21296,
+        "sha256": "ee5c40272452ffb4dbb354b549770f851cc7d51a98accf816f9e5ec9d8d2690c"
+      },
+      {
+        "path": ".runtime/alpha42-task-query-research/oss/gitrepository-layout.adoc",
+        "bytes": 11890,
+        "sha256": "39ce8d137a30e1fd80eeae146b1c424e56f688f4ddd001259eb98543d3209439"
+      }
+    ],
+    "limitation": "Pinned command/layout documentation reference only; no claim of latest version, tag signature or installed binary equivalence."
+  },
+  "limitations": [
+    "Task workspaceVersion is the recorded task fingerprint, not a new full content scan; actual captured content must be independently proven.",
+    "Scope predicate is not yet wired into capture, counting or public diagnostics. Physical metadata checks do not prove atomicity with later reads or eliminate ABA.",
+    "LOCAL_OWNER is only the local desktop-token projection, not an OS login or file-read authority.",
+    "PROJECT_GRANT still requires fresh grant facts and has no directory/read predicate; actual public MCP query capture remains to be connected.",
+    "No public HTTP/MCP query, async queue, durable query state/event CAS, immutable publication, paging or cancellation/restart service is delivered.",
+    "ACTIVE memory/session corpus, context selection/model-request binding, diagnostics UI, feedback and 144-run evaluation remain pending.",
+    "No full core regression, production UI build/test, JAR smoke, installer or exact-commit three-platform pass is claimed. M1/T31 and overall goal remain incomplete."
+  ]
+}

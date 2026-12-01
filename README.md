@@ -4,7 +4,7 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发候选版本为 **0.2.0-alpha.41**。统一检索切片已具备有界文本快照、固定快照关键词查询、查询条件与能力降级契约、项目/任务主体重解算契约，以及专用 SQLite 检索账本 schema 16 的事务初始化与迁移回滚门禁：请求不能提交路径、快照或 ROOT_STAGE claim，桌面令牌与项目限定 MCP 令牌保持不同主体类型。当前仍处于“查询基础设施阶段”，尚未交付真实任务 workspace authority projection、公共查询 HTTP API、异步查询队列、候选发布/分页、ACTIVE memory/session 统一语料、上下文选择与模型请求绑定、诊断 UI、反馈或完整 M1/T31；alpha.41 本轮只验证账本 schema 迁移基础。详见[实施记录](./docs/implementation-status.md)与[alpha.38 设计](./.runtime/alpha38-scope/implementation-proposal.md)。
+当前开发候选版本为 **0.2.0-alpha.42**。统一检索切片已具备有界文本快照、固定快照关键词查询、查询条件与能力降级契约，以及 SQLite 检索账本 schema 16 基础。任务用户主体已连接宿主冻结的完成约定/执行授权和实际 READY clone/worktree，区分授权整数版本与 workspace 字符串指纹，保留可执行范围谓词；不借用 AgentRun 或 ROOT_STAGE。项目目录重定向要求重新绑定。当前仍处于“查询基础设施阶段”，范围尚未接入捕获、计数和诊断过滤，公共 HTTP/MCP 查询、异步队列、候选发布/分页、ACTIVE memory/session、上下文选择与模型请求绑定、诊断 UI、反馈及完整 M1/T31 仍待交付。详见[任务查询授权契约](./docs/task-query-authority-contract.md)、[实施记录](./docs/implementation-status.md)与[alpha.38 设计](./.runtime/alpha38-scope/implementation-proposal.md)。
 
 SOURCE 运行时须显式配置可信 Node、固定 worker、TypeScript 5.7.2 compiler 与 95 份标准库及各自摘要；缺配置时工具返回不可用，模型阶段可继续。当前捕获保留依赖闭包未证明的 PARTIAL，不将空结果解释为完整无匹配；IMPLEMENT 写入改变原输入指纹后，旧快照查询被拒绝。初次本机隔离定向 **559 项（556 通过、3 条件跳过）**、真实 SOURCE 驱动 **27/27**、原默认监管驱动 **1/1** 通过。worker 实际 **63/63**，原 wrapper 因只识别 TAP 摘要而失败的回执保留，同次 spec 日志另经只读核验。alpha.37 生产 Web 已构建，108 项输入和 20 项产物已冻结，详见 [alpha.37 QA](./docs/qa/alpha37-source-integration-win32.json)。
 

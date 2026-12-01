@@ -1,5 +1,13 @@
 # 版本记录
 
+## 0.2.0-alpha.42 开发候选 — 真实任务用户查询授权
+
+任务创建与显式执行重新授权时，由宿主冻结独立 `TASK_USER_CONTRACT_SCOPE_V1` 查询策略，绑定完成约定、read/search 交集及范围。任务主体现在使用实际 READY clone 或 locked detached worktree，区分执行授权/合同整数版本、任务记录的 workspace 字符串指纹及物理身份摘要。数据库事实在原 store 锁内冻结，目录/Git 元数据核验在锁外，结束前再重验；不借用 AgentRun/ROOT_STAGE，也不为查询授权扫描全部项目正文。非默认仓库绑定仍须属于当前项目。
+
+独立审查发现并修复两项缺口：项目绑定目录被重定向时要求重新绑定；任务只投影授权相关字段后再严格冻结，合法 MCP 小数固定参数不再导致查询误拒。修复前隔离回归分别真实记录 1 failure 和 2 errors，原日志与 XML 保留。修复后 Windows Java 21 十五套定向回归 **293/293 通过，零失败、错误、跳过，Maven exit/close 0**，236 项主树/冻结输入相符；包含 29 项任务查询授权回归和 158 项原 SOURCE 主体回归。范围与证据见 [alpha.42 QA](./docs/qa/alpha42-task-query-authority-win32.json)。
+
+当前 scope 谓词尚未接入捕获、计数与诊断过滤，公共查询 HTTP/MCP、异步队列、账本业务 CAS、不可变结果发布/分页、memory/session、上下文选择与模型绑定、反馈和完整 M1/T31 仍待完成。本轮未执行完整核心/UI/JAR 回归，准确提交三端 CI 另行验收。细节见[授权契约](./docs/task-query-authority-contract.md)与[固定 Git 研究](./docs/research/task-query-authority-2026-12-01.md)。
+
 ## 0.2.0-alpha.41 开发候选 — 检索账本 schema 基础
 
 SQLite schema 15→16，新增查询头、来源快照、候选、遗漏和查询事件五张 `STRICT` 专表。快照的项目/任务归属从查询头派生，候选和可选遗漏快照使用同查询复合外键；主体任务形状、合法对象 JSON、小写 SHA-256 hex、整数序号、幂等作用域唯一键及 manifest/一致性约束在数据库层校验。文件来源不能标记为数据库事务捕获。初始化复用原开库事务，末尾索引失败时回滚全部新表、保留旧实体与 SOURCE 记录并释放目录锁。

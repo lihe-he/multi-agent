@@ -529,6 +529,7 @@ public class WorkbenchEngine {
         Map<String, Object> previous = map(task, "execution");
         if (!(body.get("expectedVersion") instanceof Number number) || number.doubleValue() != number.intValue() || number.intValue() != num(previous, "version", 0)) throw new ApiException(409, "任务执行授权版本已变化，请刷新后确认");
         Map<String, Object> execution = catalog.nodes().snapshot(str(task, "projectId"), body, num(previous, "version", 0) + 1);
+        execution.put("queryPermissions", dev.agentworkbench.publicsearch.TaskQueryPolicy.snapshot(map(task, "contract"), num(execution, "version", 0)));
         boolean prepared = !str(task, "workspace").isBlank() || runtime.hasWorkspacePreparation(taskId);
         if (prepared && (!ExecutionNodes.samePath(str(previous, "sourcePath"), str(execution, "sourcePath")) || !str(previous, "executionNodeId").equals(str(execution, "executionNodeId")))) throw new ApiException(409, "已有成果或准备意图绑定原节点和仓库，切换源目录请新建任务");
         Map<String, Object> selected = map(task, "workspaceSelection");

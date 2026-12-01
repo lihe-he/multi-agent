@@ -354,6 +354,7 @@ public class WorkbenchCatalog {
         if (!occurrenceId.isBlank()) task.put("scheduleOccurrenceId", occurrenceId);
         String sessionId = str(body, "sessionId");
         if (!sessionId.isBlank()) { store.session(str(project, "id"), sessionId); task.put("sessionId", sessionId); }
+        execution.put("queryPermissions", dev.agentworkbench.publicsearch.TaskQueryPolicy.snapshot(contract, num(execution, "version", 0)));
         return store.createTask(task);
     }
 

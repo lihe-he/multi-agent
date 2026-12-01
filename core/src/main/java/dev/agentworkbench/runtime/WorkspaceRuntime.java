@@ -142,6 +142,23 @@ public class WorkspaceRuntime {
     }
 
     /**
+     * 查询归属只读取 Git 目录元数据，不运行任务命令或读取项目源码。
+     */
+    public Map<String, Object> queryWorkspaceGitIdentity(String workspace) {
+        Path root = Path.of(workspace).toAbsolutePath().normalize();
+        String[] values = git(root, "rev-parse", "--git-dir", "--git-common-dir", "--show-toplevel", "--is-bare-repository")
+            .replace("\r\n", "\n").split("\n", -1);
+        if (values.length != 5 || !values[4].isEmpty() || java.util.Arrays.stream(values).anyMatch(value -> value.contains("\r")))
+            throw new IllegalArgumentException("查询 Git 身份回执不完整");
+        try {
+            return object("gitDirectory", root.resolve(values[0]).normalize().toRealPath().toString(),
+                "commonDirectory", root.resolve(values[1]).normalize().toRealPath().toString(),
+                "topLevel", Path.of(values[2]).toRealPath().toString(), "bare", values[3]);
+        } catch (IOException exception) { throw new IllegalArgumentException("查询 Git 身份无法解析", exception); }
+    }
+
+
+    /**
      * 项目规则跟随所选提交；带入当前改动时读取已冻结的源文件。
      */
     public String workspaceRules(String projectPath, Map<String, Object> selection) { return workspaces.rules(projectPath, selection); }

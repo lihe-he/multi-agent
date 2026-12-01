@@ -2,6 +2,18 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-12-01。
 
+## alpha.42 真实任务用户查询授权
+
+版本声明推进至 `0.2.0-alpha.42`，SQLite schema 保持 16。`WorkbenchCatalog` 在完成 workflow 对合同权限的扩充后生成 `execution.queryPermissions`；执行重新授权时重建该策略，客户端同名字段不被采纳。固定策略使用 read/search 能力与合同范围，要求已确认的当前合同与保存策略一致；旧任务缺少策略或授权变化时拒绝，不默认全项目范围。
+
+`QueryAuthorities.host` 连接真实 store/runtime。任务主体区分执行授权整数版本、合同 id/整数版本、任务记录的 workspace 字符串指纹与物理身份摘要，允许同项目非默认绑定。授权相关事实在原 store 锁内投影冻结，实际目录/准备回执/Git 元数据核验在锁外，完成后锁内重新读取并比较。所选现场须通过 READY selection 与 ownership/注册/锁检查；默认 legacy clone 须有 READY preparation、正确 task/source/baseline 与独立 `.git`。仅接受真实数据根下的原任务隔离 work 目录，不回退源根，不借用 AgentRun/ROOT_STAGE，也不读取全部项目正文来重新计算 fingerprint。
+
+独立审查发现两个真实缺口并在修复前复现：`red-01` 真实 1 failure，项目解析重定向没有抛出预期拒绝（在首个 project 断言即失败，不代表 grant/task 旧实现分别完成动态复现）；`red-02` 的 resolver 与真实 Catalog/MCP 集成各 1 error，合法小数固定参数被全任务整数冻结误拒。修复现在要求实际解析目录仍为原绑定规范路径，并先投影 10 项授权字段再冻结，不放宽授权 JSON 或整数版本规则。新增回归覆盖修复后的 project/grant/task 重定向拒绝，以及合法 Double/BigDecimal 不相关参数、真实 MCP number schema/固定参数和错误授权版本。
+
+2026-12-01 **09:13:45.442（UTC+8）**结束的 `formal-01` 实际 Maven exit/close 均为 0：十五套定向 **293/293，零失败、错误、跳过**，236 项源码/POM 的主树和隔离输入完整相符。任务查询四套为 Policy **5**、Resolver **16**、WorkspaceVerifier **5**、Catalog/Engine 集成 **3**，共 **29**；其余覆盖原条件/协调器/文本捕获、认证过滤器、Catalog、Workflow、完成约定、启动现场、SOURCE 主体 **158** 项、持久调度与账本 schema。全部生产/测试源码编译通过不代表其余套件已运行。修复后的独立静态复审为 `STATIC_PASS_WITH_LIMITS`；原草稿及失败尝试分别保留，见 [alpha.42 QA](qa/alpha42-task-query-authority-win32.json)。
+
+范围谓词尚未接入来源捕获、可见计数或诊断过滤；项目 grant 投影仍不提供文件读取能力，公共 MCP 查询需单独接线。HTTP/MCP 查询、异步队列、持久 CAS/不可变发布/分页/取消恢复、统一 memory/session、上下文选择与模型请求绑定、诊断 UI、反馈和 144 次评测继续开发。本轮没有完整核心/UI/JAR 及准确提交三端 CI 通过结论，M1/T31 保持未闭环。接口边界和固定开源取舍见[任务查询授权契约](task-query-authority-contract.md)与[研究](research/task-query-authority-2026-12-01.md)。
+
 ## alpha.41 检索账本 schema 基础
 
 版本声明推进至 `0.2.0-alpha.41`，SQLite schema 升至 16。`RetrievalLedgerSchema` 在原开库事务中创建查询头、来源快照、候选、遗漏和查询事件五张 `STRICT` 专表，不把旧实体或 SOURCE 记录转为历史检索。查询头保存可回解主体；任务主体必须携带 task，项目用户与项目 grant 不携带 task。快照不重复存项目/任务；候选与可选遗漏快照通过 `(query_id,snapshot_id)` 复合外键限定同查询，默认删除限制保留证据。
@@ -918,7 +930,7 @@ run `42229839029` 验证 Linux 的 `--no-sandbox` 修复成功；随后 macOS UI
 | T25–T26 | 模型容量二推进、等待环与取消 | 实际调度/HTTP 场景中两个父执行者释放容量、两个子请求同时前进；同父已创建依赖限制、整体资源申请及等待取消通过。远程租约/任意 workflow 等待环与原生挂起仍需验证 |
 | T27–T28 | 验证预留、平台开销、硬锁定 | 预算不可越界、已用预留不重复扣算、无额度不发请求及硬锁定拒绝通过 |
 | T29–T30 | 基线失败与有限复现，保留全部结果 | 基线及修改后成功实测，同版本基线失败不能被后续成功抹除的回归通过；完整失败归因组合待验 |
-| T31 | 索引覆盖、来源与无语义服务的降级 | 已有 SOURCE 根阶段捕获/分析、generic text capture、固定快照关键词协调、条件/主体契约及 alpha.41 检索 schema 16；本轮数据库基础定向 72/72 通过。真实任务查询授权、统一 HTTP/MCP/符号入口、候选发布/分页、memory/session、上下文选择与模型绑定、诊断/反馈、语义能力与 144 次评测尚未完成，T31 仍未闭环 |
+| T31 | 索引覆盖、来源与无语义服务的降级 | 已有 SOURCE 根阶段捕获/分析、generic text capture、固定快照关键词协调、条件/主体契约、schema 16 及 alpha.42 真实任务主体/范围谓词；本轮十五套定向 293/293 通过。范围过滤接线、统一 HTTP/MCP/符号入口、候选发布/分页、memory/session、上下文选择与模型绑定、诊断/反馈、语义能力与 144 次评测尚未完成，T31 仍未闭环 |
 | T32 | 职责模板版本与权限 | 导入未支持权限拒绝通过；版本迁移回退的完整流程待验 |
 | T33–T34 | 必要降级、持久事件续读、负载下控制响应 | SQLite 重开、有界事件分页及游标续读通过；长期负载与全故障组合待验 |
 | T35–T36 | 跨仓库与验收重开 | M4，待实现 |
