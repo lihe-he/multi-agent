@@ -6,7 +6,7 @@
 
 版本声明推进至 `0.2.0-alpha.47`。在 alpha.46 的持久查询队列上新增公共异步 HTTP 创建与取消路由。控制器由 Spring 注入单例 `PublicQueryService`，其队列在服务销毁时关闭；创建在当前项目授权临界区内记录 `QUEUED` 查询后启动队列扫描。工作线程重新解析保存的主体、目录和绑定事实，复核查询所有权，并按当前账本 revision CAS 领取。捕获期间取消写入持久 `CANCEL_REQUESTED`；发布需要原领取 revision 与活动状态，因此取消胜出时不产生快照或候选。读取仍复核当前主体/授权。现有同步 HTTP 查询及 MCP 工具维持原行为。
 
-Windows 固定 OpenJDK 21 的 `PublicQueryRouteTest`、`PublicQueryServiceTest` 与 `RetrievalQueryQueueTest` 合计 **28/28**，零失败、错误、跳过，Maven `BUILD SUCCESS`。新增路由测试覆盖桌面 Bearer 下异步创建和轮询、旧 revision 取消返回 409、正确 revision 在捕获期间取消、MCP 令牌拒绝路由以及响应不泄露绝对源目录。独立审查未发现授权或 CAS 竞争阻断项。首次路由组运行 **27/28**，唯一失败是测试误读分页中不存在的 `total` 字段；修正为断言候选列表为空后，同组 28 项通过。此前 alpha.46 完整核心日志在 `WorkspaceWriteEngineTest` 开始后结束且无 Maven 终态，不能当作本候选全量通过；alpha.47 完整核心、最终 JAR、生产 Web/UI 和准确提交三平台 CI 尚未验收。证据见 [alpha.47 QA](qa/alpha47-async-query-win32.json)。
+Windows 固定 OpenJDK 21 的 `PublicQueryRouteTest`、`PublicQueryServiceTest` 与 `RetrievalQueryQueueTest` 合计 **28/28**，零失败、错误、跳过，Maven `BUILD SUCCESS`。新增路由测试覆盖桌面 Bearer 下异步创建和轮询、旧 revision 取消返回 409、正确 revision 在捕获期间取消、MCP 令牌拒绝路由以及响应不泄露绝对源目录。独立审查未发现授权或 CAS 竞争阻断项。首次路由组运行 **27/28**，唯一失败是测试误读分页中不存在的 `total` 字段；修正为断言候选列表为空后，同组 28 项通过。alpha.47 完整核心仍在 `CheckpointEngineTest` 中运行，尚无终态；alpha.46 完整核心日志在 `WorkspaceWriteEngineTest` 开始后结束且无 Maven 终态，不能当作本候选全量通过。生产 Web 构建和版本一致性回归通过，准确提交三平台 CI 已启动、三个 job 均运行中；最终 JAR、生产 UI 与 CI 终态尚未验收。证据见 [alpha.47 QA](qa/alpha47-async-query-win32.json)及[三平台 CI](https://github.com/lihe-he/multi-agent/actions/runs/46811313373)。
 
 异步路由仅是检索交付的一步。真实 TASK_USER 查询、统一 memory/session、上下文选择与真实模型绑定、诊断 UI、反馈、语义检索、144 次固定评测及完整 M1/T31 仍未闭环。
 

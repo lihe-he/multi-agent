@@ -4,7 +4,7 @@
 
 将 alpha.46 的持久检索队列接入项目限定 HTTP `POST /projects/{id}/queries/async` 与 `POST /projects/{id}/queries/{queryId}/cancel`。服务复用已有主体解析、当前授权复核、所有者检查和账本 revision CAS；取消在结果发布前获胜时不保存快照或候选。同步查询、只读查询/分页及项目限定 MCP 行为保持原语义。桌面 Bearer 异步创建、状态轮询、过期 revision 拒绝以及捕获期间取消赢得发布竞争均有路由回归。
 
-Windows OpenJDK 21 的异步查询定向回归 **28/28 通过，零失败、错误和跳过**。新增路由测试第一次运行有一项测试断言错误：分页响应没有 `total` 字段；断言改为验证候选列表为空后，同一测试集合通过。生产 Web 构建、版本一致性与其 4 项回归通过。本候选完整核心验证正在 `CheckpointEngineTest` 执行，Maven 仍运行且尚无终态；alpha.46 历史完整核心日志停在 `WorkspaceWriteEngineTest` 且缺少 Maven 终态，不计为 alpha.47 全量验证。最终 JAR、生产 UI 与准确提交三平台 CI 仍待验证。详见 [alpha.47 QA](./docs/qa/alpha47-async-query-win32.json)。
+Windows OpenJDK 21 的异步查询定向回归 **28/28 通过，零失败、错误和跳过**。新增路由测试第一次运行有一项测试断言错误：分页响应没有 `total` 字段；断言改为验证候选列表为空后，同一测试集合通过。生产 Web 构建、版本一致性与其 4 项回归通过。本候选完整核心验证正在 `CheckpointEngineTest` 执行，Maven 仍运行且尚无终态；alpha.46 历史完整核心日志停在 `WorkspaceWriteEngineTest` 且缺少 Maven 终态，不计为 alpha.47 全量验证。准确提交的 GitHub Actions 三平台 job 已启动、当前均运行中；最终 JAR 和生产 UI 仍待验证。详见 [alpha.47 QA](./docs/qa/alpha47-async-query-win32.json)及[三平台 CI](https://github.com/lihe-he/multi-agent/actions/runs/46811313373)。
 
 ## 0.2.0-alpha.46 开发候选 — MCP 公共查询与可取消检索队列基础
 

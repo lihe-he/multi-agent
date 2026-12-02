@@ -5,6 +5,7 @@
   "status": "TARGETED_PASS_FULL_VERIFICATION_PENDING",
   "scope": "公共项目文件异步 HTTP 查询创建、轮询和取消接线；同步 HTTP 与 MCP 查询兼容性",
   "baseCommit": "edd1101",
+  "commit": "2929a63898ffc5b0d78f4b0373b988a08d25a493",
   "environment": {
     "platform": "Windows",
     "java": "21.0.13+9",
@@ -79,7 +80,14 @@
       "result": "PENDING"
     },
     "exactCommitThreePlatformCi": {
-      "result": "PENDING"
+      "workflowRun": "https://github.com/lihe-he/multi-agent/actions/runs/46811313373",
+      "result": "RUNNING",
+      "jobs": {
+        "ubuntu-latest": "IN_PROGRESS",
+        "windows-latest": "IN_PROGRESS",
+        "macos-latest": "IN_PROGRESS"
+      },
+      "note": "Commit checks page was queried directly for the exact pushed SHA; GitHub Actions API was rate-limited, so no job log or terminal result is claimed."
     },
     "diffCheck": {
       "command": "git diff --check",
