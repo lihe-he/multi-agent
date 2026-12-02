@@ -153,6 +153,19 @@ public final class QueryAuthorityResolver {
     }
 
     private void requireCurrentFactsLocked(QuerySubject subject) {
+        if (subject.kind() == QuerySubject.Kind.TASK_USER) {
+            TaskState current = taskState(subject.taskId());
+            if (!samePath(QueryAuthorityJson.text(current.task(), "workspace"), subject.sourcePath())) {
+                throw denied("任务查询现场绑定已变化");
+            }
+            QuerySubject expected = QuerySubject.resolvedTask(QueryAuthorityJson.id(current.task(), "projectId"),
+                QueryAuthorityJson.id(current.task(), "id"), current.project().projectDigest(),
+                QueryAuthorityJson.id(current.project().binding(), "id"), QueryAuthorityJson.version(current.project().binding(), "version"),
+                QueryAuthorityJson.id(current.project().node(), "id"), QueryAuthorityJson.version(current.project().node(), "version"),
+                subject.sourcePath(), QueryAuthorityJson.text(current.task(), "version"), subject.workspaceIdentityDigest(), current.policy());
+            same(subject, expected);
+            return;
+        }
         if (subject.kind() != QuerySubject.Kind.PROJECT_USER) throw denied("当前查询主体不支持锁内授权复核");
         ProjectState current = projectState(subject.projectId(), "");
         if (!samePath(QueryAuthorityJson.text(current.binding(), "path"), subject.sourcePath())) throw denied("查询目录绑定已变化，请重新查询");

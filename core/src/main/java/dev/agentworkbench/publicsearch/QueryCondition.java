@@ -27,6 +27,7 @@ public record QueryCondition(String kind, String query, Set<SourceKind> sourceKi
 
     public enum SourceKind {
         PROJECT_FILES,
+        TASK_WORKSPACE,
         PROJECT_MEMORY,
         SESSION_MESSAGES
     }

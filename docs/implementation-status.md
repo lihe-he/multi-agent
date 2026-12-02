@@ -2,6 +2,14 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-12-02。
 
+## alpha.49 TASK_USER 任务工作区检索
+
+版本声明推进至 `0.2.0-alpha.49`。公共查询服务现从 task 记录重解算 `TASK_USER`，核验当前项目/仓库绑定/节点、执行授权版本、已确认完成约定、冻结的 `read/search` 策略，以及核心数据根下该 task 的 READY 独立 clone 或 locked detached worktree。HTTP 路由仅接受本地桌面主体，不接受客户端 project/path/scope 作为授权；项目 MCP grant 不能升级为任务主体。
+
+`POST /api/tasks/{id}/queries`、异步创建、状态/候选分页与取消均绑定当前 task。捕获在目录祖先遍历、文件属性与正文读取前执行 scope；查询创建、异步领取、捕获后发布、结果读取和取消均重验 task 授权。队列恢复从持久 `TASK_USER` 主体重解析；核心重开仍按既有策略将未完成查询标为 `INTERRUPTED`，不重放。账本记录 `task_id`、`TASK_WORKSPACE` 来源和 task 隔离幂等键。SQLite schema 由 16 升至 17，迁移同时重建快照及候选/遗漏子表，保留行并检查外键。
+
+Windows OpenJDK 21 的 `PublicQueryRouteTest` 7、`PublicQueryServiceTest` 15、`QueryAuthorityResolverTest` 17、`RetrievalLedgerSchemaTest` 14 和 `TaskQueryAuthorityIntegrationTest` 5 合计 **58/58**，零失败、错误、跳过。覆盖桌面路由、异步领取、跨任务 IDOR 拒绝、范围外文件不进入快照/候选、任务幂等隔离、合同或现场回执在捕获中变化时 `INTERRUPTED` 且不发布，以及 schema v16 成功迁移和失败回滚重试。版本核对与测试通过 **4/4**；Web 生产构建成功（1624 模块；主包 513.02 kB，Vite 的 500 kB 建议阈值警告）。Windows OpenJDK 21 完整核心回归 **1479 项、0 失败、0 错误、31 条件跳过**，Maven `BUILD SUCCESS`；最终 JAR 为 44,954,748 字节，SHA-256 `cd1348833ddf5b809a706c8dabb07888fb4784b01a1d254a23aa9dff648df64f`。第二次全量结果通过，先前一次的两个时序失败及各自单测复跑通过事实均保留。独立功能、安全和迁移审查未发现明确阻断缺陷；准确提交三平台 CI 仍待完成。证据见 [alpha.49 QA](qa/alpha49-task-query-win32.json)。
+
 ## alpha.48 查询取消来源校验
 
 版本声明推进至 `0.2.0-alpha.48`。复审发现异步取消路由可把同步查询的 `CAPTURING` 状态改为 `CANCEL_REQUESTED`；同步执行随后因 revision CAS 冲突无法发布，也不会进入队列收尾。现在查询创建事件分别保存 `SYNCHRONOUS_QUERY_CREATED` 与 `ASYNC_QUERY_ENQUEUED`。取消在同一个存储事务内重读查询并核验持久异步来源，再按状态、revision 和 authority digest 执行 CAS；同步或来源不明的旧查询保持原状态并返回 409。异步排队取消、捕获期取消和队列关闭继续使用原路径，幂等重放保留首次来源事件。
@@ -975,7 +983,7 @@ run `42229839029` 验证 Linux 的 `--no-sandbox` 修复成功；随后 macOS UI
 | T25–T26 | 模型容量二推进、等待环与取消 | 实际调度/HTTP 场景中两个父执行者释放容量、两个子请求同时前进；同父已创建依赖限制、整体资源申请及等待取消通过。远程租约/任意 workflow 等待环与原生挂起仍需验证 |
 | T27–T28 | 验证预留、平台开销、硬锁定 | 预算不可越界、已用预留不重复扣算、无额度不发请求及硬锁定拒绝通过 |
 | T29–T30 | 基线失败与有限复现，保留全部结果 | 基线及修改后成功实测，同版本基线失败不能被后续成功抹除的回归通过；完整失败归因组合待验 |
-| T31 | 索引覆盖、来源与无语义服务的降级 | 已有 SOURCE 根阶段捕获/分析、generic text capture、固定快照关键词协调、条件/主体契约、schema 16 及 alpha.42 真实任务主体/范围谓词；alpha.47 将持久账本和关键词候选接入受限 HTTP/MCP 入口，并增加异步队列与取消路由，Windows 异步查询定向 28/28、完整核心 1472 项（31 条件跳过）通过。准确提交 CI 的 Windows job 失败；alpha.48 修复同步/异步取消来源混淆。TASK_USER 来源和范围、统一 memory/session、上下文选择与真实模型绑定、诊断/反馈、符号/语义混合能力、144 次固定评测尚未完成，T31 仍未闭环 |
+| T31 | 索引覆盖、来源与无语义服务的降级 | 已有 SOURCE 根阶段捕获/分析、generic text capture、固定快照关键词协调、条件/主体契约；alpha.47 接入项目查询 HTTP/MCP、持久账本、异步队列和取消，alpha.48 修复同步/异步取消来源混淆；alpha.49 接入本地桌面 TASK_USER 任务工作区同步/异步查询、范围捕获、来源归属、按任务幂等和 schema 16→17 迁移，通过定向 58/58。完整核心、最终 JAR 和准确提交三平台 CI 待验。统一 memory/session、上下文选择与真实模型绑定、诊断/反馈、符号/语义混合能力、144 次固定评测尚未完成，T31 仍未闭环 |
 | T32 | 职责模板版本与权限 | 导入未支持权限拒绝通过；版本迁移回退的完整流程待验 |
 | T33–T34 | 必要降级、持久事件续读、负载下控制响应 | SQLite 重开、有界事件分页及游标续读通过；长期负载与全故障组合待验 |
 | T35–T36 | 跨仓库与验收重开 | M4，待实现 |

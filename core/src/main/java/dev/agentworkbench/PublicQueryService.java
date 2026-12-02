@@ -30,7 +30,7 @@ import static dev.agentworkbench.Json.*;
  * 同步执行项目用户的项目文件关键词查询；账本写入与结果读取都在当前授权复核的同一临界区内完成。
  */
 @Component
-public final class PublicQueryService {
+public final class PublicQueryService implements AutoCloseable {
     private final ExecutionStore store;
     private final QueryAuthorityResolver authorities;
     private final TextSnapshotCapture capture;
@@ -71,16 +71,16 @@ public final class PublicQueryService {
     }
 
     public Map<String, Object> create(QuerySubject authenticatedSubject, String projectId, Map<String, Object> body) {
-        Authorities resolved = resolve(authenticatedSubject, projectId);
-        if (body == null || !Set.of("requestId", "condition").equals(body.keySet())) throw new ApiException(400, "查询请求必须且只能包含 requestId 与 condition");
-        if (!(body.get("requestId") instanceof String requestId) || !(body.get("condition") instanceof Map<?, ?> raw)) throw new ApiException(400, "查询 requestId 或 condition 类型无效");
-        Map<String, Object> input = new LinkedHashMap<>();
-        for (Map.Entry<?, ?> entry : raw.entrySet()) {
-            if (!(entry.getKey() instanceof String key)) throw new ApiException(400, "查询条件字段无效");
-            input.put(key, entry.getValue());
-        }
-        QueryCondition condition = QueryCondition.fromMap(input);
-        if (!condition.sourceKinds().equals(Set.of(QueryCondition.SourceKind.PROJECT_FILES))) throw new ApiException(400, "当前公共查询切片只支持 PROJECT_FILES 来源");
+        return create(resolve(authenticatedSubject, projectId), body, QueryCondition.SourceKind.PROJECT_FILES);
+    }
+
+    public Map<String, Object> createTask(QuerySubject authenticatedSubject, String taskId, Map<String, Object> body) {
+        return create(resolveTask(authenticatedSubject, taskId), body, QueryCondition.SourceKind.TASK_WORKSPACE);
+    }
+
+    private Map<String, Object> create(Authorities resolved, Map<String, Object> body, QueryCondition.SourceKind sourceKind) {
+        QueryCondition condition = condition(body, sourceKind);
+        String requestId = str(body, "requestId");
         QuerySubject subject = resolved.ledger();
         QuerySubject captureSubject = resolved.capture();
         String queryId = UUID.randomUUID().toString();
@@ -101,8 +101,15 @@ public final class PublicQueryService {
     }
 
     public Map<String, Object> enqueue(QuerySubject authenticatedSubject, String projectId, Map<String, Object> body) {
-        Authorities resolved = resolve(authenticatedSubject, projectId);
-        QueryCondition condition = condition(body);
+        return enqueue(resolve(authenticatedSubject, projectId), body, QueryCondition.SourceKind.PROJECT_FILES);
+    }
+
+    public Map<String, Object> enqueueTask(QuerySubject authenticatedSubject, String taskId, Map<String, Object> body) {
+        return enqueue(resolveTask(authenticatedSubject, taskId), body, QueryCondition.SourceKind.TASK_WORKSPACE);
+    }
+
+    private Map<String, Object> enqueue(Authorities resolved, Map<String, Object> body, QueryCondition.SourceKind sourceKind) {
+        QueryCondition condition = condition(body, sourceKind);
         QuerySubject subject = resolved.ledger();
         String queryId = UUID.randomUUID().toString();
         String captureScopeDigest = capturePolicyDigest(resolved.capture());
@@ -117,7 +124,14 @@ public final class PublicQueryService {
     }
 
     public Map<String, Object> cancel(QuerySubject authenticatedSubject, String projectId, String queryId, long expectedRevision) {
-        Authorities resolved = resolve(authenticatedSubject, projectId);
+        return cancel(resolve(authenticatedSubject, projectId), queryId, expectedRevision);
+    }
+
+    public Map<String, Object> cancelTask(QuerySubject authenticatedSubject, String taskId, String queryId, long expectedRevision) {
+        return cancel(resolveTask(authenticatedSubject, taskId), queryId, expectedRevision);
+    }
+
+    private Map<String, Object> cancel(Authorities resolved, String queryId, long expectedRevision) {
         return withCurrent(resolved, () -> {
             Map<String, Object> query = ownedQuery(resolved, queryId);
             long revision = ((Number) query.get("revision")).longValue();
@@ -128,7 +142,7 @@ public final class PublicQueryService {
         });
     }
 
-    private QueryCondition condition(Map<String, Object> body) {
+    private QueryCondition condition(Map<String, Object> body, QueryCondition.SourceKind expectedSource) {
         if (body == null || !Set.of("requestId", "condition").equals(body.keySet())) throw new ApiException(400, "查询请求必须且只能包含 requestId 与 condition");
         if (!(body.get("requestId") instanceof String) || !(body.get("condition") instanceof Map<?, ?> raw)) throw new ApiException(400, "查询 requestId 或 condition 类型无效");
         Map<String, Object> input = new LinkedHashMap<>();
@@ -137,7 +151,7 @@ public final class PublicQueryService {
             input.put(key, entry.getValue());
         }
         QueryCondition condition = QueryCondition.fromMap(input);
-        if (!condition.sourceKinds().equals(Set.of(QueryCondition.SourceKind.PROJECT_FILES))) throw new ApiException(400, "当前公共查询切片只支持 PROJECT_FILES 来源");
+        if (!condition.sourceKinds().equals(Set.of(expectedSource))) throw new ApiException(400, "查询来源与当前入口不一致");
         return condition;
     }
 
@@ -161,6 +175,15 @@ public final class PublicQueryService {
         QuerySubject authenticated;
         if ("PROJECT_USER".equals(str(saved, "kind"))) authenticated = QuerySubject.localOwner();
         else if ("PROJECT_GRANT".equals(str(saved, "kind"))) authenticated = QuerySubject.projectGrant(projectId, str(saved, "grantId"));
+        else if ("TASK_USER".equals(str(saved, "kind"))) {
+            Authorities resolved = resolveTask(QuerySubject.localOwner(), str(saved, "taskId"));
+            if (!projectId.equals(resolved.ledger().projectId())) throw new ApiException(409, "排队查询项目归属已变化");
+            if (!resolved.ledger().asMap().equals(saved)
+                    || !resolved.ledger().authorityDigest().equals(str(queued, "authorityDigest"))) {
+                throw new ApiException(409, "排队查询授权已变化");
+            }
+            return resolved;
+        }
         else throw new ApiException(409, "排队查询主体不受支持");
         Authorities resolved = resolve(authenticated, projectId);
         if (!resolved.ledger().asMap().equals(saved)
@@ -205,7 +228,8 @@ public final class PublicQueryService {
         }
 
         QueryCoordinator.QueryRecord result = coordinator.keyword(snapshot, condition.query(), condition.limit());
-        List<Map<String, Object>> candidates = result.candidates().stream().map(candidate -> candidate(candidate, subject.projectId())).toList();
+        String sourceKind = condition.sourceKinds().iterator().next().name();
+        List<Map<String, Object>> candidates = result.candidates().stream().map(candidate -> candidate(candidate, subject.projectId(), sourceKind)).toList();
         List<Map<String, Object>> omissions = omissions(snapshot);
         Map<String, Object> coverage = coverage(snapshot, result);
         Map<String, Object> timing = timing(startedAt, startedNanos);
@@ -213,7 +237,7 @@ public final class PublicQueryService {
         Map<String, Object> summary = obj("matchingPolicy", result.matchingPolicy(), "candidateCount", result.coverage().candidateCount(),
             "returnedCount", result.coverage().returnedCount(), "resultLimitTruncated", result.coverage().resultLimitTruncated(),
             "scanComplete", result.coverage().scanComplete(), "sourceSetComplete", result.coverage().sourceSetComplete());
-        Map<String, Object> snapshotRecord = obj("state", snapshot.status(), "manifestDigest", snapshot.manifestDigest(),
+        Map<String, Object> snapshotRecord = obj("state", snapshot.status(), "sourceKind", sourceKind, "manifestDigest", snapshot.manifestDigest(),
             "manifestJson", snapshot.manifestJson(), "coverage", captureCoverage(snapshot));
         AtomicBoolean authorityCurrent = new AtomicBoolean();
         try {
@@ -230,7 +254,14 @@ public final class PublicQueryService {
     }
 
     public Map<String, Object> get(QuerySubject authenticatedSubject, String projectId, String queryId) {
-        Authorities resolved = resolve(authenticatedSubject, projectId);
+        return get(resolve(authenticatedSubject, projectId), queryId);
+    }
+
+    public Map<String, Object> getTask(QuerySubject authenticatedSubject, String taskId, String queryId) {
+        return get(resolveTask(authenticatedSubject, taskId), queryId);
+    }
+
+    private Map<String, Object> get(Authorities resolved, String queryId) {
         return withCurrent(resolved, () -> {
             Map<String, Object> query = ownedQuery(resolved, queryId);
             return view(query, 0, conditionLimit(query));
@@ -238,7 +269,14 @@ public final class PublicQueryService {
     }
 
     public Map<String, Object> candidates(QuerySubject authenticatedSubject, String projectId, String queryId, long after, int limit) {
-        Authorities resolved = resolve(authenticatedSubject, projectId);
+        return candidates(resolve(authenticatedSubject, projectId), queryId, after, limit);
+    }
+
+    public Map<String, Object> candidatesTask(QuerySubject authenticatedSubject, String taskId, String queryId, long after, int limit) {
+        return candidates(resolveTask(authenticatedSubject, taskId), queryId, after, limit);
+    }
+
+    private Map<String, Object> candidates(Authorities resolved, String queryId, long after, int limit) {
         return withCurrent(resolved, () -> {
             Map<String, Object> query = ownedQuery(resolved, queryId);
             return obj("query", safeQuery(query), "page", store.retrievalCandidatePage(queryId, after, limit));
@@ -268,7 +306,23 @@ public final class PublicQueryService {
         return new Authorities(ledgerSubject, captureSubject);
     }
 
+    private Authorities resolveTask(QuerySubject authenticatedSubject, String taskId) {
+        if (authenticatedSubject == null || authenticatedSubject.kind() != QuerySubject.Kind.LOCAL_OWNER) {
+            throw new ApiException(403, "任务工作区查询仅接受本地桌面主体");
+        }
+        QuerySubject subject = authorities.resolveTaskUser(taskId);
+        if (subject.kind() != QuerySubject.Kind.TASK_USER || subject.taskId().isBlank() || subject.sourcePath().isBlank()) {
+            throw new ApiException(409, "任务查询授权解析结果无效");
+        }
+        return new Authorities(subject, subject);
+    }
+
     private <T> T withCurrent(Authorities resolved, java.util.function.Supplier<T> action) {
+        if (resolved.ledger().kind() == QuerySubject.Kind.TASK_USER) {
+            QuerySubject current = authorities.requireCurrent(resolved.capture());
+            if (!resolved.capture().equals(current) || !resolved.ledger().equals(current)) throw new ApiException(409, "任务查询授权已变化");
+            return authorities.withCurrentFacts(resolved.ledger(), action);
+        }
         if (resolved.ledger().kind() == QuerySubject.Kind.PROJECT_GRANT) {
             return authorities.withCurrentGrantFacts(resolved.ledger(), grantFacts,
                 () -> authorities.withCurrentFacts(resolved.capture(), action));
@@ -280,6 +334,7 @@ public final class PublicQueryService {
         QuerySubject subject = resolved.ledger();
         Map<String, Object> query = store.retrievalQuery(queryId);
         if (query == null || !subject.projectId().equals(str(query, "projectId"))) throw new ApiException(404, "查询记录不存在");
+        if (!subject.taskId().equals(str(query, "taskId"))) throw new ApiException(404, "查询记录不存在");
         if (!subject.authorityDigest().equals(str(query, "authorityDigest"))) throw new ApiException(409, "查询授权版本已变化，拒绝读取旧结果");
         String policyDigest = str(query, "policyDigest");
         boolean policyMatches = capturePolicyDigest(resolved.capture()).equals(policyDigest);
@@ -347,14 +402,14 @@ public final class PublicQueryService {
         return value instanceof Number number ? Math.min(100, Math.max(1, number.intValue())) : 100;
     }
 
-    private static Map<String, Object> candidate(QueryCoordinator.Candidate candidate, String projectId) {
+    private static Map<String, Object> candidate(QueryCoordinator.Candidate candidate, String projectId, String sourceKind) {
         String excerpt = candidate.linePreview();
         return obj("ordinal", candidate.ordinal(), "id", candidate.id(), "contentDigest", candidate.fileSha256(),
             "excerpt", excerpt, "location", obj("relativePath", candidate.relativePath(), "line", candidate.line(),
                 "startCharacter", candidate.startCharacter(), "endCharacter", candidate.endCharacter(), "startByte", candidate.startByte(),
                 "endByte", candidate.endByte(), "matchedText", candidate.matchedText(), "lineSha256", candidate.lineSha256(),
                 "linePreviewTruncated", candidate.linePreviewTruncated()),
-            "attribution", obj("projectId", projectId, "sourceKind", "PROJECT_FILES", "matchingPolicy", QueryCoordinator.MATCHING_POLICY));
+            "attribution", obj("projectId", projectId, "sourceKind", sourceKind, "matchingPolicy", QueryCoordinator.MATCHING_POLICY));
     }
 
     private static List<Map<String, Object>> omissions(TextSnapshotCapture.Snapshot snapshot) {
@@ -387,5 +442,5 @@ public final class PublicQueryService {
     private record Authorities(QuerySubject ledger, QuerySubject capture) { }
 
     @PreDestroy
-    public void close() { queue.close(); }
+    @Override public void close() { queue.close(); }
 }

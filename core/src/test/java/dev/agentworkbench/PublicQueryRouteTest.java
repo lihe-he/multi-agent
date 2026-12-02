@@ -6,12 +6,15 @@ import dev.agentworkbench.publicsearch.QueryAuthorities;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import dev.agentworkbench.publicsearch.TextSnapshotCapture;
 import dev.agentworkbench.publicsearch.QueryCondition;
+import dev.agentworkbench.publicsearch.QuerySubject;
+import dev.agentworkbench.publicsearch.TaskQueryPolicy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -37,14 +40,16 @@ class PublicQueryRouteTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private ExecutionStore store;
     private WorkspaceRuntime runtime;
+    private Path source;
     private PublicQueryService publicQueries;
     private MockMvc mvc;
     private MockMvc unfiltered;
     private McpAccessRegistry grants;
+    private boolean gitInitialized;
 
     @BeforeEach
     void open() throws Exception {
-        Path source = Files.createDirectories(directory.resolve("project")).toRealPath();
+        source = Files.createDirectories(directory.resolve("project")).toRealPath();
         Files.writeString(source.resolve("main.ts"), "needle one\nNEEDLE two\nneedle three\n");
         Path data = Files.createDirectories(directory.resolve("data")).toRealPath();
         store = new ExecutionStore(mapper, data.toString());
@@ -212,6 +217,103 @@ class PublicQueryRouteTest {
         } finally {
             releaseRead.countDown();
         }
+    }
+
+    @Test
+    void taskRoutesUseTaskWorkspaceAuthorityAcrossSyncAsyncReadAndCancel() throws Exception {
+        String taskA = prepareTask("task-a");
+        String taskB = prepareTask("task-b");
+        byte[] request = taskBody("route-task-query-01");
+        String created = mvc.perform(desktop(post("/api/tasks/" + taskA + "/queries"))
+                .contentType(MediaType.APPLICATION_JSON).content(request))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.query.status").value("COMPLETED"))
+            .andExpect(jsonPath("$.query.taskId").value(taskA)).andExpect(jsonPath("$.page.candidates.length()") .value(1))
+            .andReturn().getResponse().getContentAsString();
+        String queryId = str(map(mapper.readValue(created, Map.class), "query"), "id");
+        org.junit.jupiter.api.Assertions.assertFalse(created.contains(directory.toString()));
+        mvc.perform(desktop(get("/api/tasks/" + taskA + "/queries/" + queryId)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.query.taskId").value(taskA));
+        mvc.perform(desktop(get("/api/tasks/" + taskA + "/queries/" + queryId + "/candidates"))
+                .param("afterOrdinal", "0").param("limit", "10"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.page.candidates.length()").value(1))
+            .andExpect(jsonPath("$.page.candidates[0].attribution.sourceKind").value("TASK_WORKSPACE"));
+        mvc.perform(desktop(get("/api/tasks/" + taskB + "/queries/" + queryId)))
+            .andExpect(status().isNotFound());
+
+        String queued = mvc.perform(desktop(post("/api/tasks/" + taskA + "/queries/async"))
+                .contentType(MediaType.APPLICATION_JSON).content(taskBody("route-task-query-async-01")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.query.taskId").value(taskA))
+            .andReturn().getResponse().getContentAsString();
+        String asyncId = str(map(mapper.readValue(queued, Map.class), "query"), "id");
+        Map<String, Object> completed = awaitTaskQuery(taskA, asyncId, Set.of("COMPLETED", "PARTIAL", "FAILED", "INTERRUPTED", "CANCELLED"));
+        org.junit.jupiter.api.Assertions.assertEquals("COMPLETED", str(completed, "status"));
+        long revision = num(completed, "revision", -1);
+        mvc.perform(desktop(post("/api/tasks/" + taskA + "/queries/" + asyncId + "/cancel").param("expectedRevision", Long.toString(revision - 1))))
+            .andExpect(status().isConflict());
+
+        String scoped = str(grants.issue("project-a"), "token");
+        mvc.perform(local(post("/api/tasks/" + taskA + "/queries")).header("Authorization", "Bearer " + scoped)
+                .contentType(MediaType.APPLICATION_JSON).content(taskBody("route-task-query-mcp-01")))
+            .andExpect(status().isUnauthorized());
+        unfiltered.perform(local(post("/api/tasks/" + taskA + "/queries")).contentType(MediaType.APPLICATION_JSON).content(taskBody("route-task-query-none-01")))
+            .andExpect(status().isForbidden());
+        org.junit.jupiter.api.Assertions.assertEquals(0, scalar("SELECT COUNT(*) FROM retrieval_queries WHERE client_request_id IN ('route-task-query-mcp-01','route-task-query-none-01')"));
+    }
+
+    private String prepareTask(String taskId) throws Exception {
+        Files.createDirectories(source.resolve("src"));
+        Files.writeString(source.resolve("src/allowed.java"), "needle inside scope\n");
+        Files.writeString(source.resolve("outside.txt"), "needle outside scope\n");
+        if (!gitInitialized) {
+            git(source, "init"); git(source, "config", "user.name", "task-query-route-fixture");
+            git(source, "config", "user.email", "task-query-route-fixture@localhost"); git(source, "add", "."); git(source, "commit", "-m", "task query route fixture");
+            gitInitialized = true;
+        }
+        Map<String, Object> prepared = runtime.prepare(source.toString(), taskId, false);
+        Map<String, Object> contract = obj("id", "contract-" + taskId, "version", 1, "confirmed", true,
+            "scope", List.of("src/**"), "permissions", List.of("read", "search"));
+        Map<String, Object> execution = obj("version", 1, "repositoryBindingId", "binding-a", "executionNodeId", "node-a",
+            "bindingVersion", 1, "nodeVersion", 1, "sourcePath", source.toString(),
+            "queryPermissions", TaskQueryPolicy.snapshot(contract, 1));
+        store.put("task", obj("id", taskId, "projectId", "project-a", "title", taskId, "state", "PAUSED",
+            "workspace", str(prepared, "workspace"), "version", str(prepared, "version"), "baseline", str(prepared, "baseline"),
+            "execution", execution, "contract", contract));
+        return taskId;
+    }
+
+    private byte[] taskBody(String requestId) throws Exception {
+        return mapper.writeValueAsBytes(obj("requestId", requestId,
+            "condition", QueryCondition.keyword("needle", Set.of(QueryCondition.SourceKind.TASK_WORKSPACE), 10).toMap()));
+    }
+
+    private Map<String, Object> awaitTaskQuery(String taskId, String queryId, Set<String> terminalStates) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        Map<String, Object> current;
+        do {
+            String body = mvc.perform(desktop(get("/api/tasks/" + taskId + "/queries/" + queryId)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            current = map(mapper.readValue(body, Map.class), "query");
+            if (terminalStates.contains(str(current, "status"))) return current;
+            Thread.sleep(20);
+        } while (System.nanoTime() < deadline);
+        org.junit.jupiter.api.Assertions.fail("task query did not reach a terminal state: " + str(current, "status"));
+        return current;
+    }
+
+    private int scalar(String sql) throws Exception {
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("data/workbench.sqlite"));
+             var statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
+            org.junit.jupiter.api.Assertions.assertTrue(rows.next()); return rows.getInt(1);
+        }
+    }
+
+    private static void git(Path cwd, String... args) throws Exception {
+        var command = new java.util.ArrayList<>(List.of("git", "-c", "core.longpaths=true", "-c", "core.hooksPath=/dev/null"));
+        command.addAll(List.of(args));
+        Process process = new ProcessBuilder(command).directory(cwd.toFile()).redirectErrorStream(true).start();
+        byte[] output = process.getInputStream().readAllBytes();
+        org.junit.jupiter.api.Assertions.assertTrue(process.waitFor(20, TimeUnit.SECONDS));
+        org.junit.jupiter.api.Assertions.assertEquals(0, process.exitValue(), new String(output, StandardCharsets.UTF_8));
     }
 
     private Map<String, Object> awaitQuery(String queryId, Set<String> terminalStates) throws Exception {

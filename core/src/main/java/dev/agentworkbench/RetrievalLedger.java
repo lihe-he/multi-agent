@@ -41,6 +41,15 @@ final class RetrievalLedger {
         }
     }
 
+    static String idempotencyScope(QuerySubject subject) {
+        return switch (subject.kind()) {
+            case PROJECT_GRANT -> "PROJECT_GRANT:" + subject.projectId() + ":" + subject.grantId();
+            case TASK_USER -> "TASK_USER:" + subject.projectId() + ":" + subject.taskId();
+            case PROJECT_USER -> "PROJECT_USER:" + subject.projectId();
+            default -> throw new ApiException(403, "检索主体不能创建持久查询");
+        };
+    }
+
     static List<Map<String, Object>> pending(Connection connection, int limit) throws Exception {
         List<String> ids = new java.util.ArrayList<>();
         try (var query = connection.prepareStatement("SELECT query_id FROM retrieval_queries WHERE status='QUEUED' ORDER BY created_at,query_id LIMIT ?")) {
@@ -55,13 +64,13 @@ final class RetrievalLedger {
     static void create(Connection connection, String queryId, String requestId, QuerySubject subject, QueryCondition condition,
                        Map<String, Object> capabilities, String captureScopeDigest, String creationReason) throws Exception {
         String time = now(), authority = json(subject.asMap());
-        String scope = subject.kind() == QuerySubject.Kind.PROJECT_GRANT
-            ? "PROJECT_GRANT:" + subject.projectId() + ":" + subject.grantId() : "PROJECT_USER:" + subject.projectId();
-        try (var insert = connection.prepareStatement("INSERT INTO retrieval_queries(query_id,project_id,subject_kind,subject_json,idempotency_scope,client_request_id,condition_json,condition_digest,authority_digest,policy_digest,capabilities_json,status,revision,created_at,updated_at) VALUES(?,?,?, ?,?,?,?,?,?,?,?,'QUEUED',0,?,?)")) {
-            insert.setString(1, queryId); insert.setString(2, subject.projectId()); insert.setString(3, subject.kind().name()); insert.setString(4, authority);
-            insert.setString(5, scope); insert.setString(6, requestId); insert.setString(7, json(condition.toMap()));
-            insert.setString(8, condition.digest()); insert.setString(9, subject.authorityDigest()); insert.setString(10, captureScopeDigest);
-            insert.setString(11, json(capabilities)); insert.setString(12, time); insert.setString(13, time); insert.executeUpdate();
+        String scope = idempotencyScope(subject);
+        String taskId = subject.kind() == QuerySubject.Kind.TASK_USER ? subject.taskId() : null;
+        try (var insert = connection.prepareStatement("INSERT INTO retrieval_queries(query_id,project_id,task_id,subject_kind,subject_json,idempotency_scope,client_request_id,condition_json,condition_digest,authority_digest,policy_digest,capabilities_json,status,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'QUEUED',0,?,?)")) {
+            insert.setString(1, queryId); insert.setString(2, subject.projectId()); insert.setString(3, taskId);
+            insert.setString(4, subject.kind().name()); insert.setString(5, authority); insert.setString(6, scope); insert.setString(7, requestId);
+            insert.setString(8, json(condition.toMap())); insert.setString(9, condition.digest()); insert.setString(10, subject.authorityDigest());
+            insert.setString(11, captureScopeDigest); insert.setString(12, json(capabilities)); insert.setString(13, time); insert.setString(14, time); insert.executeUpdate();
         }
         event(connection, queryId, "QUEUED", "QUEUED", 0, subject.authorityDigest(), creationReason);
     }
@@ -114,10 +123,11 @@ final class RetrievalLedger {
         String manifest = str(snapshot, "manifestJson");
         String manifestDigest = str(snapshot, "manifestDigest");
         String time = now();
-        try (var insert = connection.prepareStatement("INSERT INTO retrieval_snapshots(snapshot_id,query_id,source_kind,state,manifest_digest,manifest_json,coverage_json,observed_workspace_version,consistency,created_at,updated_at) VALUES(?,?,'PROJECT_FILES',?,?,?,?,?,'OBSERVED_STABLE_CAPTURE',?,?)")) {
-            insert.setString(1, snapshotId); insert.setString(2, queryId); insert.setString(3, str(snapshot, "state")); insert.setString(4, str(snapshot, "manifestDigest"));
-            insert.setString(5, manifest); insert.setString(6, json(snapshot.get("coverage"))); insert.setString(7, manifestDigest);
-            insert.setString(8, time); insert.setString(9, time); insert.executeUpdate();
+        try (var insert = connection.prepareStatement("INSERT INTO retrieval_snapshots(snapshot_id,query_id,source_kind,state,manifest_digest,manifest_json,coverage_json,observed_workspace_version,consistency,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?, 'OBSERVED_STABLE_CAPTURE',?,?)")) {
+            insert.setString(1, snapshotId); insert.setString(2, queryId); insert.setString(3, str(snapshot, "sourceKind"));
+            insert.setString(4, str(snapshot, "state")); insert.setString(5, str(snapshot, "manifestDigest"));
+            insert.setString(6, manifest); insert.setString(7, json(snapshot.get("coverage"))); insert.setString(8, manifestDigest);
+            insert.setString(9, time); insert.setString(10, time); insert.executeUpdate();
         }
         try (var insert = connection.prepareStatement("INSERT INTO retrieval_candidates(query_id,ordinal,candidate_id,snapshot_id,source_view,content_version,content_digest,location_json,excerpt,excerpt_digest,attribution_json,observed_at,freshness) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'CAPTURED_OBSERVATION')")) {
             for (Map<String, Object> candidate : candidates) {
@@ -145,13 +155,13 @@ final class RetrievalLedger {
     }
 
     static Map<String, Object> query(Connection connection, String queryId) throws Exception {
-        try (var query = connection.prepareStatement("SELECT query_id,project_id,subject_json,condition_json,condition_digest,authority_digest,policy_digest,status,revision,coverage_json,timing_json,final_json,created_at,updated_at,capabilities_json FROM retrieval_queries WHERE query_id=?")) {
+        try (var query = connection.prepareStatement("SELECT query_id,project_id,task_id,subject_json,condition_json,condition_digest,authority_digest,policy_digest,status,revision,coverage_json,timing_json,final_json,created_at,updated_at,capabilities_json FROM retrieval_queries WHERE query_id=?")) {
             query.setString(1, queryId);
             try (var rows = query.executeQuery()) {
                 if (!rows.next()) return null;
-                return obj("id", rows.getString(1), "projectId", rows.getString(2), "subject", object(rows.getString(3)), "condition", object(rows.getString(4)),
-                    "conditionDigest", rows.getString(5), "authorityDigest", rows.getString(6), "policyDigest", rows.getString(7), "status", rows.getString(8), "revision", rows.getLong(9),
-                    "coverage", object(rows.getString(10)), "timing", object(rows.getString(11)), "result", object(rows.getString(12)), "createdAt", rows.getString(13), "updatedAt", rows.getString(14), "capabilities", object(rows.getString(15)));
+                return obj("id", rows.getString(1), "projectId", rows.getString(2), "taskId", rows.getString(3), "subject", object(rows.getString(4)), "condition", object(rows.getString(5)),
+                    "conditionDigest", rows.getString(6), "authorityDigest", rows.getString(7), "policyDigest", rows.getString(8), "status", rows.getString(9), "revision", rows.getLong(10),
+                    "coverage", object(rows.getString(11)), "timing", object(rows.getString(12)), "result", object(rows.getString(13)), "createdAt", rows.getString(14), "updatedAt", rows.getString(15), "capabilities", object(rows.getString(16)));
             }
         }
     }

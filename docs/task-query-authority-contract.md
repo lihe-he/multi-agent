@@ -1,6 +1,6 @@
 # 任务用户查询授权契约
 
-日期：2026-12-01。alpha.42 将任务查询主体连接到实际任务完成约定、执行授权与已准备的隔离现场；仍是统一检索产品的前置基础，不代表公共查询 API 已交付。
+日期：2026-12-02。alpha.42 将任务查询主体连接到实际任务完成约定、执行授权与已准备的隔离现场；alpha.49 将该主体接入本地桌面 HTTP 同步/异步查询、分页与取消路由。此项交付仍不代表统一检索产品或 T31 完整完成。
 
 ## 主体与冻结策略
 
@@ -23,10 +23,10 @@
 
 查询归属核验不调用全工作区 fingerprint，不读取项目正文来证明授权，因此不会先扫描范围外正文再做范围判断。Git worktree 锁是 Git 注册/清理语义，不代替根任务写入保护或敌意本地路径沙箱。多次观察与事实重验不证明消除所有 ABA 或与后续内容读取构成原子操作。
 
-## 尚待接线
+## 当前接线与剩余
 
-`TaskQueryPolicy.permits` 必须在来源读取、可见计数及诊断生成前使用；本轮没有将它连接到 generic text capture。后续捕获还需目录祖先遍历规则、读取边界撤权/取消检查、发布前 fresh resolve、不可变对象与账本 CAS。只在查询结果后过滤不能满足这一要求。
+alpha.49 已提供本地桌面主体专用的 `/api/tasks/{id}/queries`、异步创建、状态读取、候选分页和取消路由。路径参数只选择要查询的任务；项目、隔离工作区、合同和 scope 均由服务端事实重算。捕获使用 `TaskQueryPolicy` 作为 `TextSnapshotCapture.Scope`，在可见文件属性与正文之前筛除越权路径；范围外路径不计入 captured/omitted 计数或公开诊断。异步领取、捕获后发布、读取与取消重新验证主体；持久来源记为 `TASK_WORKSPACE`，并将 task id 写入账本与幂等范围。核心重开时未完成查询按当前队列策略中断，不自动重放。
 
-公共 HTTP/MCP 查询、异步队列、持久候选发布与分页、取消/重启、memory/session 统一语料、上下文选择与模型请求绑定、诊断 UI、反馈、144 次评测和完整 M1/T31 均继续保留。测试结果与失败历史单独记录于 [alpha.42 QA](qa/alpha42-task-query-authority-win32.json)；完整核心和准确提交三端 CI 不能由定向测试代替。
+项目 MCP grant 仍不能访问任务路由或变为 `TASK_USER`。TASK_USER 查询不包含 memory/session 语料、模型上下文选择/真实请求绑定、诊断 UI、反馈、语义检索或 144 次固定评测。完整核心、最终 JAR 和准确提交三平台 CI 仍须独立验收。alpha.49 本地查询/路由/授权/schema 定向测试为 **58/58**，schema v16→17 的失败回滚与重试包含在内；证据和已知限制见 [alpha.49 QA](qa/alpha49-task-query-win32.json)。alpha.42 的主体解析和物理归属证据仍见 [alpha.42 QA](qa/alpha42-task-query-authority-win32.json)。
 
 固定开源依据见[任务查询授权研究](research/task-query-authority-2026-12-01.md)。

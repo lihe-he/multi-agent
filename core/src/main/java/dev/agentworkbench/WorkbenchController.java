@@ -178,6 +178,40 @@ public class WorkbenchController {
         return publicQueries().candidates(subject, id, queryId, afterOrdinal, limit);
     }
 
+    @PostMapping("/tasks/{id}/queries")
+    public Map<String, Object> createTaskQuery(@PathVariable String id,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject,
+            @RequestBody Map<String, Object> body) {
+        return publicQueries().createTask(subject, id, body);
+    }
+
+    @PostMapping("/tasks/{id}/queries/async")
+    public Map<String, Object> enqueueTaskQuery(@PathVariable String id,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject,
+            @RequestBody Map<String, Object> body) {
+        return publicQueries().enqueueTask(subject, id, body);
+    }
+
+    @PostMapping("/tasks/{id}/queries/{queryId}/cancel")
+    public Map<String, Object> cancelTaskQuery(@PathVariable String id, @PathVariable String queryId,
+            @RequestParam long expectedRevision,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return publicQueries().cancelTask(subject, id, queryId, expectedRevision);
+    }
+
+    @GetMapping("/tasks/{id}/queries/{queryId}")
+    public Map<String, Object> taskQuery(@PathVariable String id, @PathVariable String queryId,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return publicQueries().getTask(subject, id, queryId);
+    }
+
+    @GetMapping("/tasks/{id}/queries/{queryId}/candidates")
+    public Map<String, Object> taskQueryCandidates(@PathVariable String id, @PathVariable String queryId,
+            @RequestParam(defaultValue = "0") long afterOrdinal, @RequestParam(defaultValue = "50") int limit,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return publicQueries().candidatesTask(subject, id, queryId, afterOrdinal, limit);
+    }
+
     private PublicQueryService publicQueries() {
         if (publicQueries == null) throw new ApiException(503, "公共检索服务未初始化");
         return publicQueries;

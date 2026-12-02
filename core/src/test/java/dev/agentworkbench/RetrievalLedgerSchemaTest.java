@@ -264,7 +264,7 @@ class RetrievalLedgerSchemaTest {
             execute(database, "PRAGMA user_version=15");
         }
         try (var migrated = open(); var database = database()) {
-            assertEquals(16, scalar(database, "PRAGMA user_version"));
+            assertEquals(17, scalar(database, "PRAGMA user_version"));
             assertEquals("preserved", migrated.get("task", "legacy").get("goal"));
             assertEquals(originalCapture, migrated.sourceCapture(CAPTURE));
             assertEquals(5, retrievalTableCount(database));
@@ -302,12 +302,123 @@ class RetrievalLedgerSchemaTest {
         }
         try (var restored = open(); var database = database()) {
             assertTrue(restored.healthy());
-            assertEquals(16, scalar(database, "PRAGMA user_version"));
+            assertEquals(17, scalar(database, "PRAGMA user_version"));
             assertEquals(5, retrievalTableCount(database));
             assertEquals(originalCapture, restored.sourceCapture(CAPTURE));
             assertEquals(originalEntity, text(database, "SELECT body FROM entities WHERE kind='task' AND id='legacy'"));
             for (String table : TABLES) assertEquals(0, scalar(database, "SELECT COUNT(*) FROM " + table), table);
         }
+    }
+
+    @Test
+    void schemaSixteenMigrationPreservesSnapshotChildrenAndAllowsTaskWorkspace() throws Exception {
+        Map<String, List<Map<String, Object>>> original = legacyV16Fixture(false);
+        try (var migrated = open(); var database = database()) {
+            assertEquals(17, scalar(database, "PRAGMA user_version"));
+            assertEquals(original.get("retrieval_snapshots"), rows(database, "SELECT * FROM retrieval_snapshots ORDER BY snapshot_id"));
+            assertEquals(original.get("retrieval_candidates"), rows(database, "SELECT * FROM retrieval_candidates ORDER BY query_id,ordinal"));
+            assertEquals(original.get("retrieval_omissions"), rows(database, "SELECT * FROM retrieval_omissions ORDER BY query_id,ordinal"));
+            assertEquals(original.get("retrieval_query_events"), rows(database, "SELECT * FROM retrieval_query_events ORDER BY query_id,sequence"));
+            assertEquals(0, foreignKeyViolationCount(database));
+            assertEquals(1, scalar(database, "SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('retrieval_candidates') WHERE \"table\"='retrieval_snapshots'"));
+            assertEquals(1, scalar(database, "SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('retrieval_omissions') WHERE \"table\"='retrieval_snapshots'"));
+
+            insert(database, "retrieval_snapshots", changed(snapshot("snapshot-workspace", "query-workspace"), "source_kind", "TASK_WORKSPACE"));
+            assertRejected(database, "retrieval_snapshots", changed(snapshot("snapshot-invalid-kind", "query-workspace"), "source_kind", "UNKNOWN_SOURCE"), "CHECK");
+            assertTrue(migrated.healthy());
+        }
+        try (var reopened = open(); var database = database()) {
+            assertEquals(17, scalar(database, "PRAGMA user_version"));
+            assertEquals(3, scalar(database, "SELECT COUNT(*) FROM retrieval_snapshots"));
+            assertEquals(0, foreignKeyViolationCount(database));
+            assertTrue(reopened.healthy());
+        }
+    }
+
+    @Test
+    void schemaSixteenMigrationFailureRollsBackAndCanBeRetried() throws Exception {
+        Map<String, List<Map<String, Object>>> original = legacyV16Fixture(true);
+        Exception failure = assertThrows(Exception.class, this::open);
+        assertTrue(failure.getMessage().contains("retrieval_snapshots_query_order"), failure.toString());
+        try (var database = database()) {
+            assertEquals(16, scalar(database, "PRAGMA user_version"));
+            assertFalse(text(database, "SELECT sql FROM sqlite_master WHERE type='table' AND name='retrieval_snapshots'").contains("TASK_WORKSPACE"));
+            assertEquals(original.get("retrieval_snapshots"), rows(database, "SELECT * FROM retrieval_snapshots ORDER BY snapshot_id"));
+            assertEquals(original.get("retrieval_candidates"), rows(database, "SELECT * FROM retrieval_candidates ORDER BY query_id,ordinal"));
+            assertEquals(original.get("retrieval_omissions"), rows(database, "SELECT * FROM retrieval_omissions ORDER BY query_id,ordinal"));
+            assertEquals(original.get("retrieval_query_events"), rows(database, "SELECT * FROM retrieval_query_events ORDER BY query_id,sequence"));
+            assertEquals(0, foreignKeyViolationCount(database));
+            assertEquals(1, scalar(database, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='retrieval_snapshots_query_order'"));
+            assertEquals(0, scalar(database, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('retrieval_snapshots_v17','retrieval_candidates_v17','retrieval_omissions_v17')"));
+            assertRejected(database, "retrieval_snapshots", changed(snapshot("snapshot-still-v16", "query-workspace"), "source_kind", "TASK_WORKSPACE"), "CHECK");
+        }
+        try (var database = database()) {
+            execute(database, "DROP TABLE retrieval_snapshots_query_order");
+        }
+        try (var restored = open(); var database = database()) {
+            assertEquals(17, scalar(database, "PRAGMA user_version"));
+            assertEquals(original.get("retrieval_snapshots"), rows(database, "SELECT * FROM retrieval_snapshots ORDER BY snapshot_id"));
+            assertEquals(original.get("retrieval_candidates"), rows(database, "SELECT * FROM retrieval_candidates ORDER BY query_id,ordinal"));
+            assertEquals(original.get("retrieval_omissions"), rows(database, "SELECT * FROM retrieval_omissions ORDER BY query_id,ordinal"));
+            assertEquals(original.get("retrieval_query_events"), rows(database, "SELECT * FROM retrieval_query_events ORDER BY query_id,sequence"));
+            assertEquals(0, foreignKeyViolationCount(database));
+            insert(database, "retrieval_snapshots", changed(snapshot("snapshot-workspace", "query-workspace"), "source_kind", "TASK_WORKSPACE"));
+            assertTrue(restored.healthy());
+        }
+    }
+
+    private Map<String, List<Map<String, Object>>> legacyV16Fixture(boolean blockSnapshotIndex) throws Exception {
+        try (var store = open(); var database = database()) {
+            insert(database, "retrieval_queries", changed(query("query-a", "request-a"), "status", "COMPLETED"));
+            insert(database, "retrieval_queries", changed(taskQuery("query-workspace", "request-workspace", "task-a"), "status", "COMPLETED"));
+            insert(database, "retrieval_snapshots", snapshot("snapshot-a", "query-a"));
+            insert(database, "retrieval_snapshots", snapshot("snapshot-workspace-source", "query-workspace"));
+            insert(database, "retrieval_candidates", candidate("query-a", 1, "candidate-a", "snapshot-a"));
+            insert(database, "retrieval_omissions", omission("query-a", 1, "snapshot-a"));
+            insert(database, "retrieval_query_events", event("query-a", 1));
+            assertTrue(store.healthy());
+        }
+        Map<String, List<Map<String, Object>>> original = new LinkedHashMap<>();
+        try (var database = database()) {
+            original.put("retrieval_snapshots", rows(database, "SELECT * FROM retrieval_snapshots ORDER BY snapshot_id"));
+            original.put("retrieval_candidates", rows(database, "SELECT * FROM retrieval_candidates ORDER BY query_id,ordinal"));
+            original.put("retrieval_omissions", rows(database, "SELECT * FROM retrieval_omissions ORDER BY query_id,ordinal"));
+            original.put("retrieval_query_events", rows(database, "SELECT * FROM retrieval_query_events ORDER BY query_id,sequence"));
+            execute(database, "PRAGMA foreign_keys=OFF");
+            execute(database, legacyV16SnapshotsTableDdl());
+            execute(database, "INSERT INTO retrieval_snapshots_v16 SELECT * FROM retrieval_snapshots");
+            execute(database, "DROP TABLE retrieval_snapshots");
+            execute(database, "ALTER TABLE retrieval_snapshots_v16 RENAME TO retrieval_snapshots");
+            if (blockSnapshotIndex) execute(database, "CREATE TABLE retrieval_snapshots_query_order(marker TEXT)");
+            execute(database, "PRAGMA user_version=16");
+            execute(database, "PRAGMA foreign_keys=ON");
+            assertEquals(0, foreignKeyViolationCount(database));
+        }
+        return original;
+    }
+
+    private static String legacyV16SnapshotsTableDdl() {
+        return """
+            CREATE TABLE retrieval_snapshots_v16(
+                snapshot_id TEXT NOT NULL PRIMARY KEY CHECK(length(snapshot_id) BETWEEN 1 AND 160),
+                query_id TEXT NOT NULL,
+                source_kind TEXT NOT NULL CHECK(source_kind IN ('PROJECT_FILES','PROJECT_MEMORY','SESSION_MESSAGES')),
+                state TEXT NOT NULL CHECK(state IN ('CAPTURING','PREPARED','PARTIAL','FAILED','INVALIDATED','CORRUPT','DELETED')),
+                manifest_digest TEXT CHECK(manifest_digest IS NULL OR (length(manifest_digest)=64 AND manifest_digest NOT GLOB '*[^0-9a-f]*')),
+                manifest_json TEXT CHECK(manifest_json IS NULL OR (json_valid(manifest_json) AND json_type(manifest_json)='object')),
+                manifest_ref TEXT CHECK(manifest_ref IS NULL OR length(manifest_ref)>0),
+                coverage_json TEXT NOT NULL CHECK(json_valid(coverage_json) AND json_type(coverage_json)='object'),
+                observed_workspace_version TEXT NOT NULL,
+                consistency TEXT NOT NULL CHECK(consistency IN ('OBSERVED_STABLE_CAPTURE','TRANSACTIONAL_DB_CAPTURE','CAPTURE_NOT_ESTABLISHED')),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                CHECK(manifest_json IS NULL OR manifest_ref IS NULL),
+                CHECK(source_kind<>'PROJECT_FILES' OR consistency<>'TRANSACTIONAL_DB_CAPTURE'),
+                CHECK(state NOT IN ('PREPARED','PARTIAL') OR (manifest_digest IS NOT NULL AND (manifest_json IS NOT NULL OR manifest_ref IS NOT NULL) AND consistency<>'CAPTURE_NOT_ESTABLISHED')),
+                FOREIGN KEY(query_id) REFERENCES retrieval_queries(query_id),
+                UNIQUE(query_id,snapshot_id)
+            ) STRICT
+            """;
     }
 
     private ExecutionStore open() throws Exception {
@@ -411,6 +522,27 @@ class RetrievalLedgerSchemaTest {
         try (var statement = database.createStatement(); var rows = statement.executeQuery(sql)) {
             assertTrue(rows.next());
             return rows.getString(1);
+        }
+    }
+
+    private static List<Map<String, Object>> rows(Connection database, String sql) throws Exception {
+        try (var statement = database.createStatement(); var result = statement.executeQuery(sql)) {
+            var metadata = result.getMetaData();
+            List<Map<String, Object>> values = new ArrayList<>();
+            while (result.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                for (int index = 1; index <= metadata.getColumnCount(); index++) row.put(metadata.getColumnName(index), result.getObject(index));
+                values.add(row);
+            }
+            return values;
+        }
+    }
+
+    private static long foreignKeyViolationCount(Connection database) throws Exception {
+        try (var statement = database.createStatement(); var result = statement.executeQuery("PRAGMA foreign_key_check")) {
+            long count = 0;
+            while (result.next()) count++;
+            return count;
         }
     }
 }

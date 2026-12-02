@@ -36,7 +36,7 @@ public class ExecutionStore implements AutoCloseable {
     /**
      * 结构化状态版本包含终端会话、原动作与字节游标索引。
      */
-    public static final int SCHEMA_VERSION = 16;
+    public static final int SCHEMA_VERSION = 17;
     private final Connection connection;
     private final ObjectMapper mapper;
     private final Path directory;
@@ -91,7 +91,7 @@ public class ExecutionStore implements AutoCloseable {
                 statement.execute("CREATE TABLE IF NOT EXISTS source_capture_authorities(capture_id TEXT NOT NULL PRIMARY KEY,snapshot_id TEXT NOT NULL UNIQUE,task_id TEXT NOT NULL,authority_digest TEXT NOT NULL,operation_id TEXT NOT NULL,FOREIGN KEY(capture_id,snapshot_id,task_id,authority_digest) REFERENCES source_captures(capture_id,snapshot_id,task_id,authority_digest),FOREIGN KEY(authority_digest,task_id,operation_id) REFERENCES source_authorities(authority_digest,task_id,operation_id))");
                 statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS source_snapshots_authority_reference ON source_snapshots(snapshot_id,task_id,authority_digest)");
                 statement.execute("CREATE TABLE IF NOT EXISTS source_analysis_views(analysis_view_id TEXT NOT NULL PRIMARY KEY,snapshot_id TEXT NOT NULL,task_id TEXT NOT NULL,authority_digest TEXT NOT NULL,descriptor_json TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(snapshot_id,task_id,authority_digest) REFERENCES source_snapshots(snapshot_id,task_id,authority_digest))");
-                RetrievalLedgerSchema.initialize(statement);
+                RetrievalLedgerSchema.initialize(statement, schemaVersion);
                 RetrievalLedger.recover(opened);
                 statement.execute("CREATE TABLE IF NOT EXISTS session_messages(sequence INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,session_id TEXT NOT NULL,request_id TEXT NOT NULL,body TEXT NOT NULL,UNIQUE(session_id,request_id))");
                 statement.execute("CREATE INDEX IF NOT EXISTS session_messages_cursor ON session_messages(session_id,sequence)");
@@ -422,12 +422,12 @@ public class ExecutionStore implements AutoCloseable {
                                                     dev.agentworkbench.publicsearch.QueryCondition condition,
                                                     Map<String, Object> capabilities, String captureScopeDigest, String creationReason) {
         if (subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_USER
-            && subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_GRANT) throw new ApiException(403, "公共项目文件查询需要已解析的项目主体");
+            && subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.TASK_USER
+            && subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_GRANT) throw new ApiException(403, "公共检索需要已解析的项目或任务主体");
         if (captureScopeDigest == null || !captureScopeDigest.matches("[0-9a-f]{64}")) throw new ApiException(400, "查询捕获范围摘要无效");
         if (!Set.of("QUERY_CREATED", "SYNCHRONOUS_QUERY_CREATED", "ASYNC_QUERY_ENQUEUED").contains(creationReason)) throw new ApiException(400, "查询创建原因无效");
         if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{8,160}")) throw new ApiException(400, "查询 requestId 必须为 8 至 160 个安全字符");
-        String scope = subject.kind() == dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_GRANT
-            ? "PROJECT_GRANT:" + subject.projectId() + ":" + subject.grantId() : "PROJECT_USER:" + subject.projectId();
+        String scope = RetrievalLedger.idempotencyScope(subject);
         Map<String, Object> existing;
         try { existing = RetrievalLedger.find(connection, scope, requestId); }
         catch (Exception exception) { throw failure(exception); }

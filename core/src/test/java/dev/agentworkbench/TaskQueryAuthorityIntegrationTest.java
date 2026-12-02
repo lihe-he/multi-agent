@@ -2,8 +2,10 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.publicsearch.QueryAuthorities;
+import dev.agentworkbench.publicsearch.QueryCondition;
 import dev.agentworkbench.publicsearch.QuerySubject;
 import dev.agentworkbench.publicsearch.TaskQueryPolicy;
+import dev.agentworkbench.publicsearch.TextSnapshotCapture;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,7 +16,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.time.Duration;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.TimeUnit;
 
 import static dev.agentworkbench.Json.*;
@@ -87,17 +92,148 @@ class TaskQueryAuthorityIntegrationTest {
         }
     }
 
+    @Test
+    void taskWorkspaceQueriesPublishOnlyAuthorizedFilesAndUseTaskScopedIdempotency() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            String firstTask = fixture.prepareQueryTask();
+            String firstWorkspace = str(fixture.store.get("task", firstTask), "workspace");
+            try (PublicQueryService queries = new PublicQueryService(fixture.store, fixture.runtime)) {
+                Map<String, Object> request = queryRequest("task-query-same-01", QueryCondition.SourceKind.TASK_WORKSPACE);
+                Map<String, Object> created = queries.createTask(QuerySubject.localOwner(), firstTask, request);
+                Map<String, Object> query = map(created, "query");
+                String queryId = str(query, "id");
+                assertEquals("COMPLETED", str(query, "status"));
+                assertEquals(firstTask, str(query, "taskId"));
+                assertEquals("TASK_USER", str(map(query, "subject"), "kind"));
+                assertFalse(map(query, "subject").containsKey("sourcePath"));
+                assertFalse(new ObjectMapper().writeValueAsString(created).contains(firstWorkspace));
+
+                List<Map<String, Object>> candidates = objects(map(created, "page").get("candidates"));
+                assertEquals(1, candidates.size());
+                assertEquals("src/main.java", str(map(candidates.getFirst(), "location"), "relativePath"));
+                assertEquals("TASK_WORKSPACE", str(map(candidates.getFirst(), "attribution"), "sourceKind"));
+                assertEquals(1, scalar(fixture, "SELECT COUNT(*) FROM retrieval_snapshots WHERE query_id='" + queryId + "' AND source_kind='TASK_WORKSPACE'"));
+                assertEquals(1, scalar(fixture, "SELECT COUNT(*) FROM retrieval_queries WHERE query_id='" + queryId + "' AND task_id='" + firstTask + "'"));
+                String manifest = text(fixture, "SELECT manifest_json FROM retrieval_snapshots WHERE query_id='" + queryId + "'");
+                assertTrue(manifest.contains("src/main.java")); assertFalse(manifest.contains("outside.txt"));
+
+                Map<String, Object> replay = queries.createTask(QuerySubject.localOwner(), firstTask, request);
+                assertEquals(queryId, str(map(replay, "query"), "id"));
+
+                String secondTask = fixture.prepareQueryTask();
+                Map<String, Object> second = queries.createTask(QuerySubject.localOwner(), secondTask, request);
+                String secondId = str(map(second, "query"), "id");
+                assertNotEquals(queryId, secondId);
+                assertEquals(secondTask, str(map(second, "query"), "taskId"));
+                assertEquals(404, assertThrows(ApiException.class,
+                    () -> queries.getTask(QuerySubject.localOwner(), secondTask, queryId)).status());
+
+                Map<String, Object> accepted = queries.enqueueTask(QuerySubject.localOwner(), firstTask,
+                    queryRequest("task-query-async-01", QueryCondition.SourceKind.TASK_WORKSPACE));
+                String asyncId = str(map(accepted, "query"), "id");
+                Map<String, Object> completed = awaitQuery(fixture.store, asyncId, Set.of("COMPLETED", "PARTIAL", "FAILED", "INTERRUPTED", "CANCELLED"));
+                assertEquals("COMPLETED", str(completed, "status"));
+                assertEquals(firstTask, str(completed, "taskId"));
+            }
+        }
+    }
+
+    @Test
+    void taskQueryIsInterruptedWhenContractOrWorkspaceReceiptChangesDuringCapture() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            String taskId = fixture.prepareQueryTask();
+            AtomicBoolean changed = new AtomicBoolean();
+            TextSnapshotCapture capture = new TextSnapshotCapture(TextSnapshotCapture.Limits.defaults(), new TextSnapshotCapture.Observation() {
+                @Override public void afterRead(String relativePath) {
+                    if (changed.compareAndSet(false, true)) fixture.store.editTask(taskId,
+                        task -> map(task, "execution").put("version", 2), null, "");
+                }
+            });
+            try (PublicQueryService queries = new PublicQueryService(fixture.store, QueryAuthorities.host(fixture.store, fixture.runtime), capture)) {
+                assertEquals(409, assertThrows(ApiException.class, () -> queries.createTask(QuerySubject.localOwner(), taskId,
+                    queryRequest("task-query-contract-drift-01", QueryCondition.SourceKind.TASK_WORKSPACE))).status());
+            }
+            Map<String, Object> failed = queryByRequest(fixture, taskId, "task-query-contract-drift-01");
+            assertEquals("INTERRUPTED", str(failed, "status"));
+            assertEquals(0, scalar(fixture, "SELECT COUNT(*) FROM retrieval_snapshots WHERE query_id='" + str(failed, "id") + "'"));
+            assertEquals(0, scalar(fixture, "SELECT COUNT(*) FROM retrieval_candidates WHERE query_id='" + str(failed, "id") + "'"));
+        }
+
+        try (Fixture fixture = new Fixture()) {
+            String taskId = fixture.prepareQueryTask();
+            Path receipt = Path.of(str(fixture.store.get("task", taskId), "workspace")).getParent().resolve("preparation.json");
+            AtomicBoolean changed = new AtomicBoolean();
+            TextSnapshotCapture capture = new TextSnapshotCapture(TextSnapshotCapture.Limits.defaults(), new TextSnapshotCapture.Observation() {
+                @Override public void afterRead(String relativePath) throws java.io.IOException {
+                    if (changed.compareAndSet(false, true)) Files.writeString(receipt, "{\"state\":\"REJECTED\"}");
+                }
+            });
+            try (PublicQueryService queries = new PublicQueryService(fixture.store, QueryAuthorities.host(fixture.store, fixture.runtime), capture)) {
+                assertEquals(409, assertThrows(ApiException.class, () -> queries.createTask(QuerySubject.localOwner(), taskId,
+                    queryRequest("task-query-receipt-drift-01", QueryCondition.SourceKind.TASK_WORKSPACE))).status());
+            }
+            Map<String, Object> failed = queryByRequest(fixture, taskId, "task-query-receipt-drift-01");
+            assertEquals("INTERRUPTED", str(failed, "status"));
+            assertEquals(0, scalar(fixture, "SELECT COUNT(*) FROM retrieval_snapshots WHERE query_id='" + str(failed, "id") + "'"));
+        }
+    }
+
+    private static Map<String, Object> queryRequest(String requestId, QueryCondition.SourceKind sourceKind) {
+        return obj("requestId", requestId, "condition", QueryCondition.keyword("needle", Set.of(sourceKind), 10).toMap());
+    }
+
+    private static Map<String, Object> awaitQuery(ExecutionStore store, String queryId, Set<String> terminalStates) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        Map<String, Object> current;
+        do {
+            current = store.retrievalQuery(queryId);
+            if (terminalStates.contains(str(current, "status"))) return current;
+            Thread.sleep(20);
+        } while (System.nanoTime() < deadline);
+        fail("task query did not reach a terminal state: " + str(current, "status"));
+        return current;
+    }
+
+    private static Map<String, Object> queryByRequest(Fixture fixture, String taskId, String requestId) throws Exception {
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + fixture.data.resolve("workbench.sqlite"));
+             var statement = connection.prepareStatement("SELECT query_id FROM retrieval_queries WHERE task_id=? AND client_request_id=?")) {
+            statement.setString(1, taskId); statement.setString(2, requestId);
+            try (var rows = statement.executeQuery()) { assertTrue(rows.next()); return fixture.store.retrievalQuery(rows.getString(1)); }
+        }
+    }
+
+    private static int scalar(Fixture fixture, String sql) throws Exception {
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + fixture.data.resolve("workbench.sqlite"));
+             var statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
+            assertTrue(rows.next()); return rows.getInt(1);
+        }
+    }
+
+    private static String text(Fixture fixture, String sql) throws Exception {
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + fixture.data.resolve("workbench.sqlite"));
+             var statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
+            assertTrue(rows.next()); return rows.getString(1);
+        }
+    }
+
     private final class Fixture implements AutoCloseable {
-        final Path source = Files.createDirectories(directory.resolve("source")).toRealPath();
-        final Path data = Files.createDirectories(directory.resolve("data")).toRealPath();
-        final ExecutionStore store = new ExecutionStore(JSON, data.toString());
-        final WorkspaceRuntime runtime = new WorkspaceRuntime(JSON, data.toString());
-        final WorkbenchCatalog catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+        final Path source;
+        final Path data;
+        final ExecutionStore store;
+        final WorkspaceRuntime runtime;
+        final WorkbenchCatalog catalog;
         final Map<String, Object> project;
         final Map<String, Object> route;
 
         Fixture() throws Exception {
-            Files.createDirectories(source.resolve("src")); Files.writeString(source.resolve("src/main.java"), "class Main {}\n");
+            Path root = Files.createDirectories(directory.resolve("fixture-" + java.util.UUID.randomUUID())).toRealPath();
+            source = Files.createDirectories(root.resolve("source")).toRealPath();
+            data = Files.createDirectories(root.resolve("data")).toRealPath();
+            store = new ExecutionStore(JSON, data.toString());
+            runtime = new WorkspaceRuntime(JSON, data.toString());
+            catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+            Files.createDirectories(source.resolve("src")); Files.writeString(source.resolve("src/main.java"), "needle in-scope\n");
+            Files.writeString(source.resolve("outside.txt"), "needle outside the task scope\n");
             git(source, "init"); git(source, "config", "user.name", "task-user-query-fixture"); git(source, "config", "user.email", "task-user-query-fixture@localhost");
             git(source, "add", "."); git(source, "commit", "-m", "task user query fixture");
             catalog.defaults(); project = catalog.importProject(obj("path", source.toString(), "name", "query fixture"));
@@ -105,6 +241,16 @@ class TaskQueryAuthorityIntegrationTest {
         }
 
         Map<String, Object> createTask() { return createTask(Map.of()); }
+
+        String prepareQueryTask() throws Exception {
+            String taskId = str(createTask(obj("title", "task user query " + java.util.UUID.randomUUID(),
+                "goal", "freeze task user query authority " + java.util.UUID.randomUUID())), "id");
+            Map<String, Object> prepared = runtime.prepare(source.toString(), taskId, false);
+            store.editTask(taskId, task -> {
+                task.putAll(prepared); map(task, "contract").put("confirmed", true); task.put("state", "PAUSED");
+            }, null, "");
+            return taskId;
+        }
 
         Map<String, Object> createTask(Map<String, Object> extras) {
             Map<String, Object> request = obj("projectId", project.get("id"), "routeId", route.get("id"), "title", "task user query", "goal", "freeze task user query authority",

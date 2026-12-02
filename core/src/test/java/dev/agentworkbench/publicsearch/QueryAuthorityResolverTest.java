@@ -85,6 +85,15 @@ class QueryAuthorityResolverTest {
     }
 
     @Test
+    void taskLockedRecheckRejectsChangedDatabaseFactsWithoutRepeatingFilesystemVerification() {
+        Fixture fixture = new Fixture(); QueryAuthorityResolver resolver = fixture.resolver();
+        QuerySubject subject = resolver.resolveTaskUser("task-a");
+        assertEquals("current", resolver.withCurrentFacts(subject, () -> "current"));
+        fixture.contract.put("scope", List.of("docs/**"));
+        assert409(() -> resolver.withCurrentFacts(subject, () -> "stale"));
+    }
+
+    @Test
     void unrelatedTaskMcpNumbersDoNotAffectQueryAuthority() {
         Fixture fixture = new Fixture();
         fixture.task.put("mcpAuthorization", obj("bindings", List.of(obj("fixedArguments", obj("threshold", 0.5)))));
