@@ -415,9 +415,16 @@ public class ExecutionStore implements AutoCloseable {
     synchronized RetrievalStart beginRetrievalQuery(String queryId, String requestId, dev.agentworkbench.publicsearch.QuerySubject subject,
                                                     dev.agentworkbench.publicsearch.QueryCondition condition,
                                                     Map<String, Object> capabilities, String captureScopeDigest) {
+        return beginRetrievalQuery(queryId, requestId, subject, condition, capabilities, captureScopeDigest, "QUERY_CREATED");
+    }
+
+    synchronized RetrievalStart beginRetrievalQuery(String queryId, String requestId, dev.agentworkbench.publicsearch.QuerySubject subject,
+                                                    dev.agentworkbench.publicsearch.QueryCondition condition,
+                                                    Map<String, Object> capabilities, String captureScopeDigest, String creationReason) {
         if (subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_USER
             && subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_GRANT) throw new ApiException(403, "公共项目文件查询需要已解析的项目主体");
         if (captureScopeDigest == null || !captureScopeDigest.matches("[0-9a-f]{64}")) throw new ApiException(400, "查询捕获范围摘要无效");
+        if (!Set.of("QUERY_CREATED", "SYNCHRONOUS_QUERY_CREATED", "ASYNC_QUERY_ENQUEUED").contains(creationReason)) throw new ApiException(400, "查询创建原因无效");
         if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{8,160}")) throw new ApiException(400, "查询 requestId 必须为 8 至 160 个安全字符");
         String scope = subject.kind() == dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_GRANT
             ? "PROJECT_GRANT:" + subject.projectId() + ":" + subject.grantId() : "PROJECT_USER:" + subject.projectId();
@@ -436,7 +443,7 @@ public class ExecutionStore implements AutoCloseable {
         }
         java.util.concurrent.atomic.AtomicReference<Map<String, Object>> created = new java.util.concurrent.atomic.AtomicReference<>();
         transaction(() -> {
-            RetrievalLedger.create(connection, queryId, requestId, subject, condition, capabilities, captureScopeDigest);
+            RetrievalLedger.create(connection, queryId, requestId, subject, condition, capabilities, captureScopeDigest, creationReason);
             created.set(RetrievalLedger.query(connection, queryId));
         });
         return new RetrievalStart(created.get(), true);
@@ -476,13 +483,18 @@ public class ExecutionStore implements AutoCloseable {
     synchronized boolean requestRetrievalCancellation(String queryId, long revision, String authorityDigest, String reason) {
         requireRetrievalCas(revision, authorityDigest);
         if (reason == null || !reason.matches("[A-Z0-9_]{1,120}")) throw new ApiException(400, "查询取消原因代码无效");
-        Map<String, Object> current = retrievalQuery(queryId);
-        if (current == null || ((Number) current.get("revision")).longValue() != revision
-                || !authorityDigest.equals(current.get("authorityDigest"))) return false;
-        String state = str(current, "status");
-        if (!Set.of("QUEUED", "CAPTURING", "RUNNING").contains(state)) return false;
         java.util.concurrent.atomic.AtomicBoolean changed = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.atomic.AtomicBoolean synchronousQuery = new java.util.concurrent.atomic.AtomicBoolean();
         transaction(() -> {
+            Map<String, Object> current = RetrievalLedger.query(connection, queryId);
+            if (current == null || ((Number) current.get("revision")).longValue() != revision
+                    || !authorityDigest.equals(current.get("authorityDigest"))) return;
+            if (!RetrievalLedger.asynchronous(connection, queryId)) {
+                synchronousQuery.set(true);
+                return;
+            }
+            String state = str(current, "status");
+            if (!Set.of("QUEUED", "CAPTURING", "RUNNING").contains(state)) return;
             if (!RetrievalLedger.transition(connection, queryId, revision, state, authorityDigest, "CANCEL_REQUESTED", reason)) return;
             if ("QUEUED".equals(state)) {
                 if (!RetrievalLedger.transition(connection, queryId, revision + 1, "CANCEL_REQUESTED", authorityDigest,
@@ -494,6 +506,7 @@ public class ExecutionStore implements AutoCloseable {
             }
             changed.set(true);
         });
+        if (synchronousQuery.get()) throw new ApiException(409, "仅可取消异步检索查询");
         return changed.get();
     }
 

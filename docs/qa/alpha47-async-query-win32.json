@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "release": "0.2.0-alpha.47",
   "recordedAt": "2026-12-02",
-  "status": "TARGETED_PASS_FULL_VERIFICATION_PENDING",
+  "status": "FULL_CORE_PASS_EXACT_COMMIT_CI_FAILED",
   "scope": "公共项目文件异步 HTTP 查询创建、轮询和取消接线；同步 HTTP 与 MCP 查询兼容性",
   "baseCommit": "edd1101",
   "commit": "2929a63898ffc5b0d78f4b0373b988a08d25a493",
@@ -62,9 +62,12 @@
     "alpha47FullCoreVerify": {
       "command": "mvn -B -ntp -f core/pom.xml verify",
       "log": ".runtime/alpha47-core-verify-01.log",
-      "result": "RUNNING_NO_TERMINAL_RESULT",
-      "currentSuite": "dev.agentworkbench.CheckpointEngineTest",
-      "note": "12:35 UTC+8 检查到 Maven 与 Surefire Java 进程仍在运行，CPU 时间持续增加；未观察到 suite 或 Maven 终态，不宣称卡死或通过。"
+      "result": "BUILD_SUCCESS",
+      "tests": 1472,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 31,
+      "note": "Maven 于 2026-12-02 13:20:02 UTC+8 结束，完整核心测试与 alpha.47 JAR 打包均成功。"
     },
     "productionWebAndUi": {
       "productionBuild": {
@@ -77,17 +80,17 @@
       "fullBrowserUi": "PENDING"
     },
     "finalJarPackage": {
-      "result": "PENDING"
+      "result": "PACKAGED_BY_FULL_VERIFY"
     },
     "exactCommitThreePlatformCi": {
-      "workflowRun": "https://github.com/lihe-he/multi-agent/actions/runs/46811313373",
-      "result": "RUNNING",
+      "workflowRun": "https://github.com/lihe-he/multi-agent/actions/runs/46811609343",
+      "result": "FAILURE",
       "jobs": {
-        "ubuntu-latest": "IN_PROGRESS",
-        "windows-latest": "IN_PROGRESS",
-        "macos-latest": "IN_PROGRESS"
+        "ubuntu-latest": "FINAL_CONCLUSION_NOT_INDEPENDENTLY_CONFIRMED",
+        "windows-latest": "FAILED_CORE_TESTS_AND_PACKAGE_EXIT_1",
+        "macos-latest": "FINAL_CONCLUSION_NOT_INDEPENDENTLY_CONFIRMED"
       },
-      "note": "Commit checks page was queried directly for the exact pushed SHA; GitHub Actions API was rate-limited, so no job log or terminal result is claimed."
+      "note": "准确 SHA da36f62074ddd0707d1dc3c2e6e6cc8e6006e25b 的公开 GitHub Actions 页面显示整体 Failure、三个 job completed；Windows Core tests and package 明确退出码 1。匿名 API 受限流，Ubuntu/macOS job 的最终结论未独立确认。"
     },
     "diffCheck": {
       "command": "git diff --check",
@@ -119,6 +122,16 @@
       ]
     },
     {
+      "area": "follow-up independent cancellation review",
+      "result": "FINDING_FIXED_IN_ALPHA48",
+      "coverage": [
+        "异步取消路由把同步 CAPTURING 查询变成 CANCEL_REQUESTED，可能使同步结果因旧 revision 无法发布",
+        "alpha.48 在同一事务内核验持久异步来源后再执行取消 CAS",
+        "同步捕获拒绝取消并正常发布、异步捕获取消与异步排队取消分别回归"
+      ],
+      "note": "初始审查未发现此缺陷；后续独立审查发现并在 alpha.48 修复。"
+    },
+    {
       "area": "HTTP async route integration",
       "result": "COVERAGE_GAP_FIXED",
       "coverage": [
@@ -133,8 +146,8 @@
     "note": "本轮只将已研究的持久队列接入 HTTP 边界，沿用检索账本与队列相关固定开源研究；未复制上游实现。"
   },
   "limitations": [
-    "本回执目前只证明 Windows 上所列定向测试，不证明完整核心、生产 UI、最终 JAR 或 macOS/Linux。",
-    "精确 alpha.47 提交的三平台 CI 尚未运行或核验。",
+    "Windows 完整核心为 1472 项、0 失败/错误、31 条件跳过，并由 verify 打包 JAR；没有运行完整浏览器 UI 或打包应用生命周期验收，也不证明 macOS/Linux 兼容。",
+    "准确提交三平台 CI 总体失败，Windows job 失败；Ubuntu/macOS job 的最终结论未独立确认。",
     "TASK_USER 检索、统一 memory/session、上下文选择与真实模型绑定、诊断 UI、反馈、语义检索、144 次评测及完整 M1/T31 仍未完成。"
   ]
 }

@@ -1,10 +1,16 @@
 # 版本记录
 
+## 0.2.0-alpha.48 开发候选 — 查询取消来源校验
+
+修复异步查询取消路由误取消同步查询的竞态。查询账本在创建事件中区分 `SYNCHRONOUS_QUERY_CREATED` 与 `ASYNC_QUERY_ENQUEUED`；存储层在同一事务中核验异步来源、当前修订、状态与授权摘要，再执行取消 CAS。同步查询取消返回 409 且不写入新事件，捕获完成后仍可按原修订发布；异步排队取消和捕获期间取消继续生效。新增同步捕获拒绝取消并正常发布回归，并确认排队取消不会生成快照或候选。
+
+Windows OpenJDK 21 定向查询、路由和队列回归 **29/29 通过，零失败、错误、跳过**；独立只读审查未发现阻断缺陷。完整核心 alpha.48 验证与准确提交三平台 CI 尚待终态。alpha.47 的完整核心最终为 **1472 项、0 失败、0 错误、31 条件跳过，BUILD SUCCESS**；其准确提交三平台 Actions run 以 Windows `Core tests and package` 失败结束，Ubuntu/macOS 最终 job 结论尚未独立确认。详见 [alpha.48 QA](./docs/qa/alpha48-cancel-origin-win32.json)、[alpha.47 QA](./docs/qa/alpha47-async-query-win32.json)及[alpha.47 CI](https://github.com/lihe-he/multi-agent/actions/runs/46811609343)。
+
 ## 0.2.0-alpha.47 开发候选 — 公共异步查询与取消路由
 
-将 alpha.46 的持久检索队列接入项目限定 HTTP `POST /projects/{id}/queries/async` 与 `POST /projects/{id}/queries/{queryId}/cancel`。服务复用已有主体解析、当前授权复核、所有者检查和账本 revision CAS；取消在结果发布前获胜时不保存快照或候选。同步查询、只读查询/分页及项目限定 MCP 行为保持原语义。桌面 Bearer 异步创建、状态轮询、过期 revision 拒绝以及捕获期间取消赢得发布竞争均有路由回归。
+将 alpha.46 的持久检索队列接入项目限定 HTTP `POST /projects/{id}/queries/async` 与 `POST /projects/{id}/queries/{queryId}/cancel`。服务复用已有主体解析、当前授权复核、所有者检查和账本 revision CAS；取消在结果发布前获胜时不保存快照或候选。同步查询创建、只读查询/分页及项目限定 MCP 工具未改动；初版取消路由仍可误作用于同步查询 ID，该缺陷在 alpha.48 中修复。桌面 Bearer 异步创建、状态轮询、过期 revision 拒绝以及捕获期间取消赢得发布竞争均有路由回归。
 
-Windows OpenJDK 21 的异步查询定向回归 **28/28 通过，零失败、错误和跳过**。新增路由测试第一次运行有一项测试断言错误：分页响应没有 `total` 字段；断言改为验证候选列表为空后，同一测试集合通过。生产 Web 构建、版本一致性与其 4 项回归通过。本候选完整核心验证正在 `CheckpointEngineTest` 执行，Maven 仍运行且尚无终态；alpha.46 历史完整核心日志停在 `WorkspaceWriteEngineTest` 且缺少 Maven 终态，不计为 alpha.47 全量验证。准确提交的 GitHub Actions 三平台 job 已启动、当前均运行中；最终 JAR 和生产 UI 仍待验证。详见 [alpha.47 QA](./docs/qa/alpha47-async-query-win32.json)及[三平台 CI](https://github.com/lihe-he/multi-agent/actions/runs/46811313373)。
+Windows OpenJDK 21 的异步查询定向回归 **28/28 通过，零失败、错误和跳过**。新增路由测试第一次运行有一项测试断言错误：分页响应没有 `total` 字段；断言改为验证候选列表为空后，同一测试集合通过。完整核心验证最终 **1472 项、零失败、零错误、31 条件跳过，Maven BUILD SUCCESS**，并打包 alpha.47 JAR；生产 Web 构建和版本一致性回归通过。准确提交的 [GitHub Actions run 46811609343](https://github.com/lihe-he/multi-agent/actions/runs/46811609343) 总体失败，Windows `Core tests and package` job 退出码 1；Ubuntu/macOS 最终结论未能独立确认。详见 [alpha.47 QA](./docs/qa/alpha47-async-query-win32.json)。
 
 ## 0.2.0-alpha.46 开发候选 — MCP 公共查询与可取消检索队列基础
 

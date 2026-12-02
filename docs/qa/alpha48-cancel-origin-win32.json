@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.48",
+  "recordedAt": "2026-12-02",
+  "status": "TARGETED_PASS_FULL_CORE_RUNNING",
+  "scope": "阻止公共异步检索取消路由更改同步查询状态",
+  "baseCommit": "da36f62074ddd0707d1dc3c2e6e6cc8e6006e25b",
+  "commit": "PENDING",
+  "environment": {
+    "platform": "Windows",
+    "java": "21.0.13+9",
+    "maven": "3.9.11"
+  },
+  "change": {
+    "ledgerEvents": {
+      "synchronousCreation": "SYNCHRONOUS_QUERY_CREATED",
+      "asynchronousCreation": "ASYNC_QUERY_ENQUEUED",
+      "idempotentReplay": "Retains the first query event and its source classification"
+    },
+    "cancellationGuard": "Within one ExecutionStore transaction, reread the query and verify its durable asynchronous creation event, current revision, state, and authority digest before applying cancellation CAS. Synchronous or unknown legacy sources return HTTP 409 without mutating query state or events."
+  },
+  "verification": {
+    "queryRouteRegression": {
+      "command": "mvn -B -ntp -f core/pom.xml -Dtest=dev.agentworkbench.PublicQueryServiceTest,dev.agentworkbench.PublicQueryRouteTest,dev.agentworkbench.RetrievalQueryQueueTest test",
+      "log": ".runtime/alpha48-query-targeted-01.log",
+      "tests": 29,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "mavenResult": "BUILD SUCCESS",
+      "coverage": [
+        "同步查询捕获期间取消返回 409，状态、revision 与事件数不变，捕获释放后仍正常发布快照和候选",
+        "异步查询捕获期间取消仍阻止快照和候选发布",
+        "异步排队查询可取消，不启动执行且不产生快照或候选",
+        "HTTP 路由 revision CAS、桌面主体、MCP 拒绝与原有队列错误收口回归"
+      ]
+    },
+    "fullCoreVerify": {
+      "command": "mvn -B -ntp -f core/pom.xml verify",
+      "log": ".runtime/alpha48-core-verify-01.log",
+      "result": "RUNNING",
+      "lastObservedSuite": "dev.agentworkbench.CheckpointEngineTest",
+      "note": "该完整核心进程仍在运行；Maven 进程于版本声明推进到 alpha.48 前启动，加载的项目版本为 alpha.47。源码已包含取消修复，但本次不作为 alpha.48 版本打包证据。此回执不将运行中结果记为通过。"
+    },
+    "versionChecks": {
+      "consistency": {
+        "command": "node tools/verify-version.mjs",
+        "result": "PASS",
+        "version": "0.2.0-alpha.48"
+      },
+      "regressionTests": {
+        "command": "node --test tools/verify-version.test.mjs",
+        "tests": 4,
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    "webBuild": {
+      "command": "npm run build:web",
+      "result": "PASS",
+      "modulesTransformed": 1624,
+      "note": "Vite reports the existing 513.02 kB main chunk above its advisory 500 kB threshold."
+    },
+    "finalJarPackage": "PENDING",
+    "exactCommitThreePlatformCi": "PENDING"
+  },
+  "independentReview": {
+    "result": "NO_BLOCKING_FINDING",
+    "coverage": [
+      "同步/异步持久来源事件在同事务内核验",
+      "状态、revision、authority digest CAS 与事务边界",
+      "幂等重放保留原事件",
+      "异步排队、捕获及队列关闭取消路径"
+    ],
+    "reviewerNote": "建议并已在队列取消回归中增加取消后快照与候选均为零的断言。"
+  },
+  "priorExactCommitCi": {
+    "workflowRun": "https://github.com/lihe-he/multi-agent/actions/runs/46811609343",
+    "baseCommit": "da36f62074ddd0707d1dc3c2e6e6cc8e6006e25b",
+    "overall": "FAILURE",
+    "windows": "Core tests and package exited 1",
+    "ubuntu": "final job conclusion not independently confirmed",
+    "macos": "final job conclusion not independently confirmed"
+  },
+  "releaseLimitations": [
+    "alpha.48 has not completed full core, package, Web build, or exact-commit cross-platform CI verification yet.",
+    "The wider project remains short of the complete M1/T31 exit conditions and M3 daily-use release acceptance."
+  ]
+}

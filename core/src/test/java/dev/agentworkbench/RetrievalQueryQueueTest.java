@@ -78,6 +78,8 @@ class RetrievalQueryQueueTest {
         Map<String, Object> queued = store.retrievalQuery(queryId);
         assertTrue(store.requestRetrievalCancellation(queryId, num(queued, "revision", -1), str(queued, "authorityDigest")));
         assertEquals("CANCELLED", str(store.retrievalQuery(queryId), "status"));
+        assertEquals(0, scalar("SELECT COUNT(*) FROM retrieval_snapshots WHERE query_id='" + queryId + "'"));
+        assertEquals(0, scalar("SELECT COUNT(*) FROM retrieval_candidates WHERE query_id='" + queryId + "'"));
         AtomicInteger executions = new AtomicInteger();
         RetrievalQueryQueue queue = new RetrievalQueryQueue(store, new RetrievalQueryQueue.Handler() {
             @Override public RetrievalQueryQueue.ClaimResult claim(Map<String, Object> ignored) { return fail("cancelled query was claimed"); }
@@ -232,7 +234,7 @@ class RetrievalQueryQueueTest {
     private String create(String requestId, String scopeDigest) {
         QueryCondition condition = QueryCondition.keyword("needle", List.of(QueryCondition.SourceKind.PROJECT_FILES), 3);
         ExecutionStore.RetrievalStart start = store.beginRetrievalQuery(java.util.UUID.randomUUID().toString(), requestId, subject,
-            condition, obj("items", List.of()), RetrievalLedger.digest(subject.sourcePath() + "\n" + scopeDigest));
+            condition, obj("items", List.of()), RetrievalLedger.digest(subject.sourcePath() + "\n" + scopeDigest), "ASYNC_QUERY_ENQUEUED");
         assertTrue(start.created()); return str(start.query(), "id");
     }
 

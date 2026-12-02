@@ -2,11 +2,19 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-12-02。
 
+## alpha.48 查询取消来源校验
+
+版本声明推进至 `0.2.0-alpha.48`。复审发现异步取消路由可把同步查询的 `CAPTURING` 状态改为 `CANCEL_REQUESTED`；同步执行随后因 revision CAS 冲突无法发布，也不会进入队列收尾。现在查询创建事件分别保存 `SYNCHRONOUS_QUERY_CREATED` 与 `ASYNC_QUERY_ENQUEUED`。取消在同一个存储事务内重读查询并核验持久异步来源，再按状态、revision 和 authority digest 执行 CAS；同步或来源不明的旧查询保持原状态并返回 409。异步排队取消、捕获期取消和队列关闭继续使用原路径，幂等重放保留首次来源事件。
+
+Windows 固定 OpenJDK 21 的 `PublicQueryServiceTest`、`PublicQueryRouteTest` 与 `RetrievalQueryQueueTest` 为 **29/29**，零失败、错误、跳过，Maven `BUILD SUCCESS`。新增同步捕获期间取消被拒后正常完成、快照和候选成功发布的竞态回归；异步捕获取消继续验证不发布结果；排队取消验证不执行且不生成快照/候选。独立只读审查未发现阻断缺陷。alpha.48 完整核心验证仍在运行，准确提交三平台 CI 及生产打包待验。证据见 [alpha.48 QA](qa/alpha48-cancel-origin-win32.json)。
+
+计划书定义的 99 轮上下文压缩已在本地 API AgentRun 中按成功 assistant 响应轮实现，并在完整工具调用组结束后、下一普通请求前触发。工作台 Session 当前记录用户备注和任务关联，不是 assistant 对话 transcript，因此用户聊天 Session 的 99 轮压缩仍未实现；不要把 API AgentRun 轮数当作用户对话轮数。
+
 ## alpha.47 公共异步查询与取消路由
 
-版本声明推进至 `0.2.0-alpha.47`。在 alpha.46 的持久查询队列上新增公共异步 HTTP 创建与取消路由。控制器由 Spring 注入单例 `PublicQueryService`，其队列在服务销毁时关闭；创建在当前项目授权临界区内记录 `QUEUED` 查询后启动队列扫描。工作线程重新解析保存的主体、目录和绑定事实，复核查询所有权，并按当前账本 revision CAS 领取。捕获期间取消写入持久 `CANCEL_REQUESTED`；发布需要原领取 revision 与活动状态，因此取消胜出时不产生快照或候选。读取仍复核当前主体/授权。现有同步 HTTP 查询及 MCP 工具维持原行为。
+版本声明推进至 `0.2.0-alpha.47`。在 alpha.46 的持久查询队列上新增公共异步 HTTP 创建与取消路由。控制器由 Spring 注入单例 `PublicQueryService`，其队列在服务销毁时关闭；创建在当前项目授权临界区内记录 `QUEUED` 查询后启动队列扫描。工作线程重新解析保存的主体、目录和绑定事实，复核查询所有权，并按当前账本 revision CAS 领取。捕获期间取消写入持久 `CANCEL_REQUESTED`；发布需要原领取 revision 与活动状态，因此取消胜出时不产生快照或候选。查询读取、创建和 MCP 工具未改动。初版取消路由未区分同步/异步查询 ID；后续发现并由 alpha.48 修复该跨路径取消边界。
 
-Windows 固定 OpenJDK 21 的 `PublicQueryRouteTest`、`PublicQueryServiceTest` 与 `RetrievalQueryQueueTest` 合计 **28/28**，零失败、错误、跳过，Maven `BUILD SUCCESS`。新增路由测试覆盖桌面 Bearer 下异步创建和轮询、旧 revision 取消返回 409、正确 revision 在捕获期间取消、MCP 令牌拒绝路由以及响应不泄露绝对源目录。独立审查未发现授权或 CAS 竞争阻断项。首次路由组运行 **27/28**，唯一失败是测试误读分页中不存在的 `total` 字段；修正为断言候选列表为空后，同组 28 项通过。alpha.47 完整核心仍在 `CheckpointEngineTest` 中运行，尚无终态；alpha.46 完整核心日志在 `WorkspaceWriteEngineTest` 开始后结束且无 Maven 终态，不能当作本候选全量通过。生产 Web 构建和版本一致性回归通过，准确提交三平台 CI 已启动、三个 job 均运行中；最终 JAR、生产 UI 与 CI 终态尚未验收。证据见 [alpha.47 QA](qa/alpha47-async-query-win32.json)及[三平台 CI](https://github.com/lihe-he/multi-agent/actions/runs/46811313373)。
+Windows 固定 OpenJDK 21 的 `PublicQueryRouteTest`、`PublicQueryServiceTest` 与 `RetrievalQueryQueueTest` 合计 **28/28**，零失败、错误、跳过，Maven `BUILD SUCCESS`。新增路由测试覆盖桌面 Bearer 下异步创建和轮询、旧 revision 取消返回 409、正确 revision 在捕获期间取消、MCP 令牌拒绝路由以及响应不泄露绝对源目录。首次路由组运行 **27/28**，唯一失败是测试误读分页中不存在的 `total` 字段；改为断言候选列表为空后，同组 28 项通过。完整核心验证最终为 **1472 项、0 失败、0 错误、31 条件跳过，BUILD SUCCESS**；生产 Web 构建、版本一致性回归通过。准确提交 [GitHub Actions run 46811609343](https://github.com/lihe-he/multi-agent/actions/runs/46811609343) 总体失败，Windows `Core tests and package` job 退出码 1；Ubuntu 与 macOS 的可见 job 结论未能独立确认，不能记为成功。alpha.47 完整核心通过不覆盖本轮发现的同步/异步取消混淆缺陷，该缺陷已在 alpha.48 单独修复并回归。详见 [alpha.47 QA](qa/alpha47-async-query-win32.json)。
 
 异步路由仅是检索交付的一步。真实 TASK_USER 查询、统一 memory/session、上下文选择与真实模型绑定、诊断 UI、反馈、语义检索、144 次固定评测及完整 M1/T31 仍未闭环。
 
@@ -967,7 +975,7 @@ run `42229839029` 验证 Linux 的 `--no-sandbox` 修复成功；随后 macOS UI
 | T25–T26 | 模型容量二推进、等待环与取消 | 实际调度/HTTP 场景中两个父执行者释放容量、两个子请求同时前进；同父已创建依赖限制、整体资源申请及等待取消通过。远程租约/任意 workflow 等待环与原生挂起仍需验证 |
 | T27–T28 | 验证预留、平台开销、硬锁定 | 预算不可越界、已用预留不重复扣算、无额度不发请求及硬锁定拒绝通过 |
 | T29–T30 | 基线失败与有限复现，保留全部结果 | 基线及修改后成功实测，同版本基线失败不能被后续成功抹除的回归通过；完整失败归因组合待验 |
-| T31 | 索引覆盖、来源与无语义服务的降级 | 已有 SOURCE 根阶段捕获/分析、generic text capture、固定快照关键词协调、条件/主体契约、schema 16 及 alpha.42 真实任务主体/范围谓词；alpha.47 将持久账本和关键词候选接入受限 HTTP/MCP 入口，并增加异步队列与取消路由，Windows 异步查询定向 28/28 通过。TASK_USER 来源和范围、统一 memory/session、上下文选择与真实模型绑定、诊断/反馈、符号/语义混合能力、144 次固定评测尚未完成，T31 仍未闭环；alpha.47 全量核心和准确提交 CI 待验 |
+| T31 | 索引覆盖、来源与无语义服务的降级 | 已有 SOURCE 根阶段捕获/分析、generic text capture、固定快照关键词协调、条件/主体契约、schema 16 及 alpha.42 真实任务主体/范围谓词；alpha.47 将持久账本和关键词候选接入受限 HTTP/MCP 入口，并增加异步队列与取消路由，Windows 异步查询定向 28/28、完整核心 1472 项（31 条件跳过）通过。准确提交 CI 的 Windows job 失败；alpha.48 修复同步/异步取消来源混淆。TASK_USER 来源和范围、统一 memory/session、上下文选择与真实模型绑定、诊断/反馈、符号/语义混合能力、144 次固定评测尚未完成，T31 仍未闭环 |
 | T32 | 职责模板版本与权限 | 导入未支持权限拒绝通过；版本迁移回退的完整流程待验 |
 | T33–T34 | 必要降级、持久事件续读、负载下控制响应 | SQLite 重开、有界事件分页及游标续读通过；长期负载与全故障组合待验 |
 | T35–T36 | 跨仓库与验收重开 | M4，待实现 |

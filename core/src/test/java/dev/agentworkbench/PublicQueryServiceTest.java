@@ -63,6 +63,7 @@ class PublicQueryServiceTest {
         assertEquals("QUEUED", str(map(accepted, "query"), "status"));
         Map<String, Object> replay = service.enqueue(QuerySubject.localOwner(), "project-a", request);
         assertEquals(queryId, str(map(replay, "query"), "id"));
+        assertEquals("ASYNC_QUERY_ENQUEUED", str(store.retrievalQueryEvents(queryId).getFirst(), "reason"));
         Map<String, Object> completed = awaitQuery(queryId, Set.of("COMPLETED", "PARTIAL", "FAILED", "INTERRUPTED", "CANCELLED"));
         assertEquals("COMPLETED", str(completed, "status"));
         assertEquals(1, scalar("SELECT COUNT(*) FROM retrieval_queries WHERE client_request_id='request-async-01'"));
@@ -103,6 +104,54 @@ class PublicQueryServiceTest {
             assertEquals(4, store.retrievalQueryEvents(queryId).size());
         } finally {
             releaseRead.countDown();
+        }
+    }
+
+    @Test
+    void asynchronousCancellationCannotCancelSynchronousCapture() throws Exception {
+        CountDownLatch reading = new CountDownLatch(1), releaseRead = new CountDownLatch(1);
+        service.close();
+        service = new PublicQueryService(store, QueryAuthorities.host(store, runtime),
+            new TextSnapshotCapture(TextSnapshotCapture.Limits.defaults(), new TextSnapshotCapture.Observation() {
+                @Override public void beforeRead(String relativePath) throws IOException {
+                    reading.countDown();
+                    try {
+                        if (!releaseRead.await(5, TimeUnit.SECONDS)) throw new IOException("synchronous capture test release timed out");
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("synchronous capture test interrupted", exception);
+                    }
+                }
+            }));
+        var executor = Executors.newSingleThreadExecutor();
+        try {
+            var running = executor.submit(() -> service.create(QuerySubject.localOwner(), "project-a",
+                request("request-sync-cancel-01", "needle", 3)));
+            assertTrue(reading.await(5, TimeUnit.SECONDS));
+            Map<String, Object> capturing = store.retrievalQueryForRequest("project-a", "request-sync-cancel-01");
+            String queryId = str(capturing, "id");
+            assertEquals("CAPTURING", str(capturing, "status"));
+            assertEquals(1, num(capturing, "revision", -1));
+            assertEquals("SYNCHRONOUS_QUERY_CREATED", str(store.retrievalQueryEvents(queryId).getFirst(), "reason"));
+            int eventCount = store.retrievalQueryEvents(queryId).size();
+
+            ApiException rejected = assertThrows(ApiException.class,
+                () -> service.cancel(QuerySubject.localOwner(), "project-a", queryId, num(capturing, "revision", -1)));
+            assertEquals(409, rejected.status());
+            Map<String, Object> unchanged = store.retrievalQuery(queryId);
+            assertEquals("CAPTURING", str(unchanged, "status"));
+            assertEquals(1, num(unchanged, "revision", -1));
+            assertEquals(eventCount, store.retrievalQueryEvents(queryId).size());
+
+            releaseRead.countDown();
+            Map<String, Object> completed = running.get(8, TimeUnit.SECONDS);
+            assertEquals("COMPLETED", str(map(completed, "query"), "status"));
+            assertEquals(1, scalar("SELECT COUNT(*) FROM retrieval_snapshots WHERE query_id='" + queryId + "'"));
+            assertEquals(3, scalar("SELECT COUNT(*) FROM retrieval_candidates WHERE query_id='" + queryId + "'"));
+        } finally {
+            releaseRead.countDown();
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
         }
     }
 

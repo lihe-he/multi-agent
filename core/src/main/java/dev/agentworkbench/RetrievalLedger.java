@@ -53,7 +53,7 @@ final class RetrievalLedger {
     }
 
     static void create(Connection connection, String queryId, String requestId, QuerySubject subject, QueryCondition condition,
-                       Map<String, Object> capabilities, String captureScopeDigest) throws Exception {
+                       Map<String, Object> capabilities, String captureScopeDigest, String creationReason) throws Exception {
         String time = now(), authority = json(subject.asMap());
         String scope = subject.kind() == QuerySubject.Kind.PROJECT_GRANT
             ? "PROJECT_GRANT:" + subject.projectId() + ":" + subject.grantId() : "PROJECT_USER:" + subject.projectId();
@@ -63,7 +63,7 @@ final class RetrievalLedger {
             insert.setString(8, condition.digest()); insert.setString(9, subject.authorityDigest()); insert.setString(10, captureScopeDigest);
             insert.setString(11, json(capabilities)); insert.setString(12, time); insert.setString(13, time); insert.executeUpdate();
         }
-        event(connection, queryId, "QUEUED", "QUEUED", 0, subject.authorityDigest(), "QUERY_CREATED");
+        event(connection, queryId, "QUEUED", "QUEUED", 0, subject.authorityDigest(), creationReason);
     }
 
     static boolean transition(Connection connection, String queryId, long revision, String from, String authority,
@@ -74,6 +74,13 @@ final class RetrievalLedger {
             if (update.executeUpdate() != 1) return false;
         }
         event(connection, queryId, from, to, revision + 1, authority, reason); return true;
+    }
+
+    static boolean asynchronous(Connection connection, String queryId) throws SQLException {
+        try (var query = connection.prepareStatement("SELECT reason FROM retrieval_query_events WHERE query_id=? ORDER BY sequence LIMIT 1")) {
+            query.setString(1, queryId);
+            try (var rows = query.executeQuery()) { return rows.next() && "ASYNC_QUERY_ENQUEUED".equals(rows.getString(1)); }
+        }
     }
 
     /**

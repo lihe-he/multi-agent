@@ -87,7 +87,8 @@ public final class PublicQueryService {
         String authorityDigest = subject.authorityDigest();
         String captureScopeDigest = capturePolicyDigest(captureSubject);
         Optional<Map<String, Object>> replay = withCurrent(resolved, () -> {
-            ExecutionStore.RetrievalStart start = store.beginRetrievalQuery(queryId, requestId, subject, condition, capabilities, captureScopeDigest);
+            ExecutionStore.RetrievalStart start = store.beginRetrievalQuery(queryId, requestId, subject, condition, capabilities,
+                captureScopeDigest, "SYNCHRONOUS_QUERY_CREATED");
             if (!start.created()) return Optional.of(view(start.query(), 0, condition.limit()));
             if (!store.transitionRetrievalQuery(queryId, 0, "QUEUED", authorityDigest, "CAPTURING", "SYNCHRONOUS_CAPTURE_STARTED")) {
                 throw new ApiException(409, "查询状态已变化，请重新读取");
@@ -107,7 +108,7 @@ public final class PublicQueryService {
         String captureScopeDigest = capturePolicyDigest(resolved.capture());
         Map<String, Object> queued = withCurrent(resolved, () -> {
             ExecutionStore.RetrievalStart start = store.beginRetrievalQuery(queryId, str(body, "requestId"), subject,
-                condition, capabilities, captureScopeDigest);
+                condition, capabilities, captureScopeDigest, "ASYNC_QUERY_ENQUEUED");
             return start.query();
         });
         queue.start();
