@@ -2,6 +2,7 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -40,12 +41,20 @@ public class WorkbenchController {
     private final PublicQueryService publicQueries;
 
     public WorkbenchController(ExecutionStore store, WorkbenchCatalog catalog, WorkbenchEngine engine, WorkspaceRuntime runtime, ResourceManager resources, PlanValidator validator, ObjectMapper mapper, ConfigurableApplicationContext application) {
+        this(store, catalog, engine, runtime, resources, validator, mapper, application,
+            runtime == null ? null : new PublicQueryService(store, runtime));
+    }
+
+    @Autowired
+    public WorkbenchController(ExecutionStore store, WorkbenchCatalog catalog, WorkbenchEngine engine, WorkspaceRuntime runtime,
+                               ResourceManager resources, PlanValidator validator, ObjectMapper mapper,
+                               ConfigurableApplicationContext application, PublicQueryService publicQueries) {
         this.store = store; this.catalog = catalog; this.engine = engine; this.runtime = runtime; this.resources = resources; this.validator = validator; this.mapper = mapper;
         this.application = application;
         this.fileTools = new FileToolHistory(store, catalog, runtime);
         this.checkpointHistory = new CheckpointExportHistory(store, runtime, mapper);
         this.terminalHistory = new TerminalExportHistory(store, mapper);
-        this.publicQueries = runtime == null ? null : new PublicQueryService(store, runtime);
+        this.publicQueries = publicQueries;
     }
 
     @GetMapping("/health")
@@ -140,6 +149,20 @@ public class WorkbenchController {
     public Map<String, Object> createProjectQuery(@PathVariable String id, @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject,
                                                   @RequestBody Map<String, Object> body) {
         return publicQueries().create(subject, id, body);
+    }
+
+    @PostMapping("/projects/{id}/queries/async")
+    public Map<String, Object> enqueueProjectQuery(@PathVariable String id,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject,
+            @RequestBody Map<String, Object> body) {
+        return publicQueries().enqueue(subject, id, body);
+    }
+
+    @PostMapping("/projects/{id}/queries/{queryId}/cancel")
+    public Map<String, Object> cancelProjectQuery(@PathVariable String id, @PathVariable String queryId,
+            @RequestParam long expectedRevision,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return publicQueries().cancel(subject, id, queryId, expectedRevision);
     }
 
     @GetMapping("/projects/{id}/queries/{queryId}")

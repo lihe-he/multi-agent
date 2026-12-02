@@ -20,6 +20,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -49,7 +51,71 @@ class PublicQueryServiceTest {
 
     @AfterEach
     void close() throws Exception {
+        if (service != null) service.close();
         if (store != null) store.close();
+    }
+
+    @Test
+    void asynchronousQueryIsPersistedClaimedPublishedAndIdempotentlyReplayed() throws Exception {
+        Map<String, Object> request = request("request-async-01", "needle", 3);
+        Map<String, Object> accepted = service.enqueue(QuerySubject.localOwner(), "project-a", request);
+        String queryId = str(map(accepted, "query"), "id");
+        assertEquals("QUEUED", str(map(accepted, "query"), "status"));
+        Map<String, Object> replay = service.enqueue(QuerySubject.localOwner(), "project-a", request);
+        assertEquals(queryId, str(map(replay, "query"), "id"));
+        Map<String, Object> completed = awaitQuery(queryId, Set.of("COMPLETED", "PARTIAL", "FAILED", "INTERRUPTED", "CANCELLED"));
+        assertEquals("COMPLETED", str(completed, "status"));
+        assertEquals(1, scalar("SELECT COUNT(*) FROM retrieval_queries WHERE client_request_id='request-async-01'"));
+        assertEquals(1, scalar("SELECT COUNT(*) FROM retrieval_snapshots WHERE query_id='" + queryId + "'"));
+    }
+
+    @Test
+    void asynchronousCancellationWinningDuringCapturePreventsPublication() throws Exception {
+        CountDownLatch reading = new CountDownLatch(1), releaseRead = new CountDownLatch(1);
+        service.close();
+        service = new PublicQueryService(store, QueryAuthorities.host(store, runtime),
+            new TextSnapshotCapture(TextSnapshotCapture.Limits.defaults(), new TextSnapshotCapture.Observation() {
+                @Override public void beforeRead(String relativePath) throws IOException {
+                    reading.countDown();
+                    try {
+                        if (!releaseRead.await(5, TimeUnit.SECONDS)) throw new IOException("capture test release timed out");
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("capture test interrupted", exception);
+                    }
+                }
+            }));
+        try {
+            Map<String, Object> accepted = service.enqueue(QuerySubject.localOwner(), "project-a", request("request-async-cancel-01", "needle", 3));
+            String queryId = str(map(accepted, "query"), "id");
+            assertTrue(reading.await(5, TimeUnit.SECONDS));
+            Map<String, Object> capturing = store.retrievalQuery(queryId);
+            assertEquals("CAPTURING", str(capturing, "status"));
+            Map<String, Object> cancellation = service.cancel(QuerySubject.localOwner(), "project-a", queryId,
+                num(capturing, "revision", -1));
+            assertTrue(bool(cancellation, "cancellationRequested", false));
+            assertEquals("CANCEL_REQUESTED", str(map(cancellation, "query"), "status"));
+            releaseRead.countDown();
+            Map<String, Object> cancelled = awaitQuery(queryId, Set.of("CANCELLED", "FAILED", "INTERRUPTED", "COMPLETED", "PARTIAL"));
+            assertEquals("CANCELLED", str(cancelled, "status"));
+            assertEquals(0, scalar("SELECT COUNT(*) FROM retrieval_snapshots WHERE query_id='" + queryId + "'"));
+            assertEquals(0, scalar("SELECT COUNT(*) FROM retrieval_candidates WHERE query_id='" + queryId + "'"));
+            assertEquals(4, store.retrievalQueryEvents(queryId).size());
+        } finally {
+            releaseRead.countDown();
+        }
+    }
+
+    private Map<String, Object> awaitQuery(String queryId, Set<String> terminalStates) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+        Map<String, Object> current;
+        do {
+            current = store.retrievalQuery(queryId);
+            if (terminalStates.contains(str(current, "status"))) return current;
+            Thread.sleep(20);
+        } while (System.nanoTime() < deadline);
+        fail("asynchronous query did not reach a terminal state: " + str(current, "status"));
+        return current;
     }
 
     @Test

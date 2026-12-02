@@ -11,6 +11,7 @@ import dev.agentworkbench.runtime.WorkspaceRuntime;
 import dev.agentworkbench.mcp.McpAccessRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import jakarta.annotation.PreDestroy;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 import static dev.agentworkbench.Json.*;
 
@@ -33,6 +35,7 @@ public final class PublicQueryService {
     private final QueryAuthorityResolver authorities;
     private final TextSnapshotCapture capture;
     private final QueryAuthorityResolver.GrantFacts grantFacts;
+    private final RetrievalQueryQueue queue;
     private final QueryCoordinator coordinator = new QueryCoordinator();
     private final Map<String, Object> capabilities = obj("items", QueryCapabilities.keywordOnly().asList());
 
@@ -56,6 +59,15 @@ public final class PublicQueryService {
     PublicQueryService(ExecutionStore store, QueryAuthorityResolver authorities, TextSnapshotCapture capture,
                        QueryAuthorityResolver.GrantFacts grantFacts) {
         this.store = store; this.authorities = authorities; this.capture = capture; this.grantFacts = grantFacts;
+        this.queue = new RetrievalQueryQueue(store, new RetrievalQueryQueue.Handler() {
+            @Override public RetrievalQueryQueue.ClaimResult claim(Map<String, Object> queued) {
+                return claimQueued(queued);
+            }
+
+            @Override public void execute(Map<String, Object> claimed, BooleanSupplier cancellationRequested) {
+                executeQueued(claimed, cancellationRequested);
+            }
+        });
     }
 
     public Map<String, Object> create(QuerySubject authenticatedSubject, String projectId, Map<String, Object> body) {
@@ -84,6 +96,91 @@ public final class PublicQueryService {
         });
         if (replay.isPresent()) return replay.get();
 
+        return execute(resolved, queryId, condition, 1, () -> false);
+    }
+
+    public Map<String, Object> enqueue(QuerySubject authenticatedSubject, String projectId, Map<String, Object> body) {
+        Authorities resolved = resolve(authenticatedSubject, projectId);
+        QueryCondition condition = condition(body);
+        QuerySubject subject = resolved.ledger();
+        String queryId = UUID.randomUUID().toString();
+        String captureScopeDigest = capturePolicyDigest(resolved.capture());
+        Map<String, Object> queued = withCurrent(resolved, () -> {
+            ExecutionStore.RetrievalStart start = store.beginRetrievalQuery(queryId, str(body, "requestId"), subject,
+                condition, capabilities, captureScopeDigest);
+            return start.query();
+        });
+        queue.start();
+        queue.signal();
+        return view(queued, 0, condition.limit());
+    }
+
+    public Map<String, Object> cancel(QuerySubject authenticatedSubject, String projectId, String queryId, long expectedRevision) {
+        Authorities resolved = resolve(authenticatedSubject, projectId);
+        return withCurrent(resolved, () -> {
+            Map<String, Object> query = ownedQuery(resolved, queryId);
+            long revision = ((Number) query.get("revision")).longValue();
+            if (expectedRevision != revision) throw new ApiException(409, "查询状态已变化，请重新读取后取消");
+            boolean changed = store.requestRetrievalCancellation(queryId, revision, str(query, "authorityDigest"));
+            Map<String, Object> current = store.retrievalQuery(queryId);
+            return obj("query", safeQuery(current), "cancellationRequested", changed);
+        });
+    }
+
+    private QueryCondition condition(Map<String, Object> body) {
+        if (body == null || !Set.of("requestId", "condition").equals(body.keySet())) throw new ApiException(400, "查询请求必须且只能包含 requestId 与 condition");
+        if (!(body.get("requestId") instanceof String) || !(body.get("condition") instanceof Map<?, ?> raw)) throw new ApiException(400, "查询 requestId 或 condition 类型无效");
+        Map<String, Object> input = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : raw.entrySet()) {
+            if (!(entry.getKey() instanceof String key)) throw new ApiException(400, "查询条件字段无效");
+            input.put(key, entry.getValue());
+        }
+        QueryCondition condition = QueryCondition.fromMap(input);
+        if (!condition.sourceKinds().equals(Set.of(QueryCondition.SourceKind.PROJECT_FILES))) throw new ApiException(400, "当前公共查询切片只支持 PROJECT_FILES 来源");
+        return condition;
+    }
+
+    private RetrievalQueryQueue.ClaimResult claimQueued(Map<String, Object> queued) {
+        try {
+            Authorities resolved = resolveQueued(queued);
+            return withCurrent(resolved, () -> {
+                ownedQuery(resolved, str(queued, "id"));
+                boolean claimed = store.claimRetrievalQuery(str(queued, "id"), num(queued, "revision", -1), str(queued, "authorityDigest"));
+                return claimed ? RetrievalQueryQueue.ClaimResult.CLAIMED : RetrievalQueryQueue.ClaimResult.LOST_RACE;
+            });
+        } catch (ApiException exception) {
+            if (exception.status() == 409 || exception.status() == 403 || exception.status() == 404) return RetrievalQueryQueue.ClaimResult.AUTHORITY_REJECTED;
+            throw exception;
+        }
+    }
+
+    private Authorities resolveQueued(Map<String, Object> queued) {
+        Map<String, Object> saved = map(queued, "subject");
+        String projectId = str(queued, "projectId");
+        QuerySubject authenticated;
+        if ("PROJECT_USER".equals(str(saved, "kind"))) authenticated = QuerySubject.localOwner();
+        else if ("PROJECT_GRANT".equals(str(saved, "kind"))) authenticated = QuerySubject.projectGrant(projectId, str(saved, "grantId"));
+        else throw new ApiException(409, "排队查询主体不受支持");
+        Authorities resolved = resolve(authenticated, projectId);
+        if (!resolved.ledger().asMap().equals(saved)
+                || !resolved.ledger().authorityDigest().equals(str(queued, "authorityDigest"))) {
+            throw new ApiException(409, "排队查询授权已变化");
+        }
+        return resolved;
+    }
+
+    private void executeQueued(Map<String, Object> claimed, BooleanSupplier cancellationRequested) {
+        Authorities resolved = resolveQueued(claimed);
+        QueryCondition condition = QueryCondition.fromMap(map(claimed, "condition"));
+        execute(resolved, str(claimed, "id"), condition, num(claimed, "revision", -1), cancellationRequested);
+    }
+
+    private Map<String, Object> execute(Authorities resolved, String queryId, QueryCondition condition,
+                                        long claimRevision, BooleanSupplier cancellationRequested) {
+        QuerySubject subject = resolved.ledger();
+        QuerySubject captureSubject = resolved.capture();
+        String authorityDigest = subject.authorityDigest();
+
         long startedNanos = System.nanoTime();
         String startedAt = Instant.now().toString();
         TextSnapshotCapture.Snapshot snapshot;
@@ -92,6 +189,8 @@ public final class PublicQueryService {
         } catch (RuntimeException exception) {
             return fail(resolved, queryId, startedNanos, startedAt, condition.limit(), "CAPTURE_FAILED", exception.getClass().getSimpleName());
         }
+
+        if (cancellationRequested.getAsBoolean()) return store.retrievalQuery(queryId);
 
         try {
             QuerySubject currentCapture = authorities.requireCurrent(captureSubject);
@@ -119,7 +218,7 @@ public final class PublicQueryService {
         try {
             return withCurrent(resolved, () -> {
                 authorityCurrent.set(true);
-                if (!store.publishRetrievalQuery(queryId, 1, authorityDigest, UUID.randomUUID().toString(), snapshotRecord,
+                if (!store.publishRetrievalQuery(queryId, claimRevision, authorityDigest, UUID.randomUUID().toString(), snapshotRecord,
                         candidates, omissions, coverage, timing, summary, status)) throw new ApiException(409, "查询结果未能按当前状态发布");
                 return view(store.retrievalQuery(queryId), 0, condition.limit());
             });
@@ -285,4 +384,7 @@ public final class PublicQueryService {
     }
 
     private record Authorities(QuerySubject ledger, QuerySubject capture) { }
+
+    @PreDestroy
+    public void close() { queue.close(); }
 }

@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.47",
+  "recordedAt": "2026-12-02",
+  "status": "TARGETED_PASS_FULL_VERIFICATION_PENDING",
+  "scope": "公共项目文件异步 HTTP 查询创建、轮询和取消接线；同步 HTTP 与 MCP 查询兼容性",
+  "baseCommit": "edd1101",
+  "environment": {
+    "platform": "Windows",
+    "java": "21.0.13+9",
+    "maven": "3.9.11",
+    "node": "24.18.0",
+    "npm": "11.6.0"
+  },
+  "verification": {
+    "alpha46TargetedBaseline": {
+      "log": ".runtime/alpha47-query-targeted-01.log",
+      "tests": 56,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "mavenResult": "BUILD SUCCESS",
+      "note": "接线前既有查询服务与队列定向回归。"
+    },
+    "asyncQueryRouteRegression": {
+      "command": "mvn -B -ntp -f core/pom.xml -Dtest=dev.agentworkbench.PublicQueryRouteTest,dev.agentworkbench.PublicQueryServiceTest,dev.agentworkbench.RetrievalQueryQueueTest test",
+      "log": ".runtime/alpha47-http-routes-02.log",
+      "suites": [
+        "dev.agentworkbench.PublicQueryRouteTest",
+        "dev.agentworkbench.PublicQueryServiceTest",
+        "dev.agentworkbench.RetrievalQueryQueueTest"
+      ],
+      "tests": 28,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "mavenResult": "BUILD SUCCESS",
+      "coverage": [
+        "桌面 Bearer 异步创建及数据库状态轮询",
+        "查询候选分页和响应不包含绝对源目录",
+        "过期 expectedRevision 返回 HTTP 409 且不改变 CAPTURING 状态",
+        "捕获期间以当前 revision 取消后进入 CANCELLED 且无候选发布",
+        "项目 MCP 令牌不能访问异步创建或取消 HTTP 路由",
+        "过滤器未签发主体时控制器拒绝查询操作"
+      ]
+    },
+    "retainedFirstAsyncRouteAttempt": {
+      "log": ".runtime/alpha47-http-routes-01.log",
+      "tests": 28,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "reason": "测试误读不存在的候选分页 total 字段；改为验证返回候选数组为空后，同一测试集合通过。"
+    },
+    "priorFullCoreRun": {
+      "log": ".runtime/alpha46-core-verify-final-current.log",
+      "result": "INCOMPLETE_NO_MAVEN_TERMINAL_RESULT",
+      "lastObservedTest": "dev.agentworkbench.WorkspaceWriteEngineTest",
+      "note": "该 alpha.46 运行日志没有 Maven BUILD SUCCESS 或 BUILD FAILURE 终态，不作为 alpha.47 全量验证证据。"
+    },
+    "alpha47FullCoreVerify": {
+      "command": "mvn -B -ntp -f core/pom.xml verify",
+      "log": ".runtime/alpha47-core-verify-01.log",
+      "result": "RUNNING_NO_TERMINAL_RESULT",
+      "currentSuite": "dev.agentworkbench.CheckpointEngineTest",
+      "note": "12:35 UTC+8 检查到 Maven 与 Surefire Java 进程仍在运行，CPU 时间持续增加；未观察到 suite 或 Maven 终态，不宣称卡死或通过。"
+    },
+    "productionWebAndUi": {
+      "productionBuild": {
+        "command": "npm run build:web",
+        "log": ".runtime/alpha47-web-build-01.log",
+        "result": "PASS",
+        "modulesTransformed": 1624,
+        "note": "主 JavaScript chunk 513.02 kB，有 Vite 500 kB 建议阈值警告。完整浏览器 UI 套件尚未运行。"
+      },
+      "fullBrowserUi": "PENDING"
+    },
+    "finalJarPackage": {
+      "result": "PENDING"
+    },
+    "exactCommitThreePlatformCi": {
+      "result": "PENDING"
+    },
+    "diffCheck": {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  },
+  "versionChecks": {
+    "consistency": {
+      "command": "node tools/verify-version.mjs",
+      "result": "PASS",
+      "version": "0.2.0-alpha.47"
+    },
+    "regressionTests": {
+      "command": "node --test tools/verify-version.test.mjs",
+      "tests": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "independentReviews": [
+    {
+      "area": "async query authorization and cancellation CAS",
+      "result": "NO_BLOCKING_FINDING",
+      "coverage": [
+        "查询领取前重新解析当前授权并验证所有权",
+        "取消与结果发布由账本 revision/state CAS 决定先后",
+        "Spring 注入查询服务并由服务销毁关闭队列"
+      ]
+    },
+    {
+      "area": "HTTP async route integration",
+      "result": "COVERAGE_GAP_FIXED",
+      "coverage": [
+        "修复前未覆盖有效桌面主体的异步/取消路由",
+        "修复后增加 MockMvc 主体注入、过期 revision 与取消竞争测试"
+      ]
+    }
+  ],
+  "openSourceResearch": {
+    "document": "docs/research/mcp-project-query-2026-12-01.md",
+    "receipt": "docs/research/mcp-project-query-sources.json",
+    "note": "本轮只将已研究的持久队列接入 HTTP 边界，沿用检索账本与队列相关固定开源研究；未复制上游实现。"
+  },
+  "limitations": [
+    "本回执目前只证明 Windows 上所列定向测试，不证明完整核心、生产 UI、最终 JAR 或 macOS/Linux。",
+    "精确 alpha.47 提交的三平台 CI 尚未运行或核验。",
+    "TASK_USER 检索、统一 memory/session、上下文选择与真实模型绑定、诊断 UI、反馈、语义检索、144 次评测及完整 M1/T31 仍未完成。"
+  ]
+}
