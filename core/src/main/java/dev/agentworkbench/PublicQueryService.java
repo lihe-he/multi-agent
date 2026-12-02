@@ -25,12 +25,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 import static dev.agentworkbench.Json.*;
+import static dev.agentworkbench.publicsearch.QueryCondition.SourceKind.*;
 
 /**
  * 同步执行项目用户的项目文件关键词查询；账本写入与结果读取都在当前授权复核的同一临界区内完成。
  */
 @Component
 public final class PublicQueryService implements AutoCloseable {
+    private static final Set<QueryCondition.SourceKind> PROJECT_SOURCES = Set.of(PROJECT_FILES, PROJECT_MEMORY, SESSION_MESSAGES);
     private final ExecutionStore store;
     private final QueryAuthorityResolver authorities;
     private final TextSnapshotCapture capture;
@@ -71,15 +73,15 @@ public final class PublicQueryService implements AutoCloseable {
     }
 
     public Map<String, Object> create(QuerySubject authenticatedSubject, String projectId, Map<String, Object> body) {
-        return create(resolve(authenticatedSubject, projectId), body, QueryCondition.SourceKind.PROJECT_FILES);
+        return create(resolve(authenticatedSubject, projectId), body);
     }
 
     public Map<String, Object> createTask(QuerySubject authenticatedSubject, String taskId, Map<String, Object> body) {
-        return create(resolveTask(authenticatedSubject, taskId), body, QueryCondition.SourceKind.TASK_WORKSPACE);
+        return create(resolveTask(authenticatedSubject, taskId), body);
     }
 
-    private Map<String, Object> create(Authorities resolved, Map<String, Object> body, QueryCondition.SourceKind sourceKind) {
-        QueryCondition condition = condition(body, sourceKind);
+    private Map<String, Object> create(Authorities resolved, Map<String, Object> body) {
+        QueryCondition condition = condition(body, resolved.ledger());
         String requestId = str(body, "requestId");
         QuerySubject subject = resolved.ledger();
         QuerySubject captureSubject = resolved.capture();
@@ -101,26 +103,26 @@ public final class PublicQueryService implements AutoCloseable {
     }
 
     public Map<String, Object> enqueue(QuerySubject authenticatedSubject, String projectId, Map<String, Object> body) {
-        return enqueue(resolve(authenticatedSubject, projectId), body, QueryCondition.SourceKind.PROJECT_FILES);
+        return enqueue(resolve(authenticatedSubject, projectId), body);
     }
 
     public Map<String, Object> enqueueTask(QuerySubject authenticatedSubject, String taskId, Map<String, Object> body) {
-        return enqueue(resolveTask(authenticatedSubject, taskId), body, QueryCondition.SourceKind.TASK_WORKSPACE);
+        return enqueue(resolveTask(authenticatedSubject, taskId), body);
     }
 
-    private Map<String, Object> enqueue(Authorities resolved, Map<String, Object> body, QueryCondition.SourceKind sourceKind) {
-        QueryCondition condition = condition(body, sourceKind);
+    private Map<String, Object> enqueue(Authorities resolved, Map<String, Object> body) {
+        QueryCondition condition = condition(body, resolved.ledger());
         QuerySubject subject = resolved.ledger();
         String queryId = UUID.randomUUID().toString();
         String captureScopeDigest = capturePolicyDigest(resolved.capture());
         Map<String, Object> queued = withCurrent(resolved, () -> {
             ExecutionStore.RetrievalStart start = store.beginRetrievalQuery(queryId, str(body, "requestId"), subject,
                 condition, capabilities, captureScopeDigest, "ASYNC_QUERY_ENQUEUED");
-            return start.query();
+            return view(start.query(), 0, condition.limit());
         });
         queue.start();
         queue.signal();
-        return view(queued, 0, condition.limit());
+        return queued;
     }
 
     public Map<String, Object> cancel(QuerySubject authenticatedSubject, String projectId, String queryId, long expectedRevision) {
@@ -142,7 +144,7 @@ public final class PublicQueryService implements AutoCloseable {
         });
     }
 
-    private QueryCondition condition(Map<String, Object> body, QueryCondition.SourceKind expectedSource) {
+    private QueryCondition condition(Map<String, Object> body, QuerySubject subject) {
         if (body == null || !Set.of("requestId", "condition").equals(body.keySet())) throw new ApiException(400, "查询请求必须且只能包含 requestId 与 condition");
         if (!(body.get("requestId") instanceof String) || !(body.get("condition") instanceof Map<?, ?> raw)) throw new ApiException(400, "查询 requestId 或 condition 类型无效");
         Map<String, Object> input = new LinkedHashMap<>();
@@ -151,8 +153,18 @@ public final class PublicQueryService implements AutoCloseable {
             input.put(key, entry.getValue());
         }
         QueryCondition condition = QueryCondition.fromMap(input);
-        if (!condition.sourceKinds().equals(Set.of(expectedSource))) throw new ApiException(400, "查询来源与当前入口不一致");
+        requireSources(subject, condition);
         return condition;
+    }
+
+    private static void requireSources(QuerySubject subject, QueryCondition condition) {
+        Set<QueryCondition.SourceKind> allowed = switch (subject.kind()) {
+            case PROJECT_USER -> PROJECT_SOURCES;
+            case PROJECT_GRANT -> Set.of(PROJECT_FILES);
+            case TASK_USER -> Set.of(TASK_WORKSPACE);
+            default -> throw new ApiException(403, "未解析查询主体");
+        };
+        if (!allowed.containsAll(condition.sourceKinds())) throw new ApiException(400, "查询来源与当前入口不一致");
     }
 
     private RetrievalQueryQueue.ClaimResult claimQueued(Map<String, Object> queued) {
@@ -204,12 +216,21 @@ public final class PublicQueryService implements AutoCloseable {
         QuerySubject subject = resolved.ledger();
         QuerySubject captureSubject = resolved.capture();
         String authorityDigest = subject.authorityDigest();
+        requireSources(subject, condition);
 
         long startedNanos = System.nanoTime();
         String startedAt = Instant.now().toString();
-        TextSnapshotCapture.Snapshot snapshot;
+        List<RetrievalSourceBatch> batches = new ArrayList<>();
         try {
-            snapshot = capture.capture(java.nio.file.Path.of(captureSubject.sourcePath()), captureSubject.captureScope());
+            if (condition.sourceKinds().contains(PROJECT_FILES) || condition.sourceKinds().contains(TASK_WORKSPACE)) {
+                var fileKind = subject.kind() == QuerySubject.Kind.TASK_USER ? TASK_WORKSPACE : PROJECT_FILES;
+                var snapshot = capture.capture(java.nio.file.Path.of(captureSubject.sourcePath()), captureSubject.captureScope());
+                batches.add(fileBatch(snapshot, subject.projectId(), fileKind, condition));
+            }
+            if (cancellationRequested.getAsBoolean()) return store.retrievalQuery(queryId);
+            if (condition.sourceKinds().contains(PROJECT_MEMORY) || condition.sourceKinds().contains(SESSION_MESSAGES)) {
+                batches.addAll(withCurrent(resolved, () -> store.captureDatabaseSources(subject.projectId(), condition)));
+            }
         } catch (RuntimeException exception) {
             return fail(resolved, queryId, startedNanos, startedAt, condition.limit(), "CAPTURE_FAILED", exception.getClass().getSimpleName());
         }
@@ -227,24 +248,14 @@ public final class PublicQueryService implements AutoCloseable {
             throw interrupted(queryId, authorityDigest, startedNanos, startedAt, exception);
         }
 
-        QueryCoordinator.QueryRecord result = coordinator.keyword(snapshot, condition.query(), condition.limit());
-        String sourceKind = condition.sourceKinds().iterator().next().name();
-        List<Map<String, Object>> candidates = result.candidates().stream().map(candidate -> candidate(candidate, subject.projectId(), sourceKind)).toList();
-        List<Map<String, Object>> omissions = omissions(snapshot);
-        Map<String, Object> coverage = coverage(snapshot, result);
+        RetrievalPublication publication = RetrievalPublication.combine(batches, condition);
         Map<String, Object> timing = timing(startedAt, startedNanos);
-        String status = switch (result.status()) { case "PREPARED" -> "COMPLETED"; case "PARTIAL" -> "PARTIAL"; default -> "FAILED"; };
-        Map<String, Object> summary = obj("matchingPolicy", result.matchingPolicy(), "candidateCount", result.coverage().candidateCount(),
-            "returnedCount", result.coverage().returnedCount(), "resultLimitTruncated", result.coverage().resultLimitTruncated(),
-            "scanComplete", result.coverage().scanComplete(), "sourceSetComplete", result.coverage().sourceSetComplete());
-        Map<String, Object> snapshotRecord = obj("state", snapshot.status(), "sourceKind", sourceKind, "manifestDigest", snapshot.manifestDigest(),
-            "manifestJson", snapshot.manifestJson(), "coverage", captureCoverage(snapshot));
         AtomicBoolean authorityCurrent = new AtomicBoolean();
         try {
             return withCurrent(resolved, () -> {
                 authorityCurrent.set(true);
-                if (!store.publishRetrievalQuery(queryId, claimRevision, authorityDigest, UUID.randomUUID().toString(), snapshotRecord,
-                        candidates, omissions, coverage, timing, summary, status)) throw new ApiException(409, "查询结果未能按当前状态发布");
+                if (!store.publishRetrievalQuery(queryId, claimRevision, authorityDigest, publication.batches(),
+                        publication.coverage(), timing, publication.result(), publication.status())) throw new ApiException(409, "查询结果未能按当前状态发布");
                 return view(store.retrievalQuery(queryId), 0, condition.limit());
             });
         } catch (RuntimeException exception) {
@@ -421,11 +432,18 @@ public final class PublicQueryService implements AutoCloseable {
         return List.copyOf(omissions);
     }
 
-    private static Map<String, Object> coverage(TextSnapshotCapture.Snapshot snapshot, QueryCoordinator.QueryRecord result) {
-        return obj("capture", captureCoverage(snapshot), "query", obj("scanComplete", result.coverage().scanComplete(),
+    private RetrievalSourceBatch fileBatch(TextSnapshotCapture.Snapshot snapshot, String projectId,
+                                           QueryCondition.SourceKind sourceKind, QueryCondition condition) {
+        QueryCoordinator.QueryRecord result = coordinator.keyword(snapshot, condition.query(), condition.limit());
+        Map<String, Object> queryCoverage = obj("scanComplete", result.coverage().scanComplete(),
             "sourceSetComplete", result.coverage().sourceSetComplete(), "candidateCount", result.coverage().candidateCount(),
             "returnedCount", result.coverage().returnedCount(), "resultLimitTruncated", result.coverage().resultLimitTruncated(),
-            "reasonCounts", result.coverage().reasonCounts()));
+            "reasonCounts", result.coverage().reasonCounts());
+        String consistency = "FAILED".equals(snapshot.status()) ? "CAPTURE_NOT_ESTABLISHED" : "OBSERVED_STABLE_CAPTURE";
+        Map<String, Object> record = obj("state", snapshot.status(), "sourceKind", sourceKind.name(), "manifestDigest", snapshot.manifestDigest(),
+            "manifestJson", snapshot.manifestJson(), "coverage", captureCoverage(snapshot), "consistency", consistency);
+        var candidates = result.candidates().stream().map(item -> candidate(item, projectId, sourceKind.name())).toList();
+        return new RetrievalSourceBatch(id(), record, candidates, omissions(snapshot), queryCoverage);
     }
 
     private static Map<String, Object> captureCoverage(TextSnapshotCapture.Snapshot snapshot) {

@@ -1,0 +1,43 @@
+.project-query { min-width: 0; --query-inset: 22px; }
+.project-query > form { padding: 0 var(--query-inset) 20px; }
+.project-query-sources { display: flex; flex-wrap: wrap; gap: 5px 20px; min-width: 0; padding: 0; margin: 0 0 14px; border: 0; color: var(--text-secondary); }
+.project-query-sources legend { margin: 0 0 6px; padding: 0; font-size: 12px; font-weight: 600; }
+.project-query-sources label { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; font-size: 13px; cursor: pointer; }
+.project-query-sources input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.project-query-input { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 13px; border: 1px solid var(--input-border); border-radius: 6px; color: var(--muted); }
+.project-query-input:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.project-query-input input { min-width: 0; flex: 1; color: var(--text); background: transparent; border: 0; outline: 0; padding: 4px 0; font: inherit; font-size: 14px; }
+.project-query-input .button { flex: none; }
+.project-query-hint, .project-query-reading, .project-query-error, .project-query-diagnostics, .project-query-results, .project-query-paging { font-size: 13px; line-height: 1.6; }
+.project-query-hint { margin: 8px 0 0; color: var(--muted); }
+.project-query-error, .project-query-reading { padding: 12px var(--query-inset); margin: 0; }
+.project-query-error { color: var(--danger); background: var(--danger-soft); overflow-wrap: anywhere; }
+.project-query-error p, .project-query-diagnostics p, .project-query-results article p { margin: 4px 0; }
+.project-query-error .button { margin-top: 5px; }
+.project-query-reading, .project-query-summary, .project-query-paging, .project-query-results header { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
+.project-query-diagnostics { padding: 14px var(--query-inset); background: var(--surface-muted); border-top: 1px solid var(--border); color: var(--text-secondary); overflow-wrap: anywhere; }
+.project-query-summary { margin-bottom: 5px; }
+.project-query-summary strong, .project-query-results header strong { color: var(--text); }
+.project-query-summary .text-button { margin-left: auto; }
+.project-query .project-query-warning { color: var(--warning); }
+.project-query details { margin-top: 8px; }
+.project-query-page { scroll-margin-top: 76px; }
+.project-query summary { width: fit-content; color: var(--accent); cursor: pointer; }
+.project-query-diagnostics ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; list-style: none; margin: 10px 0 0; padding: 0; }
+.project-query-diagnostics li { display: grid; align-content: start; padding-left: 10px; border-left: 2px solid var(--border); }
+.project-query-reasons { font-size: 12px; }
+.project-query-reasons span + span::before { content: '，'; }
+.project-query-results article { padding: 16px var(--query-inset); border-top: 1px solid var(--border); overflow-wrap: anywhere; color: var(--text-secondary); }
+.project-query-results header { gap: 6px 9px; }
+.project-query-results header strong { min-width: 0; font-size: 14px; }
+.project-query-results header span { margin-left: auto; font-size: 12px; color: var(--muted); }
+.project-query-results pre { margin: 10px 0; padding: 10px 12px; background: var(--code); color: var(--code-text); border-radius: 4px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.project-query-results dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 6px 0 0; font-size: 12px; }
+.project-query-results dd { margin: 0; }
+.project-query-paging { justify-content: center; padding: 14px var(--query-inset); border-top: 1px solid var(--border); }
+@media (max-width: 620px) {
+  .project-query { --query-inset: 15px; }
+  .project-query-sources { column-gap: 12px; }
+  .project-query-input > svg { display: none; }
+  .project-query-summary .text-button, .project-query-results header span { margin-left: 0; }
+}

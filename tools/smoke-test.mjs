@@ -224,7 +224,7 @@ try {
     await request(`${base}/search?q=background`, undefined, { expected: 401, authorized: false });
     await request(`${base}/search?q=`, undefined, { expected: 400 });
     const session = (await request(base, { title: 'Persistent session fixture' })).data;
-    const note = { requestId: 'note_smoke_1', content: '协作背景与验证依据 fulltextmarker', role: 'ASSISTANT', kind: 'TASK_GOAL', taskId: 'forged' };
+    const note = { requestId: 'note_smoke_1', content: '协作背景与验证依据 fulltextmarker hello', role: 'ASSISTANT', kind: 'TASK_GOAL', taskId: 'forged' };
     const first = (await request(`${base}/${session.id}/messages`, note)).data;
     const repeated = (await request(`${base}/${session.id}/messages`, note)).data;
     assert.equal(first.id, repeated.id); assert.equal(first.kind, 'NOTE'); assert.equal(first.role, 'USER'); assert.equal(first.taskId, undefined);
@@ -242,9 +242,27 @@ try {
     assert.ok((await request(base)).data.sessions.some(item => item.id === session.id));
   });
   const memory = await check('Save project knowledge with an explicit source', async () => {
-    const value = (await request('/memories', { projectId: project.id, kind: 'FACT', content: '样例问候文件位于 src/greeting.txt。', source: `src/greeting.txt @ ${originalHead}` }, { expected: [200, 201] })).data;
+    const value = (await request('/memories', { projectId: project.id, kind: 'FACT', content: '样例问候 hello 位于 src/greeting.txt。', source: `src/greeting.txt @ ${originalHead}` }, { expected: [200, 201] })).data;
     assert.equal(value.projectId, project.id);
     return value;
+  });
+  const queryPath = `/projects/${project.id}/queries`;
+  const sourceKinds = ['PROJECT_FILES', 'PROJECT_MEMORY', 'SESSION_MESSAGES'];
+  const mixedRequest = { requestId: randomUUID(), condition: { kind: 'KEYWORD_V1', query: 'hello', sourceKinds, limit: 3 } };
+  const mixedQuery = await check('Search files, active knowledge and session notes in one project query', async () => {
+    const { data } = await request(queryPath, mixedRequest);
+    assert.ok(['COMPLETED', 'PARTIAL'].includes(data.query.status));
+    assert.deepEqual(data.page.candidates.map(row => row.attribution.sourceKind), sourceKinds);
+    assert.deepEqual(data.page.candidates.map(row => row.ordinal), [1, 2, 3]);
+    assert.equal(data.page.candidates[0].location.relativePath, 'src/greeting.txt');
+    assert.equal(data.page.candidates[1].location.memoryId, memory.id);
+    assert.equal(data.page.candidates[1].freshness, 'CURRENT');
+    assert.equal(data.page.candidates[2].location.kind, 'NOTE');
+    assert.equal(data.query.coverage.sources.SESSION_MESSAGES.consistency, 'TRANSACTIONAL_DB_CAPTURE');
+    const page = (await request(`${queryPath}/${data.query.id}/candidates?afterOrdinal=1&limit=1`)).data.page;
+    assert.equal(page.candidates[0].id, data.page.candidates[1].id);
+    assert.equal(page.hasMore, true);
+    return data;
   });
   await check('Reject unsupported permission in an imported role template', () => request('/profiles', { name: 'Invalid fixture role', role: 'fixture', instructions: 'Request unsupported authority', capabilities: ['read', 'system.admin'] }, { expected: 400 }));
   await check('Reject cyclic execution plan before dispatch', async () => {
@@ -592,6 +610,17 @@ try {
     const value = (await request(`/memories/${memory.id}`, { status: 'DISABLED' }, { method: 'PATCH' })).data;
     assert.equal(value.status, 'DISABLED');
     assert.ok(value.version > memory.version);
+  });
+  await check('Replay the original mixed query with withdrawn knowledge redacted', async () => {
+    const { data } = await request(queryPath, mixedRequest);
+    assert.equal(data.query.id, mixedQuery.query.id);
+    const stale = data.page.candidates[1];
+    assert.equal(stale.id, mixedQuery.page.candidates[1].id);
+    assert.equal(stale.freshness, 'STALE');
+    assert.equal(stale.excerpt, '');
+    assert.equal(stale.location.matchedText, undefined);
+    assert.equal(stale.location.source, undefined);
+    assert.equal(data.page.candidates[2].freshness, 'CURRENT');
   });
   for (const mode of ['LEAD', 'ROUNDTABLE']) {
     await check(`Complete ${mode} stages under the same root budget`, async () => {

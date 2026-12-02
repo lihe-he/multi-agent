@@ -317,11 +317,120 @@ class PublicQueryServiceTest {
     }
 
     @Test
-    void rejectsNonDesktopSubjectsAndNonFileSources() {
+    void rejectsUnresolvedGrantsAndTaskSourcesOnProjectRoutes() {
         assertEquals(403, assertThrows(ApiException.class,
             () -> service.create(QuerySubject.projectGrant("project-a", "grant-a"), "project-a", request("request-mcp-01", "needle", 3))).status());
-        Map<String, Object> body = obj("requestId", "request-memory-01", "condition", QueryCondition.keyword("needle", 3).toMap());
+        Map<String, Object> body = obj("requestId", "request-project-task", "condition",
+            QueryCondition.keyword("needle", Set.of(QueryCondition.SourceKind.TASK_WORKSPACE), 3).toMap());
         assertEquals(400, assertThrows(ApiException.class, () -> service.create(QuerySubject.localOwner(), "project-a", body)).status());
+    }
+
+    @Test
+    void projectQueryInterleavesSourcesWithOneLimitAndStablePageOrder() throws Exception {
+        store.put("memory", memory("memory-a", "ACTIVE", 1, "needle memory\nneedle another memory line"));
+        var session = store.createSession("project-a", "Saved decisions");
+        store.appendSessionNote("project-a", str(session, "id"), "note-a", "needle in the session");
+        var request = obj("requestId", "project-mixed-page", "condition", QueryCondition.keyword("needle", 4).toMap());
+        var subject = QuerySubject.localOwner();
+        var response = service.create(subject, "project-a", request);
+        var query = map(response, "query");
+        String queryId = str(query, "id");
+        var coverage = map(query, "coverage");
+        assertEquals("COMPLETED", query.get("status"));
+        assertEquals(6, num(map(coverage, "query"), "candidateCount", -1));
+        assertEquals(4, num(map(coverage, "query"), "returnedCount", -1));
+        assertEquals(true, map(coverage, "query").get("resultLimitTruncated"));
+        assertEquals(3, map(coverage, "sources").size());
+        assertEquals(1, num(map(map(map(coverage, "sources"), "PROJECT_MEMORY"), "query"), "returnedCount", -1));
+        assertEquals(2, scalar("SELECT COUNT(*) FROM retrieval_snapshots WHERE query_id='" + queryId + "' AND consistency='TRANSACTIONAL_DB_CAPTURE'"));
+        var initial = objects(map(response, "page").get("candidates"));
+        assertEquals(List.of("PROJECT_FILES", "PROJECT_MEMORY", "SESSION_MESSAGES", "PROJECT_FILES"),
+            initial.stream().map(row -> str(map(row, "attribution"), "sourceKind")).toList());
+        var page = map(service.candidates(subject, "project-a", queryId, 1, 2), "page");
+        assertEquals(initial.subList(1, 3), objects(page.get("candidates")));
+        assertEquals(3, num(page, "cursor", -1));
+        assertEquals(true, page.get("hasMore"));
+        assertEquals(initial.subList(3, 4), objects(map(service.candidates(subject, "project-a", queryId, 3, 2), "page").get("candidates")));
+    }
+
+    @Test
+    void changingFileLeavesOnlyDatabaseCandidatesAndIdentifiesFailedCapture() throws Exception {
+        store.put("memory", memory("stable-memory", "ACTIVE", 1, "needle from database"));
+        service.close();
+        var changingFiles = new TextSnapshotCapture(TextSnapshotCapture.Limits.defaults(), new TextSnapshotCapture.Observation() {
+            @Override public void afterRead(String relativePath) throws IOException {
+                Files.writeString(source.resolve(relativePath), "a different file length");
+            }
+        });
+        service = new PublicQueryService(store, QueryAuthorities.host(store, runtime), changingFiles);
+        var request = obj("requestId", "project-changing-file", "condition", QueryCondition.keyword("needle", 3).toMap());
+        var response = service.create(QuerySubject.localOwner(), "project-a", request);
+        var query = map(response, "query");
+        assertEquals("PARTIAL", query.get("status"));
+        var sources = map(map(query, "coverage"), "sources");
+        assertEquals("CAPTURE_NOT_ESTABLISHED", map(sources, "PROJECT_FILES").get("consistency"));
+        assertEquals("FAILED", map(map(sources, "PROJECT_FILES"), "capture").get("status"));
+        assertEquals("TRANSACTIONAL_DB_CAPTURE", map(sources, "PROJECT_MEMORY").get("consistency"));
+        var candidates = objects(map(response, "page").get("candidates"));
+        assertEquals(1, candidates.size());
+        assertEquals("needle from database", candidates.getFirst().get("excerpt"));
+    }
+
+    @Test
+    void disabledMemoryIsRedactedOnEveryPublicReadIncludingBothReplaysAndAfterReopen() throws Exception {
+        var memory = memory("memory-withdrawn", "ACTIVE", 1, "needle withheld-text");
+        store.put("memory", memory);
+        var request = obj("requestId", "project-memory-replay", "condition",
+            QueryCondition.keyword("needle", Set.of(QueryCondition.SourceKind.PROJECT_MEMORY), 2).toMap());
+        var subject = QuerySubject.localOwner();
+        var response = service.create(subject, "project-a", request);
+        String queryId = str(map(response, "query"), "id");
+        var original = objects(map(response, "page").get("candidates")).getFirst();
+        assertEquals("CURRENT", original.get("freshness"));
+        assertEquals("needle withheld-text", original.get("excerpt"));
+        memory.put("status", "DISABLED");
+        memory.put("version", 2);
+        store.put("memory", memory);
+        service.close();
+        store.close();
+        store = new ExecutionStore(mapper, directory.resolve("data").toString());
+        service = new PublicQueryService(store, runtime);
+        for (var read : List.of(service.get(subject, "project-a", queryId), service.candidates(subject, "project-a", queryId, 0, 1),
+                service.create(subject, "project-a", request), service.enqueue(subject, "project-a", request))) {
+            var candidate = objects(map(read, "page").get("candidates")).getFirst();
+            assertEquals(original.get("id"), candidate.get("id"));
+            assertEquals("STALE", candidate.get("freshness"));
+            assertEquals("", candidate.get("excerpt"));
+            assertFalse(map(candidate, "location").containsKey("matchedText"));
+            assertFalse(read.toString().contains("withheld-"));
+        }
+        var fresh = service.create(subject, "project-a", obj("requestId", "project-memory-new", "condition", request.get("condition")));
+        assertTrue(objects(map(fresh, "page").get("candidates")).isEmpty());
+    }
+
+    @Test
+    void onlyDesktopProjectUserCanEnqueueDatabaseSources() throws Exception {
+        var grant = QuerySubject.projectGrant("project-a", "grant-a");
+        var request = obj("requestId", "restricted-db-request", "condition",
+            QueryCondition.keyword("needle", Set.of(QueryCondition.SourceKind.PROJECT_MEMORY, QueryCondition.SourceKind.SESSION_MESSAGES), 3).toMap());
+        try (var withGrants = new PublicQueryService(store, runtime, id -> "grant-a".equals(id) ? "project-a" : "")) {
+            assertEquals(400, assertThrows(ApiException.class, () -> withGrants.create(grant, "project-a", request)).status());
+            assertEquals(400, assertThrows(ApiException.class, () -> withGrants.enqueue(grant, "project-a", request)).status());
+            assertEquals(0, scalar("SELECT COUNT(*) FROM retrieval_queries WHERE client_request_id='restricted-db-request'"));
+            var owner = QuerySubject.localOwner();
+            store.put("memory", memory("async-mem", "ACTIVE", 2, "needle from async"));
+            var accepted = withGrants.enqueue(owner, "project-a", request);
+            String queryId = str(map(accepted, "query"), "id");
+            assertEquals("COMPLETED", str(awaitQuery(queryId, Set.of("COMPLETED", "FAILED", "INTERRUPTED")), "status"));
+            var page = map(withGrants.get(owner, "project-a", queryId), "page");
+            assertEquals("needle from async", objects(page.get("candidates")).getFirst().get("excerpt"));
+            assertThrows(ApiException.class, () -> withGrants.candidates(grant, "project-a", queryId, 0, 10));
+        }
+    }
+
+    private Map<String, Object> memory(String id, String status, int version, String content) {
+        return obj("id", id, "projectId", "project-a", "kind", "RULE", "content", content, "source", "withheld-source",
+            "version", version, "status", status, "createdAt", now());
     }
 
     @Test

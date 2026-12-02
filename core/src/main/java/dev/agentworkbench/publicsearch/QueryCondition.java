@@ -121,6 +121,7 @@ public record QueryCondition(String kind, String query, Set<SourceKind> sourceKi
             throw new ApiException(400, "关键词必须为 1 至 256 个 UTF-16 单元且不能包含控制字符");
         }
         if (value.isBlank()) throw new ApiException(400, "关键词不能只包含空白");
+        if (QueryCoordinator.hasUnpairedSurrogate(value)) throw new ApiException(400, "关键词包含无效的 Unicode 字符");
         return value;
     }
 

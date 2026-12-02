@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 
 /**
  * Produces deterministic keyword candidates from one already captured text snapshot.
@@ -40,6 +41,12 @@ public final class QueryCoordinator {
             linePreview = Objects.requireNonNull(linePreview);
         }
     }
+
+    /**
+     * A match within one text body, with UTF-16 offsets in its line and UTF-8 offsets in the body.
+     */
+    public record LineMatch(int line, int startCharacter, int endCharacter, long startByte, long endByte,
+                            String matchedText, String lineSha256, String linePreview, boolean linePreviewTruncated) { }
 
     /**
      * Coverage separates complete source scanning from top-K result truncation.
@@ -100,30 +107,14 @@ public final class QueryCoordinator {
             for (TextSnapshotCapture.Entry entry : snapshot.entries()) {
                 if (!entry.captured()) continue;
                 String text = new String(entry.content(), StandardCharsets.UTF_8);
-                long fileByteOffset = 0;
-                String[] lines = text.split("\n", -1);
-                for (int index = 0; index < lines.length; index++) {
-                    String line = lines[index];
-                    Match match = firstMatch(line, query);
-                    if (match != null) {
-                        candidateCount++;
-                        if (candidates.size() < limit) {
-                            String matchedText = line.substring(match.startCharacter(), match.endCharacter());
-                            String lineDigest = digest(line.getBytes(StandardCharsets.UTF_8));
-                            String id = digest((snapshot.manifestDigest() + "\nKEYWORD\n" + MATCHING_POLICY + "\n" + query + "\n" + entry.relativePath()
-                                + "\n" + (index + 1) + "\n" + match.startCharacter() + "\n" + match.endCharacter() + "\n" + entry.contentSha256())
-                                .getBytes(StandardCharsets.UTF_8));
-                            int previewLength = Math.min(2000, line.length());
-                            if (previewLength > 0 && Character.isHighSurrogate(line.charAt(previewLength - 1))) previewLength--;
-                            String preview = line.substring(0, previewLength);
-                            candidates.add(new Candidate(id, candidates.size() + 1, entry.relativePath(), entry.contentSha256(), index + 1,
-                                match.startCharacter(), match.endCharacter(), fileByteOffset + utf8Length(line, 0, match.startCharacter()),
-                                fileByteOffset + utf8Length(line, 0, match.endCharacter()), matchedText, lineDigest, preview, line.length() > preview.length()));
-                        }
-                    }
-                    fileByteOffset += line.getBytes(StandardCharsets.UTF_8).length;
-                    if (index + 1 < lines.length) fileByteOffset++;
-                }
+                candidateCount += keywordLines(text, query, limit - candidates.size(), match -> {
+                    String id = digest((snapshot.manifestDigest() + "\nKEYWORD\n" + MATCHING_POLICY + "\n" + query + "\n" + entry.relativePath()
+                        + "\n" + match.line() + "\n" + match.startCharacter() + "\n" + match.endCharacter() + "\n" + entry.contentSha256())
+                        .getBytes(StandardCharsets.UTF_8));
+                    candidates.add(new Candidate(id, candidates.size() + 1, entry.relativePath(), entry.contentSha256(), match.line(),
+                        match.startCharacter(), match.endCharacter(), match.startByte(), match.endByte(), match.matchedText(), match.lineSha256(),
+                        match.linePreview(), match.linePreviewTruncated()));
+                });
             }
         }
 
@@ -135,6 +126,31 @@ public final class QueryCoordinator {
         Coverage coverage = new Coverage(scanComplete, sourceSetComplete, candidateCount, candidates.size(), candidateCount > candidates.size(), snapshot.coverage().reasonCounts());
         return new QueryRecord(java.util.UUID.randomUUID().toString(), "KEYWORD", query, MATCHING_POLICY, conditionDigest, snapshot.manifestDigest(),
             snapshot.status(), status, startedAt, completedAt, elapsedMillis, candidates, coverage);
+    }
+
+    /**
+     * Counts matching lines in a captured body and returns their first literal occurrence up to the limit.
+     */
+    public static int keywordLines(String text, String query, int limit, Consumer<LineMatch> collect) {
+        validateQuery(query);
+        if (limit < 0 || limit > MAX_LIMIT) throw new IllegalArgumentException("limit is outside the supported range");
+        int count = 0;
+        long byteOffset = 0;
+        String[] lines = text.split("\n", -1);
+        for (int index = 0; index < lines.length; index++) {
+            String line = lines[index];
+            Match match = firstMatch(line, query);
+            if (match != null && ++count <= limit) {
+                int previewLength = Math.min(2000, line.length());
+                if (previewLength > 0 && Character.isHighSurrogate(line.charAt(previewLength - 1))) previewLength--;
+                collect.accept(new LineMatch(index + 1, match.startCharacter(), match.endCharacter(),
+                    byteOffset + utf8Length(line, 0, match.startCharacter()), byteOffset + utf8Length(line, 0, match.endCharacter()),
+                    line.substring(match.startCharacter(), match.endCharacter()), digest(line.getBytes(StandardCharsets.UTF_8)),
+                    line.substring(0, previewLength), line.length() > previewLength));
+            }
+            byteOffset += line.getBytes(StandardCharsets.UTF_8).length + 1L;
+        }
+        return count;
     }
 
     private static Match firstMatch(String line, String query) {
@@ -184,12 +200,11 @@ public final class QueryCoordinator {
 
     private static void validateQuery(String query) {
         if (query == null || query.isBlank() || query.length() > MAX_QUERY_LENGTH) throw new IllegalArgumentException("query must contain 1 to 256 UTF-16 code units");
-        for (int index = 0; index < query.length(); index++) {
-            char value = query.charAt(index);
-            if (Character.isHighSurrogate(value)) {
-                if (index + 1 >= query.length() || !Character.isLowSurrogate(query.charAt(++index))) throw new IllegalArgumentException("query must contain valid Unicode");
-            } else if (Character.isLowSurrogate(value)) throw new IllegalArgumentException("query must contain valid Unicode");
-        }
+        if (hasUnpairedSurrogate(query)) throw new IllegalArgumentException("query must contain valid Unicode");
+    }
+
+    static boolean hasUnpairedSurrogate(String value) {
+        return value.codePoints().anyMatch(point -> point >= Character.MIN_SURROGATE && point <= Character.MAX_SURROGATE);
     }
 
     private static String digest(byte[] bytes) {

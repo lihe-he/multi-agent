@@ -4,6 +4,7 @@ import dev.agentworkbench.ApiException;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -46,6 +47,17 @@ class QueryConditionTest {
         Map<String, Object> oversized = new LinkedHashMap<>(QueryCondition.keyword("x", 1).toMap());
         oversized.put("limit", 4_294_967_297L);
         assertEquals(400, assertThrows(ApiException.class, () -> QueryCondition.fromMap(oversized)).status());
+    }
+
+    @Test
+    void rejectsIsolatedSurrogatesBeforeCaptureAndAcceptsFullSupplementaryCharacters() {
+        String valid = "😀".repeat(128);
+        var input = new LinkedHashMap<>(QueryCondition.keyword(valid, Set.of(QueryCondition.SourceKind.PROJECT_MEMORY), 1).toMap());
+        assertEquals(valid, QueryCondition.fromMap(input).query());
+        for (String invalid : List.of("\uD800", "x\uDC00y", "\uD800x", "\uDC00\uD800")) {
+            input.put("query", invalid);
+            assertEquals(400, assertThrows(ApiException.class, () -> QueryCondition.fromMap(input)).status());
+        }
     }
 
     @Test

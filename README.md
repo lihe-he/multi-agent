@@ -4,7 +4,9 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发候选版本为 **0.2.0-alpha.49**。本轮接通仅供本地桌面令牌使用的 TASK_USER 任务工作区查询：服务端从已确认的完成约定和 READY 隔离现场重算主体与范围，提供同步/异步查询、分页和 revision 校验取消；范围在文件属性、正文、计数和诊断进入捕获结果前应用。查询、路由、授权及 schema 迁移定向回归 **58/58** 通过；完整核心回归 **1479 项、0 失败、0 错误、31 项条件跳过**，Windows OpenJDK 21 Maven 构建成功；最终 JAR SHA-256 为 `cd1348833ddf5b809a706c8dabb07888fb4784b01a1d254a23aa9dff648df64f`。版本声明测试 **4/4** 通过，生产 Web 构建通过，独立审查未发现明确阻断缺陷；alpha.49 尚待提交和准确提交三平台 CI。统一 memory/session、上下文与真实模型请求绑定、诊断 UI、反馈、语义检索、144 次评测及完整 M1/T31 仍未完成。计划书的 99 轮压缩已用于本地 API AgentRun 的成功 assistant 响应轮；工作台 Session 目前是备注/任务关联记录，尚无用户聊天轮次压缩。详见[实施记录](./docs/implementation-status.md)、[alpha.49 QA](./docs/qa/alpha49-task-query-win32.json)、[alpha.48 QA](./docs/qa/alpha48-cancel-origin-win32.json)和[检索研究](./docs/research/mcp-project-query-2026-12-01.md)。
+当前开发候选版本为 **0.2.0-alpha.50**。打开「上下文与记忆 → 统一检索」，可以同时搜索项目文件、有效项目记忆，以及本项目会话的备注和任务目标。结果注明各来源的覆盖范围、匹配数和返回数，支持翻页和重新核对。停用记忆或更改会话标题后，再读取原查询会隐藏失效的摘录。MCP 项目查询仍只读项目文件；任务查询仍只读任务获准的工作区。
+
+本版在 Windows 上通过核心定向回归 **99/99**、本机 HTTP 协议检查 **38/38** 和知识页生产浏览器用例 **9/9**。同一份 JAR 与生产网页的真实联调验证了 114 条混合结果分页，以及记忆停用后的重读行为。按计划书第 17 章，M0、M1、M2 均已有实现，首发所需 M0 至 M3 完整通过验收为 **0/4**。模型请求的检索上下文绑定、检索反馈、固定评测及三端发布验收等工作仍在计划内。详见[实施记录](./docs/implementation-status.md)、[本版验证证据](./docs/qa/alpha50-project-query-win32.json)和[检索账本契约](./docs/retrieval-ledger-contract.md)。
 
 SOURCE 运行时须显式配置可信 Node、固定 worker、TypeScript 5.7.2 compiler 与 95 份标准库及各自摘要；缺配置时工具返回不可用，模型阶段可继续。当前捕获保留依赖闭包未证明的 PARTIAL，不将空结果解释为完整无匹配；IMPLEMENT 写入改变原输入指纹后，旧快照查询被拒绝。初次本机隔离定向 **559 项（556 通过、3 条件跳过）**、真实 SOURCE 驱动 **27/27**、原默认监管驱动 **1/1** 通过。worker 实际 **63/63**，原 wrapper 因只识别 TAP 摘要而失败的回执保留，同次 spec 日志另经只读核验。alpha.37 生产 Web 已构建，108 项输入和 20 项产物已冻结，详见 [alpha.37 QA](./docs/qa/alpha37-source-integration-win32.json)。
 

@@ -2,6 +2,7 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.publicsearch.QueryCondition;
 import dev.agentworkbench.runtime.NativeCliReceipt;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 import static dev.agentworkbench.Json.*;
@@ -499,7 +501,7 @@ public class ExecutionStore implements AutoCloseable {
             if ("QUEUED".equals(state)) {
                 if (!RetrievalLedger.transition(connection, queryId, revision + 1, "CANCEL_REQUESTED", authorityDigest,
                         "CANCELLED", "QUERY_CANCELLED_BEFORE_CAPTURE")) throw new SQLException("retrieval cancellation CAS lost");
-                RetrievalLedger.failure(connection, queryId, obj("scanComplete", false, "sourceSetComplete", false,
+                RetrievalLedger.writeResult(connection, queryId, obj("scanComplete", false, "sourceSetComplete", false,
                     "candidateCount", 0, "returnedCount", 0, "resultLimitTruncated", false,
                     "reasonCounts", obj("QUERY_CANCELLED_BEFORE_CAPTURE", 1)), obj("completedAt", now()),
                     obj("errorCode", "QUERY_CANCELLED_BEFORE_CAPTURE"));
@@ -520,12 +522,23 @@ public class ExecutionStore implements AutoCloseable {
                                                Map<String, Object> snapshot, List<Map<String, Object>> candidates,
                                                List<Map<String, Object>> omissions, Map<String, Object> coverage,
                                                Map<String, Object> timing, Map<String, Object> result, String finalStatus) {
-        if (!Set.of("COMPLETED", "PARTIAL", "FAILED").contains(finalStatus)) throw new ApiException(400, "查询终态无效");
-        RetrievalLedger.validatePublication(snapshot, candidates, omissions, coverage, timing, result);
+        return publishRetrievalQuery(queryId, revision, authorityDigest,
+            List.of(new RetrievalSourceBatch(snapshotId, snapshot, candidates, omissions, coverage)), coverage, timing, result, finalStatus);
+    }
+
+    /**
+     * 各来源快照、全局候选序号、遗漏与查询终态在同一修订校验事务内发布。
+     */
+    synchronized boolean publishRetrievalQuery(String queryId, long revision, String authorityDigest, List<RetrievalSourceBatch> batches,
+                                               Map<String, Object> coverage, Map<String, Object> timing, Map<String, Object> result,
+                                               String finalStatus) {
+        if (finalStatus == null || !Set.of("COMPLETED", "PARTIAL", "FAILED").contains(finalStatus)) throw new ApiException(400, "查询终态无效");
+        requireRetrievalCas(revision, authorityDigest);
+        RetrievalLedger.validatePublication(batches, coverage, timing, result);
         java.util.concurrent.atomic.AtomicBoolean published = new java.util.concurrent.atomic.AtomicBoolean();
         transaction(() -> {
             if (!RetrievalLedger.transition(connection, queryId, revision, "CAPTURING", authorityDigest, "RUNNING", "CAPTURE_COMPLETE_PUBLICATION_STARTED")) return;
-            RetrievalLedger.publish(connection, queryId, snapshotId, snapshot, candidates, omissions, coverage, timing, result);
+            RetrievalLedger.publish(connection, queryId, batches, coverage, timing, result);
             if (!RetrievalLedger.transition(connection, queryId, revision + 1, "RUNNING", authorityDigest, finalStatus, "IMMUTABLE_RESULT_PUBLISHED")) throw new SQLException("retrieval publication CAS lost");
             published.set(true);
         });
@@ -539,7 +552,7 @@ public class ExecutionStore implements AutoCloseable {
         java.util.concurrent.atomic.AtomicBoolean changed = new java.util.concurrent.atomic.AtomicBoolean();
         transaction(() -> {
             if (!RetrievalLedger.transition(connection, queryId, revision, expectedState, authorityDigest, finalStatus, reason)) return;
-            RetrievalLedger.failure(connection, queryId, coverage, timing, result); changed.set(true);
+            RetrievalLedger.writeResult(connection, queryId, coverage, timing, result); changed.set(true);
         });
         return changed.get();
     }
@@ -556,7 +569,24 @@ public class ExecutionStore implements AutoCloseable {
 
     synchronized Map<String, Object> retrievalCandidatePage(String queryId, long afterOrdinal, int requestedLimit) {
         if (afterOrdinal < 0 || requestedLimit < 1 || requestedLimit > 100) throw new ApiException(400, "候选游标或每页上限无效");
-        try { return RetrievalLedger.candidates(connection, queryId, afterOrdinal, requestedLimit); }
+        return readRetrievalSnapshot(() -> RetrievalLedger.candidates(connection, queryId, afterOrdinal, requestedLimit));
+    }
+
+    synchronized List<RetrievalSourceBatch> captureDatabaseSources(String projectId, QueryCondition condition) {
+        if (projectId == null || projectId.isBlank() || condition == null) throw new ApiException(400, "数据库查询缺少项目或查询条件");
+        return readRetrievalSnapshot(() -> ProjectDatabaseSources.capture(connection, projectId, condition));
+    }
+
+    /**
+     * 多个 SELECT 共用同一 SQLite 读事务，捕获及分页均使用一致的可见行版本。
+     */
+    private <T> T readRetrievalSnapshot(Callable<T> read) {
+        if (!healthy) throw new ApiException(503, "持久存储不可用，无法读取检索来源");
+        try {
+            connection.setAutoCommit(false);
+            try { return read.call(); }
+            finally { connection.setAutoCommit(true); }
+        } catch (ApiException exception) { throw exception; }
         catch (Exception exception) { throw failure(exception); }
     }
 

@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.50",
+  "recordedAt": "2026-12-02",
+  "status": "WINDOWS_TARGETED_PASS",
+  "scope": "本地桌面项目用户统一检索项目文件、ACTIVE 项目记忆和所属工作台会话的 NOTE、TASK_GOAL 消息。任务工作区和 MCP project_query 保留各自的来源范围。",
+  "environment": {
+    "platform": "win32",
+    "java": "21.0.13",
+    "browser": "Microsoft Edge 158.0.4370.45",
+    "sourceBaseCommit": "0b43bc321ed22ea159eb75332c234da1b792a8a3"
+  },
+  "verification": {
+    "targetedCorePackage": {
+      "log": ".runtime/alpha50-targeted-03.log",
+      "logSha256": "0bdc66a0e8628fa97ac845ab3c6880cb63fb3f6c17a5c5636fde4e444d56e686",
+      "result": "BUILD SUCCESS",
+      "finishedAt": "2026-12-02T20:32:03+08:00",
+      "tests": 99,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testsBySuite": {
+        "McpProjectQueryTest": 4,
+        "ProjectDatabaseSourcesTest": 6,
+        "PublicQueryRouteTest": 7,
+        "PublicQueryServiceTest": 19,
+        "QueryAuthorityResolverTest": 17,
+        "QueryConditionTest": 6,
+        "QueryCoordinatorTest": 10,
+        "RetrievalLedgerSchemaTest": 17,
+        "RetrievalQueryQueueTest": 8,
+        "TaskQueryAuthorityIntegrationTest": 5
+      },
+      "coverage": [
+        "在真实 SQLite WAL 的两个连接上验证记忆和会话捕获共用同一读事务。外部提交后，下一次捕获读到新版本。",
+        "验证跨来源候选共用返回上限和分页序号，遗漏序号全局唯一。注入终态事件写入失败后，快照、候选、遗漏、状态更新和结果摘要一并回滚。",
+        "核对项目、任务与 grant 的授权边界、异步取消竞争、幂等重放、重开后的旧候选读取和来源发生变化后的摘录隐藏。"
+      ],
+      "earlierAttempts": [
+        {
+          "log": ".runtime/alpha50-targeted-01.log",
+          "logSha256": "7a92fdb436c1c215d240065abdff6d0b1ae1cece737298cb659c0015308750ca",
+          "result": "BUILD FAILURE",
+          "phase": "testCompile",
+          "compilerErrors": 2,
+          "testsExecuted": 0,
+          "cause": "PublicQueryServiceTest 的重开用例未声明关闭和重新打开 ExecutionStore 时抛出的受检异常。修订用例方法签名后可编译。"
+        },
+        {
+          "log": ".runtime/alpha50-targeted-02.log",
+          "logSha256": "01167af882d97f84f182dced3146f119ef93755cf5142ea50c13916709af9e24",
+          "result": "BUILD SUCCESS",
+          "tests": 97,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    "finalJar": {
+      "path": "core/target/agent-workbench-core-0.2.0-alpha.50.jar",
+      "bytes": 44979944,
+      "sha256": "f7224762cb16d0b2b7d9ff74a8e317ad9938161bd03f89c80dbfd405640eecbc",
+      "browserJarCopySha256Matches": true
+    },
+    "httpProtocol": {
+      "report": ".runtime/ci-uoEdLt/report.json",
+      "reportSha256": "edee3ec83d45751bb3359cbeb2c34b277f4bc0a9c81330789070046b8d9ba789",
+      "lifecycle": ".runtime/ci-uoEdLt/lifecycle.json",
+      "lifecycleSha256": "feebd3790fb182e18a1f364abf9ae455871a7e6ed2e23181d0d7975fc1ccdb8f",
+      "checks": 38,
+      "passed": 38,
+      "coreExitCode": 0,
+      "coreSignal": null,
+      "scope": "真实本地核心进程运行 HTTP 协议回归，模型服务由确定性本地夹具提供。生命周期回执只观察核心进程退出。",
+      "projectQueryChecks": [
+        "Search files, active knowledge and session notes in one project query",
+        "Disable knowledge while preserving its revision",
+        "Replay the original mixed query with withdrawn knowledge redacted"
+      ]
+    },
+    "productionWebProtocolFixtures": {
+      "receipt": ".runtime/ui-production-jsgSlK/receipt.json",
+      "receiptSha256": "a2a436d79bf7f706d75d1158b7b4e01c0750070ee0918a89725d5cbff730815f",
+      "testFile": "web/tests/project-query.spec.ts",
+      "tests": 9,
+      "passed": 9,
+      "unexpected": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "scope": "Edge 加载生产 Web 资源，通过协议夹具检查分页、过期摘录、授权撤销、迟到响应、请求编号重用和本地记忆修改。"
+    },
+    "existingSessionPageRegression": {
+      "receipt": ".runtime/ui-production-GP1j22/receipt.json",
+      "receiptSha256": "edab620cebc18b8fc09b9db96201286a7ca4c9c24563f8a7eda0dec2f594d89d",
+      "testFile": "web/tests/sessions.spec.ts",
+      "passed": 8,
+      "unexpected": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "scope": "同一生产网页上的原有会话操作、会话搜索、回到原消息和快捷键跳转。"
+    },
+    "productionWebWithRealCore": {
+      "receipt": ".runtime/real-query-web-QNNOFF/receipt.json",
+      "receiptSha256": "7d596daca15e58a37445724154b48ddbfa91f6bce4c9557a2477d8fef3056970",
+      "status": "passed",
+      "initialStatus": "PARTIAL",
+      "coverageReason": "SENSITIVE_EXCLUDED",
+      "matchesBySource": {"PROJECT_FILES": 112, "PROJECT_MEMORY": 1, "SESSION_MESSAGES": 1},
+      "pageSizes": [100, 14],
+      "lastOrdinal": 114,
+      "resultLimitTruncated": false,
+      "memoryPreviewCodePoints": 256,
+      "memoryPreviewLabelVisible": true,
+      "afterSessionChange": {"sameQuery": true, "sessionFreshness": "STALE", "sessionExcerptHidden": true, "locationFields": ["messageId", "sessionId", "sequence"]},
+      "afterMemoryDisabled": {"oldMemoryFreshness": "STALE", "oldMemoryExcerptHidden": true, "localQueryCleared": true, "newQueryMatches": 113, "newQueryMemoryMatches": 0},
+      "screenshots": [
+        {"width": 1440, "path": ".runtime/real-query-web-QNNOFF/query-1440.png", "sha256": "3c6268bfaba61ad997d5be542991bada2953183ccc5cec8292b991aa3aafcb9c"},
+        {"width": 430, "path": ".runtime/real-query-web-QNNOFF/query-430.png", "sha256": "5374e8157f36db0d8bc8cb0520ca4c6c2f3937ac7941c29a75b94145f597c613"}
+      ],
+      "pageErrors": 0,
+      "coreExitCode": 0,
+      "browserClosed": true,
+      "webClosed": true
+    },
+    "versionChecks": {
+      "command": "node tools/verify-version.mjs",
+      "verifiedVersion": "0.2.0-alpha.50",
+      "regressionCommand": "node --test tools/verify-version.test.mjs",
+      "tests": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "reviewCorrections": [
+    "文件在捕获期间发生变化时，该来源标记为 FAILED 和 CAPTURE_NOT_ESTABLISHED。混合查询仍可发布可靠的数据库候选，整体状态为 PARTIAL。",
+    "项目记忆的自由文本来源随候选最多返回 256 个 Unicode 码点，界面标注截断。完整来源参与内容版本校验，过期候选隐藏来源和摘录。",
+    "分页使用查询头的项目和快照的来源复核候选。非法一致性和含尾随 JSON 的 manifest 在写事务前拒绝，原查询可继续发布。"
+  ],
+  "releaseLimitations": [
+    "本回执覆盖该 Windows 工作区的定向验证。alpha.50 完整核心 Maven verify、完整 Web 浏览器套件和准确提交的 Windows、Linux、macOS CI 尚未验证。",
+    "文件使用观察到的稳定捕获。两个数据库来源共用 SQLite 读事务；文件与数据库不构成同一个时间点快照。",
+    "会话来源覆盖工作台备注和任务目标。真实模型上下文绑定、诊断反馈、语义检索及 144 次固定评测仍待验证，完整 M1/T31 验收尚未完成。"
+  ]
+}

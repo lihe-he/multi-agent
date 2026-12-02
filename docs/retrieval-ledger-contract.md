@@ -1,30 +1,54 @@
 # 公共检索账本存储契约
 
-日期：2026-12-01。alpha.41 交付 schema 16 的初始化与约束，alpha.45 接入桌面同步查询，alpha.46 增加项目限定 MCP 查询及未接路由的持久队列基础；本契约区分已交付切片、预留结构和仍未实现的产品范围。
+更新至 2026-12-02，`0.2.0-alpha.50`。本地桌面用户可在一个项目关键词查询中选择项目文件、有效项目记忆和会话消息。同步与异步入口共用来源选择、发布及读取规则。项目 MCP 的 `project_query` 仅允许 `PROJECT_FILES`，桌面任务查询仅允许该任务的 `TASK_WORKSPACE`。
+
+## 项目来源与捕获
+
+`POST /api/projects/{id}/queries` 同步执行，`POST /api/projects/{id}/queries/async` 排队执行。请求由 `requestId` 和 `condition` 组成。`condition.sourceKinds` 选取下表中至少一种来源，`kind` 为 `KEYWORD_V1`，`limit` 为 1 至 500 的整数。关键词最长 256 个 UTF-16 单元，空串、纯空白或包含控制字符、孤立代理字符的输入会返回 400。服务端使用当前项目主体、绑定和范围解算来源。[查询入口](../core/src/main/java/dev/agentworkbench/PublicQueryService.java)
+
+| 来源 | 纳入与排序 | 快照一致性 |
+| --- | --- | --- |
+| `PROJECT_FILES` | 只在授权范围内枚举和捕获文件，按相对路径、行号排序。 | 文件稳定读取成功后标为 `OBSERVED_STABLE_CAPTURE`。观察到文件在捕获期间变化，来源为 `FAILED`、`CAPTURE_NOT_ESTABLISHED`，不产生文件候选。 |
+| `PROJECT_MEMORY` | 读取当前项目的 `memory` 行，要求实体 ID 与正文 ID 相符且状态为 `ACTIVE`。按记忆 ID 的 SQLite `BINARY` 顺序及正文行号排序。 | `TRANSACTIONAL_DB_CAPTURE`。位置含记忆 ID、版本、类别、来源预览。来源最多保留 256 个 Unicode 码点，超出时 `sourceTruncated=true`。完整来源及原始记录参与版本摘要。 |
+| `SESSION_MESSAGES` | 只读取 `NOTE` 和 `TASK_GOAL`。消息与所属会话的项目必须都等于当前项目，消息 ID、会话 ID 和所属会话实体须相符。按消息 `sequence`、正文行号排序。 | `TRANSACTIONAL_DB_CAPTURE`。位置含会话 ID、标题及版本，消息 ID、序号、类型和记录中的任务 ID。普通笔记的任务 ID 可为空。 |
+
+两个数据库来源在同一 SQLite 读事务中扫描，首次读取确立可见版本。文件捕获先行，在文件系统上独立完成。因此，混合查询可以包含早于数据库视图的文件观察。每个来源的 `snapshotId`、`manifestDigest`、`consistency` 和覆盖结果分别保存在 `query.coverage.sources`。[数据库来源实现](../core/src/main/java/dev/agentworkbench/ProjectDatabaseSources.java) · [SQLite WAL 依据](research/retrieval-ledger-2026-12-01.md#alpha50-wal)
+
+每个数据库来源最多检查 1,000 行，单行上限 256 KiB，累计读取上限 4 MiB。字节预算按 SQLite 存储的 JSON 计算，会话消息还计入所属会话 JSON。`readBytes` 记录实际读取量，`capturedBytes` 记录已捕获正文的 UTF-8 字节数。预算和计数只针对通过项目、状态、类型及归属筛选的记录。
+
+- 出现第 1,001 行时，`DB_ROW_LIMIT` 表示枚举提前结束，`enumerationComplete` 和 `sourceSetComplete` 都为 `false`。后续未枚举行数未知。
+- 超过单行或剩余总预算的行分别记 `DB_ROW_BYTE_LIMIT`、`DB_SOURCE_BYTE_LIMIT`，该行跳过，后面的较小行仍可读取。行已枚举完时 `enumerationComplete` 可为 `true`，遗漏会使 `sourceSetComplete=false`。已纳入范围但缺少有效版本或必需正文的行记 `DB_ROW_INVALID`。
+
+三种来源都按 Unicode 单码点大小写折叠进行字面匹配，每个匹配行只产生第一个命中。`startCharacter`、`endCharacter` 是行内零基 UTF-16 偏移，`startByte`、`endByte` 是原正文零基 UTF-8 字节偏移，结束位置为开区间。查询依次从各选中来源取一条，顺序为文件、记忆、会话，轮流取到公共 `limit`，然后分配查询内的一基 `ordinal`。`query.coverage.query.candidateCount` 是已扫描正文中的命中行数，`returnedCount` 是纳入账本的候选数。只达到返回上限会标 `resultLimitTruncated`。来源未完整覆盖时查询可为 `PARTIAL`，包括零命中的情况。[匹配实现](../core/src/main/java/dev/agentworkbench/publicsearch/QueryCoordinator.java) · [跨来源排序与覆盖](../core/src/main/java/dev/agentworkbench/RetrievalPublication.java)
+
+## 查询与候选读取
+
+`GET /api/projects/{id}/queries/{queryId}` 返回查询头和首页，`GET /api/projects/{id}/queries/{queryId}/candidates` 使用 `afterOrdinal` 和 `limit` 读取下一页，每页 1 至 100 条。同一主体作用域的 `requestId` 在条件和授权均相同时返回原查询，冲突返回 409。任务主体还需匹配任务 ID。读取、同步重放与异步重放均重新核对当前主体、授权版本和捕获范围，然后通过同一候选分页逻辑取数。绑定或范围已变化时，整个查询读请求被拒绝。[公共读取测试](../core/src/test/java/dev/agentworkbench/PublicQueryServiceTest.java)
+
+数据库候选在每次分页的读事务内，按快照的来源及查询头的项目重新定位原行。归属、版本、原始记录摘要、正文摘要、命中位置和摘录摘要仍然一致才显示 `CURRENT`。记忆停用、删除、改版，消息改写、换属，或所属会话改名、改版，均可能使旧候选成为 `STALE`。向同一会话追加另一条消息，仅改变会话更新时间时，已有消息仍可为 `CURRENT`。
+
+`STALE` 返回原候选 ID 和 `ordinal`、空摘录及历史摘要。位置只保留 `memoryId` 与 `memoryVersion`，或 `sessionId`、`messageId` 与 `sequence`。匹配文本、记忆来源、会话标题和任务标签都会隐藏。读取投影不改写账本中的原摘录、覆盖计数或历史排序；各页的 `CURRENT` 仅说明本页读取时的版本。文件候选沿用 `CAPTURED_OBSERVATION`，返回捕获时的摘录。[数据库读取与变更测试](../core/src/test/java/dev/agentworkbench/ProjectDatabaseSourcesTest.java)
 
 ## 当前存储结构
 
-`RetrievalLedgerSchema.initialize` 复用 `ExecutionStore` 已开启的 SQLite 事务，创建全部表和索引后，由原开库入口更新 `PRAGMA user_version=16` 并提交。任一 DDL 或索引失败会显式回滚并释放核心目录锁；旧数据库中的实体、SOURCE、会话和调度记录不被转换为虚假的历史检索。
+`RetrievalLedgerSchema.initialize` 复用 `ExecutionStore` 的开库事务。alpha.41 在 schema 16 创建检索表，alpha.49 迁移到 schema 17，增加任务工作区来源并保留已有子表引用。alpha.50 使用 schema 17。DDL 或索引失败会回滚并释放核心目录锁，原有实体、SOURCE 和会话记录保持原有归属。[schema 迁移与约束测试](../core/src/test/java/dev/agentworkbench/RetrievalLedgerSchemaTest.java)
 
 所有新表为 SQLite `STRICT` 表。整数序号与修订不能存入小数；SHA-256 字段要求 64 位小写十六进制；JSON 摘要字段要求合法对象。JSON 的规范字节、语义、摘要是否相符仍须由业务层核验，数据库的形状检查不替代它。
 
 | 表 | 当前约束与归属 |
 | --- | --- |
-| `retrieval_queries` | 项目身份必填，保存主体描述、条件、授权/策略摘要、能力、状态、修订、覆盖及计时摘要；`(idempotency_scope,client_request_id)` 唯一。`TASK_USER` 必须有任务，项目用户与项目 grant 不携带任务。`LOCAL_OWNER` 是认证入口投影，须先解析为项目或任务主体，不能直接存入查询头。alpha.46 的策略摘要同时绑定捕获范围摘要和实际来源目录的不可逆摘要，不在账本字段中保存该绝对目录。 |
-| `retrieval_snapshots` | 每个快照引用唯一查询；项目与任务归属通过查询头派生，避免重复列不一致。表形状预留文件、项目记忆和会话消息来源；alpha.45 业务只接入 `PROJECT_FILES`。`PREPARED/PARTIAL` 必须有 manifest 摘要和内嵌 manifest 或对象引用之一，并明确捕获一致性。 |
+| `retrieval_queries` | 保存项目、主体、条件、授权和策略摘要、能力、状态、修订、覆盖及计时；`(idempotency_scope,client_request_id)` 唯一。`TASK_USER` 须有任务，项目用户与项目 grant 仅绑定项目。`LOCAL_OWNER` 在写入前解析为具体主体。`policy_digest` 同时绑定实际来源目录和捕获范围。库内桌面主体可以含绝对 `sourcePath`，面向调用方的 `query.subject` 会移除该字段。 |
+| `retrieval_snapshots` | 每个被选中的来源独立登记快照，归属由同一查询头派生。`PREPARED/PARTIAL` 必须有 manifest 摘要和内嵌 manifest 或对象引用之一，并明确捕获一致性。 |
 | `retrieval_candidates` | 主键 `(query_id,ordinal)`，另约束 `(query_id,candidate_id)` 唯一；一基序号与协调器一致。复合外键 `(query_id,snapshot_id)` 拒绝借用其他查询快照。保存来源 view、内容版本/摘要、位置、确切摘录/摘要、通道归因和 freshness。 |
 | `retrieval_omissions` | 查询内一基序号；必须引用真实查询，可选快照引用也必须属于同一查询。捕获尚未形成快照时，可保存查询级聚合遗漏。 |
 | `retrieval_query_events` | 独立于要求非空 task 的普通 events；查询内一基序号、状态枚举、修订与授权摘要。alpha.45 通过 store 事务写入状态转换事件；表自身仍不替代业务层合法转换检查。 |
 
 外键采用默认的删除限制，不级联清除查询证据。alpha.45 的候选读取使用 queryId 绑定的明文 `ordinal > afterOrdinal ORDER BY ordinal LIMIT limit+1` keyset 分页，参数限制为 1—100；它不是不透明的跨查询 cursor。来源的覆盖声明和来源权限不因表中存在引用而自动成立。
 
-## 后续接入门禁
+## 授权、发布与恢复
 
-1. alpha.42 已加入真实任务主体基础：核验已准备 workspace、归属回执、物理目录身份、选中绑定和节点，区分字符串 workspace 指纹与整数执行授权/合同版本，并携带独立任务用户查询范围；缺失或变化时拒绝，不回退项目根。后续查询服务仍须实际消费该主体和范围，不能用基础解析器测试代替来源读取门禁，见[任务查询授权契约](task-query-authority-contract.md)。
-2. 创建、捕获、发布、读取和取消各边界重解算主体。MCP 必须重验当前 grant；缓存主体、路径与旧 digest 本身不能恢复授权。任务查询策略须在读取内容和生成可见诊断前过滤范围。
-3. 幂等创建须在唯一键冲突后比较 canonical 条件与当前授权：相同条件返回原查询，异条件返回 409；不能只以数据库的唯一约束实现完整幂等行为。
-4. alpha.45 已将状态推进限制为 expected state/revision/authority digest CAS，并与事件同事务保存。已实现路径为 `QUEUED → CAPTURING → RUNNING → COMPLETED|PARTIAL|FAILED`，捕获失败或授权变化分别收口为 `FAILED` 或 `INTERRUPTED`；重启时未终结查询转为 `INTERRUPTED/CORE_REOPENED_NO_REPLAY`，不自动重跑。合法状态枚举不代表任意两个状态间都可转换。
-5. alpha.45 在数据库锁外执行文件捕获，发布前在宿主事实锁内复核授权，并在一个事务中公布快照、候选、遗漏和终态摘要；`validatePublication` 检查 manifest JSON object、manifest digest、候选位置/归因和正 ordinal，候选发布后没有更新入口。锁外 realpath/目录身份核验无法阻止外部目录在核验后再次变化，结果仅是观察到的稳定捕获。
-6. alpha.46 已将 `PROJECT_GRANT` 接入 `PROJECT_FILES` 同步 MCP `project_query`，并在 MCP RPC 中精确保留 JSON 十进制精度以严格校验整数参数、拒绝尾随的 JSON 根值。alpha.45 的旧 `PROJECT_USER` 查询只在当前已解析目录仍与账本 subject 中保存的路径相同、原捕获范围摘要匹配时允许读取和幂等重放；MCP grant 不适用该兼容分支。旧实时 `project_search` 仍是兼容入口，不能替代账本证据。`RetrievalQueryQueue`、领取 CAS 与取消 CAS 仍未接入公共路由，不能视为异步队列或取消 API 完成。`TASK_USER` 公共查询、memory/session 来源、上下文选择、真实模型请求绑定、诊断 UI、反馈、语义检索、统一公共不透明 cursor 和 144 次固定评测仍待实现及逐项验证，完整 M1/T31 未闭环。
+1. 桌面任务查询核验准备好的 workspace、归属回执、物理目录身份、选中绑定和节点；任务范围在读取文件和产生可见诊断前生效。项目 MCP 读取时复核当前 grant。alpha.45 旧项目用户查询的兼容读取要求原 subject 目录和范围摘要仍与当前授权匹配。[任务查询授权契约](task-query-authority-contract.md)
+2. 状态由预期状态、修订与授权摘要共同推进，并与事件同事务保存。正常路径为 `QUEUED → CAPTURING → RUNNING → COMPLETED|PARTIAL|FAILED`。发布前复核授权，同一个写事务保存全部来源快照、候选、遗漏、查询摘要和终态事件。写入失败时整次发布回滚。如果文件在捕获时发生变化、项目记忆仍有命中，则文件来源记录失败，查询返回 `PARTIAL` 和记忆候选。[发布实现](../core/src/main/java/dev/agentworkbench/RetrievalLedger.java)
+3. 异步请求支持按当前修订取消。未领取的查询可直接收口为 `CANCELLED`，已开始的查询先记录 `CANCEL_REQUESTED`，再由原执行流程确认停止。同步查询不接受取消。授权在发布前变化时收口为 `INTERRUPTED`；重启时未终结查询记为 `INTERRUPTED/CORE_REOPENED_NO_REPLAY`。[队列回执](qa/alpha47-async-query-win32.json)
 
-固定 SQLite 来源和取舍见[本轮研究](research/retrieval-ledger-2026-12-01.md)。实际测试范围与失败记录见 [alpha.41 QA](qa/alpha41-retrieval-schema-win32.json)，不能用 schema 单元测试代替整个查询产品验收。
+目前公开能力为关键词检索。符号与语义检索、基于结果的上下文选择、真实模型请求绑定、反馈和 144 次固定评测仍待开发或验收，M1/T31 尚未闭环。schema、任务入口及本版混合查询的验证范围分别见 [alpha.41 QA](qa/alpha41-retrieval-schema-win32.json)、[alpha.49 QA](qa/alpha49-task-query-win32.json) 和 [alpha.50 QA](qa/alpha50-project-query-win32.json)。

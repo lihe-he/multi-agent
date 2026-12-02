@@ -174,6 +174,33 @@ export interface Connection { baseUrl: string; token: string }
 export interface Session { id: string; projectId: string; title: string; version: number; isOpen: boolean; createdAt: string; updatedAt: string }
 export interface SessionMessage { id: string; sessionId: string; projectId: string; sequence: number; role: string; kind: 'NOTE' | 'TASK_GOAL'; content: string; taskId?: string; createdAt: string }
 export interface SessionSearchResult { sessionId: string; sessionTitle: string; messageId: string; sequence: number; taskId?: string; content: string; matchStart: number; matchEnd: number; createdAt: string }
+export type RetrievalSourceKind = 'PROJECT_FILES' | 'PROJECT_MEMORY' | 'SESSION_MESSAGES';
+export interface RetrievalCandidate {
+  ordinal: number; id: string; contentDigest: string; excerpt: string; freshness: string; observedAt?: string;
+  location: {
+    relativePath?: string; line?: number; linePreviewTruncated?: boolean; memoryId?: string; memoryVersion?: number;
+    kind?: string; source?: string; sourceTruncated?: boolean; sessionId?: string; sessionTitle?: string; sessionVersion?: number;
+    messageId?: string; sequence?: number; taskId?: string;
+  };
+  attribution: { projectId: string; sourceKind: RetrievalSourceKind; matchingPolicy?: string };
+}
+export interface RetrievalCounts {
+  scanComplete?: boolean; sourceSetComplete?: boolean; candidateCount?: number; returnedCount?: number;
+  resultLimitTruncated?: boolean; reasonCounts?: Record<string, number>;
+}
+export interface RetrievalSourceCoverage {
+  snapshotId?: string; consistency?: string;
+  capture?: { status?: string; enumerationComplete?: boolean; sourceSetComplete?: boolean; capturedCount?: number; omittedCount?: number; failedCount?: number; reasonCounts?: Record<string, number> };
+  query?: RetrievalCounts;
+}
+export interface RetrievalCoverage extends RetrievalCounts, RetrievalSourceCoverage {
+  sources?: Partial<Record<RetrievalSourceKind, RetrievalSourceCoverage>>;
+}
+export interface ProjectQueryResponse {
+  query: { id: string; projectId: string; status: string; coverage?: RetrievalCoverage; result?: { errorCode?: string; errorType?: string };
+    condition: { query: string; sourceKinds: RetrievalSourceKind[]; limit: number } };
+  page: { queryId: string; candidates: RetrievalCandidate[]; cursor: number; hasMore: boolean };
+}
 export interface PreviewTab { id: string; url: string; title: string }
 export interface PreviewSession { id: string; projectId: string; sessionId: string; executionNodeId: string; serverId: string; version: number; authorizationVersion: number; storageGeneration: number; allowedLoopbackPorts: number[]; tabs: PreviewTab[]; activeTabId: string; protocolVersion: number }
 export interface PreviewEvent { projectId?: string; sessionId?: string; tabId?: string; title?: string; url?: string; loading?: boolean; error?: string; closed?: boolean; configuration?: PreviewSession }

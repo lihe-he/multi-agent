@@ -2,18 +2,22 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import dev.agentworkbench.publicsearch.QueryCondition;
 import dev.agentworkbench.publicsearch.QuerySubject;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static dev.agentworkbench.Json.*;
 
@@ -21,7 +25,8 @@ import static dev.agentworkbench.Json.*;
  * 公共查询专表的事务内操作；宿主负责当前授权，数据库保存不可变发布结果。
  */
 final class RetrievalLedger {
-    private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+    private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+        .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private RetrievalLedger() { }
 
     public static String json(Object value) {
@@ -97,60 +102,126 @@ final class RetrievalLedger {
      */
     static void validatePublication(Map<String, Object> snapshot, List<Map<String, Object>> candidates, List<Map<String, Object>> omissions,
                                     Map<String, Object> coverage, Map<String, Object> timing, Map<String, Object> result) {
-        requireObject(snapshot.get("coverage"), "snapshot coverage");
         requireObject(coverage, "query coverage");
         requireObject(timing, "query timing");
         requireObject(result, "query result");
+        validateSource(snapshot, candidates, omissions, new HashSet<>(), new HashSet<>());
+    }
+
+    static void validatePublication(List<RetrievalSourceBatch> batches, Map<String, Object> coverage,
+                                    Map<String, Object> timing, Map<String, Object> result) {
+        if (batches == null || batches.isEmpty()) throw new ApiException(400, "查询发布至少需要一个来源快照");
+        requireObject(coverage, "query coverage");
+        requireObject(timing, "query timing");
+        requireObject(result, "query result");
+        Set<String> snapshotIds = new HashSet<>(), sourceKinds = new HashSet<>(), candidateIds = new HashSet<>();
+        Set<Integer> ordinals = new HashSet<>();
+        for (RetrievalSourceBatch batch : batches) {
+            if (batch == null || batch.snapshotId() == null || batch.snapshotId().isBlank() || batch.snapshotId().length() > 160
+                    || !snapshotIds.add(batch.snapshotId())) throw new ApiException(400, "查询快照编号无效或重复");
+            validateSource(batch.snapshot(), batch.candidates(), batch.omissions(), ordinals, candidateIds);
+            if (!sourceKinds.add(str(batch.snapshot(), "sourceKind"))) throw new ApiException(400, "同一查询不能重复发布一个来源");
+        }
+    }
+
+    private static void validateSource(Map<String, Object> snapshot, List<Map<String, Object>> candidates,
+                                       List<Map<String, Object>> omissions, Set<Integer> ordinals, Set<String> candidateIds) {
+        requireObject(snapshot, "snapshot");
+        requireObject(snapshot.get("coverage"), "snapshot coverage");
         String manifest = str(snapshot, "manifestJson");
         requireObjectJson(manifest, "snapshot manifest");
         String manifestDigest = str(snapshot, "manifestDigest");
         if (!manifestDigest.matches("[0-9a-f]{64}") || !manifestDigest.equals(digest(manifest))) {
             throw new ApiException(400, "查询快照 manifest 摘要不匹配");
         }
+        if (!Set.of("CAPTURING", "PREPARED", "PARTIAL", "FAILED", "INVALIDATED", "CORRUPT", "DELETED").contains(str(snapshot, "state"))) {
+            throw new ApiException(400, "查询快照状态无效");
+        }
+        consistency(snapshot);
+        if (candidates == null || omissions == null) throw new ApiException(400, "查询快照缺少候选或遗漏列表");
         for (Map<String, Object> candidate : candidates) {
+            requireObject(candidate, "candidate");
             requireObject(candidate.get("location"), "candidate location");
             requireObject(candidate.get("attribution"), "candidate attribution");
-            if (num(candidate, "ordinal", 0) < 1) throw new ApiException(400, "查询候选 ordinal 必须为正数");
+            if (!(candidate.get("id") instanceof String id) || id.isBlank() || id.length() > 160) throw new ApiException(400, "查询候选编号无效");
+            if (!ordinals.add(candidateOrdinal(candidate)) || !candidateIds.add(id)) throw new ApiException(400, "查询候选 ordinal 或编号重复");
+            if (!str(candidate, "contentDigest").matches("[0-9a-f]{64}")) throw new ApiException(400, "查询候选内容摘要无效");
+            if (databaseSource(str(snapshot, "sourceKind")) && str(candidate, "contentVersion").isBlank()) {
+                throw new ApiException(400, "数据库候选缺少内容版本");
+            }
         }
         for (Map<String, Object> omission : omissions) {
+            requireObject(omission, "omission");
             if (str(omission, "reason").isBlank()) throw new ApiException(400, "查询遗漏必须提供原因代码");
         }
     }
 
-    static void publish(Connection connection, String queryId, String snapshotId, Map<String, Object> snapshot,
-                        List<Map<String, Object>> candidates, List<Map<String, Object>> omissions,
+    private static int candidateOrdinal(Map<String, Object> candidate) {
+        if (candidate.get("ordinal") instanceof Number number) {
+            try {
+                int ordinal = new BigDecimal(number.toString()).intValueExact();
+                if (ordinal > 0) return ordinal;
+            } catch (ArithmeticException | NumberFormatException ignored) { }
+        }
+        throw new ApiException(400, "查询候选 ordinal 必须为正整数");
+    }
+
+    private static boolean databaseSource(String kind) {
+        return "PROJECT_MEMORY".equals(kind) || "SESSION_MESSAGES".equals(kind);
+    }
+
+    private static String consistency(Map<String, Object> snapshot) {
+        String kind = str(snapshot, "sourceKind");
+        String value = str(snapshot, "consistency");
+        if ("CAPTURE_NOT_ESTABLISHED".equals(value) && "FAILED".equals(str(snapshot, "state"))
+                && Set.of("PROJECT_FILES", "TASK_WORKSPACE", "PROJECT_MEMORY", "SESSION_MESSAGES").contains(kind)) return value;
+        if (databaseSource(kind) && "TRANSACTIONAL_DB_CAPTURE".equals(value)) return value;
+        if (Set.of("PROJECT_FILES", "TASK_WORKSPACE").contains(kind) && (value.isEmpty() || "OBSERVED_STABLE_CAPTURE".equals(value))) {
+            return "OBSERVED_STABLE_CAPTURE";
+        }
+        throw new ApiException(400, "查询快照来源与捕获一致性不匹配");
+    }
+
+    static void publish(Connection connection, String queryId, List<RetrievalSourceBatch> batches,
                         Map<String, Object> coverage, Map<String, Object> timing, Map<String, Object> result) throws Exception {
-        String manifest = str(snapshot, "manifestJson");
-        String manifestDigest = str(snapshot, "manifestDigest");
         String time = now();
-        try (var insert = connection.prepareStatement("INSERT INTO retrieval_snapshots(snapshot_id,query_id,source_kind,state,manifest_digest,manifest_json,coverage_json,observed_workspace_version,consistency,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?, 'OBSERVED_STABLE_CAPTURE',?,?)")) {
-            insert.setString(1, snapshotId); insert.setString(2, queryId); insert.setString(3, str(snapshot, "sourceKind"));
-            insert.setString(4, str(snapshot, "state")); insert.setString(5, str(snapshot, "manifestDigest"));
-            insert.setString(6, manifest); insert.setString(7, json(snapshot.get("coverage"))); insert.setString(8, manifestDigest);
-            insert.setString(9, time); insert.setString(10, time); insert.executeUpdate();
+        int omissionOrdinal = 0;
+        for (RetrievalSourceBatch batch : batches) {
+            publishSource(connection, queryId, batch, omissionOrdinal, time);
+            omissionOrdinal += batch.omissions().size();
+        }
+        writeResult(connection, queryId, coverage, timing, result);
+    }
+
+    private static void publishSource(Connection connection, String queryId, RetrievalSourceBatch batch,
+                                      int omissionOrdinal, String time) throws SQLException {
+        Map<String, Object> snapshot = batch.snapshot();
+        String manifestDigest = str(snapshot, "manifestDigest");
+        try (var insert = connection.prepareStatement("INSERT INTO retrieval_snapshots(snapshot_id,query_id,source_kind,state,manifest_digest,manifest_json,coverage_json,observed_workspace_version,consistency,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")) {
+            insert.setString(1, batch.snapshotId()); insert.setString(2, queryId); insert.setString(3, str(snapshot, "sourceKind"));
+            insert.setString(4, str(snapshot, "state")); insert.setString(5, manifestDigest);
+            insert.setString(6, str(snapshot, "manifestJson")); insert.setString(7, json(snapshot.get("coverage"))); insert.setString(8, manifestDigest);
+            insert.setString(9, consistency(snapshot)); insert.setString(10, time); insert.setString(11, time); insert.executeUpdate();
         }
         try (var insert = connection.prepareStatement("INSERT INTO retrieval_candidates(query_id,ordinal,candidate_id,snapshot_id,source_view,content_version,content_digest,location_json,excerpt,excerpt_digest,attribution_json,observed_at,freshness) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'CAPTURED_OBSERVATION')")) {
-            for (Map<String, Object> candidate : candidates) {
+            for (Map<String, Object> candidate : batch.candidates()) {
                 String excerpt = str(candidate, "excerpt");
-                int ordinal = num(candidate, "ordinal", 0);
-                insert.setString(1, queryId); insert.setInt(2, ordinal); insert.setString(3, str(candidate, "id")); insert.setString(4, snapshotId);
-                insert.setString(5, str(snapshot, "manifestDigest")); insert.setString(6, str(candidate, "contentDigest")); insert.setString(7, str(candidate, "contentDigest"));
+                String contentDigest = str(candidate, "contentDigest");
+                String contentVersion = databaseSource(str(snapshot, "sourceKind")) ? str(candidate, "contentVersion") : contentDigest;
+                insert.setString(1, queryId); insert.setInt(2, candidateOrdinal(candidate)); insert.setString(3, str(candidate, "id")); insert.setString(4, batch.snapshotId());
+                insert.setString(5, manifestDigest); insert.setString(6, contentVersion); insert.setString(7, contentDigest);
                 insert.setString(8, json(candidate.get("location"))); insert.setString(9, excerpt); insert.setString(10, digest(excerpt));
                 insert.setString(11, json(candidate.get("attribution"))); insert.setString(12, time); insert.addBatch();
             }
             insert.executeBatch();
         }
         try (var insert = connection.prepareStatement("INSERT INTO retrieval_omissions(query_id,ordinal,snapshot_id,source_view,reason_code,impact,diagnostic_json) VALUES(?,?,?,?,?,'SOURCE_COVERAGE_INCOMPLETE',?)")) {
-            int ordinal = 0;
-            for (Map<String, Object> omission : omissions) {
+            for (Map<String, Object> omission : batch.omissions()) {
                 String reason = str(omission, "reason");
-                insert.setString(1, queryId); insert.setInt(2, ++ordinal); insert.setString(3, snapshotId); insert.setString(4, str(snapshot, "manifestDigest"));
+                insert.setString(1, queryId); insert.setInt(2, ++omissionOrdinal); insert.setString(3, batch.snapshotId()); insert.setString(4, manifestDigest);
                 insert.setString(5, reason); insert.setString(6, json(omission)); insert.addBatch();
             }
             insert.executeBatch();
-        }
-        try (var update = connection.prepareStatement("UPDATE retrieval_queries SET coverage_json=?,timing_json=?,final_json=? WHERE query_id=?")) {
-            update.setString(1, json(coverage)); update.setString(2, json(timing)); update.setString(3, json(result)); update.setString(4, queryId); update.executeUpdate();
         }
     }
 
@@ -168,19 +239,38 @@ final class RetrievalLedger {
 
     static Map<String, Object> candidates(Connection connection, String queryId, long after, int limit) throws Exception {
         List<Map<String, Object>> values = new java.util.ArrayList<>();
-        try (var query = connection.prepareStatement("SELECT ordinal,candidate_id,snapshot_id,content_digest,location_json,excerpt,excerpt_digest,attribution_json,observed_at,freshness FROM retrieval_candidates WHERE query_id=? AND ordinal>? ORDER BY ordinal LIMIT ?")) {
+        long cursor = after;
+        boolean more = false;
+        try (var query = connection.prepareStatement("""
+                SELECT c.ordinal,c.candidate_id,c.snapshot_id,c.content_digest,c.location_json,c.excerpt,c.excerpt_digest,
+                       c.attribution_json,c.observed_at,c.freshness,s.source_kind,q.project_id,c.content_version,c.source_view
+                FROM retrieval_candidates c JOIN retrieval_queries q ON q.query_id=c.query_id
+                JOIN retrieval_snapshots s ON s.query_id=c.query_id AND s.snapshot_id=c.snapshot_id
+                WHERE c.query_id=? AND c.ordinal>? ORDER BY c.ordinal LIMIT ?
+                """)) {
             query.setString(1, queryId); query.setLong(2, after); query.setInt(3, limit + 1);
             try (var rows = query.executeQuery()) {
-                while (rows.next()) values.add(obj("ordinal", rows.getLong(1), "id", rows.getString(2), "snapshotId", rows.getString(3), "contentDigest", rows.getString(4),
-                    "location", object(rows.getString(5)), "excerpt", rows.getString(6), "excerptDigest", rows.getString(7), "attribution", object(rows.getString(8)), "observedAt", rows.getString(9), "freshness", rows.getString(10)));
+                while (rows.next()) {
+                    if (values.size() == limit) { more = true; break; }
+                    cursor = rows.getLong(1);
+                    Map<String, Object> candidate = obj("ordinal", cursor, "id", rows.getString(2), "snapshotId", rows.getString(3), "contentDigest", rows.getString(4),
+                        "location", object(rows.getString(5)), "excerpt", rows.getString(6), "excerptDigest", rows.getString(7), "attribution", object(rows.getString(8)), "observedAt", rows.getString(9), "freshness", rows.getString(10));
+                    String kind = rows.getString(11);
+                    if (databaseSource(kind)) {
+                        candidate.put("sourceKind", kind);
+                        candidate.put("contentVersion", rows.getString(13));
+                        candidate.put("sourceView", rows.getString(14));
+                        candidate = ProjectDatabaseSources.currentCandidate(connection, rows.getString(12), candidate);
+                    }
+                    values.add(candidate);
+                }
             }
         }
-        boolean more = values.size() > limit; if (more) values.removeLast();
-        return obj("queryId", queryId, "candidates", values, "cursor", values.isEmpty() ? after : values.getLast().get("ordinal"), "hasMore", more);
+        return obj("queryId", queryId, "candidates", values, "cursor", cursor, "hasMore", more);
     }
 
-    static void failure(Connection connection, String queryId, Map<String, Object> coverage, Map<String, Object> timing,
-                        Map<String, Object> result) throws Exception {
+    static void writeResult(Connection connection, String queryId, Map<String, Object> coverage, Map<String, Object> timing,
+                            Map<String, Object> result) throws SQLException {
         try (var update = connection.prepareStatement("UPDATE retrieval_queries SET coverage_json=?,timing_json=?,final_json=? WHERE query_id=?")) {
             update.setString(1, json(coverage)); update.setString(2, json(timing)); update.setString(3, json(result)); update.setString(4, queryId); update.executeUpdate();
         }

@@ -1,6 +1,7 @@
 package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.publicsearch.QueryCondition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -48,6 +50,103 @@ class RetrievalLedgerSchemaTest {
             assertEquals(1, scalar(database, "SELECT COUNT(*) FROM retrieval_query_events"));
             assertEquals(1, scalar(database, "SELECT COUNT(*) FROM pragma_table_list WHERE name='retrieval_queries' AND strict=1"));
             assertTrue(store.healthy());
+        }
+    }
+
+    @Test
+    void publishesInterleavedSourcesWithGlobalOmissionsAndRechecksMemoryOnEachPage() throws Exception {
+        try (var store = open(); var database = database()) {
+            insert(database, "retrieval_queries", query("query-a", "request-a"));
+            assertTrue(store.claimRetrievalQuery("query-a", 0, HASH));
+            List<RetrievalSourceBatch> batches = publicationBatches(store);
+            RetrievalSourceBatch memory = batches.get(1);
+            RetrievalSourceBatch overlapping = new RetrievalSourceBatch(memory.snapshotId(), memory.snapshot(),
+                List.of(changed(memory.candidates().getFirst(), "ordinal", 1)), memory.omissions(), memory.queryCoverage());
+            ApiException badOrdinal = assertThrows(ApiException.class, () -> store.publishRetrievalQuery("query-a", 1, HASH,
+                List.of(batches.getFirst(), overlapping), Map.of(), Map.of(), Map.of(), "PARTIAL"));
+            assertEquals(400, badOrdinal.status());
+            assertTrue(store.healthy());
+            assertEquals("CAPTURING", store.retrievalQuery("query-a").get("status"));
+            Map<String, Object> coverage = Map.of("candidateCount", 3);
+            assertTrue(store.publishRetrievalQuery("query-a", 1, HASH, batches, coverage, Map.of(), Map.of("returnedCount", 3), "PARTIAL"));
+            assertFalse(store.publishRetrievalQuery("query-a", 1, HASH, batches, coverage, Map.of(), Map.of(), "PARTIAL"));
+            assertEquals(coverage, store.retrievalQuery("query-a").get("coverage"));
+            assertEquals(List.of("CAPTURING", "RUNNING", "PARTIAL"), store.retrievalQueryEvents("query-a").stream().map(event -> event.get("toStatus")).toList());
+            assertEquals("OBSERVED_STABLE_CAPTURE", text(database, "SELECT consistency FROM retrieval_snapshots WHERE source_kind='PROJECT_FILES'"));
+            assertEquals(2, scalar(database, "SELECT count(*) FROM retrieval_snapshots WHERE consistency='TRANSACTIONAL_DB_CAPTURE'"));
+            assertEquals(List.of("FILE_BYTE_LIMIT", "DB_ROW_INVALID"), rows(database, "SELECT reason_code FROM retrieval_omissions ORDER BY ordinal").stream().map(row -> row.get("reason_code")).toList());
+            assertEquals(List.of(1, 2), ordinalPage(database, "retrieval_omissions", "query-a", 0, 5));
+
+            Map<String, Object> first = store.retrievalCandidatePage("query-a", 0, 2);
+            List<Map<String, Object>> candidates = Json.objects(first.get("candidates"));
+            assertEquals(2L, first.get("cursor"));
+            assertEquals(true, first.get("hasMore"));
+            assertEquals(List.of(1L, 2L), candidates.stream().map(row -> row.get("ordinal")).toList());
+            assertEquals("CAPTURED_OBSERVATION", candidates.getFirst().get("freshness"));
+            assertEquals("CURRENT", candidates.get(1).get("freshness"));
+            assertEquals("needle memory", candidates.get(1).get("excerpt"));
+            assertEquals(memory.candidates().getFirst().get("contentVersion"), candidates.get(1).get("contentVersion"));
+            Map<String, Object> last = store.retrievalCandidatePage("query-a", 2, 2);
+            assertEquals(3L, last.get("cursor"));
+            assertEquals(false, last.get("hasMore"));
+
+            execute(database, "UPDATE retrieval_queries SET project_id='project-b' WHERE query_id='query-a'");
+            Map<String, Object> otherProject = Json.objects(store.retrievalCandidatePage("query-a", 1, 1).get("candidates")).getFirst();
+            assertEquals("STALE", otherProject.get("freshness"));
+            assertEquals("", otherProject.get("excerpt"));
+            assertEquals("project-b", Json.map(otherProject, "attribution").get("projectId"));
+            execute(database, "UPDATE retrieval_queries SET project_id='project-a' WHERE query_id='query-a'");
+            store.put("memory", changed(store.get("memory", "memory-a"), "status", "DISABLED"));
+            Map<String, Object> stale = Json.objects(store.retrievalCandidatePage("query-a", 1, 1).get("candidates")).getFirst();
+            assertEquals("STALE", stale.get("freshness"));
+            assertEquals("", stale.get("excerpt"));
+            assertFalse(Json.map(stale, "location").containsKey("matchedText"));
+            assertEquals("needle memory", text(database, "SELECT excerpt FROM retrieval_candidates WHERE ordinal=2"));
+            assertEquals(0, foreignKeyViolationCount(database));
+        }
+    }
+
+    @Test
+    void invalidConsistencyOrTrailingManifestIsRejectedBeforeStartingPublication() throws Exception {
+        try (var store = open(); var database = database()) {
+            insert(database, "retrieval_queries", query("query-a", "request-a"));
+            assertTrue(store.claimRetrievalQuery("query-a", 0, HASH));
+            List<RetrievalSourceBatch> batches = publicationBatches(store);
+            RetrievalSourceBatch memory = batches.get(1);
+            String trailing = memory.snapshot().get("manifestJson") + " {}";
+            for (Map<String, Object> invalid : List.of(
+                    changed(memory.snapshot(), "consistency", "OBSERVED_STABLE_CAPTURE"),
+                    changed(memory.snapshot(), "manifestJson", trailing, "manifestDigest", RetrievalLedger.digest(trailing)))) {
+                RetrievalSourceBatch badBatch = new RetrievalSourceBatch(memory.snapshotId(), invalid, memory.candidates(), memory.omissions(), memory.queryCoverage());
+                ApiException rejected = assertThrows(ApiException.class, () -> store.publishRetrievalQuery("query-a", 1, HASH,
+                    List.of(batches.getFirst(), badBatch), Map.of(), Map.of(), Map.of(), "PARTIAL"));
+                assertEquals(400, rejected.status());
+                assertTrue(store.healthy());
+                assertEquals(0, scalar(database, "SELECT COUNT(*) FROM retrieval_snapshots"));
+                assertEquals("CAPTURING", store.retrievalQuery("query-a").get("status"));
+            }
+        }
+    }
+
+    @Test
+    void finalEventFailureRollsBackEveryPublishedSourceAndQuerySummary() throws Exception {
+        try (var store = open(); var database = database()) {
+            insert(database, "retrieval_queries", query("query-a", "request-a"));
+            assertTrue(store.claimRetrievalQuery("query-a", 0, HASH));
+            List<RetrievalSourceBatch> batches = publicationBatches(store);
+            execute(database, """
+                CREATE TRIGGER reject_final_result BEFORE INSERT ON retrieval_query_events
+                WHEN NEW.to_status='PARTIAL' BEGIN SELECT RAISE(ABORT, 'injected final event failure'); END
+                """);
+            ApiException failure = assertThrows(ApiException.class, () -> store.publishRetrievalQuery("query-a", 1, HASH, batches,
+                Map.of("candidateCount", 3), Map.of("finished", true), Map.of("returnedCount", 3), "PARTIAL"));
+            assertEquals(503, failure.status());
+            assertFalse(store.healthy());
+            for (String table : List.of("retrieval_snapshots", "retrieval_candidates", "retrieval_omissions")) {
+                assertEquals(0, scalar(database, "SELECT count(*) FROM " + table), table);
+            }
+            assertEquals(1, scalar(database, "SELECT count(*) FROM retrieval_query_events"));
+            assertEquals(1, scalar(database, "SELECT count(*) FROM retrieval_queries WHERE status='CAPTURING' AND revision=1 AND coverage_json='{}' AND timing_json='{}' AND final_json='{}'"));
         }
     }
 
@@ -423,6 +522,24 @@ class RetrievalLedgerSchemaTest {
 
     private ExecutionStore open() throws Exception {
         return new ExecutionStore(new ObjectMapper(), directory.toString());
+    }
+
+    private static List<RetrievalSourceBatch> publicationBatches(ExecutionStore store) {
+        Map<String, Object> live = Json.obj("id", "memory-a", "version", 1, "projectId", "project-a", "status", "ACTIVE",
+            "kind", "FACT", "source", "test", "content", "needle memory");
+        store.put("memory", live);
+        store.put("memory", changed(live, "id", "invalid-memory", "version", 0));
+        List<RetrievalSourceBatch> captured = store.captureDatabaseSources("project-a", QueryCondition.keyword("needle",
+            Set.of(QueryCondition.SourceKind.PROJECT_MEMORY, QueryCondition.SourceKind.SESSION_MESSAGES), 3));
+        RetrievalSourceBatch memory = captured.stream().filter(batch -> "PROJECT_MEMORY".equals(batch.snapshot().get("sourceKind"))).findFirst().orElseThrow();
+        RetrievalSourceBatch session = captured.stream().filter(batch -> "SESSION_MESSAGES".equals(batch.snapshot().get("sourceKind"))).findFirst().orElseThrow();
+        Map<String, Object> fileCandidate = Json.obj("ordinal", 1, "id", "file-1", "contentDigest", HASH, "location", Map.of(),
+            "attribution", Map.of("projectId", "project-a", "sourceKind", "PROJECT_FILES"), "excerpt", "needle file");
+        RetrievalSourceBatch file = new RetrievalSourceBatch("file-snapshot", Json.obj("sourceKind", "PROJECT_FILES", "state", "PARTIAL",
+            "manifestJson", "{}", "manifestDigest", RetrievalLedger.digest("{}"), "coverage", Map.of()),
+            List.of(fileCandidate, changed(fileCandidate, "ordinal", 3, "id", "file-3")), List.of(Map.of("reason", "FILE_BYTE_LIMIT")), Map.of());
+        return List.of(file, new RetrievalSourceBatch(memory.snapshotId(), memory.snapshot(),
+            List.of(changed(memory.candidates().getFirst(), "ordinal", 2)), memory.omissions(), memory.queryCoverage()), session);
     }
 
     private Connection database() throws Exception {

@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "release": "0.2.0-alpha.49",
   "recordedAt": "2026-12-02",
-  "status": "FULL_CORE_PASS_LOCAL_COMMIT_AND_CI_PENDING",
+  "status": "FULL_CORE_PASS_LOCAL_REMOTE_CI_FAILED",
   "scope": "本地桌面主体按任务授权查询 READY 隔离工作区",
   "baseCommit": "9c8974deb2b2cb041369689966773708f490312f",
-  "commit": "PENDING",
+  "commit": "0b43bc321ed22ea159eb75332c234da1b792a8a3",
   "environment": {
     "platform": "Windows",
     "java": "21.0.13+9",
@@ -83,7 +83,13 @@
       "sha256": "cd1348833ddf5b809a706c8dabb07888fb4784b01a1d254a23aa9dff648df64f",
       "result": "PASS"
     },
-    "exactCommitThreePlatformCi": "PENDING"
+    "exactCommitThreePlatformCi": {
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/46854510863",
+      "conclusion": "failure",
+      "windows": { "jobId": 143367462232, "conclusion": "success", "duration": "1h 10m 17s" },
+      "ubuntu": { "jobId": 143367462118, "conclusion": "failure", "detail": "Mandatory Linux native sandbox boundaries 在 Maven Central 获取 spring-boot-starter-parent:3.5.7 时收到 HTTP 429，未运行产品测试。" },
+      "macos": { "jobId": 143367461518, "conclusion": "cancelled", "detail": "GitHub 多次尝试后未分配 hosted runner。" }
+    }
   },
   "independentReview": {
     "result": "NO_CONFIRMED_BLOCKER",
@@ -92,7 +98,7 @@
     "scope": "授权重算、路由主体边界、捕获策略、任务隔离幂等、迁移完整性"
   },
   "releaseLimitations": [
-    "本机完整核心和最终 JAR 已验证；alpha.49 尚未提交，准确提交的三平台 CI 尚未完成。",
+    "本机完整核心和最终 JAR 已验证，main 已推送。该提交的 Windows CI 通过，Ubuntu 依赖下载限流，macOS 作业取消。",
     "memory/session、真实模型上下文绑定、诊断/反馈、语义检索、144 次评测及完整 M1/T31/M3 验收仍未完成。",
     "工作台 Session 当前不是聊天 transcript，因此用户聊天 Session 的 99 轮上下文压缩尚未交付。"
   ]
