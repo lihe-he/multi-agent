@@ -1,5 +1,13 @@
 # 版本记录
 
+## 0.2.0-alpha.55 开发候选：异步符号读取竞争修复
+
+修复异步查询登记证明或发布结果时，正常 GET、分页及幂等重放误返回 `409 PUBLIC_SYMBOL_SOURCE_UNAVAILABLE`。最终事实锁发现检查版本已变化后，重新在锁外核验当前授权、物理目录和完整证明；最多八次，持续变化返回 `PUBLIC_SYMBOL_READ_BUSY`。证明损坏、目录替换和授权变化仍拒绝，取消继续先保存停止意图。
+
+alpha.54 原 CI attempt 1 的 Ubuntu/macOS 均在同一异步轮询失败，Windows 自然成功。两份失败 artifact 的摘要和原 HTTP 409 响应均已核对，[原始 CI 回执](./docs/qa/alpha54-ci-4a7f0eb.json)保留准确结论。依据 [OpenJDK 乐观读取研究](./docs/research/public-symbol-read-retry-2026-12-03.md)补充五项正常竞争回归，修复前均失败，修复后通过；原六项损坏/替换反例和新增持续竞争上限检查通过。
+
+最终受影响核心回归 95/95，实际固定引擎 PROJECT/TASK 往返 4/4，同一最终 JAR 的公共 HTTP 10/10、原协议集成 41/41，生产 Web 构建通过。新增 HTTP 并发 GET、分页、同步与异步重放检查要求均成功且只增加一次分析。完整范围、自然退出与产物摘要见 [alpha.55 QA](./docs/qa/alpha55-public-symbol-read-retry-win32.json)。同视图定义/引用续查继续实施，首发 M0–M3 完整退出仍为 0/4。
+
 ## 0.2.0-alpha.54 开发候选：公共 TypeScript 符号名称查询
 
 知识页可以切换关键词与 TypeScript 符号名称查询，展示固定引擎、分析视图、声明定位、原捕获/分析/合并覆盖和进程回执。公共项目查询与任务查询沿原路由分别限定项目文件和 READY 任务工作区，使用独立 query owner、私有持久 proof 与不可变对象；不制造 ROOT operation、成功模型回执或调用额度。固定开源依据来自 TypeScript 5.7.2 的 ScriptSnapshot 与 Program 同步实现，worker、compiler、95 份标准库及 wire2 pins 保持。

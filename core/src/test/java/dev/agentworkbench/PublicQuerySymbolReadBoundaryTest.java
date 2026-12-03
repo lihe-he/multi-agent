@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -181,6 +182,62 @@ class PublicQuerySymbolReadBoundaryTest {
             fixture.assertRejected(ReadAction.GET);
             assertEquals("PARTIAL", fixture.store.retrievalQuery(fixture.queryId).get("status"));
             assertEquals(1, objects(fixture.store.retrievalCandidatePage(fixture.queryId, 0, 10).get("candidates")).size());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ReadAction.class, names = {"GET", "CANDIDATES", "CREATE_REPLAY", "ENQUEUE_REPLAY"})
+    void concurrentPublicationIsReinspectedBeforeReturningTheCurrentPage(ReadAction action) throws Exception {
+        try (var fixture = new Fixture()) {
+            var originalProof = fixture.prepared.record();
+            fixture.store.delete("publicSymbolAnalysis", fixture.queryId);
+            fixture.mutateBeforeFinalFacts(() -> {
+                fixture.store.put("publicSymbolAnalysis", originalProof);
+                fixture.publishIsolatedFixture();
+            });
+            var response = fixture.read(action);
+            assertEquals("PARTIAL", map(response, "query").get("status"));
+            assertEquals(PAYLOAD, objects(map(response, "page").get("candidates")).getFirst().get("excerpt"));
+            assertTrue(fixture.mutationApplied.get());
+            verifyNoInteractions(fixture.supervisor);
+        }
+    }
+
+    @Test
+    void concurrentRegistrationIsReinspectedWithoutChangingThePendingQuery() throws Exception {
+        try (var fixture = new Fixture()) {
+            var originalProof = fixture.prepared.record();
+            fixture.store.delete("publicSymbolAnalysis", fixture.queryId);
+            fixture.mutateBeforeFinalFacts(() -> fixture.store.put("publicSymbolAnalysis", originalProof));
+            var response = fixture.read(ReadAction.GET);
+            assertEquals("CAPTURING", map(response, "query").get("status"));
+            assertTrue(objects(map(response, "page").get("candidates")).isEmpty());
+            assertTrue(fixture.mutationApplied.get());
+            verifyNoInteractions(fixture.supervisor);
+        }
+    }
+
+    @Test
+    void continuouslyChangingFactsStopWithAnExplicitBusyResponse() throws Exception {
+        try (var fixture = new Fixture()) {
+            fixture.publishIsolatedFixture();
+            AtomicInteger mutations = new AtomicInteger();
+            doAnswer(invocation -> {
+                if (hasFrame(PublicQueryService.class, "withReadableCurrent")) {
+                    assertFalse(Thread.holdsLock(fixture.store));
+                    var proof = fixture.store.get("publicSymbolAnalysis", fixture.queryId);
+                    proof.remove("proofDigest");
+                    proof.put("createdAt", "controlled-change-" + mutations.incrementAndGet());
+                    proof.put("proofDigest", RetrievalLedger.digest(RetrievalLedger.json(proof)));
+                    fixture.store.put("publicSymbolAnalysis", proof);
+                }
+                return invocation.callRealMethod();
+            }).when(fixture.authorities).withCurrentFacts(any(QuerySubject.class), any());
+            ApiException rejected = assertThrows(ApiException.class, () -> fixture.read(ReadAction.GET));
+            assertEquals(409, rejected.status());
+            assertEquals("PUBLIC_SYMBOL_READ_BUSY", rejected.getMessage());
+            assertEquals(8, mutations.get());
+            verifyNoInteractions(fixture.supervisor);
         }
     }
 }

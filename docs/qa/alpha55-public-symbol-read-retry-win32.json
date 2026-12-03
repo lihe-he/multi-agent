@@ -1,0 +1,524 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.55",
+  "recordedAt": "2026-12-03T13:58:07.802Z",
+  "repository": "https://github.com/lihe-he/multi-agent",
+  "baseCommit": "4a7f0ebaf960144041fae43ad79c1d0d4688b4ea",
+  "branch": "main",
+  "status": "LOCAL_AFFECTED_VERIFICATION_PASSED",
+  "platform": "win32",
+  "productScope": "M1/T31 public TypeScript query lifecycle reliability. M0-M3 complete exits remain 0/4; definition/reference continuation remains active next-iteration work.",
+  "issue": {
+    "originalRun": 47093327128,
+    "attempt": 1,
+    "conclusions": {
+      "ubuntu": "failure",
+      "macos": "failure",
+      "windows": "success"
+    },
+    "evidence": "docs/qa/alpha54-ci-4a7f0eb.json",
+    "observedError": "PUBLIC_SYMBOL_SOURCE_UNAVAILABLE",
+    "controlledCause": "The query/proof observed outside the store monitor became stale during normal async registration/publication; final projection treated any change as a source failure."
+  },
+  "change": {
+    "behavior": "Discard stale observations and fully inspect the current query/proof/physical identity again, at most 8 attempts. Build response only in the same authorized facts lock that compares exact inspected facts.",
+    "exhausted": "409 PUBLIC_SYMBOL_READ_BUSY",
+    "rejectionPreserved": [
+      "INVALID_PROOF",
+      "PHYSICAL_DIRECTORY_REPLACEMENT",
+      "AUTHORITY_CHANGED",
+      "UNHEALTHY_STORE"
+    ],
+    "boundariesUnchanged": [
+      "PINNED_TYPESCRIPT_5_7_2",
+      "WIRE_V2",
+      "CAPTURE_IDENTITY",
+      "PROCESS_SUPERVISION",
+      "CANCELLATION_INTENT_BEFORE_READ",
+      "STRICT_SELECTION_AND_DIAGNOSTIC_FACTS"
+    ]
+  },
+  "validation": {
+    "controlledRed": {
+      "tests": 11,
+      "errors": 5,
+      "failures": 0,
+      "skipped": 0,
+      "explanation": "All five newly introduced normal-race cases fail with PUBLIC_SYMBOL_SOURCE_UNAVAILABLE on pre-fix compiled production classes; six prior rejection tests pass."
+    },
+    "controlledGreen": {
+      "tests": 11,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0
+    },
+    "finalDirected": {
+      "suites": 11,
+      "tests": 95,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "readBoundaryTests": 12,
+      "naturalExit": 0,
+      "naturalClose": 0
+    },
+    "realPublicRoundtrip": {
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "naturalExit": 0,
+      "naturalClose": 0,
+      "source": ".runtime/ci-language-analysis-public-GA1QKD/result.json"
+    },
+    "sameJarHttp": {
+      "checks": 10,
+      "passed": 10,
+      "cores": 4,
+      "allExitAndCloseZero": true,
+      "forced": false,
+      "concurrency": {
+        "queryId": "6f3304c8-5fa4-42c0-ac23-f711028a03d3",
+        "rounds": 139,
+        "readsPerRound": 4,
+        "before": {
+          "processSession": 3,
+          "publicSymbolAnalysis": 3
+        },
+        "after": {
+          "processSession": 4,
+          "publicSymbolAnalysis": 4
+        },
+        "finalStatus": "PARTIAL",
+        "candidates": 2,
+        "scope": "ACTUAL_HTTP_CONCURRENCY; CONTROLLED_FACTS_RACE_IS_COVERED_SEPARATELY_BY_CORE_TESTS"
+      }
+    },
+    "sameJarIntegration": {
+      "checks": 41,
+      "passed": 41,
+      "scope": "Deterministic local provider fixture; no external-provider acceptance."
+    },
+    "versions": {
+      "consistent": true,
+      "versionTests": 4,
+      "passed": 4
+    },
+    "webBuild": "PASSED",
+    "jarAudit": {
+      "entries": 577,
+      "applicationEntries": 399,
+      "allMatchCompiledBytes": true,
+      "pinnedWorkerUnchanged": true
+    },
+    "javaComments": [
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PublicQueryService.java",
+        "existingPreserved": 3,
+        "added": 0
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PublicSymbolVisibility.java",
+        "existingPreserved": 2,
+        "added": 1
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicQuerySymbolReadBoundaryTest.java",
+        "existingPreserved": 1,
+        "added": 0
+      }
+    ]
+  },
+  "artifact": {
+    "path": "core/target/agent-workbench-core-0.2.0-alpha.55.jar",
+    "bytes": 45102650,
+    "sha256": "695129c1a611ed5c46286ab2e399d3aab61175b5342602ea9be2b1870a36554f"
+  },
+  "savedArtifact": {
+    "path": ".runtime/alpha55-final/agent-workbench-core-0.2.0-alpha.55.final.jar",
+    "bytes": 45102650,
+    "sha256": "695129c1a611ed5c46286ab2e399d3aab61175b5342602ea9be2b1870a36554f"
+  },
+  "originalHelperReceiptCorrection": {
+    "file": ".runtime/alpha55-final/package-result.json",
+    "field": "artifact",
+    "explanation": "The reused alpha54 helper hardcoded the previous JAR filename. Its process succeeded packaging alpha55; the stale artifact field is not alpha55 evidence. The jar field in this review and the exact same HTTP input fingerprint identify the actual alpha55 output."
+  },
+  "review": {
+    "method": "Root self-review with controlled counterexamples, source fingerprints, JAR byte comparison and existing affected suites; no independent-agent review claimed.",
+    "passed": true
+  },
+  "exactCommitCI": {
+    "status": "PENDING_PUSH",
+    "rerunRequested": false,
+    "cancelRequested": false,
+    "limitation": "Only alpha54 original exact-commit terminal evidence is available at receipt time. alpha55 cross-platform acceptance requires its own natural terminal run."
+  },
+  "unassessed": [
+    "FULL_CORE_SUITE_RERUN",
+    "FULL_UI_SUITE_RERUN",
+    "FULL_SOURCE_ROUNDTRIP_RERUN",
+    "PUBLIC_DEFINITION_REFERENCE_CONTINUATIONS",
+    "SEMANTIC_HYBRID_RETRIEVAL",
+    "FULL_TASK_QUALITY_AND_COLD_WARM_EVALUATION",
+    "M0_M3_COMPLETE_EXITS",
+    "THREE_PLATFORM_RELEASE_ACCEPTANCE"
+  ],
+  "sources": [
+    {
+      "path": "package.json",
+      "bytes": 4262,
+      "sha256": "e0f52a5d717ecb2f66ad1c74d917da7019dfe1de1f3e0fdc68c63d5255fbb595"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 104340,
+      "sha256": "c0d6b80860368b22b9620b2358d57970e63b1b8ac1e3c824ee2f8392b29d122e"
+    },
+    {
+      "path": "web/package.json",
+      "bytes": 658,
+      "sha256": "4404dcb0f5f44bc7b87d09c19b52e2770cb824600e5c5f569c2dba8fc9813701"
+    },
+    {
+      "path": "web/package-lock.json",
+      "bytes": 30564,
+      "sha256": "d9e5b579f7f1c6f9235c5afcf0352d0c6ee8c2de47f100bc9eed18a24ed49b7e"
+    },
+    {
+      "path": "core/pom.xml",
+      "bytes": 2904,
+      "sha256": "9c2a7614fda9128fa5fb298cc5f51ba26b10b241a6b70903a91913aeea25205d"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/PublicQueryService.java",
+      "bytes": 31262,
+      "sha256": "e267ede7b4cfd097117636701fec6f251adcec7c5b9ba008a0c2c5394ebf47e1"
+    },
+    {
+      "path": "core/src/main/java/dev/agentworkbench/PublicSymbolVisibility.java",
+      "bytes": 7294,
+      "sha256": "2fd24fe500915dc5164e8f7207a245ad53079f6f748d954fb31c7455e901e716"
+    },
+    {
+      "path": "core/src/test/java/dev/agentworkbench/PublicQuerySymbolReadBoundaryTest.java",
+      "bytes": 14202,
+      "sha256": "6b132a0cb669dcc968509d2501f8226b7f76f1b70b029a12d3f4d591db9005ab"
+    },
+    {
+      "path": "tools/public-symbol-smoke.mjs",
+      "bytes": 29202,
+      "sha256": "30ed76edd0fd30d5bf8143f0a8a3007e84e2f274f12cfd824dec784206dfd076"
+    },
+    {
+      "path": "docs/public-symbol-query-contract.md",
+      "bytes": 6776,
+      "sha256": "f75c539524de9bd4e4fdaf2007f52d5b8b161bb3c92c96092820ee10e3d5af5e"
+    },
+    {
+      "path": "docs/research/public-symbol-read-retry-2026-12-03.md",
+      "bytes": 2893,
+      "sha256": "df91bb91ad61cf7acb6704b858c6ce0b507ba68dec407859ed063655253808f0"
+    },
+    {
+      "path": "docs/qa/alpha54-ci-4a7f0eb.json",
+      "bytes": 51089,
+      "sha256": "6ef83a9f55f3a4aa9877fc8ef508f55666f93cd2f23373182cb7798f7ee1f792"
+    }
+  ],
+  "evidence": [
+    {
+      "path": ".runtime/alpha55-final/review.json",
+      "bytes": 6555,
+      "sha256": "6ae28bf739fbf13e0502430bd2b02f163604fb89b990d8abc5f6c6389d793d5a"
+    },
+    {
+      "path": ".runtime/alpha55-final/jar-audit.json",
+      "bytes": 77244,
+      "sha256": "9078ab27621e91da9ed92d6cc815a1dfb294a9ddc0396b4320349b9e04e3de26"
+    },
+    {
+      "path": ".runtime/alpha55-final/test-result.json",
+      "bytes": 2956,
+      "sha256": "6985ddc0f2e96ccb8ecb2b1279729011236c9ba599a7a923006237aa2dd41911"
+    },
+    {
+      "path": ".runtime/alpha55-final/test-exit.json",
+      "bytes": 94,
+      "sha256": "44d313acbe4cb42bcd3df9cebe2cf71dbf8e1f1ec8ac345ba20f2fd939dcd4b3"
+    },
+    {
+      "path": ".runtime/alpha55-final/test-close.json",
+      "bytes": 94,
+      "sha256": "acfddd90242e3b98eb74ee6eecf9066b538519416067bfb3cead87105f57dead"
+    },
+    {
+      "path": ".runtime/alpha55-final/test.log",
+      "bytes": 12745,
+      "sha256": "671cc4c9485e00310d5fdfffbd3391a178a3435af7593db0c8c7abeefcdaf531"
+    },
+    {
+      "path": ".runtime/alpha55-final/package-result.json",
+      "bytes": 529,
+      "sha256": "04d20ababce3fb068b78d1e639323de915cfb3d684441593f536a69b3c91e267"
+    },
+    {
+      "path": ".runtime/alpha55-final/package-exit.json",
+      "bytes": 94,
+      "sha256": "bc48ec5bc9dbc9e997a026b2c86d6356fe4a989634fb7f875f0e020c5ef3c695"
+    },
+    {
+      "path": ".runtime/alpha55-final/package-close.json",
+      "bytes": 94,
+      "sha256": "505fd9898c1067c8cb16c4c73acbaa56abee16433c762cddf6cf4a9ee48d0df9"
+    },
+    {
+      "path": ".runtime/alpha55-final/package.log",
+      "bytes": 2577,
+      "sha256": "9ff37342e7c1be2467fede170b540c5e8bc2fb3ec022ec0f62854cff43429071"
+    },
+    {
+      "path": ".runtime/alpha55-final/package-inputs-before.json",
+      "bytes": 57078,
+      "sha256": "8854ca806267af1fd28054069a9b4f9134aebf7c37b3cb0ce63e31cab226ebeb"
+    },
+    {
+      "path": ".runtime/alpha55-final/public-result.json",
+      "bytes": 306,
+      "sha256": "8dc197cc30b6621dbe1ce47dc2e1b83f02faaa3c1d34bc60523f97fe1c742ee0"
+    },
+    {
+      "path": ".runtime/alpha55-final/public-exit.json",
+      "bytes": 94,
+      "sha256": "cef48097a323d8fc8afe013d04efaee54b63f2f493ef322297d5307795402206"
+    },
+    {
+      "path": ".runtime/alpha55-final/public-close.json",
+      "bytes": 94,
+      "sha256": "bba8c2174fe99036f8a65f211aa9eadb3d4d2b0850f9029f35f286b472d998bd"
+    },
+    {
+      "path": ".runtime/alpha55-final/public-inputs-after.json",
+      "bytes": 57078,
+      "sha256": "8854ca806267af1fd28054069a9b4f9134aebf7c37b3cb0ce63e31cab226ebeb"
+    },
+    {
+      "path": ".runtime/alpha55-read-race-red.log",
+      "bytes": 25946,
+      "sha256": "d79ff377bde4d7f058115f47ba98deb4e6e9e5d39dc6b0560f36e48d4aba2acb"
+    },
+    {
+      "path": ".runtime/alpha55-read-race-red/TEST-dev.agentworkbench.PublicQuerySymbolReadBoundaryTest.xml",
+      "bytes": 45421,
+      "sha256": "33d48ba016b60be67d0d8bc46da68338d7d938bea90336c70b184be901891863"
+    },
+    {
+      "path": ".runtime/alpha55-read-race-green.log",
+      "bytes": 4910,
+      "sha256": "d35a9fdbb2c75b30c39bb16a65be458e52130050f864df74e95ac08697f9b911"
+    },
+    {
+      "path": ".runtime/alpha55-read-race-green/TEST-dev.agentworkbench.PublicQuerySymbolReadBoundaryTest.xml",
+      "bytes": 25346,
+      "sha256": "e6b16c3ac1347820d30a5680cb7ac0ee2f8322ceb61f9aa1bffc0ae2772eef2e"
+    },
+    {
+      "path": ".runtime/public-symbol-http-GdjCw7/result.json",
+      "bytes": 281550,
+      "sha256": "d40343a414246182f6b7aec624849cd50bf9753594ce1348faeb31f5340b8b8e"
+    },
+    {
+      "path": ".runtime/ci-language-analysis-public-GA1QKD/result.json",
+      "bytes": 4068,
+      "sha256": "bfe7c318df1fc47674ed13fe5486e65e47dadc452f9e2588d57d6a7e8212ab05"
+    },
+    {
+      "path": ".runtime/ci-language-analysis-public-GA1QKD/exit.json",
+      "bytes": 113,
+      "sha256": "56ba3c987d05fa9f910187276049c0cbe3ffd3dbe81a545758e4fe71bea7c47b"
+    },
+    {
+      "path": ".runtime/ci-language-analysis-public-GA1QKD/close.json",
+      "bytes": 113,
+      "sha256": "56f039cca93870de16c18d8fb05d5cae6ce2ad3b5ec1daa5bd4539acb78bf2e1"
+    },
+    {
+      "path": ".runtime/ci-language-analysis-public-GA1QKD/surefire-PublicSymbolModelRoundtrip.xml",
+      "bytes": 24381,
+      "sha256": "de86f2700366da3410a656f39ce473d314c8f8bc5626bec527145b15f22403d1"
+    },
+    {
+      "path": ".runtime/ci-language-analysis-public-GA1QKD/surefire-PublicSymbolTaskRoundtrip.xml",
+      "bytes": 24331,
+      "sha256": "e99190c0a124ba51b9fde40a424a8798812d3cb20aac6a07531bfa6c4f0b53d1"
+    },
+    {
+      "path": ".runtime/alpha55-public-http.log",
+      "bytes": 855,
+      "sha256": "f33e682dc81069d48fda54e8fd54271eb0217ad922c1cde357f644929db2dfa8"
+    },
+    {
+      "path": ".runtime/alpha55-integration.log",
+      "bytes": 3284,
+      "sha256": "e44727bc535c543b70dac5c3c32110129bbcf5b4537a5116df292f405669423f"
+    },
+    {
+      "path": ".runtime/ci-mEopZR/report.json",
+      "bytes": 56260,
+      "sha256": "993a386b5cfb40776e37a76fc1aff71b0fabe50173bf86d8a2704ba8c2386ae3"
+    },
+    {
+      "path": ".runtime/alpha55-web-build.log",
+      "bytes": 1055,
+      "sha256": "1148d18c4ff70782202210013e61df5a6273eb1367d26a0349382972e9210569"
+    },
+    {
+      "path": ".runtime/alpha55-openjdk-research/receipt.json",
+      "bytes": 570,
+      "sha256": "b39212cc88b86a57d736964eea47dd3169c3c533b84ae5420d5c847cda80d628"
+    },
+    {
+      "path": ".runtime/alpha55-openjdk-research/StampedLock.java",
+      "bytes": 56715,
+      "sha256": "2591b3f110de788952d696dc5ec8ee0483524c4f26bd4a15c66140445d867d28"
+    },
+    {
+      "path": ".runtime/alpha55-final/review.mjs",
+      "bytes": 4995,
+      "sha256": "3d47e83dd1f4d52d7543568a3c513d4d99845e8c8eab7bd6b40863ee9837ae80"
+    },
+    {
+      "path": ".runtime/alpha55-final/review-jar.ps1",
+      "bytes": 2486,
+      "sha256": "049cadae01452124e27287c8c73893854643a18e80c3a31606937e91168bdf1f"
+    },
+    {
+      "path": ".runtime/alpha55-final/write-qa.mjs",
+      "bytes": 7737,
+      "sha256": "19f53ce527c59050178d22d01ca1f1163d800812d4fd7acd609fac9d57d3cb3f"
+    }
+  ],
+  "reports": [
+    {
+      "file": {
+        "path": ".runtime/alpha55-final/xml/TEST-dev.agentworkbench.LanguageAnalysisQueryOwnerTest-alpha55-final.xml",
+        "bytes": 25202,
+        "sha256": "b8d8b43d4aedf2039331c16a17cd7aaeab22080b1ac8d984133c8cc2b067534c"
+      },
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": {
+        "path": ".runtime/alpha55-final/xml/TEST-dev.agentworkbench.PublicQueryRouteTest-alpha55-final.xml",
+        "bytes": 30976,
+        "sha256": "1300fd034fb2bbce8ea88427054645a43d7d4a4cea0188a50384e9c91fad1abb"
+      },
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": {
+        "path": ".runtime/alpha55-final/xml/TEST-dev.agentworkbench.PublicQueryServiceTest-alpha55-final.xml",
+        "bytes": 25892,
+        "sha256": "374e7c6e850fd3326df4620a51dde8e4cf2d9607168d7334f4c7788539054bcc"
+      },
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": {
+        "path": ".runtime/alpha55-final/xml/TEST-dev.agentworkbench.PublicQuerySymbolReadBoundaryTest-alpha55-final.xml",
+        "bytes": 25244,
+        "sha256": "03ab8ad5075d63e4740b6e617c5c6694f1470819c0cb3aa82b44804af244007c"
+      },
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": {
+        "path": ".runtime/alpha55-final/xml/TEST-dev.agentworkbench.PublicSymbolCancellationProjectionTest-alpha55-final.xml",
+        "bytes": 23483,
+        "sha256": "94c557277f0ef166ae1c5c2dd2f9a86c95b7ba31de0c3e3014cdf9e66b8c534e"
+      },
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": {
+        "path": ".runtime/alpha55-final/xml/TEST-dev.agentworkbench.PublicSymbolDiagnosticsVisibilityTest-alpha55-final.xml",
+        "bytes": 23659,
+        "sha256": "06b0789d6464cfe49e4de1787b5ba2ad1c70b7abe40d3bedb4f703032afa14f4"
+      },
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": {
+        "path": ".runtime/alpha55-final/xml/TEST-dev.agentworkbench.PublicSymbolFailureLifecycleTest-alpha55-final.xml",
+        "bytes": 23846,
+        "sha256": "0751152e02037a7b1bce5971c44d46fff425b0a5965a342be3b12f4934d4066d"
+      },
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": {
+        "path": ".runtime/alpha55-final/xml/TEST-dev.agentworkbench.PublicSymbolQueryServiceTest-alpha55-final.xml",
+        "bytes": 24772,
+        "sha256": "f95ab07192a29be7426afea0648c7ed148e83a27cba881ba72ded3b3c1e94c38"
+      },
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": {
+        "path": ".runtime/alpha55-final/xml/TEST-dev.agentworkbench.PublicSymbolRegistryTest-alpha55-final.xml",
+        "bytes": 24985,
+        "sha256": "6710d84e2d9392327f6fa0f20db38cab59595b7b494827e22c963ae95546a545"
+      },
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": {
+        "path": ".runtime/alpha55-final/xml/TEST-dev.agentworkbench.RetrievalDiagnosticsServiceTest-alpha55-final.xml",
+        "bytes": 24646,
+        "sha256": "6d04cfbcfc4e5c6ed7f116941c02e9d8d44c6c343da1e4ec141415f33b49ba3e"
+      },
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": {
+        "path": ".runtime/alpha55-final/xml/TEST-dev.agentworkbench.TaskQueryAuthorityIntegrationTest-alpha55-final.xml",
+        "bytes": 23962,
+        "sha256": "8aa8d17b6f413755736ecc7e8508c1e4a6ee6a52f030feaa0470510cb480f51f"
+      },
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ]
+}

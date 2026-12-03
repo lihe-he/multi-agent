@@ -2,6 +2,16 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.1](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-12-03。
 
+## alpha.55 异步符号读取竞争修复
+
+alpha.54 准确提交的原 CI attempt 1 已三端自然结束：Windows 成功，Ubuntu/macOS 均在公共 HTTP 异步终态轮询收到 `409 PUBLIC_SYMBOL_SOURCE_UNAVAILABLE`。两份原失败 artifact 已下载并与 API 摘要逐一匹配，实际 HTTP 响应、job 日志及第一次 macOS artifact 下载超时分别保留。[原始 CI 回执](qa/alpha54-ci-4a7f0eb.json)不因后续成功而改写。
+
+可控账本测试在物理预检和最终事实锁之间插入正常证明登记或候选发布，修复前五项均复现误拒绝。现在仅在 query/proof 版本变化时重新做完整锁外检查，最后仍于返回数据的同一授权事实锁内核对；持续八次竞争返回明确忙碌错误。新版本证明损坏、物理目录替换、存储封闭和授权失效继续按原边界拒绝。原六项反例保留，新增持续变化测试验证有界终止。开源设计依据及可证伪证据见 [OpenJDK 研究](research/public-symbol-read-retry-2026-12-03.md)。
+
+Windows 最终受影响十一套核心回归 **95/95**、真实固定 TypeScript PROJECT/TASK 往返 **4/4** 均零失败、错误和跳过，Maven 自然 exit/close 0。同一 alpha.55 JAR 的公共 HTTP **10/10**，新增同一异步查询并发读取/分页/两种幂等重放，均成功并只产生一次分析；四个核心自然 exit/close 0。原协议集成 **41/41**、生产 Web 构建与版本校验通过。最终包应用资源与编译输出逐项一致，原六条 Java 注释全部保留，仅新增一条标准多行文档注释。[alpha.55 QA](qa/alpha55-public-symbol-read-retry-win32.json)记录准确范围；本版不宣称重新完成完整核心或完整 UI 回归。
+
+**后续实施**：同视图定义/引用续查的固定 TypeScript 研究、双快照身份和封闭条件方案已准备，下一版继续实现。首发 M0 至 M3 完整退出仍为 **0/4**，完整任务质量、混合检索、多语言与三平台发行验收继续按原计划推进。
+
 ## alpha.54 公共 TypeScript 符号名称查询
 
 `TYPESCRIPT_SYMBOL_V1` 接入原项目和任务查询路由，同步、异步、持久结果、分页、幂等重放及 revision 取消共用原查询账本。PROJECT_USER 只允许 PROJECT_FILES，TASK_USER 只允许当前 confirmed contract 与 READY 工作区的 TASK_WORKSPACE；MCP grant 符号入口拒绝。公共查询绑定 queryId、当前主体、物理目录、不可变对象、原查询摘要及完整 analysisViewId，采用独立私有 proof 和 supervisor owner；没有伪造 task、ROOT operation、成功 MODEL_RESPONSE 或模型额度。[公共符号查询约定](public-symbol-query-contract.md) · [固定 TypeScript 研究](research/public-symbol-query-2026-12-03.md)

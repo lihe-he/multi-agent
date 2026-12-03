@@ -371,12 +371,16 @@ public final class PublicQueryService implements AutoCloseable {
      * 锁外核对符号历史物理身份，并在最终读取的同一事实锁内复核原查询及证明版本。
      */
     private <T> T withReadableCurrent(Authorities resolved, String queryId, java.util.function.Supplier<T> action) {
-        var checked = symbols.inspectReadable(resolved.ledger(), ownedQuery(resolved, queryId));
-        return withCurrent(resolved, () -> {
-            checked.requireCurrentFacts(store, resolved.ledger());
-            return action.get();
-        });
+        for (int attempt = 0; attempt < 8; attempt++) {
+            var checked = symbols.inspectReadable(resolved.ledger(), ownedQuery(resolved, queryId));
+            var read = withCurrent(resolved, () -> checked.matchesCurrentFacts(store, resolved.ledger())
+                ? new ReadAttempt<>(true, action.get()) : new ReadAttempt<T>(false, null));
+            if (read.current()) return read.value();
+        }
+        throw new ApiException(409, "PUBLIC_SYMBOL_READ_BUSY");
     }
+
+    private record ReadAttempt<T>(boolean current, T value) { }
 
     private Map<String, Object> capabilities(QuerySubject subject) {
         return obj("items", new QueryCapabilities(Map.of("KEYWORD", new QueryCapabilities.Capability(QueryCapabilities.State.AVAILABLE, "固定快照上的字面关键词查询"),

@@ -253,6 +253,35 @@ try {
       name: disabled.name, path: disabled.path, enabled: true });
     return { originalVersion: binding.version, afterDisableVersion: disabled.version, oldQueryRemainsHistorical: true };
   });
+  await check('async-publication-supports-concurrent-readers-and-idempotent-replays', async () => {
+    const body = request('parallel-async-readers', 'sharedSubscription');
+    const before = countRecords(data), queued = await core.api(`${base}/async`, body);
+    const queryId = queued.query.id, terminal = new Set(['COMPLETED', 'PARTIAL', 'FAILED', 'INTERRUPTED', 'CANCELLED', 'UNKNOWN']);
+    let current, rounds = 0;
+    for (; rounds < 400; rounds++) {
+      const observed = await Promise.all([
+        core.api(`${base}/${queryId}`), core.api(`${base}/${queryId}/candidates?limit=100`),
+        core.api(base, body), core.api(`${base}/async`, body),
+      ]);
+      for (const response of observed) {
+        assert.equal(response.query.id, queryId); assert.equal(response.page.queryId, queryId);
+        assert.deepEqual(response.query.condition, body.condition);
+      }
+      current = observed.find(response => terminal.has(response.query.status));
+      if (current) break;
+      await pause(30);
+    }
+    assert.ok(current, 'Concurrent public readers did not observe a terminal query.');
+    assert.ok(['COMPLETED', 'PARTIAL'].includes(current.query.status));
+    const persisted = await core.api(`${base}/${queryId}/candidates?limit=100`);
+    assert.equal(persisted.page.candidates.length, 2);
+    persisted.page.candidates.forEach(row => candidateFacts(row, persisted.query, project.id));
+    const after = countRecords(data); noModel(after);
+    assert.equal(after.publicSymbolAnalysis, (before.publicSymbolAnalysis ?? 0) + 1);
+    assert.equal(after.processSession, (before.processSession ?? 0) + 1);
+    return { queryId, rounds: rounds + 1, readsPerRound: 4, before, after, finalStatus: current.query.status,
+      candidates: persisted.page.candidates.length, scope: 'ACTUAL_HTTP_CONCURRENCY; CONTROLLED_FACTS_RACE_IS_COVERED_SEPARATELY_BY_CORE_TESTS' };
+  });
   const identityRequest = request('directory-identity-query', 'sharedSubscription'), identityResult = await pages(core, base, identityRequest);
   const asyncIdentity = await core.api(`${base}/async`, request('async-directory-identity-query', 'sharedSubscription'));
   let asyncIdentityFinal;

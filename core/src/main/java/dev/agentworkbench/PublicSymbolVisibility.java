@@ -79,12 +79,19 @@ final class PublicSymbolVisibility {
         }
 
         void requireCurrentFacts(ExecutionStore store, QuerySubject subject) {
-            if (queryId == null) return;
+            if (!matchesCurrentFacts(store, subject)) throw rejected();
+        }
+
+        /**
+         * 版本变化只要求重新锁外核验；锁、存储及新版本证明的校验失败仍直接拒绝。
+         */
+        boolean matchesCurrentFacts(ExecutionStore store, QuerySubject subject) {
+            if (queryId == null) return true;
             if (!Thread.holdsLock(store)) throw new ApiException(409, "公共符号投影的事实复验需要 store 锁");
             if (!store.healthy()) throw new ApiException(503, "公共符号投影存储已封闭");
-            if (!subject.authorityDigest().equals(authorityDigest) || !queryJson.equals(json(store.retrievalQuery(queryId)))) throw rejected();
+            if (!subject.authorityDigest().equals(authorityDigest) || !queryJson.equals(json(store.retrievalQuery(queryId)))) return false;
             Map<String, Object> current = store.find("publicSymbolAnalysis", queryId);
-            if (proofJson == null ? current != null : current == null || !proofJson.equals(json(current))) throw rejected();
+            return proofJson == null ? current == null : current != null && proofJson.equals(json(current));
         }
     }
 
