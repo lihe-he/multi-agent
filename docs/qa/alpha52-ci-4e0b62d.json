@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.52",
+  "recordedAt": "2026-12-03T07:17:55.646Z",
+  "repository": "lihe-he/multi-agent",
+  "commit": "4e0b62d1b95924af3cbf646976a6c6c9b177aa20",
+  "runId": 47032883187,
+  "runAttempt": 1,
+  "event": "push",
+  "headBranch": "main",
+  "status": "completed",
+  "conclusion": "failure",
+  "runUrl": "https://github.com/lihe-he/multi-agent/actions/runs/47032883187",
+  "runCreatedAt": "2026-12-03T04:07:39Z",
+  "runUpdatedAt": "2026-12-03T04:33:07Z",
+  "rerunRequested": false,
+  "cancelRequested": false,
+  "scope": "Original exact-commit three-platform workflow outcome; independent from prior alpha.52 local targeted/UI acceptance and later alpha.53 corrections.",
+  "originalMetadata": {
+    "run": {
+      "path": ".runtime/alpha52-ci-followup/status-4e0b62d1b959-2026-12-03T07-14-07-429Z-3TRd7u/run-47032883187-attempt-1.json",
+      "bytes": 13326,
+      "sha256": "d965c9c4a08d7f0fe0a42a3e27e3aad050229e980bbfd01cbb117cf0d327ee6a"
+    },
+    "jobs": {
+      "path": ".runtime/alpha52-ci-followup/status-4e0b62d1b959-2026-12-03T07-14-07-429Z-3TRd7u/jobs-47032883187-attempt-1.json",
+      "bytes": 43278,
+      "sha256": "b283a6cd445cc83710e24b7aba5963d48ad35af055ce544846eb171118b1a999"
+    },
+    "terminalStatus": {
+      "path": ".runtime/alpha52-ci-followup/status-4e0b62d1b959-2026-12-03T07-14-07-429Z-3TRd7u/status.json",
+      "bytes": 1706,
+      "sha256": "cdb4e7a93de2acb866858f1be24052f0bcbe5ccb87b4859f18ddc76cf30b9d48"
+    }
+  },
+  "jobs": [
+    {
+      "platform": "windows-latest",
+      "jobId": 144001795878,
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-03T04:07:41Z",
+      "completedAt": "2026-12-03T04:33:07Z",
+      "failedSteps": [
+        "Core tests and package"
+      ],
+      "core": {
+        "tests": 1555,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 28,
+        "result": "BUILD FAILURE"
+      },
+      "finding": "JUnit extension teardown could not delete the operation working directory after observedChildOutlivingRootCannotDeliverAnEarlyResponse; Windows reported the directory was used by another process.",
+      "log": {
+        "path": ".runtime/alpha52-ci-followup/failed-job-4e0b62d1b959-2026-12-03T07-14-30-418Z-UvpT1j/job.log",
+        "bytes": 95352,
+        "sha256": "e486cb86615941c399fecc8df8c931eae9e38a62ce2c3043a477c6e02d1f12a5"
+      },
+      "selectedArtifactEvidence": {
+        "artifactId": 15686171429,
+        "metadataBytes": 25554488,
+        "metadataDigest": "sha256:88f893e4b23c6fb8fe24122eb5000d2e0481dc7257a77f9db43f20a742f9709f",
+        "receivedBytes": 510244,
+        "receipt": {
+          "path": ".runtime/alpha52-ci-followup/windows-core-selected-RDqnJ7/receipt.json",
+          "bytes": 5265,
+          "sha256": "d37910852067f0633a8aff6cf73a9c9b3d3221984f74957a865d5ffcc3594db8"
+        },
+        "rawRangesPreserved": 7,
+        "entryCrc32Verified": true,
+        "wholeArtifactDownloaded": false,
+        "wholeArtifactDigestVerified": false,
+        "suites": [
+          {
+            "path": ".runtime/alpha52-ci-followup/windows-core-selected-RDqnJ7/02-TEST-dev.agentworkbench.LanguageAnalysisSupervisorTest.xml",
+            "bytes": 32238,
+            "sha256": "d70d5c088ddf5ad209615018c443b64292a635f0c7fb4c965f9264e400d46f6a",
+            "name": "dev.agentworkbench.LanguageAnalysisSupervisorTest",
+            "tests": 30,
+            "errors": 1,
+            "skipped": 1,
+            "failures": 0
+          }
+        ]
+      }
+    },
+    {
+      "platform": "macos-latest",
+      "jobId": 144001796092,
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-03T04:07:42Z",
+      "completedAt": "2026-12-03T04:23:26Z",
+      "failedSteps": [
+        "Required real SOURCE capture and Engine model-tool roundtrip"
+      ],
+      "core": {
+        "tests": 1555,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 40,
+        "result": "BUILD SUCCESS"
+      },
+      "finding": "SOURCE wrapper retained an expected test count of three although the exact successful SourceEngineRoundtrip XML contains five methods.",
+      "log": {
+        "path": ".runtime/alpha52-ci-followup/failed-job-4e0b62d1b959-2026-12-03T04-25-13-982Z-lajzdq/job.log",
+        "bytes": 95051,
+        "sha256": "4095f6cb9e4a37ad0d6e9f86cb2abeac0e0d4b5cfbb3cb36ce538cb1fde1bfb8"
+      },
+      "selectedArtifactEvidence": {
+        "artifactId": 15684572861,
+        "metadataBytes": 52799009,
+        "metadataDigest": "sha256:387ce1b1e714dad3e0e2838807defbabea49a27a45baa1c3065837dc9f1d81a4",
+        "receivedBytes": 491611,
+        "receipt": {
+          "path": ".runtime/alpha52-ci-followup/macos-source-selected-4C1yCV/receipt.json",
+          "bytes": 8064,
+          "sha256": "8e77dab03ad20f9330baa382855ebb43ff0c2e4923aabebbc9b6b82dc6a8f10f"
+        },
+        "rawRangesPreserved": 11,
+        "entryCrc32Verified": true,
+        "wholeArtifactDownloaded": false,
+        "wholeArtifactDigestVerified": false,
+        "suites": [
+          {
+            "path": ".runtime/alpha52-ci-followup/macos-source-selected-4C1yCV/01-TEST-dev.agentworkbench.SourceEngineRoundtrip-ci-language-analysis-source-ULQDKx.xml",
+            "bytes": 20582,
+            "sha256": "b3973e25e27f6c0e1d085e49b89f518db13e4e4eb6b2d270a2c0ad94cc1d4051",
+            "name": "dev.agentworkbench.SourceEngineRoundtrip(ci-language-analysis-source-ULQDKx)",
+            "tests": 5,
+            "errors": 0,
+            "skipped": 0,
+            "failures": 0
+          },
+          {
+            "path": ".runtime/alpha52-ci-followup/macos-source-selected-4C1yCV/02-TEST-dev.agentworkbench.SourceSnapshotCaptureRoundtrip-ci-language-analysis-source-ULQDKx.xml",
+            "bytes": 23990,
+            "sha256": "53e3db95513ad661c38e618c34453e1f495f402ddd7ba26a5d89a8ff6dbf448c",
+            "name": "dev.agentworkbench.SourceSnapshotCaptureRoundtrip(ci-language-analysis-source-ULQDKx)",
+            "tests": 24,
+            "errors": 0,
+            "skipped": 1,
+            "failures": 0
+          }
+        ]
+      }
+    },
+    {
+      "platform": "ubuntu-latest",
+      "jobId": 144001796164,
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-03T04:07:42Z",
+      "completedAt": "2026-12-03T04:19:12Z",
+      "failedSteps": [
+        "Required real SOURCE capture and Engine model-tool roundtrip"
+      ],
+      "core": {
+        "tests": 1562,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 22,
+        "result": "BUILD SUCCESS"
+      },
+      "finding": "SOURCE wrapper retained an expected test count of three although the exact successful SourceEngineRoundtrip XML contains five methods.",
+      "log": {
+        "path": ".runtime/alpha52-ci-followup/failed-job-4e0b62d1b959-2026-12-03T04-21-05-631Z-kDNuJx/job.log",
+        "bytes": 114192,
+        "sha256": "ec2713ba9dd7af38a4aa201dca450b977d7ce8ccd4248722f7f2f0082c58f9ff"
+      },
+      "selectedArtifactEvidence": {
+        "artifactId": 15684477676,
+        "metadataBytes": 52343378,
+        "metadataDigest": "sha256:9eed4a6230d53c38135e412ea8bfff68c4b073632c36ef62452693fb8c287744",
+        "receivedBytes": 466136,
+        "receipt": {
+          "path": ".runtime/alpha52-ci-followup/ubuntu-source-selected-WA1DWa/receipt.json",
+          "bytes": 8064,
+          "sha256": "022ddc26595fd1e4aefa436260f72f8a81481dd76e38820e87bcbf327e0bc0d7"
+        },
+        "rawRangesPreserved": 11,
+        "entryCrc32Verified": true,
+        "wholeArtifactDownloaded": false,
+        "wholeArtifactDigestVerified": false,
+        "suites": [
+          {
+            "path": ".runtime/alpha52-ci-followup/ubuntu-source-selected-WA1DWa/01-TEST-dev.agentworkbench.SourceEngineRoundtrip-ci-language-analysis-source-xPe3Mi.xml",
+            "bytes": 19839,
+            "sha256": "9ef5a32c1b18f72d362b9dc6f666e2cc50ab886ff695e26da3861f0c90285097",
+            "name": "dev.agentworkbench.SourceEngineRoundtrip(ci-language-analysis-source-xPe3Mi)",
+            "tests": 5,
+            "errors": 0,
+            "skipped": 0,
+            "failures": 0
+          },
+          {
+            "path": ".runtime/alpha52-ci-followup/ubuntu-source-selected-WA1DWa/02-TEST-dev.agentworkbench.SourceSnapshotCaptureRoundtrip-ci-language-analysis-source-xPe3Mi.xml",
+            "bytes": 23247,
+            "sha256": "e752d72412dc1efc484bdf10950a5595a2ea9f8a20f74b589836dd6d9e4a0f29",
+            "name": "dev.agentworkbench.SourceSnapshotCaptureRoundtrip(ci-language-analysis-source-xPe3Mi)",
+            "tests": 24,
+            "errors": 0,
+            "skipped": 1,
+            "failures": 0
+          }
+        ]
+      }
+    }
+  ],
+  "sourceWrapper": {
+    "exactDriver": {
+      "path": ".runtime/alpha52-ci-followup/exact-4e0b62d1b95924af3cbf646976a6c6c9b177aa20-language-analysis-smoke.mjs",
+      "bytes": 14950,
+      "sha256": "33829a16566425b5083d8d3804a321ea03cd88a091edecebaa0c87a5f452fc21"
+    },
+    "expectedEngineTests": 3,
+    "actualEngineTests": 5,
+    "actualEngineFailures": 0,
+    "actualEngineErrors": 0,
+    "actualCaptureTests": 24,
+    "actualCaptureFailures": 0,
+    "actualCaptureErrors": 0,
+    "actualCaptureSkippedOnMacosAndUbuntu": 1,
+    "firstDeterministicRejection": "Required fixture dev.agentworkbench.SourceEngineRoundtrip tests mismatch: 5 actual versus 3 expected.",
+    "originalFailureMessageAvailable": false,
+    "reasonOriginalMessageUnavailable": "The workflow did not upload .runtime/ci-language-analysis-source-*/result.json or driver stdout/stderr; only its final FAILED line and exact successful Surefire reports were preserved."
+  },
+  "windowsFailure": {
+    "testClass": "dev.agentworkbench.LanguageAnalysisSupervisorTest",
+    "testMethod": "observedChildOutlivingRootCannotDeliverAnEarlyResponse",
+    "suite": {
+      "tests": 30,
+      "failures": 0,
+      "errors": 1,
+      "skipped": 1
+    },
+    "errorType": "org.junit.platform.commons.JUnitException",
+    "message": "Failed to close extension context",
+    "cause": "java.io.IOException: Failed to delete temp directory",
+    "deepestCause": "java.nio.file.FileSystemException: operation directory: The process cannot access the file because it is being used by another process",
+    "operationId": "526549f9-bd50-400c-8d6a-ea826bf3b427",
+    "originalTempRoot": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\junit-15428458977572313532",
+    "testAssertionFailureRecorded": false,
+    "originalPidTerminationOrResourceReceiptAvailable": false,
+    "rootCause": "UNRESOLVED_ORIGINAL_PROCESS_OR_HANDLE_LIFETIME",
+    "nextStep": "Reproduce with original exact fixture and retain child identity, process/handle facts and teardown timeline; do not infer the holder from the directory-delete error or hide the original error."
+  },
+  "limits": [
+    "Original CI failed on all three platforms; no three-platform release acceptance is claimed.",
+    "Windows stopped in Core tests and package, while macOS/Ubuntu stopped at SOURCE driver validation. Later HTTP, production UI, native and packaged acceptance steps were skipped.",
+    "The SOURCE driver rejection is demonstrated by exact successful XML plus exact-commit driver expectations. Its unuploaded original result.json error text cannot be recovered.",
+    "The Windows directory-delete error proves teardown failed with the operation directory in use; no original PID/handle-owner or durable process receipts were uploaded, so the precise lifetime cause remains unresolved.",
+    "Only bounded ZIP central-directory and necessary XML/text entries were downloaded; range SHA256 plus entry sizes/CRC32 are preserved, while whole artifact SHA256 was not verified.",
+    "Later local reproduction or correction does not replace this original run result."
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "id": "public-keyword-quality-v1",
+  "corpusVersion": "1",
+  "goldVersion": "1",
+  "codeTimestamp": "2026-12-03T00:00:00Z",
+  "requirements": [
+    "用户提出退订时，应找到停用自动续费的代码和保留账单的架构依据。",
+    "消息与业务数据按 OutboxCommit 决策在一个事务中提交。",
+    "旧发票策略已经过时，保留历史资料不代表允许继续使用。"
+  ],
+  "files": [
+    { "id": "subscription-code", "path": "src/subscription.ts", "content": "export function deactivateSubscription(subscriptionId: string) {\n  return { subscriptionId, enabled: false };\n}\nexport const stopRenewal = deactivateSubscription(\"demo\");\n" },
+    { "id": "subscription-adr", "path": "docs/subscription.md", "content": "# Subscription architecture\n退订入口映射 deactivateSubscription，保留既有账单。\n" },
+    { "id": "outbox-adr", "path": "docs/architecture.md", "content": "# Architecture decision\nOutboxCommit requires the event and business data to share one transaction.\n" },
+    { "id": "invoice-current", "path": "docs/invoice-policy.md", "content": "# Current invoice policy\nLegacyInvoicePolicy is obsolete; use CurrentInvoicePolicy for new invoices.\n" },
+    { "id": "invoice-obsolete-file", "path": "docs/archive/invoice-v0.md", "obsolete": true, "content": "# Historical invoice policy (obsolete)\nLegacyInvoicePolicy assigns invoice numbers before transaction commit.\n" }
+  ],
+  "memories": [
+    { "id": "subscription-memory", "kind": "FACT", "source": "docs/subscription.md", "content": "退订业务的历史账单保持可追溯。", "status": "ACTIVE" },
+    { "id": "outbox-memory", "kind": "DECISION", "source": "docs/architecture.md", "content": "OutboxCommit keeps the event and business data in one transaction.", "status": "ACTIVE" },
+    { "id": "memory-rule", "kind": "RULE", "source": "fixture policy", "content": "MemoryOnlyRule requires a durable audit trail.", "status": "ACTIVE" },
+    { "id": "invoice-obsolete-memory", "kind": "FACT", "source": "historical knowledge retained for quality measurement", "obsolete": true, "content": "LegacyInvoicePolicy assigns invoice numbers before transaction commit.", "status": "ACTIVE" },
+    { "id": "disabled-memory", "kind": "FACT", "source": "withdrawn fixture knowledge", "content": "DormantKnowledge must never appear in a new query.", "status": "DISABLED" }
+  ],
+  "sessions": [
+    { "id": "decisions", "title": "Fixed architecture decisions", "notes": [
+      { "id": "subscription-note", "content": "退订讨论结论：停用自动续费，账单按原始事实保留。" },
+      { "id": "outbox-note", "content": "OutboxCommit was accepted after the transaction-boundary review." },
+      { "id": "session-rule", "content": "SessionOnlyRule keeps the original decision trace." }
+    ] }
+  ],
+  "qualityCases": [
+    { "id": "code-name", "query": "deactivateSubscription", "sourceKinds": ["PROJECT_FILES"], "limit": 50, "criticalEvidence": [{ "source": "subscription-code", "line": 1 }, { "source": "subscription-code", "line": 4 }, { "source": "subscription-adr", "line": 2 }] },
+    { "id": "business-name-gap", "query": "退订", "sourceKinds": ["PROJECT_FILES", "PROJECT_MEMORY", "SESSION_MESSAGES"], "limit": 50, "criticalEvidence": [{ "source": "subscription-code", "line": 1 }, { "source": "subscription-adr", "line": 2 }, { "source": "subscription-memory", "line": 1 }, { "source": "subscription-note", "line": 1 }] },
+    { "id": "architecture-decision", "query": "OutboxCommit", "sourceKinds": ["PROJECT_FILES", "PROJECT_MEMORY", "SESSION_MESSAGES"], "limit": 50, "criticalEvidence": [{ "source": "outbox-adr", "line": 2 }, { "source": "outbox-memory", "line": 1 }, { "source": "outbox-note", "line": 1 }] },
+    { "id": "memory-only", "query": "MemoryOnlyRule", "sourceKinds": ["PROJECT_MEMORY"], "limit": 50, "criticalEvidence": [{ "source": "memory-rule", "line": 1 }] },
+    { "id": "session-only", "query": "SessionOnlyRule", "sourceKinds": ["SESSION_MESSAGES"], "limit": 50, "criticalEvidence": [{ "source": "session-rule", "line": 1 }] },
+    { "id": "obsolete-knowledge", "query": "LegacyInvoicePolicy", "sourceKinds": ["PROJECT_FILES", "PROJECT_MEMORY", "SESSION_MESSAGES"], "limit": 50, "criticalEvidence": [{ "source": "invoice-current", "line": 2 }] }
+  ],
+  "controls": {
+    "pagination": { "path": "docs/pagination.txt", "sourceId": "pagination-file", "marker": "PAGE_ITEM", "lines": 105 },
+    "disabledMemoryQuery": "DormantKnowledge",
+    "memoryStaleness": { "source": "memory-rule", "query": "MemoryOnlyRule" },
+    "sessionStaleness": { "session": "decisions", "source": "session-rule", "query": "SessionOnlyRule", "newTitle": "Revised fixed architecture decisions" },
+    "partialCapture": { "path": "docs/invalid-utf8.txt", "hex": "c328", "query": "OutboxCommit" }
+  }
+}

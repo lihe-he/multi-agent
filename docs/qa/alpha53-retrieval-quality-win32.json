@@ -1,0 +1,1208 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.53",
+  "recordedAt": "2026-12-03T07:48:07.162394+00:00",
+  "sourceBaseCommit": "4e0b62d1b95924af3cbf646976a6c6c9b177aa20",
+  "status": "LOCAL_BASELINE_COMPLETED_WITH_QUALITY_GAPS_EXACT_REMOTE_CI_PENDING",
+  "scope": "Fixed short-line ASCII/Chinese public keyword sources and independently specified source-line gold; not a model quality or full milestone acceptance.",
+  "artifact": {
+    "path": "core/target/agent-workbench-core-0.2.0-alpha.53.jar",
+    "bytes": 45038364,
+    "sha256": "e78b784ca1bfa5dd3c7c69fc3d9e7ff98e46fab0bfc86e024f6e8c5b48e9f9a6"
+  },
+  "verification": {
+    "formalBaseline": {
+      "receipt": {
+        "path": ".runtime/retrieval-quality-m9ymGR/result.json",
+        "bytes": 236185,
+        "sha256": "56c381276e8026c744444912e2c55db708e76008cb30f449c08c6895e690e104"
+      },
+      "log": {
+        "path": ".runtime/alpha53-controlled-formal-jncYwV/driver.log",
+        "bytes": 399,
+        "sha256": "dd771a4aa659494fa207e51547ca13b84bfccffdcd1850a8a0256412c4edcc08"
+      },
+      "status": "COMPLETED_WITH_QUALITY_GAPS",
+      "developmentRun": false,
+      "plannedRounds": 3,
+      "plannedQualityQueries": 18,
+      "observedQualityQueryAttempts": 18,
+      "controlQueryAttempts": 21,
+      "completedControlChecks": 18,
+      "summary": {
+        "evaluatedQueries": 18,
+        "criticalRecallMicro": {
+          "numerator": 36,
+          "denominator": 39,
+          "value": 0.9230769230769231
+        },
+        "sourceCorrectnessMicro": {
+          "numerator": 42,
+          "denominator": 42,
+          "value": 1
+        },
+        "obsoleteContentHits": 6,
+        "integrityErrorCount": 0,
+        "qualityGapCount": 9,
+        "coverageLimitedQueries": 12,
+        "httpAndPaginationMillis": {
+          "samples": 18,
+          "min": 28.70390000000043,
+          "median": 62.71070000000327,
+          "p95": 344.7816000000021,
+          "max": 344.7816000000021,
+          "method": "NEAREST_RANK; SMALL_FIXED_CORPUS_NOT_A_PERFORMANCE_CLAIM"
+        }
+      },
+      "inputs": [
+        {
+          "path": "core/target/agent-workbench-core-0.2.0-alpha.53.jar",
+          "bytes": 45038364,
+          "sha256": "e78b784ca1bfa5dd3c7c69fc3d9e7ff98e46fab0bfc86e024f6e8c5b48e9f9a6"
+        },
+        {
+          "path": "tools/retrieval-quality.mjs",
+          "bytes": 28422,
+          "sha256": "df48f38e1bacd93a215f5abaa15d65d1619f3a7165a60307991537336d44c094"
+        },
+        {
+          "path": "tools/retrieval-quality-metrics.mjs",
+          "bytes": 7870,
+          "sha256": "8697390101ce29d5ed8570e10fc4c26f9558a66648cca38c0feb40704f6fa3d6"
+        },
+        {
+          "path": "tools/retrieval-quality-environment.mjs",
+          "bytes": 1570,
+          "sha256": "4fbbeff0b99238748f4345ecbebecef53890ed605543085fd30a94b37bf89136"
+        },
+        {
+          "path": "tools/retrieval-quality.test.mjs",
+          "bytes": 9018,
+          "sha256": "359648c675c9d0bd816bae4893e53f59f2d9d9e15d73c40d49b23a7a10e27a23"
+        },
+        {
+          "path": "tools/java-runtime.mjs",
+          "bytes": 1038,
+          "sha256": "2da702fe27c046c4af6776fd8db196bbe1be62b0fed35bfe790e24b4f386a282"
+        },
+        {
+          "path": "tools/fixtures/retrieval-quality-v1.json",
+          "bytes": 4874,
+          "sha256": "3628dafbed57d1299b6c61b502d944ed6babfe055e307de00f910623b510ddbe"
+        }
+      ],
+      "inputsUnchanged": true,
+      "corpusSha256": "c5bf550a7dc09c52e5435503bf49c64e56062d465b95c55d3c89a68b77b4a1de",
+      "goldSha256": "470ab69e3c05c20e7554eb7ba1cbf47b8610c8918766307243c2a749c5fd0714",
+      "cacheProtocol": "REBUILT_DATASET; EACH_ROUND_HAS_A_FRESH_CORE_AND_DATABASE; OS_PAGE_CACHE_NOT_RESET; NOT_A_COLD_OR_HOT_CACHE_EXPERIMENT",
+      "unassessed": [
+        "ROOT_STAGE_SOURCE",
+        "SEMANTIC_RETRIEVAL",
+        "MODEL_REASONING_OR_ADOPTION",
+        "144_PAIRED_MODEL_RUNS",
+        "FULL_T31_OR_M1_ACCEPTANCE",
+        "COLD_VERSUS_HOT_CACHE"
+      ],
+      "capabilitiesAndCoverage": "Original per-query capabilities, snapshots and complete coverage remain in the hashed formal receipt and raw HTTP response files.",
+      "rounds": [
+        {
+          "number": 1,
+          "codeHead": "f7cf55eb1f0da6c433af51b176348b33fd36d5bf",
+          "codeTimestamp": "2026-12-03T00:00:00Z",
+          "trackedCorpusPaths": [
+            "docs/architecture.md",
+            "docs/archive/invoice-v0.md",
+            "docs/invoice-policy.md",
+            "docs/pagination.txt",
+            "docs/subscription.md",
+            "src/subscription.ts"
+          ],
+          "status": "COMPLETED_WITH_QUALITY_GAPS",
+          "executionCoverage": {
+            "plannedQueries": 6,
+            "attemptedQueries": 6,
+            "recordedQueryOutcomes": 6,
+            "notExecuted": [],
+            "plannedCriticalEvidence": 13,
+            "scoredCriticalEvidence": 13,
+            "scope": "NOT_EXECUTED_CASES_REMAIN_EXPLICITLY_UNASSESSED; FAILED_ATTEMPTS_KEEP_THEIR_FIXED_GOLD_DENOMINATOR"
+          },
+          "modelActivity": {
+            "initialTaskCount": 0,
+            "finalTaskCount": 0,
+            "initialActiveModels": 0,
+            "finalActiveModels": 0,
+            "taskApprovals": 0,
+            "configuredRoutesByDriver": 0
+          },
+          "lifecycle": {
+            "corePid": 10300,
+            "requestedShutdown": true,
+            "forced": false,
+            "exit": {
+              "code": 0,
+              "signal": null,
+              "observedAt": "2026-12-03T07:44:07.102Z"
+            },
+            "close": {
+              "code": 0,
+              "signal": null,
+              "observedAt": "2026-12-03T07:44:07.102Z"
+            },
+            "launchError": null
+          }
+        },
+        {
+          "number": 2,
+          "codeHead": "f7cf55eb1f0da6c433af51b176348b33fd36d5bf",
+          "codeTimestamp": "2026-12-03T00:00:00Z",
+          "trackedCorpusPaths": [
+            "docs/architecture.md",
+            "docs/archive/invoice-v0.md",
+            "docs/invoice-policy.md",
+            "docs/pagination.txt",
+            "docs/subscription.md",
+            "src/subscription.ts"
+          ],
+          "status": "COMPLETED_WITH_QUALITY_GAPS",
+          "executionCoverage": {
+            "plannedQueries": 6,
+            "attemptedQueries": 6,
+            "recordedQueryOutcomes": 6,
+            "notExecuted": [],
+            "plannedCriticalEvidence": 13,
+            "scoredCriticalEvidence": 13,
+            "scope": "NOT_EXECUTED_CASES_REMAIN_EXPLICITLY_UNASSESSED; FAILED_ATTEMPTS_KEEP_THEIR_FIXED_GOLD_DENOMINATOR"
+          },
+          "modelActivity": {
+            "initialTaskCount": 0,
+            "finalTaskCount": 0,
+            "initialActiveModels": 0,
+            "finalActiveModels": 0,
+            "taskApprovals": 0,
+            "configuredRoutesByDriver": 0
+          },
+          "lifecycle": {
+            "corePid": 50884,
+            "requestedShutdown": true,
+            "forced": false,
+            "exit": {
+              "code": 0,
+              "signal": null,
+              "observedAt": "2026-12-03T07:44:20.128Z"
+            },
+            "close": {
+              "code": 0,
+              "signal": null,
+              "observedAt": "2026-12-03T07:44:20.128Z"
+            },
+            "launchError": null
+          }
+        },
+        {
+          "number": 3,
+          "codeHead": "f7cf55eb1f0da6c433af51b176348b33fd36d5bf",
+          "codeTimestamp": "2026-12-03T00:00:00Z",
+          "trackedCorpusPaths": [
+            "docs/architecture.md",
+            "docs/archive/invoice-v0.md",
+            "docs/invoice-policy.md",
+            "docs/pagination.txt",
+            "docs/subscription.md",
+            "src/subscription.ts"
+          ],
+          "status": "COMPLETED_WITH_QUALITY_GAPS",
+          "executionCoverage": {
+            "plannedQueries": 6,
+            "attemptedQueries": 6,
+            "recordedQueryOutcomes": 6,
+            "notExecuted": [],
+            "plannedCriticalEvidence": 13,
+            "scoredCriticalEvidence": 13,
+            "scope": "NOT_EXECUTED_CASES_REMAIN_EXPLICITLY_UNASSESSED; FAILED_ATTEMPTS_KEEP_THEIR_FIXED_GOLD_DENOMINATOR"
+          },
+          "modelActivity": {
+            "initialTaskCount": 0,
+            "finalTaskCount": 0,
+            "initialActiveModels": 0,
+            "finalActiveModels": 0,
+            "taskApprovals": 0,
+            "configuredRoutesByDriver": 0
+          },
+          "lifecycle": {
+            "corePid": 31608,
+            "requestedShutdown": true,
+            "forced": false,
+            "exit": {
+              "code": 0,
+              "signal": null,
+              "observedAt": "2026-12-03T07:44:30.367Z"
+            },
+            "close": {
+              "code": 0,
+              "signal": null,
+              "observedAt": "2026-12-03T07:44:30.367Z"
+            },
+            "launchError": null
+          }
+        }
+      ],
+      "cases": [
+        {
+          "round": 1,
+          "id": "code-name",
+          "status": "OBSERVED",
+          "queryId": "3cbabdd0-7d31-4ce8-8d0d-86d869f22cfe",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "deactivateSubscription",
+            "sourceKinds": [
+              "PROJECT_FILES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:05.128948700Z",
+            "elapsedMillis": 147,
+            "startedAt": "2026-12-03T07:44:04.981795200Z"
+          },
+          "httpAndPaginationMillis": 267.3269999999993
+        },
+        {
+          "round": 1,
+          "id": "business-name-gap",
+          "status": "QUALITY_GAPS_OBSERVED",
+          "queryId": "b8ee7204-b79d-48b7-a472-754de29fed86",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "退订",
+            "sourceKinds": [
+              "PROJECT_FILES",
+              "PROJECT_MEMORY",
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 3,
+            "denominator": 4,
+            "value": 0.75
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [
+            "subscription-code:1"
+          ],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:05.210401300Z",
+            "elapsedMillis": 36,
+            "startedAt": "2026-12-03T07:44:05.173926400Z"
+          },
+          "httpAndPaginationMillis": 69.5685999999987
+        },
+        {
+          "round": 1,
+          "id": "architecture-decision",
+          "status": "OBSERVED",
+          "queryId": "906b4b9c-dec6-4db4-9e17-8d1c1e91e8a6",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "OutboxCommit",
+            "sourceKinds": [
+              "PROJECT_FILES",
+              "PROJECT_MEMORY",
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:05.265201400Z",
+            "elapsedMillis": 31,
+            "startedAt": "2026-12-03T07:44:05.232965Z"
+          },
+          "httpAndPaginationMillis": 53.577400000000125
+        },
+        {
+          "round": 1,
+          "id": "memory-only",
+          "status": "OBSERVED",
+          "queryId": "eef55128-aa76-490f-a8b5-248f069dc11f",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "MemoryOnlyRule",
+            "sourceKinds": [
+              "PROJECT_MEMORY"
+            ]
+          },
+          "queryStatus": "COMPLETED",
+          "coverageLimited": false,
+          "criticalRecall": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:05.297562400Z",
+            "elapsedMillis": 3,
+            "startedAt": "2026-12-03T07:44:05.294634200Z"
+          },
+          "httpAndPaginationMillis": 30.352100000000064
+        },
+        {
+          "round": 1,
+          "id": "session-only",
+          "status": "OBSERVED",
+          "queryId": "5dad2b53-7a26-4592-bff1-94d3d547356a",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "SessionOnlyRule",
+            "sourceKinds": [
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "COMPLETED",
+          "coverageLimited": false,
+          "criticalRecall": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:05.329053800Z",
+            "elapsedMillis": 3,
+            "startedAt": "2026-12-03T07:44:05.325122100Z"
+          },
+          "httpAndPaginationMillis": 29.98619999999937
+        },
+        {
+          "round": 1,
+          "id": "obsolete-knowledge",
+          "status": "QUALITY_GAPS_OBSERVED",
+          "queryId": "218c3512-66cf-46c7-b6eb-ddfbfc6df5a2",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "LegacyInvoicePolicy",
+            "sourceKinds": [
+              "PROJECT_FILES",
+              "PROJECT_MEMORY",
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 2,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:05.389151800Z",
+            "elapsedMillis": 31,
+            "startedAt": "2026-12-03T07:44:05.356912400Z"
+          },
+          "httpAndPaginationMillis": 61.32729999999901
+        },
+        {
+          "round": 2,
+          "id": "code-name",
+          "status": "OBSERVED",
+          "queryId": "91f8b81f-c7b5-4184-a82d-b13318dde169",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "deactivateSubscription",
+            "sourceKinds": [
+              "PROJECT_FILES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:16.617801600Z",
+            "elapsedMillis": 187,
+            "startedAt": "2026-12-03T07:44:16.430342500Z"
+          },
+          "httpAndPaginationMillis": 344.7816000000021
+        },
+        {
+          "round": 2,
+          "id": "business-name-gap",
+          "status": "QUALITY_GAPS_OBSERVED",
+          "queryId": "53de5275-5c5b-4363-945f-0faea95d2168",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "退订",
+            "sourceKinds": [
+              "PROJECT_FILES",
+              "PROJECT_MEMORY",
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 3,
+            "denominator": 4,
+            "value": 0.75
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [
+            "subscription-code:1"
+          ],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:16.873275400Z",
+            "elapsedMillis": 151,
+            "startedAt": "2026-12-03T07:44:16.722391Z"
+          },
+          "httpAndPaginationMillis": 238.1214
+        },
+        {
+          "round": 2,
+          "id": "architecture-decision",
+          "status": "OBSERVED",
+          "queryId": "30ef65bd-3673-4bf6-9aab-09f91fc3f3cb",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "OutboxCommit",
+            "sourceKinds": [
+              "PROJECT_FILES",
+              "PROJECT_MEMORY",
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:17.090972300Z",
+            "elapsedMillis": 136,
+            "startedAt": "2026-12-03T07:44:16.955050100Z"
+          },
+          "httpAndPaginationMillis": 207.81099999999788
+        },
+        {
+          "round": 2,
+          "id": "memory-only",
+          "status": "OBSERVED",
+          "queryId": "6054a869-9e1e-4a66-b974-39cc830805b6",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "MemoryOnlyRule",
+            "sourceKinds": [
+              "PROJECT_MEMORY"
+            ]
+          },
+          "queryStatus": "COMPLETED",
+          "coverageLimited": false,
+          "criticalRecall": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:17.174832700Z",
+            "elapsedMillis": 16,
+            "startedAt": "2026-12-03T07:44:17.158671700Z"
+          },
+          "httpAndPaginationMillis": 72.95390000000043
+        },
+        {
+          "round": 2,
+          "id": "session-only",
+          "status": "OBSERVED",
+          "queryId": "8390365f-307a-4b87-94f2-88dea9d57d09",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "SessionOnlyRule",
+            "sourceKinds": [
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "COMPLETED",
+          "coverageLimited": false,
+          "criticalRecall": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:17.254686700Z",
+            "elapsedMillis": 19,
+            "startedAt": "2026-12-03T07:44:17.234860700Z"
+          },
+          "httpAndPaginationMillis": 81.27899999999863
+        },
+        {
+          "round": 2,
+          "id": "obsolete-knowledge",
+          "status": "QUALITY_GAPS_OBSERVED",
+          "queryId": "06869770-099b-4344-8f3d-a2927d134272",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "LegacyInvoicePolicy",
+            "sourceKinds": [
+              "PROJECT_FILES",
+              "PROJECT_MEMORY",
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 2,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:17.453413900Z",
+            "elapsedMillis": 131,
+            "startedAt": "2026-12-03T07:44:17.322459400Z"
+          },
+          "httpAndPaginationMillis": 191.55669999999736
+        },
+        {
+          "round": 3,
+          "id": "code-name",
+          "status": "OBSERVED",
+          "queryId": "0f814b75-2ef6-4faf-856b-d0a01e0e3cfc",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "deactivateSubscription",
+            "sourceKinds": [
+              "PROJECT_FILES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:28.428865700Z",
+            "elapsedMillis": 49,
+            "startedAt": "2026-12-03T07:44:28.378961400Z"
+          },
+          "httpAndPaginationMillis": 95.50590000000375
+        },
+        {
+          "round": 3,
+          "id": "business-name-gap",
+          "status": "QUALITY_GAPS_OBSERVED",
+          "queryId": "c4180db5-2021-4c98-8a74-355b9676d81c",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "退订",
+            "sourceKinds": [
+              "PROJECT_FILES",
+              "PROJECT_MEMORY",
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 3,
+            "denominator": 4,
+            "value": 0.75
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [
+            "subscription-code:1"
+          ],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:28.498398300Z",
+            "elapsedMillis": 40,
+            "startedAt": "2026-12-03T07:44:28.457935500Z"
+          },
+          "httpAndPaginationMillis": 62.71070000000327
+        },
+        {
+          "round": 3,
+          "id": "architecture-decision",
+          "status": "OBSERVED",
+          "queryId": "da64e169-4f01-48e4-94f6-8ec8531a2940",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "OutboxCommit",
+            "sourceKinds": [
+              "PROJECT_FILES",
+              "PROJECT_MEMORY",
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:28.549473300Z",
+            "elapsedMillis": 30,
+            "startedAt": "2026-12-03T07:44:28.518559900Z"
+          },
+          "httpAndPaginationMillis": 47.409700000003795
+        },
+        {
+          "round": 3,
+          "id": "memory-only",
+          "status": "OBSERVED",
+          "queryId": "1cda044f-676f-4f8c-811c-5728861d35d0",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "MemoryOnlyRule",
+            "sourceKinds": [
+              "PROJECT_MEMORY"
+            ]
+          },
+          "queryStatus": "COMPLETED",
+          "coverageLimited": false,
+          "criticalRecall": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:28.585733500Z",
+            "elapsedMillis": 3,
+            "startedAt": "2026-12-03T07:44:28.582209800Z"
+          },
+          "httpAndPaginationMillis": 34.34399999999732
+        },
+        {
+          "round": 3,
+          "id": "session-only",
+          "status": "OBSERVED",
+          "queryId": "6ef49490-c933-40c1-ae38-1ca25fdae0cd",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "SessionOnlyRule",
+            "sourceKinds": [
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "COMPLETED",
+          "coverageLimited": false,
+          "criticalRecall": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 0,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:28.616260600Z",
+            "elapsedMillis": 3,
+            "startedAt": "2026-12-03T07:44:28.612432500Z"
+          },
+          "httpAndPaginationMillis": 28.70390000000043
+        },
+        {
+          "round": 3,
+          "id": "obsolete-knowledge",
+          "status": "QUALITY_GAPS_OBSERVED",
+          "queryId": "23aff446-e618-4a36-8bd7-2ce79aaaea70",
+          "condition": {
+            "kind": "KEYWORD_V1",
+            "limit": 50,
+            "query": "LegacyInvoicePolicy",
+            "sourceKinds": [
+              "PROJECT_FILES",
+              "PROJECT_MEMORY",
+              "SESSION_MESSAGES"
+            ]
+          },
+          "queryStatus": "PARTIAL",
+          "coverageLimited": true,
+          "criticalRecall": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1
+          },
+          "sourceCorrectness": {
+            "numerator": 3,
+            "denominator": 3,
+            "value": 1
+          },
+          "missingCriticalEvidence": [],
+          "obsoleteContentHitCount": 2,
+          "integrityErrorCount": 0,
+          "serviceTiming": {
+            "completedAt": "2026-12-03T07:44:28.674592800Z",
+            "elapsedMillis": 30,
+            "startedAt": "2026-12-03T07:44:28.643427700Z"
+          },
+          "httpAndPaginationMillis": 59.100500000000466
+        }
+      ],
+      "controlledParentEnvironment": {
+        "receipt": {
+          "path": ".runtime/alpha53-controlled-formal-jncYwV/receipt.json",
+          "bytes": 1990,
+          "sha256": "b3cbdefee1fa9974a58a15a24d2aa111ad7bba9c60255eb933c87df9d80d2d94"
+        },
+        "request": "Actual parent injects XDG attributes enforcing UTF16, XDG ignore=* and Spring JSON overriding data-dir/port.",
+        "observation": "All three real-core rounds passed, every six-file corpus commit is completely tracked, configured XDG inputs unchanged and unrelated data directory never created.",
+        "pureFunctionRegression": "Included in ten scoring/environment tests; only run-owned Git configuration pins enter child processes."
+      }
+    },
+    "metricsAndEnvironment": {
+      "tests": 10,
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "log": {
+        "path": ".runtime/alpha53-metrics-final-03.log",
+        "bytes": 1343,
+        "sha256": "c70f36028045ffd51875015473ed2da58d0a9df5e44e4fd94f2d55d100129081"
+      }
+    },
+    "packageVersionRegression": {
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "result": "BUILD SUCCESS",
+      "log": {
+        "path": ".runtime/alpha53-core-version-package-01.log",
+        "bytes": 3189,
+        "sha256": "efe17db434ec290fa54b646c0f0121d33d8778142ca2caeb66e0d4bfd5892a9e"
+      }
+    },
+    "releaseMetadataRegression": {
+      "tests": 4,
+      "passed": 4,
+      "failed": 0,
+      "scope": "verify-version.test.mjs and runtime version declaration check"
+    },
+    "productionWebBuild": {
+      "result": "PASS",
+      "modules": 1631,
+      "log": {
+        "path": ".runtime/alpha53-web-build-01.log",
+        "bytes": 966,
+        "sha256": "43f882961e3e284f999e6dc97a40dede051a43459328a3d8a0e42b1b77ec22c6"
+      },
+      "uiRegression": "NOT_RERUN_FOR_VERSION_AND_TOOLING_ONLY_CHANGE"
+    },
+    "jarVersionOnlyAudit": {
+      "receipt": {
+        "path": ".runtime/alpha53-version-only-jar-audit.json",
+        "bytes": 635,
+        "sha256": "81c4dab89a392a2057e2764354b793e4bc042f6eac696831609bd6f123d70347"
+      },
+      "applicationEntries": 380,
+      "changed": [
+        "BOOT-INF/classes/workbench-build.properties"
+      ],
+      "added": [],
+      "removed": [],
+      "scope": "Application entries compared to locally tested alpha52 JAR; not a new full core run."
+    },
+    "sourceDriverCorrection": {
+      "receipt": {
+        "path": ".runtime/ci-language-analysis-source-BhzB79/result.json",
+        "bytes": 7514,
+        "sha256": "0e18af9b5bbb080dbf04a4ecbc28df0733b24017759d3988185fcef4267e1e6f"
+      },
+      "status": "REQUIRED_SOURCE_ENGINE_AND_CAPTURE_FIXTURES_PASSED",
+      "reports": [
+        {
+          "testClass": "dev.agentworkbench.SourceEngineRoundtrip",
+          "source": "D:\\Projects\\多Agent研发工作台\\core\\target\\surefire-reports\\TEST-dev.agentworkbench.SourceEngineRoundtrip-ci-language-analysis-source-BhzB79.xml",
+          "savedAs": "surefire-SourceEngineRoundtrip.xml",
+          "sha256": "7f4c2010c5b4963c9b5bc3ab3f540b5735f3754a9ab51e8831bfbc017a746766",
+          "tests": 5,
+          "passed": 5,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0,
+          "methods": [
+            "registeredSourceRoundtripUsesOriginalWorkerAndReleasesTheOnlyProcessSlot(boolean)[1]",
+            "registeredSourceRoundtripUsesOriginalWorkerAndReleasesTheOnlyProcessSlot(boolean)[2]",
+            "registeredLocationQueriesBindTheirActualWorkerResultToTheNextHttpRequest(String)[1]",
+            "registeredLocationQueriesBindTheirActualWorkerResultToTheNextHttpRequest(String)[2]",
+            "absentExplicitRuntimeKeepsTheActualModelFlowAndReportsUnavailable"
+          ],
+          "skippedMethods": []
+        },
+        {
+          "testClass": "dev.agentworkbench.SourceSnapshotCaptureRoundtrip",
+          "source": "D:\\Projects\\多Agent研发工作台\\core\\target\\surefire-reports\\TEST-dev.agentworkbench.SourceSnapshotCaptureRoundtrip-ci-language-analysis-source-BhzB79.xml",
+          "savedAs": "surefire-SourceSnapshotCaptureRoundtrip.xml",
+          "sha256": "eb077e4b3b7a967410703a7f7e37e45c683d6f16dca05b5fe22e1aa0709a0eb9",
+          "tests": 24,
+          "passed": 24,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0,
+          "methods": [
+            "projectMetadataAndPinnedLibrariesProduceStrictNamespacedManifest2",
+            "projectLibraryNamedSourceDoesNotCollideWithTrustedLibraryRoot",
+            "sensitivePathsAreNeverOpened(String)[1]",
+            "sensitivePathsAreNeverOpened(String)[2]",
+            "sensitivePathsAreNeverOpened(String)[3]",
+            "sensitivePathsAreNeverOpened(String)[4]",
+            "sensitivePathsAreNeverOpened(String)[5]",
+            "sensitivePathsAreNeverOpened(String)[6]",
+            "sensitivePathsAreNeverOpened(String)[7]",
+            "sensitivePathsAreNeverOpened(String)[8]",
+            "sensitivePathsAreNeverOpened(String)[9]",
+            "sensitivePathsAreNeverOpened(String)[10]",
+            "sensitivePathsAreNeverOpened(String)[11]",
+            "invalidUtf8IsOmittedAndValidUtf8IsPreservedWithoutNormalization",
+            "fileByteTotalByteAndCountLimitsKeepExplicitOmissions",
+            "modificationAfterReadIsOmittedBeforeObjectPublication",
+            "deniedScopesAndGitPathsAreNotOpenedOrAddedToManifest",
+            "unsupportedFilesAndExcludedDirectoriesCannotClaimCompleteSourceSet",
+            "depthLimitIsAnExplicitDirectoryGap",
+            "directoryReadFailureProducesExplicitGapWithoutOpeningProjectFiles",
+            "hardLinksAreActuallyCreatedAndRejectedBeforeReading",
+            "windowsJunctionIsActuallyCreatedAndCannotExposeExternalSource",
+            "invalidIdsLocksAndUntrustedLibrariesFailBeforeWriterReservation",
+            "registeredObjectReadDoesNotFallBackToLaterWorkspaceBytes"
+          ],
+          "skippedMethods": []
+        }
+      ],
+      "command": {
+        "code": 0,
+        "signal": null,
+        "failure": null
+      },
+      "scope": "Exact five Engine methods and twenty-four capture cases, original fixed assets and skip guards retained."
+    },
+    "windowsOriginalDescendantRecheck": {
+      "tests": 1,
+      "passed": 1,
+      "log": {
+        "path": ".runtime/alpha53-original-descendant-01.log",
+        "bytes": 3374,
+        "sha256": "5b8de6640f12ad006c3bbec2d624771b44a6b5a3d87e44b911fc3e69772da67c"
+      },
+      "scope": "Original method unchanged; one local success does not establish cause or repair of the original Windows teardown failure."
+    },
+    "independentReview": {
+      "originalFrozenInputsReview": {
+        "path": ".runtime/alpha53-independent-review.json",
+        "bytes": 12798,
+        "sha256": "1671bed76dca546ced58991c721e48a0d08ce9a83b13d99e626d96ae98aaa675"
+      },
+      "finalIncrementalReview": {
+        "path": ".runtime/alpha53-final-incremental-review.json",
+        "bytes": 9948,
+        "sha256": "20195b8eccfe218a3ba6b66738c5354b59015ebbac965a32fdf633ebd439f1ef"
+      },
+      "conclusion": "PASS_WITH_LIMITS"
+    },
+    "descendantEvidence": {
+      "targetedTests": 1,
+      "passed": 1,
+      "log": {
+        "path": ".runtime/alpha53-descendant-evidence-targeted-01.log",
+        "bytes": 4131,
+        "sha256": "98f6c99999f72e19aaf229a41d2800c255c0ed7bfe0e267bb03fa4d320382fc5"
+      },
+      "files": [
+        {
+          "path": "core/target/analysis-supervisor-evidence-17539782928383583309/01-start.json",
+          "bytes": 676,
+          "sha256": "4e8e882bce02ea379966a37a49857b57a8aa0c68c1ddbb13c8f25682063a7999"
+        },
+        {
+          "path": "core/target/analysis-supervisor-evidence-17539782928383583309/02-before-root-release.json",
+          "bytes": 6583,
+          "sha256": "b6718c91bfa7d58eeb658ad8d1aced2c0425c74fd9262c24cd34f4dbd4b64f6b"
+        },
+        {
+          "path": "core/target/analysis-supervisor-evidence-17539782928383583309/03-method-finally.json",
+          "bytes": 7844,
+          "sha256": "06a4285f7c83a0bfcd1ed4acc05f1091ea9d7a704daca5adea3ab5f36ad4dea9"
+        },
+        {
+          "path": "core/target/analysis-supervisor-evidence-17539782928383583309/04-after-supervisor-close.json",
+          "bytes": 7855,
+          "sha256": "de89c9e44336e7de6c38d27257d91130d281c31fac35a2e218a351362a6b183e"
+        },
+        {
+          "path": "core/target/analysis-supervisor-evidence-17539782928383583309/05-after-store-close.json",
+          "bytes": 3783,
+          "sha256": "3438d5ace972591461ac6ff5286d91cd9440be1b22188d3bb688c06679c8e92e"
+        }
+      ],
+      "review": {
+        "path": ".runtime/alpha53-descendant-evidence-review.json",
+        "bytes": 6158,
+        "sha256": "cbddea24c8225096bbd29ee7eed4a11a496b3fda89cc872c4dfe898575b1452f"
+      },
+      "scope": "Read-only diagnostic capture added around original test and cleanup. Original Windows CI cause remains unconfirmed; not a repair claim."
+    },
+    "isolatedWindowsProcessProbe": {
+      "receipt": {
+        "path": ".runtime/alpha54-supervisor-cleanup-probe/summary.json",
+        "bytes": 2641,
+        "sha256": "1ab7d418c75af8295c628d0a9be4a221903588dfb6eb29b2ae23d36f93f94cbd"
+      },
+      "renameSamples": 24,
+      "sharingViolationReproduced": false,
+      "excludedDeleteProbeSamples": 48
+    },
+    "exactCommitCi": {
+      "status": "PENDING_AFTER_PUSH",
+      "commit": null
+    }
+  },
+  "preservedFailures": [
+    {
+      "receipt": {
+        "path": ".runtime/ci-language-analysis-source-qWcii4/result.json",
+        "bytes": 4473,
+        "sha256": "949374c1921a369ecd545d78af88854b95493846bf9c7bb0fd2a1f81444446bc"
+      },
+      "failure": {
+        "name": "AssertionError",
+        "code": "ERR_ASSERTION",
+        "message": "Required fixture dev.agentworkbench.SourceEngineRoundtrip tests mismatch\n\n'5' !== '3'\n"
+      },
+      "maven": {
+        "code": 0,
+        "signal": null,
+        "failure": null
+      },
+      "scope": "Twenty-nine actual Java cases passed, original wrapper then refused5!=3."
+    },
+    {
+      "receipt": {
+        "path": ".runtime/retrieval-quality-zTBaHY/result.json",
+        "bytes": 14890,
+        "sha256": "8e6fd4a0c3c2b9ccf17eb86b4533c75231672b22c4578a067d316d94040890fa"
+      },
+      "failure": "Development driver initially assumed empty-string taskId instead of the real null project-query field; no production change was required."
+    },
+    {
+      "record": "docs/qa/alpha52-ci-4e0b62d.json",
+      "runId": 47032883187,
+      "status": "ORIGINAL_THREE_PLATFORM_FAILURE_NOT_RERUN",
+      "scope": "Ubuntu/macOS stale SOURCE method list; Windows original JUnit TempDir sharing violation still under investigation."
+    },
+    {
+      "receipt": {
+        "path": ".runtime/alpha53-git-attributes-probe-0rtdzy1w/receipt.json",
+        "bytes": 2082,
+        "sha256": "2e8cbf16e21fd9f2061243625fee35b37fb3faa2a70ff234c9820d08894dffc6"
+      },
+      "failure": "Confirmed isolated Git counterfactual: user XDG UTF16 attributes defeat empty global/system configuration and make git add fail128; explicit empty attributesFile restores add0."
+    }
+  ],
+  "earlierLocalFormalRuns": [
+    {
+      "receipt": {
+        "path": ".runtime/retrieval-quality-qUWXPK/result.json",
+        "bytes": 233722,
+        "sha256": "7be42a3c4976180254345e1170a181ad05344f3a49f584dc08bfd1da472080ec"
+      },
+      "status": "COMPLETED_WITH_QUALITY_GAPS",
+      "scope": "Earlier frozen driver before XDG attributes fix; preserved rather than overwritten."
+    },
+    {
+      "receipt": {
+        "path": ".runtime/retrieval-quality-ScFTvD/result.json",
+        "bytes": 235114,
+        "sha256": "effc1091802af23f71d8a94558c422e296db09cd3a83bf92bac615d5ef8bad58"
+      },
+      "outerReceipt": {
+        "path": ".runtime/alpha53-controlled-formal-Iezmob/receipt.json",
+        "bytes": 1792,
+        "sha256": "455833e81486144820da2420efff1c4fb28284774043ab8f524101f94fedbace"
+      },
+      "status": "COMPLETED_WITH_QUALITY_GAPS",
+      "scope": "Earlier controlled XDG attributes and Spring run before excludesFile pin and tracked-corpus assertion."
+    }
+  ],
+  "upstream": {
+    "research": "docs/research/retrieval-quality-baseline-2026-12-03.md",
+    "fetchReceipt": {
+      "path": ".runtime/retrieval-quality-upstream-20261203/fetch-receipt.json",
+      "bytes": 2095,
+      "sha256": "60759f002883696d2f7122ada204055cfa94dde9b978ce99eb16a363c6803f4e"
+    }
+  },
+  "limits": [
+    "Critical recall36/39 and source integrity42/42 apply only to this fixed source-line gold, not semantic relevance precision or universal retrieval quality.",
+    "Each rebuilt round retains one known code miss for the business query and two obsolete-source hits; no quality improvement is claimed.",
+    "Twelve of eighteen queries retain coverage limitations; an empty result would not prove absence.",
+    "Three new databases and identical Git commits do not reset OS caches; hot/cold efficiency is not evaluated.",
+    "ROOT SOURCE, embeddings, model reasoning/adoption, full paired task efficiency and full T31/M0-M3 remain unassessed.",
+    "This package rechecked one runtime-version test; broader core/UI checks are separate originalalpha52 and exact new CI evidence.",
+    "Original Windows descendant teardown error has no preserved PID/handle owner; unchanged local success is not a diagnosis or fix.",
+    "Historical failure evidence is preserved; a new successful run cannot overwrite it."
+  ]
+}

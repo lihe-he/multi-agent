@@ -17,6 +17,8 @@ const testMethod = sourceMode ? null : 'explicitlyRequiredPinnedTypeScriptPerfor
 const expectedMethods = Object.freeze(sourceMode ? [
   'registeredSourceRoundtripUsesOriginalWorkerAndReleasesTheOnlyProcessSlot(boolean)[1]',
   'registeredSourceRoundtripUsesOriginalWorkerAndReleasesTheOnlyProcessSlot(boolean)[2]',
+  'registeredLocationQueriesBindTheirActualWorkerResultToTheNextHttpRequest(String)[1]',
+  'registeredLocationQueriesBindTheirActualWorkerResultToTheNextHttpRequest(String)[2]',
   'absentExplicitRuntimeKeepsTheActualModelFlowAndReportsUnavailable'
 ] : [testMethod]);
 const captureWindowsMethod = 'windowsJunctionIsActuallyCreatedAndCannotExposeExternalSource';
@@ -206,5 +208,6 @@ try {
   for (const name of ['exit', 'close']) if (!existsSync(join(operation, `${name}.json`))) save(`${name}.json`, { observed: false, recordedAt: now() });
   result.logs = Object.entries(logs).map(([stream, path]) => { const bytes = readFileSync(path); return { stream, file: basename(path), byteLength: bytes.length, sha256: sha256(bytes) }; });
   result.finishedAt = now(); save('result.json', result);
+  if (result.failure) console.error(`Fixture verification failure: ${JSON.stringify(result.failure)}`);
   console.log(`${sourceMode ? 'SOURCE Engine' : 'Private TypeScript'} fixture: ${result.status}; evidence: ${operation}`);
 }

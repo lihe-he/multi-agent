@@ -81,6 +81,10 @@ jobs:
         run: npm run build --prefix web
       - name: Full local protocol lifecycle
         run: node tools/ci-smoke.mjs
+      - name: Retrieval quality scoring guards
+        run: npm run test:retrieval-quality:metrics
+      - name: Fixed public keyword retrieval quality baseline
+        run: npm run test:retrieval-quality
       - name: Install UI test browser
         working-directory: web
         run: npx playwright install --with-deps chromium
@@ -227,6 +231,11 @@ jobs:
             .runtime/ui-production-*/
             .runtime/page-recovery-*/
             .runtime/ci-*/
+            .runtime/retrieval-quality-*/
+            .runtime/ci-language-analysis-*/*.json
+            .runtime/ci-language-analysis-*/*.log
+            .runtime/ci-language-analysis-*/surefire*.xml
+            .runtime/ci-language-analysis-*/driver-source.mjs
             .runtime/terminal-http-*/
             .runtime/terminal-native-ui-*/
             .runtime/preview-native-*/receipt.json
@@ -274,6 +283,7 @@ jobs:
             .runtime/diff-view-*/中文 diff source/
             core/target/diff-view-evidence-*/
             core/target/source-engine-*/
+            core/target/analysis-supervisor-evidence-*/
             .runtime/checkpoints-*/reports/
             .runtime/checkpoints-*/fixture-classes/
             .runtime/checkpoints-*/data/workbench.sqlite*

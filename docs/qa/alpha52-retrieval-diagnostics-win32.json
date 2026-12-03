@@ -3,7 +3,7 @@
   "release": "0.2.0-alpha.52",
   "recordedAt": "2026-12-03T03:58:13.054501+00:00",
   "sourceBaseCommit": "f7384d4759247255ddecf2d6c159772c034cce14",
-  "status": "FINAL_JAR_TARGETED_HTTP_AND_PRODUCTION_WEB_PASS_REMOTE_CI_PENDING",
+  "status": "LOCAL_TARGETED_HTTP_WEB_PASS_EXACT_REMOTE_CI_FAILURE",
   "scope": "Task keyword-selection and existing ROOT_STAGE SOURCE diagnostics, actual request bindings and independent local human annotations.",
   "artifact": {
     "path": "core/target/agent-workbench-core-0.2.0-alpha.52.jar",
@@ -177,8 +177,13 @@
       "sha256": "4f518a3a4f81f4c1b92e9d9aeb9dcd3cfd4eb154f7a96244de117ce308bc346a"
     },
     "exactCommitCi": {
-      "status": "PENDING_AFTER_PUSH",
-      "commit": null
+      "status": "COMPLETED_FAILURE",
+      "commit": "4e0b62d1b95924af3cbf646976a6c6c9b177aa20",
+      "runId": 47032883187,
+      "attempt": 1,
+      "record": "docs/qa/alpha52-ci-4e0b62d.json",
+      "rerunRequested": false,
+      "cancelRequested": false
     },
     "productionUi": {
       "receipt": {

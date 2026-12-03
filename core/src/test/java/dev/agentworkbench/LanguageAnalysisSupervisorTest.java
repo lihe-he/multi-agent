@@ -40,6 +40,8 @@ class LanguageAnalysisSupervisorTest {
     private ResourceManager resources;
     private LanguageAnalysisSupervisor supervisor;
     private String taskId;
+    private AnalysisSupervisorEvidence descendantEvidence;
+    private LanguageAnalysisSupervisor.Run descendantRun;
 
     @BeforeEach
     void prepare() throws Exception {
@@ -61,11 +63,29 @@ class LanguageAnalysisSupervisorTest {
 
     @AfterEach
     void close() throws Exception {
-        if (supervisor != null) {
-            supervisor.close();
-            await(() -> resources.snapshot().getOrDefault("process", 0) == 0, 8_000);
+        if (descendantEvidence == null) {
+            if (supervisor != null) {
+                supervisor.close();
+                await(() -> resources.snapshot().getOrDefault("process", 0) == 0, 8_000);
+            }
+            if (store != null) store.close();
+            return;
         }
-        if (store != null) store.close();
+        Throwable original = null;
+        try {
+            if (supervisor != null) {
+                supervisor.close();
+                await(() -> resources.snapshot().getOrDefault("process", 0) == 0, 8_000);
+            }
+        } catch (Exception | Error failure) { original = failure; }
+        try { captureDescendantEvidence("after-supervisor-close", original, true); }
+        catch (Exception | Error failure) { original = failure; }
+        try { if (store != null) store.close(); }
+        catch (Exception | Error failure) { if (original == null) original = failure; else original.addSuppressed(failure); }
+        try { captureDescendantEvidence("after-store-close", original, false); }
+        catch (Exception | Error failure) { original = failure; }
+        if (original instanceof Exception exception) throw exception;
+        if (original instanceof Error error) throw error;
     }
 
     private LanguageAnalysisSupervisor.CapturedRequest request() throws Exception {
@@ -336,13 +356,29 @@ class LanguageAnalysisSupervisorTest {
     @Test
     void observedChildOutlivingRootCannotDeliverAnEarlyResponse() throws Exception {
         Path ready = directory.resolve("child-ready"), release = directory.resolve("release-root");
-        var run = supervisor.submit(taskId, request(), fixture("descendant", ready.toString(), release.toString()), limits(4_000));
-        await(() -> Files.exists(ready), 3_000);
-        await(() -> !run.sessionId().isBlank() && store.processObservations(run.sessionId()).stream().anyMatch(row -> "DESCENDANT".equals(str(row, "role"))), 3_000);
-        Files.writeString(release, "release"); Thread.sleep(150); assertFalse(run.result().isDone());
-        var result = run.result().get(7, TimeUnit.SECONDS); assertEquals("TIMED_OUT", result.outcome()); assertTrue(result.response().isEmpty()); released();
-        assertTrue(((Number) result.receipt().get("observedDescendants")).intValue() >= 1);
-        assertEquals(true, ledger.detail(run.sessionId()).get("observedProcessesStopped"));
+        descendantEvidence = new AnalysisSupervisorEvidence(directory, ready, release);
+        Throwable original = null;
+        try {
+            var run = supervisor.submit(taskId, request(), fixture("descendant", ready.toString(), release.toString()), limits(4_000));
+            descendantRun = run;
+            await(() -> Files.exists(ready), 3_000);
+            await(() -> !run.sessionId().isBlank() && store.processObservations(run.sessionId()).stream().anyMatch(row -> "DESCENDANT".equals(str(row, "role"))), 3_000);
+            descendantEvidence.capture("before-root-release", store, resources, run, true);
+            Files.writeString(release, "release"); Thread.sleep(150); assertFalse(run.result().isDone());
+            var result = run.result().get(7, TimeUnit.SECONDS); assertEquals("TIMED_OUT", result.outcome()); assertTrue(result.response().isEmpty()); released();
+            assertTrue(((Number) result.receipt().get("observedDescendants")).intValue() >= 1);
+            assertEquals(true, ledger.detail(run.sessionId()).get("observedProcessesStopped"));
+        } catch (Exception | Error failure) { original = failure; throw failure; }
+        finally { captureDescendantEvidence("method-finally", original, true); }
+    }
+
+    private void captureDescendantEvidence(String phase, Throwable original, boolean storeOpen) throws Exception {
+        if (descendantEvidence == null) return;
+        try { descendantEvidence.capture(phase, store, resources, descendantRun, storeOpen); }
+        catch (Exception | Error diagnosticFailure) {
+            if (original != null) original.addSuppressed(diagnosticFailure);
+            else throw diagnosticFailure;
+        }
     }
 
     @Test
