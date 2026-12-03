@@ -6,6 +6,7 @@ import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { configureTeamMcp, createTeamProtocol, teamGoal, userNote, verifyTeamResult, zipEntry } from './team-smoke-fixture.mjs';
+import { createSelectionFixture } from './selection-smoke-fixture.mjs';
 
 // This endpoint is a deterministic test fixture. It is not an external-model certification.
 const baseUrl = (process.env.WORKBENCH_URL || 'http://127.0.0.1:18765').replace(/\/$/, '');
@@ -16,6 +17,7 @@ const projectPath = path.join(fixture, '中文 sample project');
 const checks = [];
 const calls = [];
 const teamProtocol = createTeamProtocol();
+const selectionProtocol = createSelectionFixture();
 const teamReports = [];
 const mcpTokens = [];
 const cancellationObservations = [];
@@ -79,8 +81,9 @@ async function startFixture() {
         response.end(JSON.stringify({ object: 'list', data: [{ id: 'smoke-model', object: 'model' }] }));
         return;
       }
-      let raw = '';
-      for await (const chunk of incoming) raw += chunk;
+      const chunks = [];
+      for await (const chunk of incoming) chunks.push(chunk);
+      const raw = Buffer.concat(chunks).toString('utf8');
       const body = JSON.parse(raw);
       assert.equal(incoming.url, '/v1/chat/completions');
       assert.equal(body.model, 'smoke-model');
@@ -96,6 +99,8 @@ async function startFixture() {
       calls.push({ number: calls.length + 1, path: incoming.url, kind, stage, tools: toolNames, completedTools: completedTools.length, arrivedAt: new Date().toISOString(), delayed: prompt.includes('SMOKE_DELAY'),
         proposalIncludesPriorHandoffs: stage === 'PROPOSAL' && prompt.includes('已完成阶段交接资料') });
       if (teamProtocol.matches(body)) { reply(response, await teamProtocol.message(body)); return; }
+      const selectedReply = await selectionProtocol.observe({ body, raw, stage, number: calls.length });
+      if (selectedReply) { reply(response, selectedReply); return; }
       if (stage === 'WORKFLOW_GENERATION') {
         assert.ok(workflowCandidate, 'The read-only Workflow fixture must be configured before generation');
         if (completedTools.length === 0 && toolNames.includes('read_file')) { reply(response, { content: null, tool_calls: [tool('read_file', { path: 'src/greeting.txt' })] }); return; }
@@ -606,6 +611,7 @@ try {
     return { generationId: generation.id, proposalId: proposal.id, definitionId: first.definition.id, versionId: first.version.id,
       workflowTaskId: workflowFinished.id, workflowRunId: workflowJson('workflow-runs.json')[0].id, nodeAttemptId: workflowJson('workflow-node-attempts.json')[0].id };
   });
+  await selectionProtocol.verify({ request, check, definition, mixedQuery, project, untilTask });
   await check('Disable knowledge while preserving its revision', async () => {
     const value = (await request(`/memories/${memory.id}`, { status: 'DISABLED' }, { method: 'PATCH' })).data;
     assert.equal(value.status, 'DISABLED');

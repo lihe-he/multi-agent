@@ -223,7 +223,9 @@ public final class QueryAuthorityResolver {
         QueryAuthorityJson.version(binding, "version"); QueryAuthorityJson.version(node, "version");
         Map<String, Object> identity = obj("id", projectId, "path", QueryAuthorityJson.text(project, "path"), "repositoryBindingId", defaultBinding);
         for (String optional : java.util.List.of("executionNodeId", "createdAt", "authorityVersion", "version", "enabled")) if (project.containsKey(optional)) identity.put(optional, project.get(optional));
-        return new ProjectState(QueryAuthorityJson.digest(identity), QueryAuthorityJson.freeze(binding), QueryAuthorityJson.freeze(node));
+        // 正常心跳只更新 lastSeenAt，不改变查询授权；其余节点事实仍参与物理核验前后的比较。
+        Map<String, Object> authorityNode = new LinkedHashMap<>(node); authorityNode.remove("lastSeenAt");
+        return new ProjectState(QueryAuthorityJson.digest(identity), QueryAuthorityJson.freeze(binding), QueryAuthorityJson.freeze(authorityNode));
     }
 
     private String verifiedPath(String path) {

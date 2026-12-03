@@ -108,9 +108,7 @@ public final class QueryCoordinator {
                 if (!entry.captured()) continue;
                 String text = new String(entry.content(), StandardCharsets.UTF_8);
                 candidateCount += keywordLines(text, query, limit - candidates.size(), match -> {
-                    String id = digest((snapshot.manifestDigest() + "\nKEYWORD\n" + MATCHING_POLICY + "\n" + query + "\n" + entry.relativePath()
-                        + "\n" + match.line() + "\n" + match.startCharacter() + "\n" + match.endCharacter() + "\n" + entry.contentSha256())
-                        .getBytes(StandardCharsets.UTF_8));
+                    String id = candidateId(snapshot.manifestDigest(), query, entry.relativePath(), match, entry.contentSha256());
                     candidates.add(new Candidate(id, candidates.size() + 1, entry.relativePath(), entry.contentSha256(), match.line(),
                         match.startCharacter(), match.endCharacter(), match.startByte(), match.endByte(), match.matchedText(), match.lineSha256(),
                         match.linePreview(), match.linePreviewTruncated()));
@@ -126,6 +124,14 @@ public final class QueryCoordinator {
         Coverage coverage = new Coverage(scanComplete, sourceSetComplete, candidateCount, candidates.size(), candidateCount > candidates.size(), snapshot.coverage().reasonCounts());
         return new QueryRecord(java.util.UUID.randomUUID().toString(), "KEYWORD", query, MATCHING_POLICY, conditionDigest, snapshot.manifestDigest(),
             snapshot.status(), status, startedAt, completedAt, elapsedMillis, candidates, coverage);
+    }
+
+    /**
+     * 绑定原快照、关键词、文件版本及命中位置，供实际使用候选时重算同一身份。
+     */
+    public static String candidateId(String manifestDigest, String query, String path, LineMatch match, String fileDigest) {
+        return digest((manifestDigest + "\nKEYWORD\n" + MATCHING_POLICY + "\n" + query + "\n" + path
+            + "\n" + match.line() + "\n" + match.startCharacter() + "\n" + match.endCharacter() + "\n" + fileDigest).getBytes(StandardCharsets.UTF_8));
     }
 
     /**

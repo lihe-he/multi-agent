@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Memory, ProjectQueryResponse, RetrievalCandidate, RetrievalSourceKind } from '../src/types';
+import type { Memory, ProjectQueryResponse, RetrievalCandidate, RetrievalSourceKind, Route, Task } from '../src/types';
 
 const kinds: RetrievalSourceKind[] = ['PROJECT_FILES', 'PROJECT_MEMORY', 'SESSION_MESSAGES'];
 type Condition = ProjectQueryResponse['query']['condition'];
@@ -22,15 +22,111 @@ function record(condition: Condition, candidates: RetrievalCandidate[], projectI
     page: { queryId: id, candidates, cursor: candidates.at(-1)?.ordinal ?? 0, hasMore: false } };
 }
 
-async function openKnowledge(page: Page, memories: Memory[] = []) {
+async function openKnowledge(page: Page, memories: Memory[] = [], routes: Route[] = [], tasks: Task[] = []) {
   await page.route('**/workbench-config.json', route => route.fulfill({ json: { apiBaseUrl: '' } }));
   await page.route('**/api/state', route => route.fulfill({ json: { projects: ['a', 'b'].map(id => ({ id, name: `项目 ${id}`, path: `fixture/${id}` })),
-    tasks: [], routes: [], profiles: [], memories, system: {} } }));
+    tasks, routes, profiles: [], memories, system: {} } }));
   await page.goto('/');
   await expect(button(page, '本地核心已连接')).toBeVisible();
   await button(page, '上下文与记忆').click();
   await button(page, '统一检索').click();
 }
+
+const apiRoute: Route = { id: 'api', name: '检索夹具 API', engine: 'API', model: 'fixture', enabled: true };
+const cliRoute: Route = { id: 'cli', name: 'CLI 运行器', engine: 'CODEX', enabled: true };
+const pick = (page: Page, ordinal: number) => page.getByRole('checkbox', { name: `选择第 ${ordinal} 条作为任务资料`, exact: true });
+const draftButton = (page: Page) => button(page, '用所选资料创建任务');
+
+async function fillTask(page: Page) {
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('任务名称', { exact: true }).fill('核对交付');
+  await dialog.getByLabel('你希望完成什么？').fill('核对目标代码');
+  await dialog.getByLabel('验收条件', { exact: true }).fill('固定原结果');
+  await dialog.getByLabel('必要验证命令').fill('node verify.mjs');
+}
+
+test('跨页选择有上限，过期记录从清单移除，草稿仅提交引用并区分任务选择与模型回执', async ({ page }, testInfo) => {
+  let condition: Condition, created = 0; const tasks: Task[] = [];
+  await page.route('**/api/projects/a/queries**', route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === 'POST') condition = (route.request().postDataJSON() as Body).condition;
+    const second = !!url.searchParams.get('afterOrdinal');
+    const rows = second ? [candidate('SESSION_MESSAGES', 10, '正文不应在创建请求中')] : Array.from({ length: 9 }, (_, i) => candidate('PROJECT_FILES', i + 1, `文件正文 ${i}`));
+    if (!second) {
+      rows[0] = candidate('PROJECT_MEMORY', 1, '只在当前版本显示'); rows[8].freshness = 'UNRECOGNIZED';
+      if (route.request().method() === 'GET') rows[0].freshness = 'STALE';
+    }
+    const data = record(condition, rows); data.page.hasMore = !second; return route.fulfill({ json: data });
+  });
+  await page.route('**/api/mcp/task-tools?*', route => route.fulfill({ json: { tools: [] } }));
+  const confirmed = {
+    queryId: 'query-a', candidateId: 'SESSION_MESSAGES-10', projectId: 'a', sourceKind: 'SESSION_MESSAGES' as const,
+    location: { sessionId: 'session-from-core', messageId: 'message-from-core', sequence: 42 }, snapshotId: 'snap-from-core',
+    sourceView: '1'.repeat(64), contentVersion: '2'.repeat(64), contentDigest: '3'.repeat(64), excerptDigest: '4'.repeat(64), selectionReason: 'USER_SELECTED',
+  };
+  await page.route('**/api/tasks', route => {
+    const body = route.request().postDataJSON(); created++;
+    expect(body.retrievalSelection).toEqual([{ queryId: 'query-a', candidateId: 'SESSION_MESSAGES-10' }]);
+    expect(body).toMatchObject({ projectId: 'a', mode: 'PIPELINE', routeId: 'api', locks: { routeId: 'api', engine: 'API' }, collaboration: { enabled: false, definitionIds: [] } });
+    expect(body).not.toHaveProperty('workflow'); expect(JSON.stringify(body)).not.toMatch(/正文|src\/模块|excerptDigest|session-from-core|msg1|snap-from-core/);
+    const task = { id: 'created', projectId: 'a', state: 'DRAFT', title: body.title, goal: body.goal, mode: body.mode, routeId: body.routeId, retrievalSelection: [confirmed] };
+    tasks.push(task); return route.fulfill({ json: task });
+  });
+  await page.route('**/api/tasks/created', route => route.fulfill({ json: tasks[0] }));
+  await page.route('**/api/tasks/created/events?*', route => route.fulfill({ json: { events: [], cursor: 0 } }));
+  await page.route('**/api/tasks/created/mcp-operations', route => route.fulfill({ json: [] }));
+  let requestsActive = false;
+  await page.route('**/api/tasks/created/model-requests?*', route => route.fulfill({ json: { requests: requestsActive ? [{ id: 'req', sequence: 1, stage: 'DESIGN', state: 'UNKNOWN', engine: 'API', agentRunId: 'run', remoteOutcome: 'UNKNOWN', retrievalContext: {
+    schemaVersion: 1, messageIndex: 1, messageDigest: '5'.repeat(64), items: [confirmed],
+  } }] : [], cursor: 0, hasMore: false } }));
+  await openKnowledge(page, [], [cliRoute, apiRoute], tasks);
+  await page.getByRole('checkbox', { name: '项目记忆', exact: true }).check(); await page.getByRole('checkbox', { name: '会话记录', exact: true }).check();
+  await input(page).fill('核对'); await button(page, '检索').click(); await expect(pick(page, 9)).toBeDisabled();
+  for (let i = 1; i <= 8; i++) await pick(page, i).check();
+  const nav = page.getByRole('navigation', { name: '候选分页（列表顶部）' });
+  await nav.getByRole('button', { name: '下一页' }).click(); await expect(pick(page, 10)).toBeDisabled();
+  await page.getByRole('region', { name: '任务资料选择' }).getByRole('button', { name: /移除.*模块-2/ }).click(); await pick(page, 10).check();
+  await nav.getByRole('button', { name: '上一页' }).click(); await expect(pick(page, 1)).toBeDisabled(); await expect(pick(page, 1)).not.toBeChecked(); await expect(page.getByText('已选 7 / 8 项')).toBeVisible();
+  for (let i = 3; i <= 8; i++) await pick(page, i).uncheck();
+  await draftButton(page).click(); let dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('所属项目')).toBeDisabled(); await expect(dialog.getByLabel('首选运行路由')).toHaveValue('api');
+  await expect(dialog.getByRole('option', { name: /CLI 运行器/ })).toHaveCount(0);
+  for (const mode of ['自动选择','圆桌讨论']) await expect(dialog.getByRole('button', { name: new RegExp(mode) })).toHaveCount(0);
+  await expect(dialog.getByLabel('使用版本化流程')).toHaveCount(0); await expect(dialog.getByLabel('允许在执行中创建副 Agent')).toHaveCount(0);
+  await expect(dialog.getByText(/仅供根 Agent 的调查阶段/)).toBeVisible(); await dialog.getByRole('button', { name: '取消' }).click(); expect(created).toBe(0);
+  await expect(page.getByText('已选 1 / 8 项')).toBeVisible(); await draftButton(page).click(); dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /研发流水线/ }).click(); await expect(dialog.getByText(/仅供根 Agent 的方案阶段/)).toBeVisible();
+  await fillTask(page); await dialog.getByRole('button', { name: '生成任务计划' }).click(); await expect(dialog).toHaveCount(0); expect(created).toBe(1);
+  await button(page, '执行上下文').click(); const selection = page.getByRole('region', { name: '用户选定的检索资料' });
+  await expect(selection).toContainText('session-from-core · 消息 #42 · message-from-core'); await selection.getByText('版本与摘要').click(); await expect(selection).toContainText(confirmed.excerptDigest);
+  await selection.getByRole('button', { name: '查看模型请求' }).click(); await expect(page.getByText(/尚无匹配的模型请求/)).toBeVisible();
+  requestsActive = true; await button(page, '执行上下文').click(); await button(page, '模型请求').click();
+  await page.getByText('请求输入中的检索资料（1 项）').click(); await expect(page.getByText(/第 2 条消息 · 消息摘要/)).toContainText('5'.repeat(64));
+  await expect(page.getByText(/远端执行和费用仍未知/)).toBeVisible();
+  await page.setViewportSize({ width: 430, height: 920 }); await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('retrieval-receipt-430.png') });
+});
+
+test('授权变更使已打开的选择草稿失效，不创建无资料的任务', async ({ page }) => {
+  let creates = 0;
+  await page.route('**/api/projects/a/queries', route => route.fulfill({ json: record((route.request().postDataJSON() as Body).condition, [candidate('PROJECT_FILES', 1, '旧授权摘录')]) }));
+  await page.route('**/api/mcp/task-tools?*', route => route.fulfill({ json: { tools: [] } }));
+  await page.route('**/api/tasks', route => { creates++; return route.fulfill({ status: 409, json: { message: '所选来源已发生变化' } }); });
+  await openKnowledge(page, [], [apiRoute]); await input(page).fill('核对'); await button(page, '检索').click(); await pick(page, 1).check();
+  await draftButton(page).click(); await fillTask(page); await button(page, '生成任务计划').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.getByRole('alert')).toContainText('所选来源已发生变化');
+  await expect(page.getByText('旧授权摘录')).toHaveCount(0); await expect(draftButton(page)).toHaveCount(0); expect(creates).toBe(1);
+  await button(page, '检索').click(); await expect(pick(page, 1)).not.toBeChecked(); await pick(page, 1).check(); await draftButton(page).click();
+  await page.getByLabel('选择项目').selectOption('b', { force: true }); await expect(page.getByRole('dialog')).toHaveCount(0); expect(creates).toBe(1);
+});
+
+test('没有可用 API 路由时，带资料的草稿保留选择并阻止提交', async ({ page }) => {
+  await page.route('**/api/projects/a/queries', route => route.fulfill({ json: record((route.request().postDataJSON() as Body).condition, [candidate('PROJECT_FILES', 1, '摘录')]) }));
+  await page.route('**/api/mcp/task-tools?*', route => route.fulfill({ json: { tools: [] } }));
+  await openKnowledge(page, [], [cliRoute, { ...apiRoute, enabled: false }]); await input(page).fill('核对'); await button(page, '检索').click(); await pick(page, 1).check();
+  await draftButton(page).click(); await expect(page.getByText(/当前没有已启用的 API 路由/)).toBeVisible(); await expect(button(page, '生成任务计划')).toBeDisabled();
+  await button(page, '取消').click(); await button(page, '清空选择').click(); await expect(draftButton(page)).toBeDisabled();
+});
 
 test('混合来源保留定位、覆盖与截断事实，翻页和重读复核数据库候选', async ({ page }, testInfo) => {
   let condition: Condition;

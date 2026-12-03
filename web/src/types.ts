@@ -44,6 +44,7 @@ export interface Task {
   plan?: Stage[] | { stages?: Stage[] }; evidence?: Evidence[]; invalidatedEvidence?: string[];
   review?: { status?: string; output?: string; version?: string };
   context?: { id?: string; kind?: string; content?: string; source?: string; version?: string | number }[];
+  retrievalSelection?: RetrievalSelectionItem[];
   issues?: (string | { message?: string; title?: string; severity?: string; [key: string]: unknown })[];
   error?: string;
   teamId?: string; collaboration?: { enabled: boolean; maxActive: number; maxDepth: number; maxTotal: number; spawned: number; definitions?: AgentDefinition[] };
@@ -155,6 +156,7 @@ export interface ModelRequest {
   id: string; taskId: string; agentRunId: string; stage: string; sequence: number; attempt: number;
   engine: string; model?: string; state: string; unit: string; createdAt: string; endedAt?: string; elapsedMs?: number;
   requestKind?: string;
+  retrievalContext?: { schemaVersion: number; messageIndex: number; messageDigest: string; items: RetrievalSelectionItem[] };
   contextCompaction?: {
     status: 'PREPARED' | 'APPLIED' | 'FAILED' | 'UNKNOWN';
     trigger?: string; turnStart?: number; turnEnd?: number; turnsSincePrevious?: number;
@@ -175,6 +177,12 @@ export interface Session { id: string; projectId: string; title: string; version
 export interface SessionMessage { id: string; sessionId: string; projectId: string; sequence: number; role: string; kind: 'NOTE' | 'TASK_GOAL'; content: string; taskId?: string; createdAt: string }
 export interface SessionSearchResult { sessionId: string; sessionTitle: string; messageId: string; sequence: number; taskId?: string; content: string; matchStart: number; matchEnd: number; createdAt: string }
 export type RetrievalSourceKind = 'PROJECT_FILES' | 'PROJECT_MEMORY' | 'SESSION_MESSAGES';
+export interface RetrievalReference { queryId: string; candidateId: string }
+export interface RetrievalSelectionItem extends RetrievalReference {
+  sourceKind: RetrievalSourceKind; snapshotId: string; sourceView: string; contentVersion: string; contentDigest: string;
+  excerptDigest: string; location: { relativePath?: string; line?: number; memoryId?: string; memoryVersion?: number; sessionId?: string; messageId?: string; sequence?: number };
+  selectionReason: string; projectId?: string;
+}
 export interface RetrievalCandidate {
   ordinal: number; id: string; contentDigest: string; excerpt: string; freshness: string; observedAt?: string;
   location: {

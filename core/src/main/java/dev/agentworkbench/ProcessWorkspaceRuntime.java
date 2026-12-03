@@ -166,7 +166,7 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
         };
         AgentToolSession tools = observer.tools();
         return objectValue(invoke("RUN", obj("route", route, "apiKey", apiKey, "workspace", workspace, "prompt", prompt, "readOnly", readOnly, "scope", scope,
-            "hasTools", tools != null, "usesRootBuiltinTools", tools != null && tools.usesRootBuiltinTools(), "hasCheckpoints", !observer.checkpointContext().isEmpty(), "definitions", tools == null ? List.of() : tools.definitions(), "permissions", tools == null ? obj() : tools.permissions(), "mcpBindings", mcpBindings),
+            "hasTools", tools != null, "usesRootBuiltinTools", tools != null && tools.usesRootBuiltinTools(), "hasCheckpoints", !observer.checkpointContext().isEmpty(), "hasRetrievalSelection", observer.hasRetrievalSelection(), "definitions", tools == null ? List.of() : tools.definitions(), "permissions", tools == null ? obj() : tools.permissions(), "mcpBindings", mcpBindings),
             cancelled, log, observer, mcpInvoker));
     }
 
@@ -430,13 +430,19 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                     };
                 }
                 case "LOG" -> { log.accept(str(arguments, "text")); yield true; }
-                case "MODEL_BEGIN" -> {
+                case "MODEL_BEGIN", "MODEL_BEGIN_SELECTED" -> {
                     if (!"RUN".equals(method) || observer == null || requestInFlight) throw new ApiException(409, "模型派发不属于原空闲请求边界");
+                    boolean selected = "MODEL_BEGIN_SELECTED".equals(action);
+                    if (selected != observer.hasRetrievalSelection()) throw new ApiException(403, "模型派发与原阶段的检索选择不一致");
                     if (!observer.lastRequestId().isBlank()) {
                         Map<String, Object> previous = store.get("modelRequest", observer.lastRequestId());
                         if ("CONTEXT_COMPACTION".equals(str(previous, "requestKind")) && !"APPLIED".equals(str(map(previous, "contextCompaction"), "status"))) {
                             throw new ApiException(409, "原上下文摘要没有成功应用，不能派发后续请求");
                         }
+                    }
+                    if (selected) {
+                        var prepared = observer.beginSelectedApiRequest(map(arguments, "metadata"));
+                        requestInFlight = "READY".equals(str(prepared, "state")); yield prepared;
                     }
                     requestInFlight = observer.begin(map(arguments, "metadata")); yield requestInFlight;
                 }

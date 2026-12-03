@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { api } from './api';
 import type { ModelRequest } from './types';
 import { Badge, formatTime } from './ui';
+import { RetrievalSelectionList } from './RetrievalSelection';
 
 type RequestPage = { requests: ModelRequest[]; cursor: number; hasMore: boolean };
 const token = (value: number | string | undefined) => typeof value === 'number' ? value.toLocaleString() : '未知';
@@ -64,6 +65,10 @@ export function ModelRequests({ taskId, runId = '', initialQuery = '' }: { taskI
         {request.workspaceWriteLeaseId && <><dt>现场写入保护</dt><dd><code>{request.workspaceWriteLeaseId}</code></dd></>}
         {(request.providerRequestId || request.responseId) && <><dt>供应商</dt><dd>请求 {request.providerRequestId || '未提供'}<br />响应 {request.responseId || '未提供'}{request.responseModel && ` · ${request.responseModel}`}{request.finishReason && ` · ${request.finishReason}`}</dd></>}
       </dl>
+      {request.retrievalContext && <details className="request-retrieval-context"><summary>请求输入中的检索资料（{request.retrievalContext.items.length} 项）</summary>
+        <p>第 {request.retrievalContext.messageIndex + 1} 条消息 · 消息摘要 <code>{request.retrievalContext.messageDigest}</code></p>
+        <RetrievalSelectionList items={request.retrievalContext.items} />
+      </details>}
       {(request.errorType || compaction?.reason) && <p className="agent-run-reason">{request.errorType && <><b>{request.errorType}</b> · </>}{compaction?.reason || request.reason || '运行未取得成功回执'}</p>}
       {request.errorChain && <details><summary>查看异常类型链</summary><pre className="request-output">{request.errorChain}</pre></details>}
       {request.remoteOutcome === 'UNKNOWN' && <p className="form-note">远端执行和费用仍未知，本地停止等待不能证明远端停止。</p>}

@@ -445,6 +445,10 @@ public final class WorkerProcessMain {
                 }
             };
             @Override public boolean begin(Map<String, Object> metadata) { receiptId = ""; return Boolean.TRUE.equals(callback("MODEL_BEGIN", obj("metadata", metadata))); }
+            @Override public boolean hasRetrievalSelection() { return bool(parameters, "hasRetrievalSelection", false); }
+            @Override public Map<String, Object> beginSelectedApiRequest(Map<String, Object> metadata) {
+                receiptId = ""; return valueMap(callback("MODEL_BEGIN_SELECTED", obj("metadata", metadata)));
+            }
             @Override public void end(Map<String, Object> observation) { receiptId = java.util.Objects.toString(callback("MODEL_END", obj("observation", observation)), ""); }
             @Override public String lastRequestId() { return receiptId; }
             @Override public String redactContextSummary(String summary) {

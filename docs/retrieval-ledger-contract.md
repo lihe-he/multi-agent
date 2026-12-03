@@ -1,6 +1,6 @@
 # 公共检索账本存储契约
 
-更新至 2026-12-02，`0.2.0-alpha.50`。本地桌面用户可在一个项目关键词查询中选择项目文件、有效项目记忆和会话消息。同步与异步入口共用来源选择、发布及读取规则。项目 MCP 的 `project_query` 仅允许 `PROJECT_FILES`，桌面任务查询仅允许该任务的 `TASK_WORKSPACE`。
+更新至 2026-12-02，`0.2.0-alpha.51`。本地桌面用户可在一个项目关键词查询中选择项目文件、有效项目记忆和会话消息，并将选中的候选交给同项目任务的初始主 Agent。同步与异步入口共用来源选择、发布及读取规则。项目 MCP 的 `project_query` 仅允许 `PROJECT_FILES`，桌面任务查询仅允许该任务的 `TASK_WORKSPACE`。
 
 ## 项目来源与捕获
 
@@ -29,6 +29,12 @@
 
 `STALE` 返回原候选 ID 和 `ordinal`、空摘录及历史摘要。位置只保留 `memoryId` 与 `memoryVersion`，或 `sessionId`、`messageId` 与 `sequence`。匹配文本、记忆来源、会话标题和任务标签都会隐藏。读取投影不改写账本中的原摘录、覆盖计数或历史排序；各页的 `CURRENT` 仅说明本页读取时的版本。文件候选沿用 `CAPTURED_OBSERVATION`，返回捕获时的摘录。[数据库读取与变更测试](../core/src/test/java/dev/agentworkbench/ProjectDatabaseSourcesTest.java)
 
+## 从项目查询选择任务资料
+
+`POST /api/tasks` 的可选字段 `retrievalSelection` 按发送顺序列出 1 至 8 个 `{queryId,candidateId}` 对。省略字段沿用原任务的默认上下文。显式传空数组、重复项、客户端摘录或其他附加字段均被拒绝。选材必须来自同项目的桌面项目查询，不能借用任务查询、MCP grant 或其他项目的候选。宿主在创建草稿前核对查询、当前项目/绑定/节点、草稿约定以及文件范围。任务只存有序引用和服务端验证的版本元数据，不复制摘录、查询词、自由文本来源或会话标题。带选材的草稿仅自动继承项目规则。[来源核验](../core/src/main/java/dev/agentworkbench/TaskRetrievalSelections.java)
+
+接收范围为标准根 API 任务的 `LEAD/INVESTIGATE` 或 `PIPELINE/DESIGN`。每次实际使用（含压缩）都要核对原根运行、已确认任务、当前阶段 `read/search`、项目绑定与任务的 READY 工作区。文件核对原项目和任务副本的完整内容摘要及命中位置；数据库候选须仍为 `CURRENT`。任一项失败即拒绝整组，不发送部分资料。文件核验是发送前的观察，不能锁定外部文件系统；数据库候选、授权和本地调用承诺在同一个存储边界内复核。已经发出的请求无法因随后撤回而收回。[实际模型请求回执](model-request-contract.md#选中资料的请求回执)
+
 ## 当前存储结构
 
 `RetrievalLedgerSchema.initialize` 复用 `ExecutionStore` 的开库事务。alpha.41 在 schema 16 创建检索表，alpha.49 迁移到 schema 17，增加任务工作区来源并保留已有子表引用。alpha.50 使用 schema 17。DDL 或索引失败会回滚并释放核心目录锁，原有实体、SOURCE 和会话记录保持原有归属。[schema 迁移与约束测试](../core/src/test/java/dev/agentworkbench/RetrievalLedgerSchemaTest.java)
@@ -51,4 +57,6 @@
 2. 状态由预期状态、修订与授权摘要共同推进，并与事件同事务保存。正常路径为 `QUEUED → CAPTURING → RUNNING → COMPLETED|PARTIAL|FAILED`。发布前复核授权，同一个写事务保存全部来源快照、候选、遗漏、查询摘要和终态事件。写入失败时整次发布回滚。如果文件在捕获时发生变化、项目记忆仍有命中，则文件来源记录失败，查询返回 `PARTIAL` 和记忆候选。[发布实现](../core/src/main/java/dev/agentworkbench/RetrievalLedger.java)
 3. 异步请求支持按当前修订取消。未领取的查询可直接收口为 `CANCELLED`，已开始的查询先记录 `CANCEL_REQUESTED`，再由原执行流程确认停止。同步查询不接受取消。授权在发布前变化时收口为 `INTERRUPTED`；重启时未终结查询记为 `INTERRUPTED/CORE_REOPENED_NO_REPLAY`。[队列回执](qa/alpha47-async-query-win32.json)
 
-目前公开能力为关键词检索。符号与语义检索、基于结果的上下文选择、真实模型请求绑定、反馈和 144 次固定评测仍待开发或验收，M1/T31 尚未闭环。schema、任务入口及本版混合查询的验证范围分别见 [alpha.41 QA](qa/alpha41-retrieval-schema-win32.json)、[alpha.49 QA](qa/alpha49-task-query-win32.json) 和 [alpha.50 QA](qa/alpha50-project-query-win32.json)。
+物理目录与任务现场核验前后的节点比较排除正常心跳更新的 `lastSeenAt`；节点其余字段、项目与仓库绑定的比较保留。心跳不改变查询主体或授权版本，真实停用、版本或路径变化仍拒绝继续读取与发送。
+
+目前公开能力为关键词检索，并支持以上限定阶段的上下文选择与请求绑定。符号与语义检索、反馈和 144 次固定评测仍待开发或验收，M1/T31 尚未闭环。验证范围分别见 [alpha.41 schema](qa/alpha41-retrieval-schema-win32.json)、[alpha.49 任务查询](qa/alpha49-task-query-win32.json)、[alpha.50 混合查询](qa/alpha50-project-query-win32.json)和 [alpha.51 任务选材](qa/alpha51-task-retrieval-selection-win32.json)。

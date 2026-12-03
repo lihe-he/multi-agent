@@ -1,8 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, FileCode2, LoaderCircle, MessagesSquare, RefreshCw, Search } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FileCode2, ListPlus, LoaderCircle, MessagesSquare, RefreshCw, Search, X } from 'lucide-react';
 import { api, ApiError, currentConnection } from './api';
 import type { Memory, ProjectQueryResponse, RetrievalCandidate, RetrievalCounts, RetrievalSourceCoverage, RetrievalSourceKind } from './types';
 import { Empty, formatTime, kindLabel, SectionHeading } from './ui';
+import { retrievalLocator, retrievalSourceLabels, selectionLimit, type RetrievalTaskDraft } from './RetrievalSelection';
 import './project-query.css';
 
 const sourceOptions = [
@@ -27,35 +28,41 @@ const completeness = (value?: boolean) => value === true ? '完整' : value === 
 
 type QueryResult = { response: ProjectQueryResponse; cursors: number[] };
 type RequestError = { message: string; retryCursors?: number[] };
+type Pick = { queryId: string; candidateId: string; label: string };
+const selectable = (row: RetrievalCandidate) => row.attribution.sourceKind === 'PROJECT_FILES' ? row.freshness === 'CAPTURED_OBSERVATION' : row.freshness === 'CURRENT';
+const resultAvailable = (status: string) => status === 'COMPLETED' || status === 'PARTIAL';
 
-export function ProjectQuery({ projectId, connected, memories, visible }: {
-  projectId?: string; connected: boolean; memories: Memory[]; visible: boolean;
+export function ProjectQuery({ projectId, connected, memories, visible, onCreateTask }: {
+  projectId?: string; connected: boolean; memories: Memory[]; visible: boolean; onCreateTask: (draft: RetrievalTaskDraft) => void;
 }) {
   const [keyword, setKeyword] = useState('');
   const [sources, setSources] = useState<RetrievalSourceKind[]>(['PROJECT_FILES']);
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<RequestError | null>(null);
   const [busy, setBusy] = useState<'create' | 'read' | null>(null);
+  const [picks, setPicks] = useState<Pick[]>([]);
+  const draft = useRef<AbortController | null>(null);
   const active = useRef<AbortController | null>(null);
   const pendingId = useRef<string | null>(null);
   const resultsStart = useRef<HTMLDivElement>(null), focusNewPage = useRef(false);
   const connection = currentConnection();
   const memoryRevisions = sources.includes('PROJECT_MEMORY') ? JSON.stringify(memories.map(m => [m.id, m.version, m.status])) : '';
   const includesDatabase = sources.some(kind => kind !== 'PROJECT_FILES');
+  const clearSelection = useCallback(() => { draft.current?.abort(); draft.current = null; setPicks([]); }, []);
   const clear = useCallback(() => {
     active.current?.abort(); active.current = null; pendingId.current = null;
-    setResult(null); setError(null); setBusy(null);
-  }, []);
+    clearSelection(); setResult(null); setError(null); setBusy(null);
+  }, [clearSelection]);
   useLayoutEffect(() => {
     clear();
-    return () => active.current?.abort();
+    return () => { active.current?.abort(); draft.current?.abort(); };
   }, [connection, memoryRevisions, clear]);
   useLayoutEffect(() => {
     if (!visible) {
-      active.current?.abort(); active.current = null; setBusy(null); setError(null);
+      active.current?.abort(); active.current = null; clearSelection(); setBusy(null); setError(null);
       if (includesDatabase) setResult(null);
     }
-  }, [visible, includesDatabase]);
+  }, [visible, includesDatabase, clearSelection]);
   useLayoutEffect(() => {
     if (result && focusNewPage.current) {
       focusNewPage.current = false;
@@ -81,7 +88,7 @@ export function ProjectQuery({ projectId, connected, memories, visible }: {
         const path = after === 0 ? '' : `/candidates?afterOrdinal=${after}&limit=${pageSize}`;
         next = await api(`${endpoint}/${encodeURIComponent(queryId)}${path}`, { signal: controller.signal });
       } else {
-        setResult(null);
+        clearSelection(); setResult(null);
         pendingId.current ??= crypto.randomUUID();
         next = await api(endpoint, { method: 'POST', signal: controller.signal, body: JSON.stringify({
           requestId: pendingId.current, condition: { kind: 'KEYWORD_V1', query, sourceKinds: sources, limit: queryLimit },
@@ -92,17 +99,33 @@ export function ProjectQuery({ projectId, connected, memories, visible }: {
           || next.query.condition.query !== query || next.query.condition.sourceKinds.length !== sources.length
           || next.query.condition.sourceKinds.some(kind => !sources.includes(kind))
           || next.page.candidates.some(row => row.attribution.projectId !== projectId || !sources.includes(row.attribution.sourceKind))) {
-        throw new Error('响应与当前项目或查询不一致，请重试。');
+        clearSelection(); throw new Error('响应与当前项目或查询不一致，请重试。');
       }
+      if (!resultAvailable(next.query.status)) clearSelection();
+      else if (queryId) setPicks(previous => previous.filter(ref => !next.page.candidates.some(row => row.id === ref.candidateId && !selectable(row))));
       focusNewPage.current = Boolean(cursors && result?.cursors.at(-1) !== cursors.at(-1));
       setResult({ response: next, cursors: cursors ?? [0] }); pendingId.current = null;
     } catch (cause) {
       if (!current()) return;
-      if (cause instanceof ApiError && cause.status < 500 && cause.status !== 408 && cause.status !== 429) pendingId.current = null;
+      if (cause instanceof ApiError && cause.status < 500 && cause.status !== 408 && cause.status !== 429) { pendingId.current = null; clearSelection(); }
       setError({ message: cause instanceof Error ? cause.message : '无法读取查询结果。', retryCursors: cursors });
     } finally {
       if (active.current === controller && !controller.signal.aborted) { active.current = null; setBusy(null); }
     }
+  }
+
+  function toggleCandidate(row: RetrievalCandidate) {
+    if (!result || !resultAvailable(result.response.query.status) || !selectable(row) || !canSearch || active.current || error) return;
+    const queryId = result.response.query.id;
+    setPicks(previous => previous.some(ref => ref.candidateId === row.id) ? previous.filter(ref => ref.candidateId !== row.id)
+      : previous.length >= selectionLimit ? previous : [...previous, { queryId, candidateId: row.id, label: `${retrievalSourceLabels[row.attribution.sourceKind]} · ${retrievalLocator(row.attribution.sourceKind, row.location)}` }]);
+  }
+
+  function openDraft() {
+    if (!projectId || !result || !canSearch || !picks.length || busy || error || connection !== currentConnection()) return;
+    draft.current?.abort(); const controller = new AbortController(); draft.current = controller;
+    onCreateTask({ projectId, references: picks.map(({ queryId, candidateId }) => ({ queryId, candidateId })), signal: controller.signal,
+      reject: message => { if (!controller.signal.aborted) { clear(); setError({ message }); } } });
   }
 
   if (!visible) return null;
@@ -136,9 +159,16 @@ export function ProjectQuery({ projectId, connected, memories, visible }: {
     {busy === 'read' && <p className="project-query-reading" role="status"><LoaderCircle size={15} className="spin" />正在读取查询记录…</p>}
     {result && !busy && !error && <div className="project-query-page" ref={resultsStart} tabIndex={-1}>
       <QueryDiagnostics response={result.response} onRefresh={() => void run(result.cursors)} />
+      {resultAvailable(result.response.query.status) && (result.response.page.candidates.length > 0 || picks.length > 0) && <section className="retrieval-picks" aria-label="任务资料选择">
+        <div><strong>任务资料</strong><span aria-live="polite">已选 {picks.length} / {selectionLimit} 项</span>
+          {picks.length > 0 && <button className="text-button" onClick={clearSelection}>清空选择</button>}
+          <button className="button secondary small" disabled={!picks.length} onClick={openDraft}><ListPlus size={16} />用所选资料创建任务</button></div>
+        {picks.length > 0 && <ul>{picks.map(pick => <li key={pick.candidateId}>{pick.label}<button className="icon-button" aria-label={`移除 ${pick.label}`} title="移除资料" onClick={() => setPicks(previous => previous.filter(ref => ref.candidateId !== pick.candidateId))}><X size={14} /></button></li>)}</ul>}
+      </section>}
       <Pagination result={result} onPage={cursors => void run(cursors)} label="候选分页（列表顶部）" />
       <div className="project-query-results">
-        {result.response.page.candidates.length ? result.response.page.candidates.map(candidate => <Candidate key={candidate.id} candidate={candidate} />)
+        {result.response.page.candidates.length ? result.response.page.candidates.map(candidate => <Candidate key={candidate.id} candidate={candidate}
+          picked={picks.some(ref => ref.candidateId === candidate.id)} full={picks.length >= selectionLimit} available={resultAvailable(result.response.query.status)} onToggle={() => toggleCandidate(candidate)} />)
           : <QueryEmpty query={result.response.query} />}
       </div>
       <Pagination result={result} onPage={cursors => void run(cursors)} label="候选分页（列表底部）" />
@@ -211,7 +241,7 @@ function QueryEmpty({ query }: { query: ProjectQueryResponse['query'] }) {
   return <Empty icon={<Search size={25} />} title={title} description={description} />;
 }
 
-function Candidate({ candidate }: { candidate: RetrievalCandidate }) {
+function Candidate({ candidate, picked, full, available, onToggle }: { candidate: RetrievalCandidate; picked: boolean; full: boolean; available: boolean; onToggle: () => void }) {
   const { location, freshness } = candidate, source = candidate.attribution.sourceKind;
   const option = sourceOptions.find(({ kind }) => kind === source)!;
   const file = source === 'PROJECT_FILES', memory = source === 'PROJECT_MEMORY';
@@ -227,7 +257,7 @@ function Candidate({ candidate }: { candidate: RetrievalCandidate }) {
     hasExcerpt && location.line !== undefined && `第 ${location.line} 行`,
   ].filter(Boolean);
   return <article data-source-kind={source} data-freshness={freshness}>
-    <header><option.icon size={17} /><strong>{title || option.label}</strong><span className={hasExcerpt ? '' : 'project-query-warning'}>
+    <header><input type="checkbox" className="retrieval-pick" aria-label={`选择第 ${candidate.ordinal} 条作为任务资料`} checked={picked} disabled={!available || !hasExcerpt || (full && !picked)} onChange={onToggle} /><option.icon size={17} /><strong>{title || option.label}</strong><span className={hasExcerpt ? '' : 'project-query-warning'}>
       {captured ? '捕获时的文件' : current ? '读取时版本一致' : freshness === 'STALE' ? '来源已变化' : '来源状态未知'}
     </span></header>
     <p>{[option.label, ...positions].join(' · ')}</p>

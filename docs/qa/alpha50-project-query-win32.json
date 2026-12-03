@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "release": "0.2.0-alpha.50",
   "recordedAt": "2026-12-02",
-  "status": "WINDOWS_TARGETED_PASS",
+  "status": "WINDOWS_TARGETED_PASS_REMOTE_CI_FAILED",
+  "commit": "64fecd9bcd2cbf9583ca934053427d89d2989ddc",
   "scope": "本地桌面项目用户统一检索项目文件、ACTIVE 项目记忆和所属工作台会话的 NOTE、TASK_GOAL 消息。任务工作区和 MCP project_query 保留各自的来源范围。",
   "environment": {
     "platform": "win32",
@@ -124,6 +125,13 @@
       "browserClosed": true,
       "webClosed": true
     },
+    "exactCommitThreePlatformCi": {
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/46889360023",
+      "conclusion": "failure",
+      "macos": { "jobId": 143488946585, "conclusion": "success", "coreTests": 1493, "failures": 0, "errors": 0, "skipped": 40, "webTestsPassed": 304, "logSha256": "63b0a79e2e577facce36090d5f45c153749b41a57c707b82c788b98f32749fcf" },
+      "ubuntu": { "jobId": 143488947059, "conclusion": "failure", "detail": "沙箱步骤在解析 spring-boot-starter-parent:3.5.7 时收到 Maven Central HTTP 429；未运行产品测试。", "logSha256": "2cd03b8215cd4318a07552cc8c56fe5cf041e16b1a0b7d427b06fba15b4356aa" },
+      "windows": { "jobId": 143488947171, "conclusion": "failure", "coreTests": 1493, "failures": 1, "errors": 1, "skipped": 28, "detail": "LanguageAnalysisSupervisorTest.observedChildOutlivingRootCannotDeliverAnEarlyResponse 的临时分析目录仍被进程占用，JUnit 清理失败。TeamExecutionTest.actualDelegationSharesRootBudgetAndDependencySnapshotBeforeGuardedAdoption 得到 UNKNOWN / WORKER_REMOTE_ERROR_UNKNOWN_500，原始触发原因未确认。", "logSha256": "2a229edf2414001bc6f0e8ab41a1e3e89178c0e35e8b749652affb891fcba761" }
+    },
     "versionChecks": {
       "command": "node tools/verify-version.mjs",
       "verifiedVersion": "0.2.0-alpha.50",
@@ -140,7 +148,7 @@
     "分页使用查询头的项目和快照的来源复核候选。非法一致性和含尾随 JSON 的 manifest 在写事务前拒绝，原查询可继续发布。"
   ],
   "releaseLimitations": [
-    "本回执覆盖该 Windows 工作区的定向验证。alpha.50 完整核心 Maven verify、完整 Web 浏览器套件和准确提交的 Windows、Linux、macOS CI 尚未验证。",
+    "本机回执覆盖 Windows 定向验证。准确提交的远端 macOS 作业通过，Ubuntu 在依赖解析时失败，Windows 完整核心有一项失败、一项错误；三端未全部通过。",
     "文件使用观察到的稳定捕获。两个数据库来源共用 SQLite 读事务；文件与数据库不构成同一个时间点快照。",
     "会话来源覆盖工作台备注和任务目标。真实模型上下文绑定、诊断反馈、语义检索及 144 次固定评测仍待验证，完整 M1/T31 验收尚未完成。"
   ]

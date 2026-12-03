@@ -275,6 +275,7 @@ public class WorkbenchEngine {
      * 流程换版在原执行完整停止后确认；新代次以当前现场为基线，旧节点与预算保留。
      */
     private void selectWorkflow(String taskId, Map<String, Object> task, Map<String, Object> body, boolean restart) {
+        if (task.containsKey("retrievalSelection")) throw new ApiException(409, "本任务的检索资料仅授权给原调查或方案阶段，不能改用 Workflow");
         requireState(str(task, "state"), Set.of("DRAFT", "PAUSED", "WAITING_INPUT", "FAILED", "AWAITING_ACCEPTANCE"));
         if (!Set.of("selection", "expectedSnapshotDigest", "expectedRunId", "expectedVersion", "note").containsAll(body.keySet())
                 || !(body.get("selection") instanceof Map<?, ?>) || !(body.get("expectedSnapshotDigest") instanceof String) || !(body.get("expectedRunId") instanceof String)
@@ -992,7 +993,8 @@ public class WorkbenchEngine {
                     capacity.acquire(); store.agentRunWaiting(runId, "RUNNING");
                 };
                 var observer = new RequestObservation(store, catalog, taskId, runId, reserved, () -> cancelled(control), denied,
-                    beforeRequest, tools, 0, checkpoints, source == null ? null : ignored -> obj("source", source.stageInputFacts()));
+                    beforeRequest, tools, 0, checkpoints, source == null ? null : ignored -> obj("source", source.stageInputFacts()),
+                    task.containsKey("retrievalSelection") && "analysis".equals(stageId) ? consume -> selectedForAnalysis(taskId, runId, consume) : null);
                 observation.set(observer);
                 Map<String, Object> result;
                 if (!bindings.isEmpty() && mcp != null) {
@@ -1015,6 +1017,7 @@ public class WorkbenchEngine {
                 String version = runtime.fingerprint(workspace);
                 Map<String, Object> evidence = evidence(stageId, "AGENT", version, "", result);
                 evidence.put("role", stage.get("role")); evidence.put("inputVersion", before); evidence.put("independent", "PROPOSAL".equals(str(stage, "kind")));
+                if (observer.hasRetrievalSelection()) evidence.put("handoffRestricted", true);
                 executionWorker.evidence(taskId, str(operation, "id"), evidence);
                 store.editTask(taskId, value -> recordStageCheckpoint(value, version, stageId, workspace), "CHECKPOINT", "已保存阶段记录与内容标识");
                 checkResult(result, control, denied.get());
@@ -1023,6 +1026,34 @@ public class WorkbenchEngine {
             }
             return null;
         });
+    }
+
+    /**
+     * 从原任务和运行重读阶段、路由与权限，不能借其他角色或现场消费用户选择。
+     */
+    private Map<String, Object> selectedForAnalysis(String taskId, String runId, java.util.function.Function<List<Map<String, Object>>, Map<String, Object>> consume) {
+        var permissions = selectionPermissions(taskId, runId);
+        return new TaskRetrievalSelections(store, runtime).materializeAndApply(taskId, permissions, catalog, items -> {
+            if (!selectionPermissions(taskId, runId).equals(permissions)) throw new ApiException(409, "模型阶段权限已变化");
+            return consume.apply(items);
+        });
+    }
+
+    private Map<String, Object> selectionPermissions(String taskId, String runId) {
+        var task = store.get("task", taskId);
+        var run = store.get("agentRun", runId);
+        String mode = str(task, "mode"), kind = str(run, "kind");
+        if (!("LEAD".equals(mode) && "INVESTIGATE".equals(kind) || "PIPELINE".equals(mode) && "DESIGN".equals(kind))
+                || !taskId.equals(str(run, "taskId")) || !taskId.equals(str(run, "rootTaskId")) || !str(task, "projectId").equals(str(run, "projectId"))
+                || !"analysis".equals(str(run, "stage")) || !"lead".equals(str(run, "role")) || !Boolean.TRUE.equals(run.get("readOnly"))
+                || !"RUNNING".equals(str(run, "state")) || !"API".equals(str(run, "engine")) || !"API".equals(str(map(task, "routeSnapshot"), "engine"))
+                || !str(task, "routeId").equals(str(run, "routeId")) || num(map(task, "routeSnapshot"), "version", 0) != num(run, "routeVersion", -1)
+                || str(task, "workspace").isBlank() || !str(task, "workspace").equals(str(run, "workspace"))
+                || !str(run, "subtaskId").isBlank() || !str(run, "parentRunId").isBlank() || bool(map(task, "collaboration"), "enabled", false)
+                || !map(task, "workflow").isEmpty() || !bool(map(task, "contract"), "confirmed", false)) {
+            throw new ApiException(403, "当前任务或阶段不在检索资料的接收范围");
+        }
+        return map(run, "permissions");
     }
 
     private void collaborativeStage(String taskId, Map<String, Object> stage, Map<String, Object> route, String workspace, String prompt, String before, boolean reserved, Control control, String runId) throws Exception {
@@ -1168,7 +1199,7 @@ public class WorkbenchEngine {
             value.put("repairRounds", num(value, "repairRounds", 0) + 1);
             for (Map<String, Object> stage : objects(value.get("plan"))) { if (Set.of("verify", "review", "delivery").contains(str(stage, "id"))) { stage.put("state", "PENDING"); } }
         }, "REPAIR", reason);
-        String detail = reason + "\n平台最新证据与审查：\n" + cap(mapper.writeValueAsString(obj("evidence", task.get("evidence"), "issues", task.get("issues"))), 70000);
+        String detail = reason + "\n平台最新证据与审查：\n" + cap(mapper.writeValueAsString(obj("evidence", handoffEvidence(task), "issues", task.get("issues"))), 70000);
         Map<String, Object> stage = obj("id", "repair-" + task.get("repairRounds"), "kind", "REPAIR", "title", "有限修复", "role", "developer", "readOnly", false);
         modelStage(taskId, stage, control, false, detail);
     }
@@ -1277,13 +1308,20 @@ public class WorkbenchEngine {
         if ("PROPOSAL".equals(kind)) { text.append("独立提出方案，此轮不会提供其他角色提案。共识不能代替证据。\n"); }
         else if (!"REVIEW".equals(kind)) {
             Set<String> invalidated = new java.util.HashSet<>(strings(task.get("invalidatedEvidence")));
-            List<Map<String, Object>> handoffs = objects(task.get("evidence")).stream().filter(item -> "AGENT".equals(str(item, "kind")) && !invalidated.contains(str(item, "id"))).map(item -> obj("stage", item.get("stage"), "output", cap(str(item, "output"), 12000), "version", item.get("version"))).toList();
+            List<Map<String, Object>> handoffs = handoffEvidence(task).stream().filter(item -> "AGENT".equals(str(item, "kind")) && !invalidated.contains(str(item, "id"))).map(item -> obj("stage", item.get("stage"), "output", cap(str(item, "output"), 12000), "version", item.get("version"))).toList();
             text.append("\n已完成阶段交接资料：").append(mapper.writeValueAsString(handoffs));
         }
         if ("CRITIQUE".equals(kind)) { text.append("\n对各提案交叉质疑，追溯原始证据，不把重复引用当独立支持。\n"); }
         if ("SYNTHESIS".equals(kind)) { text.append("\n汇总推荐、异议、未知和可推翻条件。不能把一致意见标为验证通过。\n"); }
         if (Set.of("IMPLEMENT", "REPAIR").contains(kind)) { text.append("\n现在实际修改任务目录完成需求，不只给建议。保留已有注释，新增 Java 文档注释必须使用标准多行格式。测试和构建配置变更必须明确说明。\n"); }
         text.append(extra); return text.toString();
+    }
+
+    /**
+     * 选中资料仅授权原分析阶段，模型有可能在回复中回显摘录。
+     */
+    private List<Map<String, Object>> handoffEvidence(Map<String, Object> task) {
+        return objects(task.get("evidence")).stream().filter(item -> !bool(item, "handoffRestricted", false)).toList();
     }
 
     private void checkScope(String taskId) {

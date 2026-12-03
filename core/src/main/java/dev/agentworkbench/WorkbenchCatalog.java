@@ -298,6 +298,17 @@ public class WorkbenchCatalog {
             }
         }
         Map<String, Object> route = store.get("route", required(body, "routeId", 100));
+        boolean hasSelection = body.containsKey("retrievalSelection");
+        if (hasSelection) {
+            if (!(body.get("retrievalSelection") instanceof List<?> refs) || refs.isEmpty() || refs.size() > 8) {
+                throw new ApiException(400, "检索资料须包含 1 至 8 个候选引用");
+            }
+            if (scheduled || !"API".equals(str(route, "engine")) || !bool(route, "enabled", false)
+                    || !Set.of("LEAD", "PIPELINE").contains(str(body, "mode")) || body.containsKey("workflow")
+                    || bool(map(body, "collaboration"), "enabled", false)) {
+                throw new ApiException(400, "选中的检索资料需要启用的 API 路由及明确的主副或流水线模式，供根任务的首次调查或方案阶段使用");
+            }
+        }
         Map<String, Object> locks = new java.util.LinkedHashMap<>(map(body, "locks"));
         if (!BudgetPolicy.matchesLocks(route, locks)) { throw new ApiException(409, "所选运行器不满足硬锁定，不能自动解除"); }
         Map<String, Object> requested = map(body, "contract");
@@ -324,9 +335,11 @@ public class WorkbenchCatalog {
         Map<String, Object> result = validator.validate(obj("stages", plan, "permissions", contract.get("permissions"), "maxRoles", 6, "inputs", List.of("contract")));
         if (!bool(result, "valid", false)) { throw new ApiException(400, "计划未通过检查：" + result.get("errors")); }
         List<Map<String, Object>> context = new ArrayList<>();
-        for (Map<String, Object> memory : store.list("memory")) {
-            if (str(project, "id").equals(str(memory, "projectId")) && "ACTIVE".equals(str(memory, "status"))) {
-                context.add(obj("id", memory.get("id"), "kind", memory.get("kind"), "content", memory.get("content"), "source", memory.get("source"), "version", memory.get("version")));
+        if (!hasSelection) {
+            for (Map<String, Object> memory : store.list("memory")) {
+                if (str(project, "id").equals(str(memory, "projectId")) && "ACTIVE".equals(str(memory, "status"))) {
+                    context.add(obj("id", memory.get("id"), "kind", memory.get("kind"), "content", memory.get("content"), "source", memory.get("source"), "version", memory.get("version")));
+                }
             }
         }
         context.addAll(projectRules(str(execution, "sourcePath"), selection));
@@ -355,6 +368,10 @@ public class WorkbenchCatalog {
         String sessionId = str(body, "sessionId");
         if (!sessionId.isBlank()) { store.session(str(project, "id"), sessionId); task.put("sessionId", sessionId); }
         execution.put("queryPermissions", dev.agentworkbench.publicsearch.TaskQueryPolicy.snapshot(contract, num(execution, "version", 0)));
+        if (hasSelection) {
+            var references = new TaskRetrievalSelections(store, runtime).freeze(str(project, "id"), contract, execution, body.get("retrievalSelection"));
+            task.put("retrievalSelection", references);
+        }
         return store.createTask(task);
     }
 

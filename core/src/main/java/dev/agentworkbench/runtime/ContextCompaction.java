@@ -1,8 +1,10 @@
 package dev.agentworkbench.runtime;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -18,7 +20,7 @@ import java.util.Set;
 public final class ContextCompaction {
     static final int TURN_INTERVAL = 99;
     static final int SOFT_LIMIT_BYTES = 1_000_000;
-    static final int HARD_LIMIT_BYTES = 1_500_000;
+    public static final int HARD_LIMIT_BYTES = 1_500_000;
     public static final int MAX_RECENT_TURNS = 8;
     static final int MAX_REQUESTS_PER_RUN = 1_000;
     public static final int MAX_SUMMARY_CHARS = 16_000;
@@ -27,12 +29,15 @@ public final class ContextCompaction {
 
     private ContextCompaction() { }
 
-    static boolean due(int turnsSinceCompaction, int messageBytes) {
+    public static boolean due(int turnsSinceCompaction, int messageBytes) {
         return turnsSinceCompaction >= TURN_INTERVAL || messageBytes >= SOFT_LIMIT_BYTES;
     }
 
-    static int messageBytes(ObjectMapper json, List<Map<String, Object>> messages) throws Exception {
-        return json.writeValueAsBytes(messages).length;
+    /**
+     * 按 HTTP 请求字符串的 UTF-8 编码计算消息数组大小，补充平面字符仍为四字节。
+     */
+    public static int messageBytes(ObjectMapper json, Object messages) throws JsonProcessingException {
+        return json.writeValueAsString(messages).getBytes(StandardCharsets.UTF_8).length;
     }
 
     static String digest(ObjectMapper json, Object value) throws Exception {
@@ -79,6 +84,10 @@ public final class ContextCompaction {
     }
 
     static List<Map<String, Object>> project(ObjectMapper json, List<Map<String, Object>> messages, String summary) throws Exception {
+        return project(json, messages, summary, 0);
+    }
+
+    static List<Map<String, Object>> project(ObjectMapper json, List<Map<String, Object>> messages, String summary, int additionalMessageBytes) throws Exception {
         if (messages.size() < 2 || !"system".equals(text(messages.get(0), "role")) || !"user".equals(text(messages.get(1), "role"))) {
             throw new IllegalArgumentException("原始系统规则和任务目标缺失，不能压缩上下文");
         }
@@ -91,7 +100,7 @@ public final class ContextCompaction {
             int first = turns.size() - keep;
             for (int index = first; index < turns.size(); index++) projected.addAll(turns.get(index));
             projected.addAll(history.pending());
-            if (messageBytes(json, projected) <= SOFT_LIMIT_BYTES) return projected;
+            if (messageBytes(json, projected) + additionalMessageBytes <= SOFT_LIMIT_BYTES) return projected;
         }
         throw new IllegalArgumentException("结构化摘要和保留的完整近期轮次仍超过上下文预触发上限");
     }

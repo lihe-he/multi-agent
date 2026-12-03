@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Bot, Check, FolderOpen, GitBranch, Layers3, LockKeyhole, Network, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
-import { api, currentConnection, post, setConnection } from './api';
+import { api, ApiError, currentConnection, post, setConnection } from './api';
 import type { AgentDefinition, ExecutionNode, Memory, Profile, Project, RepositoryBinding, Route, Task } from './types';
 import { Field, lines, Modal, SaveButton } from './ui';
 import { WorkspacePicker } from './WorkspacePicker';
 import type { WorkspaceChoice } from './types';
 import { currentWorkflowSelection, WorkflowPicker } from './WorkflowPicker';
 import type { ReviewedWorkflowSelection } from './WorkflowPicker';
+import type { RetrievalTaskDraft } from './RetrievalSelection';
 import './task-dialog.css';
 
 type DialogProps = { onClose: () => void; onSaved: () => void };
@@ -30,21 +31,22 @@ export function ProjectDialog({ onClose, onSaved }: DialogProps) {
   </form></Modal>;
 }
 
-export function TaskDialog({ projects, routes, bindings = [], nodes = [], selectedProject, sessionId, onClose, onCreated }: { projects: Project[]; routes: Route[]; bindings?: RepositoryBinding[]; nodes?: ExecutionNode[]; selectedProject: string; sessionId?: string; onClose: () => void; onCreated: (task: Task) => void }) {
+export function TaskDialog({ projects, routes, bindings = [], nodes = [], selectedProject, sessionId, retrieval, onClose, onCreated }: { projects: Project[]; routes: Route[]; bindings?: RepositoryBinding[]; nodes?: ExecutionNode[]; selectedProject: string; sessionId?: string; retrieval?: RetrievalTaskDraft; onClose: () => void; onCreated: (task: Task) => void }) {
   const [projectId, setProjectId] = useState(selectedProject || projects[0]?.id || '');
   const [title, setTitle] = useState(''); const [goal, setGoal] = useState('');
-  const [mode, setMode] = useState('AUTO'); const [routeId, setRouteId] = useState(routes.find(r => r.enabled !== false)?.id || '');
+  const availableRoutes = routes.filter(r => r.enabled !== false && (!retrieval || r.engine === 'API'));
+  const [mode, setMode] = useState(retrieval ? 'LEAD' : 'AUTO'); const [routeId, setRouteId] = useState(availableRoutes[0]?.id || '');
   const [useWorkflow, setUseWorkflow] = useState(false); const [reviewedWorkflow, setReviewedWorkflow] = useState<ReviewedWorkflowSelection | null>(null);
   const [workflowInvalidation, setWorkflowInvalidation] = useState(0);
   const [scope, setScope] = useState('.'); const [acceptance, setAcceptance] = useState(''); const [commands, setCommands] = useState('');
   const [maxCalls, setMaxCalls] = useState(128); const [reserveCalls, setReserveCalls] = useState(6);
-  const [lockRoute, setLockRoute] = useState(false); const [lockModel, setLockModel] = useState(false);
-  const [lockEngine, setLockEngine] = useState(false); const [lockProvider, setLockProvider] = useState(false);
+  const [lockRoute, setLockRoute] = useState(!!retrieval); const [lockModel, setLockModel] = useState(false);
+  const [lockEngine, setLockEngine] = useState(!!retrieval); const [lockProvider, setLockProvider] = useState(false);
   const [includeChanges, setIncludeChanges] = useState(false);
   const [workspaceChoice, setWorkspaceChoice] = useState<WorkspaceChoice | null>(null);
   const [definitions, setDefinitions] = useState<AgentDefinition[]>([]); const [selectedDefinitions, setSelectedDefinitions] = useState<string[]>([]);
   const [definitionRefresh, setDefinitionRefresh] = useState(0);
-  const [delegation, setDelegation] = useState(true); const [maxActive, setMaxActive] = useState(6); const [maxDepth, setMaxDepth] = useState(3); const [maxTotal, setMaxTotal] = useState(24);
+  const [delegation, setDelegation] = useState(!retrieval); const [maxActive, setMaxActive] = useState(6); const [maxDepth, setMaxDepth] = useState(3); const [maxTotal, setMaxTotal] = useState(24);
   const [mcpTools, setMcpTools] = useState<{ serverId: string; serverName: string; name: string; description?: string; configVersion: number; definitionVersion: string; inputSchema: Record<string, unknown>; available: boolean; disabledReason?: string }[]>([]);
   const [mcpSelections, setMcpSelections] = useState<Record<string, { argumentsText: string; timeoutMs: number }>>({});
   const [mcpMaxCalls, setMcpMaxCalls] = useState(8); const [mcpMaxDurationMs, setMcpMaxDurationMs] = useState(240000);
@@ -60,12 +62,13 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
   const binding = availableBindings.find(binding => binding.id === bindingId) || availableBindings.find(binding => binding.id === project?.repositoryBindingId) || availableBindings[0];
   const executionNode = nodes.find(node => node.id === binding?.executionNodeId);
   useEffect(() => {
+    if (retrieval) return;
     let active = true;
     api<AgentDefinition[]>(`/agent-definitions?projectId=${encodeURIComponent(projectId)}`).then(value => {
       if (active) { const available = Array.isArray(value) ? value.filter(definition => definition.enabled) : []; setDefinitions(available); setSelectedDefinitions(available.filter(definition => !definition.routeId || definition.routeId === routeId).map(definition => definition.id)); }
     }).catch(() => { if (active) { setDefinitions([]); setSelectedDefinitions([]); } });
     return () => { active = false; };
-  }, [projectId, routeId, definitionRefresh]);
+  }, [projectId, routeId, definitionRefresh, retrieval]);
   useEffect(() => {
     if (!projectId) { setMcpTools([]); return; }
     let active = true;
@@ -77,6 +80,7 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
     setBusy(true); setError('');
     let submittedWorkflow = false;
     try {
+      if (retrieval && (retrieval.signal.aborted || retrieval.projectId !== projectId || !availableRoutes.some(r => r.id === routeId) || !['LEAD', 'PIPELINE'].includes(mode) || useWorkflow || delegation)) throw new Error('请核对资料所属项目、API 路由和运行阶段。');
       if (binding && (!workspaceChoice || workspaceChoice.bindingId !== binding.id || workspaceChoice.bindingVersion !== binding.version)) throw new Error('请先读取并确认当前仓库的有效启动提交与现场选择。');
       if (binding && !executionNode?.enabled) throw new Error('当前执行节点尚未启用，请刷新配置后再创建任务。');
       if (useWorkflow && !workflow) throw new Error('请完成流程检查并确认运行路由。');
@@ -92,23 +96,29 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
       if (mcpBindings.length && route?.engine !== 'API') throw new Error('MCP 固定动作目前只支持 API 运行路由。');
       const collaboration = { enabled: delegation && route?.engine === 'API' && selectedDefinitions.length > 0, definitionIds: selectedDefinitions, definitionVersions: Object.fromEntries(definitions.filter(definition => selectedDefinitions.includes(definition.id)).map(definition => [definition.id, definition.version])), maxActive, maxDepth, maxTotal, allowedRouteIds: definitions.filter(definition => selectedDefinitions.includes(definition.id) && definition.routeId).map(definition => definition.routeId!) };
       submittedWorkflow = useWorkflow;
-      const task = await post<Task>('/tasks', { projectId, ...(binding && executionNode ? { repositoryBindingId: binding.id, bindingVersion: binding.version, nodeVersion: executionNode.version } : {}), ...(workspaceChoice ? { workspaceSelection: workspaceChoice.input } : {}), ...(sessionId ? { sessionId } : {}), ...(useWorkflow ? { workflow } : {}), title, goal, mode, routeId, contract: { scope: lines(scope), acceptance: lines(acceptance), commands: lines(commands) }, budget: { maxCalls, reserveCalls }, collaboration, mcpBindings, mcpBudget: { maxCalls: mcpMaxCalls, maxDurationMs: mcpMaxDurationMs }, locks, includeChanges: workspaceChoice?.includeChanges ?? includeChanges });
+      const body = { projectId, ...(binding && executionNode ? { repositoryBindingId: binding.id, bindingVersion: binding.version, nodeVersion: executionNode.version } : {}), ...(workspaceChoice ? { workspaceSelection: workspaceChoice.input } : {}), ...(sessionId ? { sessionId } : {}), ...(useWorkflow ? { workflow } : {}), ...(retrieval ? { retrievalSelection: retrieval.references } : {}), title, goal, mode, routeId, contract: { scope: lines(scope), acceptance: lines(acceptance), commands: lines(commands) }, budget: { maxCalls, reserveCalls }, collaboration, mcpBindings, mcpBudget: { maxCalls: mcpMaxCalls, maxDurationMs: mcpMaxDurationMs }, locks, includeChanges: workspaceChoice?.includeChanges ?? includeChanges };
+      const task = await api<Task>('/tasks', { method: 'POST', body: JSON.stringify(body), signal: retrieval?.signal });
+      if (retrieval?.signal.aborted) return;
+      if (retrieval && task.projectId !== retrieval.projectId) throw new Error('返回的任务与资料所属项目不符，请在任务列表核对结果。');
       onCreated(task); onClose();
     } catch (e) {
+      if (retrieval && e instanceof ApiError && [401, 403, 404, 409].includes(e.status)) { retrieval.reject(`${e.message}。请重新检索并核对资料。`); return; }
       if (submittedWorkflow) { setReviewedWorkflow(null); setWorkflowInvalidation(value => value + 1); }
       setError((e as Error).message);
     } finally { setBusy(false); }
   }
-  return <Modal wide scrollable title="创建研发任务" description="先明确目标和完成约定，再确认平台生成的协作计划。" onClose={onClose}><form onSubmit={submit}><div className="form-body">
-    <div className="form-grid"><Field label="所属项目"><select disabled={busy || !!sessionId} value={projectId} onChange={e => { setProjectId(e.target.value); setReviewedWorkflow(null); }} required>{projects.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></Field><Field label="任务名称"><input required value={title} onChange={e => setTitle(e.target.value)} placeholder="给这次工作一个清晰的名称" maxLength={180} /></Field></div>
+  const close = () => { if (!retrieval || !busy) onClose(); };
+  return <Modal wide scrollable title="创建研发任务" description="先明确目标和完成约定，再确认平台生成的协作计划。" onClose={close}><form onSubmit={submit}><div className="form-body">
+    {retrieval && <div className="info-box"><ShieldCheck size={18} /><div><b>已选 {retrieval.references.length} 项检索资料</b><p>{mode === 'PIPELINE' ? '仅供根 Agent 的方案阶段使用。' : '仅供根 Agent 的调查阶段使用。'} 创建草稿不会发送资料。</p></div></div>}
+    <div className="form-grid"><Field label="所属项目"><select disabled={busy || !!sessionId || !!retrieval} value={projectId} onChange={e => { setProjectId(e.target.value); setReviewedWorkflow(null); }} required>{projects.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></Field><Field label="任务名称"><input required value={title} onChange={e => setTitle(e.target.value)} placeholder="给这次工作一个清晰的名称" maxLength={180} /></Field></div>
     {binding && <><Field label="执行仓库绑定"><select value={binding.id} onChange={event => setBindingId(event.target.value)}>{availableBindings.map(binding => <option key={binding.id} value={binding.id}>{binding.name} · v{binding.version}</option>)}</select></Field><p className="form-note execution-source">{executionNode?.name || binding.executionNodeId} · 节点 v{executionNode?.version} · <code>{binding.path}</code></p></>}
     {binding && <WorkspacePicker key={binding.id} bindingId={binding.id} bindingVersion={binding.version} onChange={setWorkspaceChoice} />}
     <Field label="你希望完成什么？"><textarea className="goal-input" required rows={3} value={goal} onChange={e => setGoal(e.target.value)} placeholder="描述用户行为、现有问题、预期结果，以及需要遵守的约束…" /></Field>
-    {!useWorkflow && <Field label="协作方式"><div className="mode-picker">{[
+    {!useWorkflow && <fieldset className="field task-mode"><legend>协作方式</legend><div className="mode-picker">{[
       { id: 'AUTO', title: '自动选择', sub: '根据任务推荐', icon: Sparkles }, { id: 'LEAD', title: '主副协作', sub: '调查、拆分与实现', icon: Network },
       { id: 'ROUNDTABLE', title: '圆桌讨论', sub: '独立提案与质疑', icon: Bot }, { id: 'PIPELINE', title: '研发流水线', sub: '明确阶段与门禁', icon: Layers3 },
-    ].map(m => <button type="button" key={m.id} className={`mode-choice ${mode === m.id ? 'selected' : ''}`} onClick={() => setMode(m.id)}><m.icon size={20} /><strong>{m.title}</strong><small>{m.sub}</small>{mode === m.id && <Check size={13} className="mode-check" />}</button>)}</div></Field>}
-    <label className="checkbox-card"><input type="checkbox" checked={useWorkflow} disabled={busy} onChange={event => { setUseWorkflow(event.target.checked); setReviewedWorkflow(null); }} /><span><b>使用版本化流程</b><small>选择内置或已发布流程，并核对节点依赖与职责。</small></span></label>
+    ].filter(m => !retrieval || m.id === 'LEAD' || m.id === 'PIPELINE').map(m => <button type="button" key={m.id} disabled={busy} aria-pressed={mode === m.id} className={`mode-choice ${mode === m.id ? 'selected' : ''}`} onClick={() => setMode(m.id)}><m.icon size={20} /><strong>{m.title}</strong><small>{m.sub}</small>{mode === m.id && <Check size={13} className="mode-check" />}</button>)}</div></fieldset>}
+    {!retrieval && <label className="checkbox-card"><input type="checkbox" checked={useWorkflow} disabled={busy} onChange={event => { setUseWorkflow(event.target.checked); setReviewedWorkflow(null); }} /><span><b>使用版本化流程</b><small>选择内置或已发布流程，并核对节点依赖与职责。</small></span></label>}
     {useWorkflow && (workflowContext ? <WorkflowPicker key={`${projectId}:${routeId}`} context={workflowContext} invalidation={workflowInvalidation} disabled={busy} onChange={setReviewedWorkflow} /> : <p className="form-note">请先选择项目及支持逐请求记录的 API 运行路由。</p>)}
     <div className="form-divider"><ShieldCheck size={16} /><span>完成约定</span><small>在执行前固定，作为验证与审查依据</small></div>
     <div className="form-grid"><Field label="验收条件" hint="每行一项，描述可以验证的结果。"><textarea required rows={4} value={acceptance} onChange={e => setAcceptance(e.target.value)} placeholder={'目标功能在正常输入下可用\n边界与错误场景有明确处理\n通过现有回归检查'} /></Field><Field label="必要验证命令" hint="每行一条，在任务工作目录内执行。"><textarea required rows={4} value={commands} onChange={e => setCommands(e.target.value)} placeholder={'npm test\nnpm run build'} className="mono" /></Field></div>
@@ -126,22 +136,23 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
       <div className="form-grid"><Field label="MCP 最大调用数"><input type="number" min={1} max={64} value={mcpMaxCalls} onChange={event => setMcpMaxCalls(Number(event.target.value))} /></Field><Field label="MCP 总超时承诺（毫秒）"><input type="number" min={1000} max={3600000} step={1000} value={mcpMaxDurationMs} onChange={event => setMcpMaxDurationMs(Number(event.target.value))} /></Field></div>
     </div>}
     <div className="form-divider"><LockKeyhole size={16} /><span>执行资源与预算</span></div>
-    <div className="form-grid three"><Field label="首选运行路由"><select required disabled={busy} value={routeId} onChange={e => { setRouteId(e.target.value); setReviewedWorkflow(null); }}><option value="">请选择运行器</option>{routes.filter(r => r.enabled !== false).map(r => <option key={r.id} value={r.id}>{r.name} · {r.engine}</option>)}</select></Field><Field label="总调用预算"><input type="number" min={2} max={1000} value={maxCalls} onChange={e => setMaxCalls(Number(e.target.value))} /></Field><Field label="验证与审查预留"><input type="number" min={1} max={999} value={reserveCalls} onChange={e => setReserveCalls(Number(e.target.value))} /></Field></div>
+    <div className="form-grid three"><Field label="首选运行路由"><select required disabled={busy} value={routeId} onChange={e => { setRouteId(e.target.value); setReviewedWorkflow(null); }}><option value="">请选择运行器</option>{availableRoutes.map(r => <option key={r.id} value={r.id}>{r.name} · {r.engine}</option>)}</select></Field><Field label="总调用预算"><input type="number" min={2} max={1000} value={maxCalls} onChange={e => setMaxCalls(Number(e.target.value))} /></Field><Field label="验证与审查预留"><input type="number" min={1} max={999} value={reserveCalls} onChange={e => setReserveCalls(Number(e.target.value))} /></Field></div>
     <div className="checkbox-row">
-      <label><input type="checkbox" checked={lockRoute} disabled={busy} onChange={e => { setReviewedWorkflow(null); setLockRoute(e.target.checked); }} />锁定此路由</label>
+      <label><input type="checkbox" checked={lockRoute} disabled={busy || !!retrieval} onChange={e => { setReviewedWorkflow(null); setLockRoute(e.target.checked); }} />锁定此路由</label>
       <label><input type="checkbox" checked={lockModel} disabled={busy || !route?.model} onChange={e => { setReviewedWorkflow(null); setLockModel(e.target.checked); }} />锁定此模型</label>
-      <label><input type="checkbox" checked={lockEngine} disabled={busy || !route} onChange={e => { setReviewedWorkflow(null); setLockEngine(e.target.checked); }} />锁定此引擎</label>
+      <label><input type="checkbox" checked={lockEngine} disabled={busy || !!retrieval || !route} onChange={e => { setReviewedWorkflow(null); setLockEngine(e.target.checked); }} />锁定此引擎</label>
       <label><input type="checkbox" checked={lockProvider} disabled={busy || !route?.provider} onChange={e => { setReviewedWorkflow(null); setLockProvider(e.target.checked); }} />锁定此供应商</label>
     </div>
     <p className="form-note">CLI 按会话记录软预算；API 按实际请求累计。开发不能占用验证预留，故障切换遵守硬锁定。</p>
-    <div className="form-divider"><Bot size={16} /><span>动态副 Agent 与团队</span><small>继承同一根预算、范围与硬锁定</small></div>
+    {!retrieval && <><div className="form-divider"><Bot size={16} /><span>动态副 Agent 与团队</span><small>继承同一根预算、范围与硬锁定</small></div>
     {route?.engine === 'API' && <button type="button" className="text-button" onClick={() => { setDefinitionRefresh(current => current + 1); setError(''); }}>刷新副 Agent 定义</button>}
     <label className="checkbox-card"><input type="checkbox" disabled={route?.engine !== 'API' || !definitions.length} checked={delegation && route?.engine === 'API' && definitions.length > 0} onChange={event => setDelegation(event.target.checked)} /><span><b>允许在执行中创建副 Agent</b><small>{route?.engine === 'API' ? '副任务使用独立现场，父 Agent 等待时释放模型容量。以下选择同时确认可使用的定义和运行路由。' : '此运行器不能确认挂起，请使用 API 路由进行动态委派。'}</small></span></label>
     {delegation && route?.engine === 'API' && <><div className="checkbox-row">{definitions.map(definition => <label key={definition.id}><input type="checkbox" checked={selectedDefinitions.includes(definition.id)} onChange={event => setSelectedDefinitions(current => event.target.checked ? [...current, definition.id] : current.filter(id => id !== definition.id))} />{definition.name} v{definition.version} · {routes.find(value => value.id === definition.routeId)?.name || '根任务路由'}</label>)}</div><div className="form-grid three"><Field label="活动或排队 Agent 上限"><input type="number" min={2} max={6} value={maxActive} onChange={event => setMaxActive(Number(event.target.value))} /></Field><Field label="最大委派深度"><input type="number" min={1} max={4} value={maxDepth} onChange={event => setMaxDepth(Number(event.target.value))} /></Field><Field label="根累计委派上限"><input type="number" min={1} max={64} value={maxTotal} onChange={event => setMaxTotal(Number(event.target.value))} /></Field></div></>}
+    </>}
     {!binding && project?.dirty && <label className="checkbox-card"><input type="checkbox" checked={includeChanges} onChange={e => setIncludeChanges(e.target.checked)} /><span><b>带入当前未提交修改</b><small>在隔离副本中执行，保留原项目与暂存状态。实际支持范围由核心检查。</small></span></label>}
     <ErrorMessage error={error} />
-    {!routes.some(r => r.enabled !== false) && <div className="form-error">请先在「资源与设置」中配置一个运行器。</div>}
-  </div><footer><span className="footer-hint">创建后仍需确认计划才会执行</span><button type="button" className="button secondary" onClick={onClose}>取消</button><SaveButton busy={busy} disabled={useWorkflow && !workflow}>生成任务计划</SaveButton></footer></form></Modal>;
+    {!availableRoutes.length && <div className="form-error">{retrieval ? '当前没有已启用的 API 路由，请在「资源与设置」中配置后再创建任务。' : '请先在「资源与设置」中配置一个运行器。'}</div>}
+  </div><footer><span className="footer-hint">创建后仍需确认计划才会执行</span><button type="button" className="button secondary" disabled={!!retrieval && busy} onClick={close}>取消</button><SaveButton busy={busy} disabled={(useWorkflow && !workflow) || (!!retrieval && !availableRoutes.some(r => r.id === routeId))}>生成任务计划</SaveButton></footer></form></Modal>;
 }
 
 export function RouteDialog({ route, onClose, onSaved }: DialogProps & { route?: Route }) {

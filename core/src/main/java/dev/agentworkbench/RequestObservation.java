@@ -36,6 +36,12 @@ final class RequestObservation implements ModelCallObserver {
     private final int maxCalls;
     private final CheckpointLedger checkpoints;
     private final Function<Map<String, Object>, Map<String, Object>> stageInput;
+    @FunctionalInterface
+    interface SelectionSource {
+        Map<String, Object> withCurrent(Function<List<Map<String, Object>>, Map<String, Object>> consume);
+    }
+
+    private final SelectionSource selectedItems;
     private String requestId = "";
     private String receiptId = "";
     /**
@@ -55,20 +61,32 @@ final class RequestObservation implements ModelCallObserver {
 
     RequestObservation(ExecutionStore store, WorkbenchCatalog catalog, String taskId, String runId, boolean reserved, BooleanSupplier cancelled, AtomicBoolean denied, Runnable before, AgentToolSession tools, int maxCalls, CheckpointLedger checkpoints,
                        Function<Map<String, Object>, Map<String, Object>> stageInput) {
+        this(store, catalog, taskId, runId, reserved, cancelled, denied, before, tools, maxCalls, checkpoints, stageInput, null);
+    }
+
+    RequestObservation(ExecutionStore store, WorkbenchCatalog catalog, String taskId, String runId, boolean reserved, BooleanSupplier cancelled, AtomicBoolean denied, Runnable before, AgentToolSession tools, int maxCalls, CheckpointLedger checkpoints,
+                       Function<Map<String, Object>, Map<String, Object>> stageInput, SelectionSource selectedItems) {
         this.store = store; this.catalog = catalog; this.taskId = taskId; this.runId = runId; this.reserved = reserved;
         this.cancelled = cancelled; this.denied = denied; this.before = before; this.tools = tools; this.maxCalls = maxCalls;
         this.checkpoints = checkpoints;
         this.stageInput = stageInput;
+        this.selectedItems = selectedItems;
     }
 
-    @Override
-    public synchronized boolean begin(Map<String, Object> metadata) {
+    private boolean prepareDispatch() {
         preparedSummary = null;
         if (cancelled.getAsBoolean()) return false;
         before.run();
         if (cancelled.getAsBoolean()) return false;
         if (maxCalls > 0 && num(store.get("agentRun", runId), "calls", 0) >= maxCalls) { denied.set(true); return false; }
         if (!requestId.isBlank()) end(obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "MISSING_OBSERVATION", "reason", "前次请求缺少观测回执"));
+        return true;
+    }
+
+    @Override
+    public synchronized boolean begin(Map<String, Object> metadata) {
+        if (hasRetrievalSelection() || metadata.containsKey("retrievalContext")) throw new ApiException(403, "检索资料只能由原选择派发");
+        if (!prepareDispatch()) return false;
         Map<String, Object> safeInput = new LinkedHashMap<>(metadata);
         if (safeInput.containsKey("inputPreview")) {
             String redacted = redactPreview(str(safeInput, "inputPreview"));
@@ -77,6 +95,27 @@ final class RequestObservation implements ModelCallObserver {
         receiptId = ""; requestId = store.beginModelRequest(taskId, runId, reserved, safeInput);
         if (requestId.isBlank()) denied.set(true);
         return !requestId.isBlank();
+    }
+
+    @Override public boolean hasRetrievalSelection() { return selectedItems != null; }
+
+    @Override
+    public synchronized Map<String, Object> beginSelectedApiRequest(Map<String, Object> metadata) {
+        if (!hasRetrievalSelection() || metadata.containsKey("retrievalContext")) throw new ApiException(403, "该模型阶段没有检索资料授权");
+        if (!prepareDispatch()) return obj("state", "DENIED");
+        try {
+            return selectedItems.withCurrent(items -> {
+                var selected = SelectedRequestInput.prepare(metadata, items, catalog::redact);
+                if (cancelled.getAsBoolean()) return obj("state", "DENIED");
+                receiptId = "";
+                requestId = store.beginSelectedModelRequest(taskId, runId, reserved, selected);
+                if (requestId.isBlank()) { denied.set(true); return obj("state", "DENIED"); }
+                return obj("state", "READY", "input", selected.wireInput(), "addedMessageBytes", selected.addedMessageBytes());
+            });
+        } catch (ApiException exception) {
+            if (exception.status() < 500) return obj("state", "REJECTED", "reason", exception.status() == 413 ? "CONTEXT_LIMIT" : "SOURCE_UNAVAILABLE");
+            throw exception;
+        }
     }
 
     @Override

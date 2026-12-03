@@ -35,6 +35,20 @@
 .project-query-results dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 6px 0 0; font-size: 12px; }
 .project-query-results dd { margin: 0; }
 .project-query-paging { justify-content: center; padding: 14px var(--query-inset); border-top: 1px solid var(--border); }
+.retrieval-picks { padding: 12px var(--query-inset); border-top: 1px solid var(--border); }
+.retrieval-picks > div, .retrieval-picks li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; }
+.retrieval-picks > div .button { margin-inline-start: auto; }
+.retrieval-picks ul { padding: 0; margin: 6px 0 0; list-style: none; }
+.retrieval-picks li { color: var(--text-secondary); overflow-wrap: anywhere; }
+.retrieval-pick { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+.task-retrieval-selection { margin-block-end: 20px; }
+.retrieval-reference-list { padding-inline-start: 25px; color: var(--text-secondary); font-size: 13px; }
+.retrieval-reference-list li { padding: 5px 0; overflow-wrap: anywhere; }
+.retrieval-reference-list summary, .request-retrieval-context summary { color: var(--accent); cursor: pointer; }
+.retrieval-reference-list dl { margin: 6px 0; }
+.retrieval-reference-list dl > div { display: grid; grid-template-columns: minmax(6em,auto) minmax(0,1fr); gap: 8px; }
+.retrieval-reference-list dd { margin: 0; }
+.request-retrieval-context { overflow-wrap: anywhere; }
 @media (max-width: 620px) {
   .project-query { --query-inset: 15px; }
   .project-query-sources { column-gap: 12px; }

@@ -11,3 +11,6 @@
   flex: 1;
   min-height: 0;
 }
+
+.task-mode { margin: 0; border: 0; padding: 0; min-width: 0; }
+.task-mode legend { padding: 0; margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--text); }

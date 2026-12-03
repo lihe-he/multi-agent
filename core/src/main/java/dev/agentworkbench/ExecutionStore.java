@@ -572,6 +572,11 @@ public class ExecutionStore implements AutoCloseable {
         return readRetrievalSnapshot(() -> RetrievalLedger.candidates(connection, queryId, afterOrdinal, requestedLimit));
     }
 
+    synchronized List<Map<String, Object>> selectedRetrievalCandidates(dev.agentworkbench.publicsearch.QuerySubject project,
+                                                                       List<TaskRetrievalSelections.Reference> refs) {
+        return readRetrievalSnapshot(() -> RetrievalLedger.selected(connection, project, refs));
+    }
+
     synchronized List<RetrievalSourceBatch> captureDatabaseSources(String projectId, QueryCondition condition) {
         if (projectId == null || projectId.isBlank() || condition == null) throw new ApiException(400, "数据库查询缺少项目或查询条件");
         return readRetrievalSnapshot(() -> ProjectDatabaseSources.capture(connection, projectId, condition));
@@ -583,6 +588,7 @@ public class ExecutionStore implements AutoCloseable {
     private <T> T readRetrievalSnapshot(Callable<T> read) {
         if (!healthy) throw new ApiException(503, "持久存储不可用，无法读取检索来源");
         try {
+            if (!connection.getAutoCommit()) return read.call();
             connection.setAutoCommit(false);
             try { return read.call(); }
             finally { connection.setAutoCommit(true); }
@@ -1352,6 +1358,14 @@ public class ExecutionStore implements AutoCloseable {
      * 请求身份、运行调用和根预算同事务保存；拒绝时不生成请求记录。
      */
     public synchronized String beginModelRequest(String taskId, String runId, boolean reserved, Map<String, Object> metadata) {
+        return beginModelRequest(taskId, runId, reserved, metadata, Map.of());
+    }
+
+    synchronized String beginSelectedModelRequest(String taskId, String runId, boolean reserved, SelectedRequestInput prepared) {
+        return beginModelRequest(taskId, runId, reserved, prepared.metadata(), prepared.receipt());
+    }
+
+    private String beginModelRequest(String taskId, String runId, boolean reserved, Map<String, Object> metadata, Map<String, Object> retrievalContext) {
         Map<String, Object> task = get("task", taskId), run = get("agentRun", runId);
         if (!taskId.equals(str(run, "taskId")) || !"RUNNING".equals(str(run, "state"))) throw new ApiException(409, "Agent 运行不可继续调用");
         if (!BudgetPolicy.acquire(map(task, "budget"), reserved)) return "";
@@ -1365,6 +1379,10 @@ public class ExecutionStore implements AutoCloseable {
         if (!Set.of("CLI_SESSION", "MODEL_RESPONSE", "CONTEXT_COMPACTION").contains(requestKind)) throw new ApiException(400, "模型请求类型无效");
         if ("CONTEXT_COMPACTION".equals(requestKind) && !"API_REQUEST".equals(str(run, "callUnit"))) throw new ApiException(400, "CLI_SESSION 无法声明可观测的上下文压缩轮次");
         request.put("requestKind", requestKind);
+        if (!retrievalContext.isEmpty()) {
+            if (!"API_REQUEST".equals(str(run, "callUnit")) || "CLI_SESSION".equals(requestKind)) throw new ApiException(403, "检索资料仅供原 API 请求使用");
+            request.put("retrievalContext", retrievalContext);
+        }
         if ("CONTEXT_COMPACTION".equals(requestKind)) {
             if (!(metadata.get("contextCompaction") instanceof Map<?, ?> rawCompaction)) throw new ApiException(400, "上下文压缩请求缺少来源记录");
             Map<String, Object> compaction = new LinkedHashMap<>();

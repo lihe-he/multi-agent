@@ -27,7 +27,7 @@ final class SourceAuthorityResolver {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> MODEL_KINDS = Set.of("INVESTIGATE", "DESIGN", "PROPOSAL", "CRITIQUE", "SYNTHESIS", "IMPLEMENT", "REPAIR");
     private static final List<String> NON_ROOT = List.of("subtaskId", "parentRunId", "parentSubtaskId", "definitionId", "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "workflowAncestorNodeIds");
-    private static final List<String> AUTHORIZATION_FIELDS = List.of("contract", "execution", "workspaceSelection", "routeId", "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion");
+    private static final List<String> AUTHORIZATION_FIELDS = List.of("contract", "execution", "workspaceSelection", "routeId", "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion", "retrievalSelection");
     private final ExecutionStore store;
     private final ClaimSource claims;
     private final PhysicalVerifier physical;

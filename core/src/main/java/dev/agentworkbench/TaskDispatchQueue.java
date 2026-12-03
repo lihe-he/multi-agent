@@ -276,7 +276,7 @@ final class TaskDispatchQueue {
 
     private static Map<String, Object> authorization(Map<String, Object> task) {
         Map<String, Object> authorization = new LinkedHashMap<>();
-        for (String field : List.of("contract", "execution", "workspaceSelection", "routeId", "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion")) if (task.containsKey(field)) authorization.put(field, task.get(field));
+        for (String field : List.of("contract", "execution", "workspaceSelection", "routeId", "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion", "retrievalSelection")) if (task.containsKey(field)) authorization.put(field, task.get(field));
         if (task.containsKey("workflow")) authorization.put("workflowSnapshotDigest", map(task, "workflow").get("snapshotDigest"));
         if (task.containsKey("pendingWorkflowGenerationId")) authorization.put("pendingWorkflowGenerationId", task.get("pendingWorkflowGenerationId"));
         if (!str(task, "pendingTerminalId").isBlank()) for (String field : List.of("pendingTerminalId", "workspace", "workspaceOwnership")) authorization.put(field, task.get(field));

@@ -19,10 +19,11 @@ import { startPagePolling } from './page-polling';
 import { UsageTrends } from './UsageTrends';
 import { ScheduleManager } from './ScheduleManager';
 import { ProjectQuery } from './ProjectQuery';
+import type { RetrievalTaskDraft } from './RetrievalSelection';
 import { version as clientVersion } from '../package.json';
 
 type Page = 'home' | 'sessions' | 'tasks' | 'usage' | 'schedules' | 'inbox' | 'knowledge' | 'settings';
-type Dialog = { type: 'project' | 'connection' } | { type: 'task'; sessionId?: string } | { type: 'memory'; memory?: Memory } | { type: 'route'; route?: Route } | { type: 'profile'; profile?: Profile } | null;
+type Dialog = { type: 'project' | 'connection' } | { type: 'task'; sessionId?: string; retrieval?: RetrievalTaskDraft } | { type: 'memory'; memory?: Memory } | { type: 'route'; route?: Route } | { type: 'profile'; profile?: Profile } | null;
 type Notice = { message: string; error?: boolean; id: number };
 const initialState: WorkbenchState = { projects: [], tasks: [], routes: [], memories: [], profiles: [], system: {} };
 const attentionStates = ['DRAFT', 'WAITING_INPUT', 'UNKNOWN', 'AWAITING_ACCEPTANCE', 'FAILED'];
@@ -93,6 +94,14 @@ export default function App() {
   function navigate(next: Page) { setPage(next); setTaskId(''); }
   function openTask(task: Task) { setPage('tasks'); setTaskId(task.id); }
   const onClose = useCallback(() => setDialog(null), []);
+  const retrievalDraft = dialog?.type === 'task' ? dialog.retrieval : undefined;
+  useEffect(() => {
+    if (!retrievalDraft) return;
+    const close = () => setDialog(current => current?.type === 'task' && current.retrieval === retrievalDraft ? null : current);
+    if (retrievalDraft.signal.aborted) { close(); return; }
+    retrievalDraft.signal.addEventListener('abort', close);
+    return () => retrievalDraft.signal.removeEventListener('abort', close);
+  }, [retrievalDraft]);
   const saved = useCallback(() => { void refresh(); notify('已保存'); }, [refresh, notify]);
   const connectionSaved = useCallback(() => {
     connectionReady.current = true; stopConnection.current?.();
@@ -119,7 +128,7 @@ export default function App() {
       {page === 'sessions' && (selectedProject ? <><div hidden={!!selectedTask}><SessionWorkspace key={`${currentConnection().baseUrl}:${selectedProject.id}`} projectId={selectedProject.id} tasks={projectTasks} connected={connected} previewVisible={!selectedTask && !dialog} focusRequest={searchFocus} onTask={task => setTaskId(task.id)} onCreate={sessionId => setDialog({ type: 'task', sessionId })} /></div>{selectedTask && <TaskDetail key={selectedTask.id} task={selectedTask} project={selectedProject} routes={state.routes} backLabel="返回会话" onBack={() => setTaskId('')} onAction={act} onNotice={notify} />}</> : <section className="card"><Empty icon={<Network size={28} />} title="请先选择一个项目" description="会话、任务与活动按项目分别保存。" /></section>)}
       {page === 'tasks' && (selectedTask ? <TaskDetail key={selectedTask.id} task={selectedTask} project={state.projects.find(p => p.id === selectedTask.projectId)} routes={state.routes} onBack={() => setTaskId('')} onAction={act} onNotice={notify} /> : <><PageTitle eyebrow="DEVELOPMENT TASKS" title="研发任务" description="从目标到交付，让每一次协作都有清晰的进展。"><button className="button primary" disabled={!connected || !selectedProject} onClick={() => setDialog({ type: 'task' })}><Plus size={17} />新建任务</button></PageTitle><div className="tasks-toolbar"><div className="segmented">{[{ id: 'all', label: '全部任务' }, { id: 'active', label: '执行中' }, { id: 'attention', label: '待处理' }, { id: 'completed', label: '已完成' }].map(f => <button key={f.id} className={taskFilter === f.id ? 'active' : ''} onClick={() => setTaskFilter(f.id)}>{f.label}</button>)}</div><div className="search-input"><Search size={16} /><input aria-label="搜索任务" value={taskSearch} onChange={e => setTaskSearch(e.target.value)} placeholder="搜索任务…" /></div></div><TaskTable tasks={projectTasks.filter(t => (taskFilter === 'all' || taskFilter === 'active' && activeStates.includes(t.state) || taskFilter === 'attention' && attentionStates.includes(t.state) || taskFilter === 'completed' && t.state === 'COMPLETED') && `${t.title} ${t.goal}`.toLowerCase().includes(taskSearch.toLowerCase()))} projects={state.projects} onTask={openTask} /></>)}
       {page === 'inbox' && <><PageTitle eyebrow="YOUR ATTENTION" title="需要我处理" description="关键决定集中在这里，普通进度留在任务时间线。" /><div className="inbox-summary"><div className="inbox-summary-icon"><ListTodo size={23} /></div><div><b>{inbox.length} 个事项需要你的关注</b><p>确认计划、处理阻塞，以及验收已完成的成果。</p></div></div>{inbox.length ? <div className="inbox-list">{inbox.map(task => <button className="inbox-card" key={task.id} onClick={() => openTask(task)}><div className={`inbox-icon ${task.state === 'AWAITING_ACCEPTANCE' ? 'green' : ''}`}>{task.state === 'AWAITING_ACCEPTANCE' ? <CheckCheck size={22} /> : task.state === 'DRAFT' ? <GitBranch size={22} /> : <TriangleAlert size={22} />}</div><div><div className="inline-meta"><Badge state={task.state} /><span>{state.projects.find(p => p.id === task.projectId)?.name}</span></div><h3>{task.title}</h3><p>{task.error || (task.state === 'DRAFT' ? '协作计划已准备，请检查完成约定与预算后确认执行。' : task.state === 'AWAITING_ACCEPTANCE' ? '查看最终差异、验证证据和独立审查，确认是否接受交付。' : '查看执行记录与恢复条件，再决定后续处理。')}</p></div><ArrowUpRight size={20} /></button>)}</div> : <section className="card"><Empty icon={<CheckCheck size={30} />} title="当前没有待处理事项" description="任务需要你做决定时，会出现在这里。" /></section>}</>}
-      {page === 'knowledge' && <Knowledge project={selectedProject} memories={state.memories.filter(m => m.projectId === projectId)} onAdd={() => setDialog({ type: 'memory' })} onEdit={memory => setDialog({ type: 'memory', memory })} onRefresh={refresh} onNotice={notify} connected={connected} connectionAttempt={connectionAttempt} />}
+      {page === 'knowledge' && <Knowledge project={selectedProject} memories={state.memories.filter(m => m.projectId === projectId)} onAdd={() => setDialog({ type: 'memory' })} onEdit={memory => setDialog({ type: 'memory', memory })} onCreateTask={retrieval => setDialog({ type: 'task', retrieval })} onRefresh={refresh} onNotice={notify} connected={connected} connectionAttempt={connectionAttempt} />}
       {page === 'settings' && <Settings state={state} connected={connected} onRoute={route => setDialog({ type: 'route', route })} onProfile={profile => setDialog({ type: 'profile', profile })} onNotice={notify} onRefresh={refresh} onConnection={() => setDialog({ type: 'connection' })} />}
       {page === 'usage' && (selectedProject ? <UsageTrends projectId={selectedProject.id} tasks={projectTasks} connected={connected} /> : <section className="card"><Empty icon={<ChartNoAxesCombined size={28} />} title="请先选择一个项目" description="用量趋势按项目统计，导入或选择项目后可查看。" /></section>)}
       {page === 'schedules' && <ScheduleManager projects={state.projects} routes={state.routes} connected={connected} onNotice={notify} onTask={id => { setPage('tasks'); setTaskId(id); void refresh(); }} />}
@@ -127,7 +136,7 @@ export default function App() {
     </main></div>
     {notice && <div className={`toast ${notice.error ? 'error' : ''}`} role={notice.error ? 'alert' : 'status'}>{notice.error ? <TriangleAlert size={18} /> : <Check size={18} />}<span>{notice.message}</span><button className="icon-button" aria-label="关闭提示" onClick={() => setNotice(null)}><X size={15} /></button></div>}
     {dialog?.type === 'project' && <ProjectDialog onClose={onClose} onSaved={saved} />}
-    {dialog?.type === 'task' && <TaskDialog projects={state.projects} routes={state.routes} bindings={state.repositoryBindings || []} nodes={state.executionNodes || []} selectedProject={projectId} sessionId={dialog.sessionId} onClose={onClose} onCreated={task => { setState(old => ({ ...old, tasks: [task, ...old.tasks] })); if (dialog.sessionId) { setPage('sessions'); setTaskId(task.id); } else openTask(task); void refresh(); notify('任务计划已生成，请检查并确认执行'); }} />}
+    {dialog?.type === 'task' && (!retrievalDraft || (connected && retrievalDraft.projectId === projectId && !retrievalDraft.signal.aborted)) && <TaskDialog projects={state.projects} routes={state.routes} bindings={state.repositoryBindings || []} nodes={state.executionNodes || []} selectedProject={projectId} sessionId={dialog.sessionId} retrieval={retrievalDraft} onClose={onClose} onCreated={task => { setState(old => ({ ...old, tasks: [task, ...old.tasks] })); if (dialog.sessionId) { setPage('sessions'); setTaskId(task.id); } else openTask(task); void refresh(); notify('任务计划已生成，请检查并确认执行'); }} />}
     {dialog?.type === 'route' && <RouteDialog route={dialog.route} onClose={onClose} onSaved={saved} />}
     {dialog?.type === 'memory' && <MemoryDialog memory={dialog.memory} projectId={projectId} onClose={onClose} onSaved={saved} />}
     {dialog?.type === 'profile' && <ProfileDialog profile={dialog.profile} onClose={onClose} onSaved={saved} />}
@@ -154,7 +163,7 @@ function TaskTable({ tasks, projects, onTask, compact = false }: { tasks: Task[]
   return <section className={`card task-table-card ${compact ? 'compact-table' : ''}`}>{tasks.length ? <table className="task-table"><thead><tr><th>任务</th><th>协作方式</th><th>状态</th><th>最近更新</th><th /></tr></thead><tbody>{tasks.map(task => <tr key={task.id} onClick={() => onTask(task)}><td><button className="task-cell" onClick={e => { e.stopPropagation(); onTask(task); }}><span className={`task-symbol ${task.state === 'COMPLETED' ? 'completed' : ''}`}>{task.state === 'COMPLETED' ? <CheckCheck size={17} /> : <Layers3 size={17} />}</span><span><strong>{task.title}</strong><small>{projects.find(p => p.id === task.projectId)?.name || '项目'}<span>·</span>{task.id.slice(0, 8)}</small></span></button></td><td><span className="table-mode">{task.mode === 'ROUNDTABLE' ? <UsersRound size={14} /> : task.mode === 'PIPELINE' ? <GitBranch size={14} /> : <Network size={14} />}{modeLabel(task.mode)}</span></td><td><Badge state={task.state} /></td><td className="table-time">{formatTime(task.updatedAt || task.createdAt)}</td><td><ArrowUpRight size={16} /></td></tr>)}</tbody></table> : <Empty icon={<Layers3 size={29} />} title="还没有研发任务" description="把一个清晰的目标交给 Agent，从计划开始推进到交付。" />}</section>;
 }
 
-function Knowledge({ project, memories, onAdd, onEdit, onRefresh, onNotice, connected, connectionAttempt }: { project?: Project; memories: Memory[]; onAdd: () => void; onEdit: (memory: Memory) => void; onRefresh: () => Promise<void>; onNotice: (message: string, error?: boolean) => void; connected: boolean; connectionAttempt: number }) {
+function Knowledge({ project, memories, onAdd, onEdit, onCreateTask, onRefresh, onNotice, connected, connectionAttempt }: { project?: Project; memories: Memory[]; onAdd: () => void; onEdit: (memory: Memory) => void; onCreateTask: (draft: RetrievalTaskDraft) => void; onRefresh: () => Promise<void>; onNotice: (message: string, error?: boolean) => void; connected: boolean; connectionAttempt: number }) {
   const [tab, setTab] = useState('memories');
   const [filter, setFilter] = useState('ALL');
   const filtered = memories.filter(memory => filter === 'ALL' || memory.kind === filter);
@@ -183,7 +192,7 @@ function Knowledge({ project, memories, onAdd, onEdit, onRefresh, onNotice, conn
         </article>;
       })}</div> : <section className="card"><Empty icon={<BookOpen size={29} />} title="知识从可靠的观察开始" description="添加项目事实、架构决策、已验证经验与必须遵守的规则。" /></section>}
     </>}
-    <ProjectQuery key={JSON.stringify([project?.id, connectionAttempt, connected])} projectId={project?.id} memories={memories} connected={connected} visible={tab === 'search'} />
+    <ProjectQuery key={JSON.stringify([project?.id, connectionAttempt, connected])} projectId={project?.id} memories={memories} connected={connected} visible={tab === 'search'} onCreateTask={onCreateTask} />
   </>;
 }
 

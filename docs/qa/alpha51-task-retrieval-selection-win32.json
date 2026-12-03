@@ -1,0 +1,756 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.51",
+  "recordedAt": "2026-12-03T01:52:23.844Z",
+  "status": "LOCAL_TARGETED_AND_REAL_CORE_WEB_PASS_REMOTE_CI_PENDING",
+  "sourceBaseCommit": "64fecd9bcd2cbf9583ca934053427d89d2989ddc",
+  "scope": "桌面项目查询的有序候选选择、标准根 API 调查/设计阶段的请求绑定、发送前来源复核、实际字节/预算回执及自动交接限制。",
+  "verification": {
+    "finalTargetedPackage": {
+      "path": ".runtime/alpha51-core-final-04.log",
+      "sha256": "dd1fd897bc0e50ddb98005c60761f925998086462eead41dcb72420d733e26e8",
+      "tests": 148,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "result": "BUILD SUCCESS",
+      "suites": [
+        {
+          "suite": "dev.agentworkbench.mcp.McpProjectQueryTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.ModelRequestStoreTest",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.PublicQueryRouteTest",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.PublicQueryServiceTest",
+          "tests": 19,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.publicsearch.QueryAuthorityResolverTest",
+          "tests": 20,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.RequestObservationSummaryTest",
+          "tests": 26,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.runtime.ContextCompactionTest",
+          "tests": 11,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.runtime.WorkspaceRuntimeContextCompactionTest",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.SelectedRequestDispatchTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.TaskDispatchQueueTest",
+          "tests": 25,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.TaskQueryAuthorityIntegrationTest",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.TaskRetrievalSelectionsTest",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.WorkbenchVersionTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      ],
+      "sourceAudit": ".runtime/alpha51-final-jar-classes-04.json"
+    },
+    "earlierBuilds": [
+      {
+        "path": ".runtime/alpha51-core-targeted-01.log",
+        "sha256": "4874bb61da237234d2253a9b9a939477a2656c1a23179331a92a55ccb1cbc331",
+        "tests": 315,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1,
+        "result": "BUILD SUCCESS",
+        "suites": [
+          {
+            "suite": "dev.agentworkbench.LanguageAnalysisSupervisorTest",
+            "tests": 30,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 1
+          },
+          {
+            "suite": "dev.agentworkbench.ModelRequestStoreTest",
+            "tests": 13,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.PublicQueryServiceTest",
+            "tests": 19,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.RequestObservationSummaryTest",
+            "tests": 26,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.ContextCompactionTest",
+            "tests": 11,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.WorkspaceRuntimeContextCompactionTest",
+            "tests": 8,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.SelectedRequestDispatchTest",
+            "tests": 2,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.SourceAuthorityResolverTest",
+            "tests": 158,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.TaskDispatchQueueTest",
+            "tests": 25,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.TaskRetrievalSelectionsTest",
+            "tests": 5,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.TeamExecutionTest",
+            "tests": 14,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.WorkbenchCatalogTest",
+            "tests": 3,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.WorkbenchVersionTest",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          }
+        ]
+      },
+      {
+        "path": ".runtime/alpha51-core-final-02.log",
+        "sha256": "efa055b84f4e97479f34234fe6f0a5f95dd2a036bfaa3eb930c5178a5f505230",
+        "tests": 111,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "result": "BUILD SUCCESS",
+        "suites": [
+          {
+            "suite": "dev.agentworkbench.ModelRequestStoreTest",
+            "tests": 13,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.PublicQueryServiceTest",
+            "tests": 19,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.RequestObservationSummaryTest",
+            "tests": 26,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.ContextCompactionTest",
+            "tests": 11,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.WorkspaceRuntimeContextCompactionTest",
+            "tests": 8,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.SelectedRequestDispatchTest",
+            "tests": 3,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.TaskDispatchQueueTest",
+            "tests": 25,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.TaskRetrievalSelectionsTest",
+            "tests": 5,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.WorkbenchVersionTest",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          }
+        ]
+      },
+      {
+        "path": ".runtime/alpha51-core-final-03.log",
+        "sha256": "868f00437fcd6c220ec76b52928a260e41cfdf6ef9f153e77b5d4009359c355a",
+        "tests": 112,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "result": "BUILD SUCCESS",
+        "suites": [
+          {
+            "suite": "dev.agentworkbench.ModelRequestStoreTest",
+            "tests": 13,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.PublicQueryServiceTest",
+            "tests": 19,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.RequestObservationSummaryTest",
+            "tests": 26,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.ContextCompactionTest",
+            "tests": 11,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.WorkspaceRuntimeContextCompactionTest",
+            "tests": 8,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.SelectedRequestDispatchTest",
+            "tests": 4,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.TaskDispatchQueueTest",
+            "tests": 25,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.TaskRetrievalSelectionsTest",
+            "tests": 5,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "suite": "dev.agentworkbench.WorkbenchVersionTest",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          }
+        ]
+      }
+    ],
+    "finalJar": {
+      "path": "core/target/agent-workbench-core-0.2.0-alpha.51.jar",
+      "sha256": "c64fb744e9ffafcbbbaf0b41875b0d071e604bce4c295c5b462f5f5a09a4aa46",
+      "bytes": 45003874
+    },
+    "finalJarClassesAndSources": {
+      "path": ".runtime/alpha51-final-jar-classes-04.json",
+      "sha256": "a4c60912c128035223434d308aa6f8e481e2587591f334d428a6e22a909d806b"
+    },
+    "realCoreHttp": {
+      "receipt": {
+        "path": ".runtime/ci-cbpllB/report.json",
+        "sha256": "91cda365f54d0792a982b218c1bc57c285ca87d8af0b0ee6dad468b1483b4448"
+      },
+      "lifecycle": {
+        "path": ".runtime/ci-cbpllB/lifecycle.json",
+        "sha256": "9be66931b9d15b066d200697d2add4ac79e5c747a6929ed5196d557304ead25c"
+      },
+      "checks": 41,
+      "passed": 41,
+      "coreExitCode": 0,
+      "scope": "真实本地核心进程与确定性本地模型服务；核验实际发送字节、回执与预算，不证明真实外部供应商。",
+      "selectedChecks": [
+        {
+          "name": "Reject unusable retrieval selections before creating a draft",
+          "status": "passed",
+          "durationMs": 63
+        },
+        {
+          "name": "Bind the ordered selection to actual API request bytes and keep the analysis handoff scoped",
+          "status": "passed",
+          "durationMs": 16847
+        },
+        {
+          "name": "Withdraw selected memory during the first response and prevent the next send and budget charge",
+          "status": "passed",
+          "durationMs": 5826
+        }
+      ]
+    },
+    "productionWebFixtures": {
+      "receipt": {
+        "path": ".runtime/ui-production-1yF1VM/receipt.json",
+        "sha256": "a03db850877d4ffa8927fd468d0c73f96855d23fa56e5b65ff56d0206fe20e8c"
+      },
+      "stats": {
+        "startTime": "2026-12-02T14:47:46.372Z",
+        "duration": 36451.598000000005,
+        "expected": 34,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "testSelection": [
+        "project-query.spec.ts",
+        "workspaces.spec.ts",
+        "sessions.spec.ts"
+      ],
+      "sourcesMatchedByRealBrowserRunner": 107,
+      "scope": "生产 Web 检索、工作区与会话34项定向协议夹具；本版另有307项全量结果。"
+    },
+    "fullProductionWebFixtures": {
+      "receipt": {
+        "path": ".runtime/ui-production-BivfP4/receipt.json",
+        "sha256": "2101f87e9985b975071f23bb93f065aa87305413b58e2be5535256d3c965a5d7"
+      },
+      "stats": {
+        "startTime": "2026-12-03T01:24:54.485Z",
+        "duration": 273462.35500000004,
+        "expected": 307,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sourcesUnchanged": true,
+      "assetsUnchanged": true,
+      "historicalImagesPreserved": 46,
+      "scope": "完整生产 Web 协议夹具；真实核心的专用选材浏览器场景单列。",
+      "tests": 307,
+      "passed": 307
+    },
+    "productionWebWithFinalJar": {
+      "receipt": {
+        "path": ".runtime/real-selection-web-i6Nv3w/receipt.json",
+        "sha256": "a53cc11ba7f830eae71869873e304469b660be68caaf9dcab48424cca165b730"
+      },
+      "browser": {
+        "channel": "msedge",
+        "version": "158.0.4370.45"
+      },
+      "facts": {
+        "create": {
+          "queryId": "519a6d77-8fcb-4280-8ced-cb162f65785b",
+          "status": "PARTIAL",
+          "coverage": {
+            "capture": {
+              "candidateCount": 4,
+              "capturedBytes": 3754,
+              "capturedCount": 3,
+              "enumerationComplete": true,
+              "failedCount": 0,
+              "omittedCount": 1,
+              "reasonCounts": {
+                "SENSITIVE_EXCLUDED": 1,
+                "UNSUPPORTED_TYPE": 1
+              },
+              "sourceSetComplete": false,
+              "status": "PARTIAL"
+            },
+            "query": {
+              "candidateCount": 114,
+              "reasonCounts": {
+                "SENSITIVE_EXCLUDED": 1,
+                "UNSUPPORTED_TYPE": 1
+              },
+              "resultLimitTruncated": false,
+              "returnedCount": 114,
+              "scanComplete": true,
+              "sourceSetComplete": false
+            },
+            "sources": {
+              "PROJECT_FILES": {
+                "capture": {
+                  "candidateCount": 2,
+                  "capturedBytes": 3700,
+                  "capturedCount": 1,
+                  "enumerationComplete": true,
+                  "failedCount": 0,
+                  "omittedCount": 1,
+                  "reasonCounts": {
+                    "SENSITIVE_EXCLUDED": 1,
+                    "UNSUPPORTED_TYPE": 1
+                  },
+                  "sourceSetComplete": false,
+                  "status": "PARTIAL"
+                },
+                "consistency": "OBSERVED_STABLE_CAPTURE",
+                "manifestDigest": "c536055860f8c6082fd27f6caf5b69bc33266addcbe8bd19c1dd2d50660fb7f5",
+                "query": {
+                  "candidateCount": 112,
+                  "reasonCounts": {
+                    "SENSITIVE_EXCLUDED": 1,
+                    "UNSUPPORTED_TYPE": 1
+                  },
+                  "resultLimitTruncated": false,
+                  "returnedCount": 112,
+                  "scanComplete": true,
+                  "sourceSetComplete": false
+                },
+                "snapshotId": "29d329ce-6810-4dc0-bc6d-37b9203149a0"
+              },
+              "PROJECT_MEMORY": {
+                "capture": {
+                  "candidateCount": 1,
+                  "capturedBytes": 27,
+                  "capturedCount": 1,
+                  "enumerationComplete": true,
+                  "failedCount": 0,
+                  "omittedCount": 0,
+                  "readBytes": 1401,
+                  "reasonCounts": {},
+                  "sourceSetComplete": true,
+                  "status": "PREPARED"
+                },
+                "consistency": "TRANSACTIONAL_DB_CAPTURE",
+                "manifestDigest": "8f7f20a55ada24a9c00341e82ad31dc18da87c2d89a653a8b12d463ad0eabb22",
+                "query": {
+                  "candidateCount": 1,
+                  "reasonCounts": {},
+                  "resultLimitTruncated": false,
+                  "returnedCount": 1,
+                  "scanComplete": true,
+                  "sourceSetComplete": true
+                },
+                "snapshotId": "9381d828-6380-4429-8ad1-88fedd1affb6"
+              },
+              "SESSION_MESSAGES": {
+                "capture": {
+                  "candidateCount": 1,
+                  "capturedBytes": 27,
+                  "capturedCount": 1,
+                  "enumerationComplete": true,
+                  "failedCount": 0,
+                  "omittedCount": 0,
+                  "readBytes": 552,
+                  "reasonCounts": {},
+                  "sourceSetComplete": true,
+                  "status": "PREPARED"
+                },
+                "consistency": "TRANSACTIONAL_DB_CAPTURE",
+                "manifestDigest": "fd2770a23aadb75c23995b6f39e2d2e8ae9c82623715e21a0537c900c1dbc5c5",
+                "query": {
+                  "candidateCount": 1,
+                  "reasonCounts": {},
+                  "resultLimitTruncated": false,
+                  "returnedCount": 1,
+                  "scanComplete": true,
+                  "sourceSetComplete": true
+                },
+                "snapshotId": "41d76e83-50a7-4ed7-bd6f-f512918af4a9"
+              }
+            }
+          },
+          "pageSize": 100,
+          "memoryPreviewCodePoints": 256,
+          "memoryPreviewLabel": true
+        },
+        "pagination": {
+          "afterOrdinal": 100,
+          "nextCount": 14,
+          "lastOrdinal": 114,
+          "refreshedFirstPage": true
+        },
+        "draft": {
+          "taskId": "c6add520-ac08-445e-9fd1-d83daedf6ee8",
+          "stage": "DESIGN",
+          "calls": 0,
+          "submittedRefs": [
+            {
+              "queryId": "519a6d77-8fcb-4280-8ced-cb162f65785b",
+              "candidateId": "3a536791a5a6b6e343e59a514fb93c68d2cd49ee87bcabce482014bb1e811f70"
+            },
+            {
+              "queryId": "519a6d77-8fcb-4280-8ced-cb162f65785b",
+              "candidateId": "93d1d56eb7ef1a9e24c524843d9b37287ce2fa76620155068c42e5c989c30e44"
+            },
+            {
+              "queryId": "519a6d77-8fcb-4280-8ced-cb162f65785b",
+              "candidateId": "df6f245d096307ebabb5264d5c3a378fd4de529e97c5ee3ee8befeb8d307fe2d"
+            }
+          ],
+          "frozen": [
+            {
+              "projectId": "399f434c-15af-45db-9161-54bacf7cd0eb",
+              "queryId": "519a6d77-8fcb-4280-8ced-cb162f65785b",
+              "candidateId": "3a536791a5a6b6e343e59a514fb93c68d2cd49ee87bcabce482014bb1e811f70",
+              "sourceKind": "PROJECT_MEMORY",
+              "snapshotId": "9381d828-6380-4429-8ad1-88fedd1affb6",
+              "sourceView": "8f7f20a55ada24a9c00341e82ad31dc18da87c2d89a653a8b12d463ad0eabb22",
+              "contentVersion": "58fb9ae5a7840c368192129f139f71454cf71da51c6566ff2ce5aa0dd073de79",
+              "contentDigest": "d5ac2df393d491b8105af52ba2ecd90bb73340a158634857fd9857a81910a98a",
+              "excerptDigest": "d5ac2df393d491b8105af52ba2ecd90bb73340a158634857fd9857a81910a98a",
+              "location": {
+                "memoryId": "c0462af0-bf92-4069-9668-57237a7ed384",
+                "memoryVersion": 1,
+                "line": 1
+              },
+              "selectionReason": "USER_SELECTED"
+            },
+            {
+              "projectId": "399f434c-15af-45db-9161-54bacf7cd0eb",
+              "queryId": "519a6d77-8fcb-4280-8ced-cb162f65785b",
+              "candidateId": "93d1d56eb7ef1a9e24c524843d9b37287ce2fa76620155068c42e5c989c30e44",
+              "sourceKind": "SESSION_MESSAGES",
+              "snapshotId": "41d76e83-50a7-4ed7-bd6f-f512918af4a9",
+              "sourceView": "fd2770a23aadb75c23995b6f39e2d2e8ae9c82623715e21a0537c900c1dbc5c5",
+              "contentVersion": "03fd6d8333c94fca48d052caee6f7525e0c30c597d149cd03fd6f3fb2d115717",
+              "contentDigest": "c6b93d566137711a6e20ccfa5244a677410feb7a4f1cf5ead0ea5c62e146b3c6",
+              "excerptDigest": "c6b93d566137711a6e20ccfa5244a677410feb7a4f1cf5ead0ea5c62e146b3c6",
+              "location": {
+                "sessionId": "13f99d56-b5d8-4824-ab4c-304223f118b2",
+                "messageId": "2b5df62f-ba8b-422e-9876-e4a619143f8c",
+                "sequence": 1,
+                "sessionVersion": 1,
+                "line": 1
+              },
+              "selectionReason": "USER_SELECTED"
+            },
+            {
+              "projectId": "399f434c-15af-45db-9161-54bacf7cd0eb",
+              "queryId": "519a6d77-8fcb-4280-8ced-cb162f65785b",
+              "candidateId": "df6f245d096307ebabb5264d5c3a378fd4de529e97c5ee3ee8befeb8d307fe2d",
+              "sourceKind": "PROJECT_FILES",
+              "snapshotId": "29d329ce-6810-4dc0-bc6d-37b9203149a0",
+              "sourceView": "c536055860f8c6082fd27f6caf5b69bc33266addcbe8bd19c1dd2d50660fb7f5",
+              "contentVersion": "e45f2fcb23351aeaaac791bc674943fc6140c097d38c6d1b7979156d887f0ef9",
+              "contentDigest": "e45f2fcb23351aeaaac791bc674943fc6140c097d38c6d1b7979156d887f0ef9",
+              "excerptDigest": "cdaa28446701cc2ac5990671af6929b2fb81eed4979b14d2b315cdae26349811",
+              "location": {
+                "relativePath": "src/evidence.ts",
+                "line": 99
+              },
+              "selectionReason": "USER_SELECTED"
+            }
+          ]
+        },
+        "delivery": {
+          "state": "AWAITING_ACCEPTANCE",
+          "providerCalls": 3,
+          "taskRequestCount": 3,
+          "selectedRequestCount": 1,
+          "requestId": "cdb45b46-fda5-477f-bd96-ba85b0a4bda7",
+          "stage": "analysis",
+          "requestState": "SUCCEEDED",
+          "providerRequestId": "local-browser-1",
+          "wireBytes": 6307,
+          "wireSha256": "c3494ae65e7da30638a31ffa3669ad3c880be366cc89024edec50312ea15a669",
+          "messageIndex": 1,
+          "messageDigest": "b59dea67f3b0d7061b3a7b4c343bf177c8c5fcbc5e1f3dc3e5f238d97dba0ee3",
+          "excerptsMatched": true,
+          "otherCallsWithoutSelectedMessage": 2
+        }
+      },
+      "cleanup": {
+        "webClosed": true,
+        "providerClosed": true,
+        "browserClosed": true,
+        "coreExitCode": 0,
+        "coreSignal": null
+      },
+      "providerCalls": 3,
+      "pageErrors": [],
+      "scope": "FINAL_LOCAL_JAR_AND_FROZEN_PRODUCTION_WEB_WITH_DETERMINISTIC_MODEL_FIXTURE; NOT_EXTERNAL_PROVIDER_OR_FULL_PROJECT_ACCEPTANCE",
+      "diagnosticMode": false,
+      "actualRequestCount": 3,
+      "selectedRequestCount": 1
+    },
+    "finalRealBrowserSummary": {
+      "path": ".runtime/alpha51-real-web-final-20261203.json",
+      "sha256": "4aaf7207b0c1e8d2084daaa0a64a6efa911fd3f82d8e7ee8174ed4dbb926a7cd"
+    },
+    "independentReview": {
+      "path": ".runtime/alpha51-final-review-20261203.json",
+      "sha256": "2c83e11f2fd693725b5935cd8983b4124844ee8d9013b177bea9a9c610796fcd"
+    },
+    "heartbeatFix": {
+      "path": ".runtime/alpha51-heartbeat-authority-fix-20261203/receipt.json",
+      "sha256": "6a13b0747a8f12f4663cd832d03db002ceeeb30b9adc9a0e21d960d0bdb632e8"
+    },
+    "heartbeatIndependentReview": {
+      "path": ".runtime/alpha51-heartbeat-independent-review.json",
+      "sha256": "65b9bb7c7b78293e3042be2fcece93203b829fef4756cf2ab69313ef3f24009e"
+    },
+    "earlierRealBrowserAttempts": {
+      "path": ".runtime/alpha51-real-web-evidence-20261203.json",
+      "sha256": "d99a644ed470fb1064f198deeadfd1485c3b78e31401cb82db55a5a3f461c7bc"
+    },
+    "ciReadiness": {
+      "path": ".runtime/alpha51-ci-readiness-20261203.json",
+      "sha256": "c42f90b688d6ee0c358859bb5b002c57b96f03b3eed95b00b66b15ff31a5092f"
+    },
+    "versionChecks": {
+      "command": "node tools/verify-version.mjs",
+      "version": "0.2.0-alpha.51",
+      "regression": "node --test tools/verify-version.test.mjs",
+      "tests": 4,
+      "failures": 0,
+      "skipped": 0
+    },
+    "exactCommitThreePlatformCi": {
+      "status": "PENDING_AFTER_PUSH",
+      "commit": null
+    }
+  },
+  "reviewCorrections": [
+    "最后的候选/授权核验与请求账本及预算承诺在同一 store 边界；凭据变更按 catalog→store 顺序同步。",
+    "压缩 sourceDigest/sourceMessageCount 包含已选资料并排除末尾压缩指令。",
+    "上下文字节按真实 HTTP 字符串的 UTF-8 计算；补充平面字符不会因 Jackson 的字节生成器转义被重复计算。",
+    "WAITING_INPUT 区分资料失效与上下文超限；同目标重建时提示先取消旧任务。",
+    "授权比较的节点副本仅排除正常心跳时间 lastSeenAt，其余字段保留。原 class 的两条新心跳回归失败，修正后独立 44 项通过；此前两次浏览器拒绝未捕获原异常，不能确认各自的精确原因。"
+  ],
+  "preservedFailures": [
+    {
+      "receipt": {
+        "path": ".runtime/real-selection-web-l4Blhh/receipt.json",
+        "sha256": "b93db86c6256dc0c06aad6e6244aa9d612c1da43224d8e8747979a060fc33b57"
+      },
+      "failure": {
+        "phase": "delivery",
+        "message": "task WAITING_INPUT: 未发送本次模型请求。任务检索资料或授权已失效。请重新检索、选择资料并创建任务。若使用相同的任务目标，请先取消原任务。 · requests 0\n+ actual - expected\n\n+ 'WAITING_INPUT'\n- 'AWAITING_ACCEPTANCE'\n"
+      },
+      "note": "真实浏览器选材执行被核验拒绝，0 模型请求。根因和修复以本版实施记录及后续回归为准，后续单次通过不覆盖此事实。"
+    },
+    {
+      "receipt": {
+        "path": ".runtime/real-selection-web-NNaPW8/receipt.json",
+        "sha256": "fdf8b86faaf3c2fbaa8205f1eecceb786513d7b3d5d21188e050f260d23e182d"
+      },
+      "failure": {
+        "phase": "delivery",
+        "message": "task WAITING_INPUT: 未发送本次模型请求。任务检索资料或授权已失效。请重新检索、选择资料并创建任务。若使用相同的任务目标，请先取消原任务。 · requests 0\n+ actual - expected\n\n+ 'WAITING_INPUT'\n- 'AWAITING_ACCEPTANCE'\n"
+      },
+      "note": "真实浏览器选材执行被核验拒绝，0 模型请求。根因和修复以本版实施记录及后续回归为准，后续单次通过不覆盖此事实。"
+    }
+  ],
+  "releaseLimitations": [
+    "本机为 Windows 核心定向与生产 Web 验证，不代替完整核心或准确提交三平台 CI。",
+    "文件核验属于发送前观察；承诺后的撤回不能收回已发出的原请求。",
+    "选材仅用于标准根 API 的调查/设计；其他阶段仍可独立读取其已获准的文件、项目规则与用户目标。",
+    "检索反馈、符号及语义混合检索、144 次固定评测与 M0–M3 完整退出验收未完成。",
+    "99 轮压缩在单次 API AgentRun 内累计；工作台聊天跨请求累计 99 轮尚未实现。"
+  ]
+}

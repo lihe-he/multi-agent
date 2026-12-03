@@ -146,6 +146,51 @@ class QueryAuthorityResolverTest {
     }
 
     @Test
+    void nodeHeartbeatDuringProjectDirectoryVerificationPreservesAuthority() {
+        Fixture fixture = new Fixture(); fixture.node.put("lastSeenAt", "before");
+        QuerySubject original = fixture.resolver().resolveProjectUser("project-a");
+        AtomicInteger heartbeats = new AtomicInteger();
+        QueryAuthorityResolver resolver = new QueryAuthorityResolver(fixture, path -> {
+            assertFalse(Thread.holdsLock(fixture)); fixture.node.put("lastSeenAt", "heartbeat-" + heartbeats.incrementAndGet()); return path;
+        }, fixture.physical);
+        assertEquals(original, resolver.resolveProjectUser("project-a"));
+        assertEquals(original, resolver.requireCurrent(original)); assertEquals(2, heartbeats.get());
+        assertEquals("current", resolver.withCurrentFacts(original, () -> "current"));
+    }
+
+    @Test
+    void nodeHeartbeatDuringTaskWorkspaceVerificationPreservesAuthority() {
+        Fixture fixture = new Fixture(); fixture.node.put("lastSeenAt", "before");
+        QuerySubject original = fixture.resolver().resolveTaskUser("task-a");
+        QueryAuthorityResolver.TaskWorkspaceVerifier physical = fixture.physical;
+        fixture.physical = supplied -> {
+            fixture.node.put("lastSeenAt", "after"); return physical.verify(supplied);
+        };
+        assertEquals(original, fixture.resolver().resolveTaskUser("task-a"));
+        assertEquals(original, fixture.resolver().requireCurrent(original));
+        assertEquals("current", fixture.resolver().withCurrentFacts(original, () -> "current"));
+    }
+
+    @Test
+    void authorityChangesDuringDirectoryOrWorkspaceVerificationRemainRejected() {
+        List<Consumer<Fixture>> changes = List.of(
+            value -> value.node.put("version", 5), value -> value.node.put("enabled", false),
+            value -> value.node.put("unrecognizedAuthorityFact", "changed"), value -> value.binding.put("version", 2),
+            value -> value.binding.put("enabled", false), value -> value.binding.put("path", SOURCE + "-changed"),
+            value -> value.project.put("path", SOURCE + "-changed"), value -> value.project.put("authorityVersion", 2));
+        for (Consumer<Fixture> change : changes) {
+            Fixture projectFixture = new Fixture();
+            QueryAuthorityResolver projectResolver = new QueryAuthorityResolver(projectFixture, path -> {
+                change.accept(projectFixture); return path;
+            }, projectFixture.physical);
+            assert409(() -> projectResolver.resolveProjectUser("project-a"));
+            Fixture taskFixture = new Fixture(); QueryAuthorityResolver.TaskWorkspaceVerifier physical = taskFixture.physical;
+            taskFixture.physical = supplied -> { change.accept(taskFixture); return physical.verify(supplied); };
+            assert409(() -> taskFixture.resolver().resolveTaskUser("task-a"));
+        }
+    }
+
+    @Test
     void physicalIdentityChangeInvalidatesCachedSubject() {
         Fixture fixture = new Fixture(); QuerySubject subject = fixture.resolver().resolveTaskUser("task-a");
         fixture.physical = supplied -> obj("taskId", "task-a", "path", WORKSPACE, "sourcePath", SOURCE, "key", "different-directory");

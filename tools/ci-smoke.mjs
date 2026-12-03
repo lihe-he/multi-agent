@@ -8,7 +8,7 @@ import { javaHome } from './java-runtime.mjs';
 mkdirSync(resolve('.runtime'), { recursive: true });
 const dir = mkdtempSync(join(resolve('.runtime'), 'ci-'));
 const fixtureRoot = join(dir, 'fixtures'); mkdirSync(fixtureRoot);
-for (const file of ['ci-smoke.mjs', 'smoke-test.mjs', 'team-smoke-fixture.mjs']) copyFileSync(join('tools', file), join(dir, file));
+for (const file of ['ci-smoke.mjs', 'smoke-test.mjs', 'team-smoke-fixture.mjs', 'selection-smoke-fixture.mjs']) copyFileSync(join('tools', file), join(dir, file));
 const port = await new Promise(resolvePort => { const server = net.createServer(); server.listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolvePort(port)); }); });
 const token = randomBytes(32).toString('hex');
 const env = { ...process.env, WORKBENCH_PORT: String(port), WORKBENCH_URL: `http://127.0.0.1:${port}`, WORKBENCH_TOKEN: token, WORKBENCH_DATA_DIR: dir, WORKBENCH_SMOKE_ROOT: fixtureRoot,

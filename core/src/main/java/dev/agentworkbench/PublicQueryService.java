@@ -342,16 +342,18 @@ public final class PublicQueryService implements AutoCloseable {
     }
 
     private Map<String, Object> ownedQuery(Authorities resolved, String queryId) {
-        QuerySubject subject = resolved.ledger();
-        Map<String, Object> query = store.retrievalQuery(queryId);
+        return ownedQuery(resolved.ledger(), resolved.capture(), store.retrievalQuery(queryId));
+    }
+
+    static Map<String, Object> ownedQuery(QuerySubject subject, QuerySubject captureSubject, Map<String, Object> query) {
         if (query == null || !subject.projectId().equals(str(query, "projectId"))) throw new ApiException(404, "查询记录不存在");
         if (!subject.taskId().equals(str(query, "taskId"))) throw new ApiException(404, "查询记录不存在");
         if (!subject.authorityDigest().equals(str(query, "authorityDigest"))) throw new ApiException(409, "查询授权版本已变化，拒绝读取旧结果");
         String policyDigest = str(query, "policyDigest");
-        boolean policyMatches = capturePolicyDigest(resolved.capture()).equals(policyDigest);
+        boolean policyMatches = capturePolicyDigest(captureSubject).equals(policyDigest);
         boolean legacyProjectPolicy = "PROJECT_USER".equals(str(map(query, "subject"), "kind"))
-            && resolved.capture().sourcePath().equals(str(map(query, "subject"), "sourcePath"))
-            && resolved.capture().captureScope().digest().equals(policyDigest);
+            && captureSubject.sourcePath().equals(str(map(query, "subject"), "sourcePath"))
+            && captureSubject.captureScope().digest().equals(policyDigest);
         if (!policyMatches && !legacyProjectPolicy) throw new ApiException(409, "查询捕获目录或范围已变化，拒绝读取旧结果");
         return query;
     }

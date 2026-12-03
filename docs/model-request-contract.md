@@ -21,6 +21,7 @@
 | `sequence`, `round`, `attempt` | 运行内已承诺调用的序号、运行器协议轮次、请求尝试号；当前不自动重试，attempt 固定为 1 |
 | `requestKind` | alpha.33 起由运行器记录 `MODEL_RESPONSE`、`CONTEXT_COMPACTION` 或 `CLI_SESSION`；旧记录缺少该字段时不推测补写 |
 | `contextCompaction` | 仅压缩请求具有的来源、触发原因和摘要应用状态，字段与状态见下文；不替代请求自身的传输终态 |
+| `retrievalContext` | alpha.51 起，仅实际附加所选检索资料的请求具有。含 `schemaVersion=1`、`messageIndex`、`messageDigest` 和有序 `items`；不含摘录 |
 | `routeId`, `routeVersion`, `engine`, `model`, `unit` | 运行的固定路由和调用单位；unit 为 API_REQUEST 或 CLI_SESSION，不复制密钥和整个路由配置 |
 | `state`, `createdAt`, `endedAt`, `elapsedMs` | 派发状态、UTC 开始/结束时间及本地耗时；请求结束前没有结束字段 |
 | `inputBytes`, `inputDigest`, `messageCount`, `toolCount` | API 序列化请求体或 CLI 提示词的 UTF-8 字节数和 SHA-256，API 消息及工具定义数量；不包含 Authorization 头 |
@@ -35,7 +36,7 @@
 
 构造可发送请求后，核心在同一事务写入根预算、AgentRun 调用数、请求身份及事件，然后才允许派发。预算拒绝不创建请求；存储失败全部回滚，并封闭新增派发。已经承诺但未成功发送的额度不退款，调用数字不能当作供应商计费凭证。
 
-alpha.12 根恢复见[根派发协议](./task-dispatch-contract.md)。原已领取尝试缺少回执时，原请求和累计预算不重放；核对后新尝试使用新的根身份。alpha.12 当时的数据库 schema 为 6；当前 schema 为 13，请求实体版本与 API 仍为 1。
+alpha.12 根恢复见[根派发协议](./task-dispatch-contract.md)。原已领取尝试缺少回执时，原请求和累计预算不重放；核对后新尝试使用新的根身份。alpha.12 当时的数据库 schema 为 6；alpha.51 使用 schema 17，请求实体版本与 API 仍为 1。
 
 | 状态 | 可证明的事实 |
 | --- | --- |
@@ -48,6 +49,12 @@ alpha.12 根恢复见[根派发协议](./task-dispatch-contract.md)。原已领�
 结束记录不可覆盖。AgentRun 结束时，同一事务把仍处于 DISPATCHING 的请求记为 UNKNOWN/MISSING_OBSERVATION；核心重启沿用此规则。已有成功或失败记录保持原状。人工核对在根任务及操作账本中记录，继续执行创建新的 AgentRun 和请求身份。
 
 API 追踪围住每轮传输和协议回执，工具执行另走原权限、预算与证据路径。取消在途 HTTP 等待会取消本地 future，但请求仍记 UNKNOWN/LOCAL_CANCEL_WAIT，不能证明供应商停止执行或取消费用。当前没有请求重试或单独的请求恢复接口。
+
+## 选中资料的请求回执
+
+标准根 API 任务的调查/设计阶段可接收[用户选中的检索候选](./retrieval-ledger-contract.md#从项目查询选择任务资料)。核心把已核验的资料作为一条 `role=user` 消息放入实际请求的 `messages[1]`，顺序与任务所存引用一致。`retrievalContext.messageDigest` 是该条消息 **content 字符串** 的 UTF-8 SHA-256（含前缀及全部有序资料）；`items` 只保留来源、版本、定位和摘要。`inputDigest` 与 `inputBytes` 对应实际发送的完整请求体。这类请求省略 `inputPreview` 正文，保留输入摘要供核对。主 Agent 的分析证据可由任务所有者查看；普通、修复及审查阶段的自动交接均不转发这份分析原文。
+
+普通请求与压缩请求各自核验资料，选中的消息计入上下文字节阈值。压缩的 `sourceDigest` 和 `sourceMessageCount` 对应插入资料之后、移除末尾压缩指令的序列化消息数组。文件读取在本地锁外；最后的数据库/授权复核、已知凭据检查和预算承诺按目录锁、存储锁的顺序完成。来源已撤回、已知凭据出现在摘录中或上下文超限，都不会产生这次请求回执或扣减额度。已承诺并发出的原请求保留原回执和预算。子 Agent、Workflow、圆桌、CLI 及标准根的其他阶段均不接收这条资料消息。[核验实现](../core/src/main/java/dev/agentworkbench/SelectedRequestInput.java) · [真实传输与压缩回归](../core/src/test/java/dev/agentworkbench/SelectedRequestDispatchTest.java)
 
 ## API 上下文压缩
 
@@ -95,4 +102,4 @@ CLI 只观测一次会话，内部模型请求数、Token 和费用均未知，�
 
 已配置路由凭据在截断前经现有脱敏器移除，身份和异常文本也走同一规则；原始 HTTP 错误体不进入请求记录。alpha.33 的 API 输入输出预览逐层解码 JSON 后对文本值和字段名脱敏，最多处理 16 层；结构化片段解析失败、深度超限或脱敏后字段重名时省略对应内容。压缩请求不保存原始输出预览，只有通过结构校验的脱敏摘要才独立保存。CLI 原文本预览沿用既有脱敏路径。片段以纯文本呈现。当前本机工作台保存这些片段，用于任务内输入输出核对；脱敏只覆盖已知凭据，不代表删除了项目内容或全部个人信息。记录没有发送到遥测服务，内容采集开关、保留治理与完整敏感内容识别仍待实现。
 
-复用 SQLite `entities` 的 modelRequest 类型及局部索引；首次引入时数据库 schema 为 3，当前为 13，alpha.33 不新增迁移，API 仍为 1。旧版本不存在的内部请求不推测补造。alpha.8 的[动态团队协议](./team-contract.md)使用该次成功请求的持久身份关联委派、消息、采纳和 MCP 原来源，全部后代仍使用原根预算。本协议完成 F16 的逐轮定位基础；alpha.30 的用量趋势见[独立契约](./usage-trends-contract.md)，alpha.31–32 的本机每日调度见[调度契约](./schedule-contract.md)。供应商计费核对、跨核心/远程调度、完整备份恢复及其余 F21 范围继续实施。
+复用 SQLite `entities` 的 modelRequest 类型及局部索引；首次引入时数据库 schema 为 3，alpha.51 使用 17，alpha.33 与 alpha.51 均不为模型请求新增迁移，API 仍为 1。旧版本不存在的内部请求不推测补造。alpha.8 的[动态团队协议](./team-contract.md)使用该次成功请求的持久身份关联委派、消息、采纳和 MCP 原来源，全部后代仍使用原根预算。本协议完成 F16 的逐轮定位基础；alpha.30 的用量趋势见[独立契约](./usage-trends-contract.md)，alpha.31–32 的本机每日调度见[调度契约](./schedule-contract.md)。供应商计费核对、跨核心/远程调度、完整备份恢复及其余 F21 范围继续实施。

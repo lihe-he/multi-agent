@@ -13,6 +13,18 @@ public interface ModelCallObserver extends BooleanSupplier {
     default String lastRequestId() { return ""; }
 
     /**
+     * 只有获得任务显式检索选择的原模型阶段才由核心构造最终 HTTP 请求。
+     */
+    default boolean hasRetrievalSelection() { return false; }
+
+    /**
+     * 先复核候选再承诺预算；READY 回执携带需要原样发送的请求正文。
+     */
+    default Map<String, Object> beginSelectedApiRequest(Map<String, Object> metadata) {
+        throw new IllegalStateException("当前模型运行没有检索选择");
+    }
+
+    /**
      * 上下文摘要落入历史前由核心执行凭据脱敏。
      */
     default String redactContextSummary(String summary) { return summary; }

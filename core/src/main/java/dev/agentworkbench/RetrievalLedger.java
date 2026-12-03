@@ -237,36 +237,74 @@ final class RetrievalLedger {
         }
     }
 
+    private static final String CANDIDATE_SELECT = """
+        SELECT c.ordinal,c.candidate_id,c.snapshot_id,c.content_digest,c.location_json,c.excerpt,c.excerpt_digest,
+               c.attribution_json,c.observed_at,c.freshness,s.source_kind,q.project_id,c.content_version,c.source_view,
+               s.manifest_digest,s.state,s.consistency
+        FROM retrieval_candidates c JOIN retrieval_queries q ON q.query_id=c.query_id
+        JOIN retrieval_snapshots s ON s.query_id=c.query_id AND s.snapshot_id=c.snapshot_id
+        """;
+
+    private static Map<String, Object> candidate(Connection connection, java.sql.ResultSet rows, boolean selection) throws Exception {
+        Map<String, Object> candidate = obj("ordinal", rows.getLong(1), "id", rows.getString(2), "snapshotId", rows.getString(3), "contentDigest", rows.getString(4),
+            "location", object(rows.getString(5)), "excerpt", rows.getString(6), "excerptDigest", rows.getString(7), "attribution", object(rows.getString(8)), "observedAt", rows.getString(9), "freshness", rows.getString(10));
+        String kind = rows.getString(11);
+        if (selection || databaseSource(kind)) {
+            candidate.put("sourceKind", kind);
+            candidate.put("contentVersion", rows.getString(13));
+            candidate.put("sourceView", rows.getString(14));
+        }
+        if (selection && (!rows.getString(14).equals(rows.getString(15)) || !Set.of("PREPARED", "PARTIAL").contains(rows.getString(16))
+                || !(databaseSource(kind) ? "TRANSACTIONAL_DB_CAPTURE" : "OBSERVED_STABLE_CAPTURE").equals(rows.getString(17)))) {
+            throw new ApiException(409, "所选候选的快照版本无法核对，请重新检索");
+        }
+        return databaseSource(kind) ? ProjectDatabaseSources.currentCandidate(connection, rows.getString(12), candidate) : candidate;
+    }
+
     static Map<String, Object> candidates(Connection connection, String queryId, long after, int limit) throws Exception {
         List<Map<String, Object>> values = new java.util.ArrayList<>();
         long cursor = after;
         boolean more = false;
-        try (var query = connection.prepareStatement("""
-                SELECT c.ordinal,c.candidate_id,c.snapshot_id,c.content_digest,c.location_json,c.excerpt,c.excerpt_digest,
-                       c.attribution_json,c.observed_at,c.freshness,s.source_kind,q.project_id,c.content_version,c.source_view
-                FROM retrieval_candidates c JOIN retrieval_queries q ON q.query_id=c.query_id
-                JOIN retrieval_snapshots s ON s.query_id=c.query_id AND s.snapshot_id=c.snapshot_id
-                WHERE c.query_id=? AND c.ordinal>? ORDER BY c.ordinal LIMIT ?
-                """)) {
+        try (var query = connection.prepareStatement(CANDIDATE_SELECT + " WHERE c.query_id=? AND c.ordinal>? ORDER BY c.ordinal LIMIT ?")) {
             query.setString(1, queryId); query.setLong(2, after); query.setInt(3, limit + 1);
             try (var rows = query.executeQuery()) {
                 while (rows.next()) {
                     if (values.size() == limit) { more = true; break; }
                     cursor = rows.getLong(1);
-                    Map<String, Object> candidate = obj("ordinal", cursor, "id", rows.getString(2), "snapshotId", rows.getString(3), "contentDigest", rows.getString(4),
-                        "location", object(rows.getString(5)), "excerpt", rows.getString(6), "excerptDigest", rows.getString(7), "attribution", object(rows.getString(8)), "observedAt", rows.getString(9), "freshness", rows.getString(10));
-                    String kind = rows.getString(11);
-                    if (databaseSource(kind)) {
-                        candidate.put("sourceKind", kind);
-                        candidate.put("contentVersion", rows.getString(13));
-                        candidate.put("sourceView", rows.getString(14));
-                        candidate = ProjectDatabaseSources.currentCandidate(connection, rows.getString(12), candidate);
-                    }
-                    values.add(candidate);
+                    values.add(candidate(connection, rows, false));
                 }
             }
         }
         return obj("queryId", queryId, "candidates", values, "cursor", cursor, "hasMore", more);
+    }
+
+    /**
+     * 用当前桌面项目身份查验查询头后，才按查询与候选的联合键读取；整批选择共用一个读事务。
+     */
+    static List<Map<String, Object>> selected(Connection connection, QuerySubject project, List<TaskRetrievalSelections.Reference> refs) throws Exception {
+        if (project.kind() != QuerySubject.Kind.PROJECT_USER) throw new ApiException(403, "只有桌面项目用户可选择检索候选");
+        Map<String, Map<String, Object>> conditions = new java.util.HashMap<>();
+        List<Map<String, Object>> selected = new java.util.ArrayList<>();
+        try (var lookup = connection.prepareStatement(CANDIDATE_SELECT + " WHERE c.query_id=? AND c.candidate_id=?")) {
+            for (var ref : refs) {
+                Map<String, Object> condition = conditions.get(ref.queryId());
+                if (condition == null) {
+                    var header = PublicQueryService.ownedQuery(project, project, query(connection, ref.queryId()));
+                    if (!project.asMap().equals(map(header, "subject")) || !Set.of("PARTIAL", "COMPLETED").contains(str(header, "status"))) {
+                        throw new ApiException(409, "所选检索查询当前不可用");
+                    }
+                    condition = map(header, "condition"); conditions.put(ref.queryId(), condition);
+                }
+                lookup.setString(1, ref.queryId()); lookup.setString(2, ref.candidateId());
+                try (var rows = lookup.executeQuery()) {
+                    if (!rows.next()) throw new ApiException(404, "检索查询中没有所选候选");
+                    var candidate = candidate(connection, rows, true);
+                    if (!strings(condition.get("sourceKinds")).contains(str(candidate, "sourceKind"))) throw new ApiException(409, "所选候选来源与原查询不一致");
+                    candidate.put("queryId", ref.queryId()); candidate.put("keyword", condition.get("query")); selected.add(candidate);
+                }
+            }
+        }
+        return List.copyOf(selected);
     }
 
     static void writeResult(Connection connection, String queryId, Map<String, Object> coverage, Map<String, Object> timing,
