@@ -39,6 +39,7 @@ public class WorkbenchController {
     private final CheckpointExportHistory checkpointHistory;
     private final TerminalExportHistory terminalHistory;
     private final PublicQueryService publicQueries;
+    private final RetrievalDiagnosticsService retrievalDiagnostics;
 
     public WorkbenchController(ExecutionStore store, WorkbenchCatalog catalog, WorkbenchEngine engine, WorkspaceRuntime runtime, ResourceManager resources, PlanValidator validator, ObjectMapper mapper, ConfigurableApplicationContext application) {
         this(store, catalog, engine, runtime, resources, validator, mapper, application,
@@ -55,6 +56,7 @@ public class WorkbenchController {
         this.checkpointHistory = new CheckpointExportHistory(store, runtime, mapper);
         this.terminalHistory = new TerminalExportHistory(store, mapper);
         this.publicQueries = publicQueries;
+        this.retrievalDiagnostics = new RetrievalDiagnosticsService(store, catalog, runtime);
     }
 
     @GetMapping("/health")
@@ -215,6 +217,45 @@ public class WorkbenchController {
     private PublicQueryService publicQueries() {
         if (publicQueries == null) throw new ApiException(503, "公共检索服务未初始化");
         return publicQueries;
+    }
+
+    @GetMapping("/tasks/{id}/retrieval-diagnostics")
+    public Map<String, Object> retrievalDiagnostics(@PathVariable String id, @RequestParam(defaultValue = "0") long before,
+            @RequestParam(defaultValue = "30") int limit,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return retrievalDiagnostics.diagnostics(subject, id, before, limit);
+    }
+
+    @GetMapping("/tasks/{id}/retrieval-diagnostics/{diagnosticId}")
+    public Map<String, Object> retrievalDiagnostic(@PathVariable String id, @PathVariable String diagnosticId,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return retrievalDiagnostics.diagnostic(subject, id, diagnosticId);
+    }
+
+    @GetMapping("/projects/{id}/retrieval-feedback")
+    public Map<String, Object> projectRetrievalFeedback(@PathVariable String id, @RequestParam(defaultValue = "0") long before,
+            @RequestParam(defaultValue = "30") int limit,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return retrievalDiagnostics.feedback(subject, id, "", before, limit);
+    }
+
+    @PostMapping("/projects/{id}/retrieval-feedback")
+    public Map<String, Object> projectRetrievalFeedback(@PathVariable String id, @RequestBody Map<String, Object> body,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return retrievalDiagnostics.annotate(subject, id, "", body);
+    }
+
+    @GetMapping("/tasks/{id}/retrieval-feedback")
+    public Map<String, Object> taskRetrievalFeedback(@PathVariable String id, @RequestParam(defaultValue = "0") long before,
+            @RequestParam(defaultValue = "30") int limit,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return retrievalDiagnostics.feedback(subject, str(store.get("task", id), "projectId"), id, before, limit);
+    }
+
+    @PostMapping("/tasks/{id}/retrieval-feedback")
+    public Map<String, Object> taskRetrievalFeedback(@PathVariable String id, @RequestBody Map<String, Object> body,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
+        return retrievalDiagnostics.annotate(subject, str(store.get("task", id), "projectId"), id, body);
     }
 
     @GetMapping("/projects/{id}")
@@ -484,6 +525,7 @@ public class WorkbenchController {
         FileToolHistory.Snapshot fileToolSnapshot = fileTools.snapshot(id);
         CheckpointExportHistory.Snapshot checkpointSnapshot = checkpointHistory.snapshot(id);
         TerminalExportHistory.Snapshot terminalSnapshot = terminalHistory.snapshot(id);
+        Map<String, Object> retrievalSnapshot = retrievalDiagnostics.export(dev.agentworkbench.publicsearch.QuerySubject.localOwner(), id);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
             putZip(zip, "manifest.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(obj("schemaVersion", 1, "taskId", id, "exportedAt", now(), "version", task.get("version"), "baseline", task.get("baseline"), "state", task.get("state"), "outcome", task.get("outcome"), "credentialsIncluded", false,
@@ -508,6 +550,7 @@ public class WorkbenchController {
             putZip(zip, "dispatch-actions.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.taskDispatchRecords("dispatchAction", id)));
             putZip(zip, "workspace-write-leases.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.taskDispatchRecords("workspaceWriteLease", id)));
             putZip(zip, "model-requests.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("modelRequest").stream().filter(request -> id.equals(str(request, "taskId"))).toList()));
+            putZip(zip, "retrieval-diagnostics.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(retrievalSnapshot));
             List<Map<String, Object>> taskLeases = store.workerLeases("", id, "");
             putZip(zip, "worker-leases.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(taskLeases.stream().map(WorkerLedger::publicLease).toList()));
             putZip(zip, "workers.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("worker").stream().filter(worker -> taskLeases.stream().anyMatch(lease -> str(worker, "id").equals(str(lease, "workerId")))).toList()));

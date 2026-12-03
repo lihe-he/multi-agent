@@ -32,6 +32,12 @@ final class SourceAnalysisService {
     private final ObjectMapper mapper;
     private final Map<String, Object> options;
     private final LanguageAnalysisSupervisor.Limits limits;
+    private volatile SourceRetrievalDiagnostics diagnostics;
+
+    /**
+     * 只注入原宿主的脱敏与持久诊断边界，不提供新的 SOURCE actor 或模型额度。
+     */
+    void configureDiagnostics(WorkbenchCatalog catalog) { diagnostics = new SourceRetrievalDiagnostics(store, Objects.requireNonNull(catalog)); }
 
     SourceAnalysisService(ExecutionStore store, SourceAuthorityResolver resolver, SourceObjectStore objects, SourceSnapshotCapture capture,
                           LanguageAnalysisSupervisor supervisor, TypeScriptAnalysisLauncher launcher, ObjectMapper mapper) {
@@ -139,6 +145,7 @@ final class SourceAnalysisService {
         private final Map<String, Object> permissions;
         private final String unavailableReason;
         private final Map<String, Invocation> invocations = new LinkedHashMap<>();
+        private final Map<String, Invocation> recordedInvocations = new LinkedHashMap<>();
 
         private Prepared(SourceAuthorityResolver.Envelope authority, SourceSnapshotRegistry.Snapshot snapshot, SourceSnapshotRegistry.AnalysisView view, String unavailableReason) {
             this.authority = authority; this.snapshot = snapshot; this.view = view; this.unavailableReason = unavailableReason;
@@ -154,7 +161,7 @@ final class SourceAnalysisService {
         Map<String, Object> stageInputFacts() {
             synchronized (store) {
                 resolver.requireCurrentFacts(authority);
-                if (snapshot == null) return obj("schemaVersion", 2, "state", "UNAVAILABLE", "reason", unavailableReason);
+                if (snapshot == null) return obj("schemaVersion", 2, "state", "UNAVAILABLE", "reason", unavailableReason, "authorityDigest", authority.digest());
                 Map<String, Object> facts = new LinkedHashMap<>(registry.requireRegisteredFacts(snapshot));
                 registry.requireAnalysisViewFacts(snapshot, view.id());
                 facts.put("state", "PREPARED"); facts.put("analysisViewId", view.id());
@@ -170,7 +177,12 @@ final class SourceAnalysisService {
                     if (definitions.stream().anyMatch(tool -> ALIAS.equals(str(map(tool, "function"), "name")))) throw new ApiException(409, "SOURCE 工具别名已被占用");
                     definitions.add(definition()); return List.copyOf(definitions);
                 }
-                @Override public AutoCloseable acquireModel() { return delegate == null ? () -> { } : delegate.acquireModel(); }
+                @Override public AutoCloseable acquireModel() {
+                    boolean recorded;
+                    synchronized (recordedInvocations) { recorded = !recordedInvocations.isEmpty(); }
+                    if (diagnostics != null && recorded) resolver.requireCurrent(authority);
+                    return delegate == null ? () -> { } : delegate.acquireModel();
+                }
                 @Override public AutoCloseable acquireTool() { return delegate == null ? () -> { } : delegate.acquireTool(); }
                 @Override public Map<String, Object> permissions() { return delegate == null ? permissions : delegate.permissions(); }
                 @Override public boolean usesRootBuiltinTools() { return delegate == null || delegate.usesRootBuiltinTools(); }
@@ -187,13 +199,50 @@ final class SourceAnalysisService {
                     if (!ALIAS.equals(alias)) return delegate == null ? obj("state", "REJECTED", "error", "未授权工具") : delegate.invoke(alias, arguments, requestId, toolCallId);
                     try {
                         outsideStore(); checkCurrent();
-                        return source(arguments, requestId, toolCallId, currentModelRequestId, beforeSourceAnalysis);
+                        return diagnostics == null ? source(arguments, requestId, toolCallId, currentModelRequestId, beforeSourceAnalysis)
+                            : recordedSource(arguments, requestId, toolCallId, currentModelRequestId, beforeSourceAnalysis);
                     } catch (ApiException failure) { return obj("state", !store.healthy() ? "UNKNOWN" : isAvailabilityFailure(failure) ? "UNAVAILABLE" : failure.status() >= 500 ? "UNKNOWN" : "REJECTED", "error", "SOURCE_REQUEST_REJECTED"); }
                     catch (CancellationException failure) { return obj("state", "CANCELLED", "error", "SOURCE_CANCELLED"); }
                     catch (InterruptedException failure) { Thread.currentThread().interrupt(); return obj("state", "CANCELLED", "error", "SOURCE_INTERRUPTED"); }
                     catch (Exception failure) { return obj("state", "UNKNOWN", "error", "SOURCE_ANALYSIS_OUTCOME_UNKNOWN"); }
                 }
             };
+        }
+
+        private Map<String, Object> recordedSource(Map<String, Object> arguments, String requestId, String toolCallId, Supplier<String> currentRequest, Runnable beforeAnalysis) throws Exception {
+            SourceRetrievalDiagnostics recorder = diagnostics;
+            synchronized (store) { requireRequest(requestId, toolCallId, currentRequest); }
+            Map<String, Object> query;
+            try { query = new SourceAnalysisRequestBuilder(mapper, launcher).query(arguments); }
+            catch (ApiException invalidQuery) { query = Map.of(); }
+            String key = requestId + "\n" + toolCallId, encoded = SourceSnapshotMetadata.canonicalJson(mapper.writeValueAsString(arguments));
+            Invocation invocation; boolean created = false;
+            synchronized (recordedInvocations) {
+                invocation = recordedInvocations.get(key);
+                if (invocation != null) requireSameInvocation(invocation, requestId, encoded);
+                else {
+                    if (recordedInvocations.size() >= 1000) throw new ApiException(429, "SOURCE 本阶段诊断达到上限");
+                    invocation = new Invocation(requestId, encoded, new CompletableFuture<>()); recordedInvocations.put(key, invocation); created = true;
+                }
+            }
+            if (created) {
+                try {
+                    Map<String, Object> record = recorder.begin(authority, snapshot, view, query, arguments, requestId, toolCallId,
+                        () -> requireRequest(requestId, toolCallId, currentRequest));
+                    Map<String, Object> result;
+                    try { result = source(arguments, requestId, toolCallId, currentRequest, beforeAnalysis); }
+                    catch (ApiException failure) { result = obj("state", !store.healthy() ? "UNKNOWN" : isAvailabilityFailure(failure) ? "UNAVAILABLE" : failure.status() >= 500 ? "UNKNOWN" : "REJECTED", "error", "SOURCE_REQUEST_REJECTED"); }
+                    catch (CancellationException failure) { result = obj("state", "CANCELLED", "error", "SOURCE_CANCELLED"); }
+                    catch (InterruptedException failure) { Thread.currentThread().interrupt(); result = obj("state", "CANCELLED", "error", "SOURCE_INTERRUPTED"); }
+                    catch (Exception failure) { result = obj("state", "UNKNOWN", "error", "SOURCE_ANALYSIS_OUTCOME_UNKNOWN"); }
+                    invocation.result().complete(freezeMap(recorder.finish(record, result, authority)));
+                } catch (Throwable failure) { invocation.result().completeExceptionally(failure); }
+            }
+            try { return invocation.result().get(); }
+            catch (ExecutionException failure) {
+                if (failure.getCause() instanceof Exception cause) throw cause;
+                throw new IllegalStateException("SOURCE 诊断未取得完整回执", failure.getCause());
+            }
         }
 
         private Map<String, Object> source(Map<String, Object> arguments, String requestId, String toolCallId, Supplier<String> currentRequest, Runnable beforeAnalysis) throws Exception {

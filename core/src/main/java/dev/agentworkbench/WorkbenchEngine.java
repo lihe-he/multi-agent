@@ -94,6 +94,7 @@ public class WorkbenchEngine {
             this.sourceAnalysis = SourceAnalysisService.fromConfiguration(store, sourceResolver, sourceObjects(store),
                 languageAnalysis, mapper, TypeScriptAnalysisLauncher.Configuration.fromSystem());
         } else this.sourceAnalysis = sourceFactory.apply(languageAnalysis);
+        if (this.sourceAnalysis != null) this.sourceAnalysis.configureDiagnostics(catalog);
         this.teams = new TeamCoordinator(store, catalog, runtime, resources, mapper, mcp, workers, executionWorker);
         this.workflows = new WorkflowCoordinator(store, catalog, runtime, resources, mapper, teams, executionWorker, workers);
         this.workflowProposals = new WorkflowProposals(store, catalog.workflows(), mapper);

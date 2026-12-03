@@ -307,6 +307,26 @@ final class RetrievalLedger {
         return List.copyOf(selected);
     }
 
+    /**
+     * 人工反馈引用已发布候选的原版本；调用方先核对查询归属，不要求历史意见仍代表当前正文。
+     */
+    static Map<String, Object> reference(Connection connection, String queryId, String candidateId) throws Exception {
+        try (var lookup = connection.prepareStatement(CANDIDATE_SELECT + " WHERE c.query_id=? AND c.candidate_id=?")) {
+            lookup.setString(1, queryId); lookup.setString(2, candidateId);
+            try (var rows = lookup.executeQuery()) {
+                if (!rows.next()) throw new ApiException(404, "查询中没有该候选");
+                Map<String, Object> value = candidate(connection, rows, false);
+                value.put("sourceKind", rows.getString(11)); value.put("contentVersion", rows.getString(13)); value.put("sourceView", rows.getString(14));
+                value.remove("excerpt"); value.remove("attribution"); value.remove("observedAt");
+                Map<String, Object> location = new java.util.LinkedHashMap<>();
+                for (String field : List.of("relativePath", "line", "memoryId", "memoryVersion", "sessionId", "messageId", "sequence", "sessionVersion")) {
+                    if (map(value, "location").containsKey(field)) location.put(field, map(value, "location").get(field));
+                }
+                value.put("location", location); return value;
+            }
+        }
+    }
+
     static void writeResult(Connection connection, String queryId, Map<String, Object> coverage, Map<String, Object> timing,
                             Map<String, Object> result) throws SQLException {
         try (var update = connection.prepareStatement("UPDATE retrieval_queries SET coverage_json=?,timing_json=?,final_json=? WHERE query_id=?")) {

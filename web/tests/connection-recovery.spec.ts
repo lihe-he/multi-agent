@@ -1,4 +1,30 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { createServer } from 'node:http';
+
+async function observeRuntimeConfig(page: Page) {
+  await page.addInitScript(() => {
+    const timeline: { event: string; at: number; read: number; status?: number; error?: string }[] = [];
+    (window as any).__runtimeConfigTimeline = timeline;
+    const original = window.fetch.bind(window); let reads = 0;
+    window.fetch = async (input, options) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!new URL(url, location.href).pathname.endsWith('/workbench-config.json')) return original(input, options);
+      const read = ++reads, signal = options?.signal || (input instanceof Request ? input.signal : undefined);
+      const record = (event: string, details = {}) => timeline.push({ event, at: performance.now(), read, ...details });
+      record('fetch-start'); signal?.addEventListener('abort', () => record('signal-abort', { error: signal.reason?.name }), { once: true });
+      try {
+        const response = await original(input, options); record('headers', { status: response.status });
+        const json = response.json.bind(response);
+        response.json = async () => {
+          record('json-start');
+          try { const value = await json(); record('json-end'); return value; }
+          catch (error) { record('json-error', { error: (error as Error).name }); throw error; }
+        };
+        return response;
+      } catch (error) { record('fetch-error', { error: (error as Error).name }); throw error; }
+    };
+  });
+}
 
 for (const width of [1440, 430]) test(`运行时配置失败可明确重读，保留令牌并恢复后续轮询 ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 1000 });
@@ -121,4 +147,77 @@ test('切换连接后旧状态请求迟到不会写回原项目', async ({ page 
   await expect.poll(() => newReads).toBeGreaterThan(readsBeforeRelease);
   await expect(page.getByLabel('选择项目').locator('option')).toHaveText(['新连接项目']);
   await expect(page.getByRole('button', { name: '本地核心已连接', exact: true })).toBeVisible();
+});
+
+test('配置读取期间受控页恢复复用原期限，超时后仅显式重试应用新配置', async ({ page }, testInfo) => {
+  let reads = 0, release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; }), requests: string[] = [];
+  await observeRuntimeConfig(page);
+  await page.route('**/workbench-config.json', async route => {
+    if (++reads === 1) { await gate; return route.fulfill({ json: { apiBaseUrl: '/expired' } }).catch(() => {}); }
+    return route.fulfill({ json: { apiBaseUrl: '/resumed' } });
+  });
+  await page.route('**/api/**', route => {
+    requests.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: { projects: [], tasks: [], routes: [], profiles: [], memories: [], system: {} } });
+  });
+  try {
+    await page.goto('/'); await expect.poll(() => reads).toBe(1);
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    expect(reads).toBe(1);
+    await expect(page.locator('.connection-banner')).toContainText('signal timed out', { timeout: 10000 });
+    expect(requests).toHaveLength(0);
+    await page.getByRole('button', { name: '重试连接', exact: true }).click();
+    await expect(page.getByRole('button', { name: '本地核心已连接', exact: true })).toBeVisible();
+    release(); const connectedReads = requests.length;
+    await expect.poll(() => requests.length).toBeGreaterThan(connectedReads);
+    expect(reads).toBe(2); expect(requests.every(path => path === '/resumed/api/state')).toBe(true);
+    const timeline = await page.evaluate(() => (window as any).__runtimeConfigTimeline as { event: string; read: number }[]);
+    expect(timeline.filter(item => item.event === 'fetch-start').map(item => item.read)).toEqual([1, 2]);
+    expect(timeline.some(item => item.event === 'signal-abort' && item.read === 1)).toBe(true);
+    expect(timeline.some(item => item.event === 'json-end' && item.read === 1)).toBe(false);
+    expect(timeline.some(item => item.event === 'json-end' && item.read === 2)).toBe(true);
+  } finally {
+    release(); await testInfo.attach('runtime-config-page-resume-timeline', { body: JSON.stringify(await page.evaluate(() => (window as any).__runtimeConfigTimeline), null, 2), contentType: 'application/json' });
+  }
+});
+
+test('配置收到真实200响应头后正文仍受原五秒期限约束，超时可显式重读', async ({ page }, testInfo) => {
+  let release!: () => void, reads = 0;
+  const gate = new Promise<void>(resolve => { release = resolve; }), requests: string[] = [];
+  const server = createServer(async (_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+    response.write('{"apiBaseUrl":"/expired"'); response.flushHeaders();
+    await gate; response.end('}');
+  });
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+  const address = server.address(); if (!address || typeof address === 'string') throw new Error('配置正文服务器未建立');
+  await observeRuntimeConfig(page);
+  await page.route('**/workbench-config.json', route => ++reads === 1
+    ? route.continue({ url: `http://127.0.0.1:${address.port}/workbench-config.json` })
+    : route.fulfill({ json: { apiBaseUrl: '/body-recovered' } }));
+  await page.route('**/api/**', route => {
+    requests.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: { projects: [], tasks: [], routes: [], profiles: [], memories: [], system: {} } });
+  });
+  try {
+    await page.goto('/');
+    await expect.poll(() => page.evaluate(() => (window as any).__runtimeConfigTimeline.some((item: any) => item.event === 'json-start' && item.read === 1))).toBe(true);
+    await expect(page.locator('.connection-banner')).toContainText('signal timed out', { timeout: 10000 });
+    expect(requests).toHaveLength(0); expect(reads).toBe(1);
+    const timeline = await page.evaluate(() => (window as any).__runtimeConfigTimeline as { event: string; at: number; read: number; status?: number }[]);
+    const index = (event: string) => timeline.findIndex(item => item.read === 1 && item.event === event);
+    expect(index('headers')).toBeGreaterThan(index('fetch-start')); expect(timeline[index('headers')].status).toBe(200);
+    expect(index('json-start')).toBeGreaterThan(index('headers')); expect(index('signal-abort')).toBeGreaterThan(index('json-start'));
+    expect(index('json-error')).toBeGreaterThan(index('signal-abort')); expect(index('json-end')).toBe(-1);
+    await page.getByRole('button', { name: '重试连接', exact: true }).click();
+    await expect(page.getByRole('button', { name: '本地核心已连接', exact: true })).toBeVisible(); release();
+    expect(reads).toBe(2); expect(requests.every(path => path === '/body-recovered/api/state')).toBe(true);
+  } finally {
+    release(); await testInfo.attach('runtime-config-200-body-timeout-timeline', { body: JSON.stringify(await page.evaluate(() => (window as any).__runtimeConfigTimeline), null, 2), contentType: 'application/json' });
+    server.closeAllConnections(); await new Promise<void>(done => server.close(() => done()));
+  }
 });

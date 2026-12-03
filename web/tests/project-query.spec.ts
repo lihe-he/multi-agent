@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Memory, ProjectQueryResponse, RetrievalCandidate, RetrievalSourceKind, Route, Task } from '../src/types';
+import type { Memory, ProjectQueryResponse, RetrievalCandidate, RetrievalFeedbackRecord, RetrievalSourceKind, Route, Task } from '../src/types';
 
 const kinds: RetrievalSourceKind[] = ['PROJECT_FILES', 'PROJECT_MEMORY', 'SESSION_MESSAGES'];
 type Condition = ProjectQueryResponse['query']['condition'];
@@ -44,6 +44,81 @@ async function fillTask(page: Page) {
   await dialog.getByLabel('验收条件', { exact: true }).fill('固定原结果');
   await dialog.getByLabel('必要验证命令').fill('node verify.mjs');
 }
+
+test('真实能力、核心耗时与各来源manifest分别展示，不用命中结果推断符号能力', async ({ page }) => {
+  await page.route('**/api/projects/a/queries', route => {
+    const response = record((route.request().postDataJSON() as Body).condition, [candidate('PROJECT_FILES', 1, '架构备注 退订')]);
+    response.query.capabilities = { items: [
+      { name: 'KEYWORD', state: 'AVAILABLE', reason: '固定快照的字面匹配' },
+      { name: 'SYMBOL', state: 'ACTOR_UNSUPPORTED', reason: '当前项目入口没有 SOURCE actor' },
+      { name: 'SEMANTIC', state: 'NOT_CONFIGURED', reason: '未配置语义服务' },
+    ] };
+    response.query.timing = { startedAt: '2026-12-03T02:00:00Z', completedAt: '2026-12-03T02:00:00.042Z', elapsedMillis: 42 };
+    response.query.coverage!.sources = { PROJECT_FILES: { snapshotId: 'real-snapshot', manifestDigest: 'f'.repeat(64), consistency: 'OBSERVED_STABLE_CAPTURE' } };
+    return route.fulfill({ json: response });
+  });
+  await openKnowledge(page); await input(page).fill('退订'); await button(page, '检索').click();
+  await expect(page.getByText(/本次查询 42 毫秒/)).toBeVisible(); await page.getByText('覆盖明细与查询编号', { exact: true }).click();
+  const capabilities = page.getByRole('region', { name: '本次入口能力' });
+  await expect(capabilities).toContainText('ACTOR_UNSUPPORTED'); await expect(capabilities).toContainText('NOT_CONFIGURED');
+  await expect(capabilities).toContainText('当前项目入口没有 SOURCE actor');
+  await expect(page.getByText('f'.repeat(64), { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 430, height: 920 }); await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('人工意见超时重试沿原编号，纠正与撤回追加历史且不改选材或查询', async ({ page }) => {
+  let queryCalls = 0, rejectFirst = true; const records: RetrievalFeedbackRecord[] = [], bodies: Record<string, unknown>[] = [];
+  await page.route('**/api/projects/a/queries', route => { queryCalls++; return route.fulfill({ json: record((route.request().postDataJSON() as Body).condition, [candidate('PROJECT_FILES', 1, '原始候选正文')]) }); });
+  await page.route('**/api/projects/a/retrieval-feedback**', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { feedback: records, cursor: 0, hasMore: false } });
+    const body = route.request().postDataJSON(); bodies.push(body);
+    expect(Object.keys(body).sort()).toEqual(['comment', 'kind', 'requestId', 'target', ...(body.supersedesId ? ['supersedesId'] : [])].sort());
+    expect(body.target).toEqual({ queryId: 'query-a', candidateId: 'PROJECT_FILES-1' });
+    let saved = records.find(item => item.requestId === body.requestId);
+    if (!saved) {
+      if (body.supersedesId) records.find(item => item.id === body.supersedesId)!.historyState = body.kind === 'WITHDRAWAL' ? 'WITHDRAWN' : 'SUPERSEDED';
+      saved = { ...body, id: `feedback-${records.length + 1}`, projectId: 'a', authorSource: 'LOCAL_OWNER_ANNOTATION', createdAt: '2026-12-03T02:00:00Z', historyState: 'CURRENT' };
+      records.unshift(saved!);
+    }
+    if (rejectFirst) { rejectFirst = false; return route.fulfill({ status: 503, json: { message: '响应暂未确认' } }); }
+    return route.fulfill({ json: saved });
+  });
+  await openKnowledge(page); await input(page).fill('原始'); await button(page, '检索').click(); await pick(page, 1).check();
+  await button(page, '标记无关资料').click(); const dialog = page.getByRole('dialog', { name: '检索人工意见' });
+  await dialog.getByLabel('判断依据（可选）').fill('与本次需求没有关联'); await dialog.getByRole('button', { name: '记录意见', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('响应暂未确认'); await expect(dialog).toContainText('重试会沿用原提交编号');
+  await dialog.getByRole('button', { name: '记录意见', exact: true }).click(); await expect(dialog.getByRole('status').filter({ hasText: '人工意见已记录' })).toBeVisible();
+  expect(bodies).toHaveLength(2); expect(bodies[0]).toEqual(bodies[1]); expect(records).toHaveLength(1);
+  await dialog.getByRole('button', { name: '更正此意见' }).click(); await dialog.getByLabel('判断依据（可选）').fill('已核对，此文件与另一条流程有关');
+  await dialog.getByRole('button', { name: '记录意见', exact: true }).click(); await expect(dialog).toContainText('已被后续意见更正'); expect(records).toHaveLength(2);
+  await dialog.getByRole('button', { name: '撤回此意见' }).click(); await dialog.getByRole('button', { name: '记录意见', exact: true }).click();
+  await expect(dialog).toContainText('撤回意见已记录'); expect(records).toHaveLength(3); expect(bodies.at(-1)).toMatchObject({ kind: 'WITHDRAWAL', supersedesId: 'feedback-2' });
+  await dialog.getByRole('button', { name: '关闭对话框' }).click(); await expect(pick(page, 1)).toBeChecked();
+  await expect(page.locator('.project-query-results pre')).toHaveText('原始候选正文'); expect(queryCalls).toBe(1);
+});
+
+test('意见提交时切项目或收到410不会恢复旧候选正文或把意见写到新页面', async ({ page }) => {
+  let release!: () => void, returned = false, submissions = 0;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/projects/*/queries', route => {
+    const projectId = new URL(route.request().url()).pathname.split('/').at(-2)!;
+    return route.fulfill({ json: record((route.request().postDataJSON() as Body).condition, [candidate('PROJECT_FILES', 1, `${projectId} 当前候选`, projectId)], projectId) });
+  });
+  await page.route('**/api/projects/*/retrieval-feedback**', async route => {
+    const projectId = new URL(route.request().url()).pathname.split('/').at(-2)!;
+    if (projectId === 'b') return route.fulfill({ status: 410, json: { message: '此来源已撤回' } });
+    if (route.request().method() === 'GET') return route.fulfill({ json: { feedback: [], cursor: 0, hasMore: false } });
+    submissions++; const body = route.request().postDataJSON(); await gate;
+    await route.fulfill({ json: { ...body, id: 'late', projectId, authorSource: 'LOCAL_OWNER_ANNOTATION', createdAt: '2026-12-03T02:00:00Z' } }).catch(() => {}); returned = true;
+  });
+  await openKnowledge(page); await input(page).fill('当前'); await button(page, '检索').click(); await button(page, '报告缺失参考').click();
+  await page.getByRole('dialog').getByLabel('缺少什么参考？').fill('还需要退订流程说明'); await button(page, '记录意见').click(); await expect.poll(() => submissions).toBe(1);
+  await page.getByLabel('选择项目').selectOption('b', { force: true }); await expect(page.getByRole('dialog')).toHaveCount(0);
+  await input(page).fill('当前'); await button(page, '检索').click(); release(); await expect.poll(() => returned).toBe(true);
+  await expect(page.locator('.project-query-results pre')).toHaveText('b 当前候选'); await expect(page.getByText('人工意见已记录，原检索与任务资料保持。')).toHaveCount(0);
+  await button(page, '标记无关资料').click(); await expect(page.getByRole('alert')).toContainText('此来源已撤回');
+  await expect(page.locator('.project-query-results pre')).toHaveCount(0); await expect(page.getByRole('dialog')).toHaveCount(0);
+});
 
 test('跨页选择有上限，过期记录从清单移除，草稿仅提交引用并区分任务选择与模型回执', async ({ page }, testInfo) => {
   let condition: Condition, created = 0; const tasks: Task[] = [];

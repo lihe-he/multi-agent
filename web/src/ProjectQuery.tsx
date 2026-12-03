@@ -4,6 +4,7 @@ import { api, ApiError, currentConnection } from './api';
 import type { Memory, ProjectQueryResponse, RetrievalCandidate, RetrievalCounts, RetrievalSourceCoverage, RetrievalSourceKind } from './types';
 import { Empty, formatTime, kindLabel, SectionHeading } from './ui';
 import { retrievalLocator, retrievalSourceLabels, selectionLimit, type RetrievalTaskDraft } from './RetrievalSelection';
+import { RetrievalFeedback } from './RetrievalFeedback';
 import './project-query.css';
 
 const sourceOptions = [
@@ -41,6 +42,7 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
   const [error, setError] = useState<RequestError | null>(null);
   const [busy, setBusy] = useState<'create' | 'read' | null>(null);
   const [picks, setPicks] = useState<Pick[]>([]);
+  const [feedback, setFeedback] = useState<{ candidateId?: string; label: string } | null>(null);
   const draft = useRef<AbortController | null>(null);
   const active = useRef<AbortController | null>(null);
   const pendingId = useRef<string | null>(null);
@@ -51,7 +53,7 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
   const clearSelection = useCallback(() => { draft.current?.abort(); draft.current = null; setPicks([]); }, []);
   const clear = useCallback(() => {
     active.current?.abort(); active.current = null; pendingId.current = null;
-    clearSelection(); setResult(null); setError(null); setBusy(null);
+    clearSelection(); setResult(null); setError(null); setBusy(null); setFeedback(null);
   }, [clearSelection]);
   useLayoutEffect(() => {
     clear();
@@ -59,7 +61,7 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
   }, [connection, memoryRevisions, clear]);
   useLayoutEffect(() => {
     if (!visible) {
-      active.current?.abort(); active.current = null; clearSelection(); setBusy(null); setError(null);
+      active.current?.abort(); active.current = null; clearSelection(); setBusy(null); setError(null); setFeedback(null);
       if (includesDatabase) setResult(null);
     }
   }, [visible, includesDatabase, clearSelection]);
@@ -88,7 +90,7 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
         const path = after === 0 ? '' : `/candidates?afterOrdinal=${after}&limit=${pageSize}`;
         next = await api(`${endpoint}/${encodeURIComponent(queryId)}${path}`, { signal: controller.signal });
       } else {
-        clearSelection(); setResult(null);
+        clearSelection(); setResult(null); setFeedback(null);
         pendingId.current ??= crypto.randomUUID();
         next = await api(endpoint, { method: 'POST', signal: controller.signal, body: JSON.stringify({
           requestId: pendingId.current, condition: { kind: 'KEYWORD_V1', query, sourceKinds: sources, limit: queryLimit },
@@ -158,7 +160,8 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
     </div>}
     {busy === 'read' && <p className="project-query-reading" role="status"><LoaderCircle size={15} className="spin" />正在读取查询记录…</p>}
     {result && !busy && !error && <div className="project-query-page" ref={resultsStart} tabIndex={-1}>
-      <QueryDiagnostics response={result.response} onRefresh={() => void run(result.cursors)} />
+      <QueryDiagnostics response={result.response} onRefresh={() => void run(result.cursors)}
+        onFeedback={() => setFeedback({ label: `查询“${result.response.query.condition.query}”的缺失参考` })} />
       {resultAvailable(result.response.query.status) && (result.response.page.candidates.length > 0 || picks.length > 0) && <section className="retrieval-picks" aria-label="任务资料选择">
         <div><strong>任务资料</strong><span aria-live="polite">已选 {picks.length} / {selectionLimit} 项</span>
           {picks.length > 0 && <button className="text-button" onClick={clearSelection}>清空选择</button>}
@@ -168,11 +171,17 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
       <Pagination result={result} onPage={cursors => void run(cursors)} label="候选分页（列表顶部）" />
       <div className="project-query-results">
         {result.response.page.candidates.length ? result.response.page.candidates.map(candidate => <Candidate key={candidate.id} candidate={candidate}
-          picked={picks.some(ref => ref.candidateId === candidate.id)} full={picks.length >= selectionLimit} available={resultAvailable(result.response.query.status)} onToggle={() => toggleCandidate(candidate)} />)
+          picked={picks.some(ref => ref.candidateId === candidate.id)} full={picks.length >= selectionLimit} available={resultAvailable(result.response.query.status)} onToggle={() => toggleCandidate(candidate)}
+          onFeedback={() => setFeedback({ candidateId: candidate.id, label: `${retrievalSourceLabels[candidate.attribution.sourceKind]} · ${retrievalLocator(candidate.attribution.sourceKind, candidate.location)}` })} />)
           : <QueryEmpty query={result.response.query} />}
       </div>
       <Pagination result={result} onPage={cursors => void run(cursors)} label="候选分页（列表底部）" />
     </div>}
+    {feedback && result && !error && projectId && <RetrievalFeedback key={JSON.stringify([projectId, result.response.query.id, feedback.candidateId])}
+      endpoint={`/projects/${encodeURIComponent(projectId)}/retrieval-feedback`} projectId={projectId}
+      target={{ queryId: result.response.query.id, ...(feedback.candidateId ? { candidateId: feedback.candidateId } : {}) }}
+      label={feedback.label} initialKind={feedback.candidateId ? 'IRRELEVANT' : 'MISSING_REFERENCE'} onClose={() => setFeedback(null)}
+      onUnavailable={message => { clear(); setError({ message }); }} />}
   </section>;
 }
 
@@ -190,7 +199,7 @@ function ReasonCounts({ reasons }: { reasons?: Record<string, number> }) {
   return entries.length ? <p className="project-query-reasons">覆盖原因　{entries.map(([reason, n]) => <span key={reason} title={reason}>{reasonLabels[reason] ?? reason} × {n}</span>)}</p> : null;
 }
 
-function SourceCoverage({ label, item }: { label: string; item?: RetrievalSourceCoverage }) {
+export function SourceCoverage({ label, item }: { label: string; item?: RetrievalSourceCoverage }) {
   const capture = item?.capture, query = item?.query;
   const consistency = item?.consistency === 'OBSERVED_STABLE_CAPTURE' ? '文件捕获时观察' : item?.consistency === 'TRANSACTIONAL_DB_CAPTURE' ? '数据库事务快照' : item?.consistency;
   return <li><strong>{label}</strong>
@@ -200,11 +209,12 @@ function SourceCoverage({ label, item }: { label: string; item?: RetrievalSource
       <span>扫描 {completeness(query?.scanComplete)} · 来源覆盖 {completeness(query?.sourceSetComplete)} · 匹配 {count(query?.candidateCount)} · 返回 {count(query?.returnedCount)}</span>
       <ReasonCounts reasons={query?.reasonCounts ?? capture?.reasonCounts} />
       {item.snapshotId && <small>快照编号　{item.snapshotId}</small>}
+      {item.manifestDigest && <small>原 manifest 摘要　<code>{item.manifestDigest}</code></small>}
     </> : <span>覆盖未知</span>}
   </li>;
 }
 
-function QueryDiagnostics({ response: { query, page }, onRefresh }: { response: ProjectQueryResponse; onRefresh: () => void }) {
+function QueryDiagnostics({ response: { query, page }, onRefresh, onFeedback }: { response: ProjectQueryResponse; onRefresh: () => void; onFeedback: () => void }) {
   const coverage = query.coverage, stats: RetrievalCounts = coverage?.query ?? coverage ?? {};
   const selected = query.condition.sourceKinds;
   return <div className="project-query-diagnostics">
@@ -214,16 +224,32 @@ function QueryDiagnostics({ response: { query, page }, onRefresh }: { response: 
       <button className="text-button" onClick={onRefresh}><RefreshCw size={14} />刷新此查询</button>
     </div>
     <p>扫描完整度 {completeness(stats.scanComplete)} · 来源覆盖 {completeness(stats.sourceSetComplete)}</p>
+    <p>{query.timing?.elapsedMillis === undefined ? '本次查询耗时未记录' : `本次查询 ${query.timing.elapsedMillis.toLocaleString()} 毫秒`}
+      {query.timing?.completedAt && <> · <time dateTime={query.timing.completedAt}>{formatTime(query.timing.completedAt)}</time> 完成</>}</p>
     {stats.resultLimitTruncated && <p className="project-query-warning">达到本次 {query.condition.limit} 条的返回上限，还有匹配未列出。</p>}
     {query.result?.errorCode && <p className="project-query-warning">失败原因　{query.result.errorCode}{query.result.errorType && ` (${query.result.errorType})`}</p>}
+    <button type="button" className="text-button" onClick={onFeedback}>报告缺失参考</button>
     <details><summary>覆盖明细与查询编号</summary>
       <p>查询编号　<code>{query.id}</code></p>
+      <p>查询条件　{query.condition.kind || '类型未记录'} · <code>{query.condition.query}</code></p>
+      <p>创建时间　{formatTime(query.createdAt)} · 开始时间　{formatTime(query.timing?.startedAt)}</p>
       <p>返回上限 {query.condition.limit} 条 · 截断情况 {stats.resultLimitTruncated === true ? '已截断' : stats.resultLimitTruncated === false ? '未截断' : '未知'}</p>
+      <QueryCapabilities capabilities={query.capabilities} />
       <ReasonCounts reasons={stats.reasonCounts} />
       <ul>{sourceOptions.filter(({ kind }) => selected.includes(kind)).map(({ kind, label }) =>
         <SourceCoverage key={kind} label={label} item={coverage?.sources?.[kind] ?? (selected.length === 1 && coverage?.capture ? coverage : undefined)} />)}</ul>
     </details>
   </div>;
+}
+
+export function QueryCapabilities({ capabilities, label = '本次入口能力' }: { capabilities?: ProjectQueryResponse['query']['capabilities']; label?: string }) {
+  return <section aria-label={label} className="project-query-capabilities"><h3>{label}</h3>
+    {capabilities?.items.length ? <dl>{capabilities.items.map(item => <div key={item.name}>
+      <dt>{({ KEYWORD: '关键词', SYMBOL: '符号', SEMANTIC: '语义' } as Record<string, string>)[item.name] || item.name}</dt>
+      <dd><strong>{({ AVAILABLE: '可用', NOT_CONFIGURED: '未配置', UNAVAILABLE: '不可用', ACTOR_UNSUPPORTED: '此入口不支持' } as Record<string, string>)[item.state] || item.state}</strong>
+        <code>{item.state}</code>{item.reason && <span>{item.reason}</span>}</dd>
+    </div>)}</dl> : <p>此查询未记录能力，不能据结果推断其他通道可用。</p>}
+  </section>;
 }
 
 function QueryEmpty({ query }: { query: ProjectQueryResponse['query'] }) {
@@ -241,7 +267,7 @@ function QueryEmpty({ query }: { query: ProjectQueryResponse['query'] }) {
   return <Empty icon={<Search size={25} />} title={title} description={description} />;
 }
 
-function Candidate({ candidate, picked, full, available, onToggle }: { candidate: RetrievalCandidate; picked: boolean; full: boolean; available: boolean; onToggle: () => void }) {
+function Candidate({ candidate, picked, full, available, onToggle, onFeedback }: { candidate: RetrievalCandidate; picked: boolean; full: boolean; available: boolean; onToggle: () => void; onFeedback: () => void }) {
   const { location, freshness } = candidate, source = candidate.attribution.sourceKind;
   const option = sourceOptions.find(({ kind }) => kind === source)!;
   const file = source === 'PROJECT_FILES', memory = source === 'PROJECT_MEMORY';
@@ -270,5 +296,6 @@ function Candidate({ candidate, picked, full, available, onToggle }: { candidate
       {hasExcerpt && <><dt>内容摘要</dt><dd>{candidate.contentDigest}</dd>
         {candidate.observedAt && <><dt>捕获时间</dt><dd><time dateTime={candidate.observedAt}>{formatTime(candidate.observedAt)}</time></dd></>}</>}
     </dl></details>
+    <button type="button" className="text-button" disabled={!hasExcerpt} onClick={onFeedback}>标记无关资料</button>
   </article>;
 }

@@ -1,0 +1,703 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.52",
+  "recordedAt": "2026-12-03T03:58:13.054501+00:00",
+  "sourceBaseCommit": "f7384d4759247255ddecf2d6c159772c034cce14",
+  "status": "FINAL_JAR_TARGETED_HTTP_AND_PRODUCTION_WEB_PASS_REMOTE_CI_PENDING",
+  "scope": "Task keyword-selection and existing ROOT_STAGE SOURCE diagnostics, actual request bindings and independent local human annotations.",
+  "artifact": {
+    "path": "core/target/agent-workbench-core-0.2.0-alpha.52.jar",
+    "bytes": 45038363,
+    "sha256": "530f9a222b5c36b5f9f7fe8be911390197b515fdb282723299a989318d93d9ed"
+  },
+  "databaseSchemaVersion": 17,
+  "verification": {
+    "targetedPackage": {
+      "path": ".runtime/alpha52-core-final-01.log",
+      "bytes": 14255,
+      "sha256": "4f81f71a608fe5821c736242bd23cadeabbb984c24711e66816ef8cfd9c48f3a",
+      "tests": 211,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "result": "BUILD SUCCESS",
+      "suites": [
+        {
+          "suite": "dev.agentworkbench.ModelRequestStoreTest",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.PublicQueryRouteTest",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.PublicQueryServiceTest",
+          "tests": 19,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.publicsearch.QueryAuthorityResolverTest",
+          "tests": 20,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.RequestObservationSummaryTest",
+          "tests": 26,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.RetrievalDiagnosticsServiceTest",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.RetrievalDiagnosticsStoreTest",
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.RetrievalLedgerSchemaTest",
+          "tests": 17,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.runtime.WorkspaceRuntimeContextCompactionTest",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.SelectedRequestDispatchTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.SourceAnalysisServiceTest",
+          "tests": 41,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.SourceRetrievalConsumptionTest",
+          "tests": 29,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.TaskRetrievalSelectionsTest",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.agentworkbench.WorkbenchVersionTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    "jarClassAudit": {
+      "path": ".runtime/alpha52-final-jar-audit.json",
+      "bytes": 118748,
+      "sha256": "b24a9c1fa93dcc6e0323b4f39356ce61e58b7d8fc08ae1bd5b707618ba1016fa"
+    },
+    "productionWebBuild": {
+      "path": ".runtime/alpha52-web-final-build-01.log",
+      "bytes": 966,
+      "sha256": "c11ffe55089d52da3249ce0c8974c3f4ae5fb58ef64460b2a91f34fd45fbae86",
+      "modules": 1631,
+      "result": "PASS"
+    },
+    "versionRegression": {
+      "tests": 4,
+      "failures": 0,
+      "skipped": 0
+    },
+    "independentSource": {
+      "tests": 29,
+      "failures": 0,
+      "skipped": 0,
+      "latestStoreRecheck": {
+        "path": ".runtime/alpha52-source-review/current-store-source-suite-attempt2.log",
+        "bytes": 481,
+        "sha256": "b9c24663cfd6268d7e335b8ffa6fdb28d81306a283fa270b94b424abbdf5d12c"
+      },
+      "realProcessChains": {
+        "path": ".runtime/alpha52-source-tests/source-engine-attempt1.log",
+        "bytes": 483,
+        "sha256": "89f78c77dca7e7462eba5d0f901a9a5d4569bf5938ffc4e48fa097948d0d4896",
+        "tests": 5,
+        "failures": 0,
+        "scope": "Independent Process Worker, pinned TypeScript and deterministic localhost model; not external model quality evaluation."
+      }
+    },
+    "independentStore": {
+      "path": ".runtime/alpha52-diagnostics-store-20261203-01/junit-01.log",
+      "bytes": 481,
+      "sha256": "f6790be3d283883635464a6b154fc0a5a0b02929bc0c4496a292b67cf38aaa05",
+      "tests": 14,
+      "failures": 0
+    },
+    "independentFeedbackService": {
+      "path": ".runtime/alpha52-feedback-tests/junit-06.log",
+      "bytes": 1741,
+      "sha256": "8aee7f59cc35bc932a246e97efd5e31325112081373bdc00899c8d60a50addaa",
+      "tests": 7,
+      "failures": 0
+    },
+    "independentServiceReview": {
+      "path": ".runtime/alpha52-diagnostics-store-20261203-01/service-readonly-review.json",
+      "bytes": 4056,
+      "sha256": "4f518a3a4f81f4c1b92e9d9aeb9dcd3cfd4eb154f7a96244de117ce308bc346a"
+    },
+    "exactCommitCi": {
+      "status": "PENDING_AFTER_PUSH",
+      "commit": null
+    },
+    "productionUi": {
+      "receipt": {
+        "path": ".runtime/ui-production-AKxAcu/receipt.json",
+        "bytes": 24245,
+        "sha256": "52997c40e84663655883d7fc30644b79cf4babfb4487a4a76e94349fb9ccf96e"
+      },
+      "status": "passed",
+      "version": "0.2.0-alpha.52",
+      "exitCode": 0,
+      "signal": null,
+      "stats": {
+        "startTime": "2026-12-03T03:46:28.774Z",
+        "duration": 336940.72199999995,
+        "expected": 319,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "selection": [],
+      "browserChannel": "msedge",
+      "sourcesUnchanged": true,
+      "assetsUnchanged": true,
+      "scope": "COMPLETE_ACTUAL_PRODUCTION_WEB_UI_CORPUS_WITH_BROWSER_PROTOCOL_FIXTURES; REAL_NATIVE_AND_RELEASE_ACCEPTANCE_SEPARATE",
+      "originalHistoricalImagesPreserved": 46
+    },
+    "realCoreBrowser": {
+      "receipt": {
+        "path": ".runtime/r52-real-source-web-EVlLoU/receipt.json",
+        "bytes": 61521,
+        "sha256": "22f2f5621c5b12765afa0cc4bbb0b7ab03ea6c504510100ea97b259b0cffc382"
+      },
+      "status": "passed",
+      "version": "0.2.0-alpha.52",
+      "expectedJar": "530f9a222b5c36b5f9f7fe8be911390197b515fdb282723299a989318d93d9ed",
+      "diagnosticMode": false,
+      "facts": {
+        "sourceRoundtrip": {
+          "taskState": "AWAITING_ACCEPTANCE",
+          "keywordQueryId": "8fa6ae0c-aca3-45a3-9c6e-22d271589b67",
+          "businessWord": "退订",
+          "symbol": "deactivateSubscription",
+          "operations": [
+            "symbols",
+            "definition",
+            "references"
+          ],
+          "sourceQueries": 3,
+          "providerCalls": 6,
+          "exactToolBindings": 6,
+          "sameWireDigests": true,
+          "finalToolContentContainsEmoji": true,
+          "sourceSnippetsNotStored": true,
+          "emojiSourceSha256": "0891e5ac704e4018236a659d12801098b5012180f2a51e3a6165330029ac3b79"
+        },
+        "feedback": {
+          "records": 5,
+          "idempotentSameId": true,
+          "conflict409": true,
+          "correctionId": "9a9f1ab3-4548-4722-be51-96d90b9bf2ad",
+          "withdrawalId": "677b7260-cba1-4372-ad6b-303379599e99",
+          "sourceOpaqueCandidateId": "54a0bf0f79dde6bc76926291e8b6f3d8d27b95cff1453d471e37f3a36c441723",
+          "originalDiagnosticsUnchanged": true,
+          "selectionsUnchanged": true,
+          "modelRequestCountUnchanged": true,
+          "budgetUnchanged": true
+        },
+        "restart": {
+          "diagnosticsUnchanged": true,
+          "feedbackRecords": 5,
+          "originalSourceNotReplayed": true,
+          "providerCallsUnchanged": true
+        }
+      },
+      "pageErrors": [],
+      "launches": [
+        {
+          "number": 1,
+          "pid": 54916,
+          "log": "D:\\Projects\\多Agent研发工作台\\.runtime\\r52-real-source-web-EVlLoU\\core-1.log",
+          "startedAt": "2026-12-03T03:55:52.613Z",
+          "exitCode": 0,
+          "signalCode": null
+        },
+        {
+          "number": 2,
+          "pid": 33468,
+          "log": "D:\\Projects\\多Agent研发工作台\\.runtime\\r52-real-source-web-EVlLoU\\core-2.log",
+          "startedAt": "2026-12-03T03:56:46.904Z",
+          "exitCode": 0,
+          "signalCode": null
+        }
+      ],
+      "browser": {
+        "channel": "msedge",
+        "version": "158.0.4370.45"
+      },
+      "productionUiReceiptSha256": "52997c40e84663655883d7fc30644b79cf4babfb4487a4a76e94349fb9ccf96e",
+      "scope": "FINAL_LOCAL_JAR_FROZEN_PRODUCTION_WEB_TRUSTED_TS57_SOURCE_AND_LOCAL_DETERMINISTIC_PROVIDER; A1_A6_A8_PROTOCOL_FUNCTIONAL_SLICE_ONLY_NOT_144_QUALITY_EVALUATIONS",
+      "cleanup": {
+        "browserClosed": true,
+        "webClosed": true,
+        "providerClosed": true,
+        "allCoreExitsZero": true
+      },
+      "inputsUnchanged": {
+        "sources": true,
+        "frozenAssets": true,
+        "jars": true
+      },
+      "fixture": {
+        "head": "931336bb06598cbc48371ce4e87f4b099a0e2db8",
+        "sourceSha256": "0891e5ac704e4018236a659d12801098b5012180f2a51e3a6165330029ac3b79",
+        "businessWord": "退订",
+        "symbol": "deactivateSubscription"
+      },
+      "providerErrors": [],
+      "trustedPins": {
+        "version": "5.7.2",
+        "libraryCount": 95,
+        "workerSha256": "43e5f4584bdfdbf1adfb293aaa0b4d32aec1fada7b6d4ed02b6e1a50e9b0b195",
+        "compilerSha256": "9e2becd9f76b5b1048ff907b824c61cc164efcfbe1e3b34681c20b9adc912d3a",
+        "libraryManifestSha256": "b3db88f6ecaa17dd7766c30326204777f4e1bdc69255e289abd44b1a45d8d9ac"
+      },
+      "screenshots": [
+        {
+          "path": ".runtime/r52-real-source-web-EVlLoU/diagnostics-1440.png",
+          "bytes": 89137,
+          "sha256": "275b1774cb4fbbde1e543dc044373abbbd6eb9f9701618c12186b28c8803bafd"
+        },
+        {
+          "path": ".runtime/r52-real-source-web-EVlLoU/diagnostics-430.png",
+          "bytes": 67149,
+          "sha256": "8f09dc505390866202eeb2699527b894260c7722a6e87ded64f0c85971184e9c"
+        },
+        {
+          "path": ".runtime/r52-real-source-web-EVlLoU/feedback-1440.png",
+          "bytes": 169692,
+          "sha256": "47ab70eaebd2cfcfd2191a800a6b3bebec6a7097f1bca79ba24fb6c94241dbaa"
+        },
+        {
+          "path": ".runtime/r52-real-source-web-EVlLoU/feedback-430.png",
+          "bytes": 48255,
+          "sha256": "b5f824156592299b469cadefcf1ea5e5538789e228c285e6e044b31f5bb41e02"
+        }
+      ]
+    },
+    "http": {
+      "receipt": {
+        "path": ".runtime/ci-Ybm88L/report.json",
+        "bytes": 55848,
+        "sha256": "453b467cc957d684b954ac80b2f9dbb2e4b860ae94f42073ca49811047cebd41"
+      },
+      "status": "passed",
+      "checks": [
+        {
+          "name": "API rejects missing access token",
+          "status": "passed",
+          "durationMs": 23
+        },
+        {
+          "name": "Core returns persisted state",
+          "status": "passed",
+          "durationMs": 18
+        },
+        {
+          "name": "Import real Git repository with Chinese and spaced path",
+          "status": "passed",
+          "durationMs": 735
+        },
+        {
+          "name": "Internal stage input rejects unrelated credentials and exposes no management mint endpoint",
+          "status": "passed",
+          "durationMs": 186
+        },
+        {
+          "name": "Local execution node and repository binding are authoritative and versioned",
+          "status": "passed",
+          "durationMs": 111
+        },
+        {
+          "name": "Search reports source locations and coverage",
+          "status": "passed",
+          "durationMs": 147
+        },
+        {
+          "name": "Session routes require authentication and preserve server-owned message identity",
+          "status": "passed",
+          "durationMs": 248
+        },
+        {
+          "name": "Save project knowledge with an explicit source",
+          "status": "passed",
+          "durationMs": 14
+        },
+        {
+          "name": "Search files, active knowledge and session notes in one project query",
+          "status": "passed",
+          "durationMs": 144
+        },
+        {
+          "name": "Reject unsupported permission in an imported role template",
+          "status": "passed",
+          "durationMs": 7
+        },
+        {
+          "name": "Reject cyclic execution plan before dispatch",
+          "status": "passed",
+          "durationMs": 13
+        },
+        {
+          "name": "Configure local protocol test route",
+          "status": "passed",
+          "durationMs": 7
+        },
+        {
+          "name": "Create task with fixed contract and route locks",
+          "status": "passed",
+          "durationMs": 47
+        },
+        {
+          "name": "One session carries multiple tasks with source goals and scoped activity",
+          "status": "passed",
+          "durationMs": 78
+        },
+        {
+          "name": "Reject route that does not match the hard model lock",
+          "status": "passed",
+          "durationMs": 14
+        },
+        {
+          "name": "Reject acceptance before required execution and evidence",
+          "status": "passed",
+          "durationMs": 20
+        },
+        {
+          "name": "Execute actual Java API tool loop, verification and independent review",
+          "status": "passed",
+          "durationMs": 42403
+        },
+        {
+          "name": "Agent runs persist real calls, scoped pages and evidence identity",
+          "status": "passed",
+          "durationMs": 131
+        },
+        {
+          "name": "Durable root attempt keeps its original action, owner and execution receipt",
+          "status": "passed",
+          "durationMs": 187
+        },
+        {
+          "name": "Model request trace binds each API round to budget, usage and provider receipt",
+          "status": "passed",
+          "durationMs": 117
+        },
+        {
+          "name": "Usage trends derive UTC totals from the original persisted requests without extra model calls",
+          "status": "passed",
+          "durationMs": 63
+        },
+        {
+          "name": "Usage trend filters reject invalid scope and keep an empty session distinct from reported zero",
+          "status": "passed",
+          "durationMs": 163
+        },
+        {
+          "name": "Preserve source Git worktree and staged state",
+          "status": "passed",
+          "durationMs": 223
+        },
+        {
+          "name": "Diff and evidence are bound to the delivered version",
+          "status": "passed",
+          "durationMs": 1843
+        },
+        {
+          "name": "Persistent events can be replayed with a cursor",
+          "status": "passed",
+          "durationMs": 21
+        },
+        {
+          "name": "Reject acceptance and export when content changes after review",
+          "status": "passed",
+          "durationMs": 361
+        },
+        {
+          "name": "Manual acceptance records completion without writing source",
+          "status": "passed",
+          "durationMs": 201
+        },
+        {
+          "name": "Export portable delivery archive",
+          "status": "passed",
+          "durationMs": 4199
+        },
+        {
+          "name": "Workflow readiness exposes exact routes and declared inputs without credentials or execution",
+          "status": "passed",
+          "durationMs": 81
+        },
+        {
+          "name": "Task Workflow readiness preserves the pinned route and digest without task or model request changes",
+          "status": "passed",
+          "durationMs": 54
+        },
+        {
+          "name": "Execute the published Workflow with separate root verification and review",
+          "status": "passed",
+          "durationMs": 38244
+        },
+        {
+          "name": "Generate and publish a read-only Workflow candidate with its original request",
+          "status": "passed",
+          "durationMs": 49684
+        },
+        {
+          "name": "Reject unusable retrieval selections before creating a draft",
+          "status": "passed",
+          "durationMs": 140
+        },
+        {
+          "name": "Bind the ordered selection to actual API request bytes and keep the analysis handoff scoped",
+          "status": "passed",
+          "durationMs": 42517
+        },
+        {
+          "name": "Withdraw selected memory during the first response and prevent the next send and budget charge",
+          "status": "passed",
+          "durationMs": 12699
+        },
+        {
+          "name": "Disable knowledge while preserving its revision",
+          "status": "passed",
+          "durationMs": 18
+        },
+        {
+          "name": "Replay the original mixed query with withdrawn knowledge redacted",
+          "status": "passed",
+          "durationMs": 15
+        },
+        {
+          "name": "Complete LEAD stages under the same root budget",
+          "status": "passed",
+          "durationMs": 21437
+        },
+        {
+          "name": "Complete ROUNDTABLE stages under the same root budget",
+          "status": "passed",
+          "durationMs": 56194
+        },
+        {
+          "name": "Actual dynamic team shares the root budget, adopts dependencies and preserves MCP source in the ZIP",
+          "status": "passed",
+          "durationMs": 26787
+        },
+        {
+          "name": "Cancel an in-flight task and keep source intact",
+          "status": "passed",
+          "durationMs": 6717
+        }
+      ],
+      "modelFixtureCalls": 71,
+      "scope": "Local deterministic model protocol fixture only; not external provider, CLI or cross-platform certification.",
+      "log": {
+        "path": ".runtime/alpha52-http-final-01.log",
+        "bytes": 3196,
+        "sha256": "37cb0124b8562c1afd70193f33087b98bd79aaf0c2a724ebc0dbac21ab43e445"
+      }
+    }
+  },
+  "reviewCorrections": [
+    "Immutable JSON is compared using sorted JSON encoding, avoiding Long/Integer false identity rejection after SQLite roundtrip.",
+    "One current authorization and catalog-to-store lock covers all diagnostic/feedback export pages.",
+    "Historical SOURCE uses original ROOT read/search policy and current binding, never interprets ROOT write scope as its read boundary.",
+    "Existing feedback replay, correction and withdrawal preserve the stored captured version when the original source becomes unavailable; new opinions still require source authorization."
+  ],
+  "preservedFailures": [
+    {
+      "path": ".runtime/alpha52-source-review/current-store-source-suite-attempt1.log",
+      "bytes": 20653,
+      "sha256": "b21430cd031b8bcaf29b5015c5f84c508e442732529eb78979affc1cb14024be",
+      "tests": 29,
+      "passed": 13,
+      "failed": 16,
+      "reason": "Confirmed production integration defect: JSON numeric object comparison; corrected and final targeted package verified."
+    },
+    {
+      "path": ".runtime/alpha52-feedback-tests/compile-main-04.log",
+      "bytes": 30888,
+      "sha256": "f7e261e621362a1d307b979cf6a775ac4a8ff02225356ed19c463b832bb16746",
+      "reason": "Isolation command selected PATH Java17; retried explicitly with repository Java21."
+    },
+    {
+      "path": ".runtime/alpha52-feedback-tests/junit-05.log",
+      "bytes": 5289,
+      "sha256": "9fb43606ae3d8cbe4670dc8f4818a62189705f0403cc1e1cf175d4a8704eacc6",
+      "passed": 5,
+      "failed": 2,
+      "reason": "Isolation javac missed -parameters (MockMvc parameter resolution) and test used Long/Integer object equality; corrected test command and JSON assertion, final7 passed."
+    },
+    {
+      "path": ".runtime/ui-production-qrTfkj/receipt.json",
+      "reason": "Initial UI assertion selected two concurrent status nodes; narrowed test locator; original19/20 kept."
+    },
+    {
+      "path": ".runtime/ui-production-zHHVaG/receipt.json",
+      "reason": "New timing test expected aborted text while native browser returned TimeoutError/signal timed out; corrected assertion, product five-second deadline unchanged."
+    },
+    {
+      "receipt": {
+        "path": ".runtime/r52-real-source-web-0F51z0/receipt.json",
+        "bytes": 60852,
+        "sha256": "7e895f1decdaf026fca87ae982bfc857ddde510c87664c86d8bdb622f715e4c3"
+      },
+      "failure": {
+        "phase": "reload-restart",
+        "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   \"Failed to read the 'sessionStorage' property from 'Window': Access is denied for this document.\"\n+ ]\n- []\n",
+        "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   \"Failed to read the 'sessionStorage' property from 'Window': Access is denied for this document.\"\n+ ]\n- []\n\n    at file:///D:/Projects/%E5%A4%9AAgent%E7%A0%94%E5%8F%91%E5%B7%A5%E4%BD%9C%E5%8F%B0/.runtime/r52-real-retrieval-source-web.mjs:278:10\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)"
+      },
+      "cleanup": {
+        "browserClosed": true,
+        "webClosed": true,
+        "providerClosed": true,
+        "allCoreExitsZero": true
+      },
+      "businessFactsObserved": {
+        "sourceRoundtrip": {
+          "taskState": "AWAITING_ACCEPTANCE",
+          "keywordQueryId": "8d04c2d5-f0c0-40bb-a2c4-197ddb311b6d",
+          "businessWord": "退订",
+          "symbol": "deactivateSubscription",
+          "operations": [
+            "symbols",
+            "definition",
+            "references"
+          ],
+          "sourceQueries": 3,
+          "providerCalls": 6,
+          "exactToolBindings": 6,
+          "sameWireDigests": true,
+          "finalToolContentContainsEmoji": true,
+          "sourceSnippetsNotStored": true,
+          "emojiSourceSha256": "0891e5ac704e4018236a659d12801098b5012180f2a51e3a6165330029ac3b79"
+        },
+        "feedback": {
+          "records": 5,
+          "idempotentSameId": true,
+          "conflict409": true,
+          "correctionId": "ac233ff9-cd67-47a3-9a73-45cc9e5d8d61",
+          "withdrawalId": "70dd285b-b491-487e-9e93-96fafc791772",
+          "sourceOpaqueCandidateId": "3bff3ba0e84c9da32f6e5589787c4912a1271d9a17ea26603900ba4485adccee",
+          "originalDiagnosticsUnchanged": true,
+          "selectionsUnchanged": true,
+          "modelRequestCountUnchanged": true,
+          "budgetUnchanged": true
+        },
+        "restart": {
+          "diagnosticsUnchanged": true,
+          "feedbackRecords": 5,
+          "originalSourceNotReplayed": true,
+          "providerCallsUnchanged": true
+        }
+      },
+      "note": "Original real-browser runner failure retained; final success does not overwrite earlier attempt."
+    },
+    {
+      "receipt": {
+        "path": ".runtime/r52-real-source-web-l81qen/receipt.json",
+        "bytes": 42431,
+        "sha256": "9ccea1834a97eba2a7ee461e4e5fbf84b71054fbe8f91e3bf58693f07184e8d1"
+      },
+      "failure": {
+        "phase": "start",
+        "message": "The expression evaluated to a falsy value:\n\n  assert.ok(coreUrl)\n",
+        "stack": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert.ok(coreUrl)\n\n    at startCore (file:///D:/Projects/%E5%A4%9AAgent%E7%A0%94%E5%8F%91%E5%B7%A5%E4%BD%9C%E5%8F%B0/.runtime/r52-real-retrieval-source-web.mjs:61:10)\n    at async file:///D:/Projects/%E5%A4%9AAgent%E7%A0%94%E5%8F%91%E5%B7%A5%E4%BD%9C%E5%8F%B0/.runtime/r52-real-retrieval-source-web.mjs:112:20"
+      },
+      "cleanup": {
+        "browserClosed": true,
+        "webClosed": true,
+        "providerClosed": true,
+        "allCoreExitsZero": false
+      },
+      "businessFactsObserved": {},
+      "note": "Original real-browser runner failure retained; final success does not overwrite earlier attempt."
+    },
+    {
+      "receipt": {
+        "path": ".runtime/r52-real-source-web-liyhru/receipt.json",
+        "bytes": 45026,
+        "sha256": "9a13b3c9f64b4e75f471df692dee81c09f304b6cae2b5da8cefdd76d35f4cd70"
+      },
+      "failure": {
+        "phase": "task-create",
+        "message": "expect(locator).toContainText(expected) failed\n\nLocator: getByRole('dialog').locator('.execution-source')\nExpected substring: \"d83f1d8428373ea1bf4379b53b73079fd51c98c7\"\nError: strict mode violation: getByRole('dialog').locator('.execution-source') resolved to 2 elements:\n    1) <p class=\"form-note execution-source\">…</p> aka getByText('本机执行节点 · 节点 v1 · D:\\\\Projects')\n    2) <p class=\"form-note execution-source\">…</p> aka getByText('固定提交')\n\nCall log:\n  - Expect \"toContainText\" getByRole('dialog').locator('.execution-source') with timeout 5000ms\n  - waiting for getByRole('dialog').locator('.execution-source')\n",
+        "stack": "Error: expect(locator).toContainText(expected) failed\n\nLocator: getByRole('dialog').locator('.execution-source')\nExpected substring: \"d83f1d8428373ea1bf4379b53b73079fd51c98c7\"\nError: strict mode violation: getByRole('dialog').locator('.execution-source') resolved to 2 elements:\n    1) <p class=\"form-note execution-source\">…</p> aka getByText('本机执行节点 · 节点 v1 · D:\\\\Projects')\n    2) <p class=\"form-note execution-source\">…</p> aka getByText('固定提交')\n\nCall log:\n  - Expect \"toContainText\" getByRole('dialog').locator('.execution-source') with timeout 5000ms\n  - waiting for getByRole('dialog').locator('.execution-source')\n\n    at captureRawStack (D:\\Projects\\多Agent研发工作台\\web\\node_modules\\playwright-core\\lib\\coreBundle.js:9282:17)\n    at callMatcherAsStep (D:\\Projects\\多Agent研发工作台\\web\\node_modules\\playwright\\lib\\matchers\\expect.js:13316:57)\n    at Object.toContainText (D:\\Projects\\多Agent研发工作台\\web\\node_modules\\playwright\\lib\\matchers\\expect.js:13308:23)\n    at D:\\Projects\\多Agent研发工作台\\.runtime\\r52-real-retrieval-source-web.mjs:194:125"
+      },
+      "cleanup": {
+        "browserClosed": true,
+        "webClosed": true,
+        "providerClosed": true,
+        "allCoreExitsZero": true
+      },
+      "businessFactsObserved": {},
+      "note": "Original real-browser runner failure retained; final success does not overwrite earlier attempt."
+    }
+  ],
+  "previousReleaseCi": {
+    "commit": "f7384d4759247255ddecf2d6c159772c034cce14",
+    "runId": 47022012514,
+    "status": "ORIGINAL_RUN_TERMINAL_FAILURE_MACOS_UI_INITIALIZATION",
+    "record": "docs/qa/alpha51-task-retrieval-selection-win32.json"
+  },
+  "limits": [
+    "Final package executed 14 targeted suites, not a full core test run; exact pushed commit three-platform CI is a separate record.",
+    "This is existing root TypeScript SOURCE diagnostics; public project and task keyword endpoints do not gain symbol/semantic actors.",
+    "Binding records exact committed request content; DISPATCHING or UNKNOWN does not prove delivery, and a response does not prove model adoption.",
+    "Captured source metadata is not a fresh-file proof. PARTIAL dependency coverage and omission/unknown states remain visible.",
+    "No 144-run paired quality evaluation, long-running three-platform release acceptance, or complete M1/T31 exit is claimed; M0-M3 full exit remains0/4.",
+    "99 successful assistant-response rounds are counted per API AgentRun; workbench chat does not accumulate99 rounds across requests.",
+    "Original alpha51 macOS connection timeout cause remains unresolved; new controlled timing regressions do not prove that earlier cause."
+  ]
+}

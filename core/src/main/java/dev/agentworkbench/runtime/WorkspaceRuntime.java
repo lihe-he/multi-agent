@@ -905,6 +905,9 @@ public class WorkspaceRuntime {
                                 "summary", normalizedSummary, "retainedTurns", retainedTurns));
                         }
                         messages = projected;
+                        Set<Object> retainedSourceMessages = Collections.newSetFromMap(new IdentityHashMap<>());
+                        retainedSourceMessages.addAll(projected);
+                        selectedSize.sourceMessages.keySet().removeIf(message -> !retainedSourceMessages.contains(message));
                         turnsSinceCompaction = 0;
                         if (requestRound >= ContextCompaction.MAX_REQUESTS_PER_RUN) return result(-1, "达到单次 AgentRun 1000 个模型请求上限，保留现场待处理。", "FAILED");
                     } catch (ModelCallFailure failure) {
@@ -954,7 +957,12 @@ public class WorkspaceRuntime {
                         } catch (IllegalArgumentException exception) { observation = object("state", "REJECTED", "error", "团队工具参数无效"); }
                         String state = Objects.toString(observation.get("state"), "");
                         if (Set.of("UNKNOWN", "CANCELLED", "WAITING_INPUT").contains(state)) return result(-1, json.writeValueAsString(observation), state);
-                        messages.add(object("role", "tool", "tool_call_id", call.get("id"), "content", sessionToolResult(name, observation)));
+                        Map<String, Object> toolMessage = object("role", "tool", "tool_call_id", call.get("id"), "content", sessionToolResult(name, observation));
+                        messages.add(toolMessage);
+                        if ("source_symbols".equals(name) && observation.get(SourceToolMessage.DELIVERY) instanceof Map<?, ?> delivery) {
+                            selectedSize.sourceMessages.put(toolMessage, object("diagnosticId", delivery.get("diagnosticId"),
+                                "producerModelRequestId", delivery.get("producerModelRequestId"), "toolCallId", delivery.get("toolCallId")));
+                        }
                         continue;
                     }
                     if (mcpByAlias.containsKey(name)) {
@@ -1061,21 +1069,19 @@ public class WorkspaceRuntime {
      * SOURCE 超限时交付完整拒绝及原监管引用，不能截断 JSON 后丢失覆盖声明。
      */
     String sessionToolResult(String alias, Map<String, Object> observation) throws Exception {
-        String serialized = json.writeValueAsString(observation);
-        if (!"source_symbols".equals(alias)) return cap(serialized);
-        if (serialized.length() <= MAX_OUTPUT) return serialized;
-        Map<String, Object> reference = new LinkedHashMap<>();
-        Object supervisor = observation.get("supervisor");
-        if (supervisor instanceof Map<?, ?> details && details.get("receipt") instanceof Map<?, ?> receipt) {
-            for (String field : List.of("analysisRequestId", "supervisorRunId", "processSessionId", "snapshotId", "generationId", "inputSha256")) {
-                if (receipt.get(field) instanceof String value && !value.isBlank() && value.length() <= 128) reference.put(field, value);
-            }
+        if (!"source_symbols".equals(alias)) return cap(json.writeValueAsString(observation));
+        if (observation.get(SourceToolMessage.DELIVERY) instanceof Map<?, ?> delivery) {
+            if (!(delivery.get("content") instanceof String content) || content.length() > SourceToolMessage.MAX_CHARS
+                    || !(delivery.get("diagnosticId") instanceof String) || !(delivery.get("producerModelRequestId") instanceof String)
+                    || !(delivery.get("toolCallId") instanceof String)) throw new IllegalArgumentException("SOURCE 核心消息封套不完整");
+            return content;
         }
-        return json.writeValueAsString(object("state", "REJECTED", "error", "SOURCE_RESULT_LIMIT_REACHED", "analysisOmitted", true, "supervisorReference", reference));
+        return SourceToolMessage.content(json, observation);
     }
 
     private static final class SelectionSize {
         private int addedMessageBytes;
+        private final Map<Map<String, Object>, Map<String, Object>> sourceMessages = new IdentityHashMap<>();
     }
 
     /**
@@ -1099,6 +1105,13 @@ public class WorkspaceRuntime {
         if (key != null && !key.isBlank()) request.header("Authorization", "Bearer " + key);
         Map<String, Object> requestMetadata = inputMetadata(input, round, ((List<?>) payload.get("messages")).size(), payload.get("tools") instanceof List<?> tools ? tools.size() : 0);
         requestMetadata.putAll(requestAttributes);
+        List<Map<String, Object>> sourceBindings = new ArrayList<>();
+        List<?> actualMessages = (List<?>) payload.get("messages");
+        for (int index = 0; index < actualMessages.size(); index++) {
+            var reference = selectedSize.sourceMessages.get(actualMessages.get(index));
+            if (reference != null) { var binding = new LinkedHashMap<>(reference); binding.put("messageIndex", index); sourceBindings.add(binding); }
+        }
+        if (!sourceBindings.isEmpty()) requestMetadata.put("sourceToolBindings", sourceBindings);
         boolean authorized;
         if (acquireCall instanceof ModelCallObserver observer && observer.hasRetrievalSelection()) {
             var decision = observer.beginSelectedApiRequest(requestMetadata);

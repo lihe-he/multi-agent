@@ -58,6 +58,7 @@ class SourceEngineRoundtrip {
     private String taskId = "";
     private boolean configured;
     private boolean collaborative;
+    private String queryOperation = "symbols";
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
@@ -87,6 +88,18 @@ class SourceEngineRoundtrip {
         assertEquals("SOURCE_RUNTIME_NOT_CONFIGURED", originalSourceResult.get().get("reason"));
         assertTrue(receivedTools.stream().allMatch(result -> "UNAVAILABLE".equals(result.get("state"))));
         assertEquals(4, modelRequests.size(), "Three ordinary tool-loop requests and the preserved review reservation really reach HTTP");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"definition", "references"})
+    void registeredLocationQueriesBindTheirActualWorkerResultToTheNextHttpRequest(String operation) throws Exception {
+        queryOperation = operation;
+        prepare(true, false);
+        exercise();
+        assertEquals(1, analysisSessions().size());
+        Map<String, Object> analysis = map(originalSourceResult.get(), "analysis");
+        assertEquals(operation, analysis.get("operation"));
+        if ("references".equals(operation)) assertTrue(objects(analysis.get("groups")).stream().anyMatch(group -> !objects(group.get("references")).isEmpty()));
     }
 
     private void prepare(boolean available, boolean team) throws Exception {
@@ -156,7 +169,42 @@ class SourceEngineRoundtrip {
         assertEquals(0, resources.activeModels()); assertEquals(3, resources.snapshot().getOrDefault("process", 0));
         assertEquals(SOURCE, Files.readString(source.resolve("src/main.ts"), StandardCharsets.UTF_8));
         assertEquals(SOURCE, Files.readString(Path.of(str(finished, "workspace")).resolve("src/main.ts"), StandardCharsets.UTF_8));
+        requireRetrievalDiagnostics();
         writeEvidence("completed", finished);
+    }
+
+    private void requireRetrievalDiagnostics() throws Exception {
+        String runId = str(modelRequests.getFirst(), "agentRunId");
+        List<Map<String, Object>> diagnostics = store.retrievalDiagnosticCalls(runId);
+        assertEquals(3, diagnostics.size());
+        assertEquals(3, diagnostics.stream().map(row -> row.get("modelRequestId")).distinct().count());
+        Map<String, Object> first = diagnostics.stream().filter(row -> originalModelRequestId.get().equals(row.get("modelRequestId"))).findFirst().orElseThrow();
+        assertEquals("COMPLETED", first.get("status")); assertEquals(configured ? "PARTIAL" : "NOT_EVALUATED", first.get("queryStatus"));
+        assertEquals(configured ? "FULL_RESULT" : "STATUS_ONLY", first.get("presentation"));
+        assertEquals(queryOperation, map(first, "query").get("operation"));
+        assertFalse(first.containsKey("analysis")); assertFalse(first.containsKey("content"));
+        assertFalse(mapper.writeValueAsString(first.get("candidates")).contains("\"name\""));
+        var capabilities = objects(map(first, "capabilities").get("items"));
+        assertEquals(List.of("SYMBOL", "DEFINITION", "REFERENCE", "SEMANTIC"), capabilities.stream().map(row -> row.get("name")).toList());
+        assertTrue(capabilities.stream().filter(row -> !"SEMANTIC".equals(row.get("name"))).allMatch(row -> (configured ? "AVAILABLE" : "UNAVAILABLE").equals(row.get("state"))));
+        assertEquals("UNAVAILABLE", capabilities.getLast().get("state"));
+        if (configured) {
+            assertTrue(str(first, "manifestDigest").matches("[0-9a-f]{64}"));
+            assertFalse(objects(first.get("candidates")).isEmpty());
+            assertEquals(map(originalSourceResult.get(), "analysis").get("coverage"), first.get("coverage"));
+        }
+        List<Map<String, Object>> requests = store.list("modelRequest").stream().filter(row -> runId.equals(row.get("agentRunId")))
+            .sorted(java.util.Comparator.comparingInt(row -> num(row, "sequence", -1))).toList();
+        assertEquals(List.of(0, 1, 2), requests.stream().map(row -> objects(row.get("toolRetrievalContext")).size()).toList());
+        for (int index = 1; index < requests.size(); index++) {
+            var bindings = objects(requests.get(index).get("toolRetrievalContext"));
+            assertEquals(first.get("id"), bindings.getFirst().get("diagnosticId"));
+            assertEquals(first.get("messageDigest"), bindings.getFirst().get("messageDigest"));
+            assertEquals(false, bindings.getFirst().get("omitted"));
+            assertEquals("RESPONSE_RECEIVED", requests.get(index).get("remoteOutcome"));
+        }
+        Map<String, Object> last = diagnostics.getLast();
+        assertTrue(requests.stream().flatMap(row -> objects(row.get("toolRetrievalContext")).stream()).noneMatch(binding -> last.get("id").equals(binding.get("diagnosticId"))));
     }
 
     private Map<String, Object> respond(Map<String, Object> request, Map<String, Object> persisted) throws Exception {
@@ -182,9 +230,18 @@ class SourceEngineRoundtrip {
             receivedTools.add(received);
             if (round == 2) { originalSourceResult.set(received); requireSourceResult(received); }
             else assertEquals(configured ? "REJECTED" : "UNAVAILABLE", received.get("state"));
+            List<Map<String, Object>> bindings = objects(persisted.get("toolRetrievalContext"));
+            assertEquals(tools.size(), bindings.size());
+            for (Map<String, Object> binding : bindings) {
+                Map<String, Object> actual = messages.get(num(binding, "messageIndex", -1));
+                assertEquals("tool", actual.get("role")); assertEquals(binding.get("toolCallId"), actual.get("tool_call_id"));
+                assertEquals(sha(str(actual, "content").getBytes(StandardCharsets.UTF_8)), binding.get("messageDigest"));
+            }
         }
+        Map<String, Object> query = "symbols".equals(queryOperation) ? obj("operation", "symbols", "name", "original", "limit", 20)
+            : obj("operation", queryOperation, "path", "src/main.ts", "position", obj("line", 1, "character", 22), "limit", 20);
         return obj("role", "assistant", "content", null, "tool_calls", List.of(obj("id", TOOL_ID, "type", "function", "function",
-            obj("name", "source_symbols", "arguments", mapper.writeValueAsString(obj("query", obj("operation", "symbols", "name", "original", "limit", 20)))))));
+            obj("name", "source_symbols", "arguments", mapper.writeValueAsString(obj("query", query))))));
     }
 
     private void requireActualWorker(Map<String, Object> request) {
@@ -254,7 +311,8 @@ class SourceEngineRoundtrip {
             mapper.writeValue(target.resolve("facts.json").toFile(), obj("scope", "FIRST_INVESTIGATE_SOURCE_CHAIN_NOT_WHOLE_TASK_ACCEPTANCE", "state", state,
                 "recordedAt", Instant.now().toString(), "configured", configured, "collaborative", collaborative, "task", task,
                 "worker", engine.workerIdentity(), "resources", resources.snapshot(), "errors", errors, "agentRuns", store.list("agentRun"),
-                "modelRequests", store.list("modelRequest"), "operations", store.list("operation"), "analysisSessions", analysisSessions(), "receivedTools", receivedTools));
+                "modelRequests", store.list("modelRequest"), "retrievalDiagnostics", store.list("retrievalDiagnostic"),
+                "operations", store.list("operation"), "analysisSessions", analysisSessions(), "receivedTools", receivedTools));
             return "Unchanged 60-second SOURCE Engine fixture; evidence=" + target;
         } catch (Exception failure) { return "SOURCE Engine evidence failed: " + failure.getClass().getSimpleName() + "; errors=" + errors; }
     }

@@ -1,0 +1,16 @@
+.retrieval-feedback { padding: 16px 22px 22px; min-width: 0; overflow-wrap: anywhere; }
+.retrieval-feedback .form-note { margin-block: 8px; font-size: 12px; line-height: 1.65; }
+.retrieval-feedback > .form-note:first-child { margin-block-start: 0; }
+.retrieval-feedback form { padding-block: 10px 16px; border-bottom: 1px solid var(--border); }
+.retrieval-feedback form p, .retrieval-feedback article p { white-space: pre-wrap; }
+.retrieval-feedback-actions, .retrieval-feedback header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-block: 8px; }
+.retrieval-feedback section h3 { margin-block: 16px 8px; font-size: 14px; }
+.retrieval-feedback article { border-block-start: 1px solid var(--border); padding-block: 10px; font-size: 13px; }
+.retrieval-feedback article small { display: block; color: var(--muted); }
+.retrieval-feedback header span { font-size: 12px; color: var(--muted); }
+.retrieval-feedback code { overflow-wrap: anywhere; }
+.retrieval-feedback details { margin-block: 8px; }
+.retrieval-feedback summary { color: var(--accent); cursor: pointer; }
+.retrieval-feedback dl > div { display: grid; grid-template-columns: minmax(6em, auto) minmax(0, 1fr); gap: 6px 10px; }
+.retrieval-feedback dd { margin: 0; }
+@media (max-width: 620px) { .retrieval-feedback { padding-inline: 15px; } }

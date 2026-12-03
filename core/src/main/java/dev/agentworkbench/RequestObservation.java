@@ -85,9 +85,11 @@ final class RequestObservation implements ModelCallObserver {
 
     @Override
     public synchronized boolean begin(Map<String, Object> metadata) {
-        if (hasRetrievalSelection() || metadata.containsKey("retrievalContext")) throw new ApiException(403, "检索资料只能由原选择派发");
+        if (hasRetrievalSelection() || metadata.containsKey("retrievalContext") || metadata.containsKey("toolRetrievalContext")) throw new ApiException(403, "检索资料只能由原选择派发");
         if (!prepareDispatch()) return false;
+        synchronized (catalog) { synchronized (store) {
         Map<String, Object> safeInput = new LinkedHashMap<>(metadata);
+        addSourceBindings(safeInput, str(metadata, "inputPreview"), metadata.get("sourceToolBindings"), 0);
         if (safeInput.containsKey("inputPreview")) {
             String redacted = redactPreview(str(safeInput, "inputPreview"));
             safeInput.put("inputPreview", redacted.substring(0, Math.min(6000, redacted.length()))); safeInput.put("inputTruncated", redacted.length() > 6000);
@@ -95,17 +97,19 @@ final class RequestObservation implements ModelCallObserver {
         receiptId = ""; requestId = store.beginModelRequest(taskId, runId, reserved, safeInput);
         if (requestId.isBlank()) denied.set(true);
         return !requestId.isBlank();
+        } }
     }
 
     @Override public boolean hasRetrievalSelection() { return selectedItems != null; }
 
     @Override
     public synchronized Map<String, Object> beginSelectedApiRequest(Map<String, Object> metadata) {
-        if (!hasRetrievalSelection() || metadata.containsKey("retrievalContext")) throw new ApiException(403, "该模型阶段没有检索资料授权");
+        if (!hasRetrievalSelection() || metadata.containsKey("retrievalContext") || metadata.containsKey("toolRetrievalContext")) throw new ApiException(403, "该模型阶段没有检索资料授权");
         if (!prepareDispatch()) return obj("state", "DENIED");
         try {
             return selectedItems.withCurrent(items -> {
                 var selected = SelectedRequestInput.prepare(metadata, items, catalog::redact);
+                addSourceBindings(selected.metadata(), selected.wireInput(), metadata.get("sourceToolBindings"), 1);
                 if (cancelled.getAsBoolean()) return obj("state", "DENIED");
                 receiptId = "";
                 requestId = store.beginSelectedModelRequest(taskId, runId, reserved, selected);
@@ -118,12 +122,29 @@ final class RequestObservation implements ModelCallObserver {
         }
     }
 
+    private void addSourceBindings(Map<String, Object> metadata, String wireInput, Object bindings, int shift) {
+        metadata.remove("sourceToolBindings");
+        if (bindings == null) return;
+        if (!(bindings instanceof List<?>)) throw new ApiException(409, "SOURCE 消费引用格式无效");
+        if (!objects(bindings).isEmpty()) {
+            if (stageInput == null) throw new ApiException(403, "SOURCE 消费缺少原阶段授权");
+            var currentSource = map(stageInput.apply(Map.of()), "source");
+            var facts = SourceRetrievalDiagnostics.bind(store, catalog, taskId, runId, wireInput, bindings, shift, currentSource);
+            if (!facts.isEmpty()) metadata.put("toolRetrievalContext", facts);
+        }
+    }
+
     @Override
     public synchronized void end(Map<String, Object> observation) {
         preparedSummary = null;
         if (requestId.isBlank()) return;
         Map<String, Object> safe = new LinkedHashMap<>(observation);
         boolean compaction = "CONTEXT_COMPACTION".equals(str(store.get("modelRequest", requestId), "requestKind"));
+        safe.remove("assistantMessageDigest"); safe.remove("toolCallSources");
+        if (!compaction && "SUCCEEDED".equals(str(observation, "state")) && "API".equals(str(store.get("agentRun", runId), "engine"))) {
+            try { safe.putAll(SourceRetrievalDiagnostics.producerFacts(str(observation, "outputPreview"))); }
+            catch (ApiException unavailableSource) { /* 缺少完整响应的历史或测试回执不补造工具来源。 */ }
+        }
         for (String field : List.of("providerRequestId", "responseId", "responseModel", "finishReason", "outputPreview", "reason", "errorType", "errorChain")) if (safe.containsKey(field)) {
             String redacted = field.equals("outputPreview") ? (compaction ? "" : redactPreview(str(safe, field))) : catalog.redact(str(safe, field));
             safe.put(field, redacted.substring(0, Math.min(6000, redacted.length())));

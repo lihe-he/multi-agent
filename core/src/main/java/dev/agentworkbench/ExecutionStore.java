@@ -139,6 +139,12 @@ public class ExecutionStore implements AutoCloseable {
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_schedule_revision_order ON entities(json_extract(body,'$.scheduleId'),json_extract(body,'$.version')) WHERE kind='scheduleRevision'");
                 statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_schedule_revision_version ON entities(json_extract(body,'$.scheduleId'),json_extract(body,'$.version')) WHERE kind='scheduleRevision'");
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_schedule_recovery_occurrence ON entities(json_extract(body,'$.occurrenceId'),json_extract(body,'$.createdAt')) WHERE kind='scheduleOccurrenceRecovery'");
+                statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_retrieval_diagnostic_call ON entities(json_extract(body,'$.agentRunId'),json_extract(body,'$.modelRequestId'),json_extract(body,'$.toolCallId')) WHERE kind='retrievalDiagnostic'");
+                statement.execute("CREATE INDEX IF NOT EXISTS entities_retrieval_diagnostic_task ON entities(json_extract(body,'$.taskId')) WHERE kind='retrievalDiagnostic'");
+                statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_retrieval_feedback_request ON entities(json_extract(body,'$.feedbackScope'),json_extract(body,'$.requestId')) WHERE kind='retrievalFeedback'");
+                statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_retrieval_feedback_successor ON entities(json_extract(body,'$.supersedesId')) WHERE kind='retrievalFeedback' AND json_extract(body,'$.supersedesId') IS NOT NULL");
+                statement.execute("CREATE INDEX IF NOT EXISTS entities_retrieval_feedback_scope ON entities(json_extract(body,'$.feedbackScope')) WHERE kind='retrievalFeedback'");
+                statement.execute("UPDATE entities SET body=json_set(body,'$.status','UNKNOWN','$.reason','CORE_REOPENED_NO_REPLAY','$.presentation','NO_MESSAGE') WHERE kind='retrievalDiagnostic' AND json_extract(body,'$.status')='PREPARED'");
                 statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_task_schedule_occurrence ON entities(json_extract(body,'$.scheduleOccurrenceId')) WHERE kind='task' AND json_extract(body,'$.scheduleOccurrenceId') IS NOT NULL");
                 boolean rebuildSearch;
                 try (var tables = statement.executeQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_search'")) { rebuildSearch = schemaVersion < 3 || !tables.next(); }
@@ -575,6 +581,117 @@ public class ExecutionStore implements AutoCloseable {
     synchronized List<Map<String, Object>> selectedRetrievalCandidates(dev.agentworkbench.publicsearch.QuerySubject project,
                                                                        List<TaskRetrievalSelections.Reference> refs) {
         return readRetrievalSnapshot(() -> RetrievalLedger.selected(connection, project, refs));
+    }
+
+    synchronized Map<String, Object> retrievalCandidateReference(String queryId, String candidateId) {
+        return readRetrievalSnapshot(() -> RetrievalLedger.reference(connection, queryId, candidateId));
+    }
+
+    /**
+     * SOURCE 调用诊断固定原成功请求，创建与终态均检查原归属，不把重开记录重新执行。
+     */
+    synchronized void beginSourceRetrievalDiagnostic(Map<String, Object> record) {
+        Map<String, Object> run = get("agentRun", str(record, "agentRunId")), request = get("modelRequest", str(record, "modelRequestId"));
+        if (!"PREPARED".equals(str(record, "status")) || !Set.of("RUNNING", "WAITING_TOOL").contains(str(run, "state"))
+                || !str(record, "taskId").equals(str(run, "taskId")) || !str(record, "projectId").equals(str(run, "projectId"))
+                || !str(record, "taskId").equals(str(request, "taskId")) || !str(record, "projectId").equals(str(request, "projectId"))
+                || !str(run, "id").equals(str(request, "agentRunId")) || !"SUCCEEDED".equals(str(request, "state"))
+                || !"MODEL_RESPONSE".equals(str(request, "requestKind")) || find("retrievalDiagnostic", str(record, "id")) != null) {
+            throw new ApiException(409, "检索诊断缺少原成功模型工具来源");
+        }
+        transaction(() -> write("retrievalDiagnostic", record));
+    }
+
+    synchronized void finishSourceRetrievalDiagnostic(Map<String, Object> record) {
+        Map<String, Object> current = get("retrievalDiagnostic", str(record, "id"));
+        if (!"PREPARED".equals(str(current, "status")) || !Set.of("COMPLETED", "FAILED", "UNKNOWN").contains(str(record, "status"))) {
+            throw new ApiException(409, "已结束的检索诊断不可覆盖");
+        }
+        for (String field : List.of("id", "projectId", "taskId", "agentRunId", "modelRequestId", "toolCallId", "queryDigest", "authorityDigest", "query", "readAuthorization", "operationId", "workerLeaseId")) {
+            if (!RetrievalLedger.json(current.get(field)).equals(RetrievalLedger.json(record.get(field)))) throw new ApiException(409, "检索诊断的原始来源不可替换");
+        }
+        transaction(() -> write("retrievalDiagnostic", record));
+    }
+
+    synchronized List<Map<String, Object>> retrievalDiagnosticCalls(String runId) {
+        return retrievalBounded("SELECT body FROM entities WHERE kind='retrievalDiagnostic' AND json_extract(body,'$.agentRunId')=? ORDER BY rowid LIMIT 1001", runId);
+    }
+
+    private List<Map<String, Object>> retrievalBounded(String sql, String owner) {
+        try (var query = connection.prepareStatement(sql)) {
+            query.setString(1, owner); List<Map<String, Object>> values = new ArrayList<>();
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    if (values.size() == 1000) throw new ApiException(409, "检索历史超过单次完整核对上限，请缩小运行范围");
+                    values.add(decode(rows.getString(1)));
+                }
+            }
+            return values;
+        } catch (ApiException exception) { throw exception; }
+        catch (Exception exception) { throw failure(exception); }
+    }
+
+    synchronized Map<String, Object> retrievalHistoryPage(String kind, String scope, long before, int limit) {
+        if (before < 0 || limit < 1 || limit > 100 || !Set.of("retrievalDiagnostic", "retrievalFeedback").contains(kind)) throw new ApiException(400, "检索历史游标或上限无效");
+        String field = "retrievalDiagnostic".equals(kind) ? "taskId" : "feedbackScope";
+        try (var query = connection.prepareStatement("SELECT rowid,body FROM entities WHERE kind=? AND json_extract(body,'$." + field + "')=?"
+                + (before == 0 ? "" : " AND rowid<?") + " ORDER BY rowid DESC LIMIT ?")) {
+            int index = 1; query.setString(index++, kind); query.setString(index++, scope); if (before > 0) query.setLong(index++, before); query.setInt(index, limit + 1);
+            List<Map<String, Object>> records = new ArrayList<>(); long cursor = before; boolean more = false;
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    if (records.size() == limit) { more = true; break; }
+                    cursor = rows.getLong(1); records.add(decode(rows.getString(2)));
+                }
+            }
+            return obj("records", records, "cursor", cursor, "hasMore", more);
+        } catch (Exception exception) { throw failure(exception); }
+    }
+
+    synchronized List<Map<String, Object>> retrievalRequestHistory(String taskId) {
+        return retrievalBounded("SELECT body FROM entities WHERE kind='modelRequest' AND json_extract(body,'$.taskId')=? AND (json_type(body,'$.retrievalContext')='object' OR json_type(body,'$.toolRetrievalContext')='array') ORDER BY rowid LIMIT 1001", taskId);
+    }
+
+    synchronized Map<String, Object> retrievalFeedbackForRequest(String scope, String requestId) {
+        try (var lookup = connection.prepareStatement("SELECT body FROM entities WHERE kind='retrievalFeedback' AND json_extract(body,'$.feedbackScope')=? AND json_extract(body,'$.requestId')=?")) {
+            lookup.setString(1, scope); lookup.setString(2, requestId);
+            try (var rows = lookup.executeQuery()) { return rows.next() ? decode(rows.getString(1)) : null; }
+        }
+        catch (Exception exception) { throw failure(exception); }
+    }
+
+    synchronized Map<String, Object> saveRetrievalFeedback(Map<String, Object> record) {
+        String scope = str(record, "feedbackScope");
+        Map<String, Object> replay = retrievalFeedbackForRequest(scope, str(record, "requestId"));
+        if (replay != null) {
+            for (String field : List.of("projectId", "taskId", "kind", "requestDigest", "target", "supersedesId")) {
+                if (!java.util.Objects.equals(replay.get(field), record.get(field))) throw new ApiException(409, "同一反馈编号不能更改意见或目标");
+            }
+            return feedbackState(replay);
+        }
+        if (!str(record, "supersedesId").isBlank()) {
+            Map<String, Object> previous = get("retrievalFeedback", str(record, "supersedesId"));
+            if (!scope.equals(str(previous, "feedbackScope")) || !map(previous, "target").equals(map(record, "target"))
+                    || !"CURRENT".equals(str(feedbackState(previous), "historyState"))) throw new ApiException(409, "只能更正当前范围中尚未撤回的原反馈");
+            record.put("chainId", previous.get("chainId"));
+        } else record.put("chainId", record.get("id"));
+        transaction(() -> write("retrievalFeedback", record));
+        return feedbackState(record);
+    }
+
+    synchronized Map<String, Object> feedbackState(Map<String, Object> record) {
+        Map<String, Object> visible = new LinkedHashMap<>(record);
+        try (var lookup = connection.prepareStatement("SELECT 1 FROM entities WHERE kind='retrievalFeedback' AND json_extract(body,'$.supersedesId')=? LIMIT 1")) {
+            lookup.setString(1, str(record, "id"));
+            try (var rows = lookup.executeQuery()) { visible.put("historyState", rows.next() ? "SUPERSEDED" : "WITHDRAWAL".equals(str(record, "kind")) ? "WITHDRAWN" : "CURRENT"); }
+        } catch (Exception exception) { throw failure(exception); }
+        visible.remove("feedbackScope"); return visible;
+    }
+
+    private void finishPendingRetrievalDiagnostics(String runId) throws SQLException {
+        try (var update = connection.prepareStatement("UPDATE entities SET body=json_set(body,'$.status','UNKNOWN','$.reason','RUN_ENDED_NO_REPLAY','$.presentation','NO_MESSAGE') WHERE kind='retrievalDiagnostic' AND json_extract(body,'$.agentRunId')=? AND json_extract(body,'$.status')='PREPARED'")) {
+            update.setString(1, runId); update.executeUpdate();
+        }
     }
 
     synchronized List<RetrievalSourceBatch> captureDatabaseSources(String projectId, QueryCondition condition) {
@@ -1327,6 +1444,7 @@ public class ExecutionStore implements AutoCloseable {
                 endModelRequest(request, obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "MISSING_OBSERVATION", "reason", "执行已结束但请求回执缺失，不推测成功或自动重试"));
             }
             for (Map<String, Object> request : pendingCompactions) finishContextCompactionUnknown(request, "AgentRun 在摘要验证或应用完成前结束");
+            finishPendingRetrievalDiagnostics(runId);
             write("agentRun", run); appendEvent(str(run, "taskId"), "AGENT_FINISHED", str(run, "stage") + " · AgentRun " + runId + "：" + state);
         });
     }
@@ -1349,6 +1467,7 @@ public class ExecutionStore implements AutoCloseable {
         transaction(() -> {
             for (Map<String, Object> request : pending) endModelRequest(request, obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "MISSING_OBSERVATION", "reason", "节点结束但原请求缺少回执，不自动重试"));
             for (Map<String, Object> request : pendingCompactions) finishContextCompactionUnknown(request, "Workflow 节点在摘要验证或应用完成前结束");
+            finishPendingRetrievalDiagnostics(str(run, "id"));
             write("agentRun", run); write("workflowNodeAttempt", attempt); write("workflowRun", workflow);
             appendEvent(str(run, "taskId"), "WORKFLOW_NODE_FINISHED", str(attempt, "nodeId") + " · 第 " + num(attempt, "attempt", 1) + " 次：" + state);
         });
@@ -1409,7 +1528,7 @@ public class ExecutionStore implements AutoCloseable {
             request.put("contextCompaction", compaction);
         }
         for (String key : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "teamId", "subtaskId", "parentRunId", "definitionId", "definitionVersion", "depth", "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "workerLeaseId", "workerId", "workerEpoch", "executionNodeId", "repositoryBindingId", "bindingVersion", "deployment", "executorPid", "processStartedAt", "corePid", "processSessionId")) if (run.containsKey(key)) request.put(key, run.get(key));
-        for (String key : List.of("round", "messageCount", "inputBytes", "inputDigest", "toolCount", "inputPreview", "inputTruncated")) {
+        for (String key : List.of("round", "messageCount", "inputBytes", "inputDigest", "toolCount", "inputPreview", "inputTruncated", "toolRetrievalContext")) {
             if (metadata.containsKey(key)) request.put(key, metadata.get(key));
         }
         run.put("calls", num(run, "calls", 0) + 1); task.put("updatedAt", now());
@@ -1428,7 +1547,7 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     private void endModelRequest(Map<String, Object> request, Map<String, Object> observation) throws Exception {
-        for (String key : List.of("state", "httpStatus", "providerRequestId", "responseId", "responseModel", "finishReason", "outputPreview", "outputTruncated", "errorType", "errorChain", "reason", "usage", "remoteOutcome")) {
+        for (String key : List.of("state", "httpStatus", "providerRequestId", "responseId", "responseModel", "finishReason", "outputPreview", "outputTruncated", "errorType", "errorChain", "reason", "usage", "remoteOutcome", "assistantMessageDigest", "toolCallSources")) {
             if (observation.containsKey(key)) request.put(key, observation.get(key));
         }
         if (observation.containsKey("nativeReceipt")) request.put("nativeReceipt", NativeCliReceipt.metadata(observation.get("nativeReceipt")));

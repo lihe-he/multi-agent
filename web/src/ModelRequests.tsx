@@ -17,7 +17,7 @@ function compactTurnRange(start?: number, end?: number) {
   return start === end ? `第 ${start} 轮` : `第 ${start}–${end} 轮`;
 }
 
-export function ModelRequests({ taskId, runId = '', initialQuery = '' }: { taskId: string; runId?: string; initialQuery?: string }) {
+export function ModelRequests({ taskId, runId = '', initialQuery = '', onDiagnostic }: { taskId: string; runId?: string; initialQuery?: string; onDiagnostic?: (diagnosticId: string) => void }) {
   const [page, setPage] = useState<RequestPage | null>(null);
   const [state, setState] = useState(''); const [before, setBefore] = useState(0);
   const [search, setSearch] = useState(initialQuery); const [query, setQuery] = useState(initialQuery); const [error, setError] = useState('');
@@ -68,6 +68,15 @@ export function ModelRequests({ taskId, runId = '', initialQuery = '' }: { taskI
       {request.retrievalContext && <details className="request-retrieval-context"><summary>请求输入中的检索资料（{request.retrievalContext.items.length} 项）</summary>
         <p>第 {request.retrievalContext.messageIndex + 1} 条消息 · 消息摘要 <code>{request.retrievalContext.messageDigest}</code></p>
         <RetrievalSelectionList items={request.retrievalContext.items} />
+        {onDiagnostic && [...new Set(request.retrievalContext.items.map(item => item.queryId))].map(queryId => <button type="button" key={queryId} className="text-button" onClick={() => onDiagnostic(`query:${queryId}`)}>查看选材检索诊断 · {queryId.slice(0, 8)}</button>)}
+      </details>}
+      {!!request.toolRetrievalContext?.length && <details className="request-retrieval-context"><summary>请求输入中的 SOURCE 工具消息（{request.toolRetrievalContext.length} 条）</summary>
+        {request.toolRetrievalContext.map(item => <article key={`${item.diagnosticId}-${item.messageIndex}`}>
+          <p>第 {item.messageIndex + 1} 条消息 · {item.omitted ? '仅包含结果省略回执' : '已写入请求正文'}</p>
+          <p>消息摘要 <code>{item.messageDigest}</code></p><p>原工具调用 <code>{item.toolCallId}</code><br />产生工具的请求 <code>{item.producerModelRequestId}</code></p>
+          {onDiagnostic && <button type="button" className="text-button" onClick={() => onDiagnostic(item.diagnosticId)}>查看 SOURCE 检索诊断</button>}
+        </article>)}
+        <p className="form-note">消息绑定记录实际承诺的正文；远端是否返回以本请求的传输状态为准。</p>
       </details>}
       {(request.errorType || compaction?.reason) && <p className="agent-run-reason">{request.errorType && <><b>{request.errorType}</b> · </>}{compaction?.reason || request.reason || '运行未取得成功回执'}</p>}
       {request.errorChain && <details><summary>查看异常类型链</summary><pre className="request-output">{request.errorChain}</pre></details>}

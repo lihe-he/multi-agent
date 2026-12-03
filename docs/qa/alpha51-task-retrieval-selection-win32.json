@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "release": "0.2.0-alpha.51",
   "recordedAt": "2026-12-03T01:52:23.844Z",
-  "status": "LOCAL_TARGETED_AND_REAL_CORE_WEB_PASS_REMOTE_CI_PENDING",
+  "status": "LOCAL_PASS_EXACT_REMOTE_CI_FAILURE_MACOS_UI_WINDOWS_UBUNTU_SUCCESS",
   "sourceBaseCommit": "64fecd9bcd2cbf9583ca934053427d89d2989ddc",
   "scope": "桌面项目查询的有序候选选择、标准根 API 调查/设计阶段的请求绑定、发送前来源复核、实际字节/预算回执及自动交接限制。",
   "verification": {
@@ -711,8 +711,149 @@
       "skipped": 0
     },
     "exactCommitThreePlatformCi": {
-      "status": "PENDING_AFTER_PUSH",
-      "commit": null
+      "schemaVersion": 1,
+      "recordedAt": "2026-12-03T03:54:57.390Z",
+      "status": "ORIGINAL_RUN_TERMINAL_FAILURE_MACOS_UI_INITIALIZATION",
+      "headSha": "f7384d4759247255ddecf2d6c159772c034cce14",
+      "runId": 47022012514,
+      "attempt": 1,
+      "runStatus": "completed",
+      "runConclusion": "failure",
+      "terminal": true,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/47022012514",
+      "jobs": [
+        {
+          "id": 143965796670,
+          "name": "verify (macos-latest)",
+          "status": "completed",
+          "conclusion": "failure",
+          "activeOrFailedSteps": [
+            "UI interaction tests"
+          ],
+          "log": {
+            "receipt": ".runtime/alpha21-ci/job-143965796670-run-47022012514-attempt-1/receipt.json",
+            "path": ".runtime/alpha21-ci/job-143965796670-run-47022012514-attempt-1/job.log",
+            "sha256": "ae84a43da095006e8a37b2bc4726936ba07f26e7deab1037333ada9370634d1d",
+            "bytes": 190221
+          },
+          "verification": {
+            "core": {
+              "tests": 1505,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 40
+            },
+            "http": {
+              "passed": 41
+            },
+            "ui": {
+              "passed": 306,
+              "failed": 1,
+              "skipped": 0,
+              "flaky": 0
+            },
+            "desktopAndPackagedSteps": "SKIPPED_AFTER_UI_FAILURE"
+          }
+        },
+        {
+          "id": 143965796776,
+          "name": "verify (windows-latest)",
+          "status": "completed",
+          "conclusion": "success",
+          "activeOrFailedSteps": [],
+          "log": {
+            "receipt": ".runtime/alpha21-ci/job-143965796776-run-47022012514-attempt-1/receipt.json",
+            "path": ".runtime/alpha21-ci/job-143965796776-run-47022012514-attempt-1/job.log",
+            "sha256": "8534d29566b143927e5ed2df971e728c05cb4fc18a30e067a4a843630900b9b8",
+            "bytes": 311436
+          },
+          "verification": {
+            "core": {
+              "tests": 1505,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 28
+            },
+            "http": {
+              "passed": 41
+            },
+            "ui": {
+              "passed": 307,
+              "failed": 0
+            },
+            "typescriptWorker": {
+              "passed": 63
+            },
+            "desktopAndPackagedSteps": "SUCCESS_PER_ORIGINAL_JOB_METADATA"
+          }
+        },
+        {
+          "id": 143965797069,
+          "name": "verify (ubuntu-latest)",
+          "status": "completed",
+          "conclusion": "success",
+          "activeOrFailedSteps": [],
+          "log": {
+            "receipt": ".runtime/alpha21-ci/job-143965797069-run-47022012514-attempt-1/receipt.json",
+            "path": ".runtime/alpha21-ci/job-143965797069-run-47022012514-attempt-1/job.log",
+            "sha256": "06f282104a749fce2cd674b96095af98d3c57f2c0cac3f80c3e4f4ddd08b91ea",
+            "bytes": 340387
+          },
+          "verification": {
+            "core": {
+              "tests": 1512,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 22
+            },
+            "http": {
+              "passed": 41
+            },
+            "ui": {
+              "passed": 307,
+              "failed": 0
+            },
+            "typescriptWorker": {
+              "passed": 63
+            },
+            "desktopAndPackagedSteps": "SUCCESS_PER_ORIGINAL_JOB_METADATA"
+          }
+        }
+      ],
+      "snapshots": 76,
+      "snapshotDirectory": ".runtime/alpha51-ci-f7384d-followup-20261203",
+      "watchState": ".runtime/alpha51-ci-f7384d-followup-20261203/watch-state.json",
+      "observationErrors": [],
+      "macosFailure": {
+        "case": "checkpoints.spec.ts:57 撤销失效成果保留原成功回执并要求新现场验证 1440px",
+        "failureLocation": "fixtures/workspaces.ts:88 before checkpoint assertions",
+        "observed": "Application displayed 本地核心未连接, signal timed out and explicit retry; trace contains config200 and no API call",
+        "rootCause": "UNRESOLVED_APPLICATION_CONFIG_DEADLINE; NO_PROVEN_PROMISE_OR_BACKEND_DEFECT",
+        "analysis": ".runtime/alpha51-ci-f7384d-followup-20261203/macos-ui-analysis.json",
+        "analysisSha256": "131c47309eb63d392cf27c8a2491f4459e9f067b00fae4c26db57388d263ea3c",
+        "artifact": {
+          "id": 15679914937,
+          "metadataBytes": 83522978,
+          "transferredMetadataAndSelectedEntriesBytes": 1291944,
+          "collection": ".runtime/alpha51-ci-f7384d-followup-20261203/macos-ui-selected-ranges-01/receipt.json",
+          "sha256": "1826f26c8e799b404323321358c906c93ffd8c469a1391cdc8830049e13ffd49",
+          "wholeArtifactDownloaded": false,
+          "wholeArtifactDigestVerified": false,
+          "selectedEntriesCrc32Verified": true
+        }
+      },
+      "remoteMethods": [
+        "GET"
+      ],
+      "rerunRequested": false,
+      "wholeArtifactsDownloaded": false,
+      "trackedFilesModifiedByObserver": false,
+      "limitations": [
+        "Original exact commit CI failed; two successful platforms do not imply three-platform release acceptance.",
+        "The failed original macOS case reached an explicit configuration timeout before API or checkpoint assertions. No exact production/promise/scheduling root cause has been proved.",
+        "Only selected macOS ZIP entries were downloaded and CRC32/SHA verified; entire published artifact bytes/digest were not downloaded or verified.",
+        "Logs substantiate the reported test counts; original job metadata substantiates step success. External real-model certification and full M0-M3 acceptance are outside this evidence."
+      ]
     }
   },
   "reviewCorrections": [

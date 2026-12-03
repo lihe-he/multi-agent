@@ -157,6 +157,7 @@ export interface ModelRequest {
   engine: string; model?: string; state: string; unit: string; createdAt: string; endedAt?: string; elapsedMs?: number;
   requestKind?: string;
   retrievalContext?: { schemaVersion: number; messageIndex: number; messageDigest: string; items: RetrievalSelectionItem[] };
+  toolRetrievalContext?: { diagnosticId: string; producerModelRequestId: string; toolCallId: string; messageIndex: number; messageDigest: string; omitted: boolean }[];
   contextCompaction?: {
     status: 'PREPARED' | 'APPLIED' | 'FAILED' | 'UNKNOWN';
     trigger?: string; turnStart?: number; turnEnd?: number; turnsSincePrevious?: number;
@@ -197,7 +198,7 @@ export interface RetrievalCounts {
   resultLimitTruncated?: boolean; reasonCounts?: Record<string, number>;
 }
 export interface RetrievalSourceCoverage {
-  snapshotId?: string; consistency?: string;
+  snapshotId?: string; manifestDigest?: string; consistency?: string;
   capture?: { status?: string; enumerationComplete?: boolean; sourceSetComplete?: boolean; capturedCount?: number; omittedCount?: number; failedCount?: number; reasonCounts?: Record<string, number> };
   query?: RetrievalCounts;
 }
@@ -206,8 +207,54 @@ export interface RetrievalCoverage extends RetrievalCounts, RetrievalSourceCover
 }
 export interface ProjectQueryResponse {
   query: { id: string; projectId: string; status: string; coverage?: RetrievalCoverage; result?: { errorCode?: string; errorType?: string };
-    condition: { query: string; sourceKinds: RetrievalSourceKind[]; limit: number } };
+    condition: { kind?: string; query: string; sourceKinds: RetrievalSourceKind[]; limit: number };
+    revision?: number; createdAt?: string; updatedAt?: string;
+    capabilities?: { items: { name: string; state: string; reason: string }[] };
+    timing?: { startedAt?: string; completedAt?: string; elapsedMillis?: number } };
   page: { queryId: string; candidates: RetrievalCandidate[]; cursor: number; hasMore: boolean };
+}
+export type RetrievalFeedbackKind = 'IRRELEVANT' | 'MISSING_REFERENCE' | 'WITHDRAWAL';
+export type RetrievalFeedbackTarget = { queryId: string; candidateId?: string; diagnosticId?: never }
+  | { diagnosticId: string; candidateId?: string; queryId?: never };
+export interface RetrievalFeedbackRecord {
+  id: string; requestId: string; projectId: string; taskId?: string;
+  target: RetrievalFeedbackTarget;
+  targetVersion?: { snapshotId?: string; sourceView?: string; contentVersion?: string; excerptDigest?: string; sourceCallId?: string; analysisViewId?: string; [key: string]: unknown };
+  kind: RetrievalFeedbackKind; comment: string; authorSource: string; createdAt: string;
+  supersedesId?: string; chainId?: string; historyState?: 'CURRENT' | 'SUPERSEDED' | 'WITHDRAWN';
+}
+export interface RetrievalConsumption {
+  modelRequestId: string; state: string; requestKind?: string; remoteOutcome?: string;
+  inputDigest?: string; inputBytes?: number; messageIndex?: number; messageDigest?: string;
+  omitted?: boolean; createdAt?: string;
+  retrievalContext?: ModelRequest['retrievalContext'];
+}
+export interface KeywordSelectionDiagnostic {
+  id: string; kind: 'KEYWORD_SELECTION'; queryId: string; status: string;
+  query?: ProjectQueryResponse['query']; selections: (RetrievalSelectionItem & { selectionOrdinal: number })[];
+  consumptions?: RetrievalConsumption[];
+}
+export interface SourceRetrievalCandidate {
+  candidateId: string; ordinal: number; namespace?: string; path?: string; kind?: string; role?: string;
+  version?: string; sha256?: string; sourceId?: string; groupId?: string; symbolId?: string;
+  range?: { start: { line: number; character: number }; end: { line: number; character: number } };
+}
+export interface SourceRetrievalDiagnostic {
+  id: string; kind: 'SOURCE_QUERY'; projectId: string; taskId: string;
+  agentRunId?: string; modelRequestId?: string; toolCallId?: string; operationId?: string; workerLeaseId?: string;
+  status: string; queryStatus?: string; toolState?: string; createdAt?: string; endedAt?: string; elapsedMs?: number;
+  freshness?: string; visibility?: 'VISIBLE' | 'SOURCE_UNAVAILABLE';
+  query: { operation?: string; name?: string; path?: string; position?: { line: number; character: number }; limit?: number; includeDeclaration?: boolean };
+  capabilities?: { items: { name: string; state: string; reason: string }[] };
+  snapshotId?: string; manifestDigest?: string; analysisViewId?: string; generationId?: string;
+  engine?: Record<string, unknown>; captureCoverage?: Record<string, unknown>; analyzerCoverage?: Record<string, unknown>; coverage?: Record<string, unknown>;
+  supervisor?: { outcome?: string; cleanup?: string; receipt?: Record<string, unknown> };
+  semanticLevel?: string; emptyMeaning?: string; resultCount?: number; reasons?: string[];
+  presentation?: string; messageDigest?: string; resultDigest?: string;
+  candidates: SourceRetrievalCandidate[]; consumptions?: RetrievalConsumption[];
+}
+export interface RetrievalDiagnosticPage {
+  selections: KeywordSelectionDiagnostic[]; diagnostics: SourceRetrievalDiagnostic[]; cursor: number; hasMore: boolean;
 }
 export interface PreviewTab { id: string; url: string; title: string }
 export interface PreviewSession { id: string; projectId: string; sessionId: string; executionNodeId: string; serverId: string; version: number; authorizationVersion: number; storageGeneration: number; allowedLoopbackPorts: number[]; tabs: PreviewTab[]; activeTabId: string; protocolVersion: number }

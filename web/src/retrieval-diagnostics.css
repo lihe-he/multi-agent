@@ -1,0 +1,32 @@
+.retrieval-diagnostics { min-width: 0; }
+.diagnostic-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 16px; }
+.diagnostic-filters label { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.diagnostic-filters span { font-size: 12px; color: var(--muted); }
+.retrieval-diagnostic { padding: 20px 22px; margin-block: 16px; min-width: 0; overflow-wrap: anywhere; scroll-margin-top: 80px; }
+.retrieval-diagnostic.focused { outline: 2px solid var(--focus); outline-offset: 1px; }
+.retrieval-diagnostic > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
+.retrieval-diagnostic h3 { font-size: 15px; margin: 0; }
+.retrieval-diagnostic h4 { font-size: 13px; margin: 14px 0 8px; }
+.retrieval-diagnostic > header span { font-size: 12px; color: var(--muted); }
+.retrieval-diagnostic p { font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+.retrieval-diagnostic details { margin-block: 9px; }
+.retrieval-diagnostic summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.diagnostic-metadata { display: grid; grid-template-columns: minmax(7em, auto) minmax(0, 1fr); gap: 6px 14px; font-size: 12px; margin-block: 10px; }
+.diagnostic-metadata dt { color: var(--muted); }
+.diagnostic-metadata dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.diagnostic-pair { display: contents; }
+.diagnostic-metadata .diagnostic-metadata { display: block; margin: 0 0 8px; }
+.diagnostic-metadata .diagnostic-metadata .diagnostic-pair { display: block; margin-bottom: 5px; padding-inline-start: 8px; border-inline-start: 1px solid var(--border); }
+.diagnostic-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 10px; }
+.diagnostic-selection-order { color: var(--muted); font-size: 12px; }
+.diagnostic-source-coverage { display: grid; gap: 12px; padding: 0; list-style: none; }
+.diagnostic-source-coverage li { display: grid; gap: 4px; font-size: 12px; padding-inline-start: 10px; border-inline-start: 2px solid var(--border); }
+.diagnostic-consumptions, .diagnostic-candidate, .diagnostic-coverage { border-block-start: 1px solid var(--border); padding-block: 6px; margin-block-start: 12px; }
+.diagnostic-consumptions > article { padding: 8px 12px; margin-block: 10px; border: 1px solid var(--border); border-radius: 6px; }
+.diagnostic-warning { color: var(--warning); }
+.diagnostic-fact-list { margin: 6px 0; padding-inline-start: 18px; }
+@media (max-width: 620px) {
+  .retrieval-diagnostic { padding: 16px 15px; }
+  .diagnostic-metadata { grid-template-columns: 1fr; gap: 3px; }
+  .diagnostic-metadata dd { margin-bottom: 5px; }
+}

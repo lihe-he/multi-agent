@@ -27,6 +27,13 @@
 .project-query-diagnostics li { display: grid; align-content: start; padding-left: 10px; border-left: 2px solid var(--border); }
 .project-query-reasons { font-size: 12px; }
 .project-query-reasons span + span::before { content: '，'; }
+.project-query-capabilities h3 { margin: 12px 0 6px; font-size: 13px; }
+.project-query-capabilities dl { display: grid; gap: 8px; margin: 0; }
+.project-query-capabilities dl > div { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 8px; }
+.project-query-capabilities dt { font-weight: 600; }
+.project-query-capabilities dd { margin: 0; min-width: 0; }
+.project-query-capabilities dd code { margin-inline-start: 8px; font-size: 11px; }
+.project-query-capabilities dd span { display: block; }
 .project-query-results article { padding: 16px var(--query-inset); border-top: 1px solid var(--border); overflow-wrap: anywhere; color: var(--text-secondary); }
 .project-query-results header { gap: 6px 9px; }
 .project-query-results header strong { min-width: 0; font-size: 14px; }
