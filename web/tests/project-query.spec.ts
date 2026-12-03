@@ -45,6 +45,133 @@ async function fillTask(page: Page) {
   await dialog.getByLabel('必要验证命令').fill('node verify.mjs');
 }
 
+function symbolRecord(condition: Condition, projectId = 'a'): ProjectQueryResponse {
+  const row = candidate('PROJECT_FILES', 1, 'export function deactivateSubscription() {}', projectId);
+  row.location = { relativePath: 'src/订阅.ts', line: 4, symbolId: 'symbol-original', groupId: 'group-original', sourceId: 'source-original',
+    range: { start: { line: 3, character: 16 }, end: { line: 3, character: 38 } }, start: 84, length: 22,
+    startCharacter: 84, endCharacter: 106, startByte: 96, endByte: 118 };
+  Object.assign(row.attribution, { queryKind: 'TYPESCRIPT_SYMBOL_V1', analysisViewId: `sha256:${'b'.repeat(64)}`,
+    symbolName: 'deactivateSubscription', symbolKind: 'function', semanticLevel: 'CONFIRMED_BINDING' });
+  const response = record(condition, [row], projectId); response.query.status = 'PARTIAL';
+  response.query.capabilities = { items: [{ name: 'SYMBOL', state: 'AVAILABLE', reason: '当前固定 TypeScript 引擎' },
+    { name: 'SEMANTIC', state: 'NOT_CONFIGURED', reason: '语义服务未配置' }] };
+  response.query.coverage!.query!.sourceSetComplete = false;
+  response.query.coverage!.query!.totalCountKnown = false;
+  response.query.coverage!.query!.resultLimitReached = false;
+  response.query.coverage!.sources = { PROJECT_FILES: { query: { ...response.query.coverage!.query! } } };
+  response.query.result = { kind: 'SYMBOL', analysisViewId: `sha256:${'b'.repeat(64)}`, engine: { name: 'typescript', version: '5.7.2', sha256: 'e'.repeat(64) },
+    semanticLevel: 'CONFIRMED_BINDING', emptyMeaning: 'UNKNOWN_COVERAGE', queryStatus: 'PARTIAL',
+    captureCoverage: { sourceSetComplete: false, gaps: [{ reason: 'DEPENDENCY_CLOSURE_UNPROVEN' }] },
+    analyzerCoverage: { sourceCount: 1, completeSourceCount: 1 }, coverage: { dependencyClosureComplete: false },
+    supervisor: { outcome: 'RESPONSE_RECEIVED', cleanup: 'STOP_CONFIRMED_OBSERVED', receipt: { coverage: 'OBSERVED_ONLY' } } };
+  return response;
+}
+
+for (const width of [1440, 430]) test(`公开 TypeScript 符号按准确条件查询、保留原版本并仅引用选材 ${width}px`, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width, height: 1100 }); let posted: Body | undefined, created: Record<string, unknown> | undefined;
+  await page.route('**/api/projects/a/queries', route => {
+    posted = route.request().postDataJSON(); return route.fulfill({ json: symbolRecord(posted!.condition) });
+  });
+  await page.route('**/api/tasks', route => {
+    created = route.request().postDataJSON(); return route.fulfill({ status: 409, json: { message: '停止在引用核验，未创建任务' } });
+  });
+  await openKnowledge(page, [], [apiRoute]);
+  await page.getByRole('combobox', { name: '检索方式', exact: true }).selectOption('TYPESCRIPT_SYMBOL_V1');
+  for (const name of ['项目文件', '项目记忆', '会话记录']) await expect(page.getByRole('checkbox', { name, exact: true })).toBeDisabled();
+  await expect(page.getByRole('checkbox', { name: '项目文件', exact: true })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: '项目记忆', exact: true })).not.toBeChecked();
+  await page.getByRole('textbox', { name: '统一检索符号名称' }).fill('deactivateSubscription'); await button(page, '检索').click();
+  expect(posted!.condition).toEqual({ kind: 'TYPESCRIPT_SYMBOL_V1', query: 'deactivateSubscription', sourceKinds: ['PROJECT_FILES'], limit: 100 });
+  const row = page.locator('.project-query-results article'); await expect(row).toContainText('deactivateSubscription');
+  await expect(row).toContainText('src/订阅.ts'); await expect(row).toContainText('第 4 行'); await expect(row).toContainText('第 17 列');
+  await row.getByText('来源记录', { exact: true }).click(); await expect(row).toContainText('symbol-original'); await expect(row).toContainText('84–106');
+  const diagnostics = page.getByRole('region', { name: '符号分析诊断' }); await expect(diagnostics).toContainText('PARTIAL');
+  await expect(page.getByRole('status').filter({ hasText: '总命中数未知' })).toBeVisible();
+  await diagnostics.getByText('固定引擎、分析版本与覆盖', { exact: true }).click();
+  for (const value of ['5.7.2', 'DEPENDENCY_CLOSURE_UNPROVEN', 'OBSERVED_ONLY', 'STOP_CONFIRMED_OBSERVED']) await expect(diagnostics).toContainText(value);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath(`public-symbol-${width}.png`) });
+  await pick(page, 1).check(); await draftButton(page).click(); await fillTask(page); await button(page, '生成任务计划').click();
+  await expect.poll(() => created).toBeTruthy();
+  expect(created!.retrievalSelection).toEqual([{ queryId: 'query-a', candidateId: 'PROJECT_FILES-1' }]);
+  expect(JSON.stringify(created)).not.toMatch(/symbol-original|group-original|function deactivateSubscription|analysisViewId/);
+});
+
+test('符号达到返回上限仅保留总数未知，不推断还有未列出的命中', async ({ page }) => {
+  await page.route('**/api/projects/a/queries', route => {
+    const response = symbolRecord((route.request().postDataJSON() as Body).condition), original = response.page.candidates[0];
+    response.page.candidates = Array.from({ length: 100 }, (_, index) => ({ ...original, ordinal: index + 1, id: `symbol-${index + 1}` }));
+    response.page.cursor = 100;
+    Object.assign(response.query.coverage!.query!, { candidateCount: 100, returnedCount: 100, resultLimitReached: true, totalCountKnown: false, resultLimitTruncated: false });
+    response.query.coverage!.sources!.PROJECT_FILES!.query = { ...response.query.coverage!.query! };
+    return route.fulfill({ json: response });
+  });
+  await openKnowledge(page); await page.getByRole('combobox', { name: '检索方式', exact: true }).selectOption('TYPESCRIPT_SYMBOL_V1');
+  await page.getByRole('textbox', { name: '统一检索符号名称' }).fill('shared'); await button(page, '检索').click();
+  await expect(page.getByRole('status').filter({ hasText: '总命中数未知' })).toContainText('已返回 100 条');
+  await expect(page.getByText('返回上限已达到', { exact: false })).toBeVisible();
+  await expect(page.getByText('还有匹配未列出', { exact: false })).toHaveCount(0);
+  await page.getByText('覆盖明细与查询编号', { exact: true }).click();
+  const sourceCoverage = page.locator('.project-query-diagnostics li').filter({ hasText: '项目文件' });
+  await expect(sourceCoverage).toContainText('总命中数未知'); await expect(sourceCoverage).toContainText('返回 100');
+  await expect(sourceCoverage).not.toContainText('匹配 100');
+});
+
+test('符号切换取消旧关键词读取、恢复关键词来源选择，拒绝不同kind的响应', async ({ page }) => {
+  let release!: () => void, returned = false; const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/projects/a/queries', async route => {
+    const body = route.request().postDataJSON() as Body;
+    if (body.condition.kind === 'KEYWORD_V1') {
+      await gate; await route.fulfill({ json: record(body.condition, [candidate('PROJECT_MEMORY', 1, '迟到旧正文')]) }).catch(() => {}); returned = true; return;
+    }
+    const response = symbolRecord(body.condition); response.query.condition.kind = 'KEYWORD_V1';
+    return route.fulfill({ json: response });
+  });
+  await openKnowledge(page); await page.getByRole('checkbox', { name: '项目记忆', exact: true }).check();
+  await input(page).fill('退订'); await button(page, '检索').click();
+  await page.getByRole('combobox', { name: '检索方式', exact: true }).selectOption('TYPESCRIPT_SYMBOL_V1');
+  await page.getByRole('textbox', { name: '统一检索符号名称' }).fill('deactivateSubscription'); release(); await expect.poll(() => returned).toBe(true);
+  await expect(page.getByText('迟到旧正文', { exact: true })).toHaveCount(0); await button(page, '检索').click();
+  await expect(page.getByRole('alert')).toContainText('响应与当前项目或查询不一致'); await expect(page.locator('.project-query-results article')).toHaveCount(0);
+  await page.getByRole('combobox', { name: '检索方式', exact: true }).selectOption('KEYWORD_V1');
+  await expect(page.getByRole('checkbox', { name: '项目记忆', exact: true })).toBeEnabled();
+  await expect(page.getByRole('checkbox', { name: '项目记忆', exact: true })).toBeChecked();
+});
+
+test('符号运行时缺配置与失败保持未分析，不把空候选展示为成功无匹配', async ({ page }) => {
+  await page.route('**/api/projects/a/queries', route => {
+    const condition = (route.request().postDataJSON() as Body).condition, response = record(condition, []);
+    response.query.status = 'FAILED'; response.query.result = { kind: 'SYMBOL', errorCode: 'TYPESCRIPT_RUNTIME_NOT_CONFIGURED', emptyMeaning: 'NOT_EVALUATED' };
+    response.query.capabilities = { items: [{ name: 'SYMBOL', state: 'NOT_CONFIGURED', reason: '未配置可信 TypeScript 运行时' }] };
+    return route.fulfill({ json: response });
+  });
+  await openKnowledge(page); await page.getByRole('combobox', { name: '检索方式', exact: true }).selectOption('TYPESCRIPT_SYMBOL_V1');
+  await page.getByRole('textbox', { name: '统一检索符号名称' }).fill('deactivateSubscription'); await button(page, '检索').click();
+  await expect(page.getByText('符号查询未提供可用结果', { exact: true })).toBeVisible();
+  await expect(page.getByText('在所选来源中未找到匹配', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('本页没有候选', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('TYPESCRIPT_RUNTIME_NOT_CONFIGURED', { exact: false })).toBeVisible();
+  await expect(page.getByRole('region', { name: '符号分析诊断' })).toContainText('NOT_EVALUATED');
+  await page.getByText('覆盖明细与查询编号', { exact: true }).click(); await expect(page.getByRole('region', { name: '本次入口能力' })).toContainText('NOT_CONFIGURED');
+  await expect(draftButton(page)).toHaveCount(0);
+});
+
+test('符号空结果依原emptyMeaning判断，完整通用计数不覆盖原分析的未知覆盖', async ({ page }) => {
+  let complete = false;
+  await page.route('**/api/projects/a/queries', route => {
+    const condition = (route.request().postDataJSON() as Body).condition, response = record(condition, []);
+    response.query.result = { kind: 'SYMBOL', queryStatus: complete ? 'OK' : 'PARTIAL',
+      emptyMeaning: complete ? 'NO_MATCH_IN_COMPLETE_DECLARED_SCOPE' : 'UNKNOWN_COVERAGE' };
+    return route.fulfill({ json: response });
+  });
+  await openKnowledge(page); await page.getByRole('combobox', { name: '检索方式', exact: true }).selectOption('TYPESCRIPT_SYMBOL_V1');
+  await page.getByRole('textbox', { name: '统一检索符号名称' }).fill('unmatchedSymbol'); await button(page, '检索').click();
+  await expect(page.getByText('本页没有候选', { exact: true })).toBeVisible();
+  await expect(page.getByText('在所选来源中未找到匹配', { exact: true })).toHaveCount(0);
+  complete = true; await button(page, '重新检索').click();
+  await expect(page.getByText('在所选来源中未找到匹配', { exact: true })).toBeVisible();
+});
+
 test('真实能力、核心耗时与各来源manifest分别展示，不用命中结果推断符号能力', async ({ page }) => {
   await page.route('**/api/projects/a/queries', route => {
     const response = record((route.request().postDataJSON() as Body).condition, [candidate('PROJECT_FILES', 1, '架构备注 退订')]);

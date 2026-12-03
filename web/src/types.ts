@@ -178,41 +178,54 @@ export interface Session { id: string; projectId: string; title: string; version
 export interface SessionMessage { id: string; sessionId: string; projectId: string; sequence: number; role: string; kind: 'NOTE' | 'TASK_GOAL'; content: string; taskId?: string; createdAt: string }
 export interface SessionSearchResult { sessionId: string; sessionTitle: string; messageId: string; sequence: number; taskId?: string; content: string; matchStart: number; matchEnd: number; createdAt: string }
 export type RetrievalSourceKind = 'PROJECT_FILES' | 'PROJECT_MEMORY' | 'SESSION_MESSAGES';
+export type PublicQuerySourceKind = RetrievalSourceKind | 'TASK_WORKSPACE';
+export type PublicQueryKind = 'KEYWORD_V1' | 'TYPESCRIPT_SYMBOL_V1';
 export interface RetrievalReference { queryId: string; candidateId: string }
 export interface RetrievalSelectionItem extends RetrievalReference {
   sourceKind: RetrievalSourceKind; snapshotId: string; sourceView: string; contentVersion: string; contentDigest: string;
   excerptDigest: string; location: { relativePath?: string; line?: number; memoryId?: string; memoryVersion?: number; sessionId?: string; messageId?: string; sequence?: number };
   selectionReason: string; projectId?: string;
 }
-export interface RetrievalCandidate {
+export interface PublicRetrievalCandidate<SourceKind extends PublicQuerySourceKind = PublicQuerySourceKind> {
   ordinal: number; id: string; contentDigest: string; excerpt: string; freshness: string; observedAt?: string;
   location: {
     relativePath?: string; line?: number; linePreviewTruncated?: boolean; memoryId?: string; memoryVersion?: number;
     kind?: string; source?: string; sourceTruncated?: boolean; sessionId?: string; sessionTitle?: string; sessionVersion?: number;
     messageId?: string; sequence?: number; taskId?: string;
+    symbolId?: string; groupId?: string; sourceId?: string; start?: number; length?: number;
+    startCharacter?: number; endCharacter?: number; startByte?: number; endByte?: number;
+    range?: { start: { line: number; character: number }; end: { line: number; character: number } };
   };
-  attribution: { projectId: string; sourceKind: RetrievalSourceKind; matchingPolicy?: string };
+  attribution: { projectId: string; sourceKind: SourceKind; matchingPolicy?: string; queryKind?: PublicQueryKind;
+    analysisViewId?: string; symbolName?: string; symbolKind?: string; semanticLevel?: string };
 }
+export type RetrievalCandidate = PublicRetrievalCandidate<RetrievalSourceKind>;
 export interface RetrievalCounts {
   scanComplete?: boolean; sourceSetComplete?: boolean; candidateCount?: number; returnedCount?: number;
-  resultLimitTruncated?: boolean; reasonCounts?: Record<string, number>;
+  resultLimitTruncated?: boolean; resultLimitReached?: boolean; totalCountKnown?: boolean; reasonCounts?: Record<string, number>;
 }
 export interface RetrievalSourceCoverage {
   snapshotId?: string; manifestDigest?: string; consistency?: string;
   capture?: { status?: string; enumerationComplete?: boolean; sourceSetComplete?: boolean; capturedCount?: number; omittedCount?: number; failedCount?: number; reasonCounts?: Record<string, number> };
   query?: RetrievalCounts;
 }
-export interface RetrievalCoverage extends RetrievalCounts, RetrievalSourceCoverage {
-  sources?: Partial<Record<RetrievalSourceKind, RetrievalSourceCoverage>>;
+export interface RetrievalCoverage<SourceKind extends PublicQuerySourceKind = RetrievalSourceKind> extends RetrievalCounts, RetrievalSourceCoverage {
+  sources?: Partial<Record<SourceKind, RetrievalSourceCoverage>>;
 }
-export interface ProjectQueryResponse {
-  query: { id: string; projectId: string; status: string; coverage?: RetrievalCoverage; result?: { errorCode?: string; errorType?: string };
-    condition: { kind?: string; query: string; sourceKinds: RetrievalSourceKind[]; limit: number };
+export interface PublicQueryResponse<SourceKind extends PublicQuerySourceKind = PublicQuerySourceKind> {
+  query: { id: string; projectId: string; status: string; coverage?: RetrievalCoverage<SourceKind>;
+    result?: { kind?: string; errorCode?: string; errorType?: string; analysisViewId?: string; engine?: Record<string, unknown>;
+      semanticLevel?: string; emptyMeaning?: string; queryStatus?: string;
+      resultLimitReached?: boolean; totalCountKnown?: boolean;
+      captureCoverage?: Record<string, unknown>; analyzerCoverage?: Record<string, unknown>; coverage?: Record<string, unknown>;
+      supervisor?: { outcome?: string; cleanup?: string; receipt?: Record<string, unknown> } };
+    condition: { kind?: string; query: string; sourceKinds: SourceKind[]; limit: number };
     revision?: number; createdAt?: string; updatedAt?: string;
     capabilities?: { items: { name: string; state: string; reason: string }[] };
     timing?: { startedAt?: string; completedAt?: string; elapsedMillis?: number } };
-  page: { queryId: string; candidates: RetrievalCandidate[]; cursor: number; hasMore: boolean };
+  page: { queryId: string; candidates: PublicRetrievalCandidate<SourceKind>[]; cursor: number; hasMore: boolean };
 }
+export type ProjectQueryResponse = PublicQueryResponse<RetrievalSourceKind>;
 export type RetrievalFeedbackKind = 'IRRELEVANT' | 'MISSING_REFERENCE' | 'WITHDRAWAL';
 export type RetrievalFeedbackTarget = { queryId: string; candidateId?: string; diagnosticId?: never }
   | { diagnosticId: string; candidateId?: string; queryId?: never };

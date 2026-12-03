@@ -40,6 +40,19 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
 
     interface ProcessStarter { Process start(ProcessBuilder builder) throws Exception; }
 
+    /**
+     * 仅宿主登记器创建公共查询授权；当前快照及 view 的归属由回调重验，摘要本身不授予权限。
+     */
+    interface QueryAuthorization {
+        String queryId();
+        String projectId();
+        String taskId();
+        String authorityDigest();
+        Map<String, Object> identity();
+        void requireCurrent();
+        void requireCurrentFacts();
+    }
+
     record LaunchSpec(List<String> command, Map<String, String> environment, Map<String, Object> identity) {
         LaunchSpec {
             command = List.copyOf(command); environment = Map.copyOf(environment); identity = Map.copyOf(identity);
@@ -77,7 +90,9 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
         }
     }
 
-    private record Owner(String taskId, Map<String, Object> source, Map<String, Object> execution, SourceOwner sourceOwner) { }
+    private record QueryOwner(QueryAuthorization authorization, String queryId, String projectId, String taskId,
+                              String authorityDigest, String snapshotId, String analysisViewId, String identityJson) { }
+    private record Owner(String taskId, Map<String, Object> source, Map<String, Object> execution, SourceOwner sourceOwner, QueryOwner queryOwner) { }
     private record Observed(long pid, String birth) { }
     private final ExecutionStore store;
     private final ExecutionNodes nodes;
@@ -131,6 +146,61 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
         catch (Exception exception) { throw new ApiException(400, "SOURCE v2 输入无效"); }
     }
 
+    /**
+     * 公共 v2 分析只接受已登记查询的独立授权，不借用 ROOT claim、模型回执或空任务身份。
+     */
+    Run submitQuery(QueryAuthorization authorization, CapturedRequest request, Launcher launcher, Limits limits) {
+        if (Thread.holdsLock(store)) throw new ApiException(409, "公共分析物理复验必须在 store 锁外");
+        if (authorization == null) throw new ApiException(403, "公共分析缺少宿主查询授权");
+        if (request.input.length > limits.inputBytes()) throw new ApiException(400, "分析请求超过输入额度");
+        QueryOwner query;
+        try {
+            Map<String, Object> input = json(request.input);
+            if (num(input, "schemaVersion", 0) != 2) throw new ApiException(400, "公共查询分析仅支持已登记 v2 输入");
+            new TypeScriptAnalysisProtocolV2(mapper).validateInput(request);
+            String identity = queryIdentity(authorization);
+            Map<String, Object> fields = mapper.readValue(identity, new TypeReference<>() { });
+            String queryId = authorization.queryId(), projectId = authorization.projectId(), taskId = optionalTask(authorization.taskId());
+            String authorityDigest = authorization.authorityDigest(), viewId = str(input, "analysisViewId");
+            if (!queryId(queryId) || !queryId(projectId) || !taskId.isEmpty() && !queryId(taskId)
+                    || authorityDigest == null || !authorityDigest.matches("[0-9a-f]{64}")
+                    || !"PUBLIC_SYMBOL_QUERY".equals(fields.get("ownerKind")) || !queryId.equals(fields.get("queryId"))
+                    || !projectId.equals(fields.get("projectId")) || !taskId.equals(str(fields, "taskId"))
+                    || !authorityDigest.equals(fields.get("authorityDigest")) || !request.snapshotId().equals(fields.get("snapshotId"))
+                    || !viewId.equals(fields.get("analysisViewId"))
+                    || !RetrievalLedger.digest(RetrievalLedger.json(input.get("query"))).equals(fields.get("queryDigest"))) {
+                throw new ApiException(403, "公共分析输入不属于原查询登记快照");
+            }
+            query = new QueryOwner(authorization, queryId, projectId, taskId, authorityDigest, request.snapshotId(), viewId, identity);
+        } catch (ApiException exception) { throw exception; }
+        catch (Exception exception) { throw new ApiException(400, "公共查询 v2 输入或登记身份无效"); }
+        Map<String, Object> source = obj("projectId", query.projectId());
+        if (!query.taskId().isEmpty()) source.put("taskId", query.taskId());
+        Owner owner = new Owner(query.taskId(), Map.copyOf(source), Map.of(), null, query);
+        synchronized (store) {
+            requireQueryQueueAvailable(owner);
+            requireOwner(owner, false);
+        }
+        requireOwner(owner, true);
+        Run run;
+        synchronized (store) {
+            requireQueryQueueAvailable(owner);
+            requireOwner(owner, false);
+            run = new Run(owner, request, launcher, limits);
+            runs.put(run.id, run);
+        }
+        try { controllers.submit(() -> control(run)); }
+        catch (RuntimeException exception) { runs.remove(run.id); run.fence("UNAVAILABLE"); run.finishResult("NOT_STARTED", Map.of()); }
+        return run;
+    }
+
+    private void requireQueryQueueAvailable(Owner owner) {
+        if (closed.get()) throw new ApiException(503, "分析 supervisor 已关闭");
+        if (runs.size() >= 32) throw new ApiException(429, "分析等待队列已满");
+        requireQueryStopped(owner.queryOwner.queryId());
+        if (!owner.taskId().isEmpty()) requireTaskStopped(owner.taskId());
+    }
+
     private Run submitBound(String taskId, CapturedRequest request, Launcher launcher, Limits limits, SourceOwner sourceOwner) {
         if (request.input.length > limits.inputBytes()) throw new ApiException(400, "分析请求超过输入额度");
         try { requireIdentity(json(request.input), request); }
@@ -157,12 +227,21 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
         return run;
     }
 
-    void requestTaskStop(String taskId) { for (Run run : runs.values()) if (run.owner.taskId.equals(taskId)) run.fence("CANCELLED"); }
+    void requestTaskStop(String taskId) {
+        if (taskId == null || taskId.isBlank()) return;
+        for (Run run : runs.values()) if (run.owner.taskId.equals(taskId)) run.fence("CANCELLED");
+    }
+
+    void requestQueryStop(String queryId) {
+        if (queryId == null || queryId.isBlank()) return;
+        for (Run run : runs.values()) if (run.owner.queryOwner != null && queryId.equals(run.owner.queryOwner.queryId())) run.fence("CANCELLED");
+    }
 
     /**
      * 状态门禁不枚举操作系统进程，未知持久会话不会因移除内存句柄而消失。
      */
     boolean hasUnsettledTask(String taskId) {
+        if (taskId == null || taskId.isBlank()) return false;
         if (runs.values().stream().anyMatch(run -> run.owner.taskId.equals(taskId))) return true;
         return store.list("processSession").stream().anyMatch(session -> taskId.equals(str(session, "taskId"))
             && "LANGUAGE_ANALYSIS".equals(str(session, "type")) && !Set.of("CLOSED", "RECONCILED").contains(str(session, "state")));
@@ -170,6 +249,20 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
 
     void requireTaskStopped(String taskId) {
         if (hasUnsettledTask(taskId)) throw new ApiException(409, "原分析进程仍在启动、运行或停止未知，请先核对");
+    }
+
+    boolean hasUnsettledQuery(String queryId) {
+        if (queryId == null || queryId.isBlank()) return false;
+        if (runs.values().stream().anyMatch(run -> run.owner.queryOwner != null && queryId.equals(run.owner.queryOwner.queryId()))) return true;
+        return store.list("processSession").stream().anyMatch(session -> {
+            Map<String, Object> identity = map(session, "analysisIdentity");
+            return "LANGUAGE_ANALYSIS".equals(str(session, "type")) && "PUBLIC_SYMBOL_QUERY".equals(identity.get("ownerKind"))
+                && queryId.equals(identity.get("queryId")) && !Set.of("CLOSED", "RECONCILED").contains(str(session, "state"));
+        });
+    }
+
+    void requireQueryStopped(String queryId) {
+        if (hasUnsettledQuery(queryId)) throw new ApiException(409, "原查询分析仍在启动、运行或停止未知，请先核对");
     }
 
     @Override public void close() {
@@ -232,6 +325,8 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
                 "coverage", "OBSERVED_ONLY", "observationFailed", observationFailed, "persistenceFailed", persistenceFailed,
                 "launchPending", !launchSettled, "pid", process == null ? 0 : process.pid(), "processStartedAt", birth,
                 "observedDescendants", descendants.size(), "recordedAt", now());
+            if (owner.queryOwner != null) receipt.putAll(obj("ownerKind", "PUBLIC_SYMBOL_QUERY", "queryId", owner.queryOwner.queryId(),
+                "authorityDigest", owner.queryOwner.authorityDigest(), "analysisViewId", owner.queryOwner.analysisViewId()));
             result.complete(new Result(decision.get() == null ? "FAILED" : decision.get(), stop, response, receipt));
         }
     }
@@ -274,6 +369,12 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
             source.put("analysisIdentity", obj("requestId", run.request.requestId(), "snapshotId", run.request.snapshotId(),
                 "generationId", run.request.generationId(), "inputSha256", run.inputSha256, "owner", run.owner.source, "launcher", spec.identity()));
             if (run.owner.sourceOwner != null) map(source, "analysisIdentity").put("hostSource", run.owner.sourceOwner.fields());
+            if (run.owner.queryOwner != null) {
+                QueryOwner owner = run.owner.queryOwner;
+                map(source, "analysisIdentity").putAll(obj("ownerKind", "PUBLIC_SYMBOL_QUERY", "queryId", owner.queryId(),
+                    "authorityDigest", owner.authorityDigest(), "analysisViewId", owner.analysisViewId(),
+                    "hostQuery", json(owner.identityJson().getBytes(StandardCharsets.UTF_8))));
+            }
             run.tracking = ledger.begin("LANGUAGE_ANALYSIS", source);
             if (run.decision.get() != null) return;
             run.tracking.starting();
@@ -316,6 +417,7 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
                     requireIdentity(response, run.request);
                     Map<String, Object> verified = run.launcher.validate(bytes, run.process.exitValue(), run.request);
                     if (!response.equals(verified)) throw new IllegalStateException("分析适配器不能改写原响应");
+                    if (run.owner.queryOwner != null) requireOwner(run.owner, true);
                     synchronized (store) {
                         requireOwner(run.owner, false);
                         if (run.observationFailed) throw new IllegalStateException("分析进程观察失败，不能接受响应");
@@ -370,7 +472,7 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
             "bindingVersion", num(execution, "bindingVersion", 0), "nodeVersion", num(execution, "nodeVersion", 0), "authorizationVersion", num(execution, "version", 0));
         for (String key : List.of("projectId", "taskExecutionId", "dispatchActionId", "executionNodeId", "repositoryBindingId")) if (str(source, key).isBlank()) throw new ApiException(409, "分析请求缺少完整当前根归属");
         if (num(execution, "version", 0) < 1 || num(execution, "nodeVersion", 0) < 1 || num(execution, "bindingVersion", 0) < 1) throw new ApiException(409, "分析请求缺少授权版本");
-        Owner owner = new Owner(taskId, Map.copyOf(source), Map.copyOf(execution), sourceOwner);
+        Owner owner = new Owner(taskId, Map.copyOf(source), Map.copyOf(execution), sourceOwner, null);
         requireOwner(owner, false); return owner;
     }
 
@@ -379,12 +481,41 @@ final class LanguageAnalysisSupervisor implements AutoCloseable {
      */
     private void requireOwner(Owner owner, boolean filesystem) {
         if (filesystem && Thread.holdsLock(store)) throw new IllegalStateException("分析物理归属检查不能持有 store 锁");
+        if (owner.queryOwner != null) {
+            synchronized (store) { requireQueryOwnerFacts(owner.queryOwner); }
+            if (filesystem) {
+                owner.queryOwner.authorization().requireCurrent();
+                synchronized (store) { requireQueryOwnerFacts(owner.queryOwner); }
+            }
+            return;
+        }
         Map<String, Object> task;
         synchronized (store) { task = requireOwnerFacts(owner); }
         if (filesystem) {
             nodes.requireCurrent(task);
             synchronized (store) { requireOwnerFacts(owner); }
         }
+    }
+
+    private void requireQueryOwnerFacts(QueryOwner owner) {
+        if (!Thread.holdsLock(store)) throw new IllegalStateException("公共分析事实复查需要 store 锁");
+        if (!store.healthy()) throw new ApiException(503, "公共分析存储已封闭");
+        QueryAuthorization authorization = owner.authorization();
+        authorization.requireCurrentFacts();
+        if (!owner.queryId().equals(authorization.queryId()) || !owner.projectId().equals(authorization.projectId())
+                || !owner.taskId().equals(optionalTask(authorization.taskId())) || !owner.authorityDigest().equals(authorization.authorityDigest())
+                || !owner.identityJson().equals(queryIdentity(authorization))) throw new ApiException(409, "公共分析的登记身份已变化");
+    }
+
+    private static String optionalTask(String taskId) { return taskId == null ? "" : taskId; }
+
+    private static boolean queryId(String value) {
+        return value != null && !value.isBlank() && value.length() <= 160 && value.chars().noneMatch(Character::isISOControl);
+    }
+
+    private String queryIdentity(QueryAuthorization authorization) {
+        try { return SourceSnapshotMetadata.canonicalJson(mapper.writeValueAsString(authorization.identity())); }
+        catch (Exception exception) { throw new ApiException(403, "公共分析登记身份无法核对"); }
     }
 
     private Map<String, Object> requireOwnerFacts(Owner owner) {

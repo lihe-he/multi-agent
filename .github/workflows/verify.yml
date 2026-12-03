@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -75,6 +75,8 @@ jobs:
         run: node tools/language-analysis-smoke.mjs
       - name: Required real SOURCE capture and Engine model-tool roundtrip
         run: npm run test:source
+      - name: Required public TypeScript project selection and task workspace roundtrips
+        run: npm run test:public-symbols:roundtrip
       - name: Private TypeScript semantic worker fixtures
         run: npm run test:symbols
       - name: Web build
@@ -85,6 +87,8 @@ jobs:
         run: npm run test:retrieval-quality:metrics
       - name: Fixed public keyword retrieval quality baseline
         run: npm run test:retrieval-quality
+      - name: Actual public TypeScript symbol query and immutable result lifecycle
+        run: npm run test:public-symbols
       - name: Install UI test browser
         working-directory: web
         run: npx playwright install --with-deps chromium
@@ -211,6 +215,8 @@ jobs:
             core/target/terminal-native-evidence-*/
             core/target/windows-long-path-evidence-*/
             core/target/windows-long-path-git-queries.jsonl
+            .runtime/public-symbol-http-*/
+            .runtime/ci-language-analysis-public-*/
             docs/qa/smoke-*.json
             docs/qa/desktop-*.json
             docs/qa/standalone-*.json

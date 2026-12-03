@@ -6,15 +6,19 @@ import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const flags = process.argv.slice(2);
-assert.ok(flags.length === 0 || (flags.length === 1 && flags[0] === '--source'), 'Only --source or no arguments are supported');
-const sourceMode = flags.length === 1;
+assert.ok(flags.length === 0 || (flags.length === 1 && ['--source', '--public-symbols'].includes(flags[0])), 'Only --source, --public-symbols or no arguments are supported');
+const sourceMode = flags[0] === '--source';
+const publicMode = flags[0] === '--public-symbols';
 const root = realpathSync.native(resolve(dirname(fileURLToPath(import.meta.url)), '..'));
 const runtime = join(root, '.runtime'); mkdirSync(runtime, { recursive: true });
-const operation = realpathSync.native(mkdtempSync(join(realpathSync.native(runtime), sourceMode ? 'ci-language-analysis-source-' : 'ci-language-analysis-')));
+const operation = realpathSync.native(mkdtempSync(join(realpathSync.native(runtime), publicMode ? 'ci-language-analysis-public-' : sourceMode ? 'ci-language-analysis-source-' : 'ci-language-analysis-')));
 const temporary = join(operation, 'tmp'); mkdirSync(temporary);
-const testClass = sourceMode ? 'dev.agentworkbench.SourceEngineRoundtrip' : 'dev.agentworkbench.LanguageAnalysisSupervisorTest';
-const testMethod = sourceMode ? null : 'explicitlyRequiredPinnedTypeScriptPerformsARealSupervisorRoundtrip';
-const expectedMethods = Object.freeze(sourceMode ? [
+const testClass = publicMode ? 'dev.agentworkbench.PublicSymbolModelRoundtrip' : sourceMode ? 'dev.agentworkbench.SourceEngineRoundtrip' : 'dev.agentworkbench.LanguageAnalysisSupervisorTest';
+const testMethod = sourceMode || publicMode ? null : 'explicitlyRequiredPinnedTypeScriptPerformsARealSupervisorRoundtrip';
+const expectedMethods = Object.freeze(publicMode ? [
+  'actualPublicSymbolSelectionBindsTheFirstModelRequestAndChangedDependencyPreventsAllCalls(boolean)[1]',
+  'actualPublicSymbolSelectionBindsTheFirstModelRequestAndChangedDependencyPreventsAllCalls(boolean)[2]'
+] : sourceMode ? [
   'registeredSourceRoundtripUsesOriginalWorkerAndReleasesTheOnlyProcessSlot(boolean)[1]',
   'registeredSourceRoundtripUsesOriginalWorkerAndReleasesTheOnlyProcessSlot(boolean)[2]',
   'registeredLocationQueriesBindTheirActualWorkerResultToTheNextHttpRequest(String)[1]',
@@ -40,6 +44,10 @@ const captureMethods = Object.freeze([
 ]);
 const fixtures = Object.freeze([
   Object.freeze({ testClass, expectedMethods, skippedMethods: Object.freeze([]) }),
+  ...(publicMode ? [Object.freeze({ testClass: 'dev.agentworkbench.PublicSymbolTaskRoundtrip', expectedMethods: Object.freeze([
+    'realTaskEngineBindsReadyWorkspaceScopeOwnershipPagesReplayAndRevocation',
+    'delayedRealNativeLaunchReceiptKeepsTaskUnknownAndBlocksFurtherAnalysisAcrossReopen'
+  ]), skippedMethods: Object.freeze([]) })] : []),
   ...(sourceMode ? [Object.freeze({ testClass: 'dev.agentworkbench.SourceSnapshotCaptureRoundtrip', expectedMethods: captureMethods,
     skippedMethods: Object.freeze(process.platform === 'win32' ? [] : [captureWindowsMethod]) })] : [])
 ]);
@@ -58,9 +66,9 @@ writeFileSync(join(operation, 'driver-source.mjs'), driverBytes, { flag: 'wx' })
 save('driver-source.json', { recordedAt: now(), path: driverPath, savedAs: 'driver-source.mjs', byteLength: driverBytes.length, sha256: sha256(driverBytes) });
 const logs = Object.fromEntries(['stdout', 'stderr'].map(name => [name, join(operation, `${name}.log`)]));
 for (const path of Object.values(logs)) writeFileSync(path, '', { flag: 'wx' });
-save('start.json', { recordedAt: now(), root, operation, sourceMode, testClass, testMethod, expectedMethods, fixtures,
+save('start.json', { recordedAt: now(), root, operation, sourceMode, publicMode, testClass, testMethod, expectedMethods, fixtures,
   scope: 'Explicit CI fixture using already provisioned Node and Maven; this does not establish production Node supply-chain trust.' });
-const result = { status: 'FAILED', startedAt: now(), operation, sourceMode, testClass, testMethod, expectedMethods, fixtures, reports: [] };
+const result = { status: 'FAILED', startedAt: now(), operation, sourceMode, publicMode, testClass, testMethod, expectedMethods, fixtures, reports: [] };
 
 function executable(name, env) {
   const searchPath = Object.entries(env).find(([key]) => key.toUpperCase() === 'PATH')?.[1];
@@ -139,8 +147,9 @@ try {
   const suffix = basename(operation);
   const args = ['-B', '-ntp', '-f', realpathSync.native(join(root, 'core/pom.xml')),
     `-Djava.io.tmpdir=${temporary}`,
-    '-Dworkbench.analysis.typescript.real.required=true', `-Dtest=${sourceMode ? fixtures.map(fixture => fixture.testClass.split('.').at(-1)).join(',') : `LanguageAnalysisSupervisorTest#${testMethod}`}`,
-    ...(sourceMode ? [`-Dworkbench.source.test.node=${node}`, `-Dworkbench.source.test.compiler=${compiler}`, `-Dworkbench.capture.trustedLibraries=${libraryDirectory}`] : []),
+    '-Dworkbench.analysis.typescript.real.required=true', `-Dtest=${sourceMode || publicMode ? fixtures.map(fixture => fixture.testClass.split('.').at(-1)).join(',') : `LanguageAnalysisSupervisorTest#${testMethod}`}`,
+    ...(sourceMode || publicMode ? [`-Dworkbench.source.test.node=${node}`, `-Dworkbench.source.test.compiler=${compiler}`, `-Dworkbench.capture.trustedLibraries=${libraryDirectory}`] : []),
+    ...(publicMode ? [`-Dworkbench.publicsymbol.test.evidence=${operation}`, `-Dworkbench.public.symbol.task.evidence=${operation}`, `-Dworkbench.public.symbol.task.worker=${worker}`] : []),
     '-DfailIfNoTests=true', '-Dsurefire.failIfNoSpecifiedTests=true', `-Dsurefire.reportNameSuffix=${suffix}`, 'test'];
   save('inputs.json', { recordedAt: now(), node: { path: node, version: process.version, sha256: nodeSha256 },
     worker, compiler, libraryDirectory, pins, libraries, maven, args,
@@ -156,7 +165,7 @@ try {
   }
   const expectedReports = fixtures.map(fixture => ({ fixture,
     path: join(root, 'core/target/surefire-reports', `TEST-${fixture.testClass}-${suffix}.xml`),
-    savedAs: sourceMode ? `surefire-${fixture.testClass.split('.').at(-1)}.xml` : 'surefire.xml'
+    savedAs: sourceMode || publicMode ? `surefire-${fixture.testClass.split('.').at(-1)}.xml` : 'surefire.xml'
   }));
   for (const report of expectedReports) assert.equal(existsSync(report.path), false, 'Required unique Surefire report already exists before execution');
   const outcome = await invoke(command, commandArgs, env);
@@ -200,7 +209,7 @@ try {
     Object.assign(report.receipt, { tests: fixture.expectedMethods.length, passed: fixture.expectedMethods.length - fixture.skippedMethods.length,
       errors: 0, failures: 0, skipped: fixture.skippedMethods.length, methods: [...fixture.expectedMethods], skippedMethods });
   }
-  result.status = sourceMode ? 'REQUIRED_SOURCE_ENGINE_AND_CAPTURE_FIXTURES_PASSED' : 'REQUIRED_REAL_TYPESCRIPT_FIXTURE_PASSED';
+  result.status = publicMode ? 'REQUIRED_PUBLIC_SYMBOL_MODEL_AND_TASK_FIXTURES_PASSED' : sourceMode ? 'REQUIRED_SOURCE_ENGINE_AND_CAPTURE_FIXTURES_PASSED' : 'REQUIRED_REAL_TYPESCRIPT_FIXTURE_PASSED';
 } catch (error) {
   result.failure = { name: error.name, code: error.code ?? null, message: error.message };
   process.exitCode = 1;
@@ -209,5 +218,5 @@ try {
   result.logs = Object.entries(logs).map(([stream, path]) => { const bytes = readFileSync(path); return { stream, file: basename(path), byteLength: bytes.length, sha256: sha256(bytes) }; });
   result.finishedAt = now(); save('result.json', result);
   if (result.failure) console.error(`Fixture verification failure: ${JSON.stringify(result.failure)}`);
-  console.log(`${sourceMode ? 'SOURCE Engine' : 'Private TypeScript'} fixture: ${result.status}; evidence: ${operation}`);
+  console.log(`${publicMode ? 'Public symbols' : sourceMode ? 'SOURCE Engine' : 'Private TypeScript'} fixture: ${result.status}; evidence: ${operation}`);
 }

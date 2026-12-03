@@ -70,6 +70,8 @@ Runtime 按消息对象身份生成定位 sidecar `sourceToolBindings`。它不�
 
 绑定、节点或当前 ROOT 能力失效时返回 `visibility=SOURCE_UNAVAILABLE`，只保留原编号、归属、记录状态与时间，隐藏 query、候选定位、覆盖、resultCount、摘要和消费详情；不能将其视为空结果。已存人工意见仍可更正或撤回，但其 targetVersion 在读取中隐藏，也不能沿旧记录新增候选判断。当前可读的 SOURCE 仍标 `CAPTURED_OBSERVATION`，不保证实时文件相同。
 
+alpha.54 的公共符号选材沿原 queryId 显示 `TYPESCRIPT_SYMBOL_V1` 与原符号名称；锁外核验原 query/proof 和目录 fileKey/nativeKey，再在原事实锁内重验同一引用。物理目录替换、proof 或授权变化后，不通过取消响应、诊断、导出或新反馈恢复旧查询。失效 selection 只留 query/candidate 不透明编号和选材序号，不附原定位、query coverage 或消费资料。历史反馈更正、撤回仍沿原 targetVersion 追加，向用户读取时隐藏不可读来源的版本；这些动作不触发新分析。
+
 任务导出的 `retrieval-diagnostics.json` 包含受当前授权投影的选材、SOURCE 和人工意见元数据。全部分页在一次 current 授权及同一数据库锁下完成，不混用撤权前后的投影；超过 1,000 条完整核对边界明确拒绝。旧版本没有记录时返回空集合和未重建历史的范围说明。既有任务导出和模型预览遵循各自原契约，本增量没有从 snapshotId 恢复旧正文的端点。[读取、反馈与导出实现](../core/src/main/java/dev/agentworkbench/RetrievalDiagnosticsService.java)
 
 ## 人工意见与修订
@@ -84,4 +86,4 @@ POST 仅接收 requestId、target、kind、comment、supersedesId。target 是�
 
 [SOURCE 消费回归](../core/src/test/java/dev/agentworkbench/SourceRetrievalConsumptionTest.java)核对实际 localhost HTTP、选材索引偏移、压缩裁剪、重复 tool ID、多工具 WAITING_TOOL、非法参数、缺原 producer、凭据、预算与存储失败。[实际 Engine 往返](../core/src/test/java/dev/agentworkbench/SourceEngineRoundtrip.java)使用独立 Process Worker 和固定 TypeScript 资产，覆盖普通根/团队根、符号/定义/引用及缺配置；该场景只验证 workspace 未改动的首个调查阶段，后续预算停止和独审预留照常保留。
 
-这些是确定性协议、授权和持久化证据。本版另以最终同 hash JAR 与生产 Web 验证“退订”业务词→架构备注选材→真实 TypeScript 符号、定义和引用，三条观察与六次实际工具消息绑定一致，人工意见与重启留存通过；这不证明任意业务自然语言都能直接检索符号。完整 T31 的来源过时组合、检索质量指标、144次配对评测、长期索引更新、公共符号查询、多语言及完整 M1 验收仍须分别建立证据。开源依据和采用边界见[研究记录](research/retrieval-diagnostics-2026-12-03.md)，最终原始口径见 [alpha.52 QA](qa/alpha52-retrieval-diagnostics-win32.json)。
+这些是确定性协议、授权和持久化证据。alpha.52 另以最终同 hash JAR 与生产 Web 验证“退订”业务词→架构备注选材→真实 TypeScript 符号、定义和引用，三条观察与六次实际工具消息绑定一致，人工意见与重启留存通过；这不证明任意业务自然语言都能直接检索符号。alpha.53 的固定关键词质量基线保留了缺口，alpha.54 的公共项目/任务符号名称入口及选材证据见[公共符号约定](public-symbol-query-contract.md)。完整 T31 的来源过时组合、完整质量指标、144次配对评测、长期索引更新、公共定义/引用续查、多语言及完整 M1 验收继续实施。开源依据和采用边界见[研究记录](research/retrieval-diagnostics-2026-12-03.md)，alpha.52 的原始口径见 [alpha.52 QA](qa/alpha52-retrieval-diagnostics-win32.json)。

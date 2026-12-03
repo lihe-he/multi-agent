@@ -73,6 +73,48 @@ final class SourceSnapshotMetadata {
     }
 
     /**
+     * 公共捕获采用独立身份契约，共用文件、查找及覆盖校验，不改变 ROOT 清单格式。
+     */
+    static Validated validatePublic(dev.agentworkbench.publicsearch.QuerySubject subject, String queryId,
+                                    SourceSnapshotCapture.Captured captured) {
+        uuid(queryId); uuid(captured.captureId()); uuid(captured.snapshotId());
+        if (subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_USER
+                && subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.TASK_USER) throw invalid();
+        same(subject.taskId(), captured.taskId()); same(subject.authorityDigest(), captured.authorityDigest());
+        JsonNode manifest = parse(captured.manifestJson()), coverage = parse(captured.coverageJson());
+        fields(manifest, "schemaVersion", "kind", "queryId", "captureId", "snapshotId", "actorKind", "projectId", "taskId",
+            "subjectAuthorityDigest", "workspace", "workspaceIdentity", "scopeDigest", "view", "files", "lookups", "coverage");
+        if (count(manifest, "schemaVersion") != 2) throw invalid();
+        same(text(manifest, "kind"), "PUBLIC_TYPESCRIPT_CAPTURE_V1"); same(text(manifest, "queryId"), queryId);
+        same(text(manifest, "captureId"), captured.captureId()); same(text(manifest, "snapshotId"), captured.snapshotId());
+        same(text(manifest, "actorKind"), subject.kind().name()); same(text(manifest, "projectId"), subject.projectId());
+        if (!manifest.get("taskId").isTextual() || !subject.taskId().equals(manifest.get("taskId").textValue())) throw invalid();
+        same(text(manifest, "subjectAuthorityDigest"), subject.authorityDigest());
+        String scope = subject.captureScope().digest(); same(text(manifest, "scopeDigest"), scope);
+        JsonNode physical = manifest.get("workspaceIdentity"); fields(physical, "path", "fileKey", "nativeKey");
+        same(text(physical, "path"), subject.sourcePath()); text(physical, "fileKey"); text(physical, "nativeKey");
+        JsonNode workspace = manifest.get("workspace");
+        if (subject.taskId().isEmpty()) {
+            fields(workspace, "kind", "bindingId", "identityDigest"); same(text(workspace, "kind"), "REPOSITORY_BINDING");
+            same(text(workspace, "bindingId"), subject.bindingId());
+        } else {
+            fields(workspace, "kind", "taskId", "identityDigest"); same(text(workspace, "kind"), "TASK_WORKSPACE");
+            same(text(workspace, "taskId"), subject.taskId());
+        }
+        same(text(workspace, "identityDigest"), digest(encode(physical))); view(manifest.get("view"), 2);
+        same(text(manifest.get("view"), "optionsDigest"), SourceAnalysisService.optionsDigest(MAPPER));
+        same(text(manifest.get("view"), "libraryManifestDigest"), TypeScriptAnalysisLauncher.LIBRARY_MANIFEST_SHA256);
+        Files capturedFiles = files(manifest.get("files"), true);
+        for (FileIdentity file : capturedFiles.byId().values()) if ("PROJECT".equals(file.namespace()) && !subject.permits(file.path())) throw invalid();
+        boolean missing = lookups(manifest.get("lookups"), capturedFiles, true);
+        coverage(coverage, scope, capturedFiles, missing, true);
+        String canonicalCoverage = encode(coverage), canonicalManifest = encode(manifest);
+        same(encode(manifest.get("coverage")), canonicalCoverage); same(digest(canonicalManifest), captured.manifestDigest());
+        same(canonicalManifest, captured.manifestJson()); same(canonicalCoverage, captured.coverageJson());
+        return new Validated(canonicalManifest, canonicalCoverage, captured.manifestDigest());
+    }
+
+    /**
      * v1 canonical JSON 按对象键的 UTF-16 顺序排序，数组保持原序，仅允许 long 整数。
      */
     static String canonicalJson(String json) { return encode(parse(json)); }

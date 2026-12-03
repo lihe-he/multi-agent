@@ -90,16 +90,20 @@ final class TaskRetrievalSelections {
         var metadata = initial.stream().map(row -> metadata(project.projectId(), row)).toList();
         if (frozen != null && !json(metadata).equals(json(frozen))) throw stale();
         List<Map<String, Object>> files = initial.stream().filter(row -> "PROJECT_FILES".equals(row.get("sourceKind"))).toList();
+        List<SymbolSelectionView> symbolViews = current(project, workspace, () -> symbolViews(project, files));
         if (!files.isEmpty()) {
             for (var row : files) if (!permits.test(str(map(row, "location"), "relativePath"))) throw denied();
-            verifyFiles(project, files);
-            if (workspace != null) verifyFiles(workspace, files);
+            for (var view : symbolViews) view.requireScope(permits);
+            List<Map<String, Object>> keywords = files.stream().filter(row -> !SymbolSelectionView.isSymbol(row)).toList();
+            if (!keywords.isEmpty()) { verifyFiles(project, keywords); if (workspace != null) verifyFiles(workspace, keywords); }
+            for (var view : symbolViews) { view.verifyFiles(project, capture); if (workspace != null) view.verifyFiles(workspace, capture); }
         }
         authorities.requireCurrent(project);
         if (workspace != null) authorities.requireCurrent(workspace);
         // 文件 I/O 后重取同一读事务中的数据库候选，避免中途撤回的记忆或换属的消息进入正文。
         Supplier<T> finish = () -> current(project, workspace, () -> {
             if (currentSelection != null && !json(frozen).equals(json(currentSelection.get()))) throw stale();
+            for (var view : symbolViews) view.requireOriginal(store);
             var latest = store.selectedRetrievalCandidates(project, refs);
             List<Map<String, Object>> result = new ArrayList<>();
             for (int i = 0; i < latest.size(); i++) {
@@ -114,6 +118,12 @@ final class TaskRetrievalSelections {
         if (credentialMonitor == null) return finish.get();
         // 与修改凭据的顺序一致：先锁目录，再锁存储。上面的文件检查不占用这两把锁。
         synchronized (credentialMonitor) { return finish.get(); }
+    }
+
+    private List<SymbolSelectionView> symbolViews(QuerySubject project, List<Map<String, Object>> files) {
+        Map<String, List<Map<String, Object>>> groups = new LinkedHashMap<>();
+        for (var file : files) if (SymbolSelectionView.isSymbol(file)) groups.computeIfAbsent(str(file, "queryId"), ignored -> new ArrayList<>()).add(file);
+        return groups.entrySet().stream().map(entry -> SymbolSelectionView.load(store, project, entry.getKey(), entry.getValue())).toList();
     }
 
     private <T> T current(QuerySubject project, QuerySubject workspace, Supplier<T> read) {
@@ -173,14 +183,20 @@ final class TaskRetrievalSelections {
             default -> throw stale();
         };
         if (!(source.equals("PROJECT_FILES") ? "CAPTURED_OBSERVATION" : "CURRENT").equals(row.get("freshness"))) throw stale();
+        if (SymbolSelectionView.isSymbol(row)) publicKeys = List.of("relativePath", "line", "sourceId", "symbolId", "groupId", "range", "start", "length", "startCharacter", "endCharacter", "startByte", "endByte", "lineSha256", "linePreviewTruncated");
         Map<String, Object> location = map(row, "location"), selected = new LinkedHashMap<>();
         for (String key : publicKeys) {
             if (location.get(key) == null) throw stale();
             selected.put(key, location.get(key));
         }
-        return obj("projectId", projectId, "queryId", row.get("queryId"), "candidateId", row.get("id"), "sourceKind", source,
+        Map<String, Object> result = obj("projectId", projectId, "queryId", row.get("queryId"), "candidateId", row.get("id"), "sourceKind", source,
             "snapshotId", row.get("snapshotId"), "sourceView", row.get("sourceView"), "contentVersion", row.get("contentVersion"),
             "contentDigest", row.get("contentDigest"), "excerptDigest", row.get("excerptDigest"), "location", selected, "selectionReason", "USER_SELECTED");
+        if (SymbolSelectionView.isSymbol(row)) result.putAll(obj("queryKind", row.get("queryKind"), "conditionDigest", row.get("conditionDigest"),
+            "analysisViewId", attribution.get("analysisViewId"), "queryDigest", attribution.get("queryDigest"), "symbolName", attribution.get("symbolName"),
+            "symbolKind", attribution.get("symbolKind"), "generationId", attribution.get("generationId"), "containerName", attribution.get("containerName"),
+            "semanticLevel", attribution.get("semanticLevel"), "observationScope", "CAPTURED_SYMBOL_VIEW_WITH_UNPROVEN_DEPENDENCY_CLOSURE"));
+        return result;
     }
 
     private void verifyFiles(QuerySubject subject, List<Map<String, Object>> rows) {

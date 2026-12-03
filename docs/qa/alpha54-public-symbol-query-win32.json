@@ -1,0 +1,1362 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.54",
+  "recordedAt": "2026-12-03T11:07:40.076806+00:00",
+  "sourceBaseCommit": "e626e7fe74d39438c5ccbdb5aadf8b330cd7e80d",
+  "branch": "main",
+  "status": "LOCAL_FINAL_RELEASE_VALIDATED_WITH_REMAINING_PLAN_GAPS_EXACT_COMMIT_CI_PENDING_AT_COMMIT",
+  "scope": "Public TypeScript symbol-name queries and project selection on fixed captured views; independent test scopes are not summed into a single full-suite success.",
+  "artifact": {
+    "path": "core/target/agent-workbench-core-0.2.0-alpha.54.jar",
+    "bytes": 45101186,
+    "sha256": "9c7406d54f81c8ad9fa05c2ed3e6fd53dac3fec67894ea43f67766677fbc13a7"
+  },
+  "verification": {
+    "interruptedBroadCore": {
+      "status": "INTERRUPTED_AFTER_USER_PAUSE_NO_FULL_SUCCESS_CLAIM",
+      "receipt": {
+        "path": ".runtime/alpha54-interrupted-full-evidence/receipt.json",
+        "bytes": 46306,
+        "sha256": "64cf75eee04beee3b925c88102bec2937ec8b3a4478d0eaaa6a9a6c0c56f792e"
+      },
+      "completedSuiteCount": 106,
+      "tests": 1586,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 31,
+      "startedButUnreported": [
+        "dev.agentworkbench.WorkspaceWriteEngineTest"
+      ],
+      "notStarted": [
+        "dev.agentworkbench.WorkspaceWriteLedgerTest"
+      ],
+      "naturalMavenExitObserved": false,
+      "fullMavenSuccessClaimed": false,
+      "scope": "Baseline before final read/diagnostic fixes; original pause interruption retained."
+    },
+    "completedRemainderAndEarlierDelta": {
+      "receipt": {
+        "path": ".runtime/alpha54-final-backend-qVJcIB/test-result.json",
+        "bytes": 3346,
+        "sha256": "3d77ccbda0de5100b90c5579dd4a05e118a5b2e752e626244338984532f816b8"
+      },
+      "suites": [
+        {
+          "name": "dev.agentworkbench.LanguageAnalysisQueryOwnerTest(alpha54-final-backend-qVJcIB)",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.LanguageAnalysisQueryOwnerTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 25246,
+            "sha256": "fe1ea4d8c6f34470cef357093411f7344fac92b10c38a273a1cd383652f390c7"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicQueryRouteTest(alpha54-final-backend-qVJcIB)",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.PublicQueryRouteTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 31027,
+            "sha256": "7c08dc7a821f4af633c27d1a7422bf9c82f0463e95d2251e1b47311f6fd08cac"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicQueryServiceTest(alpha54-final-backend-qVJcIB)",
+          "tests": 19,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.PublicQueryServiceTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 25938,
+            "sha256": "b359d9ef0d97b5b951903bb795c4ec9a2dc5609d92c1df1f2ea6ef864deecb47"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicSymbolCancellationProjectionTest(alpha54-final-backend-qVJcIB)",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.PublicSymbolCancellationProjectionTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 23529,
+            "sha256": "f5fea2e284ba8fa032dc86ba4c0458d368efc6df1cdfbb4d5eb3411d65870d64"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicSymbolDiagnosticsVisibilityTest(alpha54-final-backend-qVJcIB)",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.PublicSymbolDiagnosticsVisibilityTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 23705,
+            "sha256": "a96f94dcab4a02159cead57f3088dc82409e1929214dc0495dfef0131466e3cb"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicSymbolFailureLifecycleTest(alpha54-final-backend-qVJcIB)",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.PublicSymbolFailureLifecycleTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 23894,
+            "sha256": "d5961a7bad496fc182828a7d1338cd954f9c7a2c1e09e30cd1aa8ea22c9f5578"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicSymbolQueryServiceTest(alpha54-final-backend-qVJcIB)",
+          "tests": 11,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.PublicSymbolQueryServiceTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 24817,
+            "sha256": "50facf17a43209c0aeea640b1a9ffc40a5c60081117a4563df6a296c1a0ef053"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicSymbolRegistryTest(alpha54-final-backend-qVJcIB)",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.PublicSymbolRegistryTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 25031,
+            "sha256": "af68225bf1cbbedde30cce5f0233f05b6d84dc6a5ed89c9649ea47a5c45b0ffa"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.RetrievalDiagnosticsServiceTest(alpha54-final-backend-qVJcIB)",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.RetrievalDiagnosticsServiceTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 24691,
+            "sha256": "00d56332fac033b9ea900588e09c6c2a848ffb176e260fccf95cc68f90f8ff95"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.TaskQueryAuthorityIntegrationTest(alpha54-final-backend-qVJcIB)",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.TaskQueryAuthorityIntegrationTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 24007,
+            "sha256": "e3ef948c6386503a34e9d8ee59226972f80915f140df5278ecd99a544a45179f"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.WorkspaceWriteEngineTest(alpha54-final-backend-qVJcIB)",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.WorkspaceWriteEngineTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 24499,
+            "sha256": "7febd5aa474f400188b9213e08a292cf8e589a28fe027809d717191946984f39"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.WorkspaceWriteLedgerTest(alpha54-final-backend-qVJcIB)",
+          "tests": 15,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-backend-qVJcIB/xml/TEST-dev.agentworkbench.WorkspaceWriteLedgerTest-alpha54-final-backend-qVJcIB.xml",
+            "bytes": 25401,
+            "sha256": "28b8c4a5d7f2237a43d1e175b2801502b36d3cf289924fcb6a1231e11204fcce"
+          }
+        }
+      ],
+      "suiteCount": 12,
+      "tests": 106,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "scope": "12 suites include WorkspaceWriteEngineTest8 and WorkspaceWriteLedgerTest15 absent from the interrupted report; this run preceded final query/proof read-window changes."
+    },
+    "finalReadBoundaryAndAffectedDelta": {
+      "status": "PASSED",
+      "receipt": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/test-result.json",
+        "bytes": 3136,
+        "sha256": "5e94647d7a98f5d0661c701caeac97b5fe98a5c23ff63a8ecdb43727a36c145f"
+      },
+      "log": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/test.log",
+        "bytes": 12745,
+        "sha256": "369f2948dddad4b29727fdb80ed23fb127ac62ec4d59470d2cdbdd7064c23320"
+      },
+      "exit": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/test-exit.json",
+        "bytes": 94,
+        "sha256": "9d33329793146789fa27053ecb03b0d8172ecf6abbb2b5d53782939c52fbf364"
+      },
+      "close": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/test-close.json",
+        "bytes": 94,
+        "sha256": "4616350a7c9447a97fc43967f1c3dbd0ec5d636e5eb8327b59a1a99f83157d1d"
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/test-inputs-before.json",
+        "bytes": 57078,
+        "sha256": "860eca0a453f156cf485ec413f88330da2ec1198a14a17084d72463c3101b1a8"
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/test-inputs-after.json",
+        "bytes": 57078,
+        "sha256": "860eca0a453f156cf485ec413f88330da2ec1198a14a17084d72463c3101b1a8"
+      },
+      "inputsUnchanged": true,
+      "suites": [
+        {
+          "name": "dev.agentworkbench.LanguageAnalysisQueryOwnerTest(alpha54-final-symbols-z1VtEU)",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-symbols-z1VtEU/xml/TEST-dev.agentworkbench.LanguageAnalysisQueryOwnerTest-alpha54-final-symbols-z1VtEU.xml",
+            "bytes": 25235,
+            "sha256": "5b25a890bcb7b2bb72cd269cfb82b6adba7ca406dd19e8831c0f4b2005e1fd8a"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicQueryRouteTest(alpha54-final-symbols-z1VtEU)",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-symbols-z1VtEU/xml/TEST-dev.agentworkbench.PublicQueryRouteTest-alpha54-final-symbols-z1VtEU.xml",
+            "bytes": 31014,
+            "sha256": "e672871ef436f6e000880fa9bd2b50729657df21969e53a62c9cd34d6c6312f5"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicQueryServiceTest(alpha54-final-symbols-z1VtEU)",
+          "tests": 19,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-symbols-z1VtEU/xml/TEST-dev.agentworkbench.PublicQueryServiceTest-alpha54-final-symbols-z1VtEU.xml",
+            "bytes": 25922,
+            "sha256": "67f165e8def3912e091f768f4ac63f8c97c9b75121dabeaef45afa09fc6d64bb"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicQuerySymbolReadBoundaryTest(alpha54-final-symbols-z1VtEU)",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-symbols-z1VtEU/xml/TEST-dev.agentworkbench.PublicQuerySymbolReadBoundaryTest-alpha54-final-symbols-z1VtEU.xml",
+            "bytes": 24241,
+            "sha256": "2d8c4f6bb64f040cf790861b1126b966e882e0d8ba28562bda8e030505e434aa"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicSymbolCancellationProjectionTest(alpha54-final-symbols-z1VtEU)",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-symbols-z1VtEU/xml/TEST-dev.agentworkbench.PublicSymbolCancellationProjectionTest-alpha54-final-symbols-z1VtEU.xml",
+            "bytes": 23516,
+            "sha256": "c5ee5cc0010ec282f0bcf8163db4558d5a06e474de0c81b4b0e5db41cb3f1e5b"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicSymbolDiagnosticsVisibilityTest(alpha54-final-symbols-z1VtEU)",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-symbols-z1VtEU/xml/TEST-dev.agentworkbench.PublicSymbolDiagnosticsVisibilityTest-alpha54-final-symbols-z1VtEU.xml",
+            "bytes": 23692,
+            "sha256": "bd5042884105eefe3c7d96c4ccaa7c9941a793087bb7e22a71d066c9f4a47908"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicSymbolFailureLifecycleTest(alpha54-final-symbols-z1VtEU)",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-symbols-z1VtEU/xml/TEST-dev.agentworkbench.PublicSymbolFailureLifecycleTest-alpha54-final-symbols-z1VtEU.xml",
+            "bytes": 23879,
+            "sha256": "53e74eab0d3524fc04f52ce559b1b695be11404e37a4204869295a3ca7618a33"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicSymbolQueryServiceTest(alpha54-final-symbols-z1VtEU)",
+          "tests": 11,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-symbols-z1VtEU/xml/TEST-dev.agentworkbench.PublicSymbolQueryServiceTest-alpha54-final-symbols-z1VtEU.xml",
+            "bytes": 24803,
+            "sha256": "a2c1d3b2be26442e01dbed12bd9e86eed05e094c318f26e2882e6f6994d4ed85"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.PublicSymbolRegistryTest(alpha54-final-symbols-z1VtEU)",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-symbols-z1VtEU/xml/TEST-dev.agentworkbench.PublicSymbolRegistryTest-alpha54-final-symbols-z1VtEU.xml",
+            "bytes": 25018,
+            "sha256": "90fa4b3fe71684b9f946f92e5b65929b04dec96ae6b6041bd4b4f975df7aacbf"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.RetrievalDiagnosticsServiceTest(alpha54-final-symbols-z1VtEU)",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-symbols-z1VtEU/xml/TEST-dev.agentworkbench.RetrievalDiagnosticsServiceTest-alpha54-final-symbols-z1VtEU.xml",
+            "bytes": 24678,
+            "sha256": "80fced09d24fa9dd71a31211476f7a9b7f15ea7736e811b0926f9eb09dcce203"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.TaskQueryAuthorityIntegrationTest(alpha54-final-symbols-z1VtEU)",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xml": {
+            "path": ".runtime/alpha54-final-symbols-z1VtEU/xml/TEST-dev.agentworkbench.TaskQueryAuthorityIntegrationTest-alpha54-final-symbols-z1VtEU.xml",
+            "bytes": 23994,
+            "sha256": "720d86fba95b5e1c4a17f2f0b1e542d3dcc60e1eb90caa99aef9c9eb84426a03"
+          }
+        }
+      ],
+      "suiteCount": 11,
+      "tests": 89,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "scope": "Final source; public service/routes/authority/owner/registry/failures/cancel/diagnostic and six controlled boundary cases."
+    },
+    "finalPackage": {
+      "status": "PASSED",
+      "receipt": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/package-result.json",
+        "bytes": 544,
+        "sha256": "09902df6d99f183c86effe78fc6d7fdb3a0aeffcb055f87880dba525e027524b"
+      },
+      "log": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/package.log",
+        "bytes": 2577,
+        "sha256": "8c8a8f37cb63b6921ee98f03bb37966cad59a15c0557450c707f4f8f17738756"
+      },
+      "exit": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/package-exit.json",
+        "bytes": 94,
+        "sha256": "984955fca85b7423ede1796c445819bd45327782a497f23902fef5443695820b"
+      },
+      "close": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/package-close.json",
+        "bytes": 94,
+        "sha256": "e74071b0c517eb24bac3a8c32000ec64fca4b6a22c3fb0dbdc1bd86fbff8bcad"
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/package-inputs-before.json",
+        "bytes": 57078,
+        "sha256": "860eca0a453f156cf485ec413f88330da2ec1198a14a17084d72463c3101b1a8"
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/package-inputs-after.json",
+        "bytes": 57078,
+        "sha256": "860eca0a453f156cf485ec413f88330da2ec1198a14a17084d72463c3101b1a8"
+      },
+      "inputsUnchanged": true
+    },
+    "jarCorrespondence": {
+      "receipt": {
+        "path": ".runtime/alpha54-final-jar-review.json",
+        "bytes": 101256,
+        "sha256": "9ed576afb1834173b1a6d49649e0ce5f75ed10367f3dba5c6e3e0090a151f7ef"
+      },
+      "applicationEntries": 398,
+      "jarEntries": 538,
+      "productionSourceEntries": 139,
+      "allApplicationBytesMatchCompiledOutput": true,
+      "fixedWorkerAndJarDependenciesUnchangedFromBaseline": true
+    },
+    "fixedExternalTypeScriptRuntime": {
+      "version": "5.7.2",
+      "libraryCount": 95,
+      "workerSha256": "43e5f4584bdfdbf1adfb293aaa0b4d32aec1fada7b6d4ed02b6e1a50e9b0b195",
+      "compilerSha256": "9e2becd9f76b5b1048ff907b824c61cc164efcfbe1e3b34681c20b9adc912d3a",
+      "libraryManifestSha256": "b3db88f6ecaa17dd7766c30326204777f4e1bdc69255e289abd44b1a45d8d9ac",
+      "evidence": "Explicit SOURCE/public roundtrip driver inputs and final-JAR public HTTP inputs; compiler/libraries are external provisioned test assets, not JAR contents."
+    },
+    "realSourceEngineAndCapture": {
+      "status": "PASSED",
+      "receipt": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/source-result.json",
+        "bytes": 321,
+        "sha256": "1ef1a3099f35cc9258d270cbbc1b9e76e2ffb76f7a496d3daeb34d1cbf3b4acf"
+      },
+      "log": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/source.log",
+        "bytes": 165,
+        "sha256": "9f200ce91d0fe151caffc05acce610887f2935302d8f9483bf5fe0663b4e2e6f"
+      },
+      "exit": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/source-exit.json",
+        "bytes": 94,
+        "sha256": "19ebd5f54a1b66d758b78f90fe321130c82417e603c37a9b4bd3a4dee36f1de9"
+      },
+      "close": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/source-close.json",
+        "bytes": 94,
+        "sha256": "26dc708cf301602a7d0075252bda603604452f318572aefd481a2164f596dfdc"
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/source-inputs-before.json",
+        "bytes": 57078,
+        "sha256": "860eca0a453f156cf485ec413f88330da2ec1198a14a17084d72463c3101b1a8"
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/source-inputs-after.json",
+        "bytes": 57078,
+        "sha256": "860eca0a453f156cf485ec413f88330da2ec1198a14a17084d72463c3101b1a8"
+      },
+      "inputsUnchanged": true,
+      "driverResult": {
+        "path": ".runtime/ci-language-analysis-source-DVM6Ya/result.json",
+        "bytes": 7537,
+        "sha256": "cf80761e3938f1a394839e0e79ca845f70e720432a9a33927d4dc68cb1c4d03c"
+      },
+      "tests": 29,
+      "passed": 29,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "reports": [
+        {
+          "testClass": "dev.agentworkbench.SourceEngineRoundtrip",
+          "source": "D:\\Projects\\多Agent研发工作台\\core\\target\\surefire-reports\\TEST-dev.agentworkbench.SourceEngineRoundtrip-ci-language-analysis-source-DVM6Ya.xml",
+          "savedAs": "surefire-SourceEngineRoundtrip.xml",
+          "sha256": "20108ec1bdae31ef8246b78dd37541160f43f16952730eccb0be0a3717489797",
+          "tests": 5,
+          "passed": 5,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0,
+          "methods": [
+            "registeredSourceRoundtripUsesOriginalWorkerAndReleasesTheOnlyProcessSlot(boolean)[1]",
+            "registeredSourceRoundtripUsesOriginalWorkerAndReleasesTheOnlyProcessSlot(boolean)[2]",
+            "registeredLocationQueriesBindTheirActualWorkerResultToTheNextHttpRequest(String)[1]",
+            "registeredLocationQueriesBindTheirActualWorkerResultToTheNextHttpRequest(String)[2]",
+            "absentExplicitRuntimeKeepsTheActualModelFlowAndReportsUnavailable"
+          ],
+          "skippedMethods": [],
+          "savedXml": {
+            "path": ".runtime/ci-language-analysis-source-DVM6Ya/surefire-SourceEngineRoundtrip.xml",
+            "bytes": 24374,
+            "sha256": "20108ec1bdae31ef8246b78dd37541160f43f16952730eccb0be0a3717489797"
+          }
+        },
+        {
+          "testClass": "dev.agentworkbench.SourceSnapshotCaptureRoundtrip",
+          "source": "D:\\Projects\\多Agent研发工作台\\core\\target\\surefire-reports\\TEST-dev.agentworkbench.SourceSnapshotCaptureRoundtrip-ci-language-analysis-source-DVM6Ya.xml",
+          "savedAs": "surefire-SourceSnapshotCaptureRoundtrip.xml",
+          "sha256": "569f153a1ace8238ac7cc5b67e334ab39f0bf770f2b230a91179031c7e55b054",
+          "tests": 24,
+          "passed": 24,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0,
+          "methods": [
+            "projectMetadataAndPinnedLibrariesProduceStrictNamespacedManifest2",
+            "projectLibraryNamedSourceDoesNotCollideWithTrustedLibraryRoot",
+            "sensitivePathsAreNeverOpened(String)[1]",
+            "sensitivePathsAreNeverOpened(String)[2]",
+            "sensitivePathsAreNeverOpened(String)[3]",
+            "sensitivePathsAreNeverOpened(String)[4]",
+            "sensitivePathsAreNeverOpened(String)[5]",
+            "sensitivePathsAreNeverOpened(String)[6]",
+            "sensitivePathsAreNeverOpened(String)[7]",
+            "sensitivePathsAreNeverOpened(String)[8]",
+            "sensitivePathsAreNeverOpened(String)[9]",
+            "sensitivePathsAreNeverOpened(String)[10]",
+            "sensitivePathsAreNeverOpened(String)[11]",
+            "invalidUtf8IsOmittedAndValidUtf8IsPreservedWithoutNormalization",
+            "fileByteTotalByteAndCountLimitsKeepExplicitOmissions",
+            "modificationAfterReadIsOmittedBeforeObjectPublication",
+            "deniedScopesAndGitPathsAreNotOpenedOrAddedToManifest",
+            "unsupportedFilesAndExcludedDirectoriesCannotClaimCompleteSourceSet",
+            "depthLimitIsAnExplicitDirectoryGap",
+            "directoryReadFailureProducesExplicitGapWithoutOpeningProjectFiles",
+            "hardLinksAreActuallyCreatedAndRejectedBeforeReading",
+            "windowsJunctionIsActuallyCreatedAndCannotExposeExternalSource",
+            "invalidIdsLocksAndUntrustedLibrariesFailBeforeWriterReservation",
+            "registeredObjectReadDoesNotFallBackToLaterWorkspaceBytes"
+          ],
+          "skippedMethods": [],
+          "savedXml": {
+            "path": ".runtime/ci-language-analysis-source-DVM6Ya/surefire-SourceSnapshotCaptureRoundtrip.xml",
+            "bytes": 27040,
+            "sha256": "569f153a1ace8238ac7cc5b67e334ab39f0bf770f2b230a91179031c7e55b054"
+          }
+        }
+      ],
+      "operation": ".runtime/ci-language-analysis-source-DVM6Ya"
+    },
+    "realPublicProjectModelAndTaskRoundtrips": {
+      "status": "PASSED",
+      "receipt": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/public-result.json",
+        "bytes": 321,
+        "sha256": "010992dd37dd31a3b24e243f8c8ec02a224a7d54f6968d9e0c2797abb8b8a192"
+      },
+      "log": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/public.log",
+        "bytes": 169,
+        "sha256": "41510765abda4eea72be40974aadee8dc477096ff4e3a0357cf6b2a580861474"
+      },
+      "exit": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/public-exit.json",
+        "bytes": 94,
+        "sha256": "4145959bd8a48d4bedb0c8978a0916cc66f364f07ab6a4cf544818d9c7839f24"
+      },
+      "close": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/public-close.json",
+        "bytes": 94,
+        "sha256": "5c13de47b192f8201ee764942758e14ab5078126470a50f7f994b02a67aa23c2"
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/public-inputs-before.json",
+        "bytes": 57078,
+        "sha256": "860eca0a453f156cf485ec413f88330da2ec1198a14a17084d72463c3101b1a8"
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha54-final-symbols-z1VtEU/public-inputs-after.json",
+        "bytes": 57078,
+        "sha256": "860eca0a453f156cf485ec413f88330da2ec1198a14a17084d72463c3101b1a8"
+      },
+      "inputsUnchanged": true,
+      "driverResult": {
+        "path": ".runtime/ci-language-analysis-public-esBbJl/result.json",
+        "bytes": 4068,
+        "sha256": "3b257a73948f058c177bcda3637a73a2e33af666010fc19fbb47a1550a101176"
+      },
+      "tests": 4,
+      "passed": 4,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "reports": [
+        {
+          "testClass": "dev.agentworkbench.PublicSymbolModelRoundtrip",
+          "source": "D:\\Projects\\多Agent研发工作台\\core\\target\\surefire-reports\\TEST-dev.agentworkbench.PublicSymbolModelRoundtrip-ci-language-analysis-public-esBbJl.xml",
+          "savedAs": "surefire-PublicSymbolModelRoundtrip.xml",
+          "sha256": "3ed225269ddfa0a429be81758deb7aef8a39d3ff32b09fc08f7c75f6b2fa34e5",
+          "tests": 2,
+          "passed": 2,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0,
+          "methods": [
+            "actualPublicSymbolSelectionBindsTheFirstModelRequestAndChangedDependencyPreventsAllCalls(boolean)[1]",
+            "actualPublicSymbolSelectionBindsTheFirstModelRequestAndChangedDependencyPreventsAllCalls(boolean)[2]"
+          ],
+          "skippedMethods": [],
+          "savedXml": {
+            "path": ".runtime/ci-language-analysis-public-esBbJl/surefire-PublicSymbolModelRoundtrip.xml",
+            "bytes": 24378,
+            "sha256": "3ed225269ddfa0a429be81758deb7aef8a39d3ff32b09fc08f7c75f6b2fa34e5"
+          }
+        },
+        {
+          "testClass": "dev.agentworkbench.PublicSymbolTaskRoundtrip",
+          "source": "D:\\Projects\\多Agent研发工作台\\core\\target\\surefire-reports\\TEST-dev.agentworkbench.PublicSymbolTaskRoundtrip-ci-language-analysis-public-esBbJl.xml",
+          "savedAs": "surefire-PublicSymbolTaskRoundtrip.xml",
+          "sha256": "e89fb31ccb0afdf68b94f2ddf5a3591e364b28e3b0a6594150366efdf3494a45",
+          "tests": 2,
+          "passed": 2,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0,
+          "methods": [
+            "realTaskEngineBindsReadyWorkspaceScopeOwnershipPagesReplayAndRevocation",
+            "delayedRealNativeLaunchReceiptKeepsTaskUnknownAndBlocksFurtherAnalysisAcrossReopen"
+          ],
+          "skippedMethods": [],
+          "savedXml": {
+            "path": ".runtime/ci-language-analysis-public-esBbJl/surefire-PublicSymbolTaskRoundtrip.xml",
+            "bytes": 24330,
+            "sha256": "e89fb31ccb0afdf68b94f2ddf5a3591e364b28e3b0a6594150366efdf3494a45"
+          }
+        }
+      ],
+      "operation": ".runtime/ci-language-analysis-public-esBbJl",
+      "model": "DETERMINISTIC_LOCAL_HTTP_FIXTURE_WITH_REAL_ENGINE_AND_PROCESS_WORKER",
+      "scope": "PROJECT stable first investigation consumes selection, reserved review omits it; changed unselected dependency prevents all HTTP/model records/budget after READY; TASK uses original READY workspace and real current resolver, scoped source2+fixed95libraries, IDOR/replay/reopen/revocation and delayed native-launch STOP_UNKNOWN durable gate.",
+      "limits": [
+        "Contract confirmation is an explicit test fixture, not a production human-approval claim.",
+        "No external model-provider quality or full task acceptance is established."
+      ]
+    },
+    "fullProductionWeb": {
+      "receipt": {
+        "path": ".runtime/ui-production-44uXOq/receipt.json",
+        "bytes": 24237,
+        "sha256": "ccebcd754c8e0f409217a20bbb74ea1902e2196602f9c8d37a354f2115046de9"
+      },
+      "report": {
+        "path": ".runtime/ui-production-44uXOq/playwright.json",
+        "bytes": 455036,
+        "sha256": "9c14c77cbb9ed26c1c69a756139d0dae75efec80fb0a37b13a1d70f04df606be"
+      },
+      "tests": 326,
+      "passed": 326,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0,
+      "sourceFiles": 112,
+      "assetFiles": 20,
+      "sourcesUnchanged": true,
+      "assetsUnchanged": true,
+      "scope": "Production Web against protocol fixtures; actual Java behavior separately validated."
+    },
+    "finalSameJarHttpAndKeywordBaseline": {
+      "receipt": {
+        "path": ".runtime/alpha54-final-frontend-P5XMnf/final-verification.json",
+        "bytes": 19138,
+        "sha256": "05b3f4644573f4f7d655bae96db3007ac879844393f4cf69c8eb47688de68772"
+      },
+      "facts": {
+        "schemaVersion": 1,
+        "recordedAt": "2026-12-03T11:06:27.939Z",
+        "version": "0.2.0-alpha.54",
+        "status": "PASS_WITH_RECORDED_QUALITY_GAPS_AND_SCOPE_LIMITS",
+        "artifact": {
+          "path": "core/target/agent-workbench-core-0.2.0-alpha.54.jar",
+          "bytes": 45101186,
+          "sha256": "9c7406d54f81c8ad9fa05c2ed3e6fd53dac3fec67894ea43f67766677fbc13a7"
+        },
+        "executionOrder": [
+          "npm run test:public-symbols",
+          "WORKBENCH_PRESERVE_QA=1 npm run test:integration",
+          "npm run test:retrieval-quality"
+        ],
+        "commandReceipts": [
+          {
+            "fingerprint": {
+              "path": ".runtime/alpha54-final-frontend-P5XMnf/public-command.json",
+              "bytes": 191,
+              "sha256": "2f11d1c5a46ce87f5da1e94a476caddbcf2a3d73659e9723b1965dedcf17d45a"
+            },
+            "command": "npm run test:public-symbols",
+            "exitCode": 0,
+            "finishedAt": "2026-12-03T18:56:00.1920743+08:00",
+            "log": ".runtime/alpha54-final-frontend-P5XMnf/public-symbols.log"
+          },
+          {
+            "fingerprint": {
+              "path": ".runtime/alpha54-final-frontend-P5XMnf/integration-command.json",
+              "bytes": 209,
+              "sha256": "ae07c68b062f788b81f108ab32e480433fadad8257712eab96a281da57d2f126"
+            },
+            "command": "WORKBENCH_PRESERVE_QA=1 npm run test:integration",
+            "exitCode": 0,
+            "finishedAt": "2026-12-03T19:03:25.9401456+08:00",
+            "log": ".runtime/alpha54-final-frontend-P5XMnf/integration.log"
+          },
+          {
+            "fingerprint": {
+              "path": ".runtime/alpha54-final-frontend-P5XMnf/retrieval-command.json",
+              "bytes": 197,
+              "sha256": "9c73b5bfc655fa763909b3e236495edc9a67d47476eaef7e842e6ec7bb018120"
+            },
+            "command": "npm run test:retrieval-quality",
+            "exitCode": 0,
+            "finishedAt": "2026-12-03T19:04:20.5588879+08:00",
+            "log": ".runtime/alpha54-final-frontend-P5XMnf/retrieval-quality.log"
+          }
+        ],
+        "frozenInputs": {
+          "before": {
+            "path": ".runtime/alpha54-final-frontend-P5XMnf/inputs-before.json",
+            "bytes": 54279,
+            "sha256": "a636116c61987c1adf57cce6dc6257fc1e0cc68cfeeaceea37af090e8bd9e9b4"
+          },
+          "after": {
+            "path": ".runtime/alpha54-final-frontend-P5XMnf/inputs-after.json",
+            "bytes": 52811,
+            "sha256": "51c0766625c1305b0ccf2dc333fa09a5f53e25eb8fff09eadd9ddda27fe76d21"
+          },
+          "inputPathSetUnchanged": true,
+          "inputsUnchanged": true,
+          "counts": {
+            "total": 291,
+            "productionJavaAndResources": 139,
+            "webSources": 66,
+            "webAssets": 20,
+            "tools": 60,
+            "rootBuildAndJar": 6
+          },
+          "scope": "JAR_AND_PRODUCTION_JAVA_RESOURCES_WEB_SOURCES_ASSETS_ALL_TOOLS_AND_PACKAGE_INPUTS"
+        },
+        "integrationJarBoundaries": [
+          {
+            "path": ".runtime/alpha54-final-frontend-P5XMnf/jar-before-integration.json",
+            "bytes": 281,
+            "sha256": "ee0b9d4cb89eb42273dcc2aa761a720746ca3088d60a51c076ac807c12b155be"
+          },
+          {
+            "path": ".runtime/alpha54-final-frontend-P5XMnf/jar-after-integration.json",
+            "bytes": 284,
+            "sha256": "5e082f4704000a1f910922ff797efc856eb5644151d19660796077f39a0499fb"
+          }
+        ],
+        "publicSymbols": {
+          "result": {
+            "path": ".runtime/public-symbol-http-VVLNd1/result.json",
+            "bytes": 280884,
+            "sha256": "f749a08627e4096dc54a187028e185e86c6133f52749751d69b1c9b9f008793d"
+          },
+          "status": "PASSED",
+          "totalChecks": 9,
+          "passedChecks": 9,
+          "checks": [
+            {
+              "name": "same-name-symbols-and-nonascii-wire-positions",
+              "status": "PASS"
+            },
+            {
+              "name": "limit500-two-page-original-candidate-order",
+              "status": "PASS"
+            },
+            {
+              "name": "worker-limit-refusal-is-not-empty-success",
+              "status": "PASS"
+            },
+            {
+              "name": "project-ownership-source-and-unauthenticated-rejections",
+              "status": "PASS"
+            },
+            {
+              "name": "restart-get-page-and-idempotent-replay-do-not-launch-analysis",
+              "status": "PASS"
+            },
+            {
+              "name": "current-binding-version-invalidates-historical-read-and-replay",
+              "status": "PASS"
+            },
+            {
+              "name": "physical-directory-replacement-rejects-historical-pages",
+              "status": "PASS"
+            },
+            {
+              "name": "async-cancel-or-original-terminal-is-preserved",
+              "status": "PASS"
+            },
+            {
+              "name": "actual-unconfigured-core-reports-not-evaluated-without-process",
+              "status": "PASS"
+            }
+          ],
+          "inputCount": 5,
+          "inputsUnchanged": true,
+          "scope": "ACTUAL_PROJECT_PUBLIC_SYMBOL_HTTP_WITH_FIXED_RUNTIME; NO_TASK_APPROVAL_OR_MODEL_PROVIDER",
+          "unassessed": [
+            "TASK_READY_PRODUCTION_APPROVAL",
+            "TASK_QUERY_AUTHORITY_INTEGRATION",
+            "ROOT_STAGE_SOURCE",
+            "MODEL_ADOPTION",
+            "CROSS_PLATFORM_RELEASE_ACCEPTANCE"
+          ],
+          "zeroTaskAgentRunModelRequestAssertionsPassed": true,
+          "physicalDirectoryReplacement": {
+            "oldDirectoryPreserved": "D:\\Projects\\多Agent研发工作台\\.runtime\\public-symbol-http-VVLNd1\\project-original-identity",
+            "sameBytesNewDirectory": "D:\\Projects\\多Agent研发工作台\\.runtime\\public-symbol-http-VVLNd1\\project",
+            "getPageReplayRefused": true,
+            "completedAsyncQueryId": "4c7adacd-fd1c-4a8d-9b65-18a25745990d",
+            "completedAsyncCancelProjectionRefused": true
+          },
+          "asyncCancellationObservation": {
+            "queryId": "cd43595a-18e2-4ade-8097-22ac8a291769",
+            "firstStatus": "QUEUED",
+            "cancellation": {
+              "error": "查询状态已变化，请重新读取后取消",
+              "status": 409
+            },
+            "finalStatus": "PARTIAL",
+            "scope": "OBSERVED_RACE_OUTCOME; COMPLETION_IS_NOT_MISLABELLED_CANCELLED"
+          },
+          "cores": [
+            {
+              "label": "configured-1",
+              "configured": true,
+              "corePid": 67344,
+              "lifecycle": {
+                "shutdownRequested": true,
+                "forced": false,
+                "exit": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T10:54:39.656Z"
+                },
+                "close": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T10:54:39.656Z"
+                },
+                "launchError": null
+              }
+            },
+            {
+              "label": "configured-2-restart",
+              "configured": true,
+              "corePid": 23256,
+              "lifecycle": {
+                "shutdownRequested": true,
+                "forced": false,
+                "exit": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T10:55:19.149Z"
+                },
+                "close": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T10:55:19.149Z"
+                },
+                "launchError": null
+              }
+            },
+            {
+              "label": "configured-3-replaced-directory",
+              "configured": true,
+              "corePid": 36424,
+              "lifecycle": {
+                "shutdownRequested": true,
+                "forced": false,
+                "exit": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T10:55:48.968Z"
+                },
+                "close": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T10:55:48.968Z"
+                },
+                "launchError": null
+              }
+            },
+            {
+              "label": "not-configured",
+              "configured": false,
+              "corePid": 34296,
+              "lifecycle": {
+                "shutdownRequested": true,
+                "forced": false,
+                "exit": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T10:55:59.962Z"
+                },
+                "close": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T10:55:59.962Z"
+                },
+                "launchError": null
+              }
+            }
+          ],
+          "originalEvidence": [
+            {
+              "path": ".runtime/alpha54-final-frontend-P5XMnf/public-symbols.log",
+              "bytes": 778,
+              "sha256": "0f6f1c262fc7d8ebdfded5c4215ee8c111ba92948563e36aae14624e3b95fc76"
+            },
+            {
+              "path": ".runtime/public-symbol-http-VVLNd1/driver-source.mjs",
+              "bytes": 27318,
+              "sha256": "107726a7b4ba43e550b6cc008584b21178e090eba52674d589d0a8c375d1ad08"
+            },
+            {
+              "path": ".runtime/public-symbol-http-VVLNd1/fixed-runtime.json",
+              "bytes": 16235,
+              "sha256": "acba40b8cca684fb6e9cfe0287148d423ea37a745591a54c7d5a72c50d524b99"
+            },
+            {
+              "path": ".runtime/public-symbol-http-VVLNd1/corpus.json",
+              "bytes": 668,
+              "sha256": "49540640a0d966438552ee5e11acd242b18d5196dbf85dc848aa63942b3ae970"
+            }
+          ]
+        },
+        "integration": {
+          "result": {
+            "path": ".runtime/ci-DiRJax/report.json",
+            "bytes": 55852,
+            "sha256": "6970d85ccd9fe41eb9be9e5aac9e82e8624151207b19ad44de104d13dde3bf7d"
+          },
+          "originalResult": {
+            "path": ".runtime/ci-DiRJax/fixtures/agent-workbench-smoke-kIk0BJ/smoke-report.json",
+            "bytes": 55852,
+            "sha256": "6970d85ccd9fe41eb9be9e5aac9e82e8624151207b19ad44de104d13dde3bf7d"
+          },
+          "originalReportBytesMatch": true,
+          "status": "passed",
+          "totalChecks": 41,
+          "passedChecks": 41,
+          "localProtocolRequestCount": 71,
+          "teamScenarioCount": 1,
+          "lifecycleReceipt": {
+            "path": ".runtime/ci-DiRJax/lifecycle.json",
+            "bytes": 411,
+            "sha256": "6bb418cb51f07c331f80195916908fc7c7d0e40c6b779dcb7dcb74c3523224d5"
+          },
+          "lifecycle": {
+            "recordedAt": "2026-12-03T11:03:25.852Z",
+            "version": "0.2.0-alpha.54",
+            "corePid": 61692,
+            "exitCode": 0,
+            "signalCode": null,
+            "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\ci-DiRJax",
+            "fixtureRoot": "D:\\Projects\\多Agent研发工作台\\.runtime\\ci-DiRJax\\fixtures",
+            "scope": "OBSERVED_CORE_EXIT_ONLY; COMPLETE_ORIGINAL_PROCESS_TREE_REQUIRES_SEPARATE_RECOVERY_ACCEPTANCE"
+          },
+          "lifecycleLimits": "CORE_EXIT_OBSERVED_ONLY; DRIVER_HAS_NO_CLOSE_EVENT_OR_EXPLICIT_FORCED_FLAG; FULL_ORIGINAL_PROCESS_TREE_NOT_ASSESSED",
+          "scope": "Local deterministic model protocol fixture only; not external provider, CLI or cross-platform certification.",
+          "originalEvidence": [
+            {
+              "path": ".runtime/alpha54-final-frontend-P5XMnf/integration.log",
+              "bytes": 3284,
+              "sha256": "6b4924e0a33c2b63c652eb3b7fd410696e04196930b4a33bcdeaecb6b05d9668"
+            },
+            {
+              "path": ".runtime/ci-DiRJax/core.log",
+              "bytes": 1065,
+              "sha256": "a0fd8d78d26b39f5d4d3e47e7ca37f39fe64c85ab9de720e369fd3629842ade8"
+            },
+            {
+              "path": ".runtime/ci-DiRJax/ci-smoke.mjs",
+              "bytes": 3757,
+              "sha256": "09dc87e1162ea1f4d2059bbcba0bdfab345a2deff699ea112fd25fc16a5d6372"
+            },
+            {
+              "path": ".runtime/ci-DiRJax/smoke-test.mjs",
+              "bytes": 61083,
+              "sha256": "d3b4e368c5257bf4d7248d2e2b199b310fd60591234d023d8ab53448bbe68b19"
+            },
+            {
+              "path": ".runtime/ci-DiRJax/team-smoke-fixture.mjs",
+              "bytes": 16288,
+              "sha256": "136e5f4a17a099efb9cf6bc088068e495e97dd3e2daff70ab77853a3523eae5c"
+            },
+            {
+              "path": ".runtime/ci-DiRJax/selection-smoke-fixture.mjs",
+              "bytes": 6404,
+              "sha256": "a6740a71f384fa2ec5dc59a14406d350010efec5db9e21db06407028900cea45"
+            }
+          ]
+        },
+        "retrievalQuality": {
+          "result": {
+            "path": ".runtime/retrieval-quality-fG0YWQ/result.json",
+            "bytes": 236065,
+            "sha256": "ea4a4322e49e71c1daacb3b0487bbeb9d1d414d8e0a77175b1c565353d2cafe7"
+          },
+          "status": "COMPLETED_WITH_QUALITY_GAPS",
+          "developmentRun": false,
+          "plannedRounds": 3,
+          "plannedQualityQueries": 18,
+          "observedQualityQueryAttempts": 18,
+          "observedControlQueryAttempts": 21,
+          "completedControlChecks": 18,
+          "summary": {
+            "evaluatedQueries": 18,
+            "criticalRecallMicro": {
+              "numerator": 36,
+              "denominator": 39,
+              "value": 0.9230769230769231
+            },
+            "sourceCorrectnessMicro": {
+              "numerator": 42,
+              "denominator": 42,
+              "value": 1
+            },
+            "obsoleteContentHits": 6,
+            "integrityErrorCount": 0,
+            "qualityGapCount": 9,
+            "coverageLimitedQueries": 12,
+            "httpAndPaginationMillis": {
+              "samples": 18,
+              "min": 32.84599999999955,
+              "median": 89.26059999999961,
+              "p95": 415.89480000000185,
+              "max": 415.89480000000185,
+              "method": "NEAREST_RANK; SMALL_FIXED_CORPUS_NOT_A_PERFORMANCE_CLAIM"
+            }
+          },
+          "inputCount": 7,
+          "inputsUnchanged": true,
+          "cacheProtocol": "REBUILT_DATASET; EACH_ROUND_HAS_A_FRESH_CORE_AND_DATABASE; OS_PAGE_CACHE_NOT_RESET; NOT_A_COLD_OR_HOT_CACHE_EXPERIMENT",
+          "unassessed": [
+            "ROOT_STAGE_SOURCE",
+            "SEMANTIC_RETRIEVAL",
+            "MODEL_REASONING_OR_ADOPTION",
+            "144_PAIRED_MODEL_RUNS",
+            "FULL_T31_OR_M1_ACCEPTANCE",
+            "COLD_VERSUS_HOT_CACHE"
+          ],
+          "modelCalls": {
+            "tasksCreated": 0,
+            "taskApprovals": 0,
+            "routesConfigured": 0,
+            "scope": "NO_MODEL_API_IS_INVOKED_BY_THIS_DRIVER; ISOLATED_DATABASE_HAS_NO_TASKS"
+          },
+          "rounds": [
+            {
+              "number": 1,
+              "status": "COMPLETED_WITH_QUALITY_GAPS",
+              "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\retrieval-quality-fG0YWQ\\round-1",
+              "qualityQueries": 6,
+              "controlsPassed": 6,
+              "failures": [],
+              "executionCoverage": {
+                "plannedQueries": 6,
+                "attemptedQueries": 6,
+                "recordedQueryOutcomes": 6,
+                "notExecuted": [],
+                "plannedCriticalEvidence": 13,
+                "scoredCriticalEvidence": 13,
+                "scope": "NOT_EXECUTED_CASES_REMAIN_EXPLICITLY_UNASSESSED; FAILED_ATTEMPTS_KEEP_THEIR_FIXED_GOLD_DENOMINATOR"
+              },
+              "lifecycle": {
+                "corePid": 34604,
+                "requestedShutdown": true,
+                "forced": false,
+                "exit": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T11:03:52.096Z"
+                },
+                "close": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T11:03:52.096Z"
+                },
+                "launchError": null
+              },
+              "modelActivity": {
+                "initialTaskCount": 0,
+                "finalTaskCount": 0,
+                "initialActiveModels": 0,
+                "finalActiveModels": 0,
+                "taskApprovals": 0,
+                "configuredRoutesByDriver": 0
+              },
+              "result": {
+                "path": ".runtime/retrieval-quality-fG0YWQ/round-1/result.json",
+                "bytes": 69522,
+                "sha256": "73cb364979bc3ebc5bdb41e1065d4615f50b7f9eb238a0be06eecaf3828c85d9"
+              }
+            },
+            {
+              "number": 2,
+              "status": "COMPLETED_WITH_QUALITY_GAPS",
+              "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\retrieval-quality-fG0YWQ\\round-2",
+              "qualityQueries": 6,
+              "controlsPassed": 6,
+              "failures": [],
+              "executionCoverage": {
+                "plannedQueries": 6,
+                "attemptedQueries": 6,
+                "recordedQueryOutcomes": 6,
+                "notExecuted": [],
+                "plannedCriticalEvidence": 13,
+                "scoredCriticalEvidence": 13,
+                "scope": "NOT_EXECUTED_CASES_REMAIN_EXPLICITLY_UNASSESSED; FAILED_ATTEMPTS_KEEP_THEIR_FIXED_GOLD_DENOMINATOR"
+              },
+              "lifecycle": {
+                "corePid": 40268,
+                "requestedShutdown": true,
+                "forced": false,
+                "exit": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T11:04:07.308Z"
+                },
+                "close": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T11:04:07.308Z"
+                },
+                "launchError": null
+              },
+              "modelActivity": {
+                "initialTaskCount": 0,
+                "finalTaskCount": 0,
+                "initialActiveModels": 0,
+                "finalActiveModels": 0,
+                "taskApprovals": 0,
+                "configuredRoutesByDriver": 0
+              },
+              "result": {
+                "path": ".runtime/retrieval-quality-fG0YWQ/round-2/result.json",
+                "bytes": 69520,
+                "sha256": "d1b7a4b962cb4dfb9b7153318e7637100f8036b5ec3efdd2eae30be9107086f4"
+              }
+            },
+            {
+              "number": 3,
+              "status": "COMPLETED_WITH_QUALITY_GAPS",
+              "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\retrieval-quality-fG0YWQ\\round-3",
+              "qualityQueries": 6,
+              "controlsPassed": 6,
+              "failures": [],
+              "executionCoverage": {
+                "plannedQueries": 6,
+                "attemptedQueries": 6,
+                "recordedQueryOutcomes": 6,
+                "notExecuted": [],
+                "plannedCriticalEvidence": 13,
+                "scoredCriticalEvidence": 13,
+                "scope": "NOT_EXECUTED_CASES_REMAIN_EXPLICITLY_UNASSESSED; FAILED_ATTEMPTS_KEEP_THEIR_FIXED_GOLD_DENOMINATOR"
+              },
+              "lifecycle": {
+                "corePid": 62052,
+                "requestedShutdown": true,
+                "forced": false,
+                "exit": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T11:04:20.449Z"
+                },
+                "close": {
+                  "code": 0,
+                  "signal": null,
+                  "observedAt": "2026-12-03T11:04:20.449Z"
+                },
+                "launchError": null
+              },
+              "modelActivity": {
+                "initialTaskCount": 0,
+                "finalTaskCount": 0,
+                "initialActiveModels": 0,
+                "finalActiveModels": 0,
+                "taskApprovals": 0,
+                "configuredRoutesByDriver": 0
+              },
+              "result": {
+                "path": ".runtime/retrieval-quality-fG0YWQ/round-3/result.json",
+                "bytes": 69516,
+                "sha256": "9408ddde1e1cbbbdf51f14acfdba996d39607c69d4f12fcce534fde53961fb36"
+              }
+            }
+          ],
+          "originalEvidence": [
+            {
+              "path": ".runtime/alpha54-final-frontend-P5XMnf/retrieval-quality.log",
+              "bytes": 506,
+              "sha256": "5d09e266c49bef388ac86a21175ce76659f6d7665e39bb498e88e2c234eaf635"
+            },
+            {
+              "path": ".runtime/retrieval-quality-fG0YWQ/inputs.json",
+              "bytes": 2304,
+              "sha256": "b54393a6c1d75face8afbb129128479f7a19987c50274656d49d4e3d1736bf0f"
+            }
+          ]
+        },
+        "priorReadOnlyReview": {
+          "path": ".runtime/alpha54-final-frontend-P5XMnf/review.json",
+          "bytes": 2616,
+          "sha256": "50470844ddbbd398663b3e58fd1969c0a0a4ecc9297651032a2503732de81814"
+        },
+        "limits": [
+          "Public symbol HTTP covers PROJECT_USER with no task, AgentRun or model requests; PROJECT selection to model and TASK READY roundtrips are separate explicit Java driver evidence owned by backend.",
+          "Async cancellation observed QUEUED, revision conflict 409, then original PARTIAL; this does not prove a successful active cancellation.",
+          "Integration records the core exit only; no close event or complete original process tree claim is made.",
+          "Keyword recall/source/obsolete metrics are a fixed 18-query three-round baseline; quality gaps remain and do not establish symbol or semantic retrieval quality.",
+          "Historical production browser and UI observations are preserved in their original receipts; no final-JAR browser or UI rerun was performed by this agent.",
+          "Exact-commit final cross-platform CI and full M0-M3 acceptance are outside these local checks."
+        ]
+      }
+    },
+    "actualBusinessBrowser": {
+      "receipt": {
+        "path": ".runtime/alpha54-business-browser-zZ4OJI/review.json",
+        "bytes": 4403,
+        "sha256": "402149b5524d1fee3872de6555219f65232edd68cbec44d3ef8c2a9bcfc8ecae"
+      },
+      "checks": {
+        "actualSymbols": 2,
+        "selectedRelativePath": "src/账单 😀.ts",
+        "clientSelectionFields": [
+          "queryId",
+          "candidateId"
+        ],
+        "taskState": "DRAFT",
+        "usedModelCalls": 0,
+        "approvalPostCount": 0,
+        "originalQueryKindInTaskDiagnostic": "TYPESCRIPT_SYMBOL_V1",
+        "requestBindings": 0,
+        "coreExitCode": 0,
+        "coreCloseCode": 0
+      },
+      "scope": "Actual production Web through transient loopback fixture proxy; two symbols, emoji path, project selection→DRAFT→diagnostics;0 model budget; baseline bedc JAR before final read fixes; final artifact separately validated.",
+      "screenshotFileHashClaimed": false
+    },
+    "metadataAndScoringGuards": {
+      "log": {
+        "path": ".runtime/alpha54-node-metadata-metrics-01.log",
+        "bytes": 1570,
+        "sha256": "554882d62e84ec107a4102795f5176d25849fe63481402629a48bb2e6d3ce6d4"
+      },
+      "tests": 14,
+      "passed": 14,
+      "skipped": 0,
+      "failures": 0
+    },
+    "javaCommentRules": {
+      "receipt": {
+        "path": ".runtime/alpha54-java-comments-review.json",
+        "bytes": 8642,
+        "sha256": "ed30ec0e957bc4f0ef4ec338338d9c6937bbdc3e5f7f4d36d39739887909f163"
+      },
+      "javaFiles": 25,
+      "originalComments": 35,
+      "originalCommentsPreservedInOrder": true,
+      "newMultilineJavadocs": 28
+    }
+  },
+  "independentReview": {
+    "receipt": {
+      "path": ".runtime/alpha54-final-independent-review.json",
+      "bytes": 14621,
+      "sha256": "f741462052328c02c56c6e958d634fc3a5b6354a0876e1ec6c646a7c5a11839c"
+    },
+    "conclusion": "NO_UNRESOLVED_BLOCKING_FINDINGS_IN_REVIEWED_SCOPE",
+    "unresolvedFindings": [],
+    "readBoundaryRedGreen": {
+      "sameTests": 6,
+      "oldImplementationFailed": 6,
+      "fixedImplementationPassed": 6,
+      "originalFailure": "Expected ApiException but no exception was thrown; all six old public projections returned instead of refusing."
+    }
+  },
+  "resolvedFindings": [
+    "STOP_UNKNOWN remains UNKNOWN before revocation/cancellation finalization.",
+    "Exact worker symbol identity is recomputed; same-name reference relocation cannot reuse a declaration.",
+    "Completed cancel projection checks original physical directory after persisting stop intent.",
+    "Diagnostics/export/new feedback apply strict symbol visibility and redact unavailable details; prior opinion correction/withdrawal remains.",
+    "One raw query/proof Checked reaches the exact final response facts lock; concurrent publication/proof changes refuse the read."
+  ],
+  "retainedFailuresAndEvidenceLimits": [
+    {
+      "log": {
+        "path": ".runtime/alpha54-public-diagnostics-visibility-tests/junit-01.log",
+        "bytes": 3033,
+        "sha256": "1a239592a3c661a675e429b7cb818d83a0909548393b77e93baff0abb14c00e9"
+      },
+      "reason": "Original strict visibility helper rejected sanitized safeQuery subject without sourcePath; corrected callers use raw ownedQuery. Original failure retained."
+    },
+    {
+      "log": {
+        "path": ".runtime/alpha54-public-read-boundary-tests/junit-old-public-read-02.log",
+        "bytes": 10197,
+        "sha256": "ce62d236f5f4c890577837c4165ffae94678b403100c1eece6f1d1762205804e"
+      },
+      "reason": "Intentional old-class negative control, six actual projection assertions failed; excluded from passing test totals."
+    },
+    {
+      "log": {
+        "path": ".runtime/alpha54-public-read-boundary-tests/junit-old-public-read-01.log",
+        "bytes": 1422,
+        "sha256": "bcf750505ca21842d5b47375b1478ce01cb9f355ec3a87631398cdaee71ed044"
+      },
+      "reason": "Shared target rebuild caused NoClassDefFoundError before test execution; discarded infrastructure attempt, replaced by immutable isolated base."
+    },
+    {
+      "reason": "alpha.52 Windows sharing violation remains undiagnosed; subsequent local or exact alpha.53 CI success does not establish its cause or fix."
+    },
+    {
+      "reason": "Public HTTP async cancellation records observed race outcome; terminal completion is not proof of active cancellation. Integration driver observes core exit only, not close/full process tree."
+    }
+  ],
+  "research": {
+    "contract": "docs/public-symbol-query-contract.md",
+    "research": "docs/research/public-symbol-query-2026-12-03.md",
+    "evidence": {
+      "path": ".runtime/public-symbol-design-20261203/fetch-receipt.json",
+      "bytes": 1083,
+      "sha256": "d8aa7cbd9cb5f3246c5481a897eebd51d84c40f56b59bbfa85e3265c318ff3aa"
+    },
+    "upstream": "microsoft/TypeScript",
+    "version": "5.7.2",
+    "commit": "d701d908d534e68cfab24b6df15539014ac348a3",
+    "downloadedSourceExecuted": false
+  },
+  "ci": {
+    "status": "PENDING_EXACT_RELEASE_COMMIT_AT_COMMIT",
+    "workflow": ".github/workflows/verify.yml",
+    "platforms": [
+      "windows-latest",
+      "macos-latest",
+      "ubuntu-latest"
+    ],
+    "jobTimeoutMinutes": 90,
+    "individualTestOrProcessTimeoutsRelaxed": false,
+    "rerunRequested": false,
+    "cancelRequested": false,
+    "previousExactCommitReceipt": "docs/qa/alpha53-ci-e626e7f.json",
+    "previousExactCommit": "e626e7fe74d39438c5ccbdb5aadf8b330cd7e80d",
+    "previousRun": 47060971826,
+    "previousAttempt": 1,
+    "previousConclusion": "success",
+    "limits": "Previous CI metadata and local evidence do not replace the exact alpha.54 push run; follow its original attempt to natural terminal state."
+  },
+  "planStatus": {
+    "completeMilestoneExits": 0,
+    "totalFirstReleaseMilestones": 4,
+    "projectComplete": false,
+    "remaining": [
+      "Public same-view definition/reference continuation",
+      "Semantic and hybrid retrieval",
+      "Full paired task and quality evaluations",
+      "Cold/hot efficiency experiments",
+      "Multi-language and long-running validation",
+      "Complete three-platform release acceptance"
+    ]
+  }
+}

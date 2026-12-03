@@ -1,5 +1,7 @@
 .project-query { min-width: 0; --query-inset: 22px; }
 .project-query > form { padding: 0 var(--query-inset) 20px; }
+.project-query-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; font-size: 13px; }
+.project-query-mode select { max-width: 100%; }
 .project-query-sources { display: flex; flex-wrap: wrap; gap: 5px 20px; min-width: 0; padding: 0; margin: 0 0 14px; border: 0; color: var(--text-secondary); }
 .project-query-sources legend { margin: 0 0 6px; padding: 0; font-size: 12px; font-weight: 600; }
 .project-query-sources label { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; font-size: 13px; cursor: pointer; }
@@ -34,6 +36,14 @@
 .project-query-capabilities dd { margin: 0; min-width: 0; }
 .project-query-capabilities dd code { margin-inline-start: 8px; font-size: 11px; }
 .project-query-capabilities dd span { display: block; }
+.project-query-symbol-diagnostics h3, .project-query-symbol-section h4 { margin: 12px 0 6px; font-size: 13px; }
+.project-query-symbol-facts { display: grid; grid-template-columns: minmax(7em, auto) minmax(0, 1fr); gap: 4px 12px; margin: 8px 0; font-size: 12px; }
+.project-query-symbol-facts > div { display: contents; }
+.project-query-symbol-facts dt { color: var(--muted); }
+.project-query-symbol-facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.project-query-symbol-facts .project-query-symbol-facts { display: block; margin-top: 0; }
+.project-query-symbol-facts .project-query-symbol-facts > div { display: block; }
+.project-query-symbol-location { overflow-wrap: anywhere; }
 .project-query-results article { padding: 16px var(--query-inset); border-top: 1px solid var(--border); overflow-wrap: anywhere; color: var(--text-secondary); }
 .project-query-results header { gap: 6px 9px; }
 .project-query-results header strong { min-width: 0; font-size: 14px; }

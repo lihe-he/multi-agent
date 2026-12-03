@@ -6,12 +6,13 @@ import dev.agentworkbench.publicsearch.QuerySubject;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 import static dev.agentworkbench.Json.*;
 
@@ -29,10 +30,10 @@ final class RetrievalDiagnosticsService {
 
     Map<String, Object> diagnostics(QuerySubject actor, String taskId, long before, int limit) {
         Map<String, Object> task = store.get("task", taskId);
-        return current(actor, str(task, "projectId"), taskId, project -> diagnosticsPage(project, taskId, before, limit));
+        return current(actor, str(task, "projectId"), taskId, List.of(), (project, visibility) -> diagnosticsPage(project, visibility, taskId, before, limit));
     }
 
-    private Map<String, Object> diagnosticsPage(QuerySubject project, String taskId, long before, int limit) {
+    private Map<String, Object> diagnosticsPage(QuerySubject project, Visibility visibility, String taskId, long before, int limit) {
             Map<String, Object> actual = store.get("task", taskId);
             List<Map<String, Object>> requests = store.retrievalRequestHistory(taskId);
             List<Map<String, Object>> selections = new ArrayList<>();
@@ -44,15 +45,21 @@ final class RetrievalDiagnosticsService {
             for (var group : grouped.entrySet()) {
                 String queryId = group.getKey(); Map<String, Object> visible = obj("id", "query:" + queryId, "kind", "KEYWORD_SELECTION", "queryId", queryId,
                     "selections", group.getValue(), "status", "CAPTURED_OBSERVATION");
-                try { visible.put("query", queryHeader(project, queryId)); }
+                boolean readable = true;
+                try { visible.put("query", queryHeader(project, visibility, queryId)); }
                 catch (ApiException exception) {
                     if (exception.status() >= 500) throw exception;
-                    visible.put("status", "SOURCE_UNAVAILABLE");
+                    readable = false; visible.put("status", "SOURCE_UNAVAILABLE");
+                    visible.put("selections", group.getValue().stream().map(item -> obj("queryId", item.get("queryId"), "candidateId", item.get("candidateId"),
+                        "selectionOrdinal", item.get("selectionOrdinal"))).toList());
                 }
                 List<Map<String, Object>> consumed = new ArrayList<>();
                 for (Map<String, Object> request : requests) {
                     if (objects(map(request, "retrievalContext").get("items")).stream().anyMatch(item -> queryId.equals(item.get("queryId")))) {
-                        Map<String, Object> reference = requestReference(request); reference.put("retrievalContext", request.get("retrievalContext")); consumed.add(reference);
+                        Map<String, Object> reference = requestReference(request);
+                        if (readable && objects(map(request, "retrievalContext").get("items")).stream()
+                                .allMatch(item -> visibility.readable(project, str(item, "queryId")))) reference.put("retrievalContext", request.get("retrievalContext"));
+                        consumed.add(reference);
                     }
                 }
                 visible.put("consumptions", consumed); selections.add(visible);
@@ -73,7 +80,7 @@ final class RetrievalDiagnosticsService {
         }
         uuid(diagnosticId);
         Map<String, Object> task = store.get("task", taskId);
-        return current(actor, str(task, "projectId"), taskId, project -> {
+        return current(actor, str(task, "projectId"), taskId, List.of(), (project, visibility) -> {
             Map<String, Object> record = store.get("retrievalDiagnostic", diagnosticId);
             if (!taskId.equals(record.get("taskId")) || !project.projectId().equals(record.get("projectId"))) throw new ApiException(404, "当前任务没有该检索观察");
             return sourceVisible(record, store.retrievalRequestHistory(taskId), project);
@@ -136,12 +143,13 @@ final class RetrievalDiagnosticsService {
     }
 
     Map<String, Object> feedback(QuerySubject actor, String projectId, String taskId, long before, int limit) {
-        return current(actor, projectId, taskId, project -> feedbackPage(project, taskId, before, limit));
+        return current(actor, projectId, taskId, feedbackQueryIds(projectId, taskId, before, limit, false),
+            (project, visibility) -> feedbackPage(project, visibility, taskId, before, limit));
     }
 
-    private Map<String, Object> feedbackPage(QuerySubject project, String taskId, long before, int limit) {
+    private Map<String, Object> feedbackPage(QuerySubject project, Visibility visibility, String taskId, long before, int limit) {
         Map<String, Object> page = store.retrievalHistoryPage("retrievalFeedback", scope(project.projectId(), taskId), before, limit);
-        List<Map<String, Object>> rows = objects(page.get("records")).stream().map(store::feedbackState).map(record -> feedbackVisible(record, project)).toList();
+        List<Map<String, Object>> rows = objects(page.get("records")).stream().map(store::feedbackState).map(record -> feedbackVisible(record, project, visibility)).toList();
         return obj("feedback", rows, "cursor", page.get("cursor"), "hasMore", page.get("hasMore"));
     }
 
@@ -155,18 +163,18 @@ final class RetrievalDiagnosticsService {
                 "scope", "NO_RECORDED_RETRIEVAL_DIAGNOSTICS; HISTORICAL_CALLS_NOT_RECONSTRUCTED");
         }
         // 全部历史页共用当前授权与数据库锁，不能把撤权前后的投影混入同一导出。
-        return current(actor, projectId, taskId, project -> {
-            Map<String, Object> first = diagnosticsPage(project, taskId, 0, 100);
+        return current(actor, projectId, taskId, feedbackQueryIds(projectId, taskId, 0, 100, true), (project, visibility) -> {
+            Map<String, Object> first = diagnosticsPage(project, visibility, taskId, 0, 100);
             List<Map<String, Object>> observations = new ArrayList<>(objects(first.get("diagnostics")));
             Map<String, Object> page = first;
             while (Boolean.TRUE.equals(page.get("hasMore"))) {
                 if (observations.size() >= 1000) throw new ApiException(409, "检索诊断导出超过完整核对边界");
-                page = diagnosticsPage(project, taskId, ((Number) page.get("cursor")).longValue(), 100); observations.addAll(objects(page.get("diagnostics")));
+                page = diagnosticsPage(project, visibility, taskId, ((Number) page.get("cursor")).longValue(), 100); observations.addAll(objects(page.get("diagnostics")));
             }
-            List<Map<String, Object>> opinions = new ArrayList<>(); page = feedbackPage(project, taskId, 0, 100); opinions.addAll(objects(page.get("feedback")));
+            List<Map<String, Object>> opinions = new ArrayList<>(); page = feedbackPage(project, visibility, taskId, 0, 100); opinions.addAll(objects(page.get("feedback")));
             while (Boolean.TRUE.equals(page.get("hasMore"))) {
                 if (opinions.size() >= 1000) throw new ApiException(409, "检索反馈导出超过完整核对边界");
-                page = feedbackPage(project, taskId, ((Number) page.get("cursor")).longValue(), 100); opinions.addAll(objects(page.get("feedback")));
+                page = feedbackPage(project, visibility, taskId, ((Number) page.get("cursor")).longValue(), 100); opinions.addAll(objects(page.get("feedback")));
             }
             return obj("schemaVersion", 1, "taskId", taskId, "selections", first.get("selections"), "diagnostics", observations, "feedback", opinions,
                 "scope", "LOCAL_OWNER_METADATA_OBSERVATIONS_AND_ANNOTATIONS; REQUEST_STATE_DOES_NOT_PROVE_MODEL_ADOPTION");
@@ -190,7 +198,14 @@ final class RetrievalDiagnosticsService {
             }
         }
         Map<String, Object> submitted = target;
-        return current(actor, projectId, taskId, project -> {
+        List<String> queryIds = new ArrayList<>(); addQueryId(queryIds, submitted);
+        if (!supersedes.isBlank()) {
+            Map<String, Object> previous = store.find("retrievalFeedback", supersedes);
+            if (previous != null) addQueryId(queryIds, map(previous, "target"));
+        }
+        Map<String, Object> priorRequest = store.retrievalFeedbackForRequest(scope(projectId, taskId), requestId);
+        if (priorRequest != null) addQueryId(queryIds, map(priorRequest, "target"));
+        return current(actor, projectId, taskId, queryIds, (project, visibility) -> {
             Map<String, Object> actualTarget = submitted;
             Map<String, Object> previous = null;
             if (!supersedes.isBlank()) {
@@ -207,20 +222,20 @@ final class RetrievalDiagnosticsService {
             Map<String, Object> replay = store.retrievalFeedbackForRequest(scope(projectId, taskId), requestId);
             if (replay != null) {
                 if (!requestDigest.equals(replay.get("requestDigest"))) throw new ApiException(409, "同一反馈编号不能更改意见或目标");
-                return feedbackVisible(store.feedbackState(replay), project);
+                return feedbackVisible(store.feedbackState(replay), project, visibility);
             }
             // 更正和撤回沿用原捕获版本，来源失效后也不重新读取旧资料。
-            Map<String, Object> version = previous == null ? targetVersion(project, taskId, actualTarget) : map(previous, "targetVersion");
+            Map<String, Object> version = previous == null ? targetVersion(project, visibility, taskId, actualTarget) : map(previous, "targetVersion");
             Map<String, Object> record = obj("id", id(), "schemaVersion", 1, "requestId", requestId, "feedbackScope", scope(projectId, taskId),
                 "projectId", projectId, "taskId", taskId, "kind", kind, "target", actualTarget, "targetVersion", version,
                 "comment", catalog.redact(comment), "authorSource", "LOCAL_OWNER_ANNOTATION", "createdAt", now());
             record.put("requestDigest", requestDigest);
             if (!supersedes.isBlank()) record.put("supersedesId", supersedes);
-            return feedbackVisible(store.saveRetrievalFeedback(record), project);
+            return feedbackVisible(store.saveRetrievalFeedback(record), project, visibility);
         });
     }
 
-    private Map<String, Object> targetVersion(QuerySubject project, String taskId, Map<String, Object> target) {
+    private Map<String, Object> targetVersion(QuerySubject project, Visibility visibility, String taskId, Map<String, Object> target) {
         String projectId = project.projectId();
         if (target.containsKey("queryId") == target.containsKey("diagnosticId") || target.isEmpty() || target.size() > 2) throw new ApiException(400, "反馈目标须为一次查询或一次检索观察");
         String candidateId = str(target, "candidateId");
@@ -231,7 +246,7 @@ final class RetrievalDiagnosticsService {
             uuid(queryId);
             String selectedQueryId = queryId;
             if (!taskId.isBlank() && objects(store.get("task", taskId).get("retrievalSelection")).stream().noneMatch(item -> selectedQueryId.equals(item.get("queryId")))) throw new ApiException(404, "当前任务没有选用该查询");
-            Map<String, Object> query = queryHeader(project, queryId);
+            Map<String, Object> query = queryHeader(project, visibility, queryId);
             if (!Set.of("COMPLETED", "PARTIAL").contains(str(query, "status"))) throw new ApiException(409, "查询尚无可反馈的已发布结果");
             if (candidateId.isBlank()) return obj("queryId", queryId, "conditionDigest", query.get("conditionDigest"), "coverage", query.get("coverage"));
             Map<String, Object> reference = store.retrievalCandidateReference(queryId, candidateId);
@@ -252,8 +267,11 @@ final class RetrievalDiagnosticsService {
         return version;
     }
 
-    private Map<String, Object> feedbackVisible(Map<String, Object> record, QuerySubject project) {
+    private Map<String, Object> feedbackVisible(Map<String, Object> record, QuerySubject project, Visibility visibility) {
         Map<String, Object> visible = new LinkedHashMap<>(record); String diagnosticId = str(map(record, "target"), "diagnosticId");
+        String queryId = str(map(record, "target"), "queryId");
+        if (diagnosticId.startsWith("query:")) queryId = diagnosticId.substring(6);
+        if (!queryId.isBlank() && !visibility.readable(project, queryId)) visible.put("targetVersion", obj("visibility", "SOURCE_UNAVAILABLE"));
         if (!diagnosticId.isBlank() && !diagnosticId.startsWith("query:")) {
             Map<String, Object> diagnostic = store.find("retrievalDiagnostic", diagnosticId);
             if (diagnostic == null || !project.projectId().equals(diagnostic.get("projectId")) || !sourceReadable(diagnostic, project)) {
@@ -263,20 +281,82 @@ final class RetrievalDiagnosticsService {
         return redactRecord(visible);
     }
 
-    private Map<String, Object> queryHeader(QuerySubject project, String queryId) {
+    private Map<String, Object> queryHeader(QuerySubject project, Visibility visibility, String queryId) {
         Map<String, Object> header = PublicQueryService.ownedQuery(project, project, store.retrievalQuery(queryId));
         if (!"PROJECT_USER".equals(str(map(header, "subject"), "kind"))) throw new ApiException(404, "当前项目没有该桌面检索查询");
+        if (!visibility.readable(project, queryId)) throw new ApiException(409, "PUBLIC_SYMBOL_SOURCE_UNAVAILABLE");
         Map<String, Object> visible = new LinkedHashMap<>(header); visible.remove("subject"); return redactRecord(visible);
     }
 
-    private <T> T current(QuerySubject actor, String projectId, String taskId, Function<QuerySubject, T> read) {
+    private <T> T current(QuerySubject actor, String projectId, String taskId, List<String> explicitQueries, BiFunction<QuerySubject, Visibility, T> read) {
         if (actor == null || actor.kind() != QuerySubject.Kind.LOCAL_OWNER) throw new ApiException(403, "检索诊断与人工反馈只供本地桌面用户使用");
         QuerySubject project = authorities.resolveProjectUser(projectId); authorities.requireCurrent(project);
+        Set<String> queryIds = new HashSet<>(explicitQueries);
+        if (!taskId.isBlank()) {
+            List<Map<String, Object>> selected = objects(store.get("task", taskId).get("retrievalSelection"));
+            if (selected.size() > TaskRetrievalSelections.MAX_SELECTIONS) throw new ApiException(409, "检索选材超过核对边界");
+            for (var item : selected) queryIds.add(str(item, "queryId"));
+        }
+        if (queryIds.size() > 1008) throw new ApiException(409, "检索投影超过完整核对边界");
+        Visibility visibility = new Visibility(project, queryIds);
         synchronized (catalog) {
             return authorities.withCurrentFacts(project, () -> {
                 if (!taskId.isBlank() && !projectId.equals(store.get("task", taskId).get("projectId"))) throw new ApiException(404, "当前项目没有该任务");
-                return read.apply(project);
+                return read.apply(project, visibility);
             });
+        }
+    }
+
+    /**
+     * 当前页及最多一千条导出反馈提供有限查询集合；不扫描其他项目或未引用的登记。
+     */
+    private List<String> feedbackQueryIds(String projectId, String taskId, long before, int limit, boolean all) {
+        List<String> ids = new ArrayList<>(); int count = 0;
+        do {
+            var page = store.retrievalHistoryPage("retrievalFeedback", scope(projectId, taskId), before, limit);
+            var records = objects(page.get("records")); count += records.size();
+            if (count > 1000) throw new ApiException(409, "检索反馈导出超过完整核对边界");
+            for (var record : records) addQueryId(ids, map(record, "target"));
+            if (!all || !Boolean.TRUE.equals(page.get("hasMore"))) return ids;
+            before = ((Number) page.get("cursor")).longValue();
+        } while (true);
+    }
+
+    private static void addQueryId(List<String> ids, Map<String, Object> target) {
+        if (target == null) return;
+        String queryId = str(target, "queryId"), diagnosticId = str(target, "diagnosticId");
+        if (diagnosticId.startsWith("query:")) queryId = diagnosticId.substring(6);
+        if (!queryId.isBlank()) ids.add(queryId);
+    }
+
+    /**
+     * 原检查在锁外捕获，投影时只比较同一查询与 proof；并发修改按不可见处理。
+     */
+    private final class Visibility {
+        private final Map<String, PublicSymbolVisibility.Checked> checks = new LinkedHashMap<>();
+        private final Map<String, String> queryFacts = new LinkedHashMap<>();
+        private final Set<String> symbols = new HashSet<>();
+
+        private Visibility(QuerySubject project, Set<String> queryIds) {
+            for (String queryId : queryIds) {
+                var query = store.retrievalQuery(queryId);
+                if (query != null && dev.agentworkbench.publicsearch.QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(str(map(query, "condition"), "kind"))
+                        || store.find("publicSymbolAnalysis", queryId) != null) symbols.add(queryId);
+                if (query == null) continue;
+                try {
+                    checks.put(queryId, PublicSymbolVisibility.inspect(store, authorities, project, query));
+                    queryFacts.put(queryId, RetrievalLedger.json(query));
+                } catch (ApiException rejected) { if (rejected.status() >= 500) throw rejected; }
+            }
+        }
+
+        private boolean readable(QuerySubject project, String queryId) {
+            Map<String, Object> current = store.retrievalQuery(queryId);
+            if (!symbols.contains(queryId) && (current == null || !dev.agentworkbench.publicsearch.QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(str(map(current, "condition"), "kind")))) return true;
+            var checked = checks.get(queryId);
+            if (checked == null || !queryFacts.get(queryId).equals(RetrievalLedger.json(current))) return false;
+            try { checked.requireCurrentFacts(store, project); return true; }
+            catch (ApiException rejected) { if (rejected.status() >= 500) throw rejected; return false; }
         }
     }
 

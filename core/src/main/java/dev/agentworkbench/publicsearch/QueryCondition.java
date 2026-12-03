@@ -21,6 +21,7 @@ import java.util.Set;
  */
 public record QueryCondition(String kind, String query, Set<SourceKind> sourceKinds, int limit) {
     public static final String KEYWORD_V1 = "KEYWORD_V1";
+    public static final String TYPESCRIPT_SYMBOL_V1 = "TYPESCRIPT_SYMBOL_V1";
     public static final int MAX_QUERY_UTF16 = 256;
     public static final int MIN_LIMIT = 1;
     public static final int MAX_LIMIT = 500;
@@ -111,7 +112,7 @@ public record QueryCondition(String kind, String query, Set<SourceKind> sourceKi
     }
 
     private static String requireKind(String value) {
-        if (!KEYWORD_V1.equals(value)) throw new ApiException(400, "当前只支持 KEYWORD_V1 查询");
+        if (!KEYWORD_V1.equals(value) && !TYPESCRIPT_SYMBOL_V1.equals(value)) throw new ApiException(400, "当前只支持 KEYWORD_V1 或 TYPESCRIPT_SYMBOL_V1 查询");
         return value;
     }
 

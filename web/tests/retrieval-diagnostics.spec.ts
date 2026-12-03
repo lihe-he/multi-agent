@@ -61,6 +61,21 @@ for (const width of [1440, 430]) test(`原关键词能力、SOURCE覆盖与普�
   expect(fixture.errors).toEqual([]);
 });
 
+test('用户选材的原查询为TypeScript符号时保留符号名称和总数未知标签', async ({ page }) => {
+  await workspaceFixture(page); const selected = selection();
+  selected.query!.condition = { kind: 'TYPESCRIPT_SYMBOL_V1', query: 'sharedSubscription', sourceKinds: ['PROJECT_FILES'], limit: 100 };
+  selected.query!.coverage = { sources: { PROJECT_FILES: { query: { scanComplete: false, sourceSetComplete: false,
+    candidateCount: 100, returnedCount: 100, totalCountKnown: false, resultLimitReached: true } } } };
+  selected.selections[0] = { ...selected.selections[0], sourceKind: 'PROJECT_FILES', location: { relativePath: 'src/subscription.ts', line: 4 } };
+  await page.route('**/api/tasks/workspace-task/retrieval-diagnostics?*', route => route.fulfill({ json: { selections: [selected], diagnostics: [], cursor: 0, hasMore: false } satisfies RetrievalDiagnosticPage }));
+  await page.route('**/api/tasks/workspace-task/retrieval-feedback?*', route => route.fulfill({ json: { feedback: [], cursor: 0, hasMore: false } }));
+  const panel = await openDiagnostics(page); await expect(panel).toContainText('原符号名称'); await expect(panel).not.toContainText('原关键词');
+  await panel.getByText('原查询能力、覆盖与版本', { exact: true }).click(); await expect(panel).toContainText('总命中数未知');
+  await panel.getByRole('button', { name: '报告缺失参考', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '检索人工意见' }); await expect(dialog).toContainText('原符号查询 original-keyword');
+  await expect(dialog).not.toContainText('原关键词查询');
+});
+
 test('SOURCE按返回游标翻页，固定选材不重复；模型请求可精确返回不在当前页的原诊断', async ({ page }) => {
   await workspaceFixture(page); const pages: string[] = [], details: string[] = [], requestQueries: string[] = [];
   const newer = source(), oldId = '00000000-0000-0000-0000-000000000051', older = source(oldId); older.query.name = 'originalHistoricalSymbol';

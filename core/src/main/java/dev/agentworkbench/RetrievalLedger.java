@@ -284,6 +284,7 @@ final class RetrievalLedger {
     static List<Map<String, Object>> selected(Connection connection, QuerySubject project, List<TaskRetrievalSelections.Reference> refs) throws Exception {
         if (project.kind() != QuerySubject.Kind.PROJECT_USER) throw new ApiException(403, "只有桌面项目用户可选择检索候选");
         Map<String, Map<String, Object>> conditions = new java.util.HashMap<>();
+        Map<String, String> conditionDigests = new java.util.HashMap<>();
         List<Map<String, Object>> selected = new java.util.ArrayList<>();
         try (var lookup = connection.prepareStatement(CANDIDATE_SELECT + " WHERE c.query_id=? AND c.candidate_id=?")) {
             for (var ref : refs) {
@@ -293,14 +294,20 @@ final class RetrievalLedger {
                     if (!project.asMap().equals(map(header, "subject")) || !Set.of("PARTIAL", "COMPLETED").contains(str(header, "status"))) {
                         throw new ApiException(409, "所选检索查询当前不可用");
                     }
-                    condition = map(header, "condition"); conditions.put(ref.queryId(), condition);
+                    condition = map(header, "condition"); conditions.put(ref.queryId(), condition); conditionDigests.put(ref.queryId(), str(header, "conditionDigest"));
                 }
                 lookup.setString(1, ref.queryId()); lookup.setString(2, ref.candidateId());
                 try (var rows = lookup.executeQuery()) {
                     if (!rows.next()) throw new ApiException(404, "检索查询中没有所选候选");
                     var candidate = candidate(connection, rows, true);
                     if (!strings(condition.get("sourceKinds")).contains(str(candidate, "sourceKind"))) throw new ApiException(409, "所选候选来源与原查询不一致");
-                    candidate.put("queryId", ref.queryId()); candidate.put("keyword", condition.get("query")); selected.add(candidate);
+                    candidate.put("queryId", ref.queryId());
+                    if (QueryCondition.KEYWORD_V1.equals(condition.get("kind"))) candidate.put("keyword", condition.get("query"));
+                    else if (QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(condition.get("kind"))) {
+                        if (!"PROJECT_FILES".equals(candidate.get("sourceKind"))) throw new ApiException(409, "公共符号选材只接受原项目文件");
+                        candidate.put("queryKind", condition.get("kind")); candidate.put("conditionDigest", conditionDigests.get(ref.queryId()));
+                    } else throw new ApiException(409, "所选查询种类不支持任务资料");
+                    selected.add(candidate);
                 }
             }
         }

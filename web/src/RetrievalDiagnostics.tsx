@@ -80,14 +80,14 @@ export function RetrievalDiagnostics({ taskId, projectId, initialDiagnosticId = 
       className={`card retrieval-diagnostic ${initialDiagnosticId === entry.id ? 'focused' : ''}`}>
       <header><h3>用户选材 · {entry.selections.length} 项</h3><span>{entry.query?.status ? plainStatus(entry.query.status) : plainStatus(entry.status)}</span></header>
       <p className="form-note">以下是任务中固定的资料引用。是否写入某次请求，见下方绑定记录。</p>
-      {entry.query ? <><p>原关键词　<code>{entry.query.condition.query}</code> · {text(entry.query.condition.kind)}</p>
+      {entry.query ? <><p>{entry.query.condition.kind === 'TYPESCRIPT_SYMBOL_V1' ? '原符号名称' : '原关键词'}　<code>{entry.query.condition.query}</code> · {text(entry.query.condition.kind)}</p>
         <p>原查询耗时　{entry.query.timing?.elapsedMillis === undefined ? '未记录' : `${entry.query.timing.elapsedMillis} 毫秒`} · {formatTime(entry.query.timing?.completedAt)}</p>
         <details><summary>原查询能力、覆盖与版本</summary><QueryCapabilities capabilities={entry.query.capabilities} />
           <ul className="diagnostic-source-coverage">{entry.query.condition.sourceKinds.map(kind => <SourceCoverage key={kind} label={retrievalSourceLabels[kind] || kind} item={entry.query?.coverage?.sources?.[kind]} />)}</ul>
         </details></> : <p className="form-note">当前无法读取原查询；固定编号与版本记录保留，不恢复旧摘录。</p>}
       <ol className="diagnostic-selection-order">{entry.selections.map(item => <li key={item.candidateId}>任务选材顺序 #{item.selectionOrdinal} · {retrievalSourceLabels[item.sourceKind]}</li>)}</ol>
       <RetrievalSelectionList items={entry.selections} />
-      <div className="diagnostic-actions"><button type="button" className="text-button" onClick={() => annotate(entry.id, `原关键词查询 ${entry.queryId}`)}>报告缺失参考</button>
+      <div className="diagnostic-actions"><button type="button" className="text-button" onClick={() => annotate(entry.id, `原${entry.query?.condition.kind === 'TYPESCRIPT_SYMBOL_V1' ? '符号' : '关键词'}查询 ${entry.queryId}`)}>报告缺失参考</button>
         {entry.selections.map(item => <button type="button" className="text-button" key={item.candidateId} onClick={() => annotate(entry.id, `任务选材 #${item.selectionOrdinal}`, item.candidateId)}>标记选材 #{item.selectionOrdinal} 无关</button>)}
       </div>
       <Consumptions items={entry.consumptions} onRequest={onRequest} />

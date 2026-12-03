@@ -4,13 +4,15 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发候选版本为 **0.2.0-alpha.53**。新增固定项目的检索质量基线，通过当前最终 JAR 的公共查询接口重复测量关键词检索，独立保存期望来源与实际结果，报告关键资料召回、来源正确性、过期命中及耗时。运行入口为 `npm run test:retrieval-quality`；语料、评分、状态和适用范围见[质量基线约定](./docs/retrieval-quality-baseline.md)。Windows 三轮正式结果为召回 **36/39**、来源核验 **42/42**、过期命中 **6**，保留漏召回及覆盖限制，详见 [alpha.53 QA](./docs/qa/alpha53-retrieval-quality-win32.json)。
+当前开发候选版本为 **0.2.0-alpha.54**。知识页新增 TypeScript 符号名称查询，复用固定 5.7.2 引擎、不可变输入和进程监管，结果可以分页、重开读取并选入项目任务。公共查询使用自己的查询身份，显式配置运行时后才执行；缺配置、超限、取消、失败和停止情况未知均保存独立状态。任务查询 API 仅分析当前获准的 READY 工作区。范围与运行入口见[公共符号查询约定](./docs/public-symbol-query-contract.md)。
+
+固定项目的关键词质量基线继续通过最终 JAR 的公共接口重复查询，独立保存期望来源、实际结果、关键资料召回、来源正确性、过期命中及耗时。运行入口为 `npm run test:retrieval-quality`，适用范围见[质量基线约定](./docs/retrieval-quality-baseline.md)。alpha.53 Windows 三轮正式结果为召回 **36/39**、来源核验 **42/42**、过期命中 **6**，原质量缺口保留在 [alpha.53 QA](./docs/qa/alpha53-retrieval-quality-win32.json)，这些历史数值不代表符号或语义检索质量。
 
 任务「检索诊断」把用户关键词选材与实际 SOURCE 符号、定义、引用调用放在同一处，显示查询、版本、覆盖、耗时及普通/压缩请求的消息绑定。可以标记无关资料或缺失参考，追加更正、撤回并查看历史；意见不修改原检索、任务选材或调用预算。SOURCE 当前读取授权失效时隐藏原定位、覆盖和计数，已保存意见仍可更正或撤回。具体边界见[检索诊断契约](./docs/retrieval-diagnostics-contract.md)。
 
 在「上下文与记忆 → 统一检索」搜索项目文件、有效记忆或会话备注与任务目标，可跨页勾选最多 8 条结果，为同一项目创建任务。确认计划后，主 Agent 在调查（主导模式）或设计（流水线模式）时收到所选资料。你可以在任务详情核对资料的来源、版本和顺序，在「模型请求」核对实际发送记录。如果来源已变或记忆被停用，下一次使用该资料的请求会在发送和扣减调用额度前停止。
 
-显式选材的任务只自动保留项目规则，不再附加所有有效记忆。选中资料的授权仅覆盖上述根 API 阶段，阶段回复也不会自动转发给实现或审查 Agent。按计划书第 17 章，M0、M1、M2 均已有实现；首发里程碑 M0 至 M3 完整通过验收为 **0/4**。已有根 TypeScript 符号工具、基础诊断与人工反馈；公共符号查询、语义混合检索、完整配对任务评测及三平台发布验收仍待完成。详见[实施记录](./docs/implementation-status.md)、[检索诊断证据](./docs/qa/alpha52-retrieval-diagnostics-win32.json)和[检索账本契约](./docs/retrieval-ledger-contract.md)。
+显式选材的任务只自动保留项目规则，不再附加所有有效记忆。选中资料的授权仅覆盖上述根 API 阶段，阶段回复也不会自动转发给实现或审查 Agent。符号选材须核对整个已捕获 Program 的项目输入及解析元数据，原项目与任务副本均需一致，且全部必要输入都在任务 read/search 范围内；保留原捕获的 PARTIAL。按计划书第 17 章，首发里程碑 M0 至 M3 完整通过验收为 **0/4**。公共定义/引用续查、语义混合检索、完整配对任务评测及三平台发布验收继续实施。详见[实施记录](./docs/implementation-status.md)、[检索诊断证据](./docs/qa/alpha52-retrieval-diagnostics-win32.json)和[检索账本契约](./docs/retrieval-ledger-contract.md)。
 
 SOURCE 运行时须显式配置可信 Node、固定 worker、TypeScript 5.7.2 compiler 与 95 份标准库及各自摘要；缺配置时工具返回不可用，模型阶段可继续。当前捕获保留依赖闭包未证明的 PARTIAL，不将空结果解释为完整无匹配；IMPLEMENT 写入改变原输入指纹后，旧快照查询被拒绝。初次本机隔离定向 **559 项（556 通过、3 条件跳过）**、真实 SOURCE 驱动 **27/27**、原默认监管驱动 **1/1** 通过。worker 实际 **63/63**，原 wrapper 因只识别 TAP 摘要而失败的回执保留，同次 spec 日志另经只读核验。alpha.37 生产 Web 已构建，108 项输入和 20 项产物已冻结，详见 [alpha.37 QA](./docs/qa/alpha37-source-integration-win32.json)。
 
@@ -104,7 +106,9 @@ npm run start
 
 `npm run verify:core` 执行核心的 `mvn clean verify`，重新编译后运行完整核心测试并打包。`clean` 会删除 `core/target`；若其中保存了待分析的失败现场、日志或旧 class，请先归档。做过源码负对照或恢复文件时间后，不能只凭增量构建或源码摘要断言已执行新实现，应核对实际重编译及 JAR 内 class。
 
-`npm run test:source` 显式运行固定 TypeScript 的真实 SOURCE 捕获与普通/团队根模型工具往返，并严格核对全部 27 项实际执行、零跳过；测试使用本机确定性模型 HTTP 夹具。产品运行仍须按[SOURCE 配置表](./docs/source-analysis-contract.md#显式运行时配置)配置 `workbench.analysis.typescript.*` 或对应 `WORKBENCH_ANALYSIS_TYPESCRIPT_*`，不搜索项目运行时。`npm run test:symbols` 检查原 v1 及新增 v2 的 63 项 worker 协议夹具。
+`npm run test:source` 显式运行固定 TypeScript 的真实 SOURCE 捕获与普通/团队根模型工具往返，核对五项 Engine 与二十四项捕获用例；非 Windows 只允许原 junction 专用用例条件跳过。测试使用本机确定性模型 HTTP 夹具。产品运行仍须按[SOURCE 配置表](./docs/source-analysis-contract.md#显式运行时配置)配置 `workbench.analysis.typescript.*` 或对应 `WORKBENCH_ANALYSIS_TYPESCRIPT_*`，不搜索项目运行时。`npm run test:symbols` 检查原 v1 及新增 v2 的 63 项 worker 协议夹具；`npm run test:public-symbols` 通过最终 JAR 的真实项目 HTTP 查询、分页、重启与拒绝路径核验公共入口，使用已安装的固定资产作为显式测试配置。
+
+`npm run test:public-symbols:roundtrip` 单独验证公共项目符号选材进入真实 Worker 的本机模型 HTTP 请求，以及 READY 任务工作区查询和停止未知门禁；两套 Java 往返的准确四项名单与证据要求见[公共符号查询约定](./docs/public-symbol-query-contract.md#验证)。
 
 这些命令的实际验证环境与结果记录在实施记录中；尚未验证的平台不据此视为支持完成。
 

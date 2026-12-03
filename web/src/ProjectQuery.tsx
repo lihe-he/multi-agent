@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, FileCode2, ListPlus, LoaderCircle, MessagesSquare, RefreshCw, Search, X } from 'lucide-react';
 import { api, ApiError, currentConnection } from './api';
-import type { Memory, ProjectQueryResponse, RetrievalCandidate, RetrievalCounts, RetrievalSourceCoverage, RetrievalSourceKind } from './types';
+import type { Memory, ProjectQueryResponse, PublicQueryKind, RetrievalCandidate, RetrievalCounts, RetrievalSourceCoverage, RetrievalSourceKind } from './types';
 import { Empty, formatTime, kindLabel, SectionHeading } from './ui';
 import { retrievalLocator, retrievalSourceLabels, selectionLimit, type RetrievalTaskDraft } from './RetrievalSelection';
 import { RetrievalFeedback } from './RetrievalFeedback';
@@ -23,7 +23,7 @@ const reasonLabels: Record<string, string> = {
   SENSITIVE_EXCLUDED: '已排除敏感路径', BUILD_DIRECTORY_EXCLUDED: '已排除构建目录', UNSUPPORTED_TYPE: '不支持的文件类型',
   SOURCE_CHANGED_DURING_CAPTURE: '捕获期间来源已变化', ENUMERATION_TIME_LIMIT: '达到枚举时限',
 };
-const queryLimit = 500, pageSize = 100;
+const keywordLimit = 500, symbolLimit = 100, pageSize = 100;
 const count = (value?: number) => value ?? '未知';
 const completeness = (value?: boolean) => value === true ? '完整' : value === false ? '不完整' : '未知';
 
@@ -37,6 +37,7 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
   projectId?: string; connected: boolean; memories: Memory[]; visible: boolean; onCreateTask: (draft: RetrievalTaskDraft) => void;
 }) {
   const [keyword, setKeyword] = useState('');
+  const [queryKind, setQueryKind] = useState<PublicQueryKind>('KEYWORD_V1');
   const [sources, setSources] = useState<RetrievalSourceKind[]>(['PROJECT_FILES']);
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<RequestError | null>(null);
@@ -48,8 +49,11 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
   const pendingId = useRef<string | null>(null);
   const resultsStart = useRef<HTMLDivElement>(null), focusNewPage = useRef(false);
   const connection = currentConnection();
-  const memoryRevisions = sources.includes('PROJECT_MEMORY') ? JSON.stringify(memories.map(m => [m.id, m.version, m.status])) : '';
-  const includesDatabase = sources.some(kind => kind !== 'PROJECT_FILES');
+  const symbols = queryKind === 'TYPESCRIPT_SYMBOL_V1';
+  const querySources: RetrievalSourceKind[] = symbols ? ['PROJECT_FILES'] : sources;
+  const queryLimit = symbols ? symbolLimit : keywordLimit;
+  const memoryRevisions = querySources.includes('PROJECT_MEMORY') ? JSON.stringify(memories.map(m => [m.id, m.version, m.status])) : '';
+  const includesDatabase = querySources.some(kind => kind !== 'PROJECT_FILES');
   const clearSelection = useCallback(() => { draft.current?.abort(); draft.current = null; setPicks([]); }, []);
   const clear = useCallback(() => {
     active.current?.abort(); active.current = null; pendingId.current = null;
@@ -74,7 +78,7 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
   }, [result]);
 
   const query = keyword.trim();
-  const canSearch = Boolean(connected && projectId && query && sources.length);
+  const canSearch = Boolean(connected && projectId && query && querySources.length);
   async function run(cursors?: number[]) {
     if (!canSearch || !projectId || !visible || active.current || connection !== currentConnection()) return;
     const queryId = cursors ? result?.response.query.id : undefined;
@@ -93,14 +97,15 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
         clearSelection(); setResult(null); setFeedback(null);
         pendingId.current ??= crypto.randomUUID();
         next = await api(endpoint, { method: 'POST', signal: controller.signal, body: JSON.stringify({
-          requestId: pendingId.current, condition: { kind: 'KEYWORD_V1', query, sourceKinds: sources, limit: queryLimit },
+          requestId: pendingId.current, condition: { kind: queryKind, query, sourceKinds: querySources, limit: queryLimit },
         }) });
       }
       if (!current()) return;
       if (next.query.projectId !== projectId || next.query.id !== next.page.queryId || (queryId && queryId !== next.query.id)
-          || next.query.condition.query !== query || next.query.condition.sourceKinds.length !== sources.length
-          || next.query.condition.sourceKinds.some(kind => !sources.includes(kind))
-          || next.page.candidates.some(row => row.attribution.projectId !== projectId || !sources.includes(row.attribution.sourceKind))) {
+          || (next.query.condition.kind || 'KEYWORD_V1') !== queryKind
+          || next.query.condition.query !== query || next.query.condition.sourceKinds.length !== querySources.length
+          || next.query.condition.sourceKinds.some(kind => !querySources.includes(kind))
+          || next.page.candidates.some(row => row.attribution.projectId !== projectId || !querySources.includes(row.attribution.sourceKind))) {
         clearSelection(); throw new Error('响应与当前项目或查询不一致，请重试。');
       }
       if (!resultAvailable(next.query.status)) clearSelection();
@@ -134,24 +139,29 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
   return <section className="card project-query" aria-label="项目统一检索">
     <SectionHeading title="在当前项目中检索" />
     <form onSubmit={event => { event.preventDefault(); void run(); }}>
-      <fieldset className="project-query-sources" disabled={!connected || !projectId}>
+      <label className="project-query-mode">检索方式<select aria-label="检索方式" value={queryKind} disabled={!connected || !projectId}
+        onChange={event => { clear(); setQueryKind(event.target.value as PublicQueryKind); }}>
+        <option value="KEYWORD_V1">关键词</option><option value="TYPESCRIPT_SYMBOL_V1">TypeScript 符号名称</option>
+      </select></label>
+      <fieldset className="project-query-sources" disabled={!connected || !projectId || symbols}>
         <legend>检索来源</legend>
         {sourceOptions.map(({ kind, label }) => <label key={kind}>
-          <input type="checkbox" checked={sources.includes(kind)} onChange={event => {
+          <input type="checkbox" checked={querySources.includes(kind)} onChange={event => {
             clear(); setSources(event.target.checked ? [...sources, kind].sort() : sources.filter(item => item !== kind));
           }} />{label}
         </label>)}
       </fieldset>
       <div className="project-query-input">
         <Search size={18} aria-hidden="true" />
-        <input aria-label="统一检索关键词" maxLength={256} value={keyword} placeholder="输入关键词…" disabled={!connected || !projectId}
+        <input aria-label={symbols ? '统一检索符号名称' : '统一检索关键词'} maxLength={256} value={keyword} placeholder={symbols ? '输入 TypeScript 符号名称…' : '输入关键词…'} disabled={!connected || !projectId}
           onChange={event => { clear(); setKeyword(event.target.value); }} />
         <button className="button primary" type="submit" disabled={!canSearch || !!busy}>
           {busy === 'create' ? <LoaderCircle size={15} className="spin" /> : <Search size={15} />}
           {busy === 'create' ? '检索中' : error && pendingId.current ? '重试检索' : result ? '重新检索' : '检索'}
         </button>
       </div>
-      {sources.length === 0 && <p className="project-query-hint">请至少选择一个来源。</p>}
+      {symbols ? <p className="project-query-hint">按名称分析当前项目文件中的 TypeScript 符号。固定分析版本与覆盖以本次记录为准。</p>
+        : sources.length === 0 && <p className="project-query-hint">请至少选择一个来源。</p>}
     </form>
     {error && <div className="project-query-error" role="alert">
       <p>{error.message}</p>
@@ -206,7 +216,7 @@ export function SourceCoverage({ label, item }: { label: string; item?: Retrieva
     {item ? <>
       {consistency && <span>{consistency}</span>}
       <span>已捕获 {count(capture?.capturedCount)} · 遗漏 {count(capture?.omittedCount)} · 失败 {count(capture?.failedCount)}</span>
-      <span>扫描 {completeness(query?.scanComplete)} · 来源覆盖 {completeness(query?.sourceSetComplete)} · 匹配 {count(query?.candidateCount)} · 返回 {count(query?.returnedCount)}</span>
+      <span>扫描 {completeness(query?.scanComplete)} · 来源覆盖 {completeness(query?.sourceSetComplete)} · {query?.totalCountKnown === false ? '总命中数未知' : `匹配 ${count(query?.candidateCount)}`} · 返回 {count(query?.returnedCount)}</span>
       <ReasonCounts reasons={query?.reasonCounts ?? capture?.reasonCounts} />
       {item.snapshotId && <small>快照编号　{item.snapshotId}</small>}
       {item.manifestDigest && <small>原 manifest 摘要　<code>{item.manifestDigest}</code></small>}
@@ -217,17 +227,21 @@ export function SourceCoverage({ label, item }: { label: string; item?: Retrieva
 function QueryDiagnostics({ response: { query, page }, onRefresh, onFeedback }: { response: ProjectQueryResponse; onRefresh: () => void; onFeedback: () => void }) {
   const coverage = query.coverage, stats: RetrievalCounts = coverage?.query ?? coverage ?? {};
   const selected = query.condition.sourceKinds;
+  const symbolQuery = query.condition.kind === 'TYPESCRIPT_SYMBOL_V1';
+  const totalUnknown = symbolQuery && (stats.totalCountKnown ?? query.result?.totalCountKnown) !== true;
   return <div className="project-query-diagnostics">
     <div className="project-query-summary">
       <strong>{statusLabels[query.status] ?? query.status}</strong>
-      <span role="status">匹配 {count(stats.candidateCount)} 条 · 返回 {count(stats.returnedCount)} 条 · 本页 {page.candidates.length} 条</span>
+      <span role="status">{totalUnknown ? `已返回 ${count(stats.returnedCount)} 条 · 总命中数未知` : `匹配 ${count(stats.candidateCount)} 条 · 返回 ${count(stats.returnedCount)} 条`} · 本页 {page.candidates.length} 条</span>
       <button className="text-button" onClick={onRefresh}><RefreshCw size={14} />刷新此查询</button>
     </div>
     <p>扫描完整度 {completeness(stats.scanComplete)} · 来源覆盖 {completeness(stats.sourceSetComplete)}</p>
     <p>{query.timing?.elapsedMillis === undefined ? '本次查询耗时未记录' : `本次查询 ${query.timing.elapsedMillis.toLocaleString()} 毫秒`}
       {query.timing?.completedAt && <> · <time dateTime={query.timing.completedAt}>{formatTime(query.timing.completedAt)}</time> 完成</>}</p>
     {stats.resultLimitTruncated && <p className="project-query-warning">达到本次 {query.condition.limit} 条的返回上限，还有匹配未列出。</p>}
+    {symbolQuery && (stats.resultLimitReached || query.result?.resultLimitReached) && <p className="project-query-warning">返回上限已达到（{query.condition.limit} 条）；总命中数以原记录为准，当前未证明还有未列出的匹配。</p>}
     {query.result?.errorCode && <p className="project-query-warning">失败原因　{query.result.errorCode}{query.result.errorType && ` (${query.result.errorType})`}</p>}
+    {query.condition.kind === 'TYPESCRIPT_SYMBOL_V1' && <SymbolDiagnostics result={query.result} />}
     <button type="button" className="text-button" onClick={onFeedback}>报告缺失参考</button>
     <details><summary>覆盖明细与查询编号</summary>
       <p>查询编号　<code>{query.id}</code></p>
@@ -252,11 +266,48 @@ export function QueryCapabilities({ capabilities, label = '本次入口能力' }
   </section>;
 }
 
+function SymbolDiagnostics({ result }: { result: ProjectQueryResponse['query']['result'] }) {
+  return <section className="project-query-symbol-diagnostics" aria-label="符号分析诊断">
+    <h3>TypeScript 符号分析</h3>
+    <p>分析状态　{result?.queryStatus || '未记录'} · 空结果含义　{result?.emptyMeaning || '未记录'}</p>
+    <p className="form-note">符号绑定不代表语义检索已配置；部分覆盖或未分析的空结果不能证明没有匹配。</p>
+    {result?.kind === 'SYMBOL' && <details><summary>固定引擎、分析版本与覆盖</summary>
+      <dl className="project-query-symbol-facts"><dt>分析视图</dt><dd><code>{result.analysisViewId || '未记录'}</code></dd>
+        <dt>符号绑定级别</dt><dd>{result.semanticLevel || '未记录'}</dd></dl>
+      <SymbolFacts title="固定引擎" value={result.engine} />
+      <SymbolFacts title="原捕获覆盖" value={result.captureCoverage} /><SymbolFacts title="原分析覆盖" value={result.analyzerCoverage} />
+      <SymbolFacts title="原合并覆盖" value={result.coverage} />
+      <p>监管结果　{result.supervisor?.outcome || '未记录'} · 清理　{result.supervisor?.cleanup || '未记录'}</p>
+      <SymbolFacts title="原监管回执" value={result.supervisor?.receipt} />
+    </details>}
+  </section>;
+}
+
+function SymbolFacts({ title, value }: { title: string; value?: Record<string, unknown> }) {
+  return <section className="project-query-symbol-section"><h4>{title}</h4>{value ? <BoundedFacts value={value} /> : <p>未记录</p>}</section>;
+}
+
+function BoundedFacts({ value, depth = 0 }: { value: unknown; depth?: number }) {
+  if (value === null || value === undefined) return <span>未记录</span>;
+  if (typeof value !== 'object') return <span>{String(value)}</span>;
+  if (depth >= 4) return <span>更深层事实未在此展开</span>;
+  if (Array.isArray(value)) return <><ul>{value.slice(0, 20).map((item, index) => <li key={index}><BoundedFacts value={item} depth={depth + 1} /></li>)}</ul>
+    {value.length > 20 && <p>本节显示前 20 / {value.length} 项。</p>}</>;
+  const entries = Object.entries(value);
+  return <><dl className="project-query-symbol-facts">{entries.slice(0, 30).map(([name, item]) => <div key={name}><dt>{name}</dt><dd><BoundedFacts value={item} depth={depth + 1} /></dd></div>)}</dl>
+    {entries.length > 30 && <p>本节显示前 30 / {entries.length} 项。</p>}</>;
+}
+
 function QueryEmpty({ query }: { query: ProjectQueryResponse['query'] }) {
   let title: string, description: string;
   const stats = query.coverage?.query ?? query.coverage;
-  if (query.status === 'COMPLETED' && stats?.candidateCount === 0 && stats.scanComplete && stats.sourceSetComplete) {
-    title = '在所选来源中未找到匹配'; description = '可以更换关键词或调整检索来源。';
+  if (query.condition.kind === 'TYPESCRIPT_SYMBOL_V1' && (query.result?.errorCode || query.result?.emptyMeaning === 'NOT_EVALUATED')) {
+    title = '符号查询未提供可用结果'; description = '请核对分析状态、运行时配置和原失败原因；本次没有完成可用的符号分析。';
+  } else if (query.condition.kind === 'TYPESCRIPT_SYMBOL_V1' && resultAvailable(query.status)
+      && query.result?.emptyMeaning !== 'NO_MATCH_IN_COMPLETE_DECLARED_SCOPE') {
+    title = '本页没有候选'; description = '本次符号分析没有证明完整范围内无匹配，请结合原分析状态与覆盖判断。';
+  } else if (query.status === 'COMPLETED' && stats?.candidateCount === 0 && stats.scanComplete && stats.sourceSetComplete) {
+    title = '在所选来源中未找到匹配'; description = query.condition.kind === 'TYPESCRIPT_SYMBOL_V1' ? '可以更换符号名称，并核对本次分析版本。' : '可以更换关键词或调整检索来源。';
   } else if (query.status === 'COMPLETED' || query.status === 'PARTIAL') {
     title = '本页没有候选'; description = '请结合本次扫描范围和覆盖明细判断。';
   } else if (['QUEUED', 'CAPTURING', 'RUNNING', 'CANCEL_REQUESTED'].includes(query.status)) {
@@ -269,11 +320,12 @@ function QueryEmpty({ query }: { query: ProjectQueryResponse['query'] }) {
 
 function Candidate({ candidate, picked, full, available, onToggle, onFeedback }: { candidate: RetrievalCandidate; picked: boolean; full: boolean; available: boolean; onToggle: () => void; onFeedback: () => void }) {
   const { location, freshness } = candidate, source = candidate.attribution.sourceKind;
+  const symbol = candidate.attribution.queryKind === 'TYPESCRIPT_SYMBOL_V1';
   const option = sourceOptions.find(({ kind }) => kind === source)!;
   const file = source === 'PROJECT_FILES', memory = source === 'PROJECT_MEMORY';
   const captured = file && freshness === 'CAPTURED_OBSERVATION', current = !file && freshness === 'CURRENT';
   const hasExcerpt = captured || current;
-  const title = file ? location.relativePath : memory ? (current && location.source) || location.memoryId : (current && location.sessionTitle) || location.sessionId;
+  const title = symbol ? candidate.attribution.symbolName || location.relativePath : file ? location.relativePath : memory ? (current && location.source) || location.memoryId : (current && location.sessionTitle) || location.sessionId;
   const positions = [
     memory && current && location.sourceTruncated && '来源节选',
     memory && current && location.kind && kindLabel(location.kind),
@@ -281,15 +333,25 @@ function Candidate({ candidate, picked, full, available, onToggle, onFeedback }:
     !file && !memory && location.sequence !== undefined && `消息 #${location.sequence}`,
     !file && !memory && current && location.sessionVersion !== undefined && `会话版本 ${location.sessionVersion}`,
     hasExcerpt && location.line !== undefined && `第 ${location.line} 行`,
+    symbol && location.range && `第 ${location.range.start.character + 1} 列`,
   ].filter(Boolean);
   return <article data-source-kind={source} data-freshness={freshness}>
     <header><input type="checkbox" className="retrieval-pick" aria-label={`选择第 ${candidate.ordinal} 条作为任务资料`} checked={picked} disabled={!available || !hasExcerpt || (full && !picked)} onChange={onToggle} /><option.icon size={17} /><strong>{title || option.label}</strong><span className={hasExcerpt ? '' : 'project-query-warning'}>
       {captured ? '捕获时的文件' : current ? '读取时版本一致' : freshness === 'STALE' ? '来源已变化' : '来源状态未知'}
     </span></header>
     <p>{[option.label, ...positions].join(' · ')}</p>
+    {symbol && <p className="project-query-symbol-location"><strong>{location.relativePath}</strong> · {candidate.attribution.symbolKind || '符号类型未记录'} · {candidate.attribution.semanticLevel || '绑定级别未记录'}</p>}
     {hasExcerpt ? <><pre>{candidate.excerpt}</pre>{location.linePreviewTruncated && <small>此行摘录已截短。</small>}</>
       : <p className="project-query-warning">摘录已隐藏。重新检索可查看现有来源。</p>}
     <details><summary>来源记录</summary><dl>
+      {symbol && <><dt>原符号编号</dt><dd><code>{location.symbolId || '未记录'}</code></dd>
+        <dt>分组编号</dt><dd><code>{location.groupId || '未记录'}</code></dd><dt>来源编号</dt><dd><code>{location.sourceId || '未记录'}</code></dd>
+        <dt>原分析视图</dt><dd><code>{candidate.attribution.analysisViewId || '未记录'}</code></dd>
+        {location.range && <><dt>原零基 UTF-16 范围</dt><dd>{location.range.start.line}:{location.range.start.character}–{location.range.end.line}:{location.range.end.character}</dd></>}
+        {location.start !== undefined && <><dt>原引擎位置 / 长度</dt><dd>{location.start} / {location.length ?? '未记录'}</dd></>}
+        {location.startCharacter !== undefined && <><dt>UTF-16 绝对偏移</dt><dd>{location.startCharacter}–{location.endCharacter ?? '未记录'}</dd></>}
+        {location.startByte !== undefined && <><dt>UTF-8 字节偏移</dt><dd>{location.startByte}–{location.endByte ?? '未记录'}</dd></>}
+      </>}
       {memory && <><dt>记忆编号</dt><dd>{location.memoryId}</dd></>}
       {!memory && !file && <><dt>会话编号</dt><dd>{location.sessionId}</dd><dt>消息编号</dt><dd>{location.messageId}</dd>
         {current && location.taskId && <><dt>任务编号</dt><dd>{location.taskId}</dd></>}</>}

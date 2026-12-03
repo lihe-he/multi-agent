@@ -3,7 +3,7 @@
   "release": "0.2.0-alpha.53",
   "recordedAt": "2026-12-03T07:48:07.162394+00:00",
   "sourceBaseCommit": "4e0b62d1b95924af3cbf646976a6c6c9b177aa20",
-  "status": "LOCAL_BASELINE_COMPLETED_WITH_QUALITY_GAPS_EXACT_REMOTE_CI_PENDING",
+  "status": "LOCAL_BASELINE_COMPLETED_WITH_QUALITY_GAPS_EXACT_REMOTE_CI_SUCCESS",
   "scope": "Fixed short-line ASCII/Chinese public keyword sources and independently specified source-line gold; not a model quality or full milestone acceptance.",
   "artifact": {
     "path": "core/target/agent-workbench-core-0.2.0-alpha.53.jar",
@@ -1116,8 +1116,20 @@
       "excludedDeleteProbeSamples": 48
     },
     "exactCommitCi": {
-      "status": "PENDING_AFTER_PUSH",
-      "commit": null
+      "status": "ORIGINAL_ATTEMPT_THREE_PLATFORM_SUCCESS_METADATA_ONLY",
+      "commit": "e626e7fe74d39438c5ccbdb5aadf8b330cd7e80d",
+      "runId": 47060971826,
+      "runAttempt": 1,
+      "conclusion": "success",
+      "runUrl": "https://github.com/lihe-he/multi-agent/actions/runs/47060971826",
+      "record": {
+        "path": "docs/qa/alpha53-ci-e626e7f.json",
+        "bytes": 48075,
+        "sha256": "e38a74206fb979d228bdd243393e87d8aba8858648fe3381d3677c0fbe591d57"
+      },
+      "artifactArchivesDownloaded": false,
+      "artifactArchiveDigestsVerified": false,
+      "scope": "Original run metadata and all terminal job/step conclusions; exact test counts and full archive bytes remain separately unverified."
     }
   },
   "preservedFailures": [

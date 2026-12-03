@@ -38,8 +38,8 @@ public final class PublicQueryService implements AutoCloseable {
     private final TextSnapshotCapture capture;
     private final QueryAuthorityResolver.GrantFacts grantFacts;
     private final RetrievalQueryQueue queue;
+    private final PublicSymbolQueries symbols;
     private final QueryCoordinator coordinator = new QueryCoordinator();
-    private final Map<String, Object> capabilities = obj("items", QueryCapabilities.keywordOnly().asList());
 
     public PublicQueryService(ExecutionStore store, WorkspaceRuntime runtime) {
         this(store, QueryAuthorities.host(store, runtime), new TextSnapshotCapture(), null);
@@ -53,14 +53,25 @@ public final class PublicQueryService implements AutoCloseable {
         this(store, QueryAuthorities.host(store, runtime), new TextSnapshotCapture(), grantFacts);
     }
 
-    @Autowired
     public PublicQueryService(ExecutionStore store, WorkspaceRuntime runtime, McpAccessRegistry grants) {
         this(store, QueryAuthorities.host(store, runtime), new TextSnapshotCapture(), grants);
     }
 
+    @Autowired
+    public PublicQueryService(ExecutionStore store, WorkspaceRuntime runtime, McpAccessRegistry grants, WorkbenchEngine engine) {
+        this(store, QueryAuthorities.host(store, runtime), new TextSnapshotCapture(), grants, engine.languageAnalysis(), TypeScriptAnalysisLauncher.Configuration.fromSystem());
+    }
+
     PublicQueryService(ExecutionStore store, QueryAuthorityResolver authorities, TextSnapshotCapture capture,
                        QueryAuthorityResolver.GrantFacts grantFacts) {
+        this(store, authorities, capture, grantFacts, null, null);
+    }
+
+    PublicQueryService(ExecutionStore store, QueryAuthorityResolver authorities, TextSnapshotCapture capture,
+                       QueryAuthorityResolver.GrantFacts grantFacts, LanguageAnalysisSupervisor supervisor,
+                       TypeScriptAnalysisLauncher.Configuration configuration) {
         this.store = store; this.authorities = authorities; this.capture = capture; this.grantFacts = grantFacts;
+        symbols = new PublicSymbolQueries(store, authorities, supervisor, configuration);
         this.queue = new RetrievalQueryQueue(store, new RetrievalQueryQueue.Handler() {
             @Override public RetrievalQueryQueue.ClaimResult claim(Map<String, Object> queued) {
                 return claimQueued(queued);
@@ -89,7 +100,7 @@ public final class PublicQueryService implements AutoCloseable {
         String authorityDigest = subject.authorityDigest();
         String captureScopeDigest = capturePolicyDigest(captureSubject);
         Optional<Map<String, Object>> replay = withCurrent(resolved, () -> {
-            ExecutionStore.RetrievalStart start = store.beginRetrievalQuery(queryId, requestId, subject, condition, capabilities,
+            ExecutionStore.RetrievalStart start = store.beginRetrievalQuery(queryId, requestId, subject, condition, capabilities(subject),
                 captureScopeDigest, "SYNCHRONOUS_QUERY_CREATED");
             if (!start.created()) return Optional.of(view(start.query(), 0, condition.limit()));
             if (!store.transitionRetrievalQuery(queryId, 0, "QUEUED", authorityDigest, "CAPTURING", "SYNCHRONOUS_CAPTURE_STARTED")) {
@@ -97,7 +108,10 @@ public final class PublicQueryService implements AutoCloseable {
             }
             return Optional.empty();
         });
-        if (replay.isPresent()) return replay.get();
+        if (replay.isPresent()) {
+            String replayId = str(map(replay.get(), "query"), "id");
+            return withReadableCurrent(resolved, replayId, () -> view(ownedQuery(resolved, replayId), 0, condition.limit()));
+        }
 
         return execute(resolved, queryId, condition, 1, () -> false);
     }
@@ -115,11 +129,12 @@ public final class PublicQueryService implements AutoCloseable {
         QuerySubject subject = resolved.ledger();
         String queryId = UUID.randomUUID().toString();
         String captureScopeDigest = capturePolicyDigest(resolved.capture());
-        Map<String, Object> queued = withCurrent(resolved, () -> {
+        String queuedId = withCurrent(resolved, () -> {
             ExecutionStore.RetrievalStart start = store.beginRetrievalQuery(queryId, str(body, "requestId"), subject,
-                condition, capabilities, captureScopeDigest, "ASYNC_QUERY_ENQUEUED");
-            return view(start.query(), 0, condition.limit());
+                condition, capabilities(subject), captureScopeDigest, "ASYNC_QUERY_ENQUEUED");
+            return str(start.query(), "id");
         });
+        Map<String, Object> queued = withReadableCurrent(resolved, queuedId, () -> view(ownedQuery(resolved, queuedId), 0, condition.limit()));
         queue.start();
         queue.signal();
         return queued;
@@ -134,14 +149,15 @@ public final class PublicQueryService implements AutoCloseable {
     }
 
     private Map<String, Object> cancel(Authorities resolved, String queryId, long expectedRevision) {
-        return withCurrent(resolved, () -> {
+        boolean changed = withCurrent(resolved, () -> {
             Map<String, Object> query = ownedQuery(resolved, queryId);
             long revision = ((Number) query.get("revision")).longValue();
             if (expectedRevision != revision) throw new ApiException(409, "查询状态已变化，请重新读取后取消");
-            boolean changed = store.requestRetrievalCancellation(queryId, revision, str(query, "authorityDigest"));
-            Map<String, Object> current = store.retrievalQuery(queryId);
-            return obj("query", safeQuery(current), "cancellationRequested", changed);
+            boolean requested = store.requestRetrievalCancellation(queryId, revision, str(query, "authorityDigest"));
+            if (requested && QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(str(map(query, "condition"), "kind"))) symbols.stop(queryId);
+            return requested;
         });
+        return withReadableCurrent(resolved, queryId, () -> obj("query", safeQuery(ownedQuery(resolved, queryId)), "cancellationRequested", changed));
     }
 
     private QueryCondition condition(Map<String, Object> body, QuerySubject subject) {
@@ -165,6 +181,11 @@ public final class PublicQueryService implements AutoCloseable {
             default -> throw new ApiException(403, "未解析查询主体");
         };
         if (!allowed.containsAll(condition.sourceKinds())) throw new ApiException(400, "查询来源与当前入口不一致");
+        if (QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(condition.kind())) {
+            if (subject.kind() == QuerySubject.Kind.PROJECT_GRANT) throw new ApiException(403, "MCP 项目授权不支持公共符号查询");
+            Set<QueryCondition.SourceKind> exact = subject.kind() == QuerySubject.Kind.TASK_USER ? Set.of(TASK_WORKSPACE) : Set.of(PROJECT_FILES);
+            if (!exact.equals(condition.sourceKinds())) throw new ApiException(400, "符号查询只接受当前入口的文件来源");
+        }
     }
 
     private RetrievalQueryQueue.ClaimResult claimQueued(Map<String, Object> queued) {
@@ -217,6 +238,11 @@ public final class PublicQueryService implements AutoCloseable {
         QuerySubject captureSubject = resolved.capture();
         String authorityDigest = subject.authorityDigest();
         requireSources(subject, condition);
+
+        if (QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(condition.kind())) {
+            symbols.execute(subject, queryId, condition, claimRevision, cancellationRequested);
+            return withReadableCurrent(resolved, queryId, () -> view(ownedQuery(resolved, queryId), 0, condition.limit()));
+        }
 
         long startedNanos = System.nanoTime();
         String startedAt = Instant.now().toString();
@@ -273,7 +299,7 @@ public final class PublicQueryService implements AutoCloseable {
     }
 
     private Map<String, Object> get(Authorities resolved, String queryId) {
-        return withCurrent(resolved, () -> {
+        return withReadableCurrent(resolved, queryId, () -> {
             Map<String, Object> query = ownedQuery(resolved, queryId);
             return view(query, 0, conditionLimit(query));
         });
@@ -288,7 +314,7 @@ public final class PublicQueryService implements AutoCloseable {
     }
 
     private Map<String, Object> candidates(Authorities resolved, String queryId, long after, int limit) {
-        return withCurrent(resolved, () -> {
+        return withReadableCurrent(resolved, queryId, () -> {
             Map<String, Object> query = ownedQuery(resolved, queryId);
             return obj("query", safeQuery(query), "page", store.retrievalCandidatePage(queryId, after, limit));
         });
@@ -339,6 +365,22 @@ public final class PublicQueryService implements AutoCloseable {
                 () -> authorities.withCurrentFacts(resolved.capture(), action));
         }
         return authorities.withCurrentFacts(resolved.capture(), action);
+    }
+
+    /**
+     * 锁外核对符号历史物理身份，并在最终读取的同一事实锁内复核原查询及证明版本。
+     */
+    private <T> T withReadableCurrent(Authorities resolved, String queryId, java.util.function.Supplier<T> action) {
+        var checked = symbols.inspectReadable(resolved.ledger(), ownedQuery(resolved, queryId));
+        return withCurrent(resolved, () -> {
+            checked.requireCurrentFacts(store, resolved.ledger());
+            return action.get();
+        });
+    }
+
+    private Map<String, Object> capabilities(QuerySubject subject) {
+        return obj("items", new QueryCapabilities(Map.of("KEYWORD", new QueryCapabilities.Capability(QueryCapabilities.State.AVAILABLE, "固定快照上的字面关键词查询"),
+            "SYMBOL", symbols.capability(subject), "SEMANTIC", new QueryCapabilities.Capability(QueryCapabilities.State.NOT_CONFIGURED, "未配置语义检索服务"))).asList());
     }
 
     private Map<String, Object> ownedQuery(Authorities resolved, String queryId) {

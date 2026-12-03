@@ -58,7 +58,7 @@ function command(command, args, env, directory) {
 
 function requireCapabilities(query) {
   const actual = Object.fromEntries((query.capabilities?.items ?? []).map(item => [item.name, item.state]));
-  assert.deepEqual(actual, { KEYWORD: 'AVAILABLE', SEMANTIC: 'NOT_CONFIGURED', SYMBOL: 'ACTOR_UNSUPPORTED' });
+  assert.deepEqual(actual, { KEYWORD: 'AVAILABLE', SEMANTIC: 'NOT_CONFIGURED', SYMBOL: 'NOT_CONFIGURED' });
   assert.equal(query.subject?.kind, 'PROJECT_USER'); assert.ok(query.taskId === null || query.taskId === '', 'Project query cannot carry task authority');
 }
 

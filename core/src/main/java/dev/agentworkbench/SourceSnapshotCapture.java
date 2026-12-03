@@ -1,6 +1,7 @@
 package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.publicsearch.QuerySubject;
 import dev.agentworkbench.runtime.SourceCaptureFiles;
 import dev.agentworkbench.runtime.SourceObjectStore;
 import java.io.IOException;
@@ -23,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import static dev.agentworkbench.Json.obj;
 
 /**
@@ -144,7 +146,7 @@ final class SourceSnapshotCapture {
             if (!rootIdentity.key().equals(text(workspaceIdentity, "fileKey"))) throw failure();
             SourceCaptureFiles.verify(pinned);
             try (SourceObjectStore.SnapshotWriter writer = objects.createGuardedSnapshot(snapshotId)) {
-                Capture state = new Capture(authority, root, pinned, writer);
+                Capture state = new Capture(new CaptureAccess(authority::permitsRead, relative -> mayTraverse(authority, relative), false), root, pinned, writer);
                 for (Library library : libraries.files) state.addCaptured("LIB", library.path, "LIB", writer.put(library.bytes));
                 state.walk(root, "", pinned, 0);
                 state.gap("capture-policy", "DEPENDENCY_CLOSURE_UNPROVEN", "DEPENDENCY_CLOSURE");
@@ -169,8 +171,51 @@ final class SourceSnapshotCapture {
         catch (Exception exception) { throw failure(); }
     }
 
+    /**
+     * 已解析公共主体只提供本次查询的捕获范围；当前授权及 SQL 发布仍由公共 Registry 复查。
+     */
+    Captured capturePublic(QuerySubject resolved, String queryId, String captureId, String snapshotId) {
+        if (Thread.holdsLock(store)) throw failure();
+        PublicSymbolCaptureAccess access = PublicSymbolCaptureAccess.from(resolved, queryId);
+        uuid(captureId); uuid(snapshotId);
+        if (captureId.equals(snapshotId) || queryId.equals(captureId) || queryId.equals(snapshotId)
+                || libraries.size() != TypeScriptAnalysisLauncher.LIBRARY_COUNT || libraries.byteLength() > SourceObjectStore.MAX_SNAPSHOT_BYTES) throw failure();
+        Path root = access.root();
+        try {
+            List<SourceCaptureFiles.Directory> pinned = SourceCaptureFiles.ancestors(root);
+            SourceCaptureFiles.Directory identity = pinned.getLast();
+            SourceCaptureFiles.verify(pinned);
+            try (SourceObjectStore.SnapshotWriter writer = objects.createGuardedSnapshot(snapshotId)) {
+                Capture state = new Capture(new CaptureAccess(access::permits, access::mayDescend, true), root, pinned, writer);
+                for (Library library : libraries.files) state.addCaptured("LIB", library.path, "LIB", writer.put(library.bytes));
+                state.walk(root, "", pinned, 0);
+                state.gap("capture-policy", "DEPENDENCY_CLOSURE_UNPROVEN", "DEPENDENCY_CLOSURE");
+                SourceCaptureFiles.verify(pinned);
+                List<Map<String, Object>> lookups = new ArrayList<>();
+                for (Map<String, Object> file : state.files) lookups.add(obj("namespace", file.get("namespace"), "path", file.get("path"), "role", file.get("role"),
+                    "required", true, "status", "CAPTURED".equals(file.get("state")) ? "FOUND" : "OMITTED", "sourceId", file.get("sourceId")));
+                long captured = state.files.stream().filter(file -> "CAPTURED".equals(file.get("state"))).count();
+                long omitted = state.files.size() - captured;
+                boolean sourceComplete = state.enumerationComplete && state.files.stream().noneMatch(file -> "PROJECT".equals(file.get("namespace")) && "OMITTED".equals(file.get("state")))
+                    && state.gaps.stream().noneMatch(gap -> !"DEPENDENCY_CLOSURE".equals(gap.get("impact")));
+                Map<String, Object> coverage = obj("schemaVersion", 1, "status", "PARTIAL", "universe", "EFFECTIVE_AUTHORIZED_SCOPE", "scopeDigest", access.scopeDigest(),
+                    "candidateCount", state.files.size(), "capturedCount", captured, "omissionCount", omitted + state.gaps.size(), "enumerationComplete", state.enumerationComplete,
+                    "sourceSetComplete", sourceComplete, "dependencyClosureComplete", false, "gaps", state.gaps);
+                Map<String, Object> manifest = access.manifest(captureId, snapshotId, identity);
+                manifest.putAll(obj("files", state.files, "lookups", lookups, "coverage", coverage));
+                String manifestJson = canonical(manifest), coverageJson = canonical(coverage);
+                List<SourceObjectStore.ObjectReference> refs = writer.verifyAll();
+                return new Captured(captureId, snapshotId, resolved.taskId(), resolved.authorityDigest(), manifestJson, coverageJson,
+                    hash(manifestJson.getBytes(StandardCharsets.UTF_8)), refs);
+            }
+        } catch (ApiException exception) { throw exception; }
+        catch (Exception exception) { throw failure(); }
+    }
+
+    private record CaptureAccess(Predicate<String> permitsRead, Predicate<String> mayDescend, boolean scopeBeforeCounting) { }
+
     private final class Capture {
-        private final SourceAuthorityResolver.Envelope authority;
+        private final CaptureAccess access;
         private final Path root;
         private final List<SourceCaptureFiles.Directory> rootDirectories;
         private final SourceObjectStore.SnapshotWriter writer;
@@ -181,8 +226,8 @@ final class SourceSnapshotCapture {
         private int projectFiles, directories;
         private long projectBytes;
 
-        private Capture(SourceAuthorityResolver.Envelope authority, Path root, List<SourceCaptureFiles.Directory> rootDirectories, SourceObjectStore.SnapshotWriter writer) {
-            this.authority = authority; this.root = root; this.rootDirectories = rootDirectories; this.writer = writer;
+        private Capture(CaptureAccess access, Path root, List<SourceCaptureFiles.Directory> rootDirectories, SourceObjectStore.SnapshotWriter writer) {
+            this.access = access; this.root = root; this.rootDirectories = rootDirectories; this.writer = writer;
         }
 
         private void walk(Path directory, String relative, List<SourceCaptureFiles.Directory> ancestors, int depth) {
@@ -196,7 +241,7 @@ final class SourceSnapshotCapture {
                 String name = root.relativize(child).toString().replace('\\', '/');
                 if (gitPath(name)) continue;
                 if (!path(name)) { incomplete("capture-path", "PATH_COLLISION"); continue; }
-                if (!authority.permitsRead(name) && !mayTraverse(authority, name)) continue;
+                if (!access.permitsRead().test(name) && !access.mayDescend().test(name)) continue;
                 if (projectFiles >= limits.projectFiles()) { incomplete(relative, "FILE_LIMIT"); break; }
                 try {
                     SourceCaptureFiles.verify(ancestors);
@@ -208,7 +253,7 @@ final class SourceSnapshotCapture {
                         walk(child, name, List.copyOf(nested), depth + 1);
                     } else if (kind == SourceCaptureFiles.Kind.LINK) {
                         incomplete(name, "SYMLINK_OR_REPARSE");
-                    } else if (authority.permitsRead(name)) {
+                    } else if (access.permitsRead().test(name)) {
                         if (kind != SourceCaptureFiles.Kind.FILE) omit(name, role(name), "SPECIAL_FILE");
                         else captureFile(child, name, ancestors);
                     }
@@ -225,6 +270,10 @@ final class SourceSnapshotCapture {
             List<Path> result = new ArrayList<>();
             try (var stream = Files.newDirectoryStream(directory)) {
                 for (Path entry : stream) {
+                    if (access.scopeBeforeCounting()) {
+                        String name = root.relativize(entry).toString().replace('\\', '/');
+                        if (gitPath(name) || !access.permitsRead().test(name) && !access.mayDescend().test(name)) continue;
+                    }
                     result.add(entry);
                     if (result.size() > limits.projectFiles() + limits.directories()) throw new DirectoryLimitException();
                 }

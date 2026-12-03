@@ -41,4 +41,4 @@ npm run test:retrieval-quality
 
 HTTP 协议错误、漏页、错误归属、内容摘要不符、失效正文泄露、输入或产物变化、进程未正常收尾使本次运行失败并返回非零退出码。报告保留已经执行及尚未执行的用例，不能因异常将失败样本从聚合中消失。
 
-本版只测 `KEYWORD_V1` 的项目文件、有效项目记忆和本项目会话来源。公共查询仍按真实响应展示 `SYMBOL=ACTOR_UNSUPPORTED`、`SEMANTIC=NOT_CONFIGURED`；SOURCE 运行器、模型推理、语义与混合排序、冷热配对及计划书第 12.4 节的完整任务效率评测均未评测。不增加公共符号主体、不借用 ROOT operation，也不据此宣布完整 T31、M1 或首发 M0 至 M3 验收完成。
+本入口只测 `KEYWORD_V1` 的项目文件、有效项目记忆和本项目会话来源。alpha.54 的隔离环境没有配置分析器，公共响应要求 `SYMBOL=NOT_CONFIGURED`、`SEMANTIC=NOT_CONFIGURED`；alpha.53 原响应与历史证据中的 `SYMBOL=ACTOR_UNSUPPORTED` 保留原样。公共符号由独立入口验收，不加入这份关键词质量分母。SOURCE 运行器、模型推理、语义与混合排序、冷热配对及计划书第 12.4 节的完整任务效率评测均未评测，不据此宣布完整 T31、M1 或首发 M0 至 M3 验收完成。

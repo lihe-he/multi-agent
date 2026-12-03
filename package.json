@@ -1,6 +1,6 @@
 {
   "name": "multi-agent-workbench",
-  "version": "0.2.0-alpha.53",
+  "version": "0.2.0-alpha.54",
   "description": "本地多 Agent 智能研发工作台",
   "private": true,
   "main": "desktop/main.cjs",
@@ -22,6 +22,8 @@
     "test:integration": "node tools/ci-smoke.mjs",
     "test:retrieval-quality": "node tools/retrieval-quality.mjs",
     "test:retrieval-quality:metrics": "node --test tools/retrieval-quality.test.mjs",
+    "test:public-symbols": "node tools/public-symbol-smoke.mjs",
+    "test:public-symbols:roundtrip": "node tools/language-analysis-smoke.mjs --public-symbols",
     "test:desktop": "node tools/desktop-smoke.cjs",
     "test:previews": "node --test desktop/preview-policy.test.cjs desktop/preview-host.test.cjs desktop/preview-ipc-policy.test.cjs",
     "test:previews:native": "node tools/preview-native-smoke.cjs",
