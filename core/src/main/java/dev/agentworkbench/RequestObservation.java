@@ -10,7 +10,11 @@ import com.fasterxml.jackson.databind.node.TextNode;
 import dev.agentworkbench.runtime.AgentToolSession;
 import dev.agentworkbench.runtime.ModelCallObserver;
 import dev.agentworkbench.runtime.NativeCliReceipt;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +40,7 @@ final class RequestObservation implements ModelCallObserver {
     private final int maxCalls;
     private final CheckpointLedger checkpoints;
     private final Function<Map<String, Object>, Map<String, Object>> stageInput;
+    private final Function<String, Map<String, Object>> completionChecker;
     @FunctionalInterface
     interface SelectionSource {
         Map<String, Object> withCurrent(Function<List<Map<String, Object>>, Map<String, Object>> consume);
@@ -44,6 +49,7 @@ final class RequestObservation implements ModelCallObserver {
     private final SelectionSource selectedItems;
     private String requestId = "";
     private String receiptId = "";
+    private String completionOutputDigest = "";
     /**
      * 核心规范摘要只随原成功压缩回执暂存，不进入实体账本。
      */
@@ -66,15 +72,23 @@ final class RequestObservation implements ModelCallObserver {
 
     RequestObservation(ExecutionStore store, WorkbenchCatalog catalog, String taskId, String runId, boolean reserved, BooleanSupplier cancelled, AtomicBoolean denied, Runnable before, AgentToolSession tools, int maxCalls, CheckpointLedger checkpoints,
                        Function<Map<String, Object>, Map<String, Object>> stageInput, SelectionSource selectedItems) {
+        this(store, catalog, taskId, runId, reserved, cancelled, denied, before, tools, maxCalls, checkpoints, stageInput, selectedItems, null);
+    }
+
+    RequestObservation(ExecutionStore store, WorkbenchCatalog catalog, String taskId, String runId, boolean reserved, BooleanSupplier cancelled, AtomicBoolean denied, Runnable before, AgentToolSession tools, int maxCalls, CheckpointLedger checkpoints,
+                       Function<Map<String, Object>, Map<String, Object>> stageInput, SelectionSource selectedItems,
+                       Function<String, Map<String, Object>> completionChecker) {
         this.store = store; this.catalog = catalog; this.taskId = taskId; this.runId = runId; this.reserved = reserved;
         this.cancelled = cancelled; this.denied = denied; this.before = before; this.tools = tools; this.maxCalls = maxCalls;
         this.checkpoints = checkpoints;
         this.stageInput = stageInput;
         this.selectedItems = selectedItems;
+        this.completionChecker = completionChecker;
     }
 
     private boolean prepareDispatch() {
         preparedSummary = null;
+        completionOutputDigest = "";
         if (cancelled.getAsBoolean()) return false;
         before.run();
         if (cancelled.getAsBoolean()) return false;
@@ -101,6 +115,7 @@ final class RequestObservation implements ModelCallObserver {
     }
 
     @Override public boolean hasRetrievalSelection() { return selectedItems != null; }
+    @Override public boolean hasCompletionCheck() { return completionChecker != null; }
 
     @Override
     public synchronized Map<String, Object> beginSelectedApiRequest(Map<String, Object> metadata) {
@@ -137,6 +152,7 @@ final class RequestObservation implements ModelCallObserver {
     @Override
     public synchronized void end(Map<String, Object> observation) {
         preparedSummary = null;
+        completionOutputDigest = "";
         if (requestId.isBlank()) return;
         Map<String, Object> safe = new LinkedHashMap<>(observation);
         boolean compaction = "CONTEXT_COMPACTION".equals(str(store.get("modelRequest", requestId), "requestKind"));
@@ -160,7 +176,55 @@ final class RequestObservation implements ModelCallObserver {
                 safe.put("errorType", "CLI_RECEIPT_INVALID");
             }
         }
-        store.finishModelRequest(requestId, safe); receiptId = "SUCCEEDED".equals(str(safe, "state")) ? requestId : ""; requestId = "";
+        store.finishModelRequest(requestId, safe);
+        receiptId = "SUCCEEDED".equals(str(safe, "state")) ? requestId : "";
+        requestId = "";
+        if (completionChecker != null && !receiptId.isBlank() && !compaction
+                && "API".equals(str(store.get("agentRun", runId), "engine"))) {
+            try {
+                JsonNode message = CONTEXT_JSON.readTree(str(observation, "outputPreview"));
+                if (message != null && message.isObject() && "assistant".equals(message.path("role").asText())
+                        && message.path("content").isTextual()
+                        && (!message.has("tool_calls") || message.get("tool_calls").isArray() && message.get("tool_calls").isEmpty())) {
+                    completionOutputDigest = completionDigest(message.get("content").textValue());
+                }
+            } catch (JsonProcessingException exception) { /* 未取得完整普通输出时不授权追加核查。 */ }
+        }
+    }
+
+    /**
+     * 核查只消费原成功普通响应的完整输出，既有调用与预算门禁继续约束后续请求。
+     */
+    @Override
+    public synchronized Map<String, Object> completionCheck(String output) {
+        if (completionChecker == null) return Map.of();
+        if (cancelled.getAsBoolean()) throw new ApiException(409, "原模型执行已停止，不能追加输出核查");
+        before.run();
+        if (cancelled.getAsBoolean() || !requestId.isBlank() || receiptId.isBlank() || completionOutputDigest.isBlank()
+                || output == null || !completionOutputDigest.equals(completionDigest(output))) {
+            throw new ApiException(409, "输出核查缺少原成功模型响应或完整内容");
+        }
+        Map<String, Object> receipt = store.get("modelRequest", receiptId);
+        if (!taskId.equals(str(receipt, "taskId")) || !runId.equals(str(receipt, "agentRunId"))
+                || !"SUCCEEDED".equals(str(receipt, "state")) || !"MODEL_RESPONSE".equals(str(receipt, "requestKind"))) {
+            throw new ApiException(409, "输出核查不属于原运行的成功普通模型响应");
+        }
+        completionOutputDigest = "";
+        return completionChecker.apply(output);
+    }
+
+    /**
+     * 摘要绑定原正文的 UTF-8 字节，不受检索元数据对象的类型与大小限制影响。
+     */
+    private static String completionDigest(String output) {
+        if (!StandardCharsets.UTF_8.newEncoder().canEncode(output)) {
+            throw new ApiException(409, "输出核查正文包含非法 Unicode 字符");
+        }
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(output.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("无法计算输出核查正文摘要", exception);
+        }
     }
 
     /**

@@ -4,6 +4,22 @@
 
 alpha.33 补充节点单次调用上限和 API 上下文压缩规则；不改变既有 DSL 版本、固定输入投影或历史节点尝试。
 
+## alpha.57 状态迁移与证据自检
+
+`REFLECT` 加入 DSL v1 的只读节点类型，与其他只读节点一样不能申请 write、verify 或 mcp。它可作为显式流程节点使用；成功响应仍需原模型请求、Worker 回执、固定输入和范围核验，不代替根验证与独立审查。
+
+协调器在本次运行内维护 `PENDING → READY → QUEUED → RUNNING → REFLECTING → 终态` 的合法迁移。只有全部依赖成功才能 READY，终态不回到队列；恢复保留已成功节点，持久在途或 UNKNOWN 不作为新节点派发。主循环使用条件唤醒与 50ms 有界观察，停止信号、超时和外部容量仍需要复核。它没有替代持久节点账本和原 Worker 身份。
+
+完成或失败收尾后，流程记录的 `stateMachine` 保存本次状态摘要及有界迁移轨迹，`traceScope` 为 `CURRENT_COORDINATOR_EXECUTION`。尚未排空的节点保持 UNKNOWN；存储失效时不宣称保存成功。摘要不是每步迁移的事务日志，不能拿来绕过 `WorkflowLedger` 的恢复检查。
+
+节点明确返回 `[NEEDS_EVIDENCE]`，或者 CRITIQUE/SYNTHESIS/REFLECT 的显式输入包含相同提案回显时，允许最多一次补充只读核查。核查只保留原权限中的 read/search，移除团队工具、委派、采纳、命令和外部 MCP；前后现场指纹必须一致。所有实际模型请求继续计入同一 AgentRun、节点 `maxCalls` 与原根开发预算，验证预留不可占用。
+
+补充核查通过原 Worker 私有 `OUTPUT_CHECK` 回调在同一个 API 循环内接续。宿主核对当前成功普通响应、原领取与完整正文摘要后，最多返回一次 followup，同时撤销原阶段输入桥；旧令牌和原输入读取器均不再可用。原消息、成功响应来源、响应轮与请求序号保持连续，第 99 响应轮后的下一普通请求仍先建立上下文检查点。未启用核查的运行不发送该回调；伪造旧正文或非成功普通响应不能用于追加核查。
+
+核查仍保留未决标记时节点为 `WAITING_INPUT`；所需核查因节点调用上限或根开发额度不足无法执行时为 `BUDGET_EXHAUSTED`。这两种情况不能发布通过证据。原始输出、最终输出、触发理由、核查次数与门禁状态分别保留在节点证据 `reflection` 和实际请求记录中，节点用量合计首次执行与核查请求，UNKNOWN、取消及失败沿用原操作边界。
+
+`ancestorAudit` 记录通过原节点校验的提案回执编号及去重文本数量；`distinctProposalOutputCount` 仅说明输出是否相同，`independentSupportStatus` 固定为 `UNVERIFIED`。它不能检测全部语义复述或证明独立来源。原始证据链与 T04 的完整验收继续实施。
+
 ## 原调用限定的阶段输入桥
 
 节点的私有 Worker 调用可以在输入准备、原领取和工作区写入归属全部建立后取得短期 `stage_` Bearer。`POST /api/mcp/stage-input/{id}` 只接受固定 MCP 协议的 `initialize`、`ping`、`tools/list` 和 `tools/call`；工具清单只有只读 `stage_input`。每次握手、调用和 GET 方法检查都会重新核验原任务、流程代次、节点尝试、AgentRun、输入准备 ACK、Worker 领取、权限、工作区写入身份、授权版本和输入摘要。返回值仅包含白名单身份、节点描述、声明输入及脱敏仓库规则。

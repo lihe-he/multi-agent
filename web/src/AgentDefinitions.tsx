@@ -1,22 +1,159 @@
-import { useState } from 'react';
-import { Bot, Plus } from 'lucide-react';
-import { post } from './api';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowDownToLine, Bot, Plus, Upload } from 'lucide-react';
+import { api, post } from './api';
 import type { AgentDefinition, Project, Route } from './types';
 import { Badge, Field, lines, Modal, SaveButton } from './ui';
 
 const capabilities = { read: '读取', search: '检索', write: '修改', verify: '验证命令', delegate: '继续委派', mcp: '已确认的 MCP' };
+const maxMarkdownBytes = 65536;
+type MarkdownExport = { fileName: string; markdown: string };
+type MarkdownPreview = {
+  valid: boolean;
+  parsed: { id?: string; name: string; role: string; instructions: string; capabilities: string[]; scope: string[]; maxCalls: number; enabled: boolean };
+  existing: { id: string; version: number; name: string } | null;
+  permissionBoundaryNote: string;
+};
+
 export function AgentDefinitions({ definitions, projects, routes, onRefresh }: { definitions: AgentDefinition[]; projects: Project[]; routes: Route[]; onRefresh: () => Promise<void> }) {
   const [editing, setEditing] = useState<AgentDefinition | null | undefined>(undefined);
+  const [importing, setImporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+
+  async function exportMarkdown(definitionId: string) {
+    setExportError('');
+    try {
+      const exported = await api<MarkdownExport>(`/agent-definitions/${encodeURIComponent(definitionId)}/markdown`);
+      const blob = new Blob([exported.markdown], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = exported.fileName || `${definitionId}.md`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setExportError((error as Error).message);
+    }
+  }
+
   return <section className="agent-definitions" aria-label="动态 Agent 定义">
-    <div className="agent-run-heading"><div><h2>动态副 Agent 定义</h2><p className="form-note">在任务计划中选择允许的定义；进行中的任务使用固定版本，实际能力受根授权和委派范围约束。</p></div><button className="button primary small" onClick={() => setEditing(null)}><Plus size={15} />新建副 Agent</button></div>
+    <div className="agent-run-heading"><div><h2>动态副 Agent 定义</h2><p className="form-note">在任务计划中选择允许的定义；进行中的任务使用固定版本，实际能力受根授权和委派范围约束。</p></div><div className="workflow-actions"><button className="button secondary small" onClick={() => setImporting(true)}><Upload size={15} />导入 Markdown 模板</button><button className="button primary small" onClick={() => setEditing(null)}><Plus size={15} />新建副 Agent</button></div></div>
+    {exportError && <p role="alert" className="form-error">{exportError}</p>}
     <div className="definition-grid">{definitions.map(definition => <article className="card definition-card" key={definition.id}>
       <header><Bot size={20} /><div><h3>{definition.name}</h3><p>{definition.role} · v{definition.version}</p></div><Badge state={definition.enabled ? 'ACTIVE' : 'DISABLED'} /></header>
       <p className="definition-instructions">{definition.instructions}</p><div className="definition-capabilities">{definition.capabilities.map(capability => <span className="chip" key={capability}>{capabilities[capability as keyof typeof capabilities] || capability}</span>)}</div>
       <dl><dt>路由</dt><dd>{routes.find(route => route.id === definition.routeId)?.name || '继承根任务路由'}</dd><dt>项目</dt><dd>{projects.find(project => project.id === definition.projectId)?.name || '全局可选'}</dd><dt>范围</dt><dd><code>{definition.scope.join('，')}</code></dd><dt>调用上限</dt><dd>{definition.maxCalls} 次，仍计入根预算</dd></dl>
-      <button className="button secondary small" onClick={() => setEditing(definition)}>编辑定义与模型</button>
+      <div className="workflow-actions"><button className="button secondary small" onClick={() => setEditing(definition)}>编辑定义与模型</button><button className="button secondary small" onClick={() => exportMarkdown(definition.id)}><ArrowDownToLine size={14} />导出 .md</button></div>
     </article>)}</div>{!definitions.length && <p className="muted-text">尚未配置动态副 Agent 定义。</p>}
     {editing !== undefined && <DefinitionDialog key={editing?.id || 'new'} definition={editing || undefined} projects={projects} routes={routes} onClose={() => setEditing(undefined)} onSaved={onRefresh} />}
+    {importing && <MarkdownImportDialog projects={projects} routes={routes} onClose={() => setImporting(false)} onImported={onRefresh} />}
   </section>;
+}
+
+function MarkdownImportDialog({ projects, routes, onClose, onImported }: { projects: Project[]; routes: Route[]; onClose: () => void; onImported: () => Promise<void> }) {
+  const [markdown, setMarkdown] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [routeId, setRouteId] = useState('');
+  const [preview, setPreview] = useState<MarkdownPreview | null>(null);
+  const [draftDefinitionId, setDraftDefinitionId] = useState(() => crypto.randomUUID());
+  const [definitionIdForPreview, setDefinitionIdForPreview] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [imported, setImported] = useState(false);
+  const [error, setError] = useState('');
+  const active = useRef(true);
+  const inFlight = useRef(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; request.current?.abort(); };
+  }, []);
+
+  function changeMarkdown(value: string) {
+    if (value !== markdown) {
+      setDraftDefinitionId(crypto.randomUUID());
+      setDefinitionIdForPreview(undefined);
+    }
+    setMarkdown(value);
+    setPreview(null);
+    setError(new TextEncoder().encode(value).length > maxMarkdownBytes ? 'Markdown 模板不能超过 64 KiB（UTF-8）。' : '');
+  }
+
+  async function readMarkdown(file?: File) {
+    if (!file || inFlight.current) return;
+    setPreview(null); setError('');
+    if (file.size > maxMarkdownBytes) {
+      setError('Markdown 模板不能超过 64 KiB（UTF-8）。');
+      return;
+    }
+    inFlight.current = true; setBusy(true);
+    try {
+      const content = await file.text();
+      if (active.current) changeMarkdown(content);
+    } catch {
+      if (active.current) setError('无法读取所选文件，请重新选择或粘贴模板内容。');
+    } finally {
+      inFlight.current = false;
+      if (active.current) setBusy(false);
+    }
+  }
+
+  async function checkPreview() {
+    if (inFlight.current || !markdown.trim()) return;
+    setPreview(null); setError('');
+    if (new TextEncoder().encode(markdown).length > maxMarkdownBytes) {
+      setError('Markdown 模板不能超过 64 KiB（UTF-8）。');
+      return;
+    }
+    inFlight.current = true; setBusy(true);
+    const controller = new AbortController(); request.current = controller;
+    try {
+      const checked = await api<MarkdownPreview>('/agent-definitions/markdown/preview', { method: 'POST', body: JSON.stringify({ markdown, projectId, ...(definitionIdForPreview ? { id: definitionIdForPreview } : {}) }), signal: controller.signal });
+      if (active.current && !controller.signal.aborted) {
+        setPreview(checked.valid ? checked : null);
+        if (checked.valid) setDefinitionIdForPreview(checked.parsed.id || draftDefinitionId);
+      }
+    } catch (failure) {
+      if (active.current && !controller.signal.aborted) setError((failure as Error).message);
+    } finally {
+      inFlight.current = false;
+      if (active.current) setBusy(false);
+    }
+  }
+
+  return <Modal title="导入 Markdown 职责模板" description="先校验职责与版本，再确认导入。模板中的宿主绑定字段与疑似凭据会被拒绝；实际权限受任务授权约束。" onClose={() => { if (!inFlight.current) onClose(); }}><form onSubmit={async event => {
+    event.preventDefault();
+    if (inFlight.current || (!imported && !preview?.valid)) return;
+    inFlight.current = true; setBusy(true); setError('');
+    let saved = imported;
+    try {
+      if (!imported && preview) {
+        await post('/agent-definitions/markdown/import', {
+          id: preview.parsed.id || draftDefinitionId,
+          markdown,
+          projectId,
+          routeId,
+          ...(preview.existing ? { expectedVersion: preview.existing.version } : {}),
+        });
+        saved = true;
+        if (active.current) setImported(true);
+      }
+      await onImported();
+      if (active.current) onClose();
+    } catch (failure) {
+      if (active.current) {
+        setPreview(null);
+        setError(saved ? `模板已导入，列表刷新失败：${(failure as Error).message}。请刷新职责列表。` : `${(failure as Error).message}。请重新校验并核对已有定义后再确认。`);
+      }
+    } finally {
+      inFlight.current = false;
+      if (active.current) setBusy(false);
+    }
+  }}><div className="form-body">
+    <Field label="选择本地 .md 文件（可选）"><input type="file" disabled={busy || imported} accept=".md,text/markdown,text/plain" onChange={event => { void readMarkdown(event.target.files?.[0]); event.target.value = ''; }} /></Field>
+    <Field label="Markdown 模板内容" hint="需包含 --- 包裹的 YAML 元数据与职责说明正文，最多 64 KiB（UTF-8）。"><textarea required disabled={busy || imported} rows={8} className="mono" value={markdown} onChange={event => changeMarkdown(event.target.value)} /></Field>
+    <div className="form-grid"><Field label="绑定模型路由"><select disabled={busy || imported} value={routeId} onChange={event => setRouteId(event.target.value)}><option value="">继承根任务路由</option>{routes.filter(route => route.engine === 'API').map(route => <option key={route.id} value={route.id}>{route.name} · {route.model}</option>)}</select></Field><Field label="绑定项目范围"><select disabled={busy || imported} value={projectId} onChange={event => { setProjectId(event.target.value); setPreview(null); setError(''); }}><option value="">全局可选</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></Field></div>
+    {preview && <div className="card workflow-card" role="region" aria-label="模板预览"><p><strong>预览通过：</strong>{preview.parsed.name}（{preview.parsed.role}） · 上限 {preview.parsed.maxCalls} 次</p><p className="form-note">能力：{preview.parsed.capabilities.join(', ')} · 范围：{preview.parsed.scope.join(', ')}</p>{preview.existing && <p className="form-note">将更新已有定义 <code>{preview.existing.id}</code>（当前 v{preview.existing.version} → v{preview.existing.version + 1}）</p>}<p className="form-note">{preview.permissionBoundaryNote}</p></div>}
+    {error && <p role="alert" className="form-error">{error}</p>}
+  </div><footer>{!imported && <button type="button" className="button secondary" disabled={busy || !markdown.trim() || new TextEncoder().encode(markdown).length > maxMarkdownBytes} onClick={checkPreview}>校验预览</button>}<button type="button" className="button secondary" disabled={busy} onClick={onClose}>{imported ? '关闭' : '取消'}</button><SaveButton busy={busy} disabled={!imported && !preview?.valid}>{imported ? '刷新职责列表' : '确认导入模板'}</SaveButton></footer></form></Modal>;
 }
 
 function DefinitionDialog({ definition, projects, routes, onClose, onSaved }: { definition?: AgentDefinition; projects: Project[]; routes: Route[]; onClose: () => void; onSaved: () => Promise<void> }) {

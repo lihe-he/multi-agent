@@ -842,14 +842,15 @@ public class WorkspaceRuntime {
         messages.add(object("role", "user", "content", prompt));
         List<Map<String, Object>> definitions = toolDefinitions(readOnly, mcpBindings);
         if (session != null) {
+            AgentToolSession initialSession = session;
             definitions.removeIf(tool -> {
                 String name = Objects.toString(((Map<?, ?>) tool.get("function")).get("name"), "");
-                if (mcpBindings.stream().anyMatch(binding -> name.equals(str(binding, "alias", "")))) return !AgentPermissions.has(session.permissions(), "mcp");
-                if (session.usesRootBuiltinTools()) return false;
-                try { AgentPermissions.requireTool(session.permissions(), name, object("path", "__definition_check__")); }
+                if (mcpBindings.stream().anyMatch(binding -> name.equals(str(binding, "alias", "")))) return !AgentPermissions.has(initialSession.permissions(), "mcp");
+                if (initialSession.usesRootBuiltinTools()) return false;
+                try { AgentPermissions.requireTool(initialSession.permissions(), name, object("path", "__definition_check__")); }
                 catch (IllegalArgumentException exception) {
                     String capability = switch (name) { case "list_files", "read_file", "inspect_file" -> "read"; case "search_files" -> "search"; case "write_file", "delete_file" -> "write"; case "run_command" -> "verify"; default -> ""; };
-                    return !AgentPermissions.has(session.permissions(), capability) || name.equals("run_command");
+                    return !AgentPermissions.has(initialSession.permissions(), capability) || name.equals("run_command");
                 }
                 return false;
             });
@@ -859,6 +860,7 @@ public class WorkspaceRuntime {
         Map<String, Map<String, Object>> mcpByAlias = new HashMap<>();
         for (Map<String, Object> binding : mcpBindings) mcpByAlias.put(str(binding, "alias", ""), binding);
         int requestRound = 0, responseTurns = 0, turnsSinceCompaction = 0;
+        boolean continuedForCheck = false;
         SelectionSize selectedSize = new SelectionSize();
         LinkedHashSet<String> sourceRequestIds = new LinkedHashSet<>();
         try {
@@ -937,6 +939,29 @@ public class WorkspaceRuntime {
                 if (toolCalls.isEmpty()) {
                     if (fileEdits.hasConflicts()) return result(-1, "文件版本冲突尚未重新读取处理：" + String.join("、", fileEdits.conflicts()), "WAITING_INPUT");
                     String answer = Objects.toString(message.get("content"), "");
+                    Map<String, Object> decision = acquireCall instanceof ModelCallObserver observer && observer.hasCompletionCheck()
+                        ? observer.completionCheck(answer) : Map.of();
+                    if (!decision.isEmpty()) {
+                        if (continuedForCheck || !decision.keySet().equals(Set.of("followupPrompt"))
+                                || !(decision.get("followupPrompt") instanceof String followup) || followup.isBlank()) {
+                            return result(-1, "当前运行只允许一次有效的只读核查", "FAILED");
+                        }
+                        continuedForCheck = true;
+                        readOnly = true;
+                        session = readOnlyContinuationSession(session);
+                        definitions = toolDefinitions(true, List.of());
+                        if (session != null) {
+                            Map<String, Object> permissions = session.permissions();
+                            definitions.removeIf(tool -> {
+                                String name = Objects.toString(((Map<?, ?>) tool.get("function")).get("name"), "");
+                                return !AgentPermissions.has(permissions, "search_files".equals(name) ? "search" : "read");
+                            });
+                        }
+                        sessionAliases = Set.of();
+                        mcpByAlias.clear();
+                        messages.add(object("role", "user", "content", "接下来只允许读取和检索原授权范围内的资料，禁止修改、命令、团队委派和外部 MCP。\n" + followup));
+                        continue;
+                    }
                     Map<String, Object> result = result(0, answer, "SUCCEEDED");
                     return result;
                 }
@@ -1063,6 +1088,27 @@ public class WorkspaceRuntime {
         } catch (ModelCallFailure e) { return e.result; }
         catch (CancellationException e) { return result(-1, "根任务已停止，不再派发模型或工具", "CANCELLED"); }
         catch (Exception e) { return result(-1, "模型调用中断，结果未知：" + e.getClass().getSimpleName(), "UNKNOWN"); }
+    }
+
+    /**
+     * 补充核查保留原资源与授权复核，只使用已有读取和检索范围。
+     */
+    private AgentToolSession readOnlyContinuationSession(AgentToolSession original) {
+        if (original == null) return null;
+        Map<String, Object> permissions = new LinkedHashMap<>(original.permissions());
+        Object rawCapabilities = permissions.get("capabilities");
+        List<?> granted = rawCapabilities instanceof List<?> values ? values : List.of();
+        permissions.put("capabilities", granted.stream().filter(capability -> Set.of("read", "search").contains(capability)).toList());
+        return new AgentToolSession() {
+            @Override public List<Map<String, Object>> definitions() { return List.of(); }
+            @Override public Map<String, Object> permissions() { return permissions; }
+            @Override public AutoCloseable acquireModel() { return original.acquireModel(); }
+            @Override public AutoCloseable acquireTool() { return original.acquireTool(); }
+            @Override public void checkCurrent() { original.checkCurrent(); }
+            @Override public Map<String, Object> invoke(String alias, Map<String, Object> arguments) {
+                return object("state", "REJECTED", "error", "输出核查只允许读取和检索");
+            }
+        };
     }
 
     /**

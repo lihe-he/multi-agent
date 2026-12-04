@@ -143,6 +143,11 @@ final class WorkflowLedger {
     void finish(String attemptId, String state, String reason) {
         synchronized (store) {
             Map<String, Object> attempt = active(attemptId), workflow = current(str(attempt, "workflowRunId")), agent = store.get("agentRun", str(attempt, "agentRunId"));
+            Map<String, Object> evidence = store.find("evidence", str(agent, "evidenceId"));
+            if (evidence != null && attemptId.equals(str(evidence, "workflowNodeAttemptId"))
+                    && str(attempt, "workflowRunId").equals(str(evidence, "workflowRunId"))) {
+                attempt.putAll(obj("evidenceId", evidence.get("id"), "resultVersion", agent.get("resultVersion")));
+            }
             if ("SUCCEEDED".equals(state)) {
                 proof(attempt, false);
                 attempt.putAll(obj("evidenceId", agent.get("evidenceId"), "resultVersion", agent.get("resultVersion"), "proofDigest", proofDigest(attempt)));
@@ -191,6 +196,19 @@ final class WorkflowLedger {
             }
             workflow.putAll(obj("state", state, "reason", reason, "updatedAt", now()));
             store.commitRecords(Map.of("workflowRun", List.of(workflow)), str(workflow, "taskId"), "WORKFLOW_STATE", "流程：" + state + " · " + reason);
+        }
+    }
+
+    /**
+     * 将单次运行的状态机轨迹与当前阶段摘要持久化到流程记录中。
+     */
+    void recordStateMachine(String runId, Map<String, Object> summary) {
+        synchronized (store) {
+            Map<String, Object> workflow = current(runId);
+            if (!runId.equals(str(summary, "workflowRunId"))) throw new ApiException(409, "状态机摘要不属于当前流程运行");
+            workflow.put("stateMachine", summary);
+            workflow.put("updatedAt", now());
+            store.commitRecords(Map.of("workflowRun", List.of(workflow)), str(workflow, "taskId"), null, null);
         }
     }
 

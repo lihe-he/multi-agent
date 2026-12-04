@@ -451,6 +451,10 @@ public final class WorkerProcessMain {
             }
             @Override public void end(Map<String, Object> observation) { receiptId = java.util.Objects.toString(callback("MODEL_END", obj("observation", observation)), ""); }
             @Override public String lastRequestId() { return receiptId; }
+            @Override public boolean hasCompletionCheck() { return bool(parameters, "hasCompletionCheck", false); }
+            @Override public Map<String, Object> completionCheck(String output) {
+                return hasCompletionCheck() ? valueMap(callback("OUTPUT_CHECK", obj("requestId", receiptId, "output", output))) : obj();
+            }
             @Override public String redactContextSummary(String summary) {
                 Object safe = callback("CONTEXT_SUMMARY_REDACT", obj("requestId", receiptId, "summary", summary));
                 if (!(safe instanceof String text)) throw new IllegalStateException("核心上下文摘要缺少脱敏回执");

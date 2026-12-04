@@ -28,6 +28,24 @@
 
 能力仅接受 read、search、write、verify、delegate、mcp。maxCalls 默认为 8，alpha.33 起接受 1–1000 的整数。范围是 1–100 项项目内相对路径或 glob，反斜线规范为正斜线，拒绝绝对路径、盘符、`..` 和无效 glob。空 routeId 继承根路由，空 projectId 表示全局可选。字段不是命令或系统权限授权。
 
+### alpha.57 Markdown 职责交换
+
+资源页的“动态副 Agent 定义”支持导出 `.md`，以及本地文件或粘贴内容的校验预览、确认导入。模板格式为 `---` 包围的 YAML frontmatter 和非空 Markdown 职责正文。frontmatter 只接受 `schemaVersion`（当前为 1）、可选 `id`、`name`、`role`、`capabilities`、可选 `scope`、`maxCalls`、`enabled`。能力和范围必须为字符串清单；数值、布尔及文字分别检查实际类型。模板总量最多 64 KiB UTF-8，职责正文仍受 24000 字符限制。
+
+YAML 使用现有 SnakeYAML 安全构造器，拒绝重复键、集合别名、自定义对象和超限嵌套；标量别名解析后仍须通过字段实际类型校验。未知或宿主字段（例如 routeId、projectId、credentials）与支持模式内的疑似秘密会返回 400，不静默丢弃。
+
+| 路由 | 行为 |
+| --- | --- |
+| `GET /api/agent-definitions/{id}/markdown` | 返回 fileName、markdown、原定义 version 与已省略的宿主绑定字段清单 |
+| `POST /api/agent-definitions/markdown/preview` | 接受 markdown、可选 id/projectId；只解析校验，返回 parsed 和当前 existing 版本，不写定义 |
+| `POST /api/agent-definitions/markdown/import` | 接受 markdown、可选 id/projectId/routeId/expectedVersion；保存前重新解析并沿用定义版本 CAS |
+
+导出不携带宿主项目、路由或凭据。导入时由当前宿主显式选择项目与 API 路由；若 body 指定 id，须与模板中已有 id 相同，无模板 id 时可用稳定 id 防止回执丢失后的重试重复创建。已有定义必须携带当前 expectedVersion，版本冲突返回 409；对已不存在的定义提交更新版本也被拒绝。省略 id 的直接 API 调用属于单次创建，需要重试保证的调用方应提供稳定 id。
+
+进行中任务继续使用固定职责快照，导入不会修改它们的任务授权、根预算或路由硬锁。疑似秘密模式与宿主已知凭据脱敏均有覆盖边界，不能视为识别所有秘密的证明；完整修订浏览、试运行和回退仍属于后续 T32 工作。
+
+`npm run test:agent-markdown` 在独立数据目录启动当前 JAR，检查真实 HTTP 预览、稳定编号、版本冲突、导出和重启后的记录保留；结果保存在 `.runtime/agent-markdown-http-*/receipt.json`。该验证不调用外部模型，已接入三平台 CI；本机成功仍不代替三端实际运行结果。
+
 `POST /api/tasks` 增加可选 collaboration 对象：
 
 ```json

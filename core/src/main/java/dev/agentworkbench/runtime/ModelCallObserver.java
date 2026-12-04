@@ -13,6 +13,13 @@ public interface ModelCallObserver extends BooleanSupplier {
     default String lastRequestId() { return ""; }
 
     /**
+     * 无工具调用的成功输出可申请一次只读核查；空决定结束当前运行。
+     */
+    default Map<String, Object> completionCheck(String output) { return Map.of(); }
+
+    default boolean hasCompletionCheck() { return false; }
+
+    /**
      * 只有获得任务显式检索选择的原模型阶段才由核心构造最终 HTTP 请求。
      */
     default boolean hasRetrievalSelection() { return false; }

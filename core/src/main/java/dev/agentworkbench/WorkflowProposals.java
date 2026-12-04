@@ -80,7 +80,7 @@ final class WorkflowProposals {
             + "\n用户的生成要求：" + str(generation, "instructions") + "\n允许引用的固定职责定义：" + mapper.writeValueAsString(generation.get("agentDefinitions"))
             + "\n最终输出一个 JSON 对象，仅包含 name 和 dsl。name 最多 160 字符。dsl 只包含 dslVersion（1）、inputs（goal/contract/context/baseline）、maxParallel（1 至 6）和 nodes（1 至 64 个）。"
             + "\n每个节点包含 id、kind、title、role、goal、definitionId、definitionVersion、dependencies、inputs、outputs、scope、permissions、maxCalls、timeoutSeconds、acceptance、termination。"
-            + "\nid 使用英文字母开头的字母、数字、下划线或连字符；不能使用 baseline/workflow/verify/review/delivery/prepare。kind 为 INVESTIGATE、DESIGN、PROPOSAL、CRITIQUE、SYNTHESIS 或 IMPLEMENT。"
+            + "\nid 使用英文字母开头的字母、数字、下划线或连字符；不能使用 baseline/workflow/verify/review/delivery/prepare。kind 为 INVESTIGATE、DESIGN、PROPOSAL、CRITIQUE、SYNTHESIS、REFLECT 或 IMPLEMENT。"
             + "\n依赖必须无环。输入只能引用声明的根输入或实际祖先的唯一逻辑输出。definitionId 和 definitionVersion 必须来自上面清单。权限与调用上限不能超出该职责，文件范围只能为项目内相对路径或 glob。"
             + "\n只有 IMPLEMENT 可声明 write、verify、mcp；PROPOSAL 不能 delegate，必须独立调查。每节点至少 read，timeoutSeconds 为 1 至 900。所有节点填写可核对的验收和终止条件。"
             + "\n主副调查、圆桌独立提案与交叉质疑、实现阶段可按目标组合。模型执行容量仍为二，路由与根硬锁定约束保持。节点结果不能代替根必要验证、独立审查和人工验收，这些门禁由根任务执行。"

@@ -1,0 +1,50 @@
+[
+  {
+    "repository": "milind-soni/OpenMausBot",
+    "commit": "325c5c843e397740aef9382aef50dfe9791e245e",
+    "path": "server/board/state.ts",
+    "url": "https://raw.githubusercontent.com/milind-soni/OpenMausBot/325c5c843e397740aef9382aef50dfe9791e245e/server/board/state.ts",
+    "sha256": "c7825a6fac511f8c1c48c8fa0e72777c02251ce706a5a0c1c09303d2afd82160",
+    "bytes": 10988
+  },
+  {
+    "repository": "milind-soni/OpenMausBot",
+    "commit": "325c5c843e397740aef9382aef50dfe9791e245e",
+    "path": "server/board/dispatcher.ts",
+    "url": "https://raw.githubusercontent.com/milind-soni/OpenMausBot/325c5c843e397740aef9382aef50dfe9791e245e/server/board/dispatcher.ts",
+    "sha256": "62a87e09a767eeb2d090e6d005c526a229e0073cddbc979cdcdad4256c6b9413",
+    "bytes": 11712
+  },
+  {
+    "repository": "milind-soni/OpenMausBot",
+    "commit": "325c5c843e397740aef9382aef50dfe9791e245e",
+    "path": "server/bot-folder.ts",
+    "url": "https://raw.githubusercontent.com/milind-soni/OpenMausBot/325c5c843e397740aef9382aef50dfe9791e245e/server/bot-folder.ts",
+    "sha256": "b231560c84bb1694caffade4fa89c01e28e153f0f60b4824d5b367177c20c348",
+    "bytes": 3855
+  },
+  {
+    "repository": "milind-soni/OpenMausBot",
+    "commit": "325c5c843e397740aef9382aef50dfe9791e245e",
+    "path": "server/bot-folder-files.ts",
+    "url": "https://raw.githubusercontent.com/milind-soni/OpenMausBot/325c5c843e397740aef9382aef50dfe9791e245e/server/bot-folder-files.ts",
+    "sha256": "8a18a55a65384ef336fd30f941a726eaeb0405b37224c7b537aeb585716a26d3",
+    "bytes": 2111
+  },
+  {
+    "repository": "stablyai/orca",
+    "commit": "117597b0609da963a122b303155b9cca5aa16b74",
+    "path": "docs/site/content/docs/cli/orchestration.mdx",
+    "url": "https://raw.githubusercontent.com/stablyai/orca/117597b0609da963a122b303155b9cca5aa16b74/docs/site/content/docs/cli/orchestration.mdx",
+    "sha256": "7473a0f787b730ba3b4b1dc29a2bc0c73256a719224a3287210eba0e4091c4ad",
+    "bytes": 16351
+  },
+  {
+    "repository": "stablyai/orca",
+    "commit": "117597b0609da963a122b303155b9cca5aa16b74",
+    "path": "src/shared/bot-soul.ts",
+    "url": "https://raw.githubusercontent.com/stablyai/orca/117597b0609da963a122b303155b9cca5aa16b74/src/shared/bot-soul.ts",
+    "sha256": "fbaeac209fafe0ffdc252f2ae198364aade7a61f59555859df6adcadc8f2936f",
+    "bytes": 1043
+  }
+]

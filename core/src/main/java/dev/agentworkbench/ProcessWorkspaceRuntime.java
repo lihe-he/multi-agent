@@ -166,7 +166,7 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
         };
         AgentToolSession tools = observer.tools();
         return objectValue(invoke("RUN", obj("route", route, "apiKey", apiKey, "workspace", workspace, "prompt", prompt, "readOnly", readOnly, "scope", scope,
-            "hasTools", tools != null, "usesRootBuiltinTools", tools != null && tools.usesRootBuiltinTools(), "hasCheckpoints", !observer.checkpointContext().isEmpty(), "hasRetrievalSelection", observer.hasRetrievalSelection(), "definitions", tools == null ? List.of() : tools.definitions(), "permissions", tools == null ? obj() : tools.permissions(), "mcpBindings", mcpBindings),
+            "hasTools", tools != null, "usesRootBuiltinTools", tools != null && tools.usesRootBuiltinTools(), "hasCheckpoints", !observer.checkpointContext().isEmpty(), "hasRetrievalSelection", observer.hasRetrievalSelection(), "hasCompletionCheck", observer.hasCompletionCheck(), "definitions", tools == null ? List.of() : tools.definitions(), "permissions", tools == null ? obj() : tools.permissions(), "mcpBindings", mcpBindings),
             cancelled, log, observer, mcpInvoker));
     }
 
@@ -334,6 +334,7 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
         final Map<String, AutoCloseable> resources = new LinkedHashMap<>();
         long callbacks;
         boolean requestInFlight;
+        boolean readOnlyContinuation;
         boolean closed;
         volatile StageInputMcpRegistry.Handle stageInput;
         final AtomicBoolean stageInputRevoked = new AtomicBoolean();
@@ -375,7 +376,7 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
             callbackLock.lock();
             try {
                 synchronized (store) {
-                    if (closed || cancelSent.get() || stageInputRevoked.get() || invocations.get(id) != this || !claim.active.get() || claim.sequence != sequence
+                    if (closed || readOnlyContinuation || cancelSent.get() || stageInputRevoked.get() || invocations.get(id) != this || !claim.active.get() || claim.sequence != sequence
                             || claims.get(str(claim.lease, "operationId")) != claim || stageInput == null) throw new ApiException(403, "阶段输入的原调用已经结束");
                     requireCurrent(claim, cancelled);
                     Map<String, Object> lease = store.get("workerLease", str(claim.lease, "id"));
@@ -450,6 +451,23 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                     if (!requestInFlight || observer == null) throw new ApiException(409, "模型回执缺少原请求派发");
                     observer.end(map(arguments, "observation")); requestInFlight = false; yield observer.lastRequestId();
                 }
+                case "OUTPUT_CHECK" -> {
+                    if (observer == null || !observer.hasCompletionCheck()) throw new ApiException(403, "原运行没有输出核查能力");
+                    requireSuccessfulRequest(str(arguments, "requestId"), "MODEL_RESPONSE");
+                    if (!arguments.keySet().equals(Set.of("requestId", "output")) || !(arguments.get("output") instanceof String output)) {
+                        throw new ApiException(400, "输出核查参数无效");
+                    }
+                    Map<String, Object> decision = observer.completionCheck(output);
+                    if (!decision.isEmpty()) {
+                        if (readOnlyContinuation || !decision.keySet().equals(Set.of("followupPrompt"))
+                                || !(decision.get("followupPrompt") instanceof String followup) || followup.isBlank()) {
+                            throw new ApiException(409, "当前运行只允许一次有效的只读核查");
+                        }
+                        readOnlyContinuation = true;
+                        revokeStageInput();
+                    }
+                    yield decision;
+                }
                 case "CONTEXT_SUMMARY_REDACT" -> {
                     requireCompactionReceipt(arguments);
                     if (!arguments.keySet().equals(Set.of("requestId", "summary")) || !(arguments.get("summary") instanceof String summary)) throw new ApiException(400, "上下文摘要脱敏参数无效");
@@ -481,13 +499,15 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                     if (resource == null) throw new ApiException(409, "资源回执不属于原申请或已经释放");
                     resource.close(); yield true;
                 }
-                case "INBOX" -> { if (tools == null) throw new ApiException(403, "原调用没有团队收件箱"); yield tools.inbox(); }
+                case "INBOX" -> { if (tools == null) throw new ApiException(403, "原调用没有团队收件箱"); yield readOnlyContinuation ? List.of() : tools.inbox(); }
                 case "TOOL" -> {
                     requireReceipt(arguments); if (tools == null) throw new ApiException(403, "原调用没有团队工具");
+                    if (readOnlyContinuation) throw new ApiException(403, "输出核查不允许团队工具");
                     yield tools.invoke(str(arguments, "alias"), map(arguments, "arguments"), str(arguments, "requestId"), str(arguments, "toolCallId"));
                 }
                 case "MCP" -> {
                     requireReceipt(arguments); if (mcp == null) throw new ApiException(403, "原调用没有固定 MCP 工具");
+                    if (readOnlyContinuation) throw new ApiException(403, "输出核查不允许固定 MCP 工具");
                     yield mcp.invoke(str(arguments, "alias"), str(arguments, "requestId"), str(arguments, "toolCallId"));
                 }
                 default -> throw new IllegalArgumentException("核心回调未获支持");

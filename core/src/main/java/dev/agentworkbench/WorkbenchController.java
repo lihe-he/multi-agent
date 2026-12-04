@@ -369,6 +369,15 @@ public class WorkbenchController {
     @PostMapping("/agent-definitions")
     public Map<String, Object> saveAgentDefinition(@RequestBody Map<String, Object> body) { return catalog.saveAgentDefinition(body); }
 
+    @GetMapping("/agent-definitions/{id}/markdown")
+    public Map<String, Object> exportAgentDefinitionMarkdown(@PathVariable String id) { return catalog.exportAgentDefinitionMarkdown(id); }
+
+    @PostMapping("/agent-definitions/markdown/preview")
+    public Map<String, Object> previewAgentDefinitionMarkdown(@RequestBody Map<String, Object> body) { return catalog.previewAgentDefinitionMarkdown(body); }
+
+    @PostMapping("/agent-definitions/markdown/import")
+    public Map<String, Object> importAgentDefinitionMarkdown(@RequestBody Map<String, Object> body) { return catalog.importAgentDefinitionMarkdown(body); }
+
     @GetMapping("/tasks/{id}/team")
     public Map<String, Object> team(@PathVariable String id) { return store.team(id); }
 

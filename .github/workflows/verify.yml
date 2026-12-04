@@ -83,6 +83,8 @@ jobs:
         run: npm run build --prefix web
       - name: Full local protocol lifecycle
         run: node tools/ci-smoke.mjs
+      - name: Portable agent Markdown import, CAS and restart lifecycle
+        run: npm run test:agent-markdown
       - name: Retrieval quality scoring guards
         run: npm run test:retrieval-quality:metrics
       - name: Fixed public keyword retrieval quality baseline
@@ -260,6 +262,8 @@ jobs:
             .runtime/themes-desktop-*/probe-classes/
             .runtime/bundled-workspace-writer-*/
             .runtime/process-recovery-*/
+            .runtime/agent-markdown-http-*/receipt.json
+            .runtime/agent-markdown-http-*/core-*.log
             .runtime/dispatch-queue-*/reports/
             .runtime/dispatch-queue-*/fixture-classes/
             .runtime/dispatch-queue-*/queue-data/workbench.sqlite*

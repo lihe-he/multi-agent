@@ -8,6 +8,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -112,6 +113,80 @@ public class WorkbenchCatalog {
             "instructions", required(input, "instructions", 24000), "capabilities", AgentPermissions.capabilities(input.get("capabilities")),
             "scope", AgentPermissions.scope(input.get("scope")), "maxCalls", maxCalls, "enabled", bool(input, "enabled", true), "updatedAt", now());
         return store.saveAgentDefinition(definition, previous);
+    }
+
+    /**
+     * 导出指定职责定义为无凭据、无宿主绑定的可移植 Markdown 模板。
+     */
+    public Map<String, Object> exportAgentDefinitionMarkdown(String definitionId) {
+        Map<String, Object> definition = store.get("agentDefinition", definitionId);
+        return AgentDefinitionMarkdown.exportMarkdown(definition, this);
+    }
+
+    /**
+     * 预览校验可移植 Markdown 职责模板，不写入数据库或增加权限。
+     */
+    public Map<String, Object> previewAgentDefinitionMarkdown(Map<String, Object> body) {
+        validateAgentDefinitionMarkdownRequest(body, Set.of("markdown", "projectId", "id"));
+        String projectId = str(body, "projectId").trim();
+        if (!projectId.isBlank()) {
+            store.get("project", projectId);
+        }
+        Map<String, Object> parsed = parseAgentDefinitionMarkdownRequest(body);
+        String targetId = str(parsed, "id");
+        Map<String, Object> existing = targetId.isBlank() ? null : store.find("agentDefinition", targetId);
+        return obj(
+            "valid", true,
+            "parsed", parsed,
+            "projectId", projectId,
+            "existing", existing == null ? null : obj("id", existing.get("id"), "version", existing.get("version"), "name", existing.get("name")),
+            "permissionBoundaryNote", "导入仅保存角色职责与能力上限声明；进行中任务保留原快照版本，实际权限仍受根任务完成约定交集约束。"
+        );
+    }
+
+    /**
+     * 导入可移植 Markdown 职责模板；更新已有定义时必须核对 expectedVersion。
+     */
+    public Map<String, Object> importAgentDefinitionMarkdown(Map<String, Object> body) {
+        validateAgentDefinitionMarkdownRequest(body, Set.of("markdown", "projectId", "routeId", "expectedVersion", "id"));
+        Map<String, Object> parsed = parseAgentDefinitionMarkdownRequest(body);
+        parsed.put("projectId", str(body, "projectId").trim());
+        parsed.put("routeId", str(body, "routeId").trim());
+        if (body.containsKey("expectedVersion")) {
+            Object version = body.get("expectedVersion");
+            if (!(version instanceof Integer || version instanceof Long) || ((Number) version).longValue() < 1
+                    || ((Number) version).longValue() > Integer.MAX_VALUE) {
+                throw new ApiException(400, "expectedVersion 必须为正整数");
+            }
+            if (str(parsed, "id").isBlank() || store.find("agentDefinition", str(parsed, "id")) == null) {
+                throw new ApiException(409, "待更新的 Agent 定义不存在，请重新预览");
+            }
+            parsed.put("expectedVersion", body.get("expectedVersion"));
+        }
+        return saveAgentDefinition(parsed);
+    }
+
+    private static void validateAgentDefinitionMarkdownRequest(Map<String, Object> body, Set<String> allowedFields) {
+        if (body == null || !allowedFields.containsAll(body.keySet()) || !(body.get("markdown") instanceof String)) {
+            throw new ApiException(400, "职责模板请求需要 markdown 文字，且不能包含未支持的字段");
+        }
+        for (String field : List.of("projectId", "routeId", "id")) {
+            if (body.containsKey(field) && !(body.get(field) instanceof String)) {
+                throw new ApiException(400, field + " 必须为文字");
+            }
+        }
+    }
+
+    private static Map<String, Object> parseAgentDefinitionMarkdownRequest(Map<String, Object> body) {
+        Map<String, Object> parsed = new LinkedHashMap<>(AgentDefinitionMarkdown.parse(str(body, "markdown")));
+        if (body.containsKey("id")) {
+            String definitionId = AgentDefinitionMarkdown.requireDefinitionId(str(body, "id"));
+            if (parsed.containsKey("id") && !definitionId.equals(str(parsed, "id"))) {
+                throw new ApiException(400, "请求编号与 Markdown 职责模板编号不一致");
+            }
+            parsed.put("id", definitionId);
+        }
+        return parsed;
     }
 
     public Map<String, Object> importProject(Map<String, Object> body) {

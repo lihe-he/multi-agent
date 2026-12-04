@@ -7,7 +7,7 @@ import './workflow.css';
 
 export const workflowPath = (id: string) => `/workflows/${encodeURIComponent(id)}`;
 export const workflowVersionPath = (id: string, version: number) => `${workflowPath(id)}/versions/${version}`;
-const kinds: Record<string, string> = { INVESTIGATE: '调查', DESIGN: '方案', PROPOSAL: '独立提案', CRITIQUE: '交叉质疑', SYNTHESIS: '汇总', IMPLEMENT: '实现' };
+const kinds: Record<string, string> = { INVESTIGATE: '调查', DESIGN: '方案', PROPOSAL: '独立提案', CRITIQUE: '交叉质疑', SYNTHESIS: '汇总', REFLECT: '证据核查', IMPLEMENT: '实现' };
 const rootInputs: Record<string, string> = { goal: '任务目标', contract: '完成约定', context: '项目上下文', baseline: '基线版本' };
 const pendingReadiness = new WeakMap<Connection, Map<symbol, Map<string, Promise<WorkflowReadiness>>>>();
 

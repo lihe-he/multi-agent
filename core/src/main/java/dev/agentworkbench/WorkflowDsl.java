@@ -19,7 +19,7 @@ import static dev.agentworkbench.Json.*;
  */
 final class WorkflowDsl {
     static final int VERSION = 1;
-    static final Set<String> KINDS = Set.of("INVESTIGATE", "DESIGN", "PROPOSAL", "CRITIQUE", "SYNTHESIS", "IMPLEMENT");
+    static final Set<String> KINDS = Set.of("INVESTIGATE", "DESIGN", "PROPOSAL", "CRITIQUE", "SYNTHESIS", "REFLECT", "IMPLEMENT");
     private static final Set<String> ROOT_FIELDS = Set.of("dslVersion", "inputs", "maxParallel", "nodes");
     private static final Set<String> NODE_FIELDS = Set.of("id", "kind", "title", "role", "goal", "definitionId", "definitionVersion",
         "dependencies", "inputs", "outputs", "scope", "permissions", "maxCalls", "timeoutSeconds", "acceptance", "termination");

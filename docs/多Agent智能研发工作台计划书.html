@@ -26,10 +26,11 @@ code{font-family:Consolas,monospace;background:#f1f4f6;padding:1px 4px;border-ra
 </style>
 </head>
 <body>
-<nav aria-label="章节目录"><p class="nav-title">研发工作台计划书</p><p class="nav-note">版本 1.1 · 2026 年 11 月 5 日</p><ol><li><a href="#section-1">1 产品目标与已确定的方向</a></li><li><a href="#section-2">2 用户流程与工作台界面</a></li><li><a href="#section-3">3 任务准入与可执行计划</a></li><li><a href="#section-4">4 三种协作模式与阶段切换</a></li><li><a href="#section-5">5 项目地图与持续记忆</a></li><li><a href="#section-6">6 一致上下文与协作信息交换</a></li><li><a href="#section-7">7 模型能力与全局资源调度</a></li><li><a href="#section-8">8 MCP 与工具执行管理</a></li><li><a href="#section-9">9 持久执行与自动恢复</a></li><li><a href="#section-10">10 工作环境与成果整合</a></li><li><a href="#section-11">11 验证审查与证据完整性</a></li><li><a href="#section-12">12 模型与整体研发效率优化</a></li><li><a href="#section-13">13 长期运行与数据生命周期</a></li><li><a href="#section-14">14 自主程度与持续改进</a></li><li><a href="#section-15">15 技术架构与接口边界</a></li><li><a href="#section-16">16 默认策略与配置</a></li><li><a href="#section-17">17 实施里程碑与交付门槛</a></li><li><a href="#section-18">18 测试验收与运行保证</a></li><li><a href="#section-19">19 本次新增内容与章节对应</a></li></ol></nav>
+<nav aria-label="章节目录"><p class="nav-title">研发工作台计划书</p><p class="nav-note">版本 1.2 · 2026 年 12 月 4 日</p><ol><li><a href="#section-1">1 产品目标与已确定的方向</a></li><li><a href="#section-2">2 用户流程与工作台界面</a></li><li><a href="#section-3">3 任务准入与可执行计划</a></li><li><a href="#section-4">4 三种协作模式与阶段切换</a></li><li><a href="#section-5">5 项目地图与持续记忆</a></li><li><a href="#section-6">6 一致上下文与协作信息交换</a></li><li><a href="#section-7">7 模型能力与全局资源调度</a></li><li><a href="#section-8">8 MCP 与工具执行管理</a></li><li><a href="#section-9">9 持久执行与自动恢复</a></li><li><a href="#section-10">10 工作环境与成果整合</a></li><li><a href="#section-11">11 验证审查与证据完整性</a></li><li><a href="#section-12">12 模型与整体研发效率优化</a></li><li><a href="#section-13">13 长期运行与数据生命周期</a></li><li><a href="#section-14">14 自主程度与持续改进</a></li><li><a href="#section-15">15 技术架构与接口边界</a></li><li><a href="#section-16">16 默认策略与配置</a></li><li><a href="#section-17">17 实施里程碑与交付门槛</a></li><li><a href="#section-18">18 测试验收与运行保证</a></li><li><a href="#section-19">19 本次新增内容与章节对应</a></li></ol></nav>
 <main id="top"><div class="actions"><a href="./%E5%A4%9AAgent%E6%99%BA%E8%83%BD%E7%A0%94%E5%8F%91%E5%B7%A5%E4%BD%9C%E5%8F%B0%E8%AE%A1%E5%88%92%E4%B9%A6.md">打开 Markdown 主稿</a><button type="button" onclick="window.print()">打印或另存为 PDF</button></div><article id="plan-content"><h1>多 Agent 智能研发工作台计划书</h1>
-<p>版本：1.1<br>更新日期：2026 年 11 月 5 日<br>面向读者：产品负责人、架构师、实现工程师和测试人员<br>文档性质：产品与技术规划基线，功能按里程碑交付；本文中的策略、默认值和效率指标属于设计目标，不代表已经实现或测得的结果。</p>
+<p>版本：1.2<br>更新日期：2026 年 12 月 4 日<br>面向读者：产品负责人、架构师、实现工程师和测试人员<br>文档性质：产品与技术规划基线，功能按里程碑交付；本文中的策略、默认值和效率指标属于设计目标，不代表已经实现或测得的结果。</p>
 <p>本版合并八项完善和两项后续扩展，保留十九章结构，验收场景扩展为 T01—T36。修订与章节、实施阶段的对应关系见第 19.3 节。</p>
+<p>1.2 版增加 M2 的实际实施顺序与开源设计依据，保留原产品方向、M0—M4 范围及全部验收标准。任务清单与依赖见<a href="m2-iteration-plan-2026-12-04.md">后续实施计划</a>，当前结果以<a href="implementation-status.md">实施与验收记录</a>为准。</p>
 <h2 id="section-1">1 产品目标与已确定的方向</h2>
 
 <p>工作台面向开发者，在本地持续理解项目，组织多个 Agent 协作完成研发任务。用户提出目标后，平台先分析需求、已有实现和验收条件，再选择协作方式、模型和工具。执行过程中共享必要信息、保存现场、处理故障；交付前完成验证和独立审查，由用户最终验收。</p>
@@ -706,6 +707,7 @@ code{font-family:Consolas,monospace;background:#f1f4f6;padding:1px 4px;border-ra
 <p>退出条件：可信项目的一次真实任务能完成、暂停、恢复和验收；对启动崩溃、工具结果未知、取消和测试配置修改有正确行为；开发不能占用验证预留、调度不能绕过锁定、偶然测试成功不能覆盖失败，存储或授权故障能停止新增自动修改。该阶段可以要求工作区干净。</p>
 <h3>M2 三模式协作与混合接入</h3>
 <p>补齐 Codex、Claude Code、自研 Agent 接入，交付主副、圆桌、流水线、自动模式选择、成果交接、全局队列、能力匹配、共享订阅和双向 MCP。建立整合队列、语义冲突预警和版本门禁。</p>
+<p>实施先补齐显式节点状态迁移、受预算限制的只读证据自检与可移植 Markdown 职责模板，再完善等待释放及资源等待环、职责版本试运行与回退、MCP 依赖降级，最后验证真实原生 CLI 混合阶段和三模式完整任务。参考 OpenMausBot 的受控迁移与职责边界、orca 的执行尝试及进程生命周期分账；采用范围见<a href="research/m2-state-reflection-markdown-2026-12-04.md">固定源码研究</a>。模型回复成功、不同提案文本及内存状态变化分别不能证明业务验收、独立证据或持久恢复完成。</p>
 <p>补齐多 Agent 等待释放、全局资源申请及运行期等待环检查，交付职责模板的内置版本、本地编辑与导入导出、固定版本和回退，以及 MCP 依赖降级。全部并行执行继承 M1 的根取消、预算及资源约束。</p>
 <p>退出条件：三模式均通过真实任务验证，依赖失败返回正确位置，不发生越权委派、共识自证或旧版本成果错误复用；容量二时父副任务和三角色圆桌可以推进，资源反向申请与等待期间取消不会永久互锁，模板不能扩大授权。</p>
 <h3>M3 长期自动化与日常使用</h3>
@@ -1081,6 +1083,7 @@ code{font-family:Consolas,monospace;background:#f1f4f6;padding:1px 4px;border-ra
 </tr>
 </tbody></table>
 <p>第 17 章同步交付顺序，第 18 章保留 T01—T24 并追加 T25—T36，同时补充效率评测时间口径、付费运行规模与知识缓存重置要求。本版交付为规划文档与阅读版，表中能力均须按里程碑实现和验证。</p>
+<p>1.2 版进一步记录已选定的渐进式 M2 方案及可执行任务清单。该调整只明确实施顺序，不降低第 18 章不变量和验收标准；开源项目源码观察、本项目新增设计与实际验证结果分别保存。</p>
 <h3>19.4 长期维护规则</h3>
 <p>本文件为计划主稿，浏览器阅读版从同一内容生成。需求调整先修改主稿，并更新版本、受影响模块、实施阶段和验收场景，保证产品目标、技术设计与验收标准同步。除非用户明确改变方向，后续迭代保留本计划已经确定的产品选择。</p>
 </article><p class="source-footer">本阅读版由同目录 Markdown 主稿生成，内容保持一致。</p><a class="top-link" href="#top">返回顶部</a></main>
