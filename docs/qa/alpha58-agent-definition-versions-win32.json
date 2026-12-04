@@ -1,0 +1,1852 @@
+{
+  "schemaVersion": 1,
+  "release": "0.2.0-alpha.58",
+  "recordedAt": "2026-12-04T12:06:20.582Z",
+  "repository": "https://github.com/lihe-he/multi-agent",
+  "branch": "main",
+  "baseCommit": "84dd76a21685e901e98828691e148c2cc1a95b89",
+  "platform": "win32",
+  "status": "LOCAL_AFFECTED_VERIFICATION_PASSED",
+  "productScope": "M2/T32 real definition history, immutable prior records and explicit rollback; fix development-budget drain race exposed by original alpha.57 Ubuntu CI. M0-M3 complete exits remain 0/4.",
+  "behavior": {
+    "history": "Default 15, maximum 30 versions per page; exclusive version cursor, next=0 on final/empty page. Current plus actual archived records in one store observation. Missing history 404; conflicts, duplicates or owned damage 409; no task-snapshot reconstruction.",
+    "rollback": "Restores name/role/instructions/capabilities/scope/maxCalls only. Preserves current id/projectId/routeId/enabled and existing createdAt/builtin. New version=current+1, source=ROLLBACK/sourceVersion from host, current/future targets 400, overflow 409.",
+    "revocation": "History damage does not block pure enabled true-to-false with identical content/bindings/metadata. Equivalent old capability order and scope representation retain original representation; cannot mix other changes into the exception.",
+    "ui": "Explicit preview and fresh version-bound confirmation. Abort+sequence+connection guards; in-flight lock; current version changes/409/unconfirmed responses clear confirmation and require fact refresh. Validate list/detail/publication shape including host bindings before installing state.",
+    "workflowDrain": "Stop new dispatch on development-budget failure; already committed nodes drain under their original deadlines and receipt checks. Root cancellation and non-budget failure still stop; UNKNOWN never downgraded. Does not weaken OUTPUT_CHECK or request identity."
+  },
+  "validation": {
+    "finalCore": {
+      "path": ".runtime/alpha58-core-QVfUhg/result.json",
+      "sha256": "725116e1c0fcc75bd0671eea6034f34979b67deb796a2b86e19acd8fde1048b1",
+      "command": {
+        "version": "0.2.0-alpha.58",
+        "mode": "core",
+        "command": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-EncodedCommand",
+          "WwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwAgAD0AIABbAFMAeQBzAHQAZQBtAC4AVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAKQA7ACAAJgAgACcARAA6AFwASgBBAFYAQQBcAEEAcABhAGgAYwBlAC0ATQBhAHYAZQBuAFwAYQBwAGEAYwBoAGUALQBtAGEAdgBlAG4ALQAzAC4AOQAuADEAMQBcAGIAaQBuAFwAbQB2AG4ALgBjAG0AZAAnACAAJwAtAEIAJwAgACcALQBuAHQAcAAnACAAJwAtAGYAJwAgACcARAA6AFwAUAByAG8AagBlAGMAdABzAFwAGllBAGcAZQBuAHQAFHjRU+VdXE/wU1wAYwBvAHIAZQBcAHAAbwBtAC4AeABtAGwAJwAgACcALQBEAHQAZQBzAHQAPQBBAGcAZQBuAHQARABlAGYAaQBuAGkAdABpAG8AbgBWAGUAcgBzAGkAbwBuAHMAVABlAHMAdAAsAEEAZwBlAG4AdABEAGUAZgBpAG4AaQB0AGkAbwBuAFYAZQByAHMAaQBvAG4AcwBSAG8AdQB0AGUAVABlAHMAdAAsAFcAbwByAGsAZgBsAG8AdwBDAGEAdABhAGwAbwBnAFQAZQBzAHQALABUAGUAYQBtAFIAZQBjAG8AcgBkAHMAVABlAHMAdAAsAFcAbwByAGsAYgBlAG4AYwBoAEMAYQB0AGEAbABvAGcAVABlAHMAdAAsAFcAbwByAGsAYgBlAG4AYwBoAFYAZQByAHMAaQBvAG4AVABlAHMAdAAnACAAJwAtAEQAcwB1AHIAZQBmAGkAcgBlAC4AcgBlAHAAbwByAHQATgBhAG0AZQBTAHUAZgBmAGkAeAA9AGEAbABwAGgAYQA1ADgALQBjAG8AcgBlAC0AUQBWAGYAVQBoAGcAJwAgACcALQBEAGYAYQBpAGwASQBmAE4AbwBUAGUAcwB0AHMAPQB0AHIAdQBlACcAIAAnAHAAYQBjAGsAYQBnAGUAJwA7ACAAZQB4AGkAdAAgACQATABBAFMAVABFAFgASQBUAEMATwBEAEUA"
+        ],
+        "classes": [
+          "AgentDefinitionVersionsTest",
+          "AgentDefinitionVersionsRouteTest",
+          "WorkflowCatalogTest",
+          "TeamRecordsTest",
+          "WorkbenchCatalogTest",
+          "WorkbenchVersionTest"
+        ],
+        "startedAt": "2026-12-04T11:52:36.905Z",
+        "baseCommit": "84dd76a21685e901e98828691e148c2cc1a95b89"
+      },
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-04T11:53:05.318Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-04T11:53:05.318Z"
+      },
+      "unchanged": true,
+      "totals": {
+        "tests": 54,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "suites": [
+        {
+          "path": ".runtime/alpha58-core-QVfUhg/xml/TEST-dev.agentworkbench.AgentDefinitionVersionsRouteTest-alpha58-core-QVfUhg.xml",
+          "sha256": "788f31836ce9d5c0687c2846e1d787f91bbdd1f121d5d29f666fe3d59cfc8b80",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "path": ".runtime/alpha58-core-QVfUhg/xml/TEST-dev.agentworkbench.AgentDefinitionVersionsTest-alpha58-core-QVfUhg.xml",
+          "sha256": "7bbbdfdcfe7653bcfc372bb2a23f4b0fa69047f61543572c968a962a75f2290c",
+          "tests": 18,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "path": ".runtime/alpha58-core-QVfUhg/xml/TEST-dev.agentworkbench.TeamRecordsTest-alpha58-core-QVfUhg.xml",
+          "sha256": "63c794f87b085c1f30fc02b7b02a78f3b99b2c7b48815ec8db93482e0cb337da",
+          "tests": 9,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "path": ".runtime/alpha58-core-QVfUhg/xml/TEST-dev.agentworkbench.WorkbenchCatalogTest-alpha58-core-QVfUhg.xml",
+          "sha256": "7712d69731484ba87c23b33d111b28a875ebd6c79af1c6ed03e1a20e77da346c",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "path": ".runtime/alpha58-core-QVfUhg/xml/TEST-dev.agentworkbench.WorkbenchVersionTest-alpha58-core-QVfUhg.xml",
+          "sha256": "c0d183f3337a740632a5a7e618d1afabfe57a3d0846dec6c4b685b7765a0cc14",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "path": ".runtime/alpha58-core-QVfUhg/xml/TEST-dev.agentworkbench.WorkflowCatalogTest-alpha58-core-QVfUhg.xml",
+          "sha256": "3e8462f10382b2fb104b97f8276eadcae084e54c09266ecced3b0516315f4f34",
+          "tests": 17,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      ],
+      "log": {
+        "path": ".runtime/alpha58-core-QVfUhg/output.log",
+        "sha256": "9c5df037c379627f2f9232f2ab959bd87a8033da28b3d2e8dd9e561bbd2ef809"
+      },
+      "jar": {
+        "path": "core/target/agent-workbench-core-0.2.0-alpha.58.jar",
+        "sha256": "11d9139e8acac7537b094fdd98a5e2864905f512f4c1511b4f031eb882c6673f"
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha58-core-QVfUhg/inputs-before.json",
+        "sha256": "1df00c79fb6ba4e37cf71dc0be0ac608a3d70e12cd1ab9ea52918551535545ed"
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha58-core-QVfUhg/inputs-after.json",
+        "sha256": "1df00c79fb6ba4e37cf71dc0be0ac608a3d70e12cd1ab9ea52918551535545ed"
+      },
+      "fullCoreSuite": false,
+      "scope": "Final 54 affected tests after SQL alias style correction; earlier 107 feature regression separately retained, not added."
+    },
+    "finalJar": {
+      "path": "core/target/agent-workbench-core-0.2.0-alpha.58.jar",
+      "sha256": "11d9139e8acac7537b094fdd98a5e2864905f512f4c1511b4f031eb882c6673f",
+      "bytes": 45176158,
+      "verification": {
+        "path": ".runtime/alpha58-jar-verification-sql-final.json",
+        "sha256": "24f8c2fd75e6a60502f0f504261743650bf73a949144793479c7149e950618b6"
+      },
+      "result": {
+        "jarSha256": "11d9139e8acac7537b094fdd98a5e2864905f512f4c1511b4f031eb882c6673f",
+        "packedApplicationEntries": 421,
+        "compiledApplicationEntries": 421,
+        "missingInJar": [],
+        "extraInJar": [],
+        "byteDifferences": [],
+        "applicationDifferencesFrom107TestJar": [
+          "dev/agentworkbench/ExecutionStore.class"
+        ],
+        "priorTestJar": ".runtime/alpha58-core-n8TYQ3/tested-core.jar",
+        "priorTestJarSha256": "f14ed21943dc13fd06d22eef25f5b2d919bf5f4d32db8e645c0295b77cfd18b1",
+        "passed": true
+      }
+    },
+    "http": {
+      "path": ".runtime/agent-markdown-http-wAMOC2/receipt.json",
+      "sha256": "8eaf5604faed47e8e5280dc39d033277d90b7e78c76144c4f5e3067a96ee15bb",
+      "status": "passed",
+      "jarSha256": "11d9139e8acac7537b094fdd98a5e2864905f512f4c1511b4f031eb882c6673f",
+      "jarUnchanged": true,
+      "checks": [
+        {
+          "name": "new routes require local bearer",
+          "passed": true
+        },
+        {
+          "name": "preview is read only and accepts stable id",
+          "passed": true
+        },
+        {
+          "name": "create saves exact unicode and scope",
+          "passed": true
+        },
+        {
+          "name": "same id cannot create twice after response loss",
+          "passed": true
+        },
+        {
+          "name": "confirmed current version updates and stale version rejects",
+          "passed": true
+        },
+        {
+          "name": "export is no-store and portable",
+          "passed": true
+        },
+        {
+          "name": "malformed YAML, host fields and embedded secrets reject before save",
+          "passed": true
+        },
+        {
+          "name": "version history is bounded and exposes the same current definition",
+          "passed": true
+        },
+        {
+          "name": "historical details retain exact original role content",
+          "passed": true
+        },
+        {
+          "name": "current route and disabled state can change independently of old history",
+          "passed": true
+        },
+        {
+          "name": "rollback publishes a new version and retains current bindings and disabled state",
+          "passed": true
+        },
+        {
+          "name": "retrying the original rollback cannot publish a second version",
+          "passed": true
+        },
+        {
+          "name": "version routes reject missing authentication invalid inputs and absent history",
+          "passed": true
+        },
+        {
+          "name": "concurrent rollbacks share the version CAS and publish only once",
+          "passed": true
+        },
+        {
+          "name": "paged history preserves all original versions and rollback provenance",
+          "passed": true
+        },
+        {
+          "name": "template operations create no tasks or model activity",
+          "passed": true
+        },
+        {
+          "name": "core restart retains exact definition and portable export",
+          "passed": true
+        }
+      ],
+      "lifecycles": [
+        {
+          "pid": 11648,
+          "startedAt": "2026-12-04T12:00:29.225Z",
+          "log": "D:\\Projects\\多Agent研发工作台\\.runtime\\agent-markdown-http-wAMOC2\\core-0.log",
+          "forced": false,
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "code": 0,
+            "signal": null
+          }
+        },
+        {
+          "pid": 45300,
+          "startedAt": "2026-12-04T12:00:38.875Z",
+          "log": "D:\\Projects\\多Agent研发工作台\\.runtime\\agent-markdown-http-wAMOC2\\core-1.log",
+          "forced": false,
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "code": 0,
+            "signal": null
+          }
+        }
+      ],
+      "driver": {
+        "path": "tools/agent-definition-markdown-smoke.mjs",
+        "sha256": "f2baf8119d2d5d00a98861b32163bdbc11350b06a6cec3f3432d05e74056b081"
+      },
+      "environment": "Inherited SPRING_APPLICATION_JSON and SPRING_CONFIG_LOCATION overrides supplied; isolated classpath configuration retained and outer requested data directory absent."
+    },
+    "originalProtocol": {
+      "path": ".runtime/ci-lTDsKh/report.json",
+      "sha256": "9ac659d9a9f367d97e7a3dca2880908e3ab8da20c227ad94dcedd7e128f82ae1",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "API rejects missing access token",
+          "status": "passed"
+        },
+        {
+          "name": "Core returns persisted state",
+          "status": "passed"
+        },
+        {
+          "name": "Import real Git repository with Chinese and spaced path",
+          "status": "passed"
+        },
+        {
+          "name": "Internal stage input rejects unrelated credentials and exposes no management mint endpoint",
+          "status": "passed"
+        },
+        {
+          "name": "Local execution node and repository binding are authoritative and versioned",
+          "status": "passed"
+        },
+        {
+          "name": "Search reports source locations and coverage",
+          "status": "passed"
+        },
+        {
+          "name": "Session routes require authentication and preserve server-owned message identity",
+          "status": "passed"
+        },
+        {
+          "name": "Save project knowledge with an explicit source",
+          "status": "passed"
+        },
+        {
+          "name": "Search files, active knowledge and session notes in one project query",
+          "status": "passed"
+        },
+        {
+          "name": "Reject unsupported permission in an imported role template",
+          "status": "passed"
+        },
+        {
+          "name": "Reject cyclic execution plan before dispatch",
+          "status": "passed"
+        },
+        {
+          "name": "Configure local protocol test route",
+          "status": "passed"
+        },
+        {
+          "name": "Create task with fixed contract and route locks",
+          "status": "passed"
+        },
+        {
+          "name": "One session carries multiple tasks with source goals and scoped activity",
+          "status": "passed"
+        },
+        {
+          "name": "Reject route that does not match the hard model lock",
+          "status": "passed"
+        },
+        {
+          "name": "Reject acceptance before required execution and evidence",
+          "status": "passed"
+        },
+        {
+          "name": "Execute actual Java API tool loop, verification and independent review",
+          "status": "passed"
+        },
+        {
+          "name": "Agent runs persist real calls, scoped pages and evidence identity",
+          "status": "passed"
+        },
+        {
+          "name": "Durable root attempt keeps its original action, owner and execution receipt",
+          "status": "passed"
+        },
+        {
+          "name": "Model request trace binds each API round to budget, usage and provider receipt",
+          "status": "passed"
+        },
+        {
+          "name": "Usage trends derive UTC totals from the original persisted requests without extra model calls",
+          "status": "passed"
+        },
+        {
+          "name": "Usage trend filters reject invalid scope and keep an empty session distinct from reported zero",
+          "status": "passed"
+        },
+        {
+          "name": "Preserve source Git worktree and staged state",
+          "status": "passed"
+        },
+        {
+          "name": "Diff and evidence are bound to the delivered version",
+          "status": "passed"
+        },
+        {
+          "name": "Persistent events can be replayed with a cursor",
+          "status": "passed"
+        },
+        {
+          "name": "Reject acceptance and export when content changes after review",
+          "status": "passed"
+        },
+        {
+          "name": "Manual acceptance records completion without writing source",
+          "status": "passed"
+        },
+        {
+          "name": "Export portable delivery archive",
+          "status": "passed"
+        },
+        {
+          "name": "Workflow readiness exposes exact routes and declared inputs without credentials or execution",
+          "status": "passed"
+        },
+        {
+          "name": "Task Workflow readiness preserves the pinned route and digest without task or model request changes",
+          "status": "passed"
+        },
+        {
+          "name": "Execute the published Workflow with separate root verification and review",
+          "status": "passed"
+        },
+        {
+          "name": "Generate and publish a read-only Workflow candidate with its original request",
+          "status": "passed"
+        },
+        {
+          "name": "Reject unusable retrieval selections before creating a draft",
+          "status": "passed"
+        },
+        {
+          "name": "Bind the ordered selection to actual API request bytes and keep the analysis handoff scoped",
+          "status": "passed"
+        },
+        {
+          "name": "Withdraw selected memory during the first response and prevent the next send and budget charge",
+          "status": "passed"
+        },
+        {
+          "name": "Disable knowledge while preserving its revision",
+          "status": "passed"
+        },
+        {
+          "name": "Replay the original mixed query with withdrawn knowledge redacted",
+          "status": "passed"
+        },
+        {
+          "name": "Complete LEAD stages under the same root budget",
+          "status": "passed"
+        },
+        {
+          "name": "Complete ROUNDTABLE stages under the same root budget",
+          "status": "passed"
+        },
+        {
+          "name": "Actual dynamic team shares the root budget, adopts dependencies and preserves MCP source in the ZIP",
+          "status": "passed"
+        },
+        {
+          "name": "Cancel an in-flight task and keep source intact",
+          "status": "passed"
+        }
+      ],
+      "passed": 41,
+      "lifecycle": {
+        "recordedAt": "2026-12-04T12:03:16.469Z",
+        "version": "0.2.0-alpha.58",
+        "corePid": 70004,
+        "exitCode": 0,
+        "signalCode": null,
+        "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\ci-lTDsKh",
+        "fixtureRoot": "D:\\Projects\\多Agent研发工作台\\.runtime\\ci-lTDsKh\\fixtures",
+        "scope": "OBSERVED_CORE_EXIT_ONLY; COMPLETE_ORIGINAL_PROCESS_TREE_REQUIRES_SEPARATE_RECOVERY_ACCEPTANCE"
+      },
+      "wrapper": {
+        "path": ".runtime/alpha58-integration-z8nVbm/result.json",
+        "sha256": "04b30c36103cd94050198445791fb842a51ed949c799a70ad3f46409d1d91189",
+        "command": {
+          "version": "0.2.0-alpha.58",
+          "mode": "integration",
+          "command": "C:\\Program Files\\nodejs\\node.exe",
+          "args": [
+            "D:\\Projects\\多Agent研发工作台\\tools\\ci-smoke.mjs"
+          ],
+          "startedAt": "2026-12-04T12:00:29.903Z",
+          "baseCommit": "84dd76a21685e901e98828691e148c2cc1a95b89"
+        },
+        "exit": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-04T12:03:16.484Z"
+        },
+        "close": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-04T12:03:16.485Z"
+        },
+        "unchanged": true,
+        "totals": {
+          "tests": 0,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "suites": [],
+        "log": {
+          "path": ".runtime/alpha58-integration-z8nVbm/output.log",
+          "sha256": "1d5130b8e21d99565b53fb10b9dc1c7e962d32b24212cc708c4bfa9d7aff6b58"
+        },
+        "jar": {
+          "path": "core/target/agent-workbench-core-0.2.0-alpha.58.jar",
+          "sha256": "11d9139e8acac7537b094fdd98a5e2864905f512f4c1511b4f031eb882c6673f"
+        },
+        "inputsBefore": {
+          "path": ".runtime/alpha58-integration-z8nVbm/inputs-before.json",
+          "sha256": "1df00c79fb6ba4e37cf71dc0be0ac608a3d70e12cd1ab9ea52918551535545ed"
+        },
+        "inputsAfter": {
+          "path": ".runtime/alpha58-integration-z8nVbm/inputs-after.json",
+          "sha256": "1df00c79fb6ba4e37cf71dc0be0ac608a3d70e12cd1ab9ea52918551535545ed"
+        }
+      },
+      "scope": "REAL_JAVA_CORE_AND_ISOLATED_WORKER_SQLITE_GIT_WITH_DETERMINISTIC_LOCAL_MODEL_PROTOCOL; ORIGINAL_CORE_DRIVER_OBSERVES_EXIT_ONLY"
+    },
+    "webBuild": {
+      "path": ".runtime/alpha58-web-build-1a6bfb79/receipt.json",
+      "sha256": "58ed7b2c8c967f37845ab1cdd2af290bf4a837bba1017e303fce0b0fb116e84e",
+      "status": "passed",
+      "exitCode": 0,
+      "sourcesUnchanged": true,
+      "output": [
+        {
+          "file": "assets/index-Btl_H0lW.js",
+          "sha256": "f1c4f8c8e256f3e10a32766e1d2d7dec5bd1971e8c81c4434303a8423a02f39e",
+          "bytes": 587132
+        },
+        {
+          "file": "assets/index-DIQrqcbH.css",
+          "sha256": "e7fdf92eb7ac9337a5f4403d3de5975844f37546c86166efbeae7c1494182bae",
+          "bytes": 136862
+        },
+        {
+          "file": "assets/TaskTerminals-BbT8zRoT.css",
+          "sha256": "cbbcf611656957e8adacaefc7849df70e70db93aa2a6832b5ed771534dddabe5",
+          "bytes": 8158
+        },
+        {
+          "file": "assets/TaskTerminals-CLDsBz4o.js",
+          "sha256": "9c9e85f4e6a60ba2cf98ed7775f28fefb1ee4f6c452d748fac7800673e183528",
+          "bytes": 360507
+        },
+        {
+          "file": "index.html",
+          "sha256": "3053eae88d85799f19f9dfa13ef75bda92b22d8c9a879af49ccafffb0a1c9155",
+          "bytes": 791
+        },
+        {
+          "file": "theme-init.js",
+          "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70",
+          "bytes": 3911
+        },
+        {
+          "file": "third-party/annotations-24.0.1/LICENSE.txt",
+          "sha256": "8c1e966c7855fb54027bcaf6ebe7a43abe4785791e8cf9148c363761d493d097",
+          "bytes": 11352
+        },
+        {
+          "file": "third-party/kotlin-stdlib-1.9.22/LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        {
+          "file": "third-party/kotlin-stdlib-1.9.22/NOTICE.txt",
+          "sha256": "ea7099352103ade6a6918bc7efb00f8bcd43db0e76b2da2e83237c0bc0ff1b19",
+          "bytes": 482
+        },
+        {
+          "file": "third-party/native/OpenConsole-LICENSE.txt",
+          "sha256": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b",
+          "bytes": 1116
+        },
+        {
+          "file": "third-party/native/winpty-LICENSE.txt",
+          "sha256": "c39e428064b4f3e4fe81a975bf0fd3b845922b431bc4d9a7ffc8bfb091981836",
+          "bytes": 1085
+        },
+        {
+          "file": "third-party/origins.json",
+          "sha256": "87e8268ebdc74cbcb31c437c8e08682daa5715e2d9eb9f7d47c5a62c335856e9",
+          "bytes": 5075
+        },
+        {
+          "file": "third-party/pty4j/LICENSE.txt",
+          "sha256": "3a4a6fe55f67f02b92be0ec9907e347de8ab5c8edf9214c5c8019e5820517884",
+          "bytes": 11231
+        },
+        {
+          "file": "third-party/pty4j/NOTICE.txt",
+          "sha256": "7f1b01b809cecc274e9a0aaeba288ccb36a18cb96a97b8cc1fde58c1e713e845",
+          "bytes": 421
+        },
+        {
+          "file": "third-party/pty4j/pty4j-0.13.4-sources.jar",
+          "sha256": "0669c0c5b41abb1c71a42730f4002895929c162371651b6f29bffb04da38ce01",
+          "bytes": 66477
+        },
+        {
+          "file": "third-party/SOURCE-OFFER.txt",
+          "sha256": "b13f9c5d6c9e4d9563c63354720973c23f351c89ab404cda0dabb502ce9a1d2d",
+          "bytes": 1766
+        },
+        {
+          "file": "third-party/THIRD-PARTY-NOTICES.txt",
+          "sha256": "179d93e97c4de96898d86cd089402ab6f0e3db9741e740d2f4155ae7d0735d5e",
+          "bytes": 467
+        },
+        {
+          "file": "third-party/xterm-addon-fit/LICENSE.txt",
+          "sha256": "e256f01188af527e4d06d21d06fbf785ae9c50d4b328bf03cbe0ba7f0aa4228f",
+          "bytes": 1103
+        },
+        {
+          "file": "third-party/xterm/LICENSE.txt",
+          "sha256": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd",
+          "bytes": 1261
+        },
+        {
+          "file": "workbench-config.json",
+          "sha256": "433a3723b05792349f41b5bbec0c12b136b0904a481bd81e1717173ab4e45874",
+          "bytes": 26
+        }
+      ]
+    },
+    "productionWeb": {
+      "path": ".runtime/ui-production-DrANb1/receipt.json",
+      "sha256": "15074f17c5a48fe4187d833f784eb9994940e14aa604f55b9708cfe2d1400634",
+      "status": "passed",
+      "exitCode": 0,
+      "browserChannel": "msedge",
+      "stats": {
+        "startTime": "2026-12-04T10:25:35.164Z",
+        "duration": 364905.86,
+        "expected": 353,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sourcesUnchanged": true,
+      "buildSourcesUnchanged": true,
+      "assetsUnchanged": true,
+      "currentInputsRechecked": true,
+      "changedSources": [],
+      "changedAssets": [],
+      "assets": [
+        {
+          "file": "assets/index-Btl_H0lW.js",
+          "bytes": 587132,
+          "sha256": "f1c4f8c8e256f3e10a32766e1d2d7dec5bd1971e8c81c4434303a8423a02f39e"
+        },
+        {
+          "file": "assets/index-DIQrqcbH.css",
+          "bytes": 136862,
+          "sha256": "e7fdf92eb7ac9337a5f4403d3de5975844f37546c86166efbeae7c1494182bae"
+        },
+        {
+          "file": "assets/TaskTerminals-BbT8zRoT.css",
+          "bytes": 8158,
+          "sha256": "cbbcf611656957e8adacaefc7849df70e70db93aa2a6832b5ed771534dddabe5"
+        },
+        {
+          "file": "assets/TaskTerminals-CLDsBz4o.js",
+          "bytes": 360507,
+          "sha256": "9c9e85f4e6a60ba2cf98ed7775f28fefb1ee4f6c452d748fac7800673e183528"
+        },
+        {
+          "file": "index.html",
+          "bytes": 791,
+          "sha256": "3053eae88d85799f19f9dfa13ef75bda92b22d8c9a879af49ccafffb0a1c9155"
+        },
+        {
+          "file": "theme-init.js",
+          "bytes": 3911,
+          "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70"
+        },
+        {
+          "file": "third-party/annotations-24.0.1/LICENSE.txt",
+          "bytes": 11352,
+          "sha256": "8c1e966c7855fb54027bcaf6ebe7a43abe4785791e8cf9148c363761d493d097"
+        },
+        {
+          "file": "third-party/kotlin-stdlib-1.9.22/LICENSE.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "file": "third-party/kotlin-stdlib-1.9.22/NOTICE.txt",
+          "bytes": 482,
+          "sha256": "ea7099352103ade6a6918bc7efb00f8bcd43db0e76b2da2e83237c0bc0ff1b19"
+        },
+        {
+          "file": "third-party/native/OpenConsole-LICENSE.txt",
+          "bytes": 1116,
+          "sha256": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b"
+        },
+        {
+          "file": "third-party/native/winpty-LICENSE.txt",
+          "bytes": 1085,
+          "sha256": "c39e428064b4f3e4fe81a975bf0fd3b845922b431bc4d9a7ffc8bfb091981836"
+        },
+        {
+          "file": "third-party/origins.json",
+          "bytes": 5075,
+          "sha256": "87e8268ebdc74cbcb31c437c8e08682daa5715e2d9eb9f7d47c5a62c335856e9"
+        },
+        {
+          "file": "third-party/pty4j/LICENSE.txt",
+          "bytes": 11231,
+          "sha256": "3a4a6fe55f67f02b92be0ec9907e347de8ab5c8edf9214c5c8019e5820517884"
+        },
+        {
+          "file": "third-party/pty4j/NOTICE.txt",
+          "bytes": 421,
+          "sha256": "7f1b01b809cecc274e9a0aaeba288ccb36a18cb96a97b8cc1fde58c1e713e845"
+        },
+        {
+          "file": "third-party/pty4j/pty4j-0.13.4-sources.jar",
+          "bytes": 66477,
+          "sha256": "0669c0c5b41abb1c71a42730f4002895929c162371651b6f29bffb04da38ce01"
+        },
+        {
+          "file": "third-party/SOURCE-OFFER.txt",
+          "bytes": 1766,
+          "sha256": "b13f9c5d6c9e4d9563c63354720973c23f351c89ab404cda0dabb502ce9a1d2d"
+        },
+        {
+          "file": "third-party/THIRD-PARTY-NOTICES.txt",
+          "bytes": 467,
+          "sha256": "179d93e97c4de96898d86cd089402ab6f0e3db9741e740d2f4155ae7d0735d5e"
+        },
+        {
+          "file": "third-party/xterm-addon-fit/LICENSE.txt",
+          "bytes": 1103,
+          "sha256": "e256f01188af527e4d06d21d06fbf785ae9c50d4b328bf03cbe0ba7f0aa4228f"
+        },
+        {
+          "file": "third-party/xterm/LICENSE.txt",
+          "bytes": 1261,
+          "sha256": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd"
+        },
+        {
+          "file": "workbench-config.json",
+          "bytes": 26,
+          "sha256": "433a3723b05792349f41b5bbec0c12b136b0904a481bd81e1717173ab4e45874"
+        }
+      ],
+      "scope": "COMPLETE_ACTUAL_PRODUCTION_WEB_UI_CORPUS_WITH_BROWSER_PROTOCOL_FIXTURES; REAL_NATIVE_AND_RELEASE_ACCEPTANCE_SEPARATE",
+      "originalHistoricalImagesPreserved": 46
+    },
+    "versionGuards": {
+      "version": "0.2.0-alpha.58",
+      "tests": 4,
+      "passed": 4,
+      "failures": 0,
+      "skipped": 0,
+      "commands": [
+        "node tools/verify-version.mjs",
+        "node --test tools/verify-version.test.mjs"
+      ]
+    }
+  },
+  "controlledBudgetRace": {
+    "originalCi": {
+      "path": "docs/qa/alpha57-ci-84dd76a.json",
+      "sha256": "7c6c57c09937f0cee071c734003c84d72b416d2e8a2202f90adad320df2fe487"
+    },
+    "originalFailure": "Ubuntu original full verification 1703 tests, 1 failure, 0 errors, 22 skipped. Both original node model responses SUCCEEDED; second operation/evidence/lease UNKNOWN after premature budget abort. Exact abort instant not persisted.",
+    "handoff": {
+      "path": ".runtime/alpha58-budget-drain/handoff.json",
+      "sha256": "6a8526b7d6bfda545e787e86a048a745df23c6ebde25bc4b763678f20a91c882"
+    },
+    "result": {
+      "status": "passed",
+      "testSourceSha256": "383D3B32AF3569CF44C1454B274FE35296C0645C424CD651D22935746F5A1169",
+      "coordinatorSourceSha256": "D5E4EF77EA1AFCAD098CF72D7CF121963E53582A153CE2D414FF7F6FF7EECE83",
+      "red": {
+        "exitCode": 1,
+        "testSha": "383D3B32AF3569CF44C1454B274FE35296C0645C424CD651D22935746F5A1169",
+        "coordinatorClassSha": "A16E4F01E61FD4DDF32D075E6826BDABDE5472853BFE7303F63D5701D1CC0F66",
+        "completedAt": "2026-12-04T10:55:50.9558192Z",
+        "effectiveCoordinatorClassPath": "D:\\Projects\\多Agent研发工作台\\core\\target\\classes\\dev\\agentworkbench\\WorkflowCoordinator.class",
+        "effectiveCoordinatorClassSha256": "A16E4F01E61FD4DDF32D075E6826BDABDE5472853BFE7303F63D5701D1CC0F66"
+      },
+      "green": {
+        "exitCode": 0,
+        "testSha": "383D3B32AF3569CF44C1454B274FE35296C0645C424CD651D22935746F5A1169",
+        "coordinatorSourceSha": "D5E4EF77EA1AFCAD098CF72D7CF121963E53582A153CE2D414FF7F6FF7EECE83",
+        "coordinatorClassSha": "A16E4F01E61FD4DDF32D075E6826BDABDE5472853BFE7303F63D5701D1CC0F66",
+        "completedAt": "2026-12-04T10:58:32.1020537Z",
+        "effectiveCoordinatorClassPath": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha58-budget-drain\\green-classes\\dev\\agentworkbench\\WorkflowCoordinator.class",
+        "effectiveCoordinatorClassSha256": "374FF5130421D55B2373E297B9805F599DA170EBDE931AADEF6A5C721971D008"
+      },
+      "sameTestBytes": true,
+      "targetUnchanged": true
+    },
+    "red": {
+      "receipt": {
+        "path": ".runtime/alpha58-budget-drain/red/receipt.json",
+        "sha256": "f7868df2549eaaf61e19fd679796d87e5a41c49453a10524d5bbf01bf70d48cc"
+      },
+      "summary": {
+        "at": "2026-12-04T10:55:50.414764400Z",
+        "kind": "isolated-javac-junit",
+        "testsFound": 2,
+        "testsSucceeded": 0,
+        "testsFailed": 2,
+        "testsSkipped": 0,
+        "containersFailed": 0,
+        "classes": [
+          "dev.agentworkbench.WorkflowBudgetDrainTest"
+        ],
+        "caseNames": [
+          "anActualNodeFailureDuringBudgetDrainKeepsItsFailureAndDoesNotRunReserveChecks",
+          "budgetFenceDrainsTheOriginalSuccessfulResponseBeforeRootReserveChecks"
+        ],
+        "testSourceSha256": "383D3B32AF3569CF44C1454B274FE35296C0645C424CD651D22935746F5A1169",
+        "rootTargetCoordinatorClassSha256": "A16E4F01E61FD4DDF32D075E6826BDABDE5472853BFE7303F63D5701D1CC0F66"
+      },
+      "process": {
+        "exitCode": 1,
+        "testSha": "383D3B32AF3569CF44C1454B274FE35296C0645C424CD651D22935746F5A1169",
+        "coordinatorClassSha": "A16E4F01E61FD4DDF32D075E6826BDABDE5472853BFE7303F63D5701D1CC0F66",
+        "completedAt": "2026-12-04T10:55:50.9558192Z"
+      },
+      "rawLog": {
+        "path": ".runtime/alpha58-budget-drain/red/raw.log",
+        "sha256": "546836c3715df56a1ba9e04f76ff289f75a556a6eb9c8b8cc7dc5b3734102d2a"
+      }
+    },
+    "green": {
+      "receipt": {
+        "path": ".runtime/alpha58-budget-drain/green/receipt.json",
+        "sha256": "9169e5d0bf4a759efda715d1c5052ca21c9c87d96b6cd13e73c5ec3fb1297122"
+      },
+      "summary": {
+        "at": "2026-12-04T10:58:31.573962900Z",
+        "kind": "isolated-javac-junit",
+        "testsFound": 2,
+        "testsSucceeded": 2,
+        "testsFailed": 0,
+        "testsSkipped": 0,
+        "containersFailed": 0,
+        "classes": [
+          "dev.agentworkbench.WorkflowBudgetDrainTest"
+        ],
+        "caseNames": [
+          "anActualNodeFailureDuringBudgetDrainKeepsItsFailureAndDoesNotRunReserveChecks",
+          "budgetFenceDrainsTheOriginalSuccessfulResponseBeforeRootReserveChecks"
+        ],
+        "testSourceSha256": "383D3B32AF3569CF44C1454B274FE35296C0645C424CD651D22935746F5A1169",
+        "rootTargetCoordinatorClassSha256": "A16E4F01E61FD4DDF32D075E6826BDABDE5472853BFE7303F63D5701D1CC0F66",
+        "coordinatorSourceSha256": "D5E4EF77EA1AFCAD098CF72D7CF121963E53582A153CE2D414FF7F6FF7EECE83"
+      },
+      "process": {
+        "exitCode": 0,
+        "testSha": "383D3B32AF3569CF44C1454B274FE35296C0645C424CD651D22935746F5A1169",
+        "coordinatorSourceSha": "D5E4EF77EA1AFCAD098CF72D7CF121963E53582A153CE2D414FF7F6FF7EECE83",
+        "coordinatorClassSha": "A16E4F01E61FD4DDF32D075E6826BDABDE5472853BFE7303F63D5701D1CC0F66",
+        "completedAt": "2026-12-04T10:58:32.1020537Z"
+      },
+      "rawLog": {
+        "path": ".runtime/alpha58-budget-drain/green/raw.log",
+        "sha256": "e1255514cc88ad2b2ac5387a4178b76998c63939e8e71206a8457b4f989c3781"
+      }
+    },
+    "compileAttempts": {
+      "path": ".runtime/alpha58-budget-drain/compile-attempts.json",
+      "sha256": "43af6e5d81921f1d7ac2824fabb7d7e9f51f16292ccea7cf21ba9ae0f39b1ebc"
+    },
+    "limits": [
+      "Deterministic tests directly cover normal response drain and actual FAILED overriding budget. Cancellation/UNKNOWN/timeout branches statically reviewed; no claim those three are dynamically covered by these two tests.",
+      "Local red cancellation landing was CANCELLED; original Ubuntu cancellation landed at ApiException and UNKNOWN. These are preserved distinct outcomes of premature abort, not relabelled states.",
+      "No changes to RequestObservation, OUTPUT_CHECK, request budgets or successful-response identity gates."
+    ]
+  },
+  "independentReview": {
+    "history": [
+      "Damaged history cannot block necessary pure revocation.",
+      "Unrelated corrupt revisions must not close all definitions.",
+      "Builtin v1 capability normalization must not block pure disable.",
+      "Final/empty page cursor zero and rollback historical-only contract fixed."
+    ],
+    "frontend": [
+      "Malformed list/detail arrays rejected before state install.",
+      "Correct id/version but missing current bindings is not a valid rollback receipt.",
+      "Parent polling, 409, delayed responses and response loss preserve current identity and require fresh confirmation."
+    ],
+    "budget": "Independent review found no blocker; distinguished normal budget drain from abnormal 30-second stop settlement, retained node deadlines and UNKNOWN precedence."
+  },
+  "preservedEarlierRuns": {
+    "scope": "Separate previous candidates; overlapping counts are not combined with final tests.",
+    "backendCandidateFirst": {
+      "receipt": {
+        "path": ".runtime/alpha58-candidate/backend-check/receipt.json",
+        "sha256": "3f71a1d17a3e5f2bfdb3ffe5b3584b340b6e7da768c67332dcd2aab28b124284"
+      },
+      "result": {
+        "at": "2026-12-04T10:05:29.192862Z",
+        "kind": "isolated-javac-junit",
+        "testsFound": 64,
+        "testsSucceeded": 64,
+        "testsFailed": 0,
+        "testsSkipped": 0,
+        "containersFailed": 0,
+        "classes": [
+          "dev.agentworkbench.AgentDefinitionVersionsTest",
+          "dev.agentworkbench.AgentDefinitionVersionsRouteTest",
+          "dev.agentworkbench.AgentDefinitionMarkdownTest",
+          "dev.agentworkbench.AgentDefinitionMarkdownRouteTest",
+          "dev.agentworkbench.WorkflowCatalogTest",
+          "dev.agentworkbench.TeamRecordsTest",
+          "dev.agentworkbench.WorkbenchCatalogTest"
+        ]
+      },
+      "before": [
+        "next=0 contract",
+        "current/future target refusal",
+        "builtin pure-disable normalization"
+      ]
+    },
+    "backendCandidateFinal": {
+      "receipt": {
+        "path": ".runtime/alpha58-candidate/backend-contract-check/receipt.json",
+        "sha256": "a388c522b71c2d1e158ecc060e6481565d1217e87e4d0b60f5668155fb5dd6cb"
+      },
+      "result": {
+        "at": "2026-12-04T10:14:21.929058200Z",
+        "kind": "isolated-javac-junit",
+        "testsFound": 24,
+        "testsSucceeded": 24,
+        "testsFailed": 0,
+        "testsSkipped": 0,
+        "containersFailed": 0,
+        "classes": [
+          "dev.agentworkbench.AgentDefinitionVersionsTest",
+          "dev.agentworkbench.AgentDefinitionVersionsRouteTest"
+        ]
+      }
+    },
+    "preBudgetCore": [
+      {
+        "path": ".runtime/alpha58-core-FsqORD/result.json",
+        "sha256": "99b2a45947e76e4a9996c79bf2a0a376b31d89e8e9475d16ee9da03f67c5efd4",
+        "command": {
+          "version": "0.2.0-alpha.58",
+          "mode": "core",
+          "command": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "args": [
+            "-NoProfile",
+            "-NonInteractive",
+            "-EncodedCommand",
+            "WwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwAgAD0AIABbAFMAeQBzAHQAZQBtAC4AVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAKQA7ACAAJgAgACcARAA6AFwASgBBAFYAQQBcAEEAcABhAGgAYwBlAC0ATQBhAHYAZQBuAFwAYQBwAGEAYwBoAGUALQBtAGEAdgBlAG4ALQAzAC4AOQAuADEAMQBcAGIAaQBuAFwAbQB2AG4ALgBjAG0AZAAnACAAJwAtAEIAJwAgACcALQBuAHQAcAAnACAAJwAtAGYAJwAgACcARAA6AFwAUAByAG8AagBlAGMAdABzAFwAGllBAGcAZQBuAHQAFHjRU+VdXE/wU1wAYwBvAHIAZQBcAHAAbwBtAC4AeABtAGwAJwAgACcALQBEAHQAZQBzAHQAPQBBAGcAZQBuAHQARABlAGYAaQBuAGkAdABpAG8AbgBWAGUAcgBzAGkAbwBuAHMAVABlAHMAdAAsAEEAZwBlAG4AdABEAGUAZgBpAG4AaQB0AGkAbwBuAFYAZQByAHMAaQBvAG4AcwBSAG8AdQB0AGUAVABlAHMAdAAsAEEAZwBlAG4AdABEAGUAZgBpAG4AaQB0AGkAbwBuAE0AYQByAGsAZABvAHcAbgBUAGUAcwB0ACwAQQBnAGUAbgB0AEQAZQBmAGkAbgBpAHQAaQBvAG4ATQBhAHIAawBkAG8AdwBuAFIAbwB1AHQAZQBUAGUAcwB0ACwAVwBvAHIAawBmAGwAbwB3AEMAYQB0AGEAbABvAGcAVABlAHMAdAAsAFcAbwByAGsAZgBsAG8AdwBEAHMAbABUAGUAcwB0ACwAVABlAGEAbQBSAGUAYwBvAHIAZABzAFQAZQBzAHQALABXAG8AcgBrAGIAZQBuAGMAaABDAGEAdABhAGwAbwBnAFQAZQBzAHQALABXAG8AcgBrAGIAZQBuAGMAaABWAGUAcgBzAGkAbwBuAFQAZQBzAHQAJwAgACcALQBEAHMAdQByAGUAZgBpAHIAZQAuAHIAZQBwAG8AcgB0AE4AYQBtAGUAUwB1AGYAZgBpAHgAPQBhAGwAcABoAGEANQA4AC0AYwBvAHIAZQAtAEYAcwBxAE8AUgBEACcAIAAnAC0ARABmAGEAaQBsAEkAZgBOAG8AVABlAHMAdABzAD0AdAByAHUAZQAnACAAJwBwAGEAYwBrAGEAZwBlACcAOwAgAGUAeABpAHQAIAAkAEwAQQBTAFQARQBYAEkAVABDAE8ARABFAA=="
+          ],
+          "classes": [
+            "AgentDefinitionVersionsTest",
+            "AgentDefinitionVersionsRouteTest",
+            "AgentDefinitionMarkdownTest",
+            "AgentDefinitionMarkdownRouteTest",
+            "WorkflowCatalogTest",
+            "WorkflowDslTest",
+            "TeamRecordsTest",
+            "WorkbenchCatalogTest",
+            "WorkbenchVersionTest"
+          ],
+          "startedAt": "2026-12-04T10:15:39.696Z",
+          "baseCommit": "84dd76a21685e901e98828691e148c2cc1a95b89"
+        },
+        "exit": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-04T10:16:06.294Z"
+        },
+        "close": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-04T10:16:06.295Z"
+        },
+        "unchanged": true,
+        "totals": {
+          "tests": 86,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "suites": [
+          {
+            "path": ".runtime/alpha58-core-FsqORD/xml/TEST-dev.agentworkbench.AgentDefinitionMarkdownRouteTest-alpha58-core-FsqORD.xml",
+            "sha256": "9c450a48e73f749adc53bf7ff96ea0627ca807593629fbbd2031b8710ed6448b",
+            "tests": 5,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-FsqORD/xml/TEST-dev.agentworkbench.AgentDefinitionMarkdownTest-alpha58-core-FsqORD.xml",
+            "sha256": "df5b1390f0cc2b1c1cde7c2c4ae6c6aa63c8a463803ae8f435cf488f84126e46",
+            "tests": 7,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-FsqORD/xml/TEST-dev.agentworkbench.AgentDefinitionVersionsRouteTest-alpha58-core-FsqORD.xml",
+            "sha256": "3c13ed69af17f4e16833123f19d8be44acf4011293aa70ba6ebf22ab63730dac",
+            "tests": 6,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-FsqORD/xml/TEST-dev.agentworkbench.AgentDefinitionVersionsTest-alpha58-core-FsqORD.xml",
+            "sha256": "cf6d56b39f5bdb74d3b7ffb22d50c4b22599ebb87fb7cef67c6a93bf7197c52a",
+            "tests": 18,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-FsqORD/xml/TEST-dev.agentworkbench.TeamRecordsTest-alpha58-core-FsqORD.xml",
+            "sha256": "d2a219c6f3fa6b2642a0bd7fec29644f6681e372c65c327014eb04adac8cb8f8",
+            "tests": 9,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-FsqORD/xml/TEST-dev.agentworkbench.WorkbenchCatalogTest-alpha58-core-FsqORD.xml",
+            "sha256": "b94b41973a0537d5edbe66efc4334ed4248857908159c47d218d35b4116035b4",
+            "tests": 3,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-FsqORD/xml/TEST-dev.agentworkbench.WorkbenchVersionTest-alpha58-core-FsqORD.xml",
+            "sha256": "03998ba357a2853f8007217f6150d6df44b7c210dbc2aef0bddccd2c0aa73b28",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-FsqORD/xml/TEST-dev.agentworkbench.WorkflowCatalogTest-alpha58-core-FsqORD.xml",
+            "sha256": "51e27a5f53b7c625541ef1d5045d4cc45d48156fc9e022a9c457b016be544d05",
+            "tests": 17,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-FsqORD/xml/TEST-dev.agentworkbench.WorkflowDslTest-alpha58-core-FsqORD.xml",
+            "sha256": "6877d66c722d9cbefc2263b068c239ee4c8855e9aecb0ad75835388724efedcb",
+            "tests": 20,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          }
+        ],
+        "log": {
+          "path": ".runtime/alpha58-core-FsqORD/output.log",
+          "sha256": "aa40c1d6e9713ee3a736dc05a4a14e1206f7bbeecbff0156dcdba0287295a623"
+        },
+        "jar": {
+          "path": ".runtime/alpha58-candidate/pre-budget-drain-core.jar",
+          "sha256": "98632de7cbfc6ce2cc10b21b0078245dbdc04a71a1aae60662325e5865c2e686",
+          "originalPath": "core/target/agent-workbench-core-0.2.0-alpha.58.jar"
+        },
+        "inputsBefore": {
+          "path": ".runtime/alpha58-core-FsqORD/inputs-before.json",
+          "sha256": "298aeefd242adfe6cc5d57dd0095b94d2f547437a1dc39912b2235db64e5c2a0"
+        },
+        "inputsAfter": {
+          "path": ".runtime/alpha58-core-FsqORD/inputs-after.json",
+          "sha256": "298aeefd242adfe6cc5d57dd0095b94d2f547437a1dc39912b2235db64e5c2a0"
+        }
+      },
+      {
+        "path": ".runtime/alpha58-core-E0WdY1/result.json",
+        "sha256": "1ed0688e8fe9acdc1dba1a3634d192a10bfe39f72b7d14deff73203e6df0adfa",
+        "command": {
+          "version": "0.2.0-alpha.58",
+          "mode": "core",
+          "command": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "args": [
+            "-NoProfile",
+            "-NonInteractive",
+            "-EncodedCommand",
+            "WwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwAgAD0AIABbAFMAeQBzAHQAZQBtAC4AVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAKQA7ACAAJgAgACcARAA6AFwASgBBAFYAQQBcAEEAcABhAGgAYwBlAC0ATQBhAHYAZQBuAFwAYQBwAGEAYwBoAGUALQBtAGEAdgBlAG4ALQAzAC4AOQAuADEAMQBcAGIAaQBuAFwAbQB2AG4ALgBjAG0AZAAnACAAJwAtAEIAJwAgACcALQBuAHQAcAAnACAAJwAtAGYAJwAgACcARAA6AFwAUAByAG8AagBlAGMAdABzAFwAGllBAGcAZQBuAHQAFHjRU+VdXE/wU1wAYwBvAHIAZQBcAHAAbwBtAC4AeABtAGwAJwAgACcALQBEAHQAZQBzAHQAPQBXAG8AcgBrAGYAbABvAHcARQB4AGUAYwB1AHQAaQBvAG4AVABlAHMAdAAsAFQAZQBhAG0ARQB4AGUAYwB1AHQAaQBvAG4AVABlAHMAdAAnACAAJwAtAEQAcwB1AHIAZQBmAGkAcgBlAC4AcgBlAHAAbwByAHQATgBhAG0AZQBTAHUAZgBmAGkAeAA9AGEAbABwAGgAYQA1ADgALQBjAG8AcgBlAC0ARQAwAFcAZABZADEAJwAgACcALQBEAGYAYQBpAGwASQBmAE4AbwBUAGUAcwB0AHMAPQB0AHIAdQBlACcAIAAnAHQAZQBzAHQAJwA7ACAAZQB4AGkAdAAgACQATABBAFMAVABFAFgASQBUAEMATwBEAEUA"
+          ],
+          "classes": [
+            "WorkflowExecutionTest",
+            "TeamExecutionTest"
+          ],
+          "startedAt": "2026-12-04T10:17:48.215Z",
+          "baseCommit": "84dd76a21685e901e98828691e148c2cc1a95b89"
+        },
+        "exit": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-04T10:30:12.881Z"
+        },
+        "close": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-04T10:30:12.883Z"
+        },
+        "unchanged": true,
+        "totals": {
+          "tests": 22,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "suites": [
+          {
+            "path": ".runtime/alpha58-core-E0WdY1/xml/TEST-dev.agentworkbench.TeamExecutionTest-alpha58-core-E0WdY1.xml",
+            "sha256": "ef9df393be34141a8d2fac23ee82054d0e89f3d78caf4c8c43388dff14e2a4b4",
+            "tests": 14,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-E0WdY1/xml/TEST-dev.agentworkbench.WorkflowExecutionTest-alpha58-core-E0WdY1.xml",
+            "sha256": "94a4fa8ba589d93579f73949681acc92676cb6b54640c45b33ccca35f2c8dfd8",
+            "tests": 8,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          }
+        ],
+        "log": {
+          "path": ".runtime/alpha58-core-E0WdY1/output.log",
+          "sha256": "6dd152788be59c2b6ec60672246daad861eb87fbda8f6a93d56ace778f68d619"
+        },
+        "jar": {
+          "path": ".runtime/alpha58-candidate/pre-budget-drain-core.jar",
+          "sha256": "98632de7cbfc6ce2cc10b21b0078245dbdc04a71a1aae60662325e5865c2e686",
+          "originalPath": "core/target/agent-workbench-core-0.2.0-alpha.58.jar"
+        },
+        "inputsBefore": {
+          "path": ".runtime/alpha58-core-E0WdY1/inputs-before.json",
+          "sha256": "298aeefd242adfe6cc5d57dd0095b94d2f547437a1dc39912b2235db64e5c2a0"
+        },
+        "inputsAfter": {
+          "path": ".runtime/alpha58-core-E0WdY1/inputs-after.json",
+          "sha256": "298aeefd242adfe6cc5d57dd0095b94d2f547437a1dc39912b2235db64e5c2a0"
+        }
+      }
+    ],
+    "preBudgetJar": {
+      "path": ".runtime/alpha58-candidate/pre-budget-drain-core.jar",
+      "sha256": "98632de7cbfc6ce2cc10b21b0078245dbdc04a71a1aae60662325e5865c2e686",
+      "originalPath": "core/target/agent-workbench-core-0.2.0-alpha.58.jar"
+    },
+    "preBudgetHttp": {
+      "receipt": {
+        "path": ".runtime/agent-markdown-http-qYOMCi/receipt.json",
+        "sha256": "afb65e54564641f0e9ab177daee5a573c165f81902a39565125c5cbb53f3d8e6"
+      },
+      "result": {
+        "version": "0.2.0-alpha.58",
+        "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\agent-markdown-http-qYOMCi",
+        "recordedAt": "2026-12-04T10:18:06.299Z",
+        "status": "passed",
+        "jarSha256": "98632de7cbfc6ce2cc10b21b0078245dbdc04a71a1aae60662325e5865c2e686",
+        "jarUnchanged": true,
+        "checks": [
+          {
+            "name": "new routes require local bearer",
+            "passed": true
+          },
+          {
+            "name": "preview is read only and accepts stable id",
+            "passed": true
+          },
+          {
+            "name": "create saves exact unicode and scope",
+            "passed": true
+          },
+          {
+            "name": "same id cannot create twice after response loss",
+            "passed": true
+          },
+          {
+            "name": "confirmed current version updates and stale version rejects",
+            "passed": true
+          },
+          {
+            "name": "export is no-store and portable",
+            "passed": true
+          },
+          {
+            "name": "malformed YAML, host fields and embedded secrets reject before save",
+            "passed": true
+          },
+          {
+            "name": "version history is bounded and exposes the same current definition",
+            "passed": true
+          },
+          {
+            "name": "historical details retain exact original role content",
+            "passed": true
+          },
+          {
+            "name": "current route and disabled state can change independently of old history",
+            "passed": true
+          },
+          {
+            "name": "rollback publishes a new version and retains current bindings and disabled state",
+            "passed": true
+          },
+          {
+            "name": "retrying the original rollback cannot publish a second version",
+            "passed": true
+          },
+          {
+            "name": "version routes reject missing authentication invalid inputs and absent history",
+            "passed": true
+          },
+          {
+            "name": "concurrent rollbacks share the version CAS and publish only once",
+            "passed": true
+          },
+          {
+            "name": "paged history preserves all original versions and rollback provenance",
+            "passed": true
+          },
+          {
+            "name": "template operations create no tasks or model activity",
+            "passed": true
+          },
+          {
+            "name": "core restart retains exact definition and portable export",
+            "passed": true
+          }
+        ],
+        "lifecycles": [
+          {
+            "pid": 59768,
+            "startedAt": "2026-12-04T10:17:48.046Z",
+            "log": "D:\\Projects\\多Agent研发工作台\\.runtime\\agent-markdown-http-qYOMCi\\core-0.log",
+            "forced": false,
+            "exit": {
+              "code": 0,
+              "signal": null
+            },
+            "close": {
+              "code": 0,
+              "signal": null
+            }
+          },
+          {
+            "pid": 21544,
+            "startedAt": "2026-12-04T10:17:58.743Z",
+            "log": "D:\\Projects\\多Agent研发工作台\\.runtime\\agent-markdown-http-qYOMCi\\core-1.log",
+            "forced": false,
+            "exit": {
+              "code": 0,
+              "signal": null
+            },
+            "close": {
+              "code": 0,
+              "signal": null
+            }
+          }
+        ]
+      }
+    },
+    "preBudgetProtocol": {
+      "path": ".runtime/alpha58-integration-DPYlEP/result.json",
+      "sha256": "3c654b27e12cc17ac4075a562bd84ea8f0c604099d82c7d3cd246b8ab1443d90",
+      "command": {
+        "version": "0.2.0-alpha.58",
+        "mode": "integration",
+        "command": "C:\\Program Files\\nodejs\\node.exe",
+        "args": [
+          "D:\\Projects\\多Agent研发工作台\\tools\\ci-smoke.mjs"
+        ],
+        "startedAt": "2026-12-04T10:17:48.004Z",
+        "baseCommit": "84dd76a21685e901e98828691e148c2cc1a95b89"
+      },
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-04T10:21:17.127Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-04T10:21:17.128Z"
+      },
+      "unchanged": true,
+      "totals": {
+        "tests": 0,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "suites": [],
+      "log": {
+        "path": ".runtime/alpha58-integration-DPYlEP/output.log",
+        "sha256": "0dcabdda33133daf123fdc1ad762970ecc96a7924cd5faac835885d4f9e5aacf"
+      },
+      "jar": {
+        "path": ".runtime/alpha58-candidate/pre-budget-drain-core.jar",
+        "sha256": "98632de7cbfc6ce2cc10b21b0078245dbdc04a71a1aae60662325e5865c2e686",
+        "originalPath": "core/target/agent-workbench-core-0.2.0-alpha.58.jar"
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha58-integration-DPYlEP/inputs-before.json",
+        "sha256": "298aeefd242adfe6cc5d57dd0095b94d2f547437a1dc39912b2235db64e5c2a0"
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha58-integration-DPYlEP/inputs-after.json",
+        "sha256": "298aeefd242adfe6cc5d57dd0095b94d2f547437a1dc39912b2235db64e5c2a0"
+      }
+    },
+    "firstUi": {
+      "receipt": {
+        "path": ".runtime/ui-production-m5b6Dx/receipt.json",
+        "sha256": "e56b4b0947fffdad8920b064a0674c66d383f9866d45ea534dce5d9ba9bff8d4"
+      },
+      "tests": 51,
+      "beforeFinalBindingShapeCorrection": true
+    },
+    "finalHistoryUi": {
+      "receipt": {
+        "path": ".runtime/ui-production-F4TnvX/receipt.json",
+        "sha256": "5c7c99f0d24797bb478a23001b109b7b59407d7e7d0bdc942f924e8e66a91455"
+      },
+      "tests": 12,
+      "sameBuildAsFull": true
+    },
+    "beforeSqlAliases": {
+      "scope": "107 features/core regression passed before two SQL table-alias-only source changes. This package preserved separately; not the final package.",
+      "core": {
+        "path": ".runtime/alpha58-core-n8TYQ3/result.json",
+        "sha256": "633b58cc45b6086ba373fd41629668b2b3ccf86124d920d59abbb495f52381ab",
+        "command": {
+          "version": "0.2.0-alpha.58",
+          "mode": "core",
+          "command": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "args": [
+            "-NoProfile",
+            "-NonInteractive",
+            "-EncodedCommand",
+            "WwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwAgAD0AIABbAFMAeQBzAHQAZQBtAC4AVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAKQA7ACAAJgAgACcARAA6AFwASgBBAFYAQQBcAEEAcABhAGgAYwBlAC0ATQBhAHYAZQBuAFwAYQBwAGEAYwBoAGUALQBtAGEAdgBlAG4ALQAzAC4AOQAuADEAMQBcAGIAaQBuAFwAbQB2AG4ALgBjAG0AZAAnACAAJwAtAEIAJwAgACcALQBuAHQAcAAnACAAJwAtAGYAJwAgACcARAA6AFwAUAByAG8AagBlAGMAdABzAFwAGllBAGcAZQBuAHQAFHjRU+VdXE/wU1wAYwBvAHIAZQBcAHAAbwBtAC4AeABtAGwAJwAgACcALQBEAHQAZQBzAHQAPQBBAGcAZQBuAHQARABlAGYAaQBuAGkAdABpAG8AbgBWAGUAcgBzAGkAbwBuAHMAVABlAHMAdAAsAEEAZwBlAG4AdABEAGUAZgBpAG4AaQB0AGkAbwBuAFYAZQByAHMAaQBvAG4AcwBSAG8AdQB0AGUAVABlAHMAdAAsAEEAZwBlAG4AdABEAGUAZgBpAG4AaQB0AGkAbwBuAE0AYQByAGsAZABvAHcAbgBUAGUAcwB0ACwAQQBnAGUAbgB0AEQAZQBmAGkAbgBpAHQAaQBvAG4ATQBhAHIAawBkAG8AdwBuAFIAbwB1AHQAZQBUAGUAcwB0ACwAVwBvAHIAawBmAGwAbwB3AEMAYQB0AGEAbABvAGcAVABlAHMAdAAsAFcAbwByAGsAZgBsAG8AdwBEAHMAbABUAGUAcwB0ACwAVABlAGEAbQBSAGUAYwBvAHIAZABzAFQAZQBzAHQALABXAG8AcgBrAGIAZQBuAGMAaABDAGEAdABhAGwAbwBnAFQAZQBzAHQALABXAG8AcgBrAGIAZQBuAGMAaABWAGUAcgBzAGkAbwBuAFQAZQBzAHQALABXAG8AcgBrAGYAbABvAHcAQgB1AGQAZwBlAHQARAByAGEAaQBuAFQAZQBzAHQALABXAG8AcgBrAGYAbABvAHcARQB4AGUAYwB1AHQAaQBvAG4AVABlAHMAdAAsAFcAbwByAGsAZgBsAG8AdwBSAGUAZgBsAGUAYwB0AGkAbwBuAEcAYQB0AGUAVABlAHMAdAAnACAAJwAtAEQAcwB1AHIAZQBmAGkAcgBlAC4AcgBlAHAAbwByAHQATgBhAG0AZQBTAHUAZgBmAGkAeAA9AGEAbABwAGgAYQA1ADgALQBjAG8AcgBlAC0AbgA4AFQAWQBRADMAJwAgACcALQBEAGYAYQBpAGwASQBmAE4AbwBUAGUAcwB0AHMAPQB0AHIAdQBlACcAIAAnAHAAYQBjAGsAYQBnAGUAJwA7ACAAZQB4AGkAdAAgACQATABBAFMAVABFAFgASQBUAEMATwBEAEUA"
+          ],
+          "classes": [
+            "AgentDefinitionVersionsTest",
+            "AgentDefinitionVersionsRouteTest",
+            "AgentDefinitionMarkdownTest",
+            "AgentDefinitionMarkdownRouteTest",
+            "WorkflowCatalogTest",
+            "WorkflowDslTest",
+            "TeamRecordsTest",
+            "WorkbenchCatalogTest",
+            "WorkbenchVersionTest",
+            "WorkflowBudgetDrainTest",
+            "WorkflowExecutionTest",
+            "WorkflowReflectionGateTest"
+          ],
+          "startedAt": "2026-12-04T11:02:39.299Z",
+          "baseCommit": "84dd76a21685e901e98828691e148c2cc1a95b89"
+        },
+        "exit": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-04T11:10:54.901Z"
+        },
+        "close": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-04T11:10:54.902Z"
+        },
+        "unchanged": true,
+        "totals": {
+          "tests": 107,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "suites": [
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.AgentDefinitionMarkdownRouteTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "afa7ed2a214c726ff001607351945ded5bc72ec937138f69e3690420fa9b3ce4",
+            "tests": 5,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.AgentDefinitionMarkdownTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "20448dde4e6c2233bd7635e9e11343c4ca20a80cd80ad96db87a6eb054af6140",
+            "tests": 7,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.AgentDefinitionVersionsRouteTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "76f2eaf22b0ba11f20d249a4fee1df08909785d9c06a402e96d820901d741e82",
+            "tests": 6,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.AgentDefinitionVersionsTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "eaa2768a015bffbfa3b458c05eedb2e17722b2e42831fee7f6646e63f64563b3",
+            "tests": 18,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.TeamRecordsTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "81281c3924db8764332a7e2d287171faf07d4431a1f1fd73d1f67692eb66a97f",
+            "tests": 9,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.WorkbenchCatalogTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "dfe901de4128996f4a49bb633597446447cdcfe49db939d34386476bbaa77eec",
+            "tests": 3,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.WorkbenchVersionTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "e9bd90e8e3e7d7fa1e390a2c5af3ec1f88b337edb483708279e28a032da42600",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.WorkflowBudgetDrainTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "f8b5eebe16be6328771733f0bbe721557511cddcdeaef8e6b57f9102213ad8b5",
+            "tests": 2,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.WorkflowCatalogTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "1a9acb6523888db4834af221cf439b979b0ce2ff4fcceaa6357151f221c460ab",
+            "tests": 17,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.WorkflowDslTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "5ec5384510db7e7660b6b575a5d50cfa5fe7690caaba8e8d1cc450dc163e8cf1",
+            "tests": 20,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.WorkflowExecutionTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "237e12fb545429e6c63053b1ed29a141835dc9c610168931c1f82c418a0f8768",
+            "tests": 8,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "path": ".runtime/alpha58-core-n8TYQ3/xml/TEST-dev.agentworkbench.WorkflowReflectionGateTest-alpha58-core-n8TYQ3.xml",
+            "sha256": "ad2f81c9cc568b9dd8328b28872100e8b8518a6f1fa1cec8f8fdde6621b7e0a5",
+            "tests": 11,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          }
+        ],
+        "log": {
+          "path": ".runtime/alpha58-core-n8TYQ3/output.log",
+          "sha256": "d536530c8c723d1b9ce88ad4b2063d783380631123249e0d6aade0734dd64669"
+        },
+        "jar": {
+          "path": ".runtime/alpha58-core-n8TYQ3/tested-core.jar",
+          "sha256": "f14ed21943dc13fd06d22eef25f5b2d919bf5f4d32db8e645c0295b77cfd18b1",
+          "originalPath": "core/target/agent-workbench-core-0.2.0-alpha.58.jar"
+        },
+        "inputsBefore": {
+          "path": ".runtime/alpha58-core-n8TYQ3/inputs-before.json",
+          "sha256": "e7c0805fc236db8dee8bed8b45694c18569c0c020b4c08be01d06c4c0c706371"
+        },
+        "inputsAfter": {
+          "path": ".runtime/alpha58-core-n8TYQ3/inputs-after.json",
+          "sha256": "e7c0805fc236db8dee8bed8b45694c18569c0c020b4c08be01d06c4c0c706371"
+        },
+        "fullCoreSuite": false
+      },
+      "jar": {
+        "path": ".runtime/alpha58-core-n8TYQ3/tested-core.jar",
+        "sha256": "f14ed21943dc13fd06d22eef25f5b2d919bf5f4d32db8e645c0295b77cfd18b1",
+        "bytes": 45176135,
+        "verification": {
+          "path": ".runtime/alpha58-jar-verification-final.json",
+          "sha256": "5efb160bd8bc8bceadf9275609e7c689afca49aada042a650ca17de0df684042"
+        },
+        "result": {
+          "jarSha256": "f14ed21943dc13fd06d22eef25f5b2d919bf5f4d32db8e645c0295b77cfd18b1",
+          "packedApplicationEntries": 421,
+          "compiledApplicationEntries": 421,
+          "missingInJar": [],
+          "extraInJar": [],
+          "byteDifferences": [],
+          "passed": true
+        },
+        "originalPath": "core/target/agent-workbench-core-0.2.0-alpha.58.jar"
+      },
+      "http": {
+        "path": ".runtime/agent-markdown-http-DCv2qT/receipt.json",
+        "sha256": "1fcb3927b9dd195fa7fb35a0a145647539ea301670b0e39239c8865a74875ec9",
+        "status": "passed",
+        "jarSha256": "f14ed21943dc13fd06d22eef25f5b2d919bf5f4d32db8e645c0295b77cfd18b1",
+        "jarUnchanged": true,
+        "checks": [
+          {
+            "name": "new routes require local bearer",
+            "passed": true
+          },
+          {
+            "name": "preview is read only and accepts stable id",
+            "passed": true
+          },
+          {
+            "name": "create saves exact unicode and scope",
+            "passed": true
+          },
+          {
+            "name": "same id cannot create twice after response loss",
+            "passed": true
+          },
+          {
+            "name": "confirmed current version updates and stale version rejects",
+            "passed": true
+          },
+          {
+            "name": "export is no-store and portable",
+            "passed": true
+          },
+          {
+            "name": "malformed YAML, host fields and embedded secrets reject before save",
+            "passed": true
+          },
+          {
+            "name": "version history is bounded and exposes the same current definition",
+            "passed": true
+          },
+          {
+            "name": "historical details retain exact original role content",
+            "passed": true
+          },
+          {
+            "name": "current route and disabled state can change independently of old history",
+            "passed": true
+          },
+          {
+            "name": "rollback publishes a new version and retains current bindings and disabled state",
+            "passed": true
+          },
+          {
+            "name": "retrying the original rollback cannot publish a second version",
+            "passed": true
+          },
+          {
+            "name": "version routes reject missing authentication invalid inputs and absent history",
+            "passed": true
+          },
+          {
+            "name": "concurrent rollbacks share the version CAS and publish only once",
+            "passed": true
+          },
+          {
+            "name": "paged history preserves all original versions and rollback provenance",
+            "passed": true
+          },
+          {
+            "name": "template operations create no tasks or model activity",
+            "passed": true
+          },
+          {
+            "name": "core restart retains exact definition and portable export",
+            "passed": true
+          }
+        ],
+        "lifecycles": [
+          {
+            "pid": 6680,
+            "startedAt": "2026-12-04T11:17:49.760Z",
+            "log": "D:\\Projects\\多Agent研发工作台\\.runtime\\agent-markdown-http-DCv2qT\\core-0.log",
+            "forced": false,
+            "exit": {
+              "code": 0,
+              "signal": null
+            },
+            "close": {
+              "code": 0,
+              "signal": null
+            }
+          },
+          {
+            "pid": 6976,
+            "startedAt": "2026-12-04T11:18:00.482Z",
+            "log": "D:\\Projects\\多Agent研发工作台\\.runtime\\agent-markdown-http-DCv2qT\\core-1.log",
+            "forced": false,
+            "exit": {
+              "code": 0,
+              "signal": null
+            },
+            "close": {
+              "code": 0,
+              "signal": null
+            }
+          }
+        ],
+        "driver": {
+          "path": "tools/agent-definition-markdown-smoke.mjs",
+          "sha256": "f2baf8119d2d5d00a98861b32163bdbc11350b06a6cec3f3432d05e74056b081"
+        },
+        "environment": "Inherited SPRING_APPLICATION_JSON and SPRING_CONFIG_LOCATION overrides supplied; isolated classpath configuration retained and outer requested data directory absent."
+      },
+      "protocol": {
+        "path": ".runtime/ci-AhKz0n/report.json",
+        "sha256": "8209fbd8d9623f3765a2d6038d34aeaeedf20a2820fecbfb8c31c82c252e0dc5",
+        "status": "passed",
+        "checks": [
+          {
+            "name": "API rejects missing access token",
+            "status": "passed"
+          },
+          {
+            "name": "Core returns persisted state",
+            "status": "passed"
+          },
+          {
+            "name": "Import real Git repository with Chinese and spaced path",
+            "status": "passed"
+          },
+          {
+            "name": "Internal stage input rejects unrelated credentials and exposes no management mint endpoint",
+            "status": "passed"
+          },
+          {
+            "name": "Local execution node and repository binding are authoritative and versioned",
+            "status": "passed"
+          },
+          {
+            "name": "Search reports source locations and coverage",
+            "status": "passed"
+          },
+          {
+            "name": "Session routes require authentication and preserve server-owned message identity",
+            "status": "passed"
+          },
+          {
+            "name": "Save project knowledge with an explicit source",
+            "status": "passed"
+          },
+          {
+            "name": "Search files, active knowledge and session notes in one project query",
+            "status": "passed"
+          },
+          {
+            "name": "Reject unsupported permission in an imported role template",
+            "status": "passed"
+          },
+          {
+            "name": "Reject cyclic execution plan before dispatch",
+            "status": "passed"
+          },
+          {
+            "name": "Configure local protocol test route",
+            "status": "passed"
+          },
+          {
+            "name": "Create task with fixed contract and route locks",
+            "status": "passed"
+          },
+          {
+            "name": "One session carries multiple tasks with source goals and scoped activity",
+            "status": "passed"
+          },
+          {
+            "name": "Reject route that does not match the hard model lock",
+            "status": "passed"
+          },
+          {
+            "name": "Reject acceptance before required execution and evidence",
+            "status": "passed"
+          },
+          {
+            "name": "Execute actual Java API tool loop, verification and independent review",
+            "status": "passed"
+          },
+          {
+            "name": "Agent runs persist real calls, scoped pages and evidence identity",
+            "status": "passed"
+          },
+          {
+            "name": "Durable root attempt keeps its original action, owner and execution receipt",
+            "status": "passed"
+          },
+          {
+            "name": "Model request trace binds each API round to budget, usage and provider receipt",
+            "status": "passed"
+          },
+          {
+            "name": "Usage trends derive UTC totals from the original persisted requests without extra model calls",
+            "status": "passed"
+          },
+          {
+            "name": "Usage trend filters reject invalid scope and keep an empty session distinct from reported zero",
+            "status": "passed"
+          },
+          {
+            "name": "Preserve source Git worktree and staged state",
+            "status": "passed"
+          },
+          {
+            "name": "Diff and evidence are bound to the delivered version",
+            "status": "passed"
+          },
+          {
+            "name": "Persistent events can be replayed with a cursor",
+            "status": "passed"
+          },
+          {
+            "name": "Reject acceptance and export when content changes after review",
+            "status": "passed"
+          },
+          {
+            "name": "Manual acceptance records completion without writing source",
+            "status": "passed"
+          },
+          {
+            "name": "Export portable delivery archive",
+            "status": "passed"
+          },
+          {
+            "name": "Workflow readiness exposes exact routes and declared inputs without credentials or execution",
+            "status": "passed"
+          },
+          {
+            "name": "Task Workflow readiness preserves the pinned route and digest without task or model request changes",
+            "status": "passed"
+          },
+          {
+            "name": "Execute the published Workflow with separate root verification and review",
+            "status": "passed"
+          },
+          {
+            "name": "Generate and publish a read-only Workflow candidate with its original request",
+            "status": "passed"
+          },
+          {
+            "name": "Reject unusable retrieval selections before creating a draft",
+            "status": "passed"
+          },
+          {
+            "name": "Bind the ordered selection to actual API request bytes and keep the analysis handoff scoped",
+            "status": "passed"
+          },
+          {
+            "name": "Withdraw selected memory during the first response and prevent the next send and budget charge",
+            "status": "passed"
+          },
+          {
+            "name": "Disable knowledge while preserving its revision",
+            "status": "passed"
+          },
+          {
+            "name": "Replay the original mixed query with withdrawn knowledge redacted",
+            "status": "passed"
+          },
+          {
+            "name": "Complete LEAD stages under the same root budget",
+            "status": "passed"
+          },
+          {
+            "name": "Complete ROUNDTABLE stages under the same root budget",
+            "status": "passed"
+          },
+          {
+            "name": "Actual dynamic team shares the root budget, adopts dependencies and preserves MCP source in the ZIP",
+            "status": "passed"
+          },
+          {
+            "name": "Cancel an in-flight task and keep source intact",
+            "status": "passed"
+          }
+        ],
+        "passed": 41,
+        "lifecycle": {
+          "recordedAt": "2026-12-04T11:20:36.325Z",
+          "version": "0.2.0-alpha.58",
+          "corePid": 27292,
+          "exitCode": 0,
+          "signalCode": null,
+          "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\ci-AhKz0n",
+          "fixtureRoot": "D:\\Projects\\多Agent研发工作台\\.runtime\\ci-AhKz0n\\fixtures",
+          "scope": "OBSERVED_CORE_EXIT_ONLY; COMPLETE_ORIGINAL_PROCESS_TREE_REQUIRES_SEPARATE_RECOVERY_ACCEPTANCE"
+        },
+        "wrapper": {
+          "path": ".runtime/alpha58-integration-UmWI8i/result.json",
+          "sha256": "3ec92670ff6f98a733fa23990c6b357594344272d72f97aaf4a6f10af3386099",
+          "command": {
+            "version": "0.2.0-alpha.58",
+            "mode": "integration",
+            "command": "C:\\Program Files\\nodejs\\node.exe",
+            "args": [
+              "D:\\Projects\\多Agent研发工作台\\tools\\ci-smoke.mjs"
+            ],
+            "startedAt": "2026-12-04T11:17:50.189Z",
+            "baseCommit": "84dd76a21685e901e98828691e148c2cc1a95b89"
+          },
+          "exit": {
+            "code": 0,
+            "signal": null,
+            "at": "2026-12-04T11:20:36.339Z"
+          },
+          "close": {
+            "code": 0,
+            "signal": null,
+            "at": "2026-12-04T11:20:36.340Z"
+          },
+          "unchanged": true,
+          "totals": {
+            "tests": 0,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "suites": [],
+          "log": {
+            "path": ".runtime/alpha58-integration-UmWI8i/output.log",
+            "sha256": "06fceea33ae4e8346cc17930266944095cfe2d98ab4c67d3ae3fc43e5e455b28"
+          },
+          "jar": {
+            "path": ".runtime/alpha58-core-n8TYQ3/tested-core.jar",
+            "sha256": "f14ed21943dc13fd06d22eef25f5b2d919bf5f4d32db8e645c0295b77cfd18b1",
+            "originalPath": "core/target/agent-workbench-core-0.2.0-alpha.58.jar"
+          },
+          "inputsBefore": {
+            "path": ".runtime/alpha58-integration-UmWI8i/inputs-before.json",
+            "sha256": "e7c0805fc236db8dee8bed8b45694c18569c0c020b4c08be01d06c4c0c706371"
+          },
+          "inputsAfter": {
+            "path": ".runtime/alpha58-integration-UmWI8i/inputs-after.json",
+            "sha256": "e7c0805fc236db8dee8bed8b45694c18569c0c020b4c08be01d06c4c0c706371"
+          }
+        },
+        "scope": "REAL_JAVA_CORE_AND_ISOLATED_WORKER_SQLITE_GIT_WITH_DETERMINISTIC_LOCAL_MODEL_PROTOCOL; ORIGINAL_CORE_DRIVER_OBSERVES_EXIT_ONLY"
+      }
+    }
+  },
+  "limitations": [
+    "Final SQL alias-only package verified by 54 affected core tests, final same-JAR HTTP17/protocol41 and byte-for-byte application comparison. Earlier 107 feature regression is separate; neither is a complete core suite. Native/packaged and full external-provider acceptance not rerun locally for alpha.58.",
+    "353 browser tests execute frozen production assets against protocol fixtures. Real backend behavior separately validated by Java and final JAR HTTP.",
+    "History/rollback completes a T32 slice. Candidate trial-before-publication remains planned alpha.59 work, not implemented or claimed completed in this release.",
+    "Original alpha.57 exact-commit CI remains original evidence; later local fix does not change its Ubuntu failure. Alpha.58 commit CI not yet assessed in this pre-commit record.",
+    "Raw .runtime XML/logs/screenshots/databases remain ignored local evidence. This tracked manifest records summaries, paths and hashes."
+  ]
+}

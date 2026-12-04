@@ -98,11 +98,13 @@ public class WorkbenchCatalog {
     }
 
     public Map<String, Object> saveAgentDefinition(Map<String, Object> input) {
+        if (input == null) throw new ApiException(400, "职责定义请求不能为空");
         for (String field : List.of("maxCalls", "expectedVersion")) if (input.containsKey(field) && (!(input.get(field) instanceof Number number) || number.doubleValue() != number.intValue() || number.intValue() < 1)) throw new ApiException(400, field + " 必须为正整数");
         if (input.containsKey("enabled") && !(input.get("enabled") instanceof Boolean)) throw new ApiException(400, "enabled 必须为布尔值");
         String definitionId = str(input, "id").isBlank() ? id() : str(input, "id");
         Map<String, Object> previous = store.find("agentDefinition", definitionId);
         if (previous != null && num(input, "expectedVersion", -1) != num(previous, "version", 1)) throw new ApiException(409, "Agent 定义已变化，请刷新后编辑");
+        if (previous != null && num(previous, "version", -1) == Integer.MAX_VALUE) throw new ApiException(409, "Agent 定义版本已达上限，不能继续保存");
         String projectId = str(input, "projectId"), routeId = str(input, "routeId");
         if (!projectId.isBlank()) store.get("project", projectId);
         if (!routeId.isBlank() && !"API".equals(str(store.get("route", routeId), "engine"))) throw new ApiException(400, "动态 Agent 定义只支持 API 路由");
@@ -111,8 +113,48 @@ public class WorkbenchCatalog {
         Map<String, Object> definition = obj("id", definitionId, "version", previous == null ? 1 : num(previous, "version", 1) + 1,
             "projectId", projectId, "routeId", routeId, "name", required(input, "name", 160), "role", required(input, "role", 64),
             "instructions", required(input, "instructions", 24000), "capabilities", AgentPermissions.capabilities(input.get("capabilities")),
-            "scope", AgentPermissions.scope(input.get("scope")), "maxCalls", maxCalls, "enabled", bool(input, "enabled", true), "updatedAt", now());
+            "scope", AgentPermissions.scope(input.get("scope")), "maxCalls", maxCalls, "enabled", bool(input, "enabled", true), "updatedAt", now(), "source", "EDIT");
+        if (previous == null) definition.put("createdAt", now());
+        else {
+            for (String key : List.of("createdAt", "builtin")) {
+                if (previous.containsKey(key)) definition.put(key, previous.get(key));
+            }
+            if (Boolean.TRUE.equals(previous.get("enabled")) && Boolean.FALSE.equals(definition.get("enabled"))) {
+                // 等价权限保留原表示，格式规范化不能阻止损坏历史下的撤权。
+                if (AgentPermissions.capabilities(previous.get("capabilities")).equals(definition.get("capabilities"))) {
+                    definition.put("capabilities", previous.get("capabilities"));
+                }
+                if (Set.copyOf(AgentPermissions.scope(previous.get("scope"))).equals(Set.copyOf(strings(definition.get("scope"))))) {
+                    definition.put("scope", previous.get("scope"));
+                }
+            }
+        }
         return store.saveAgentDefinition(definition, previous);
+    }
+
+    /**
+     * 回退生成新版本，只恢复职责内容，保留当前宿主绑定和启停状态。
+     */
+    public Map<String, Object> rollbackAgentDefinition(String definitionId, Map<String, Object> input) {
+        if (input == null || !input.keySet().equals(Set.of("expectedVersion", "version"))) throw new ApiException(400, "回退仅接受当前版本与历史版本");
+        for (String key : List.of("expectedVersion", "version")) {
+            Object value = input.get(key);
+            if (!(value instanceof Integer || value instanceof Long) || ((Number) value).longValue() < 1 || ((Number) value).longValue() > Integer.MAX_VALUE) {
+                throw new ApiException(400, key + " 必须为正整数");
+            }
+        }
+        synchronized (store) {
+            Map<String, Object> current = map(store.agentDefinitionVersionPage(definitionId, 0, 1), "definition");
+            int currentVersion = num(current, "version", -1), historicalVersion = num(input, "version", -1);
+            if (num(input, "expectedVersion", -2) != currentVersion) throw new ApiException(409, "Agent 定义已变化，请刷新后回退");
+            if (currentVersion == Integer.MAX_VALUE) throw new ApiException(409, "Agent 定义版本已达上限，不能继续保存");
+            if (historicalVersion >= currentVersion) throw new ApiException(400, "回退必须选择早于当前的真实历史版本");
+            Map<String, Object> historical = store.agentDefinitionVersion(definitionId, historicalVersion);
+            Map<String, Object> definition = new LinkedHashMap<>(current);
+            for (String key : List.of("name", "role", "instructions", "capabilities", "scope", "maxCalls")) definition.put(key, historical.get(key));
+            definition.putAll(obj("version", currentVersion + 1, "updatedAt", now(), "source", "ROLLBACK", "sourceVersion", historicalVersion));
+            return store.saveAgentDefinition(definition, current);
+        }
     }
 
     /**

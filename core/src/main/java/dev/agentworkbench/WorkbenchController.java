@@ -369,6 +369,16 @@ public class WorkbenchController {
     @PostMapping("/agent-definitions")
     public Map<String, Object> saveAgentDefinition(@RequestBody Map<String, Object> body) { return catalog.saveAgentDefinition(body); }
 
+    @GetMapping("/agent-definitions/{id}/versions")
+    public Map<String, Object> agentDefinitionVersions(@PathVariable String id, @RequestParam(defaultValue = "0") int before,
+            @RequestParam(defaultValue = "15") int limit) { return store.agentDefinitionVersionPage(id, before, limit); }
+
+    @GetMapping("/agent-definitions/{id}/versions/{version}")
+    public Map<String, Object> agentDefinitionVersion(@PathVariable String id, @PathVariable int version) { return store.agentDefinitionVersion(id, version); }
+
+    @PostMapping("/agent-definitions/{id}/rollback")
+    public Map<String, Object> rollbackAgentDefinition(@PathVariable String id, @RequestBody Map<String, Object> body) { return catalog.rollbackAgentDefinition(id, body); }
+
     @GetMapping("/agent-definitions/{id}/markdown")
     public Map<String, Object> exportAgentDefinitionMarkdown(@PathVariable String id) { return catalog.exportAgentDefinitionMarkdown(id); }
 

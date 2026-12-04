@@ -73,7 +73,7 @@ async function stop() {
 const check = (name, callback) => Promise.resolve().then(callback).then(() => checks.push({ name, passed: true }));
 const id = 'markdown-http-' + randomUUID();
 const markdown = '---\nschemaVersion: 1\nname: "HTTP 职责 😀"\nrole: reviewer\ncapabilities: [read, search]\nscope: ["src/**"]\nmaxCalls: 8\nenabled: true\n---\n\n只读核查并保留未知项。\n';
-let error;
+let error, currentRouteId;
 try {
   await start();
   const before = await request('/state'); assert.equal(before.status, 200);
@@ -116,6 +116,71 @@ try {
     }
     assert.equal((await request('/state')).body.agentDefinitions.find(item => item.id === id).version, 2);
   });
+  await check('version history is bounded and exposes the same current definition', async () => {
+    const page = await request(`/agent-definitions/${id}/versions?before=0&limit=1`);
+    assert.equal(page.status, 200); assert.equal(page.body.definition.version, 2);
+    assert.deepEqual(page.body.versions.map(item => item.version), [2]);
+    assert.equal(page.body.versions[0].current, true); assert.equal(page.body.hasMore, true); assert.equal(page.body.next, 2);
+    const earlier = await request(`/agent-definitions/${id}/versions?before=2&limit=1`);
+    assert.equal(earlier.status, 200); assert.deepEqual(earlier.body.versions.map(item => item.version), [1]);
+    assert.equal(earlier.body.versions[0].current, false); assert.equal(earlier.body.hasMore, false); assert.equal(earlier.body.next, 0);
+  });
+  await check('historical details retain exact original role content', async () => {
+    const first = await request(`/agent-definitions/${id}/versions/1`);
+    assert.equal(first.status, 200); assert.equal(first.body.id, id); assert.equal(first.body.version, 1);
+    assert.equal(first.body.maxCalls, 8); assert.equal(first.body.name, 'HTTP 职责 😀');
+    assert.equal(first.body.instructions, '只读核查并保留未知项。'); assert.deepEqual(first.body.scope, ['src/**']);
+    assert.deepEqual(first.body.capabilities, ['read', 'search']); assert.equal(first.body.routeId, '');
+  });
+  await check('current route and disabled state can change independently of old history', async () => {
+    const route = await request('/routes', { name: 'Version lifecycle unused API', engine: 'API', provider: 'fixture', model: 'no-model-call', baseUrl: 'http://127.0.0.1:9/v1', enabled: true });
+    assert.equal(route.status, 200); currentRouteId = route.body.id;
+    const current = (await request('/state')).body.agentDefinitions.find(item => item.id === id);
+    const edited = await request('/agent-definitions', { id, projectId: current.projectId, name: current.name, role: current.role, capabilities: current.capabilities, scope: current.scope, expectedVersion: 2, routeId: currentRouteId, enabled: false, maxCalls: 14, instructions: '当前已停用职责。' });
+    assert.equal(edited.status, 200); assert.equal(edited.body.version, 3); assert.equal(edited.body.routeId, currentRouteId); assert.equal(edited.body.enabled, false);
+  });
+  await check('rollback publishes a new version and retains current bindings and disabled state', async () => {
+    const rolled = await request(`/agent-definitions/${id}/rollback`, { expectedVersion: 3, version: 1 });
+    assert.equal(rolled.status, 200); assert.equal(rolled.body.version, 4); assert.equal(rolled.body.source, 'ROLLBACK'); assert.equal(rolled.body.sourceVersion, 1);
+    assert.equal(rolled.body.instructions, '只读核查并保留未知项。'); assert.equal(rolled.body.maxCalls, 8);
+    assert.equal(rolled.body.routeId, currentRouteId); assert.equal(rolled.body.enabled, false);
+    assert.equal((await request(`/agent-definitions/${id}/versions/3`)).body.maxCalls, 14);
+    assert.equal((await request(`/agent-definitions/${id}/versions/1`)).body.routeId, '');
+  });
+  await check('retrying the original rollback cannot publish a second version', async () => {
+    assert.equal((await request(`/agent-definitions/${id}/rollback`, { expectedVersion: 3, version: 1 })).status, 409);
+    const page = await request(`/agent-definitions/${id}/versions?before=0&limit=15`);
+    assert.equal(page.body.definition.version, 4); assert.deepEqual(page.body.versions.map(item => item.version), [4, 3, 2, 1]);
+  });
+  await check('version routes reject missing authentication invalid inputs and absent history', async () => {
+    for (const [path, body] of [[`/agent-definitions/${id}/versions`, undefined], [`/agent-definitions/${id}/versions/1`, undefined], [`/agent-definitions/${id}/rollback`, { expectedVersion: 4, version: 1 }]]) {
+      assert.equal((await request(path, body, false)).status, 401);
+    }
+    for (const body of [{ expectedVersion: 4, version: 1.5 }, { expectedVersion: '4', version: 1 }, { expectedVersion: 4, version: 1, enabled: true }]) {
+      assert.equal((await request(`/agent-definitions/${id}/rollback`, body)).status, 400);
+    }
+    assert.equal((await request(`/agent-definitions/${id}/versions/999`)).status, 404);
+    assert.equal((await request(`/agent-definitions/${id}/versions?before=0&limit=0`)).status, 400);
+    assert.equal((await request(`/agent-definitions/${id}/versions?before=-1&limit=1`)).status, 400);
+    assert.equal((await request('/state')).body.agentDefinitions.find(item => item.id === id).version, 4);
+  });
+  await check('concurrent rollbacks share the version CAS and publish only once', async () => {
+    const replies = await Promise.all([1, 2].map(() => request(`/agent-definitions/${id}/rollback`, { expectedVersion: 4, version: 2 })));
+    assert.deepEqual(replies.map(reply => reply.status).sort(), [200, 409]);
+    const published = replies.find(reply => reply.status === 200).body;
+    assert.equal(published.version, 5); assert.equal(published.sourceVersion, 2); assert.equal(published.maxCalls, 12);
+    assert.equal(published.enabled, false); assert.equal(published.routeId, currentRouteId);
+  });
+  await check('paged history preserves all original versions and rollback provenance', async () => {
+    const first = await request(`/agent-definitions/${id}/versions?before=0&limit=2`);
+    assert.deepEqual(first.body.versions.map(item => item.version), [5, 4]); assert.equal(first.body.next, 4);
+    const second = await request(`/agent-definitions/${id}/versions?before=${first.body.next}&limit=2`);
+    assert.deepEqual(second.body.versions.map(item => item.version), [3, 2]); assert.equal(second.body.next, 2);
+    const last = await request(`/agent-definitions/${id}/versions?before=${second.body.next}&limit=2`);
+    assert.deepEqual(last.body.versions.map(item => item.version), [1]); assert.equal(last.body.hasMore, false); assert.equal(last.body.next, 0);
+    assert.equal((await request(`/agent-definitions/${id}/versions/4`)).body.sourceVersion, 1);
+    assert.equal((await request(`/agent-definitions/${id}/versions/2`)).body.maxCalls, 12);
+  });
   await check('template operations create no tasks or model activity', async () => {
     const state = (await request('/state')).body;
     assert.deepEqual(state.tasks, before.body.tasks); assert.equal(state.system.activeModels, 0);
@@ -123,17 +188,21 @@ try {
   await stop(); await start();
   await check('core restart retains exact definition and portable export', async () => {
     const stored = (await request('/state')).body.agentDefinitions.find(item => item.id === id);
-    assert.equal(stored.version, 2); assert.equal(stored.maxCalls, 12);
+    assert.equal(stored.version, 5); assert.equal(stored.maxCalls, 12);
+    assert.equal(stored.enabled, false); assert.equal(stored.routeId, currentRouteId); assert.equal(stored.sourceVersion, 2);
     assert.deepEqual(stored.capabilities, ['read', 'search']);
+    assert.equal((await request(`/agent-definitions/${id}/versions/1`)).body.maxCalls, 8);
+    assert.deepEqual((await request(`/agent-definitions/${id}/versions?limit=15`)).body.versions.map(item => item.version), [5, 4, 3, 2, 1]);
     assert.equal((await request(`/agent-definitions/${id}/markdown`)).status, 200);
   });
 } catch (failure) { error = { name: failure.name, message: failure.message }; }
 finally { await stop(); }
 for (const lifecycle of lifecycles) delete lifecycle.closed;
-const passed = !error && checks.length === 9 && lifecycles.length === 2
+const jarUnchanged = createHash('sha256').update(readFileSync(jar)).digest('hex') === jarDigest;
+const passed = !error && jarUnchanged && checks.length === 17 && lifecycles.length === 2
   && lifecycles.every(item => !item.forced && !item.stopUnconfirmed && item.exit?.code === 0 && item.close?.code === 0);
 const receipt = { version, directory, recordedAt: new Date().toISOString(), status: passed ? 'passed' : 'failed',
-  jarSha256: jarDigest, jarUnchanged: createHash('sha256').update(readFileSync(jar)).digest('hex') === jarDigest, checks, lifecycles, error };
+  jarSha256: jarDigest, jarUnchanged, checks, lifecycles, error };
 writeFileSync(join(directory, 'receipt.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
 console.log(JSON.stringify(receipt));
 process.exitCode = passed && receipt.jarUnchanged ? 0 : 1;

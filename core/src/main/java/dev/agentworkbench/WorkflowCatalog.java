@@ -351,24 +351,29 @@ final class WorkflowCatalog {
     }
 
     private List<Map<String, Object>> actors(Map<String, Object> normalized, String projectId) {
-        Map<String, Map<String, Object>> pinned = new LinkedHashMap<>();
-        for (Map<String, Object> node : objects(normalized.get("nodes"))) {
-            String definitionId = str(node, "definitionId"); int number = num(node, "definitionVersion", -1);
-            Map<String, Object> live = store.get("agentDefinition", definitionId);
-            validActor(live);
-            if (!definitionId.equals(str(live, "id"))) throw new ApiException(409, "Workflow 职责定义的存储归属不完整");
-            if (!bool(live, "enabled", false)) throw new ApiException(409, "Workflow 的职责定义已停用：" + definitionId);
-            Map<String, Object> definition = num(live, "version", -1) == number ? live : store.list("agentDefinitionRevision").stream()
-                .map(revision -> map(revision, "record")).filter(revision -> definitionId.equals(str(revision, "id"))
-                    && num(revision, "version", -1) == number).findFirst().orElseThrow(() -> new ApiException(409, "所选职责历史版本不存在：" + definitionId));
-            validActor(definition);
-            if ((!str(definition, "projectId").isBlank() && !projectId.equals(str(definition, "projectId")))
-                    || (!str(live, "projectId").isBlank() && !projectId.equals(str(live, "projectId")))) throw new ApiException(403, "Workflow 不能引用其他项目的职责定义");
-            if (!strings(definition.get("capabilities")).containsAll(strings(node.get("permissions")))) throw new ApiException(403, "节点申请了职责定义未提供的能力：" + str(node, "id"));
-            if (num(node, "maxCalls", 8) > num(definition, "maxCalls", 8)) throw new ApiException(400, "节点调用上限不能增加职责定义的限制");
-            pinned.putIfAbsent(definitionId + ":v" + number, definition);
+        synchronized (store) {
+            Map<String, Map<String, Object>> pinned = new LinkedHashMap<>();
+            for (Map<String, Object> node : objects(normalized.get("nodes"))) {
+                String definitionId = str(node, "definitionId"); int number = num(node, "definitionVersion", -1);
+                Map<String, Object> live = store.get("agentDefinition", definitionId);
+                validActor(live);
+                if (!definitionId.equals(str(live, "id"))) throw new ApiException(409, "Workflow 职责定义的存储归属不完整");
+                if (!bool(live, "enabled", false)) throw new ApiException(409, "Workflow 的职责定义已停用：" + definitionId);
+                Map<String, Object> definition;
+                try { definition = store.agentDefinitionVersion(definitionId, number); }
+                catch (ApiException exception) {
+                    if (exception.status() == 404) throw new ApiException(409, "所选职责历史版本不存在：" + definitionId);
+                    throw exception;
+                }
+                validActor(definition);
+                if ((!str(definition, "projectId").isBlank() && !projectId.equals(str(definition, "projectId")))
+                        || (!str(live, "projectId").isBlank() && !projectId.equals(str(live, "projectId")))) throw new ApiException(403, "Workflow 不能引用其他项目的职责定义");
+                if (!strings(definition.get("capabilities")).containsAll(strings(node.get("permissions")))) throw new ApiException(403, "节点申请了职责定义未提供的能力：" + str(node, "id"));
+                if (num(node, "maxCalls", 8) > num(definition, "maxCalls", 8)) throw new ApiException(400, "节点调用上限不能增加职责定义的限制");
+                pinned.putIfAbsent(definitionId + ":v" + number, definition);
+            }
+            return new ArrayList<>(pinned.values());
         }
-        return new ArrayList<>(pinned.values());
     }
 
     private static void validActor(Map<String, Object> actor) {

@@ -83,7 +83,7 @@ jobs:
         run: npm run build --prefix web
       - name: Full local protocol lifecycle
         run: node tools/ci-smoke.mjs
-      - name: Portable agent Markdown import, CAS and restart lifecycle
+      - name: Portable agent Markdown and definition version lifecycle
         run: npm run test:agent-markdown
       - name: Retrieval quality scoring guards
         run: npm run test:retrieval-quality:metrics

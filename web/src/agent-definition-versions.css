@@ -1,0 +1,19 @@
+.agent-definition-versions { gap: 16px; }
+.definition-version-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.definition-version-toolbar > .field { flex: 1 1 260px; min-width: 0; }
+.definition-version-bindings, .definition-version-detail { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.definition-version-bindings p, .definition-revision-source, .definition-version-notice { font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.definition-version-bindings dl, .definition-version-detail dl { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 12px; line-height: 1.65; }
+.definition-version-bindings dt, .definition-version-detail dt { color: var(--muted); }
+.definition-version-bindings dd, .definition-version-detail dd { margin: 0; overflow-wrap: anywhere; }
+.definition-version-detail h3 { font-size: 15px; overflow-wrap: anywhere; }
+.definition-version-detail h4 { margin: 0 0 8px; font-size: 12px; }
+.definition-version-detail pre { margin: 0; max-height: 32vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.75; }
+.definition-version-confirm { display: flex; gap: 9px; align-items: start; font-size: 12px; line-height: 1.65; }
+.definition-version-confirm input { margin-top: 4px; flex: 0 0 auto; }
+.definition-version-notice { color: var(--text-secondary); }
+@media (max-width: 530px) {
+  .definition-version-toolbar > .field { flex-basis: 100%; }
+  .definition-version-bindings, .definition-version-detail { padding: 12px; }
+  .definition-version-bindings dl, .definition-version-detail dl { grid-template-columns: 70px minmax(0, 1fr); }
+}

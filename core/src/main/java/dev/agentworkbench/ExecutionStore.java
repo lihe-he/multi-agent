@@ -21,9 +21,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
@@ -1730,14 +1732,134 @@ public class ExecutionStore implements AutoCloseable {
         } catch (Exception exception) { throw failure(exception); }
     }
 
+    /**
+     * 当前定义与历史在同一锁内读取，列表只返回实际存储的版本摘要。
+     */
+    public synchronized Map<String, Object> agentDefinitionVersionPage(String definitionId, int before, int limit) {
+        if (before < 0 || limit < 1 || limit > 30) throw new ApiException(400, "职责历史游标或页大小无效");
+        List<Map<String, Object>> entries = agentDefinitionVersionEntries(definitionId);
+        Map<String, Object> current = map(entries.getFirst(), "record");
+        List<Map<String, Object>> selected = entries.stream()
+            .filter(entry -> before == 0 || num(map(entry, "record"), "version", 0) < before).toList();
+        List<Map<String, Object>> page = new ArrayList<>();
+        for (Map<String, Object> entry : selected.stream().limit(limit).toList()) {
+            Map<String, Object> record = map(entry, "record");
+            Map<String, Object> summary = obj("version", record.get("version"), "name", record.get("name"), "role", record.get("role"),
+                "current", num(record, "version", 0) == num(current, "version", -1));
+            for (String key : List.of("source", "sourceVersion")) {
+                if (record.containsKey(key)) summary.put(key, record.get(key));
+            }
+            if (entry.containsKey("archivedAt")) summary.put("archivedAt", entry.get("archivedAt"));
+            page.add(summary);
+        }
+        boolean hasMore = selected.size() > page.size();
+        return obj("definition", current, "versions", page, "hasMore", hasMore,
+            "next", hasMore ? num(page.getLast(), "version", 0) : 0);
+    }
+
+    /**
+     * 历史详情必须存在且归属完整，不能以当前版本替代缺失记录。
+     */
+    public synchronized Map<String, Object> agentDefinitionVersion(String definitionId, int version) {
+        if (version < 1) throw new ApiException(400, "职责版本必须为正整数");
+        for (Map<String, Object> entry : agentDefinitionVersionEntries(definitionId)) {
+            Map<String, Object> record = map(entry, "record");
+            if (num(record, "version", -1) == version) return record;
+        }
+        throw new ApiException(404, "所选职责历史版本不存在");
+    }
+
+    private List<Map<String, Object>> agentDefinitionVersionEntries(String definitionId) {
+        if (definitionId == null || !definitionId.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")) throw new ApiException(400, "职责编号格式无效");
+        Map<String, Object> current = get("agentDefinition", definitionId);
+        validAgentDefinitionRecord(current, definitionId);
+        int currentVersion = num(current, "version", -1);
+        List<Map<String, Object>> entries = new ArrayList<>();
+        entries.add(obj("record", current));
+        Set<Integer> seen = new HashSet<>();
+        seen.add(currentVersion);
+        String sql = "SELECT revision.id,revision.body FROM entities revision WHERE revision.kind='agentDefinitionRevision' AND CASE WHEN json_valid(revision.body) THEN "
+            + "(json_extract(revision.body,'$.definitionId')=? OR json_extract(revision.body,'$.record.id')=?) ELSE 0 END";
+        try (var query = connection.prepareStatement(sql)) {
+            query.setString(1, definitionId);
+            query.setString(2, definitionId);
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    Map<String, Object> revision;
+                    try { revision = decode(rows.getString(2)); }
+                    catch (Exception exception) { throw new ApiException(409, "职责历史记录无法解析，停止使用并保留原记录"); }
+                    if (revision == null) throw new ApiException(409, "职责历史记录不是归档对象");
+                    Map<String, Object> record = map(revision, "record");
+                    if (!definitionId.equals(str(revision, "definitionId")) && !definitionId.equals(str(record, "id"))) continue;
+                    if (!(revision.get("id") instanceof String revisionId) || !revisionId.equals(rows.getString(1)) || revisionId.isBlank()
+                            || !definitionId.equals(revision.get("definitionId")) || !(revision.get("record") instanceof Map<?, ?>)
+                            || !(revision.get("createdAt") instanceof String archivedAt) || archivedAt.isBlank() || archivedAt.length() > 100) {
+                        throw new ApiException(409, "职责历史归档归属不完整");
+                    }
+                    validAgentDefinitionRecord(record, definitionId);
+                    int number = num(record, "version", -1);
+                    if (number >= currentVersion || !seen.add(number)) throw new ApiException(409, "职责历史存在重复或冲突的版本");
+                    entries.add(obj("record", record, "archivedAt", archivedAt));
+                }
+            }
+        } catch (ApiException exception) { throw exception; }
+        catch (Exception exception) { throw failure(exception); }
+        entries.sort((left, right) -> Integer.compare(num(map(right, "record"), "version", 0), num(map(left, "record"), "version", 0)));
+        return entries;
+    }
+
+    private static void validAgentDefinitionRecord(Map<String, Object> record, String definitionId) {
+        if (!definitionId.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}") || !definitionId.equals(record.get("id")) || !positiveInt(record.get("version")) || !positiveInt(record.get("maxCalls"))
+                || num(record, "maxCalls", 0) > 1000 || !(record.get("enabled") instanceof Boolean)
+                || !(record.get("projectId") instanceof String) || !(record.get("routeId") instanceof String)
+                || !(record.get("scope") instanceof List<?> scope) || scope.isEmpty()) throw new ApiException(409, "职责版本身份或限制不完整");
+        for (Map.Entry<String, Integer> textField : Map.of("name", 160, "role", 64, "instructions", 24000).entrySet()) {
+            Object value = record.get(textField.getKey());
+            if (!(value instanceof String text) || text.isBlank() || text.length() > textField.getValue() || text.indexOf('\0') >= 0) {
+                throw new ApiException(409, "职责版本内容不完整");
+            }
+        }
+        for (String key : List.of("createdAt", "updatedAt", "source")) {
+            if (record.containsKey(key) && (!(record.get(key) instanceof String value) || value.isBlank() || value.length() > 100 || value.indexOf('\0') >= 0)) {
+                throw new ApiException(409, "职责版本元数据不完整");
+            }
+        }
+        if ((record.containsKey("builtin") && !(record.get("builtin") instanceof Boolean))
+                || (record.containsKey("sourceVersion") && (!positiveInt(record.get("sourceVersion")) || !"ROLLBACK".equals(record.get("source"))
+                    || num(record, "sourceVersion", 0) >= num(record, "version", 0)))
+                || ("ROLLBACK".equals(record.get("source")) && !record.containsKey("sourceVersion"))) throw new ApiException(409, "职责版本来源不完整");
+        try {
+            AgentPermissions.capabilities(record.get("capabilities"));
+            AgentPermissions.scope(record.get("scope"));
+        } catch (ApiException exception) { throw new ApiException(409, "职责版本能力或范围不完整"); }
+    }
+
     public synchronized Map<String, Object> saveAgentDefinition(Map<String, Object> definition, Map<String, Object> previous) {
-        Map<String, Object> current = find("agentDefinition", str(definition, "id"));
-        if ((current == null) != (previous == null) || (current != null && num(current, "version", 1) != num(previous, "version", 1))) throw new ApiException(409, "Agent 定义版本冲突");
+        String definitionId = str(definition, "id");
+        Map<String, Object> current = find("agentDefinition", definitionId);
+        if ((current == null) != (previous == null) || (current != null && (!definitionId.equals(previous.get("id"))
+                || !positiveInt(previous.get("version")) || num(current, "version", -1) != num(previous, "version", -2)))) throw new ApiException(409, "Agent 定义版本冲突");
+        int actual = current == null ? 0 : num(current, "version", -1);
+        if (actual == Integer.MAX_VALUE) throw new ApiException(409, "Agent 定义版本已达上限，不能继续保存");
+        if (!positiveInt(definition.get("version")) || num(definition, "version", -1) != actual + 1) throw new ApiException(409, "Agent 定义新版本顺序无效");
+        validAgentDefinitionRecord(definition, definitionId);
+        if (current != null && !pureAgentDefinitionDisable(current, definition)) agentDefinitionVersionEntries(definitionId);
         transaction(() -> {
-            if (previous != null) write("agentDefinitionRevision", obj("id", id(), "definitionId", previous.get("id"), "record", previous, "createdAt", now()));
+            if (current != null) write("agentDefinitionRevision", obj("id", id(), "definitionId", definitionId, "record", current, "createdAt", now()));
             write("agentDefinition", definition);
         });
         return definition;
+    }
+
+    /**
+     * 历史损坏不能阻止撤权；例外只允许停用，不允许同时改动职责或宿主绑定。
+     */
+    private static boolean pureAgentDefinitionDisable(Map<String, Object> current, Map<String, Object> definition) {
+        if (!Boolean.TRUE.equals(current.get("enabled")) || !Boolean.FALSE.equals(definition.get("enabled"))) return false;
+        for (String key : List.of("id", "projectId", "routeId", "name", "role", "instructions", "capabilities", "scope", "maxCalls", "createdAt", "builtin")) {
+            if (!Objects.equals(current.get(key), definition.get(key))) return false;
+        }
+        return true;
     }
 
     /**

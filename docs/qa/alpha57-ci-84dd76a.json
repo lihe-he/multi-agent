@@ -1,0 +1,3133 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-04T11:41:44.156Z",
+  "version": "0.2.0-alpha.57",
+  "commit": "84dd76a21685e901e98828691e148c2cc1a95b89",
+  "scope": "Original alpha.57 attempt 1 for exact commit 84dd76a: Windows and macOS naturally successful; Ubuntu naturally failed. No reruns or cancellation. Later alpha.58 repair is separate evidence.",
+  "github": {
+    "runId": 47313375967,
+    "runAttempt": 1,
+    "status": "completed",
+    "conclusion": "failure",
+    "headSha": "84dd76a21685e901e98828691e148c2cc1a95b89",
+    "htmlUrl": "https://github.com/lihe-he/multi-agent/actions/runs/47313375967",
+    "createdAt": "2026-12-04T10:10:19Z",
+    "updatedAt": "2026-12-04T11:30:32Z",
+    "originalActionsPreserved": true,
+    "metadata": [
+      {
+        "path": ".runtime/alpha57-ci-84dd76a/run-final.json",
+        "sha256": "9595693afd7feba04a10636614bf90caa44e5f494ff62692398e495746c64c2a"
+      },
+      {
+        "path": ".runtime/alpha57-ci-84dd76a/jobs-final.json",
+        "sha256": "0702585fd092f5f6638b873a5ca99cd80af510ddbff7ddf1c2f7b5e61f43c9e2"
+      },
+      {
+        "path": ".runtime/alpha57-ci-84dd76a/artifacts-final.json",
+        "sha256": "ccc52048d2eafd6fee31d67449cd7b16c1dc5ee5c28e79884146bd03b888eba5"
+      }
+    ]
+  },
+  "platforms": {
+    "ubuntu-latest": {
+      "status": "completed",
+      "conclusion": "failure",
+      "source": "Original GitHub job API, original downloaded raw job log and applicable artifact scope; Ubuntu XML/archive inspected separately",
+      "jobId": 144974129326,
+      "startedAt": "2026-12-04T10:10:22Z",
+      "completedAt": "2026-12-04T10:22:06Z",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:23Z",
+          "completedAt": "2026-12-04T10:10:24Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:24Z",
+          "completedAt": "2026-12-04T10:10:26Z"
+        },
+        {
+          "name": "Run actions/setup-java@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:26Z",
+          "completedAt": "2026-12-04T10:10:27Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:27Z",
+          "completedAt": "2026-12-04T10:10:28Z"
+        },
+        {
+          "name": "Release version declarations",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:28Z",
+          "completedAt": "2026-12-04T10:10:28Z"
+        },
+        {
+          "name": "Linux native sandbox dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:28Z",
+          "completedAt": "2026-12-04T10:10:33Z"
+        },
+        {
+          "name": "Mandatory Linux native sandbox boundaries",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:33Z",
+          "completedAt": "2026-12-04T10:11:09Z"
+        },
+        {
+          "name": "Core tests and package",
+          "status": "completed",
+          "conclusion": "failure",
+          "startedAt": "2026-12-04T10:11:09Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Packaged Java compiler runtime lifecycle guards",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Web dependency install",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Required real TypeScript supervisor roundtrip",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Required real SOURCE capture and Engine model-tool roundtrip",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Required public TypeScript project selection and task workspace roundtrips",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Private TypeScript semantic worker fixtures",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Web build",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Full local protocol lifecycle",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Portable agent Markdown import, CAS and restart lifecycle",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Retrieval quality scoring guards",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Fixed public keyword retrieval quality baseline",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual public TypeScript symbol query and immutable result lifecycle",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Install UI test browser",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "UI interaction tests",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Production theme initialization and storage fallback",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual browser cached page and session cursor recovery",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual final Jar and production Web file diff review",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual final Jar checkpoint undo and original receipt recovery",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual final Jar native terminal and forced core crash recovery",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual final Jar and production Web native terminal control",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Desktop dependencies",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Desktop dependency download guards",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Desktop connection policy",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Session preview policy and host lifecycle",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual desktop session previews and persistent login",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual desktop session previews with virtual display",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual core crash and original process recovery",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual durable root queue and explicit recovery",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual selected Git workspaces and READY receipt recovery",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual root workspace writers and original receipt recovery",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual original Worker file versions and complete history",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Standalone browser and attached desktop lifecycle",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Standalone lifecycle with virtual display",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Build desktop distribution with bundled Java",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Packaged application lifecycle",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual packaged session previews without external Java or Node",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual packaged session previews with virtual display",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual packaged themes, sidebar and preference restart",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual packaged Java workspace writer",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Actual packaged Java and Web native terminals without external Java or Node",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Preserve desktop distributions",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:21:58Z"
+        },
+        {
+          "name": "Preserve test reports",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:21:58Z",
+          "completedAt": "2026-12-04T10:22:03Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:22:03Z",
+          "completedAt": "2026-12-04T10:22:03Z"
+        },
+        {
+          "name": "Post Run actions/setup-java@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:22:03Z",
+          "completedAt": "2026-12-04T10:22:03Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:22:03Z",
+          "completedAt": "2026-12-04T10:22:03Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:22:03Z",
+          "completedAt": "2026-12-04T10:22:03Z"
+        }
+      ],
+      "rawJobLog": {
+        "path": ".runtime/ci-job-144974129326.log",
+        "sha256": "5b296f4681ad8a0e6e764650d2093b89b746224c9ebaa8be296a83956ea0575d"
+      },
+      "core": {
+        "tests": 1703,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 22,
+        "source": "Original full verify job log; platform-specific conditional skips remain distinct"
+      },
+      "productionUi": null,
+      "protocolChecks": 0,
+      "artifactsBytesVerified": true
+    },
+    "windows-latest": {
+      "status": "completed",
+      "conclusion": "success",
+      "source": "Original GitHub job API, original downloaded raw job log and applicable artifact scope; Ubuntu XML/archive inspected separately",
+      "jobId": 144974129442,
+      "startedAt": "2026-12-04T10:10:22Z",
+      "completedAt": "2026-12-04T11:30:32Z",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:23Z",
+          "completedAt": "2026-12-04T10:10:24Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:24Z",
+          "completedAt": "2026-12-04T10:10:31Z"
+        },
+        {
+          "name": "Run actions/setup-java@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:31Z",
+          "completedAt": "2026-12-04T10:10:32Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:32Z",
+          "completedAt": "2026-12-04T10:10:37Z"
+        },
+        {
+          "name": "Release version declarations",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:37Z",
+          "completedAt": "2026-12-04T10:10:38Z"
+        },
+        {
+          "name": "Linux native sandbox dependencies",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:10:38Z",
+          "completedAt": "2026-12-04T10:10:38Z"
+        },
+        {
+          "name": "Mandatory Linux native sandbox boundaries",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:10:38Z",
+          "completedAt": "2026-12-04T10:10:38Z"
+        },
+        {
+          "name": "Core tests and package",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:38Z",
+          "completedAt": "2026-12-04T10:49:18Z"
+        },
+        {
+          "name": "Packaged Java compiler runtime lifecycle guards",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:49:18Z",
+          "completedAt": "2026-12-04T10:49:19Z"
+        },
+        {
+          "name": "Web dependency install",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:49:19Z",
+          "completedAt": "2026-12-04T10:49:28Z"
+        },
+        {
+          "name": "Required real TypeScript supervisor roundtrip",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:49:28Z",
+          "completedAt": "2026-12-04T10:49:39Z"
+        },
+        {
+          "name": "Required real SOURCE capture and Engine model-tool roundtrip",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:49:39Z",
+          "completedAt": "2026-12-04T10:50:57Z"
+        },
+        {
+          "name": "Required public TypeScript project selection and task workspace roundtrips",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:50:57Z",
+          "completedAt": "2026-12-04T10:52:39Z"
+        },
+        {
+          "name": "Private TypeScript semantic worker fixtures",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:52:39Z",
+          "completedAt": "2026-12-04T10:54:09Z"
+        },
+        {
+          "name": "Web build",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:54:09Z",
+          "completedAt": "2026-12-04T10:54:18Z"
+        },
+        {
+          "name": "Full local protocol lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:54:18Z",
+          "completedAt": "2026-12-04T10:56:10Z"
+        },
+        {
+          "name": "Portable agent Markdown import, CAS and restart lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:56:10Z",
+          "completedAt": "2026-12-04T10:56:25Z"
+        },
+        {
+          "name": "Retrieval quality scoring guards",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:56:25Z",
+          "completedAt": "2026-12-04T10:56:26Z"
+        },
+        {
+          "name": "Fixed public keyword retrieval quality baseline",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:56:26Z",
+          "completedAt": "2026-12-04T10:56:54Z"
+        },
+        {
+          "name": "Actual public TypeScript symbol query and immutable result lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:56:54Z",
+          "completedAt": "2026-12-04T10:58:37Z"
+        },
+        {
+          "name": "Install UI test browser",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:58:37Z",
+          "completedAt": "2026-12-04T11:01:52Z"
+        },
+        {
+          "name": "UI interaction tests",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:01:52Z",
+          "completedAt": "2026-12-04T11:08:43Z"
+        },
+        {
+          "name": "Production theme initialization and storage fallback",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:08:43Z",
+          "completedAt": "2026-12-04T11:08:49Z"
+        },
+        {
+          "name": "Actual browser cached page and session cursor recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:08:49Z",
+          "completedAt": "2026-12-04T11:08:59Z"
+        },
+        {
+          "name": "Actual final Jar and production Web file diff review",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:08:59Z",
+          "completedAt": "2026-12-04T11:10:33Z"
+        },
+        {
+          "name": "Actual final Jar checkpoint undo and original receipt recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:10:33Z",
+          "completedAt": "2026-12-04T11:12:58Z"
+        },
+        {
+          "name": "Actual final Jar native terminal and forced core crash recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:12:58Z",
+          "completedAt": "2026-12-04T11:14:07Z"
+        },
+        {
+          "name": "Actual final Jar and production Web native terminal control",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:14:07Z",
+          "completedAt": "2026-12-04T11:15:15Z"
+        },
+        {
+          "name": "Desktop dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:15:15Z",
+          "completedAt": "2026-12-04T11:15:36Z"
+        },
+        {
+          "name": "Desktop dependency download guards",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:15:36Z",
+          "completedAt": "2026-12-04T11:15:37Z"
+        },
+        {
+          "name": "Desktop connection policy",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:15:37Z",
+          "completedAt": "2026-12-04T11:15:38Z"
+        },
+        {
+          "name": "Session preview policy and host lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:15:38Z",
+          "completedAt": "2026-12-04T11:15:40Z"
+        },
+        {
+          "name": "Actual desktop session previews and persistent login",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:15:40Z",
+          "completedAt": "2026-12-04T11:16:22Z"
+        },
+        {
+          "name": "Actual desktop session previews with virtual display",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T11:16:22Z",
+          "completedAt": "2026-12-04T11:16:22Z"
+        },
+        {
+          "name": "Actual core crash and original process recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:16:22Z",
+          "completedAt": "2026-12-04T11:17:12Z"
+        },
+        {
+          "name": "Actual durable root queue and explicit recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:17:12Z",
+          "completedAt": "2026-12-04T11:18:43Z"
+        },
+        {
+          "name": "Actual selected Git workspaces and READY receipt recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:18:43Z",
+          "completedAt": "2026-12-04T11:20:37Z"
+        },
+        {
+          "name": "Actual root workspace writers and original receipt recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:20:37Z",
+          "completedAt": "2026-12-04T11:24:07Z"
+        },
+        {
+          "name": "Actual original Worker file versions and complete history",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:24:07Z",
+          "completedAt": "2026-12-04T11:25:08Z"
+        },
+        {
+          "name": "Standalone browser and attached desktop lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:25:08Z",
+          "completedAt": "2026-12-04T11:25:54Z"
+        },
+        {
+          "name": "Standalone lifecycle with virtual display",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T11:25:54Z",
+          "completedAt": "2026-12-04T11:25:54Z"
+        },
+        {
+          "name": "Build desktop distribution with bundled Java",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:25:54Z",
+          "completedAt": "2026-12-04T11:26:59Z"
+        },
+        {
+          "name": "Packaged application lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:26:59Z",
+          "completedAt": "2026-12-04T11:27:11Z"
+        },
+        {
+          "name": "Actual packaged session previews without external Java or Node",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:27:11Z",
+          "completedAt": "2026-12-04T11:27:55Z"
+        },
+        {
+          "name": "Actual packaged session previews with virtual display",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T11:27:55Z",
+          "completedAt": "2026-12-04T11:27:55Z"
+        },
+        {
+          "name": "Actual packaged themes, sidebar and preference restart",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:27:55Z",
+          "completedAt": "2026-12-04T11:28:20Z"
+        },
+        {
+          "name": "Actual packaged Java workspace writer",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:28:20Z",
+          "completedAt": "2026-12-04T11:28:23Z"
+        },
+        {
+          "name": "Actual packaged Java and Web native terminals without external Java or Node",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:28:23Z",
+          "completedAt": "2026-12-04T11:29:30Z"
+        },
+        {
+          "name": "Preserve desktop distributions",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:29:30Z",
+          "completedAt": "2026-12-04T11:29:37Z"
+        },
+        {
+          "name": "Preserve test reports",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:29:37Z",
+          "completedAt": "2026-12-04T11:30:19Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:30:19Z",
+          "completedAt": "2026-12-04T11:30:23Z"
+        },
+        {
+          "name": "Post Run actions/setup-java@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:30:23Z",
+          "completedAt": "2026-12-04T11:30:27Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:30:27Z",
+          "completedAt": "2026-12-04T11:30:29Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:30:29Z",
+          "completedAt": "2026-12-04T11:30:29Z"
+        }
+      ],
+      "rawJobLog": {
+        "path": ".runtime/ci-job-144974129442.log",
+        "sha256": "f47da021e0830ee2e563eec408d7cf3aec3c44f2bc24aef39af84958e045109d"
+      },
+      "core": {
+        "tests": 1696,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 28,
+        "source": "Original full verify job log; platform-specific conditional skips remain distinct"
+      },
+      "productionUi": {
+        "passed": 341,
+        "source": "2026-12-04T11:08:42.7614789Z   341 passed (6.8m)"
+      },
+      "protocolChecks": 41,
+      "artifactsBytesVerified": false
+    },
+    "macos-latest": {
+      "status": "completed",
+      "conclusion": "success",
+      "jobId": 144974128896,
+      "source": "Original GitHub job API, original downloaded raw job log and applicable artifact scope; Ubuntu XML/archive inspected separately",
+      "core": {
+        "tests": 1696,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 40,
+        "source": "Original full verify job log; platform-specific conditional skips remain distinct"
+      },
+      "productionUi": {
+        "passed": 341,
+        "source": "2026-12-04T10:45:19.4282680Z   341 passed (9.9m)"
+      },
+      "protocolChecks": 41,
+      "rawJobLog": {
+        "path": ".runtime/ci-job-144974128896.log",
+        "sha256": "72c9cc54e4fc53467e5a0939674fcc3cbabee0cd1dc555c05106e5df1489769f"
+      },
+      "artifactsBytesVerified": false,
+      "startedAt": "2026-12-04T10:10:27Z",
+      "completedAt": "2026-12-04T11:00:30Z",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:28Z",
+          "completedAt": "2026-12-04T10:10:30Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:30Z",
+          "completedAt": "2026-12-04T10:10:33Z"
+        },
+        {
+          "name": "Run actions/setup-java@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:33Z",
+          "completedAt": "2026-12-04T10:10:34Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:34Z",
+          "completedAt": "2026-12-04T10:10:36Z"
+        },
+        {
+          "name": "Release version declarations",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:36Z",
+          "completedAt": "2026-12-04T10:10:36Z"
+        },
+        {
+          "name": "Linux native sandbox dependencies",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:10:36Z",
+          "completedAt": "2026-12-04T10:10:36Z"
+        },
+        {
+          "name": "Mandatory Linux native sandbox boundaries",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:10:36Z",
+          "completedAt": "2026-12-04T10:10:36Z"
+        },
+        {
+          "name": "Core tests and package",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:10:36Z",
+          "completedAt": "2026-12-04T10:28:40Z"
+        },
+        {
+          "name": "Packaged Java compiler runtime lifecycle guards",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:28:40Z",
+          "completedAt": "2026-12-04T10:28:41Z"
+        },
+        {
+          "name": "Web dependency install",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:28:41Z",
+          "completedAt": "2026-12-04T10:28:47Z"
+        },
+        {
+          "name": "Required real TypeScript supervisor roundtrip",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:28:47Z",
+          "completedAt": "2026-12-04T10:28:58Z"
+        },
+        {
+          "name": "Required real SOURCE capture and Engine model-tool roundtrip",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:28:58Z",
+          "completedAt": "2026-12-04T10:29:56Z"
+        },
+        {
+          "name": "Required public TypeScript project selection and task workspace roundtrips",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:29:56Z",
+          "completedAt": "2026-12-04T10:31:13Z"
+        },
+        {
+          "name": "Private TypeScript semantic worker fixtures",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:31:13Z",
+          "completedAt": "2026-12-04T10:32:14Z"
+        },
+        {
+          "name": "Web build",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:32:14Z",
+          "completedAt": "2026-12-04T10:32:24Z"
+        },
+        {
+          "name": "Full local protocol lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:32:24Z",
+          "completedAt": "2026-12-04T10:33:06Z"
+        },
+        {
+          "name": "Portable agent Markdown import, CAS and restart lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:33:06Z",
+          "completedAt": "2026-12-04T10:33:21Z"
+        },
+        {
+          "name": "Retrieval quality scoring guards",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:33:21Z",
+          "completedAt": "2026-12-04T10:33:22Z"
+        },
+        {
+          "name": "Fixed public keyword retrieval quality baseline",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:33:22Z",
+          "completedAt": "2026-12-04T10:33:45Z"
+        },
+        {
+          "name": "Actual public TypeScript symbol query and immutable result lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:33:45Z",
+          "completedAt": "2026-12-04T10:35:11Z"
+        },
+        {
+          "name": "Install UI test browser",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:35:11Z",
+          "completedAt": "2026-12-04T10:35:26Z"
+        },
+        {
+          "name": "UI interaction tests",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:35:26Z",
+          "completedAt": "2026-12-04T10:45:20Z"
+        },
+        {
+          "name": "Production theme initialization and storage fallback",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:45:20Z",
+          "completedAt": "2026-12-04T10:45:29Z"
+        },
+        {
+          "name": "Actual browser cached page and session cursor recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:45:29Z",
+          "completedAt": "2026-12-04T10:45:39Z"
+        },
+        {
+          "name": "Actual final Jar and production Web file diff review",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:45:39Z",
+          "completedAt": "2026-12-04T10:46:20Z"
+        },
+        {
+          "name": "Actual final Jar checkpoint undo and original receipt recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:46:20Z",
+          "completedAt": "2026-12-04T10:47:30Z"
+        },
+        {
+          "name": "Actual final Jar native terminal and forced core crash recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:47:30Z",
+          "completedAt": "2026-12-04T10:48:08Z"
+        },
+        {
+          "name": "Actual final Jar and production Web native terminal control",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:48:08Z",
+          "completedAt": "2026-12-04T10:48:57Z"
+        },
+        {
+          "name": "Desktop dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:48:57Z",
+          "completedAt": "2026-12-04T10:49:19Z"
+        },
+        {
+          "name": "Desktop dependency download guards",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:49:19Z",
+          "completedAt": "2026-12-04T10:49:19Z"
+        },
+        {
+          "name": "Desktop connection policy",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:49:19Z",
+          "completedAt": "2026-12-04T10:49:20Z"
+        },
+        {
+          "name": "Session preview policy and host lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:49:20Z",
+          "completedAt": "2026-12-04T10:49:21Z"
+        },
+        {
+          "name": "Actual desktop session previews and persistent login",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:49:21Z",
+          "completedAt": "2026-12-04T10:50:23Z"
+        },
+        {
+          "name": "Actual desktop session previews with virtual display",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:50:23Z",
+          "completedAt": "2026-12-04T10:50:23Z"
+        },
+        {
+          "name": "Actual core crash and original process recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:50:23Z",
+          "completedAt": "2026-12-04T10:51:03Z"
+        },
+        {
+          "name": "Actual durable root queue and explicit recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:51:03Z",
+          "completedAt": "2026-12-04T10:52:11Z"
+        },
+        {
+          "name": "Actual selected Git workspaces and READY receipt recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:52:11Z",
+          "completedAt": "2026-12-04T10:53:17Z"
+        },
+        {
+          "name": "Actual root workspace writers and original receipt recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:53:17Z",
+          "completedAt": "2026-12-04T10:55:15Z"
+        },
+        {
+          "name": "Actual original Worker file versions and complete history",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:55:15Z",
+          "completedAt": "2026-12-04T10:55:43Z"
+        },
+        {
+          "name": "Standalone browser and attached desktop lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:55:43Z",
+          "completedAt": "2026-12-04T10:56:24Z"
+        },
+        {
+          "name": "Standalone lifecycle with virtual display",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:56:24Z",
+          "completedAt": "2026-12-04T10:56:24Z"
+        },
+        {
+          "name": "Build desktop distribution with bundled Java",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:56:24Z",
+          "completedAt": "2026-12-04T10:57:13Z"
+        },
+        {
+          "name": "Packaged application lifecycle",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:57:13Z",
+          "completedAt": "2026-12-04T10:57:30Z"
+        },
+        {
+          "name": "Actual packaged session previews without external Java or Node",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:57:30Z",
+          "completedAt": "2026-12-04T10:58:17Z"
+        },
+        {
+          "name": "Actual packaged session previews with virtual display",
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-04T10:58:17Z",
+          "completedAt": "2026-12-04T10:58:17Z"
+        },
+        {
+          "name": "Actual packaged themes, sidebar and preference restart",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:58:17Z",
+          "completedAt": "2026-12-04T10:58:52Z"
+        },
+        {
+          "name": "Actual packaged Java workspace writer",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:58:52Z",
+          "completedAt": "2026-12-04T10:58:56Z"
+        },
+        {
+          "name": "Actual packaged Java and Web native terminals without external Java or Node",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:58:56Z",
+          "completedAt": "2026-12-04T10:59:39Z"
+        },
+        {
+          "name": "Preserve desktop distributions",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:59:39Z",
+          "completedAt": "2026-12-04T10:59:47Z"
+        },
+        {
+          "name": "Preserve test reports",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T10:59:47Z",
+          "completedAt": "2026-12-04T11:00:16Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:00:16Z",
+          "completedAt": "2026-12-04T11:00:21Z"
+        },
+        {
+          "name": "Post Run actions/setup-java@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:00:21Z",
+          "completedAt": "2026-12-04T11:00:24Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:00:24Z",
+          "completedAt": "2026-12-04T11:00:24Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-04T11:00:24Z",
+          "completedAt": "2026-12-04T11:00:28Z"
+        }
+      ]
+    }
+  },
+  "artifact": {
+    "path": ".runtime/alpha57-ci-84dd76a/evidence-ubuntu-latest.zip",
+    "bytes": 10679278,
+    "sha256": "112640281ecbda0b4c7a8973d0be61d3b39b4733905c43ab9e6e103fe70f40c8",
+    "entries": 1667,
+    "originalArchiveModified": false
+  },
+  "rawJobLog": {
+    "path": ".runtime/ci-job-144974129326.log",
+    "sha256": "5b296f4681ad8a0e6e764650d2093b89b746224c9ebaa8be296a83956ea0575d"
+  },
+  "preflightSandbox": {
+    "command": "mvn -B -ntp -f core/pom.xml -Dworkbench.require-linux-sandbox=true -Dtest=LinuxBubblewrapSandboxPolicyTest,LinuxNativeSandboxWorkerTest test",
+    "tests": 25,
+    "successful": 25,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "outcome": "BUILD SUCCESS",
+    "completedAt": "2026-12-04T10:11:09Z",
+    "sourceLogLine": 403,
+    "classes": [
+      {
+        "suite": "dev.agentworkbench.LinuxNativeSandboxWorkerTest",
+        "tests": 7
+      },
+      {
+        "suite": "dev.agentworkbench.runtime.LinuxBubblewrapSandboxPolicyTest",
+        "tests": 18
+      }
+    ]
+  },
+  "fullVerify": {
+    "command": "mvn -B -ntp -f core/pom.xml verify",
+    "xmlFiles": 119,
+    "tests": 1703,
+    "successful": 1680,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 22,
+    "testcaseElements": 1703,
+    "outcome": "BUILD FAILURE",
+    "exitCode": 1,
+    "summaryAt": "2026-12-04T10:21:58.7627049Z",
+    "sourceLogLine": 989
+  },
+  "countingBoundary": "The 25 preflight sandbox cases were run again in full verify and are included in its 1703 cases. Do not add the 25 to the full-verification count or describe 1703 as passing.",
+  "failures": [
+    {
+      "className": "dev.agentworkbench.WorkflowExecutionTest",
+      "testName": "developmentBudgetExhaustionPreservesReserveForRootVerificationAndReview",
+      "kind": "failure",
+      "type": "org.opentest4j.AssertionFailedError",
+      "timeSeconds": 2.505,
+      "xmlZipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkflowExecutionTest.xml",
+      "summary": "Task became UNKNOWN while the budget-reserve case expected WAITING_INPUT; first workflow node succeeded and second workflow node was UNKNOWN.",
+      "originalFullFailureRetainedInXml": true
+    }
+  ],
+  "preservation": {
+    "zipEntry": "core/target/checkpoint-evidence-test-06a6b2aa-d3d1-4607-a1e3-2e8d8369b49b/fixture-preservation.json",
+    "sha256": "995b4095dbb8df3718dcd59dbd16f6d076262e865367cb732a17fb2f5da35370",
+    "recordedAt": "2026-12-04T10:11:41.984783335Z",
+    "scope": "ORIGINAL_FAILED_TEST_FIXTURE_BEFORE_JUNIT_CLEANUP",
+    "completeCopy": true,
+    "copyGaps": [],
+    "originalFixture": "/tmp/junit-13898019458362790521",
+    "files": [
+      {
+        "zipEntry": "core/target/checkpoint-evidence-test-06a6b2aa-d3d1-4607-a1e3-2e8d8369b49b/original-fixture/data/workbench.sqlite-wal",
+        "bytes": 4144752,
+        "sha256": "07b181ecfa90ea96b5b9c7364cb5b8a95d48f552462b34e5cd7da541ac1192e2",
+        "matchesOriginalPreservationReceipt": true
+      },
+      {
+        "zipEntry": "core/target/checkpoint-evidence-test-06a6b2aa-d3d1-4607-a1e3-2e8d8369b49b/original-fixture/data/workbench.sqlite",
+        "bytes": 630784,
+        "sha256": "d36d3351b1f49d1b351ec3a862c0e5d817d96fff555145e4688b93f9663abb5e",
+        "matchesOriginalPreservationReceipt": true
+      },
+      {
+        "zipEntry": "core/target/checkpoint-evidence-test-06a6b2aa-d3d1-4607-a1e3-2e8d8369b49b/original-fixture/data/workbench.sqlite-shm",
+        "bytes": 32768,
+        "sha256": "aadc261665d006d8f3e73894fe600bedd90bbb8e054e021ca24e6773fbd910f3",
+        "matchesOriginalPreservationReceipt": true
+      }
+    ],
+    "copyGuarantee": "The preservation receipt records stable per-file hashes with no copy gaps. This is not an assertion of an operating-system-level atomic multi-file snapshot."
+  },
+  "databaseAnalysis": {
+    "method": "Read ZIP entries into memory; verify original preservation SHA-256 values; validate WAL header and every current-salt frame checksum; overlay only frames through the last committed transaction into an in-memory image; normalize SQLite read/write format bytes 18 and 19 from WAL mode to rollback mode only in that in-memory image; deserialize into :memory: with query_only enabled. No source database was opened, checkpointed or rewritten, and no extracted database was persisted.",
+    "walPageSize": 4096,
+    "walHeaderMagic": "0x377f0682",
+    "walHeaderSequence": 1,
+    "walPhysicalFrameSlots": 1006,
+    "walValidCurrentSaltFrames": 477,
+    "appliedCommittedFrames": 477,
+    "lastCommitDatabasePages": 177,
+    "walStopReason": "salt-change",
+    "integrityCheck": "ok",
+    "facts": {
+      "taskId": "d53a73d6-702e-4cbe-9e15-de6791d686aa",
+      "workflowRunId": "296988e7-faa3-4f89-ae3f-069aa9e1bbbd",
+      "taskExecutionId": "78239f0f-fd91-40a0-9436-79562335443c",
+      "dispatchActionId": "bd3d4852-43dd-4242-b031-b775f0602c8e",
+      "capturedTaskState": "UNKNOWN",
+      "capturedTaskError": "流程存在未确认的原节点结果，禁止新尝试",
+      "budget": {
+        "maxCalls": 6,
+        "reserveCalls": 4,
+        "usedCalls": 2,
+        "usedDevelopmentCalls": 2,
+        "usedReservedCalls": 0,
+        "developmentAvailable": 0,
+        "type": "REQUEST_COUNT",
+        "remainingCalls": 4
+      },
+      "verificationPresent": false,
+      "reviewStatus": "NOT_RUN",
+      "rootSettlementAtCapture": {
+        "taskExecutionState": "RUNNING",
+        "dispatchActionState": "CLAIMED",
+        "dispatchCount": 1,
+        "scope": "Original failure fixture was captured before JUnit cleanup; these are the capture-time facts, not a claim that final root settlement was observed."
+      },
+      "nodeAttempts": [
+        {
+          "id": "ea664cb7-4783-4c82-ab2b-b0959ce534d6",
+          "nodeId": "first",
+          "agentRunId": "a76e0d0b-e084-4adb-9fe9-d0b215064a5a",
+          "state": "SUCCEEDED",
+          "createdAt": "2026-12-04T10:11:41.268795654Z",
+          "endedAt": "2026-12-04T10:11:41.899456387Z",
+          "evidenceId": "c3989e0a-cf10-4bbb-863f-f46f5b57fdd9"
+        },
+        {
+          "id": "a7b324e1-1909-4652-b9d6-9b6c45f65fa8",
+          "nodeId": "second",
+          "agentRunId": "87994486-e7b7-46b5-957c-ddc3bec1fde5",
+          "state": "UNKNOWN",
+          "createdAt": "2026-12-04T10:11:41.271770010Z",
+          "endedAt": "2026-12-04T10:11:41.966978700Z",
+          "evidenceId": "cc724594-1dd6-4b84-addc-cb999e86f5b7"
+        }
+      ],
+      "modelRequests": [
+        {
+          "id": "747fac6a-8e6e-4874-8c45-dbf0d0b55a29",
+          "agentRunId": "a76e0d0b-e084-4adb-9fe9-d0b215064a5a",
+          "sequence": 1,
+          "state": "SUCCEEDED",
+          "requestKind": "MODEL_RESPONSE",
+          "remoteOutcome": "RESPONSE_RECEIVED",
+          "createdAt": "2026-12-04T10:11:41.712128714Z",
+          "endedAt": "2026-12-04T10:11:41.810190226Z"
+        },
+        {
+          "id": "71298b3c-4dad-4b46-a6ff-b79518c3c9b7",
+          "agentRunId": "87994486-e7b7-46b5-957c-ddc3bec1fde5",
+          "sequence": 1,
+          "state": "SUCCEEDED",
+          "requestKind": "MODEL_RESPONSE",
+          "remoteOutcome": "RESPONSE_RECEIVED",
+          "createdAt": "2026-12-04T10:11:41.869217678Z",
+          "endedAt": "2026-12-04T10:11:41.883006033Z"
+        }
+      ],
+      "secondEvidence": {
+        "id": "cc724594-1dd6-4b84-addc-cb999e86f5b7",
+        "agentRunId": "87994486-e7b7-46b5-957c-ddc3bec1fde5",
+        "status": "UNKNOWN",
+        "exitCode": -1,
+        "outputSummary": "模型调用中断，结果未知：ApiException",
+        "createdAt": "2026-12-04T10:11:41.957835950Z",
+        "inputVersion": "2181233ec8a1a224e76f7b0c73e556541a7265a0ff16e5275dc4e6613b714fe6",
+        "resultVersion": "2181233ec8a1a224e76f7b0c73e556541a7265a0ff16e5275dc4e6613b714fe6",
+        "reflectionTriggered": false,
+        "reflectionGateState": "EXECUTION_ONLY"
+      },
+      "secondOperation": {
+        "id": "3c3829cd-4fb2-448c-b18d-998799bc61a6",
+        "state": "UNKNOWN",
+        "updatedAt": "2026-12-04T10:11:41.958869655Z",
+        "workerLeaseId": "62c38654-d4cc-4042-9c32-219e0a9811d7"
+      },
+      "secondWorkerLease": {
+        "id": "62c38654-d4cc-4042-9c32-219e0a9811d7",
+        "state": "UNKNOWN",
+        "stopState": "UNKNOWN",
+        "endedAt": "2026-12-04T10:11:41.958315418Z"
+      },
+      "thirdNodeAttemptCount": 0
+    },
+    "selectedEvents": [
+      {
+        "id": 15,
+        "type": "EVIDENCE",
+        "message": "baseline：PASSED",
+        "createdAt": "2026-12-04T10:11:41.025232354Z"
+      },
+      {
+        "id": 40,
+        "type": "MODEL_REQUEST",
+        "message": "workflow-node-first · 请求 747fac6a-8e6e-4874-8c45-dbf0d0b55a29：已承诺根预算，准备派发",
+        "createdAt": "2026-12-04T10:11:41.713905860Z"
+      },
+      {
+        "id": 45,
+        "type": "MODEL_RESPONSE",
+        "message": "workflow-node-first · 请求 747fac6a-8e6e-4874-8c45-dbf0d0b55a29：SUCCEEDED",
+        "createdAt": "2026-12-04T10:11:41.811135485Z"
+      },
+      {
+        "id": 49,
+        "type": "MODEL_REQUEST",
+        "message": "workflow-node-second · 请求 71298b3c-4dad-4b46-a6ff-b79518c3c9b7：已承诺根预算，准备派发",
+        "createdAt": "2026-12-04T10:11:41.871937337Z"
+      },
+      {
+        "id": 51,
+        "type": "MODEL_RESPONSE",
+        "message": "workflow-node-second · 请求 71298b3c-4dad-4b46-a6ff-b79518c3c9b7：SUCCEEDED",
+        "createdAt": "2026-12-04T10:11:41.884037924Z"
+      },
+      {
+        "id": 52,
+        "type": "EVIDENCE",
+        "message": "workflow-node-first：PASSED",
+        "createdAt": "2026-12-04T10:11:41.888805292Z"
+      },
+      {
+        "id": 54,
+        "type": "WORKFLOW_NODE_FINISHED",
+        "message": "first · 第 1 次：SUCCEEDED",
+        "createdAt": "2026-12-04T10:11:41.901412347Z"
+      },
+      {
+        "id": 55,
+        "type": "EVIDENCE",
+        "message": "workflow-node-second：UNKNOWN",
+        "createdAt": "2026-12-04T10:11:41.963059876Z"
+      },
+      {
+        "id": 56,
+        "type": "WORKFLOW_NODE_FINISHED",
+        "message": "second · 第 1 次：UNKNOWN",
+        "createdAt": "2026-12-04T10:11:41.969971541Z"
+      },
+      {
+        "id": 57,
+        "type": "WORKFLOW_STATE",
+        "message": "流程：UNKNOWN · 节点实际执行结果未知",
+        "createdAt": "2026-12-04T10:11:41.971768401Z"
+      },
+      {
+        "id": 58,
+        "type": "RESULT_UNKNOWN",
+        "message": "流程存在未确认的原节点结果，禁止新尝试",
+        "createdAt": "2026-12-04T10:11:41.974396530Z"
+      }
+    ]
+  },
+  "interpretation": {
+    "observed": "Both development model requests had SUCCEEDED/RESPONSE_RECEIVED before the second node operation, evidence and Worker lease became UNKNOWN. The budget has exactly two development calls and zero reserve calls; root verification and independent review had not started at capture time.",
+    "consistentWith": "The alpha.57 coordinator treats DevelopmentUnavailable while admitting the next ready node as a workflow failure and then sets abort for still-pending nodes. This is consistent with prematurely interrupting the already-committed second node during its post-response completion, rather than waiting for committed work to settle before reporting the development-budget boundary.",
+    "notProvenByDatabaseAlone": "The database does not persist the exact abort.set(true) time or the detailed cause of the second evidence ApiException. The precise scheduling interleaving still requires source inspection and a deterministic regression; this report does not label the later fix as verified.",
+    "sourceCommit": "84dd76a21685e901e98828691e148c2cc1a95b89",
+    "sourceFiles": [
+      "core/src/main/java/dev/agentworkbench/WorkflowCoordinator.java",
+      "core/src/main/java/dev/agentworkbench/WorkflowLedger.java",
+      "core/src/test/java/dev/agentworkbench/WorkflowExecutionTest.java"
+    ],
+    "excludedExplanations": [
+      "No observed budget overspend: usedCalls=2, usedDevelopmentCalls=2, usedReservedCalls=0.",
+      "Both HTTP model-request transport receipts are successful; a lost HTTP response is not the observed failure.",
+      "The second evidence has matching input/result fingerprints and reflectionTriggered=false."
+    ],
+    "budgetDerivedFieldCaveat": "This fixture directly changes maxCalls/reserveCalls before approval. Its budgetAtStart cached developmentAvailable remains 20, while the authoritative acquire policy uses maxCalls, reserveCalls and consumed counters; after the actual two requests developmentAvailable is 0."
+  },
+  "validation": {
+    "readOnlyArtifactInspection": true,
+    "codeChanged": false,
+    "testsRerun": false,
+    "laterFixIncluded": false,
+    "otherPlatformFinalResultsIncluded": false
+  },
+  "xmlManifest": [
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.AgentDefinitionMarkdownRouteTest.xml",
+      "sha256": "d0ebc4fe35dd7cb3a66409dfe48447befa9257afc0485494129cb6db4e87541e",
+      "bytes": 20991,
+      "suite": "dev.agentworkbench.AgentDefinitionMarkdownRouteTest",
+      "timestamp": null,
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 5,
+      "successful": 5
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.AgentDefinitionMarkdownTest.xml",
+      "sha256": "2cdbbeb077a7a291dde1218f47e28ee9cd2d446a9ca553ccca0e432bd14d02a1",
+      "bytes": 19703,
+      "suite": "dev.agentworkbench.AgentDefinitionMarkdownTest",
+      "timestamp": null,
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 7,
+      "successful": 7
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.AgentRunStoreTest.xml",
+      "sha256": "d568d47e38c6d5513c4bc1db4ba59fb858653256448cc41d83b2b1b05b1cd24c",
+      "bytes": 18498,
+      "suite": "dev.agentworkbench.AgentRunStoreTest",
+      "timestamp": null,
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 3,
+      "successful": 3
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.CheckpointEngineTest.xml",
+      "sha256": "b9ab44540c4e105f03f58f225e9a6b030114e337a96938577c4b953c40e61190",
+      "bytes": 22078,
+      "suite": "dev.agentworkbench.CheckpointEngineTest",
+      "timestamp": null,
+      "tests": 21,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 21,
+      "successful": 21
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.CheckpointExportHistoryTest.xml",
+      "sha256": "673f7257a18826bf2f3db93e7fcab32490da5afe686fa146199ed745bd5f674a",
+      "bytes": 20690,
+      "suite": "dev.agentworkbench.CheckpointExportHistoryTest",
+      "timestamp": null,
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 13,
+      "successful": 13
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.DailyScheduleTimeTest.xml",
+      "sha256": "460042d900adc269518ae646a83a0be2dc6439512dc8d0f5f6ebe458db5f07fe",
+      "bytes": 18891,
+      "suite": "dev.agentworkbench.DailyScheduleTimeTest",
+      "timestamp": null,
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 2,
+      "successful": 2
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.ExecutionStoreTest.xml",
+      "sha256": "58e1b8b96a2fc94d994b87927caf9adcc4e2290a8d9ba5e773d5bf5b5eada459",
+      "bytes": 18873,
+      "suite": "dev.agentworkbench.ExecutionStoreTest",
+      "timestamp": null,
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 6,
+      "successful": 6
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.FileToolHistoryTest.xml",
+      "sha256": "216146b26a67406881b18c52f5d64d38ddace4c00c9d714270d1d74bb345f54a",
+      "bytes": 22111,
+      "suite": "dev.agentworkbench.FileToolHistoryTest",
+      "timestamp": null,
+      "tests": 23,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 23,
+      "successful": 23
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.GitWorkspaceTest.xml",
+      "sha256": "d90d44f9b0c4cfd5d0c2f4cf8906c18df910b002926634e30bcfe3f44b00942f",
+      "bytes": 21781,
+      "suite": "dev.agentworkbench.GitWorkspaceTest",
+      "timestamp": null,
+      "tests": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "testcaseElements": 20,
+      "successful": 19
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.LanguageAnalysisQueryOwnerTest.xml",
+      "sha256": "dd6e384a3fffe85ec6de799d1ab0563c252bb07f5f4140a01559c4c3a59b42bc",
+      "bytes": 20724,
+      "suite": "dev.agentworkbench.LanguageAnalysisQueryOwnerTest",
+      "timestamp": null,
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 13,
+      "successful": 13
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.LanguageAnalysisSupervisorTest.xml",
+      "sha256": "18226fb0672605ba0094c339079ccd19e3e2ef322c29a5bc8ecddcdf151b7f92",
+      "bytes": 24058,
+      "suite": "dev.agentworkbench.LanguageAnalysisSupervisorTest",
+      "timestamp": null,
+      "tests": 30,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "testcaseElements": 30,
+      "successful": 29
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.LinuxNativeSandboxWorkerTest.xml",
+      "sha256": "3f12d7ca8ec28703bcb9d653ca9b312b9e8bdb34bfc5fc26e9e2d36eb5e33977",
+      "bytes": 19816,
+      "suite": "dev.agentworkbench.LinuxNativeSandboxWorkerTest",
+      "timestamp": null,
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 7,
+      "successful": 7
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.LocalAccessFilterTest.xml",
+      "sha256": "d6cc334061c9221614a18caada874ac7aeadba006a75172bf88e893196c2a4dd",
+      "bytes": 20160,
+      "suite": "dev.agentworkbench.LocalAccessFilterTest",
+      "timestamp": null,
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 12,
+      "successful": 12
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.ManagedProcessLedgerTest.xml",
+      "sha256": "4ad70d563d720ac2e502adb348757d086b48f8989addeb1bb8a5777529d40b2e",
+      "bytes": 23806,
+      "suite": "dev.agentworkbench.ManagedProcessLedgerTest",
+      "timestamp": null,
+      "tests": 24,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 3,
+      "testcaseElements": 24,
+      "successful": 21
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.ModelRequestStoreTest.xml",
+      "sha256": "128598542f971ab43e6e846128dc9931535d6b3b914f37a542bbfe4be0090478",
+      "bytes": 20600,
+      "suite": "dev.agentworkbench.ModelRequestStoreTest",
+      "timestamp": null,
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 13,
+      "successful": 13
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.NativeProcessAccessTest.xml",
+      "sha256": "8f6bc5846a9cb1d9b7422088ddb7ae5f17990311ef39f04c2208c678cdc248eb",
+      "bytes": 19108,
+      "suite": "dev.agentworkbench.NativeProcessAccessTest",
+      "timestamp": null,
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 3,
+      "successful": 3
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PersistentScheduleServiceTest.xml",
+      "sha256": "b9a0bc8d977fab87a6722e2eae53224508392bb61bd715b6c1738727c2041743",
+      "bytes": 21579,
+      "suite": "dev.agentworkbench.PersistentScheduleServiceTest",
+      "timestamp": null,
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 19,
+      "successful": 19
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PlanAndPolicyTest.xml",
+      "sha256": "6ccc8779ffc1e6675c072531cc6d6106ff0e95c516d570fdba5facbb98f3186e",
+      "bytes": 19611,
+      "suite": "dev.agentworkbench.PlanAndPolicyTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PreviewCatalogTest.xml",
+      "sha256": "3e8a35d209585604ea93a5f685599369b179abc836d9bccc9764e5cf8c70049c",
+      "bytes": 19739,
+      "suite": "dev.agentworkbench.PreviewCatalogTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.ProcessWorkspaceRuntimeTest.xml",
+      "sha256": "1bf04e509d2f17030882001870a23071807c81fa764bec205be7afc35ebb2fd4",
+      "bytes": 22309,
+      "suite": "dev.agentworkbench.ProcessWorkspaceRuntimeTest",
+      "timestamp": null,
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 22,
+      "successful": 22
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.ProjectDatabaseSourcesTest.xml",
+      "sha256": "144a92f3c6ec7d4ce0ad6dcc9816f935d30dc3162d2df0a9c94720f041391e04",
+      "bytes": 19048,
+      "suite": "dev.agentworkbench.ProjectDatabaseSourcesTest",
+      "timestamp": null,
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 6,
+      "successful": 6
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PublicQueryRouteTest.xml",
+      "sha256": "8b659e90044015c0ee6ee4a7fb8e2d7d142a10446ea356b835111196aa626e09",
+      "bytes": 26019,
+      "suite": "dev.agentworkbench.PublicQueryRouteTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PublicQueryServiceTest.xml",
+      "sha256": "12fd222cfaa35c0026ef20cfe68c75fd7bab6bf3e621c2891a8219d304a2d9ce",
+      "bytes": 21409,
+      "suite": "dev.agentworkbench.PublicQueryServiceTest",
+      "timestamp": null,
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 19,
+      "successful": 19
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PublicQuerySymbolReadBoundaryTest.xml",
+      "sha256": "ee886c446a76f715f2cf7c7e40f63989e03c97a53d513200fb36c87f9b01b114",
+      "bytes": 20250,
+      "suite": "dev.agentworkbench.PublicQuerySymbolReadBoundaryTest",
+      "timestamp": null,
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 12,
+      "successful": 12
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PublicSymbolCancellationProjectionTest.xml",
+      "sha256": "6ef959d83bda4dc95487df938caf77d0b25bc610fab048792bd69769880ed464",
+      "bytes": 19004,
+      "suite": "dev.agentworkbench.PublicSymbolCancellationProjectionTest",
+      "timestamp": null,
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 2,
+      "successful": 2
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PublicSymbolDiagnosticsVisibilityTest.xml",
+      "sha256": "440dd9826b4dc45204671dbfd93579b64d343bded09e51409e41d9cf81eac874",
+      "bytes": 19180,
+      "suite": "dev.agentworkbench.PublicSymbolDiagnosticsVisibilityTest",
+      "timestamp": null,
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 3,
+      "successful": 3
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PublicSymbolFailureLifecycleTest.xml",
+      "sha256": "7e81990429ea03e96996857f2d5eeb07fc907bdfd69c926fb1cc7fff39ed39c4",
+      "bytes": 19367,
+      "suite": "dev.agentworkbench.PublicSymbolFailureLifecycleTest",
+      "timestamp": null,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 4,
+      "successful": 4
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PublicSymbolFollowupRegistryTest.xml",
+      "sha256": "89ac49e22317f1a085aa5cb4b7a95adfdd65dcc3c4199d5dec8b2634d0859efe",
+      "bytes": 21661,
+      "suite": "dev.agentworkbench.PublicSymbolFollowupRegistryTest",
+      "timestamp": null,
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 17,
+      "successful": 17
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PublicSymbolQueryServiceTest.xml",
+      "sha256": "4fc4a67817111b7f1ffc9e2b942cbf7c74881a307b067dbe65633aa91860466c",
+      "bytes": 20293,
+      "suite": "dev.agentworkbench.PublicSymbolQueryServiceTest",
+      "timestamp": null,
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 11,
+      "successful": 11
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PublicSymbolRegistryTest.xml",
+      "sha256": "71a66e95e2185d7c25efdf119b48f25f5bec5dc4e1e9b8a76c86d69769779a3e",
+      "bytes": 20504,
+      "suite": "dev.agentworkbench.PublicSymbolRegistryTest",
+      "timestamp": null,
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 12,
+      "successful": 12
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.PublicSymbolSnapshotCaptureTest.xml",
+      "sha256": "72787705cc326a62c8e3b51e132c1b4623184bc5af83724bb5bf0ed7e8a7814d",
+      "bytes": 19797,
+      "suite": "dev.agentworkbench.PublicSymbolSnapshotCaptureTest",
+      "timestamp": null,
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 7,
+      "successful": 7
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.RequestObservationCompletionTest.xml",
+      "sha256": "51ba5a759f7fb077683ed08731eaaa3df17d12778a8b43c91ee9d5b3516a413f",
+      "bytes": 20448,
+      "suite": "dev.agentworkbench.RequestObservationCompletionTest",
+      "timestamp": null,
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 11,
+      "successful": 11
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.RequestObservationSummaryTest.xml",
+      "sha256": "a66ddbca2af02b27de79d01bee8b178041e8330cf809871282924d6b71f5c869",
+      "bytes": 22722,
+      "suite": "dev.agentworkbench.RequestObservationSummaryTest",
+      "timestamp": null,
+      "tests": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 26,
+      "successful": 26
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.RetrievalDiagnosticsServiceTest.xml",
+      "sha256": "693961aa4dcf07c74da4cfca163a213888479edc7c581249e30b90d9c446f9b5",
+      "bytes": 20164,
+      "suite": "dev.agentworkbench.RetrievalDiagnosticsServiceTest",
+      "timestamp": null,
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 7,
+      "successful": 7
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.RetrievalDiagnosticsStoreTest.xml",
+      "sha256": "4d50f27ecd7d3d150c34736dd11912a00f1c42b15764b76ba7daedf58c4adc04",
+      "bytes": 20815,
+      "suite": "dev.agentworkbench.RetrievalDiagnosticsStoreTest",
+      "timestamp": null,
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 14,
+      "successful": 14
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.RetrievalLedgerSchemaTest.xml",
+      "sha256": "ff9bf9c4b849dccec928e1392246f55cc02f122b5ab62ca7337005b354f1383a",
+      "bytes": 21164,
+      "suite": "dev.agentworkbench.RetrievalLedgerSchemaTest",
+      "timestamp": null,
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 17,
+      "successful": 17
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.RetrievalQueryQueueTest.xml",
+      "sha256": "969675c4d4e88ec03c1ddffa32658d929bcee410bdcdeace71aba6b2bf6f22ba",
+      "bytes": 28484,
+      "suite": "dev.agentworkbench.RetrievalQueryQueueTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.RootDispatchEngineTest.xml",
+      "sha256": "26e213fca1a078532c42f5883aaeaa40903b5c5ec64049eb450d2077bfe0ec30",
+      "bytes": 20190,
+      "suite": "dev.agentworkbench.RootDispatchEngineTest",
+      "timestamp": null,
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 11,
+      "successful": 11
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.RuntimeDelegationTest.xml",
+      "sha256": "a7c2ac7bbc843d5241dc2c0860ac6199f5ea978941824a61c01c0c584f1d544d",
+      "bytes": 18730,
+      "suite": "dev.agentworkbench.RuntimeDelegationTest",
+      "timestamp": null,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 4,
+      "successful": 4
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.RuntimeIntegrationTest.xml",
+      "sha256": "5a33459d8dcf85f327dc8c8fb0a28c66031109c40d045a78cd7b0f626ee2c1b1",
+      "bytes": 29339,
+      "suite": "dev.agentworkbench.RuntimeIntegrationTest",
+      "timestamp": null,
+      "tests": 57,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 2,
+      "testcaseElements": 57,
+      "successful": 55
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.ScheduleControllerTest.xml",
+      "sha256": "7a4a321bd3b053ec493ffc0bf28aad50da23dd95e1f8ef4de31dcb1d2bb5ed72",
+      "bytes": 20240,
+      "suite": "dev.agentworkbench.ScheduleControllerTest",
+      "timestamp": null,
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 3,
+      "successful": 3
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.SelectedRequestDispatchTest.xml",
+      "sha256": "c8aed0d659b06c6edf4cece0bf872909ebad28b1c8c3fd8c8ba6097d90da5fc6",
+      "bytes": 19315,
+      "suite": "dev.agentworkbench.SelectedRequestDispatchTest",
+      "timestamp": null,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 4,
+      "successful": 4
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.SessionStoreTest.xml",
+      "sha256": "19883a92afc393937d35bee397d7acfad89c0175198e38b54ed9b61d8cb47cce",
+      "bytes": 19877,
+      "suite": "dev.agentworkbench.SessionStoreTest",
+      "timestamp": null,
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 13,
+      "successful": 13
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.SourceAnalysisServiceTest.xml",
+      "sha256": "0607e00e3fb2c422062e1e25f276814a5a58b5379634c3e873b402d5ccce7f9c",
+      "bytes": 24748,
+      "suite": "dev.agentworkbench.SourceAnalysisServiceTest",
+      "timestamp": null,
+      "tests": 41,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 41,
+      "successful": 41
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.SourceAuthorityResolverTest.xml",
+      "sha256": "6f6afbf6703d978f6580d68fa211cd17c16b67766d0e1868219dd37749831935",
+      "bytes": 45501,
+      "suite": "dev.agentworkbench.SourceAuthorityResolverTest",
+      "timestamp": null,
+      "tests": 158,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 158,
+      "successful": 158
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.SourceCaptureStoreTest.xml",
+      "sha256": "47a9366eae25d8bdaace033cdcf71659c54ee46771e8cbffb89d487f20cd0ae3",
+      "bytes": 21954,
+      "suite": "dev.agentworkbench.SourceCaptureStoreTest",
+      "timestamp": null,
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 22,
+      "successful": 22
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.SourceRetrievalConsumptionTest.xml",
+      "sha256": "183c9fca763ad6b05c8da467dd15d6c55849580ce125ee5e7f08fb120435035d",
+      "bytes": 22996,
+      "suite": "dev.agentworkbench.SourceRetrievalConsumptionTest",
+      "timestamp": null,
+      "tests": 29,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 29,
+      "successful": 29
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.SourceRootToolsTest.xml",
+      "sha256": "4cc77f62c5d51360310f3affc8f672cd25317074e4a7d331060c201c682e210a",
+      "bytes": 18275,
+      "suite": "dev.agentworkbench.SourceRootToolsTest",
+      "timestamp": null,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 1,
+      "successful": 1
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.SourceSnapshotMetadataTest.xml",
+      "sha256": "cd8ebd92e71b7ff11ead24647588762117d8cbe59efe5394622ac6564a083e1f",
+      "bytes": 21889,
+      "suite": "dev.agentworkbench.SourceSnapshotMetadataTest",
+      "timestamp": null,
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 22,
+      "successful": 22
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.SymbolRetrievalSelectionsTest.xml",
+      "sha256": "3b4c2dcb6d7076dcd16f4ff2cbe86b69cc25915eaafdbb5a0b19ac4a6c1acd42",
+      "bytes": 19317,
+      "suite": "dev.agentworkbench.SymbolRetrievalSelectionsTest",
+      "timestamp": null,
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 7,
+      "successful": 7
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TaskDispatchQueueTest.xml",
+      "sha256": "bcf6bb206aedd8446015cb125997abb39f148a973d1abe81ac7550ac2668758a",
+      "bytes": 22272,
+      "suite": "dev.agentworkbench.TaskDispatchQueueTest",
+      "timestamp": null,
+      "tests": 25,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 25,
+      "successful": 25
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TaskQueryAuthorityIntegrationTest.xml",
+      "sha256": "009db8f6c01eb574575250dd8af7738b3d469413f9c713d18071ada48de58831",
+      "bytes": 19481,
+      "suite": "dev.agentworkbench.TaskQueryAuthorityIntegrationTest",
+      "timestamp": null,
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 5,
+      "successful": 5
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TaskRetrievalSelectionsTest.xml",
+      "sha256": "9f28ebdf73bf2e90f3143f24843ece65671275150f51188b3903ea61082bae46",
+      "bytes": 19406,
+      "suite": "dev.agentworkbench.TaskRetrievalSelectionsTest",
+      "timestamp": null,
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 5,
+      "successful": 5
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TeamExecutionTest.xml",
+      "sha256": "bea8927618f8f020226811032dd8e0cfe6e7dbe8b19f627930f165e636744c41",
+      "bytes": 20721,
+      "suite": "dev.agentworkbench.TeamExecutionTest",
+      "timestamp": null,
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 14,
+      "successful": 14
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TeamRecordsTest.xml",
+      "sha256": "e92a92f1eec9a887c24cd041010268b1dcc7057dd698a6512a1c27dd7816dc54",
+      "bytes": 19938,
+      "suite": "dev.agentworkbench.TeamRecordsTest",
+      "timestamp": null,
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 9,
+      "successful": 9
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TerminalControllerTest.xml",
+      "sha256": "f7a87ab4ec2e7224296cfc39a535339bc75b178075f4dc80301d58e357d415a9",
+      "bytes": 23046,
+      "suite": "dev.agentworkbench.TerminalControllerTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TerminalEngineTest.xml",
+      "sha256": "f465494f7a66056ef7991f24cbe1e91e68a5d513709630ec82c3fe9088b7412c",
+      "bytes": 20299,
+      "suite": "dev.agentworkbench.TerminalEngineTest",
+      "timestamp": null,
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 10,
+      "successful": 10
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TerminalExportHistoryTest.xml",
+      "sha256": "699dc0f0c507437a9929dc524ffafae5f1aab701463053b654f4f85eda70579c",
+      "bytes": 19281,
+      "suite": "dev.agentworkbench.TerminalExportHistoryTest",
+      "timestamp": null,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 4,
+      "successful": 4
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TerminalLedgerTest.xml",
+      "sha256": "8d19a580ce0a299ddc60511dd83961f9f6461cbac33cd96f514be263bb9a5221",
+      "bytes": 23035,
+      "suite": "dev.agentworkbench.TerminalLedgerTest",
+      "timestamp": null,
+      "tests": 30,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 30,
+      "successful": 30
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TerminalQueueTest.xml",
+      "sha256": "aea3bd916b37108fa3e3d806a5d5225051900bec551dc8101cddaeaf2139844b",
+      "bytes": 21185,
+      "suite": "dev.agentworkbench.TerminalQueueTest",
+      "timestamp": null,
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 17,
+      "successful": 17
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TypeScriptAnalysisLauncherTest.xml",
+      "sha256": "7b95c9726c128c6b9c2e756bd722077df234e272e50db58435510ba559de4bfa",
+      "bytes": 24144,
+      "suite": "dev.agentworkbench.TypeScriptAnalysisLauncherTest",
+      "timestamp": null,
+      "tests": 36,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 36,
+      "successful": 36
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.TypeScriptAnalysisLauncherV2Test.xml",
+      "sha256": "87b55a6caa6c793453105a84dcb5b61f6d00927694a829ee84c05c03a9a4a419",
+      "bytes": 30610,
+      "suite": "dev.agentworkbench.TypeScriptAnalysisLauncherV2Test",
+      "timestamp": null,
+      "tests": 75,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 75,
+      "successful": 75
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.UsageTrendsControllerTest.xml",
+      "sha256": "c313c3bf339171466c43c0c144aa89f6e03d10964e93bdf28784a33996c5e1b9",
+      "bytes": 20322,
+      "suite": "dev.agentworkbench.UsageTrendsControllerTest",
+      "timestamp": null,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 4,
+      "successful": 4
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.UsageTrendsStoreTest.xml",
+      "sha256": "38088c9ba143fd2f0b4d84f46492be8673c868ef549c102cb4a3953b010f00d6",
+      "bytes": 19474,
+      "suite": "dev.agentworkbench.UsageTrendsStoreTest",
+      "timestamp": null,
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 9,
+      "successful": 9
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WindowsDescendantSnapshotTest.xml",
+      "sha256": "993869270d10b2d011f3601ec8dc03f3ca8b6e59eec6976da6781699c39b3320",
+      "bytes": 19881,
+      "suite": "dev.agentworkbench.WindowsDescendantSnapshotTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WindowsProcessSnapshotTest.xml",
+      "sha256": "2bbb21a4ef54d2879de98e678fc0b9c82dc0954204ca57ab1cca3ed376641cdc",
+      "bytes": 21473,
+      "suite": "dev.agentworkbench.WindowsProcessSnapshotTest",
+      "timestamp": null,
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 2,
+      "testcaseElements": 10,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkbenchCatalogTest.xml",
+      "sha256": "af95ec4b76f2386e41ca37741f57cf55b297082dbed19e35e7c923ee3d448ea1",
+      "bytes": 18547,
+      "suite": "dev.agentworkbench.WorkbenchCatalogTest",
+      "timestamp": null,
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 3,
+      "successful": 3
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkbenchEngineSourceRootTest.xml",
+      "sha256": "4939ac1abedc3f305daf8d1165361bb7fac3411fc2aef62dc952c2eaea15fc01",
+      "bytes": 18286,
+      "suite": "dev.agentworkbench.WorkbenchEngineSourceRootTest",
+      "timestamp": null,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 1,
+      "successful": 1
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkbenchEngineTest.xml",
+      "sha256": "1162f9db3c42ccdbfe3e70acdf377f7de73a373de2ffab03641f8543e4594368",
+      "bytes": 24923,
+      "suite": "dev.agentworkbench.WorkbenchEngineTest",
+      "timestamp": null,
+      "tests": 42,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 42,
+      "successful": 42
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkbenchVersionTest.xml",
+      "sha256": "385ffa7e21ba0e63e7ce61d85f23aa1e6b1afa8c80ccf8117ce2b422b45224ac",
+      "bytes": 18752,
+      "suite": "dev.agentworkbench.WorkbenchVersionTest",
+      "timestamp": null,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 1,
+      "successful": 1
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkerLeaseTest.xml",
+      "sha256": "1ac5471ad5159556ffbd15d2e687167dc53495b3d8721b18c134243bbe4792c0",
+      "bytes": 20840,
+      "suite": "dev.agentworkbench.WorkerLeaseTest",
+      "timestamp": null,
+      "tests": 16,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 16,
+      "successful": 16
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkerProcessTest.xml",
+      "sha256": "054ad76c25ec0a6d288555928232a5925772d3ffc0be97a74fabcf0d9af3d85e",
+      "bytes": 19801,
+      "suite": "dev.agentworkbench.WorkerProcessTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkerRpcTest.xml",
+      "sha256": "08bcf0df910f8082661808397c447493594025559d6b03247d3abd65d85c058f",
+      "bytes": 18686,
+      "suite": "dev.agentworkbench.WorkerRpcTest",
+      "timestamp": null,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 4,
+      "successful": 4
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkerWireTest.xml",
+      "sha256": "d3362948a9849edd0342eaee996e4baf358df82fb04a66b655cc1fa527f1c9db",
+      "bytes": 18902,
+      "suite": "dev.agentworkbench.WorkerWireTest",
+      "timestamp": null,
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 2,
+      "successful": 2
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkflowCatalogTest.xml",
+      "sha256": "2684cb5e1868367ad471a9b817376330e8b08bec69e9e83a930192f5bf94bd8f",
+      "bytes": 20773,
+      "suite": "dev.agentworkbench.WorkflowCatalogTest",
+      "timestamp": null,
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 17,
+      "successful": 17
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkflowDslTest.xml",
+      "sha256": "f4ea06a35d20e0e1fcc5af79f957e8499b4ad0ca1f0086ebe8d4218657dba4cf",
+      "bytes": 21597,
+      "suite": "dev.agentworkbench.WorkflowDslTest",
+      "timestamp": null,
+      "tests": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 20,
+      "successful": 20
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkflowExecutionTest.xml",
+      "sha256": "dc1d47d4664376b9bb07f8a8ad67c8ca5c87baaa42d5658a3538a855f8e67713",
+      "bytes": 30850,
+      "suite": "dev.agentworkbench.WorkflowExecutionTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 7
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkflowLedgerTest.xml",
+      "sha256": "3659e58114698f6ef6043efd80aa64c24e6946e470bda502d3c98c808328ad48",
+      "bytes": 19814,
+      "suite": "dev.agentworkbench.WorkflowLedgerTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkflowNodeStateMachineTest.xml",
+      "sha256": "93f7e8bf897b17380ab3bc12cc55ccef2d71c3e4993086ab99eaf913aad22064",
+      "bytes": 18739,
+      "suite": "dev.agentworkbench.WorkflowNodeStateMachineTest",
+      "timestamp": null,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 4,
+      "successful": 4
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkflowReadinessControllerTest.xml",
+      "sha256": "5659a42af36a56e1b2805a98a68d5f7fbd4ed9c9155de21632bb106fecf16fbb",
+      "bytes": 22083,
+      "suite": "dev.agentworkbench.WorkflowReadinessControllerTest",
+      "timestamp": null,
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 6,
+      "successful": 6
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkflowReflectionGateTest.xml",
+      "sha256": "39e0a7b326d299e7bf6e77043a6b38d073daee997432c22d8a260941a0cee92d",
+      "bytes": 24889,
+      "suite": "dev.agentworkbench.WorkflowReflectionGateTest",
+      "timestamp": null,
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 11,
+      "successful": 11
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkflowStageInputsTest.xml",
+      "sha256": "97f80728d1d4bc2d32a806b0406cc6e7d460ddec5615916be40e3cc4c2ce0495",
+      "bytes": 20921,
+      "suite": "dev.agentworkbench.WorkflowStageInputsTest",
+      "timestamp": null,
+      "tests": 16,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 16,
+      "successful": 16
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkflowStageMcpExecutionTest.xml",
+      "sha256": "cc8bf9400486de67418adc1ced0d0809411ef4de83095e0e586dfa04e5842ce7",
+      "bytes": 20380,
+      "suite": "dev.agentworkbench.WorkflowStageMcpExecutionTest",
+      "timestamp": null,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 4,
+      "successful": 4
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkspaceLongPathTest.xml",
+      "sha256": "3bb98a406d6441f0c0a5abe6ce6b88fdaf4c2b02e45212ba8c761ac38b2030aa",
+      "bytes": 19067,
+      "suite": "dev.agentworkbench.WorkspaceLongPathTest",
+      "timestamp": null,
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 2,
+      "testcaseElements": 2,
+      "successful": 0
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkspaceSelectionEngineTest.xml",
+      "sha256": "430c0c538bb1aa8e172e587431e7f81ec2d2c4d56b4fb389396514f5751cb5b1",
+      "bytes": 19993,
+      "suite": "dev.agentworkbench.WorkspaceSelectionEngineTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkspaceWriteEngineTest.xml",
+      "sha256": "80a3a8e9bf6eff2b565f7d52bf111e31297277244e496474410bd40a2ecb64cb",
+      "bytes": 19966,
+      "suite": "dev.agentworkbench.WorkspaceWriteEngineTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.WorkspaceWriteLedgerTest.xml",
+      "sha256": "e06cf1a9aea57fcc6fbd63f6c8a95a9fb352652b7469c7830159e584edef6ecf",
+      "bytes": 20949,
+      "suite": "dev.agentworkbench.WorkspaceWriteLedgerTest",
+      "timestamp": null,
+      "tests": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "testcaseElements": 15,
+      "successful": 14
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.mcp.McpIntegrationTest.xml",
+      "sha256": "3e1aef8d1ad50f8c7872e894f6262596e26015651b0b5e79abfcda0f9e1a43c9",
+      "bytes": 22422,
+      "suite": "dev.agentworkbench.mcp.McpIntegrationTest",
+      "timestamp": null,
+      "tests": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 26,
+      "successful": 26
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.mcp.McpProjectQueryTest.xml",
+      "sha256": "efd938bbad38484e9ebe102a590b5630805fcdedd7eefeff6fb1b99db459643a",
+      "bytes": 20792,
+      "suite": "dev.agentworkbench.mcp.McpProjectQueryTest",
+      "timestamp": null,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 4,
+      "successful": 4
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.mcp.StageInputMcpControllerTest.xml",
+      "sha256": "48e7c52636e4e221dfd8bfdf1468fe61135fa62fb910ecf5d51e3611ff434e8a",
+      "bytes": 20214,
+      "suite": "dev.agentworkbench.mcp.StageInputMcpControllerTest",
+      "timestamp": null,
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 5,
+      "successful": 5
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.mcp.StageInputMcpRegistryTest.xml",
+      "sha256": "463f35f61b475f222978403993745ae53790312e279506677fa930329a671a92",
+      "bytes": 20642,
+      "suite": "dev.agentworkbench.mcp.StageInputMcpRegistryTest",
+      "timestamp": null,
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 14,
+      "successful": 14
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.publicsearch.QueryAuthorityResolverTest.xml",
+      "sha256": "0d2d7298ab703d84f7035a2f8ed18f8ef730422c22e5e38e7a0ccd67fc116855",
+      "bytes": 21823,
+      "suite": "dev.agentworkbench.publicsearch.QueryAuthorityResolverTest",
+      "timestamp": null,
+      "tests": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 20,
+      "successful": 20
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.publicsearch.QueryConditionTest.xml",
+      "sha256": "9797cf22cb5af4db551ab852701d29281ac53d757c9224d2f358db351512e05e",
+      "bytes": 19453,
+      "suite": "dev.agentworkbench.publicsearch.QueryConditionTest",
+      "timestamp": null,
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 6,
+      "successful": 6
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.publicsearch.QueryCoordinatorTest.xml",
+      "sha256": "1e98d8a0aa6b19c14a88c711d20cf003d41cde7103c2b2bac6f5d80791ae03ed",
+      "bytes": 20184,
+      "suite": "dev.agentworkbench.publicsearch.QueryCoordinatorTest",
+      "timestamp": null,
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 10,
+      "successful": 10
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.publicsearch.ScopedCaptureAttributeFailureTest.xml",
+      "sha256": "f267ade6524c6589b75e4141a17d30b44d53854c17d5a7f1c88387c682af53f9",
+      "bytes": 20196,
+      "suite": "dev.agentworkbench.publicsearch.ScopedCaptureAttributeFailureTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.publicsearch.ScopedCaptureReviewRegressionTest.xml",
+      "sha256": "672f8a4aecc8219625abcecf92dcc0429e744fc69afe017993db91b154bde95f",
+      "bytes": 18960,
+      "suite": "dev.agentworkbench.publicsearch.ScopedCaptureReviewRegressionTest",
+      "timestamp": null,
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 2,
+      "successful": 2
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.publicsearch.ScopedSensitiveCaptureTest.xml",
+      "sha256": "64f7c7ba716c77baa2d02d331cc4e793d21ddd622066445d5719140936007643",
+      "bytes": 19672,
+      "suite": "dev.agentworkbench.publicsearch.ScopedSensitiveCaptureTest",
+      "timestamp": null,
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 6,
+      "successful": 6
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.publicsearch.ScopedTextSnapshotCaptureTest.xml",
+      "sha256": "ebdc80632aa7bff60c1a4c7c94ae0a857b8d06bea87be7c7d9fc0261e637e021",
+      "bytes": 20819,
+      "suite": "dev.agentworkbench.publicsearch.ScopedTextSnapshotCaptureTest",
+      "timestamp": null,
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 13,
+      "successful": 13
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.publicsearch.SymbolFollowupConditionTest.xml",
+      "sha256": "5b1887707dfdfb14bcdaa42343dcc77e6ef04ee7f9af5b5989b697282c1e07aa",
+      "bytes": 20422,
+      "suite": "dev.agentworkbench.publicsearch.SymbolFollowupConditionTest",
+      "timestamp": null,
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 11,
+      "successful": 11
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.publicsearch.TaskQueryPolicyTest.xml",
+      "sha256": "537b084d6a5c878b80bf47e322a4fec01abbc64833784d9a53ed5244944713c9",
+      "bytes": 19379,
+      "suite": "dev.agentworkbench.publicsearch.TaskQueryPolicyTest",
+      "timestamp": null,
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 5,
+      "successful": 5
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.publicsearch.TaskQueryWorkspaceVerifierTest.xml",
+      "sha256": "1955e2c0fa308df1ba235a474431cdee31c6b44b64fa56ba6e75736121efa2b9",
+      "bytes": 19437,
+      "suite": "dev.agentworkbench.publicsearch.TaskQueryWorkspaceVerifierTest",
+      "timestamp": null,
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 5,
+      "successful": 5
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.publicsearch.TextSnapshotCaptureTest.xml",
+      "sha256": "319f2402d2691406f662d92fb5694c25bdd7f12f04463502ee9ac65927bb040d",
+      "bytes": 20536,
+      "suite": "dev.agentworkbench.publicsearch.TextSnapshotCaptureTest",
+      "timestamp": null,
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 13,
+      "successful": 13
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.ContextCompactionTest.xml",
+      "sha256": "95f5330523db01e1a93f2ee433f87b8377c211737421582111a67ea1ad57a39e",
+      "bytes": 19701,
+      "suite": "dev.agentworkbench.runtime.ContextCompactionTest",
+      "timestamp": null,
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 11,
+      "successful": 11
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.FileVersionRuntimeTest.xml",
+      "sha256": "b485ec11ba12290b788e78ddc395dbfd93abffc17a5e0136f6beee98008b81ce",
+      "bytes": 20107,
+      "suite": "dev.agentworkbench.runtime.FileVersionRuntimeTest",
+      "timestamp": null,
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 13,
+      "successful": 13
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.GitBlobBatchTest.xml",
+      "sha256": "a2623c72714ded3fa3b6460fbbc45ddeaf2bee041ccf763870790c0c0c795388",
+      "bytes": 21980,
+      "suite": "dev.agentworkbench.runtime.GitBlobBatchTest",
+      "timestamp": null,
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 22,
+      "successful": 22
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.GitDiffViewTest.xml",
+      "sha256": "0580785e210c658fa1eea79a4e638954fbb52944ea94a96357d9476310a3b6ac",
+      "bytes": 23348,
+      "suite": "dev.agentworkbench.runtime.GitDiffViewTest",
+      "timestamp": null,
+      "tests": 33,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "testcaseElements": 33,
+      "successful": 32
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.LinuxBubblewrapSandboxPolicyTest.xml",
+      "sha256": "c16240d13d3067a638f7deba67e3a9d19bdaa1875e244f9e214fadd0e33a758e",
+      "bytes": 24132,
+      "suite": "dev.agentworkbench.runtime.LinuxBubblewrapSandboxPolicyTest",
+      "timestamp": null,
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 18,
+      "successful": 18
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.ModelFailureTypesTest.xml",
+      "sha256": "de219bf50dfe069ac200f8cf20ceefcb18ba00b35de2ac86f2307271133e8885",
+      "bytes": 18646,
+      "suite": "dev.agentworkbench.runtime.ModelFailureTypesTest",
+      "timestamp": null,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 4,
+      "successful": 4
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.NativeCliReceiptTest.xml",
+      "sha256": "4e532556b9c128c51a0e21b8678cc2c14a71d70f7dfd25512d952ae96c69d4de",
+      "bytes": 26559,
+      "suite": "dev.agentworkbench.runtime.NativeCliReceiptTest",
+      "timestamp": null,
+      "tests": 52,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 52,
+      "successful": 52
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.NativePtyBundleTest.xml",
+      "sha256": "99e70bee4885c4c3b9c54abf68eab440d89468f19fe22c5fb137688a04a67b12",
+      "bytes": 19112,
+      "suite": "dev.agentworkbench.runtime.NativePtyBundleTest",
+      "timestamp": null,
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 3,
+      "successful": 3
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.NativePtySessionTest.xml",
+      "sha256": "0ea5744d98d03673e6db55f0e4353b8abb2825c87237c49792bca43f9b45b2ff",
+      "bytes": 20620,
+      "suite": "dev.agentworkbench.runtime.NativePtySessionTest",
+      "timestamp": null,
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 12,
+      "successful": 12
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.SourceObjectStoreReadSessionTest.xml",
+      "sha256": "9803c9eb9030c2ac30c54bec94bb11472ec202e993d5d765eda61d0c9b2738f2",
+      "bytes": 20688,
+      "suite": "dev.agentworkbench.runtime.SourceObjectStoreReadSessionTest",
+      "timestamp": null,
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 7,
+      "testcaseElements": 13,
+      "successful": 6
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.SourceObjectStoreTest.xml",
+      "sha256": "e06ee7c627ea43856654b64485054326baa81aa8d1f4489cf015fecc4740deef",
+      "bytes": 22452,
+      "suite": "dev.agentworkbench.runtime.SourceObjectStoreTest",
+      "timestamp": null,
+      "tests": 25,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 2,
+      "testcaseElements": 25,
+      "successful": 23
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.TerminalOutputArchiveTest.xml",
+      "sha256": "180eccd5bde04d2fbfb69ffd05f3ae51a9649b735c5fd04a625bcef734580fbb",
+      "bytes": 19381,
+      "suite": "dev.agentworkbench.runtime.TerminalOutputArchiveTest",
+      "timestamp": null,
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 5,
+      "successful": 5
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.WorkspaceCheckpointArchiveTest.xml",
+      "sha256": "dde230bfde474212048685ebc6506fab3f773ab8d8bc35dbce93ccc304b4e74e",
+      "bytes": 24159,
+      "suite": "dev.agentworkbench.runtime.WorkspaceCheckpointArchiveTest",
+      "timestamp": null,
+      "tests": 35,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 35,
+      "successful": 35
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.WorkspaceRuntimeContextCompactionTest.xml",
+      "sha256": "048d3feffd422704e5ad98551e24ecb484e9d47228909e8b0d8302ed77ae74aa",
+      "bytes": 19596,
+      "suite": "dev.agentworkbench.runtime.WorkspaceRuntimeContextCompactionTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.WorkspaceRuntimeReflectionContinuationTest.xml",
+      "sha256": "3a591346edca256e1c40bb6982ff8afafde3161853aa314eedf35de9b76bb783",
+      "bytes": 18680,
+      "suite": "dev.agentworkbench.runtime.WorkspaceRuntimeReflectionContinuationTest",
+      "timestamp": null,
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 3,
+      "successful": 3
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.WorkspaceRuntimeSourceOutputTest.xml",
+      "sha256": "022cb73f9a14bd1bdb4ad309d0e1b7a8244d5be0928fb8df7100b3cbc98723f0",
+      "bytes": 18470,
+      "suite": "dev.agentworkbench.runtime.WorkspaceRuntimeSourceOutputTest",
+      "timestamp": null,
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 2,
+      "successful": 2
+    },
+    {
+      "zipEntry": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.WorkspaceWriteGuardTest.xml",
+      "sha256": "e14437b8d7b70ecd96780a6d66286737a02f3a4ba6caceba59b575db42793fff",
+      "bytes": 19408,
+      "suite": "dev.agentworkbench.runtime.WorkspaceWriteGuardTest",
+      "timestamp": null,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "testcaseElements": 8,
+      "successful": 8
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 15837082602,
+      "name": "desktop-windows-latest",
+      "bytes": 165951935,
+      "digest": "sha256:930c09395acd702fe99891a4fd824a6bad1993665507984c67a38ed208564304",
+      "expired": false,
+      "createdAt": "2026-12-04T11:29:37Z",
+      "downloadedAndSha256Verified": false,
+      "scope": "API metadata only; archive bytes not downloaded or verified"
+    },
+    {
+      "id": 15835008828,
+      "name": "evidence-windows-latest",
+      "bytes": 369778845,
+      "digest": "sha256:838adf4d2ce4b9e1b6220285fbe8e1f7b4b670594aec00f46768a7f626ea1971",
+      "expired": false,
+      "createdAt": "2026-12-04T11:30:19Z",
+      "downloadedAndSha256Verified": false,
+      "scope": "API metadata only; archive bytes not downloaded or verified"
+    },
+    {
+      "id": 15833511716,
+      "name": "evidence-macos-latest",
+      "bytes": 359772423,
+      "digest": "sha256:4ca049409c39d6fa2ee721c3d1a0c816cb562162094ec4df914f59e3ba5db4cd",
+      "expired": false,
+      "createdAt": "2026-12-04T11:00:16Z",
+      "downloadedAndSha256Verified": false,
+      "scope": "API metadata only; archive bytes not downloaded or verified"
+    },
+    {
+      "id": 15833022561,
+      "name": "desktop-macos-latest",
+      "bytes": 190831796,
+      "digest": "sha256:1514f9a48cb0f042ef5950a877e74e14870ea9dc17f534d4942596ee41b1b3dd",
+      "expired": false,
+      "createdAt": "2026-12-04T10:59:47Z",
+      "downloadedAndSha256Verified": false,
+      "scope": "API metadata only; archive bytes not downloaded or verified"
+    },
+    {
+      "id": 15829733249,
+      "name": "evidence-ubuntu-latest",
+      "bytes": 10679278,
+      "digest": "sha256:112640281ecbda0b4c7a8973d0be61d3b39b4733905c43ab9e6e103fe70f40c8",
+      "expired": false,
+      "createdAt": "2026-12-04T10:22:03Z",
+      "downloadedAndSha256Verified": true,
+      "scope": "Downloaded original ZIP bytes match API digest"
+    }
+  ]
+}

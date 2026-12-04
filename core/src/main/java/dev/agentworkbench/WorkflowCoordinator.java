@@ -66,7 +66,9 @@ final class WorkflowCoordinator {
             int parallel = Math.min(num(map(snapshot, "dsl"), "maxParallel", 2), num(map(task, "collaboration"), "maxActive", 6));
             while (true) {
                 long observedEvent = stateMachine.eventSequence();
-                if (cancelled.getAsBoolean() && failure == null) failure = new Failure(stopState.get(), "根任务请求停止流程");
+                if (cancelled.getAsBoolean() && (failure == null || "BUDGET_EXHAUSTED".equals(failure.state))) {
+                    failure = new Failure(stopState.get(), "根任务请求停止流程");
+                }
                 if (!store.healthy()) throw new Failure("UNKNOWN", "流程存储失效，原执行需核对");
                 for (String id : new ArrayList<>(pending.keySet())) {
                     CompletableFuture<Map<String, Object>> future = pending.get(id); if (!future.isDone()) continue;
@@ -77,14 +79,19 @@ final class WorkflowCoordinator {
                     stateMachine.settleFromState(id, str(result, "state"), str(result, "reason"));
                     if (!"SUCCEEDED".equals(str(result, "state"))) {
                         Failure observed = new Failure(str(result, "state"), str(result, "reason"));
-                        if (failure == null || "UNKNOWN".equals(observed.state)) failure = observed;
+                        if (failure == null || "UNKNOWN".equals(observed.state)
+                                || "BUDGET_EXHAUSTED".equals(failure.state) && !"BUDGET_EXHAUSTED".equals(observed.state)) failure = observed;
                     }
                 }
                 if (failure != null) {
-                    abort.set(true);
+                    boolean budgetDrain = "BUDGET_EXHAUSTED".equals(failure.state);
+                    // 开发额度不足只阻止新派发，已承诺请求仍按原节点时限、取消和回执门禁收尾。
+                    if (!budgetDrain) abort.set(true);
                     if (pending.isEmpty()) throw failure;
-                    if (settleDeadline == Long.MAX_VALUE) settleDeadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
-                    if (System.nanoTime() >= settleDeadline) throw new Failure("UNKNOWN", "原节点停止与收尾尚未确认，禁止新尝试");
+                    if (!budgetDrain) {
+                        if (settleDeadline == Long.MAX_VALUE) settleDeadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+                        if (System.nanoTime() >= settleDeadline) throw new Failure("UNKNOWN", "原节点停止与收尾尚未确认，禁止新尝试");
+                    }
                     stateMachine.awaitChange(observedEvent, 50); continue;
                 }
                 workflow = ledger.current(runId); ledger.requireInput(store.get("task", taskId), workflow);

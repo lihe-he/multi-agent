@@ -3,6 +3,7 @@ import { ArrowDownToLine, Bot, Plus, Upload } from 'lucide-react';
 import { api, post } from './api';
 import type { AgentDefinition, Project, Route } from './types';
 import { Badge, Field, lines, Modal, SaveButton } from './ui';
+import { AgentDefinitionVersions } from './AgentDefinitionVersions';
 
 const capabilities = { read: '读取', search: '检索', write: '修改', verify: '验证命令', delegate: '继续委派', mcp: '已确认的 MCP' };
 const maxMarkdownBytes = 65536;
@@ -18,6 +19,8 @@ export function AgentDefinitions({ definitions, projects, routes, onRefresh }: {
   const [editing, setEditing] = useState<AgentDefinition | null | undefined>(undefined);
   const [importing, setImporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const [historyId, setHistoryId] = useState('');
+  const historyDefinition = definitions.find(definition => definition.id === historyId);
 
   async function exportMarkdown(definitionId: string) {
     setExportError('');
@@ -42,10 +45,11 @@ export function AgentDefinitions({ definitions, projects, routes, onRefresh }: {
       <header><Bot size={20} /><div><h3>{definition.name}</h3><p>{definition.role} · v{definition.version}</p></div><Badge state={definition.enabled ? 'ACTIVE' : 'DISABLED'} /></header>
       <p className="definition-instructions">{definition.instructions}</p><div className="definition-capabilities">{definition.capabilities.map(capability => <span className="chip" key={capability}>{capabilities[capability as keyof typeof capabilities] || capability}</span>)}</div>
       <dl><dt>路由</dt><dd>{routes.find(route => route.id === definition.routeId)?.name || '继承根任务路由'}</dd><dt>项目</dt><dd>{projects.find(project => project.id === definition.projectId)?.name || '全局可选'}</dd><dt>范围</dt><dd><code>{definition.scope.join('，')}</code></dd><dt>调用上限</dt><dd>{definition.maxCalls} 次，仍计入根预算</dd></dl>
-      <div className="workflow-actions"><button className="button secondary small" onClick={() => setEditing(definition)}>编辑定义与模型</button><button className="button secondary small" onClick={() => exportMarkdown(definition.id)}><ArrowDownToLine size={14} />导出 .md</button></div>
+      <div className="workflow-actions"><button className="button secondary small" onClick={() => setEditing(definition)}>编辑定义与模型</button><button className="button secondary small" onClick={() => setHistoryId(definition.id)}>版本与回退</button><button className="button secondary small" onClick={() => exportMarkdown(definition.id)}><ArrowDownToLine size={14} />导出 .md</button></div>
     </article>)}</div>{!definitions.length && <p className="muted-text">尚未配置动态副 Agent 定义。</p>}
     {editing !== undefined && <DefinitionDialog key={editing?.id || 'new'} definition={editing || undefined} projects={projects} routes={routes} onClose={() => setEditing(undefined)} onSaved={onRefresh} />}
     {importing && <MarkdownImportDialog projects={projects} routes={routes} onClose={() => setImporting(false)} onImported={onRefresh} />}
+    {historyDefinition && <AgentDefinitionVersions key={historyDefinition.id} definition={historyDefinition} projects={projects} routes={routes} onClose={() => setHistoryId('')} onSaved={onRefresh} />}
   </section>;
 }
 
