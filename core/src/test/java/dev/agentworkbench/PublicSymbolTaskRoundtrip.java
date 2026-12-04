@@ -85,6 +85,30 @@ class PublicSymbolTaskRoundtrip {
                 assertEquals(queryId, map(fixture.queries.getTask(QuerySubject.localOwner(), first, queryId), "query").get("id"));
                 assertEquals(queryId, map(fixture.queries.createTask(QuerySubject.localOwner(), first, request), "query").get("id"));
                 assertEquals(launches, fixture.starts.get());
+                var declaration = objects(map(response, "page").get("candidates")).stream()
+                    .filter(candidate -> "名称Needle".equals(map(candidate, "attribution").get("symbolName"))).findFirst().orElseThrow();
+                var followupBody = obj("requestId", "task-real-references", "operation", "references", "candidateId", declaration.get("id"), "includeDeclaration", false, "limit", 100);
+                var references = fixture.queries.followupTask(QuerySubject.localOwner(), first, queryId, followupBody, false);
+                String referenceId = str(map(references, "query"), "id");
+                assertEquals("PARTIAL", map(references, "query").get("status"));
+                assertEquals(map(query, "result").get("analysisViewId"), map(map(references, "query"), "result").get("analysisViewId"));
+                assertEquals(map(query, "result").get("captureSnapshotId"), map(map(references, "query"), "result").get("captureSnapshotId"));
+                var reference = objects(map(references, "page").get("candidates")).getFirst();
+                assertEquals("TASK_WORKSPACE", map(reference, "attribution").get("sourceKind"));
+                assertEquals("REFERENCE", map(reference, "location").get("entryRole"));
+                var definitionBody = obj("requestId", "task-real-definition", "operation", "definition", "candidateId", reference.get("id"), "limit", 100);
+                var definition = fixture.queries.followupTask(QuerySubject.localOwner(), first, referenceId, definitionBody, true);
+                String definitionId = str(map(definition, "query"), "id");
+                await(() -> Set.of("PARTIAL", "COMPLETED", "FAILED", "INTERRUPTED", "UNKNOWN").contains(str(fixture.store.retrievalQuery(definitionId), "status")), 20_000);
+                var finalDefinition = fixture.queries.getTask(QuerySubject.localOwner(), first, definitionId);
+                assertEquals("PARTIAL", map(finalDefinition, "query").get("status"));
+                assertEquals(map(query, "result").get("analysisViewId"), map(map(finalDefinition, "query"), "result").get("analysisViewId"));
+                assertEquals(1, objects(map(finalDefinition, "page").get("candidates")).size());
+                assertEquals(404, assertThrows(ApiException.class, () -> fixture.queries.followupTask(QuerySubject.localOwner(), second, queryId, followupBody, false)).status());
+                assertEquals(403, assertThrows(ApiException.class, () -> fixture.queries.followupTask(QuerySubject.projectGrant(str(fixture.project, "id"), "isolated-grant"), first, queryId, followupBody, false)).status());
+                launches = fixture.starts.get();
+                assertEquals(referenceId, map(fixture.queries.followupTask(QuerySubject.localOwner(), first, queryId, followupBody, false), "query").get("id"));
+                assertEquals(launches, fixture.starts.get());
                 assertEquals(404, assertThrows(ApiException.class, () -> fixture.queries.getTask(QuerySubject.localOwner(), second, queryId)).status());
                 assertEquals(404, assertThrows(ApiException.class, () -> fixture.queries.candidatesTask(QuerySubject.localOwner(), second, queryId, 0, 10)).status());
                 assertEquals(404, assertThrows(ApiException.class, () -> fixture.queries.get(QuerySubject.localOwner(), str(fixture.project, "id"), queryId)).status());
@@ -98,6 +122,8 @@ class PublicSymbolTaskRoundtrip {
                 assertEquals("PARTIAL", map(empty, "query").get("status")); assertTrue(objects(map(empty, "page").get("candidates")).isEmpty());
                 assertNotEquals("NOT_EVALUATED", map(map(empty, "query"), "result").get("emptyMeaning"));
                 launches = fixture.starts.get(); fixture.reopen();
+                assertEquals(referenceId, map(fixture.queries.getTask(QuerySubject.localOwner(), first, referenceId), "query").get("id"));
+                assertEquals(definitionId, map(fixture.queries.getTask(QuerySubject.localOwner(), first, definitionId), "query").get("id"));
                 assertEquals(queryId, map(fixture.queries.getTask(QuerySubject.localOwner(), first, queryId), "query").get("id"));
                 assertEquals(3, objects(map(fixture.queries.candidatesTask(QuerySubject.localOwner(), first, queryId, 0, 10), "page").get("candidates")).size());
                 assertEquals(queryId, map(fixture.queries.createTask(QuerySubject.localOwner(), first, request), "query").get("id"));
@@ -107,6 +133,7 @@ class PublicSymbolTaskRoundtrip {
                 assertEquals(409, assertThrows(ApiException.class, () -> fixture.queries.getTask(QuerySubject.localOwner(), first, queryId)).status());
                 assertEquals(409, assertThrows(ApiException.class, () -> fixture.queries.candidatesTask(QuerySubject.localOwner(), first, queryId, 0, 10)).status());
                 assertEquals(409, assertThrows(ApiException.class, () -> fixture.queries.createTask(QuerySubject.localOwner(), first, request)).status());
+                assertEquals(409, assertThrows(ApiException.class, () -> fixture.queries.getTask(QuerySubject.localOwner(), first, referenceId)).status());
                 Path receipt = Path.of(str(fixture.store.get("task", second), "workspace")).getParent().resolve("preparation.json");
                 Files.writeString(receipt, "{\"state\":\"REJECTED\"}", StandardCharsets.UTF_8);
                 assertEquals(409, assertThrows(ApiException.class, () -> fixture.queries.getTask(QuerySubject.localOwner(), second, secondQuery)).status());

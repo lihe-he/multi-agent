@@ -340,7 +340,7 @@ final class RetrievalDiagnosticsService {
         private Visibility(QuerySubject project, Set<String> queryIds) {
             for (String queryId : queryIds) {
                 var query = store.retrievalQuery(queryId);
-                if (query != null && dev.agentworkbench.publicsearch.QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(str(map(query, "condition"), "kind"))
+                if (query != null && dev.agentworkbench.publicsearch.PublicQueryConditions.isTypeScriptKind(str(map(query, "condition"), "kind"))
                         || store.find("publicSymbolAnalysis", queryId) != null) symbols.add(queryId);
                 if (query == null) continue;
                 try {
@@ -352,7 +352,7 @@ final class RetrievalDiagnosticsService {
 
         private boolean readable(QuerySubject project, String queryId) {
             Map<String, Object> current = store.retrievalQuery(queryId);
-            if (!symbols.contains(queryId) && (current == null || !dev.agentworkbench.publicsearch.QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(str(map(current, "condition"), "kind")))) return true;
+            if (!symbols.contains(queryId) && (current == null || !dev.agentworkbench.publicsearch.PublicQueryConditions.isTypeScriptKind(str(map(current, "condition"), "kind")))) return true;
             var checked = checks.get(queryId);
             if (checked == null || !queryFacts.get(queryId).equals(RetrievalLedger.json(current))) return false;
             try { checked.requireCurrentFacts(store, project); return true; }

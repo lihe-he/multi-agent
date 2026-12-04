@@ -363,11 +363,16 @@ class LanguageAnalysisSupervisorTest {
             descendantRun = run;
             await(() -> Files.exists(ready), 3_000);
             await(() -> !run.sessionId().isBlank() && store.processObservations(run.sessionId()).stream().anyMatch(row -> "DESCENDANT".equals(str(row, "role"))), 3_000);
+            long readyPid = Long.parseLong(Files.readString(ready).trim());
+            String readyBirth = ProcessHandle.of(readyPid).orElseThrow().info().startInstant().orElseThrow().toString();
+            await(() -> store.processObservations(run.sessionId()).stream().anyMatch(row -> "DESCENDANT".equals(str(row, "role"))
+                && row.get("pid") instanceof Number pid && pid.longValue() == readyPid && readyBirth.equals(str(row, "processStartedAt"))), 3_000);
             descendantEvidence.capture("before-root-release", store, resources, run, true);
             Files.writeString(release, "release"); Thread.sleep(150); assertFalse(run.result().isDone());
             var result = run.result().get(7, TimeUnit.SECONDS); assertEquals("TIMED_OUT", result.outcome()); assertTrue(result.response().isEmpty()); released();
             assertTrue(((Number) result.receipt().get("observedDescendants")).intValue() >= 1);
             assertEquals(true, ledger.detail(run.sessionId()).get("observedProcessesStopped"));
+            assertFalse(ProcessHandle.of(readyPid).map(ProcessHandle::isAlive).orElse(false));
         } catch (Exception | Error failure) { original = failure; throw failure; }
         finally { captureDescendantEvidence("method-finally", original, true); }
     }

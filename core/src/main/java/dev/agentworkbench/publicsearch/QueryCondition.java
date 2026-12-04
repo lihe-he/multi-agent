@@ -19,7 +19,7 @@ import java.util.Set;
 /**
  * 服务端重建的有界查询条件；调用方不能用它提交文件系统路径或快照身份。
  */
-public record QueryCondition(String kind, String query, Set<SourceKind> sourceKinds, int limit) {
+public record QueryCondition(String kind, String query, Set<SourceKind> sourceKinds, int limit) implements PublicQueryCondition {
     public static final String KEYWORD_V1 = "KEYWORD_V1";
     public static final String TYPESCRIPT_SYMBOL_V1 = "TYPESCRIPT_SYMBOL_V1";
     public static final int MAX_QUERY_UTF16 = 256;

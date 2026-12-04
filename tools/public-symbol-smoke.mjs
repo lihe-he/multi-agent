@@ -68,6 +68,10 @@ const corpus = new Map([
   ['src/账单 😀.ts', 'const 前缀 = "😀"; export function sharedSubscription() { return 前缀; }\n'],
   ['src/other.ts', 'export function sharedSubscription() { return "other"; }\n'],
   ['src/pagination.ts', Array.from({ length: 105 }, (_, index) => `export function pageMarker${String(index + 1).padStart(3, '0')}() { return ${index + 1}; }`).join('\n') + '\n'],
+  ['src/relation.ts', 'export function publicRelation(value: string) { return value.trim(); }\nexport const appliedRelation = publicRelation("a");\nexport const otherRelation = publicRelation("b");\n'],
+  ['src/relation-pages.ts', 'export function fanoutRelation(value: number) { return value; }\n' + Array.from({ length: 105 }, (_, index) => `export const relationUse${index} = fanoutRelation(${index});`).join('\n') + '\n'],
+  ['src/unused-relation.ts', 'export function unusedRelation() { return true; }\n'],
+  ['src/library-merge.ts', 'interface Array<T> { continuationMarker?: boolean; }\n'],
   ['README.md', 'Public TypeScript symbol protocol corpus; independent HTTP fixture, no task execution.\n'],
 ]);
 const result = { schemaVersion: 1, version, status: 'FAILED', startedAt: now(), output, inputs, checks: [], cores: [],
@@ -226,6 +230,84 @@ try {
     const value = await pages(core, base, request('limited-page-symbols', 'pageMarker', 100));
     assert.equal(value.query.status, 'FAILED'); assert.equal(value.query.result.emptyMeaning, 'NOT_EVALUATED'); assert.equal(value.candidates.length, 0);
     assert.match(value.query.result.errorCode, /SYMBOL_ANALYSIS_/); return value;
+  });
+  await check('same-view-reference-definition-chain-preserves-original-captured-bytes', async () => {
+    const named = await pages(core, base, request('relation-name-query', 'publicRelation'));
+    assert.equal(named.candidates.length, 1);
+    assert.equal(named.query.result.navigation.available, true);
+    const referenceBody = { requestId: 'relation-reference-query', operation: 'references', candidateId: named.candidates[0].id, includeDeclaration: false, limit: 100 };
+    const references = await core.api(`${base}/${named.query.id}/followups`, referenceBody);
+    assert.ok(['COMPLETED', 'PARTIAL'].includes(references.query.status));
+    assert.equal(references.query.condition.kind, 'TYPESCRIPT_REFERENCES_V1');
+    assert.equal(references.query.condition.parentQueryId, named.query.id); assert.equal(references.query.condition.rootQueryId, named.query.id);
+    assert.equal(references.query.result.analysisViewId, named.query.result.analysisViewId);
+    assert.equal(references.query.result.captureSnapshotId, named.query.result.captureSnapshotId);
+    assert.notEqual(references.query.result.publicationSnapshotId, named.query.result.publicationSnapshotId);
+    assert.equal(references.page.candidates.length, 2);
+    for (const row of references.page.candidates) {
+      assert.equal(row.location.entryRole, 'REFERENCE'); assert.ok(row.location.hitId);
+      assert.equal(row.attribution.queryKind, 'TYPESCRIPT_REFERENCES_V1');
+    }
+    assert.equal(new Set(references.page.candidates.map(row => row.location.hitId)).size, 2);
+    assert.equal(references.query.result.engineResultCount, references.query.result.projectHitCount + references.query.result.libraryLocationCount);
+    const definitionBody = { requestId: 'relation-definition-query', operation: 'definition', candidateId: references.page.candidates[0].id, limit: 100 };
+    writeFileSync(join(projectDirectory, 'src/relation.ts'), 'export const replacedLiveSource = true;\n');
+    const definition = await core.api(`${base}/${references.query.id}/followups`, definitionBody);
+    assert.ok(['COMPLETED', 'PARTIAL'].includes(definition.query.status));
+    assert.equal(definition.page.candidates.length, 1);
+    assert.equal(definition.query.result.analysisViewId, named.query.result.analysisViewId);
+    assert.equal(definition.query.result.captureSnapshotId, named.query.result.captureSnapshotId);
+    assert.equal(definition.page.candidates[0].contentDigest, named.candidates[0].contentDigest);
+    assert.equal(definition.page.candidates[0].location.start, named.candidates[0].location.start);
+    assert.equal(definition.page.candidates[0].location.entryRole, 'DEFINITION');
+    const beforeReplay = countRecords(data);
+    const replay = await core.api(`${base}/${references.query.id}/followups`, definitionBody);
+    assert.equal(replay.query.id, definition.query.id); assert.deepEqual(countRecords(data), beforeReplay);
+    await core.api(`${base}/${references.query.id}/followups`, { ...definitionBody, includeDeclaration: true }, 400);
+    await core.api(`${base}/${named.query.id}/followups`, { ...referenceBody, includeDeclaration: true }, 409);
+    await core.api(`/projects/${other.id}/queries/${named.query.id}/followups`, referenceBody, 404);
+    await core.api(`${base}/${named.query.id}/followups`, { ...referenceBody, path: 'src/relation.ts' }, 400);
+    writeFileSync(join(projectDirectory, 'src/relation.ts'), corpus.get('src/relation.ts'));
+    return { rootQueryId: named.query.id, referenceQueryId: references.query.id, definitionQueryId: definition.query.id,
+      captureSnapshotId: named.query.result.captureSnapshotId, analysisViewId: named.query.result.analysisViewId,
+      referenceHits: references.page.candidates.length, definitionHits: definition.page.candidates.length, historicalEditIgnored: true,
+      replayDidNotLaunch: true, scope: 'ACTUAL_FIXED_TYPESCRIPT_PROJECT_FOLLOWUPS; NO_TASK_SELECTION_OR_MODEL' };
+  });
+  await check('same-view-reference-pagination-and-empty-groups-preserve-counts', async () => {
+    const named = await pages(core, base, request('fanout-relation-name', 'fanoutRelation'));
+    const response = await core.api(`${base}/${named.query.id}/followups`, { requestId: 'fanout-relation-refs', operation: 'references',
+      candidateId: named.candidates[0].id, limit: 500, includeDeclaration: false });
+    assert.ok(['COMPLETED', 'PARTIAL'].includes(response.query.status));
+    assert.equal(response.page.candidates.length, 100); assert.equal(response.page.hasMore, true);
+    const beforePage = countRecords(data);
+    const second = await core.api(`${base}/${response.query.id}/candidates?afterOrdinal=${response.page.cursor}&limit=100`);
+    assert.equal(second.page.candidates.length, 5); assert.equal(second.page.hasMore, false);
+    const rows = [...response.page.candidates, ...second.page.candidates];
+    assert.deepEqual(rows.map(row => row.ordinal), Array.from({ length: 105 }, (_, index) => index + 1));
+    assert.equal(new Set(rows.map(row => row.location.hitId)).size, 105);
+    assert.ok(rows.every(row => row.location.entryRole === 'REFERENCE'));
+    assert.deepEqual(countRecords(data), beforePage);
+    const unused = await pages(core, base, request('unused-relation-name', 'unusedRelation'));
+    const empty = await core.api(`${base}/${unused.query.id}/followups`, { requestId: 'unused-relation-refs', operation: 'references',
+      candidateId: unused.candidates[0].id, limit: 100, includeDeclaration: false });
+    assert.ok(['COMPLETED', 'PARTIAL'].includes(empty.query.status)); assert.equal(empty.page.candidates.length, 0);
+    assert.equal(empty.query.result.engineResultCount, 0); assert.ok(empty.query.result.groups.length > 0);
+    assert.equal(empty.query.result.emptyMeaning, 'UNKNOWN_COVERAGE');
+    return { rootQueryId: named.query.id, queryId: response.query.id, references: rows.length, pages: 2,
+      emptyQueryId: empty.query.id, emptyProjectHits: 0, emptyGroupCount: empty.query.result.groups.length, pageDidNotLaunch: true };
+  });
+  await check('library-definition-locations-stay-in-read-only-group-metadata', async () => {
+    const named = await pages(core, base, request('merged-array-name', 'Array'));
+    const localArray = named.candidates.find(row => row.location.relativePath === 'src/library-merge.ts'); assert.ok(localArray);
+    const definition = await core.api(`${base}/${named.query.id}/followups`, { requestId: 'merged-array-definition', operation: 'definition', candidateId: localArray.id, limit: 100 });
+    assert.ok(['COMPLETED', 'PARTIAL'].includes(definition.query.status));
+    assert.ok(definition.query.result.libraryLocations.length > 0);
+    assert.ok(definition.query.result.libraryLocations.every(row => row.location.namespace === 'LIB' && row.libraryManifestSha256 === pins.libraryManifestSha256));
+    assert.ok(definition.page.candidates.every(row => row.location.namespace === 'PROJECT' && row.attribution.sourceKind === 'PROJECT_FILES'));
+    assert.equal(definition.query.result.engineResultCount, definition.query.result.projectHitCount + definition.query.result.libraryLocationCount);
+    return { rootQueryId: named.query.id, queryId: definition.query.id, engineEntries: definition.query.result.engineResultCount,
+      projectHits: definition.query.result.projectHitCount, libraryLocations: definition.query.result.libraryLocationCount,
+      libraryDefinitions: definition.query.result.libraryDefinitionCount, scope: 'ACTUAL_PINNED_LIBRARY_MERGED_INTERFACE_DEFINITIONS; LIB_NEVER_A_PROJECT_CANDIDATE' };
   });
   await check('project-ownership-source-and-unauthenticated-rejections', async () => {
     await core.api(`/projects/${other.id}/queries/${same.query.id}`, undefined, 404);

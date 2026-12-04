@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, RefreshCw, Search } from 'lucide-react';
 import { api, ApiError, currentConnection } from './api';
 import type { KeywordSelectionDiagnostic, RetrievalConsumption, RetrievalDiagnosticPage, RetrievalFeedbackTarget, SourceRetrievalCandidate, SourceRetrievalDiagnostic } from './types';
-import { QueryCapabilities, SourceCoverage } from './ProjectQuery';
+import { QueryCapabilities, SourceCoverage, queryTitle } from './ProjectQuery';
 import { RetrievalFeedback } from './RetrievalFeedback';
 import { RetrievalSelectionList, retrievalSourceLabels } from './RetrievalSelection';
 import { Empty, formatTime, SectionHeading } from './ui';
@@ -80,7 +80,7 @@ export function RetrievalDiagnostics({ taskId, projectId, initialDiagnosticId = 
       className={`card retrieval-diagnostic ${initialDiagnosticId === entry.id ? 'focused' : ''}`}>
       <header><h3>用户选材 · {entry.selections.length} 项</h3><span>{entry.query?.status ? plainStatus(entry.query.status) : plainStatus(entry.status)}</span></header>
       <p className="form-note">以下是任务中固定的资料引用。是否写入某次请求，见下方绑定记录。</p>
-      {entry.query ? <><p>{entry.query.condition.kind === 'TYPESCRIPT_SYMBOL_V1' ? '原符号名称' : '原关键词'}　<code>{entry.query.condition.query}</code> · {text(entry.query.condition.kind)}</p>
+      {entry.query ? <><p>{entry.query.condition.kind === 'TYPESCRIPT_SYMBOL_V1' ? '原符号名称' : entry.query.condition.kind?.startsWith('TYPESCRIPT_') ? '原关系查询' : '原关键词'}　<code>{queryTitle(entry.query)}</code> · {text(entry.query.condition.kind)}</p>
         <p>原查询耗时　{entry.query.timing?.elapsedMillis === undefined ? '未记录' : `${entry.query.timing.elapsedMillis} 毫秒`} · {formatTime(entry.query.timing?.completedAt)}</p>
         <details><summary>原查询能力、覆盖与版本</summary><QueryCapabilities capabilities={entry.query.capabilities} />
           <ul className="diagnostic-source-coverage">{entry.query.condition.sourceKinds.map(kind => <SourceCoverage key={kind} label={retrievalSourceLabels[kind] || kind} item={entry.query?.coverage?.sources?.[kind]} />)}</ul>

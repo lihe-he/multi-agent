@@ -45,6 +45,8 @@ final class SymbolSelectionView {
                 || !project.asMap().equals(map(record, "subject")) || !project.authorityDigest().equals(record.get("authorityDigest"))) throw stale();
         Map<String, Object> proof = new LinkedHashMap<>(record); proof.remove("proofDigest");
         if (!digest(json(proof)).equals(record.get("proofDigest"))) throw stale();
+        if (bool(record, "resultProofRequired", false)) PublicSymbolResultProof.require(store, store.retrievalQuery(queryId), record);
+        else if (num(record, "schemaVersion", -1) != 1 || map(map(store.retrievalQuery(queryId), "result"), "navigation").containsKey("proofVersion")) throw stale();
         try {
             var condition = QueryCondition.fromMap(map(record, "condition"));
             if (!QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(condition.kind()) || !condition.digest().equals(record.get("conditionDigest"))) throw stale();
@@ -101,6 +103,7 @@ final class SymbolSelectionView {
     void requireOriginal(ExecutionStore store) {
         Map<String, Object> current = store.find("publicSymbolAnalysis", queryId);
         if (current == null || !proofJson.equals(json(current))) throw stale();
+        if (bool(current, "resultProofRequired", false)) PublicSymbolResultProof.require(store, store.retrievalQuery(queryId), current);
     }
 
     void verifyFiles(QuerySubject subject, TextSnapshotCapture capture) {

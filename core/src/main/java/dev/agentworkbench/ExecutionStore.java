@@ -415,19 +415,19 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     synchronized RetrievalStart beginRetrievalQuery(String queryId, String requestId, dev.agentworkbench.publicsearch.QuerySubject subject,
-                                                    dev.agentworkbench.publicsearch.QueryCondition condition,
+                                                    dev.agentworkbench.publicsearch.PublicQueryCondition condition,
                                                     Map<String, Object> capabilities) {
         return beginRetrievalQuery(queryId, requestId, subject, condition, capabilities, subject.captureScope().digest());
     }
 
     synchronized RetrievalStart beginRetrievalQuery(String queryId, String requestId, dev.agentworkbench.publicsearch.QuerySubject subject,
-                                                    dev.agentworkbench.publicsearch.QueryCondition condition,
+                                                    dev.agentworkbench.publicsearch.PublicQueryCondition condition,
                                                     Map<String, Object> capabilities, String captureScopeDigest) {
         return beginRetrievalQuery(queryId, requestId, subject, condition, capabilities, captureScopeDigest, "QUERY_CREATED");
     }
 
     synchronized RetrievalStart beginRetrievalQuery(String queryId, String requestId, dev.agentworkbench.publicsearch.QuerySubject subject,
-                                                    dev.agentworkbench.publicsearch.QueryCondition condition,
+                                                    dev.agentworkbench.publicsearch.PublicQueryCondition condition,
                                                     Map<String, Object> capabilities, String captureScopeDigest, String creationReason) {
         if (subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.PROJECT_USER
             && subject.kind() != dev.agentworkbench.publicsearch.QuerySubject.Kind.TASK_USER
@@ -585,6 +585,33 @@ public class ExecutionStore implements AutoCloseable {
 
     synchronized Map<String, Object> retrievalCandidateReference(String queryId, String candidateId) {
         return readRetrievalSnapshot(() -> RetrievalLedger.reference(connection, queryId, candidateId));
+    }
+
+    synchronized List<Map<String, Object>> retrievalSnapshots(String queryId) {
+        return readRetrievalSnapshot(() -> RetrievalLedger.snapshots(connection, queryId));
+    }
+
+    /**
+     * 输入证明未变且原修订获胜时，结果证明、候选和终态共用一个 SQLite 提交。
+     */
+    synchronized boolean publishPublicSymbolResult(Map<String, Object> input, long revision, String authorityDigest,
+                                                   RetrievalPublication publication, Map<String, Object> timing) {
+        String queryId = str(input, "id");
+        if (!RetrievalLedger.json(input).equals(RetrievalLedger.json(find("publicSymbolAnalysis", queryId)))) throw new ApiException(409, "PUBLIC_SYMBOL_INPUT_CHANGED");
+        requireRetrievalCas(revision, authorityDigest);
+        if (!Set.of("COMPLETED", "PARTIAL").contains(publication.status())) throw new ApiException(400, "公共符号发布终态无效");
+        if (find("publicSymbolResult", queryId) != null) throw new ApiException(409, "PUBLIC_SYMBOL_RESULT_ALREADY_PUBLISHED");
+        RetrievalLedger.validatePublication(publication.batches(), publication.coverage(), timing, publication.result());
+        Map<String, Object> proof = PublicSymbolResultProof.create(input, publication);
+        java.util.concurrent.atomic.AtomicBoolean published = new java.util.concurrent.atomic.AtomicBoolean();
+        transaction(() -> {
+            if (!RetrievalLedger.transition(connection, queryId, revision, "CAPTURING", authorityDigest, "RUNNING", "CAPTURE_COMPLETE_PUBLICATION_STARTED")) return;
+            write("publicSymbolResult", proof);
+            RetrievalLedger.publish(connection, queryId, publication.batches(), publication.coverage(), timing, publication.result());
+            if (!RetrievalLedger.transition(connection, queryId, revision + 1, "RUNNING", authorityDigest, publication.status(), "IMMUTABLE_RESULT_PUBLISHED")) throw new SQLException("public symbol result publication CAS lost");
+            published.set(true);
+        });
+        return published.get();
     }
 
     /**

@@ -66,7 +66,7 @@ final class RetrievalLedger {
         return List.copyOf(result);
     }
 
-    static void create(Connection connection, String queryId, String requestId, QuerySubject subject, QueryCondition condition,
+    static void create(Connection connection, String queryId, String requestId, QuerySubject subject, dev.agentworkbench.publicsearch.PublicQueryCondition condition,
                        Map<String, Object> capabilities, String captureScopeDigest, String creationReason) throws Exception {
         String time = now(), authority = json(subject.asMap());
         String scope = idempotencyScope(subject);
@@ -276,6 +276,18 @@ final class RetrievalLedger {
             }
         }
         return obj("queryId", queryId, "candidates", values, "cursor", cursor, "hasMore", more);
+    }
+
+    static List<Map<String, Object>> snapshots(Connection connection, String queryId) throws Exception {
+        List<Map<String, Object>> result = new java.util.ArrayList<>();
+        try (var query = connection.prepareStatement("SELECT snapshot_id,source_kind,state,manifest_digest,manifest_json,coverage_json,consistency FROM retrieval_snapshots WHERE query_id=? ORDER BY source_kind,snapshot_id")) {
+            query.setString(1, queryId);
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) result.add(PublicSymbolResultProof.snapshot(rows.getString(1), obj("sourceKind", rows.getString(2), "state", rows.getString(3),
+                    "manifestDigest", rows.getString(4), "manifestJson", rows.getString(5), "coverage", object(rows.getString(6)), "consistency", rows.getString(7))));
+            }
+        }
+        return List.copyOf(result);
     }
 
     /**

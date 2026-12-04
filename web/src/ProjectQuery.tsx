@@ -5,6 +5,7 @@ import type { Memory, ProjectQueryResponse, PublicQueryKind, RetrievalCandidate,
 import { Empty, formatTime, kindLabel, SectionHeading } from './ui';
 import { retrievalLocator, retrievalSourceLabels, selectionLimit, type RetrievalTaskDraft } from './RetrievalSelection';
 import { RetrievalFeedback } from './RetrievalFeedback';
+import { SymbolRelations, type RelationAnchor } from './SymbolRelations';
 import './project-query.css';
 
 const sourceOptions = [
@@ -27,7 +28,7 @@ const keywordLimit = 500, symbolLimit = 100, pageSize = 100;
 const count = (value?: number) => value ?? '未知';
 const completeness = (value?: boolean) => value === true ? '完整' : value === false ? '不完整' : '未知';
 
-type QueryResult = { response: ProjectQueryResponse; cursors: number[] };
+export type QueryResult = { response: ProjectQueryResponse; cursors: number[] };
 type RequestError = { message: string; retryCursors?: number[] };
 type Pick = { queryId: string; candidateId: string; label: string };
 const selectable = (row: RetrievalCandidate) => row.attribution.sourceKind === 'PROJECT_FILES' ? row.freshness === 'CAPTURED_OBSERVATION' : row.freshness === 'CURRENT';
@@ -44,6 +45,7 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
   const [busy, setBusy] = useState<'create' | 'read' | null>(null);
   const [picks, setPicks] = useState<Pick[]>([]);
   const [feedback, setFeedback] = useState<{ candidateId?: string; label: string } | null>(null);
+  const [relation, setRelation] = useState<RelationAnchor | null>(null);
   const draft = useRef<AbortController | null>(null);
   const active = useRef<AbortController | null>(null);
   const pendingId = useRef<string | null>(null);
@@ -57,7 +59,7 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
   const clearSelection = useCallback(() => { draft.current?.abort(); draft.current = null; setPicks([]); }, []);
   const clear = useCallback(() => {
     active.current?.abort(); active.current = null; pendingId.current = null;
-    clearSelection(); setResult(null); setError(null); setBusy(null); setFeedback(null);
+    clearSelection(); setResult(null); setError(null); setBusy(null); setFeedback(null); setRelation(null);
   }, [clearSelection]);
   useLayoutEffect(() => {
     clear();
@@ -66,6 +68,7 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
   useLayoutEffect(() => {
     if (!visible) {
       active.current?.abort(); active.current = null; clearSelection(); setBusy(null); setError(null); setFeedback(null);
+      setRelation(null);
       if (includesDatabase) setResult(null);
     }
   }, [visible, includesDatabase, clearSelection]);
@@ -94,7 +97,7 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
         const path = after === 0 ? '' : `/candidates?afterOrdinal=${after}&limit=${pageSize}`;
         next = await api(`${endpoint}/${encodeURIComponent(queryId)}${path}`, { signal: controller.signal });
       } else {
-        clearSelection(); setResult(null); setFeedback(null);
+        clearSelection(); setResult(null); setFeedback(null); setRelation(null);
         pendingId.current ??= crypto.randomUUID();
         next = await api(endpoint, { method: 'POST', signal: controller.signal, body: JSON.stringify({
           requestId: pendingId.current, condition: { kind: queryKind, query, sourceKinds: querySources, limit: queryLimit },
@@ -169,7 +172,9 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
         : pendingId.current && <span>重试会沿用本次请求编号。</span>}
     </div>}
     {busy === 'read' && <p className="project-query-reading" role="status"><LoaderCircle size={15} className="spin" />正在读取查询记录…</p>}
-    {result && !busy && !error && <div className="project-query-page" ref={resultsStart} tabIndex={-1}>
+    {result && relation && projectId && !busy && !error && <SymbolRelations key={`${projectId}:${result.response.query.id}`} projectId={projectId}
+      root={result.response} initial={relation} onRoot={() => { setRelation(null); void run(result.cursors); }} />}
+    {result && !relation && !busy && !error && <div className="project-query-page" ref={resultsStart} tabIndex={-1}>
       <QueryDiagnostics response={result.response} onRefresh={() => void run(result.cursors)}
         onFeedback={() => setFeedback({ label: `查询“${result.response.query.condition.query}”的缺失参考` })} />
       {resultAvailable(result.response.query.status) && (result.response.page.candidates.length > 0 || picks.length > 0) && <section className="retrieval-picks" aria-label="任务资料选择">
@@ -182,6 +187,8 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
       <div className="project-query-results">
         {result.response.page.candidates.length ? result.response.page.candidates.map(candidate => <Candidate key={candidate.id} candidate={candidate}
           picked={picks.some(ref => ref.candidateId === candidate.id)} full={picks.length >= selectionLimit} available={resultAvailable(result.response.query.status)} onToggle={() => toggleCandidate(candidate)}
+          onFollowup={symbols && resultAvailable(result.response.query.status) && result.response.query.result?.navigation?.available
+            ? operation => { clearSelection(); setFeedback(null); setRelation({ parent: result.response.query, candidate, operation, includeDeclaration: true }); } : undefined}
           onFeedback={() => setFeedback({ candidateId: candidate.id, label: `${retrievalSourceLabels[candidate.attribution.sourceKind]} · ${retrievalLocator(candidate.attribution.sourceKind, candidate.location)}` })} />)
           : <QueryEmpty query={result.response.query} />}
       </div>
@@ -195,7 +202,7 @@ export function ProjectQuery({ projectId, connected, memories, visible, onCreate
   </section>;
 }
 
-function Pagination({ result: { cursors, response: { page } }, onPage, label }: { result: QueryResult; onPage: (cursors: number[]) => void; label: string }) {
+export function Pagination({ result: { cursors, response: { page } }, onPage, label }: { result: QueryResult; onPage: (cursors: number[]) => void; label: string }) {
   if (cursors.length < 2 && !page.hasMore) return null;
   return <nav className="project-query-paging" aria-label={label}>
     <button className="button secondary small" disabled={cursors.length < 2} onClick={() => onPage(cursors.slice(0, -1))}><ChevronLeft size={15} />上一页</button>
@@ -224,10 +231,14 @@ export function SourceCoverage({ label, item }: { label: string; item?: Retrieva
   </li>;
 }
 
-function QueryDiagnostics({ response: { query, page }, onRefresh, onFeedback }: { response: ProjectQueryResponse; onRefresh: () => void; onFeedback: () => void }) {
+export function queryTitle(query: ProjectQueryResponse['query']) {
+  return query.condition.kind === 'TYPESCRIPT_DEFINITION_V1' ? '定义续查' : query.condition.kind === 'TYPESCRIPT_REFERENCES_V1' ? '引用续查' : query.condition.query || '查询';
+}
+
+export function QueryDiagnostics({ response: { query, page }, onRefresh, onFeedback }: { response: ProjectQueryResponse; onRefresh: () => void; onFeedback: () => void }) {
   const coverage = query.coverage, stats: RetrievalCounts = coverage?.query ?? coverage ?? {};
   const selected = query.condition.sourceKinds;
-  const symbolQuery = query.condition.kind === 'TYPESCRIPT_SYMBOL_V1';
+  const symbolQuery = Boolean(query.condition.kind?.startsWith('TYPESCRIPT_'));
   const totalUnknown = symbolQuery && (stats.totalCountKnown ?? query.result?.totalCountKnown) !== true;
   return <div className="project-query-diagnostics">
     <div className="project-query-summary">
@@ -241,11 +252,11 @@ function QueryDiagnostics({ response: { query, page }, onRefresh, onFeedback }: 
     {stats.resultLimitTruncated && <p className="project-query-warning">达到本次 {query.condition.limit} 条的返回上限，还有匹配未列出。</p>}
     {symbolQuery && (stats.resultLimitReached || query.result?.resultLimitReached) && <p className="project-query-warning">返回上限已达到（{query.condition.limit} 条）；总命中数以原记录为准，当前未证明还有未列出的匹配。</p>}
     {query.result?.errorCode && <p className="project-query-warning">失败原因　{query.result.errorCode}{query.result.errorType && ` (${query.result.errorType})`}</p>}
-    {query.condition.kind === 'TYPESCRIPT_SYMBOL_V1' && <SymbolDiagnostics result={query.result} />}
+    {symbolQuery && <SymbolDiagnostics result={query.result} />}
     <button type="button" className="text-button" onClick={onFeedback}>报告缺失参考</button>
     <details><summary>覆盖明细与查询编号</summary>
       <p>查询编号　<code>{query.id}</code></p>
-      <p>查询条件　{query.condition.kind || '类型未记录'} · <code>{query.condition.query}</code></p>
+      <p>查询条件　{query.condition.kind || '类型未记录'} · <code>{queryTitle(query)}</code></p>
       <p>创建时间　{formatTime(query.createdAt)} · 开始时间　{formatTime(query.timing?.startedAt)}</p>
       <p>返回上限 {query.condition.limit} 条 · 截断情况 {stats.resultLimitTruncated === true ? '已截断' : stats.resultLimitTruncated === false ? '未截断' : '未知'}</p>
       <QueryCapabilities capabilities={query.capabilities} />
@@ -318,9 +329,12 @@ function QueryEmpty({ query }: { query: ProjectQueryResponse['query'] }) {
   return <Empty icon={<Search size={25} />} title={title} description={description} />;
 }
 
-function Candidate({ candidate, picked, full, available, onToggle, onFeedback }: { candidate: RetrievalCandidate; picked: boolean; full: boolean; available: boolean; onToggle: () => void; onFeedback: () => void }) {
+export function Candidate({ candidate, picked, full, available, onToggle, onFeedback, readOnly = false, onFollowup }: {
+  candidate: RetrievalCandidate; picked: boolean; full: boolean; available: boolean; onToggle: () => void; onFeedback: () => void;
+  readOnly?: boolean; onFollowup?: (operation: 'definition' | 'references') => void;
+}) {
   const { location, freshness } = candidate, source = candidate.attribution.sourceKind;
-  const symbol = candidate.attribution.queryKind === 'TYPESCRIPT_SYMBOL_V1';
+  const symbol = Boolean(candidate.attribution.queryKind?.startsWith('TYPESCRIPT_'));
   const option = sourceOptions.find(({ kind }) => kind === source)!;
   const file = source === 'PROJECT_FILES', memory = source === 'PROJECT_MEMORY';
   const captured = file && freshness === 'CAPTURED_OBSERVATION', current = !file && freshness === 'CURRENT';
@@ -336,11 +350,12 @@ function Candidate({ candidate, picked, full, available, onToggle, onFeedback }:
     symbol && location.range && `第 ${location.range.start.character + 1} 列`,
   ].filter(Boolean);
   return <article data-source-kind={source} data-freshness={freshness}>
-    <header><input type="checkbox" className="retrieval-pick" aria-label={`选择第 ${candidate.ordinal} 条作为任务资料`} checked={picked} disabled={!available || !hasExcerpt || (full && !picked)} onChange={onToggle} /><option.icon size={17} /><strong>{title || option.label}</strong><span className={hasExcerpt ? '' : 'project-query-warning'}>
+    <header>{!readOnly && <input type="checkbox" className="retrieval-pick" aria-label={`选择第 ${candidate.ordinal} 条作为任务资料`} checked={picked} disabled={!available || !hasExcerpt || (full && !picked)} onChange={onToggle} />}<option.icon size={17} /><strong>{title || option.label}</strong><span className={hasExcerpt ? '' : 'project-query-warning'}>
       {captured ? '捕获时的文件' : current ? '读取时版本一致' : freshness === 'STALE' ? '来源已变化' : '来源状态未知'}
     </span></header>
     <p>{[option.label, ...positions].join(' · ')}</p>
     {symbol && <p className="project-query-symbol-location"><strong>{location.relativePath}</strong> · {candidate.attribution.symbolKind || '符号类型未记录'} · {candidate.attribution.semanticLevel || '绑定级别未记录'}</p>}
+    {location.entryRole && <p>{location.entryRole === 'DEFINITION' ? '定义' : '引用'} · {location.hitId}</p>}
     {hasExcerpt ? <><pre>{candidate.excerpt}</pre>{location.linePreviewTruncated && <small>此行摘录已截短。</small>}</>
       : <p className="project-query-warning">摘录已隐藏。重新检索可查看现有来源。</p>}
     <details><summary>来源记录</summary><dl>
@@ -359,5 +374,7 @@ function Candidate({ candidate, picked, full, available, onToggle, onFeedback }:
         {candidate.observedAt && <><dt>捕获时间</dt><dd><time dateTime={candidate.observedAt}>{formatTime(candidate.observedAt)}</time></dd></>}</>}
     </dl></details>
     <button type="button" className="text-button" disabled={!hasExcerpt} onClick={onFeedback}>标记无关资料</button>
+    {onFollowup && <><button type="button" className="text-button" onClick={() => onFollowup('definition')}>查定义</button>
+      <button type="button" className="text-button" onClick={() => onFollowup('references')}>查引用</button></>}
   </article>;
 }

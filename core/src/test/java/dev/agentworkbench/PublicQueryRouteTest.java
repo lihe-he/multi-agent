@@ -101,6 +101,20 @@ class PublicQueryRouteTest {
     }
 
     @Test
+    void followupRoutesRequireDesktopAuthorityAndClosedInput() throws Exception {
+        String projectPath = "/api/projects/project-a/queries/missing-query/followups";
+        String request = mapper.writeValueAsString(obj("requestId", "followup-route-id", "operation", "definition", "candidateId", "candidate", "limit", 100));
+        mvc.perform(local(post(projectPath)).contentType("application/json").content(request)).andExpect(status().isUnauthorized());
+        unfiltered.perform(local(post(projectPath)).contentType("application/json").content(request)).andExpect(status().isForbidden());
+        mvc.perform(desktop(post(projectPath)).contentType("application/json").content(request)).andExpect(status().isNotFound());
+        mvc.perform(desktop(post(projectPath + "/async")).contentType("application/json").content(request)).andExpect(status().isNotFound());
+        String forged = mapper.writeValueAsString(obj("requestId", "followup-route-id", "operation", "definition", "candidateId", "candidate", "limit", 100, "path", "secret.ts"));
+        mvc.perform(desktop(post(projectPath)).contentType("application/json").content(forged)).andExpect(status().isBadRequest());
+        mvc.perform(desktop(post("/api/tasks/missing-task/queries/missing-query/followups")).contentType("application/json").content(request)).andExpect(status().isNotFound());
+        mvc.perform(desktop(post("/api/tasks/missing-task/queries/missing-query/followups/async")).contentType("application/json").content(request)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void desktopBearerReachesQueryRouteAndResponseOmitsAbsoluteSourcePaths() throws Exception {
         String content = mvc.perform(desktop(post("/api/projects/project-a/queries"))
                 .contentType(MediaType.APPLICATION_JSON).content(body("route-query-01", "needle", 3)))

@@ -167,6 +167,20 @@ public class WorkbenchController {
         return publicQueries().cancel(subject, id, queryId, expectedRevision);
     }
 
+    @PostMapping("/projects/{id}/queries/{parentQueryId}/followups")
+    public Map<String, Object> createProjectFollowup(@PathVariable String id, @PathVariable String parentQueryId,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject,
+            @RequestBody Map<String, Object> body) {
+        return publicQueries().followup(subject, id, parentQueryId, body, false);
+    }
+
+    @PostMapping("/projects/{id}/queries/{parentQueryId}/followups/async")
+    public Map<String, Object> enqueueProjectFollowup(@PathVariable String id, @PathVariable String parentQueryId,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject,
+            @RequestBody Map<String, Object> body) {
+        return publicQueries().followup(subject, id, parentQueryId, body, true);
+    }
+
     @GetMapping("/projects/{id}/queries/{queryId}")
     public Map<String, Object> projectQuery(@PathVariable String id, @PathVariable String queryId,
                                             @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
@@ -199,6 +213,20 @@ public class WorkbenchController {
             @RequestParam long expectedRevision,
             @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject) {
         return publicQueries().cancelTask(subject, id, queryId, expectedRevision);
+    }
+
+    @PostMapping("/tasks/{id}/queries/{parentQueryId}/followups")
+    public Map<String, Object> createTaskFollowup(@PathVariable String id, @PathVariable String parentQueryId,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject,
+            @RequestBody Map<String, Object> body) {
+        return publicQueries().followupTask(subject, id, parentQueryId, body, false);
+    }
+
+    @PostMapping("/tasks/{id}/queries/{parentQueryId}/followups/async")
+    public Map<String, Object> enqueueTaskFollowup(@PathVariable String id, @PathVariable String parentQueryId,
+            @RequestAttribute(value = "dev.agentworkbench.publicsearch.QuerySubject", required = false) dev.agentworkbench.publicsearch.QuerySubject subject,
+            @RequestBody Map<String, Object> body) {
+        return publicQueries().followupTask(subject, id, parentQueryId, body, true);
     }
 
     @GetMapping("/tasks/{id}/queries/{queryId}")

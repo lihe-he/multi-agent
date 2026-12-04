@@ -4,6 +4,9 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.publicsearch.QueryAuthorityResolver;
 import dev.agentworkbench.publicsearch.QueryCondition;
+import dev.agentworkbench.publicsearch.PublicQueryCondition;
+import dev.agentworkbench.publicsearch.PublicQueryConditions;
+import dev.agentworkbench.publicsearch.SymbolFollowupCondition;
 import dev.agentworkbench.publicsearch.QuerySubject;
 import dev.agentworkbench.runtime.SourceCaptureFiles;
 import dev.agentworkbench.runtime.SourceObjectStore;
@@ -43,9 +46,15 @@ final class PublicSymbolRegistry {
         private final Map<String, Object> record;
         private final List<SourceSnapshotRegistry.CapturedFile> files;
         private final String recordJson;
+        private final PublicSymbolLineage.State lineage;
 
         private Prepared(QuerySubject subject, Map<String, Object> record, List<SourceSnapshotRegistry.CapturedFile> files) {
+            this(subject, record, files, null);
+        }
+
+        private Prepared(QuerySubject subject, Map<String, Object> record, List<SourceSnapshotRegistry.CapturedFile> files, PublicSymbolLineage.State lineage) {
             this.subject = subject; this.record = record; this.files = List.copyOf(files); recordJson = json(record);
+            this.lineage = lineage;
         }
 
         Map<String, Object> record() { return object(recordJson); }
@@ -90,12 +99,22 @@ final class PublicSymbolRegistry {
                 requireQuery(subject, str(record, "id"), map(record, "condition"), ((Number) record.get("claimRevision")).longValue());
                 Map<String, Object> current = store.find("publicSymbolAnalysis", str(record, "id"));
                 if (current == null || !recordJson.equals(json(current))) throw rejected();
+                if (lineage != null) { lineage.requireFacts(store, subject); lineage.requireInput(record); }
                 return null;
             });
         }
     }
 
     Prepared register(QuerySubject subject, String queryId, QueryCondition condition, long claimRevision, SourceSnapshotCapture.Captured captured) {
+        return registerRoot(subject, queryId, condition, claimRevision, captured, false);
+    }
+
+    Prepared registerNewRoot(QuerySubject subject, String queryId, QueryCondition condition, long claimRevision, SourceSnapshotCapture.Captured captured) {
+        return registerRoot(subject, queryId, condition, claimRevision, captured, true);
+    }
+
+    private Prepared registerRoot(QuerySubject subject, String queryId, QueryCondition condition, long claimRevision,
+                                  SourceSnapshotCapture.Captured captured, boolean resultProofRequired) {
         outsideStore();
         var metadata = SourceSnapshotMetadata.validatePublic(subject, queryId, captured);
         Map<String, Object> manifest = object(metadata.manifestJson()), coverage = object(metadata.coverageJson());
@@ -118,6 +137,9 @@ final class PublicSymbolRegistry {
             "wireQuery", wireQuery, "queryDigest", digest(json(wireQuery)), "engine", obj("name", "typescript", "version", TypeScriptAnalysisLauncher.TYPESCRIPT_VERSION,
                 "workerSha256", TypeScriptAnalysisLauncher.WORKER_SHA256, "compilerSha256", TypeScriptAnalysisLauncher.COMPILER_SHA256,
                 "libraryManifestSha256", TypeScriptAnalysisLauncher.LIBRARY_MANIFEST_SHA256), "createdAt", now());
+        if (resultProofRequired) {
+            record.put("schemaVersion", 2); record.put("resultProofRequired", true); record.put("publicationSnapshotId", captured.snapshotId());
+        }
         record.put("proofDigest", digest(json(record)));
         authorities.requireCurrent(subject); requirePhysical(subject, manifest);
         authorities.withCurrentFacts(subject, () -> {
@@ -128,9 +150,47 @@ final class PublicSymbolRegistry {
         return new Prepared(subject, object(json(record)), files);
     }
 
+    /**
+     * 子查询复读根对象并派生独立输入证明；不再次捕获实时文件或复用父查询领取状态。
+     */
+    Prepared registerFollowup(QuerySubject subject, String queryId, SymbolFollowupCondition condition, long claimRevision) {
+        outsideStore();
+        var lineage = PublicSymbolLineage.inspect(store, authorities, subject, condition); var root = lineage.rootInput();
+        var manifest = object(str(root, "manifestJson"));
+        List<SourceSnapshotRegistry.CapturedFile> files = readObjects(str(root, "snapshotId"), manifest);
+        var anchor = lineage.anchor(); var location = map(anchor, "location");
+        var file = files.stream().filter(candidate -> str(location, "sourceId").equals(candidate.sourceId())).findFirst().orElseThrow(PublicSymbolRegistry::rejected);
+        int start = num(location, "start", -1), length = num(location, "length", -1);
+        if (!"PROJECT".equals(file.namespace()) || !"SOURCE".equals(file.role()) || !subject.permits(file.path())
+                || !file.path().equals(location.get("relativePath")) || !file.sha256().equals(anchor.get("contentDigest"))
+                || start < 0 || length < 1 || (long) start + length > file.text().length()
+                || !file.text().substring(start, start + length).equals(location.get("matchedText"))) throw rejected();
+        Map<String, Object> record = new LinkedHashMap<>();
+        for (String field : List.of("captureId", "snapshotId", "manifestJson", "coverageJson", "manifestDigest", "analysisViewId", "descriptorJson", "engine")) record.put(field, root.get(field));
+        var wireQuery = PublicSymbolVisibility.wireQuery(condition, anchor);
+        record.putAll(obj("id", queryId, "schemaVersion", 2, "resultProofRequired", true, "projectId", subject.projectId(), "taskId", subject.taskId(),
+            "subject", subject.asMap(), "authorityDigest", subject.authorityDigest(), "condition", condition.toMap(), "conditionDigest", condition.digest(),
+            "claimRevision", claimRevision, "rootQueryId", condition.rootQueryId(), "rootProofDigest", root.get("proofDigest"), "parentQueryId", condition.parentQueryId(),
+            "parentResultProofDigest", lineage.parentResultDigest(), "anchor", PublicSymbolLineage.anchorIdentity(anchor), "publicationSnapshotId", id(),
+            "wireQuery", wireQuery, "queryDigest", digest(json(wireQuery)), "createdAt", now()));
+        record.put("proofDigest", digest(json(record)));
+        var projection = wire(str(record, "snapshotId"), files, object(str(record, "coverageJson")), wireQuery, id(), id(), 30_000);
+        try { if (!record.get("analysisViewId").equals(launcher.analysisViewId(projection))) throw rejected(); }
+        catch (Exception failure) { throw rejected(); }
+        authorities.requireCurrent(subject); requirePhysical(subject, manifest);
+        authorities.withCurrentFacts(subject, () -> {
+            lineage.requireFacts(store, subject); lineage.requireInput(record); requireQuery(subject, queryId, condition.toMap(), claimRevision);
+            if (store.find("publicSymbolAnalysis", queryId) != null) throw rejected();
+            store.put("publicSymbolAnalysis", record); return null;
+        });
+        return new Prepared(subject, object(json(record)), files, lineage);
+    }
+
     private void requireQuery(QuerySubject subject, String queryId, Map<String, Object> condition, long revision) {
         var query = PublicQueryService.ownedQuery(subject, subject, store.retrievalQuery(queryId));
-        if (!QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(str(condition, "kind")) || !json(condition).equals(json(query.get("condition"))) || !subject.asMap().equals(map(query, "subject"))
+        PublicQueryCondition parsed = PublicQueryConditions.fromMap(condition);
+        if (!PublicQueryConditions.isTypeScriptKind(parsed.kind()) || !parsed.digest().equals(query.get("conditionDigest"))
+                || !json(condition).equals(json(query.get("condition"))) || !subject.asMap().equals(map(query, "subject"))
                 || !"CAPTURING".equals(str(query, "status")) || ((Number) query.get("revision")).longValue() != revision) throw rejected();
     }
 

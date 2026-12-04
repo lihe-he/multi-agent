@@ -180,6 +180,16 @@ export interface SessionSearchResult { sessionId: string; sessionTitle: string; 
 export type RetrievalSourceKind = 'PROJECT_FILES' | 'PROJECT_MEMORY' | 'SESSION_MESSAGES';
 export type PublicQuerySourceKind = RetrievalSourceKind | 'TASK_WORKSPACE';
 export type PublicQueryKind = 'KEYWORD_V1' | 'TYPESCRIPT_SYMBOL_V1';
+export type SymbolRelationKind = 'TYPESCRIPT_DEFINITION_V1' | 'TYPESCRIPT_REFERENCES_V1';
+export interface SymbolLocation {
+  sourceId: string; path: string; namespace: 'PROJECT' | 'LIB'; kind: string; sha256: string; start: number; length: number;
+  range: { start: { line: number; character: number }; end: { line: number; character: number } };
+}
+export interface SymbolResultGroup {
+  groupId: string; symbolId: string;
+  definition: { name: string; kind: string; containerName: string; containerKind: string; location: SymbolLocation };
+  references: { location: SymbolLocation; role: 'DEFINITION' | 'REFERENCE'; isWriteAccess: boolean; isInString: boolean; engineIsDefinition: boolean | null }[];
+}
 export interface RetrievalReference { queryId: string; candidateId: string }
 export interface RetrievalSelectionItem extends RetrievalReference {
   sourceKind: RetrievalSourceKind; snapshotId: string; sourceView: string; contentVersion: string; contentDigest: string;
@@ -193,10 +203,11 @@ export interface PublicRetrievalCandidate<SourceKind extends PublicQuerySourceKi
     kind?: string; source?: string; sourceTruncated?: boolean; sessionId?: string; sessionTitle?: string; sessionVersion?: number;
     messageId?: string; sequence?: number; taskId?: string;
     symbolId?: string; groupId?: string; sourceId?: string; start?: number; length?: number;
+    hitId?: string; entryRole?: 'DEFINITION' | 'REFERENCE'; namespace?: 'PROJECT' | 'LIB';
     startCharacter?: number; endCharacter?: number; startByte?: number; endByte?: number;
     range?: { start: { line: number; character: number }; end: { line: number; character: number } };
   };
-  attribution: { projectId: string; sourceKind: SourceKind; matchingPolicy?: string; queryKind?: PublicQueryKind;
+  attribution: { projectId: string; sourceKind: SourceKind; matchingPolicy?: string; queryKind?: PublicQueryKind | SymbolRelationKind;
     analysisViewId?: string; symbolName?: string; symbolKind?: string; semanticLevel?: string };
 }
 export type RetrievalCandidate = PublicRetrievalCandidate<RetrievalSourceKind>;
@@ -217,9 +228,14 @@ export interface PublicQueryResponse<SourceKind extends PublicQuerySourceKind = 
     result?: { kind?: string; errorCode?: string; errorType?: string; analysisViewId?: string; engine?: Record<string, unknown>;
       semanticLevel?: string; emptyMeaning?: string; queryStatus?: string;
       resultLimitReached?: boolean; totalCountKnown?: boolean;
+      captureSnapshotId?: string; publicationSnapshotId?: string; rootQueryId?: string; parentQueryId?: string; operation?: string;
+      navigation?: { proofVersion: number; available: boolean; operations: string[] };
+      groups?: SymbolResultGroup[]; libraryLocations?: { groupId: string; symbolId: string; role: string; location: SymbolLocation; libraryManifestSha256: string }[];
+      engineResultCount?: number; projectHitCount?: number; libraryLocationCount?: number; projectedCandidateCount?: number;
+      groupCount?: number; libraryDefinitionCount?: number;
       captureCoverage?: Record<string, unknown>; analyzerCoverage?: Record<string, unknown>; coverage?: Record<string, unknown>;
       supervisor?: { outcome?: string; cleanup?: string; receipt?: Record<string, unknown> } };
-    condition: { kind?: string; query: string; sourceKinds: SourceKind[]; limit: number };
+    condition: { kind?: string; query?: string; parentQueryId?: string; candidateId?: string; rootQueryId?: string; includeDeclaration?: boolean; sourceKinds: SourceKind[]; limit: number };
     revision?: number; createdAt?: string; updatedAt?: string;
     capabilities?: { items: { name: string; state: string; reason: string }[] };
     timing?: { startedAt?: string; completedAt?: string; elapsedMillis?: number } };

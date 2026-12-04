@@ -45,6 +45,137 @@ async function fillTask(page: Page) {
   await dialog.getByLabel('必要验证命令').fill('node verify.mjs');
 }
 
+function navigableSymbolRecord(): ProjectQueryResponse {
+  const root = symbolRecord({ kind: 'TYPESCRIPT_SYMBOL_V1', query: 'deactivateSubscription', sourceKinds: ['PROJECT_FILES'], limit: 100 });
+  root.query.revision = 3;
+  Object.assign(root.query.result!, { captureSnapshotId: 'capture-fixed', publicationSnapshotId: 'capture-fixed', rootQueryId: root.query.id,
+    navigation: { proofVersion: 1, available: true, operations: ['definition', 'references'] } });
+  return root;
+}
+
+function relationRecord(root: ProjectQueryResponse, parent: ProjectQueryResponse['query'], anchor: RetrievalCandidate,
+                        operation: 'definition' | 'references', id: string, includeDeclaration = true): ProjectQueryResponse {
+  const row: RetrievalCandidate = structuredClone(root.page.candidates[0]);
+  row.id = `hit-${id}`; row.location.namespace = 'PROJECT'; row.location.entryRole = operation === 'definition' ? 'DEFINITION' : 'REFERENCE';
+  row.location.hitId = `tsh:${id}`;
+  row.attribution.queryKind = operation === 'definition' ? 'TYPESCRIPT_DEFINITION_V1' : 'TYPESCRIPT_REFERENCES_V1';
+  const definitionLocation = { sourceId: row.location.sourceId!, path: row.location.relativePath!, namespace: 'PROJECT' as const,
+    kind: 'SOURCE', sha256: row.contentDigest, start: row.location.start!, length: row.location.length!, range: row.location.range! };
+  return { query: { id, projectId: 'a', status: 'PARTIAL', revision: 3,
+    condition: { kind: row.attribution.queryKind, parentQueryId: parent.id, rootQueryId: root.query.id, candidateId: anchor.id,
+      sourceKinds: ['PROJECT_FILES'], limit: 100, ...(operation === 'references' ? { includeDeclaration } : {}) },
+    result: { ...root.query.result, parentQueryId: parent.id, publicationSnapshotId: `publication-${id}`, engineResultCount: 1,
+      projectHitCount: 1, libraryLocationCount: 0, projectedCandidateCount: 1, groupCount: 1, libraryDefinitionCount: 0, libraryLocations: [],
+      groups: [{ groupId: row.location.groupId!, symbolId: row.location.symbolId!, definition: { name: 'deactivateSubscription', kind: 'function',
+        containerName: '', containerKind: '', location: definitionLocation }, references: operation === 'references'
+          ? [{ location: definitionLocation, role: 'REFERENCE', isWriteAccess: false, isInString: false, engineIsDefinition: null }] : [] }] } },
+    page: { queryId: id, candidates: [row], cursor: 1, hasMore: false } };
+}
+
+for (const width of [1440, 430]) test(`同视图引用定义链只读并保留原候选编号 ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1100 });
+  const root = navigableSymbolRecord(), bodies: Record<string, unknown>[] = [];
+  const reference = relationRecord(root, root.query, root.page.candidates[0], 'references', 'references-query');
+  const definition = relationRecord(root, reference.query, reference.page.candidates[0], 'definition', 'definition-query');
+  await page.route('**/api/projects/a/queries**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === 'POST' && path.endsWith('/followups/async')) {
+      const body = route.request().postDataJSON(); bodies.push(body);
+      return route.fulfill({ json: body.operation === 'references' ? reference : definition });
+    }
+    return route.fulfill({ json: path.endsWith('/references-query') ? reference : path.endsWith('/definition-query') ? definition : root });
+  });
+  await openKnowledge(page); await page.getByRole('combobox', { name: '检索方式', exact: true }).selectOption('TYPESCRIPT_SYMBOL_V1');
+  await page.getByRole('textbox', { name: '统一检索符号名称' }).fill('deactivateSubscription'); await button(page, '检索').click();
+  await button(page, '查引用').click();
+  const relations = page.getByRole('region', { name: '同视图定义与引用' });
+  await expect(relations.locator('.project-query-results article')).toContainText('引用');
+  await expect(relations.getByRole('checkbox', { name: '包含声明', exact: true })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: '选择第 1 条作为任务资料', exact: true })).toHaveCount(0);
+  await expect(draftButton(page)).toHaveCount(0); await expect(relations).toContainText('定义与引用结果本轮只读');
+  expect(bodies[0]).toMatchObject({ operation: 'references', candidateId: root.page.candidates[0].id, includeDeclaration: true, limit: 100 });
+  expect(Object.keys(bodies[0]).sort()).toEqual(['candidateId', 'includeDeclaration', 'limit', 'operation', 'requestId']);
+  await relations.getByRole('button', { name: '查定义', exact: true }).click();
+  await expect(relations).toContainText('publication-definition-query');
+  expect(bodies[1]).toMatchObject({ operation: 'definition', candidateId: reference.page.candidates[0].id, limit: 100 });
+  expect(bodies[1]).not.toHaveProperty('includeDeclaration');
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await relations.getByRole('button', { name: '名称 deactivateSubscription', exact: true }).click();
+  await expect(pick(page, 1)).toBeVisible();
+});
+
+test('引用声明开关创建独立意图且异步轮询沿用原编号', async ({ page }) => {
+  const root = navigableSymbolRecord(), bodies: Record<string, unknown>[] = [];
+  const records = new Map<string, ProjectQueryResponse>(); let reads = 0;
+  await page.route('**/api/projects/a/queries**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/followups/async')) {
+      const body = route.request().postDataJSON(); bodies.push(body);
+      const id = body.includeDeclaration ? 'with-declaration' : 'without-declaration';
+      const final = relationRecord(root, root.query, root.page.candidates[0], 'references', id, body.includeDeclaration);
+      records.set(id, final); const queued = structuredClone(final); queued.query.status = 'QUEUED'; queued.query.revision = 0;
+      queued.query.result = {}; queued.page.candidates = []; queued.page.cursor = 0;
+      return route.fulfill({ json: queued });
+    }
+    const record = records.get(path.split('/').at(-1)!); if (record) reads++;
+    return route.fulfill({ json: record || root });
+  });
+  await openKnowledge(page); await page.getByRole('combobox', { name: '检索方式', exact: true }).selectOption('TYPESCRIPT_SYMBOL_V1');
+  await page.getByRole('textbox', { name: '统一检索符号名称' }).fill('deactivateSubscription'); await button(page, '检索').click(); await button(page, '查引用').click();
+  const relations = page.getByRole('region', { name: '同视图定义与引用' });
+  await expect(relations.locator('.project-query-results article')).toHaveCount(1);
+  await relations.getByRole('checkbox', { name: '包含声明', exact: true }).uncheck();
+  await expect(relations.locator('.project-query-results article')).toHaveCount(1);
+  expect(bodies).toHaveLength(2); expect(bodies[0].requestId).not.toBe(bodies[1].requestId);
+  expect(bodies.map(body => body.includeDeclaration)).toEqual([true, false]); expect(reads).toBeGreaterThanOrEqual(2);
+});
+
+test('续查拒绝其他视图并清空旧正文，原名称兼容记录没有续查动作', async ({ page }) => {
+  const root = navigableSymbolRecord();
+  const wrong = relationRecord(root, root.query, root.page.candidates[0], 'references', 'wrong-view'); wrong.query.result!.analysisViewId = 'sha256:WRONG';
+  await page.route('**/api/projects/a/queries**', route => route.fulfill({ json: new URL(route.request().url()).pathname.endsWith('/followups/async') ? wrong : root }));
+  await openKnowledge(page); await page.getByRole('combobox', { name: '检索方式', exact: true }).selectOption('TYPESCRIPT_SYMBOL_V1');
+  await page.getByRole('textbox', { name: '统一检索符号名称' }).fill('deactivateSubscription'); await button(page, '检索').click(); await button(page, '查引用').click();
+  await expect(page.getByRole('alert')).toContainText('续查视图或分组计数无法核对');
+  await expect(page.locator('.project-query-results article')).toHaveCount(0);
+  await button(page, '名称 deactivateSubscription').click();
+  delete root.query.result!.navigation;
+  await button(page, '刷新此查询').click();
+  await expect(pick(page, 1)).toBeVisible(); await expect(button(page, '查引用')).toHaveCount(0);
+});
+
+test('离开关系查询后迟到响应不能覆盖新的名称输入', async ({ page }) => {
+  const root = navigableSymbolRecord(); let release: (() => void) | undefined;
+  const delayed = new Promise<void>(done => { release = done; }); let received = false;
+  await page.route('**/api/projects/a/queries**', async route => {
+    if (new URL(route.request().url()).pathname.endsWith('/followups/async')) {
+      received = true; await delayed;
+      await route.fulfill({ json: relationRecord(root, root.query, root.page.candidates[0], 'references', 'late-query') }).catch(() => {});
+    } else await route.fulfill({ json: root });
+  });
+  await openKnowledge(page); await page.getByRole('combobox', { name: '检索方式', exact: true }).selectOption('TYPESCRIPT_SYMBOL_V1');
+  const name = page.getByRole('textbox', { name: '统一检索符号名称' });
+  await name.fill('deactivateSubscription'); await button(page, '检索').click(); await button(page, '查引用').click();
+  await expect.poll(() => received).toBe(true); await name.fill('anotherName'); release!();
+  await expect(page.getByRole('region', { name: '同视图定义与引用' })).toHaveCount(0);
+  await expect(page.locator('.project-query-results article')).toHaveCount(0); await expect(name).toHaveValue('anotherName');
+});
+
+test('标准库与空项目分组保留且不能选材或续查', async ({ page }) => {
+  const root = navigableSymbolRecord(), response = relationRecord(root, root.query, root.page.candidates[0], 'definition', 'library-only');
+  const location = response.query.result!.groups![0].definition.location; location.namespace = 'LIB'; location.path = 'lib.es5.d.ts'; location.kind = 'LIB';
+  Object.assign(response.query.result!, { libraryLocations: [{ groupId: response.query.result!.groups![0].groupId, symbolId: response.query.result!.groups![0].symbolId,
+    role: 'DEFINITION', location, libraryManifestSha256: 'fixed-library-pin' }], libraryLocationCount: 1, libraryDefinitionCount: 1, projectHitCount: 0, projectedCandidateCount: 0 });
+  response.page.candidates = []; response.page.cursor = 0;
+  await page.route('**/api/projects/a/queries**', route => route.fulfill({ json: new URL(route.request().url()).pathname.endsWith('/followups/async') ? response : root }));
+  await openKnowledge(page); await page.getByRole('combobox', { name: '检索方式', exact: true }).selectOption('TYPESCRIPT_SYMBOL_V1');
+  await page.getByRole('textbox', { name: '统一检索符号名称' }).fill('deactivateSubscription'); await button(page, '检索').click(); await button(page, '查定义').click();
+  const relations = page.getByRole('region', { name: '同视图定义与引用' }); await expect(relations).toContainText('没有可分页的项目命中');
+  await relations.getByText('完整分组与标准库定位（只读）', { exact: true }).click();
+  await expect(relations.getByRole('region', { name: '标准库只读定位' })).toContainText('lib.es5.d.ts');
+  await expect(relations.getByRole('checkbox')).toHaveCount(0); await expect(relations.getByRole('button', { name: '查定义', exact: true })).toHaveCount(0);
+});
+
 function symbolRecord(condition: Condition, projectId = 'a'): ProjectQueryResponse {
   const row = candidate('PROJECT_FILES', 1, 'export function deactivateSubscription() {}', projectId);
   row.location = { relativePath: 'src/订阅.ts', line: 4, symbolId: 'symbol-original', groupId: 'group-original', sourceId: 'source-original',

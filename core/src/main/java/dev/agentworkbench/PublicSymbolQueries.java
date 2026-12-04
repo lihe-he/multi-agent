@@ -6,6 +6,9 @@ import dev.agentworkbench.publicsearch.QueryAuthorityResolver;
 import dev.agentworkbench.publicsearch.QueryCapabilities;
 import dev.agentworkbench.publicsearch.QueryCondition;
 import dev.agentworkbench.publicsearch.QuerySubject;
+import dev.agentworkbench.publicsearch.PublicQueryCondition;
+import dev.agentworkbench.publicsearch.SymbolFollowupCondition;
+import dev.agentworkbench.publicsearch.PublicQueryConditions;
 import dev.agentworkbench.runtime.SourceObjectStore;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -57,16 +60,20 @@ final class PublicSymbolQueries {
             && nonblank(configuration.nodeSha256()) && nonblank(configuration.workerSha256()) && nonblank(configuration.compilerSha256()) && nonblank(configuration.libraryManifestSha256());
     }
 
-    Map<String, Object> execute(QuerySubject subject, String queryId, QueryCondition condition, long revision, BooleanSupplier cancelled) {
+    Map<String, Object> execute(QuerySubject subject, String queryId, PublicQueryCondition condition, long revision, BooleanSupplier cancelled) {
         long started = System.nanoTime(); String startedAt = Instant.now().toString();
         LanguageAnalysisSupervisor.Result result = null;
         try {
             if (!configured()) return finish(subject, queryId, revision, "FAILED", "SYMBOL_RUNTIME_NOT_CONFIGURED", started, startedAt, null);
             authorities.requireCurrent(subject);
             if (cancelled.getAsBoolean()) return finish(subject, queryId, revision, "CANCELLED", "SYMBOL_QUERY_CANCELLED", started, startedAt, null);
-            SourceSnapshotCapture.Captured captured = capture().capturePublic(subject, queryId, id(), id());
-            if (cancelled.getAsBoolean()) return finish(subject, queryId, revision, "CANCELLED", "SYMBOL_QUERY_CANCELLED", started, startedAt, null);
-            var prepared = registry.register(subject, queryId, condition, revision, captured);
+            PublicSymbolRegistry.Prepared prepared;
+            if (condition instanceof SymbolFollowupCondition followup) prepared = registry.registerFollowup(subject, queryId, followup, revision);
+            else {
+                SourceSnapshotCapture.Captured captured = capture().capturePublic(subject, queryId, id(), id());
+                if (cancelled.getAsBoolean()) return finish(subject, queryId, revision, "CANCELLED", "SYMBOL_QUERY_CANCELLED", started, startedAt, null);
+                prepared = registry.registerNewRoot(subject, queryId, (QueryCondition) condition, revision, captured);
+            }
             var request = prepared.request(id(), id(), Math.toIntExact(limits.timeoutMillis()));
             var run = supervisor.submitQuery(prepared.owner(), request, launcher, limits);
             while (result == null) {
@@ -87,7 +94,7 @@ final class PublicSymbolQueries {
             prepared.requireCurrent();
             return authorities.withCurrentFacts(subject, () -> {
                 prepared.requireFacts();
-                if (!store.publishRetrievalQuery(queryId, revision, subject.authorityDigest(), publication.batches(), publication.coverage(), timing(startedAt, started), publication.result(), publication.status())) throw new ApiException(409, "公共符号查询发布状态已变化");
+                if (!store.publishPublicSymbolResult(prepared.record(), revision, subject.authorityDigest(), publication, timing(startedAt, started))) throw new ApiException(409, "公共符号查询发布状态已变化");
                 return store.retrievalQuery(queryId);
             });
         } catch (InterruptedException interrupted) {
@@ -114,7 +121,7 @@ final class PublicSymbolQueries {
      * 历史页与幂等重放仍核对原物理目录身份；登记视图不代表当前实时源码。
      */
     void requireReadable(QuerySubject subject, Map<String, Object> query) {
-        if (!QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(str(map(query, "condition"), "kind"))) return;
+        if (!PublicQueryConditions.isTypeScriptKind(str(map(query, "condition"), "kind"))) return;
         var checked = inspectReadable(subject, query);
         authorities.withCurrentFacts(subject, () -> {
             checked.requireCurrentFacts(store, subject);
@@ -136,14 +143,25 @@ final class PublicSymbolQueries {
         return capture;
     }
 
-    private RetrievalPublication publication(QuerySubject subject, String queryId, QueryCondition condition, PublicSymbolRegistry.Prepared prepared,
+    private RetrievalPublication publication(QuerySubject subject, String queryId, PublicQueryCondition condition, PublicSymbolRegistry.Prepared prepared,
                                               Map<String, Object> analysis, LanguageAnalysisSupervisor.Result process) {
         var record = prepared.record(); String view = str(record, "analysisViewId");
         Map<String, SourceSnapshotRegistry.CapturedFile> files = new LinkedHashMap<>(); prepared.files().forEach(file -> files.put(file.sourceId(), file));
         String sourceKind = subject.taskId().isEmpty() ? "PROJECT_FILES" : "TASK_WORKSPACE";
         List<Map<String, Object>> candidates = new ArrayList<>();
+        List<Map<String, Object>> libraryLocations = new ArrayList<>();
+        boolean followup = condition instanceof SymbolFollowupCondition;
         for (var group : objects(analysis.get("groups"))) {
-            var definition = map(group, "definition"); var at = map(definition, "location"); var file = files.get(str(at, "sourceId"));
+            var definition = map(group, "definition");
+            List<Map<String, Object>> hits = condition instanceof SymbolFollowupCondition.References ? objects(group.get("references"))
+                : List.of(obj("location", definition.get("location"), "role", "DEFINITION"));
+            for (var hit : hits) {
+            var at = map(hit, "location"); var file = files.get(str(at, "sourceId"));
+            if (followup && file != null && "LIB".equals(file.namespace()) && "LIB".equals(file.role())) {
+                libraryLocations.add(obj("groupId", group.get("groupId"), "symbolId", group.get("symbolId"), "role", hit.get("role"),
+                    "location", at, "libraryManifestSha256", TypeScriptAnalysisLauncher.LIBRARY_MANIFEST_SHA256));
+                continue;
+            }
             if (file == null || !"PROJECT".equals(file.namespace()) || !"SOURCE".equals(file.role()) || !subject.permits(file.path())) throw new ApiException(409, "SYMBOL_CANDIDATE_NOT_IN_CAPTURE");
             int start = num(at, "start", -1), length = num(at, "length", -1); String text = file.text();
             if (start < 0 || length < 1 || (long) start + length > text.length()) throw new ApiException(409, "SYMBOL_CANDIDATE_RANGE_CHANGED");
@@ -155,10 +173,20 @@ final class PublicSymbolQueries {
                 "endByte", text.substring(0, start + length).getBytes(StandardCharsets.UTF_8).length, "matchedText", text.substring(start, start + length),
                 "lineSha256", digest(line), "linePreviewTruncated", line.length() > 512, "symbolId", group.get("symbolId"), "groupId", group.get("groupId"),
                 "sourceId", file.sourceId(), "range", at.get("range"), "start", start, "length", length);
-            candidates.add(obj("ordinal", candidates.size() + 1, "id", digest(queryId + "\n" + view + "\n" + str(group, "symbolId")), "contentDigest", file.sha256(),
+            String candidateId = digest(queryId + "\n" + view + "\n" + str(group, "symbolId"));
+            if (followup) {
+                String hitId = "tsh:" + digest(RetrievalLedger.json(obj("queryId", queryId, "analysisViewId", view, "generationId", analysis.get("generationId"),
+                    "groupId", group.get("groupId"), "symbolId", group.get("symbolId"), "entry", hit)));
+                location.put("hitId", hitId); location.put("entryRole", hit.get("role")); location.put("namespace", file.namespace());
+                location.put("groupDefinition", definition); location.put("referenceFlags", hit);
+                candidateId = digest(queryId + "\n" + hitId);
+            }
+            candidates.add(obj("ordinal", candidates.size() + 1, "id", candidateId, "contentDigest", file.sha256(),
                 "excerpt", excerpt, "location", location, "attribution", obj("projectId", subject.projectId(), "sourceKind", sourceKind, "queryKind", QueryCondition.TYPESCRIPT_SYMBOL_V1,
                     "analysisViewId", view, "queryDigest", record.get("queryDigest"), "generationId", analysis.get("generationId"), "containerName", definition.get("containerName"),
                     "symbolName", definition.get("name"), "symbolKind", definition.get("kind"), "semanticLevel", analysis.get("semanticLevel"))));
+            map(candidates.getLast(), "attribution").put("queryKind", condition.kind());
+            }
         }
         Map<String, Object> manifest = object(str(record, "manifestJson")), rawCapture = map(analysis, "captureCoverage"), merged = map(analysis, "coverage");
         Map<String, Integer> reasons = new LinkedHashMap<>(); for (String reason : strings(analysis.get("reasons"))) reasons.merge(reason, 1, Integer::sum);
@@ -166,18 +194,35 @@ final class PublicSymbolQueries {
         for (var file : objects(manifest.get("files"))) if (!"CAPTURED".equals(file.get("state"))) omissions.add(obj("path", file.get("path"), "role", file.get("role"), "state", file.get("state"), "reason", file.get("reason")));
         omissions.addAll(objects(rawCapture.get("gaps")));
         var captureSummary = new LinkedHashMap<>(rawCapture); captureSummary.put("reasonCounts", reasons);
-        boolean bounded = candidates.size() == condition.limit();
+        int engineCount = num(analysis, "resultCount", -1);
+        if (engineCount != candidates.size() + libraryLocations.size()) throw new ApiException(409, "SYMBOL_PROJECTION_COUNT_MISMATCH");
+        boolean bounded = engineCount == condition.limit();
         var queryCoverage = obj("scanComplete", "OK".equals(analysis.get("status")), "sourceSetComplete", bool(merged, "sourceSetComplete", false),
             "candidateCount", candidates.size(), "returnedCount", candidates.size(), "resultLimitTruncated", false, "resultLimitReached", bounded,
             "totalCountKnown", !bounded && "OK".equals(analysis.get("status")), "reasonCounts", reasons);
         var snapshot = obj("state", "PARTIAL".equals(analysis.get("status")) ? "PARTIAL" : "PREPARED", "sourceKind", sourceKind,
             "manifestDigest", record.get("manifestDigest"), "manifestJson", record.get("manifestJson"), "coverage", captureSummary, "consistency", "OBSERVED_STABLE_CAPTURE");
+        String publicationId = str(record, "publicationSnapshotId");
+        if (followup) {
+            String mapping = RetrievalLedger.json(obj("schemaVersion", 1, "kind", "PUBLIC_SYMBOL_PUBLICATION_MAPPING_V1", "queryId", queryId,
+                "publicationSnapshotId", publicationId, "captureSnapshotId", record.get("snapshotId"), "captureManifestDigest", record.get("manifestDigest"),
+                "analysisViewId", view, "rootQueryId", record.get("rootQueryId"), "conditionDigest", condition.digest()));
+            snapshot.put("manifestJson", mapping); snapshot.put("manifestDigest", digest(mapping));
+        }
         var result = obj("kind", "SYMBOL", "analysisViewId", view, "engine", analysis.get("engine"), "semanticLevel", analysis.get("semanticLevel"),
             "emptyMeaning", analysis.get("emptyMeaning"), "queryStatus", analysis.get("status"), "captureCoverage", rawCapture, "analyzerCoverage", analysis.get("analyzerCoverage"),
             "coverage", merged, "supervisor", process(process), "resultLimitReached", bounded, "totalCountKnown", !bounded && "OK".equals(analysis.get("status")),
-            "selectionOrder", "ENGINE_RESULT_ORDER", "candidateCount", candidates.size(), "returnedCount", candidates.size(), "resultLimitTruncated", false);
-        return new RetrievalPublication(List.of(new RetrievalSourceBatch(str(record, "snapshotId"), snapshot, candidates, omissions, queryCoverage)),
-            obj("capture", captureSummary, "query", queryCoverage, "sources", obj(sourceKind, obj("snapshotId", record.get("snapshotId"), "manifestDigest", record.get("manifestDigest"),
+            "selectionOrder", "ENGINE_RESULT_ORDER", "candidateCount", candidates.size(), "returnedCount", candidates.size(), "resultLimitTruncated", false,
+            "operation", map(record, "wireQuery").get("operation"), "analysisResponseDigest", digest(RetrievalLedger.json(analysis)),
+            "analysisRequestId", analysis.get("requestId"), "generationId", analysis.get("generationId"),
+            "captureSnapshotId", record.get("snapshotId"), "publicationSnapshotId", publicationId,
+            "rootQueryId", record.getOrDefault("rootQueryId", queryId), "parentQueryId", str(record, "parentQueryId"), "groups", analysis.get("groups"),
+            "libraryLocations", libraryLocations, "engineResultCount", engineCount, "projectHitCount", candidates.size(), "projectedCandidateCount", candidates.size(),
+            "libraryLocationCount", libraryLocations.size(), "groupCount", objects(analysis.get("groups")).size(),
+            "libraryDefinitionCount", objects(analysis.get("groups")).stream().filter(group -> "LIB".equals(map(map(group, "definition"), "location").get("namespace"))).count(),
+            "navigation", obj("proofVersion", 1, "available", true, "operations", List.of("definition", "references")));
+        return new RetrievalPublication(List.of(new RetrievalSourceBatch(publicationId, snapshot, candidates, omissions, queryCoverage)),
+            obj("capture", captureSummary, "query", queryCoverage, "sources", obj(sourceKind, obj("snapshotId", publicationId, "manifestDigest", snapshot.get("manifestDigest"),
                 "consistency", "OBSERVED_STABLE_CAPTURE", "capture", captureSummary, "query", queryCoverage))), result, "OK".equals(analysis.get("status")) ? "COMPLETED" : "PARTIAL");
     }
 

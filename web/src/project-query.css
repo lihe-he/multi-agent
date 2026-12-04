@@ -72,3 +72,7 @@
   .project-query-input > svg { display: none; }
   .project-query-summary .text-button, .project-query-results header span { margin-left: 0; }
 }
+.symbol-relations { min-width: 0; overflow-wrap: anywhere; }
+.symbol-relations > nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.symbol-relations pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.symbol-relations code { overflow-wrap: anywhere; word-break: break-all; }

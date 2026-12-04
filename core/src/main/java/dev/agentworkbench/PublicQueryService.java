@@ -6,6 +6,10 @@ import dev.agentworkbench.publicsearch.QueryCapabilities;
 import dev.agentworkbench.publicsearch.QueryCondition;
 import dev.agentworkbench.publicsearch.QueryCoordinator;
 import dev.agentworkbench.publicsearch.QuerySubject;
+import dev.agentworkbench.publicsearch.PublicQueryCondition;
+import dev.agentworkbench.publicsearch.PublicQueryConditions;
+import dev.agentworkbench.publicsearch.FollowupRequest;
+import dev.agentworkbench.publicsearch.SymbolFollowupCondition;
 import dev.agentworkbench.publicsearch.TextSnapshotCapture;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import dev.agentworkbench.mcp.McpAccessRegistry;
@@ -140,6 +144,41 @@ public final class PublicQueryService implements AutoCloseable {
         return queued;
     }
 
+    public Map<String, Object> followup(QuerySubject authenticatedSubject, String projectId, String parentQueryId, Map<String, Object> body, boolean asynchronous) {
+        return followup(resolve(authenticatedSubject, projectId), parentQueryId, body, asynchronous);
+    }
+
+    public Map<String, Object> followupTask(QuerySubject authenticatedSubject, String taskId, String parentQueryId, Map<String, Object> body, boolean asynchronous) {
+        return followup(resolveTask(authenticatedSubject, taskId), parentQueryId, body, asynchronous);
+    }
+
+    private Map<String, Object> followup(Authorities resolved, String parentQueryId, Map<String, Object> body, boolean asynchronous) {
+        QuerySubject subject = resolved.ledger();
+        if (subject.kind() != QuerySubject.Kind.PROJECT_USER && subject.kind() != QuerySubject.Kind.TASK_USER) throw new ApiException(403, "当前主体不支持公共符号续查");
+        FollowupRequest request = FollowupRequest.fromMap(body);
+        var start = withReadableCurrent(resolved, parentQueryId, () -> {
+            var parent = ownedQuery(resolved, parentQueryId);
+            var parentCondition = PublicQueryConditions.fromMap(map(parent, "condition"));
+            if (!PublicQueryConditions.isTypeScriptKind(parentCondition.kind()) || !Set.of("COMPLETED", "PARTIAL").contains(str(parent, "status"))) throw new ApiException(409, "续查需要已发布的符号父查询");
+            var input = store.find("publicSymbolAnalysis", parentQueryId);
+            if (input == null || !bool(input, "resultProofRequired", false)) throw new ApiException(409, "REQUIRES_NAME_RERUN");
+            PublicSymbolResultProof.require(store, parent, input);
+            PublicSymbolLineage.anchor(store, parentQueryId, request.candidateId());
+            String rootId = parentCondition instanceof SymbolFollowupCondition followup ? followup.rootQueryId() : parentQueryId;
+            var condition = request.bind(parentQueryId, rootId, subject.kind() == QuerySubject.Kind.TASK_USER ? TASK_WORKSPACE : PROJECT_FILES);
+            requireSources(subject, condition);
+            var created = store.beginRetrievalQuery(id(), request.requestId(), subject, condition, capabilities(subject), capturePolicyDigest(resolved.capture()),
+                asynchronous ? "ASYNC_QUERY_ENQUEUED" : "SYNCHRONOUS_QUERY_CREATED");
+            if (created.created() && !asynchronous && !store.transitionRetrievalQuery(str(created.query(), "id"), 0, "QUEUED", subject.authorityDigest(), "CAPTURING", "SYNCHRONOUS_CAPTURE_STARTED")) throw new ApiException(409, "续查领取状态已变化");
+            return created;
+        });
+        String queryId = str(start.query(), "id");
+        if (!start.created()) return withReadableCurrent(resolved, queryId, () -> view(ownedQuery(resolved, queryId), 0, 100));
+        if (!asynchronous) return execute(resolved, queryId, PublicQueryConditions.fromMap(map(start.query(), "condition")), 1, () -> false);
+        var response = withReadableCurrent(resolved, queryId, () -> view(ownedQuery(resolved, queryId), 0, 100));
+        queue.start(); queue.signal(); return response;
+    }
+
     public Map<String, Object> cancel(QuerySubject authenticatedSubject, String projectId, String queryId, long expectedRevision) {
         return cancel(resolve(authenticatedSubject, projectId), queryId, expectedRevision);
     }
@@ -154,7 +193,7 @@ public final class PublicQueryService implements AutoCloseable {
             long revision = ((Number) query.get("revision")).longValue();
             if (expectedRevision != revision) throw new ApiException(409, "查询状态已变化，请重新读取后取消");
             boolean requested = store.requestRetrievalCancellation(queryId, revision, str(query, "authorityDigest"));
-            if (requested && QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(str(map(query, "condition"), "kind"))) symbols.stop(queryId);
+            if (requested && PublicQueryConditions.isTypeScriptKind(str(map(query, "condition"), "kind"))) symbols.stop(queryId);
             return requested;
         });
         return withReadableCurrent(resolved, queryId, () -> obj("query", safeQuery(ownedQuery(resolved, queryId)), "cancellationRequested", changed));
@@ -173,7 +212,7 @@ public final class PublicQueryService implements AutoCloseable {
         return condition;
     }
 
-    private static void requireSources(QuerySubject subject, QueryCondition condition) {
+    private static void requireSources(QuerySubject subject, PublicQueryCondition condition) {
         Set<QueryCondition.SourceKind> allowed = switch (subject.kind()) {
             case PROJECT_USER -> PROJECT_SOURCES;
             case PROJECT_GRANT -> Set.of(PROJECT_FILES);
@@ -181,7 +220,7 @@ public final class PublicQueryService implements AutoCloseable {
             default -> throw new ApiException(403, "未解析查询主体");
         };
         if (!allowed.containsAll(condition.sourceKinds())) throw new ApiException(400, "查询来源与当前入口不一致");
-        if (QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(condition.kind())) {
+        if (PublicQueryConditions.isTypeScriptKind(condition.kind())) {
             if (subject.kind() == QuerySubject.Kind.PROJECT_GRANT) throw new ApiException(403, "MCP 项目授权不支持公共符号查询");
             Set<QueryCondition.SourceKind> exact = subject.kind() == QuerySubject.Kind.TASK_USER ? Set.of(TASK_WORKSPACE) : Set.of(PROJECT_FILES);
             if (!exact.equals(condition.sourceKinds())) throw new ApiException(400, "符号查询只接受当前入口的文件来源");
@@ -228,22 +267,23 @@ public final class PublicQueryService implements AutoCloseable {
 
     private void executeQueued(Map<String, Object> claimed, BooleanSupplier cancellationRequested) {
         Authorities resolved = resolveQueued(claimed);
-        QueryCondition condition = QueryCondition.fromMap(map(claimed, "condition"));
+        PublicQueryCondition condition = PublicQueryConditions.fromMap(map(claimed, "condition"));
         execute(resolved, str(claimed, "id"), condition, num(claimed, "revision", -1), cancellationRequested);
     }
 
-    private Map<String, Object> execute(Authorities resolved, String queryId, QueryCondition condition,
+    private Map<String, Object> execute(Authorities resolved, String queryId, PublicQueryCondition condition,
                                         long claimRevision, BooleanSupplier cancellationRequested) {
         QuerySubject subject = resolved.ledger();
         QuerySubject captureSubject = resolved.capture();
         String authorityDigest = subject.authorityDigest();
         requireSources(subject, condition);
 
-        if (QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(condition.kind())) {
+        if (PublicQueryConditions.isTypeScriptKind(condition.kind())) {
             symbols.execute(subject, queryId, condition, claimRevision, cancellationRequested);
             return withReadableCurrent(resolved, queryId, () -> view(ownedQuery(resolved, queryId), 0, condition.limit()));
         }
 
+        QueryCondition textCondition = (QueryCondition) condition;
         long startedNanos = System.nanoTime();
         String startedAt = Instant.now().toString();
         List<RetrievalSourceBatch> batches = new ArrayList<>();
@@ -251,11 +291,11 @@ public final class PublicQueryService implements AutoCloseable {
             if (condition.sourceKinds().contains(PROJECT_FILES) || condition.sourceKinds().contains(TASK_WORKSPACE)) {
                 var fileKind = subject.kind() == QuerySubject.Kind.TASK_USER ? TASK_WORKSPACE : PROJECT_FILES;
                 var snapshot = capture.capture(java.nio.file.Path.of(captureSubject.sourcePath()), captureSubject.captureScope());
-                batches.add(fileBatch(snapshot, subject.projectId(), fileKind, condition));
+                batches.add(fileBatch(snapshot, subject.projectId(), fileKind, textCondition));
             }
             if (cancellationRequested.getAsBoolean()) return store.retrievalQuery(queryId);
             if (condition.sourceKinds().contains(PROJECT_MEMORY) || condition.sourceKinds().contains(SESSION_MESSAGES)) {
-                batches.addAll(withCurrent(resolved, () -> store.captureDatabaseSources(subject.projectId(), condition)));
+                batches.addAll(withCurrent(resolved, () -> store.captureDatabaseSources(subject.projectId(), textCondition)));
             }
         } catch (RuntimeException exception) {
             return fail(resolved, queryId, startedNanos, startedAt, condition.limit(), "CAPTURE_FAILED", exception.getClass().getSimpleName());
@@ -274,7 +314,7 @@ public final class PublicQueryService implements AutoCloseable {
             throw interrupted(queryId, authorityDigest, startedNanos, startedAt, exception);
         }
 
-        RetrievalPublication publication = RetrievalPublication.combine(batches, condition);
+        RetrievalPublication publication = RetrievalPublication.combine(batches, textCondition);
         Map<String, Object> timing = timing(startedAt, startedNanos);
         AtomicBoolean authorityCurrent = new AtomicBoolean();
         try {

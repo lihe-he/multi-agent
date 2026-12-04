@@ -3,6 +3,8 @@ package dev.agentworkbench;
 import dev.agentworkbench.publicsearch.QueryAuthorityResolver;
 import dev.agentworkbench.publicsearch.QueryCondition;
 import dev.agentworkbench.publicsearch.QuerySubject;
+import dev.agentworkbench.publicsearch.PublicQueryConditions;
+import dev.agentworkbench.publicsearch.SymbolFollowupCondition;
 import dev.agentworkbench.runtime.SourceCaptureFiles;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -22,10 +24,11 @@ final class PublicSymbolVisibility {
     private PublicSymbolVisibility() { }
 
     static Checked inspect(ExecutionStore store, QueryAuthorityResolver authorities, QuerySubject subject, Map<String, Object> query) {
-        if (!QueryCondition.TYPESCRIPT_SYMBOL_V1.equals(str(map(query, "condition"), "kind"))) return new Checked(null, null, null, null);
+        if (!PublicQueryConditions.isTypeScriptKind(str(map(query, "condition"), "kind"))) return new Checked(null, null, null, null);
         if (Thread.holdsLock(store)) throw new ApiException(409, "公共符号投影的物理复验必须在 store 锁外");
         authorities.requireCurrent(subject);
         try {
+            if (PublicQueryConditions.fromMap(map(query, "condition")) instanceof SymbolFollowupCondition followup) return inspectFollowup(store, authorities, subject, query, followup);
             PublicQueryService.ownedQuery(subject, subject, query);
             if (!subject.asMap().equals(map(query, "subject"))) throw rejected();
             String queryId = str(query, "id");
@@ -60,6 +63,7 @@ final class PublicSymbolVisibility {
             var pinned = SourceCaptureFiles.ancestors(Path.of(subject.sourcePath())); var root = pinned.getLast();
             if (!obj("path", root.path().toString(), "fileKey", root.key(), "nativeKey", root.nativeKey()).equals(map(manifest, "workspaceIdentity"))) throw rejected();
             SourceCaptureFiles.verify(pinned);
+            if (Set.of("COMPLETED", "PARTIAL").contains(str(query, "status")) && required(query, proof)) PublicSymbolResultProof.require(store, query, proof);
             return new Checked(queryId, subject.authorityDigest(), json(query), json(proof));
         } catch (ApiException failure) { if (failure.status() >= 500) throw failure; throw rejected(); }
         catch (Exception failure) { throw rejected(); }
@@ -73,6 +77,7 @@ final class PublicSymbolVisibility {
         private final String authorityDigest;
         private final String queryJson;
         private final String proofJson;
+        private PublicSymbolLineage.State lineage;
 
         private Checked(String queryId, String authorityDigest, String queryJson, String proofJson) {
             this.queryId = queryId; this.authorityDigest = authorityDigest; this.queryJson = queryJson; this.proofJson = proofJson;
@@ -91,8 +96,46 @@ final class PublicSymbolVisibility {
             if (!store.healthy()) throw new ApiException(503, "公共符号投影存储已封闭");
             if (!subject.authorityDigest().equals(authorityDigest) || !queryJson.equals(json(store.retrievalQuery(queryId)))) return false;
             Map<String, Object> current = store.find("publicSymbolAnalysis", queryId);
-            return proofJson == null ? current == null : current != null && proofJson.equals(json(current));
+            if (proofJson == null ? current != null : current == null || !proofJson.equals(json(current))) return false;
+            if (lineage != null) lineage.requireFacts(store, subject);
+            Map<String, Object> query = store.retrievalQuery(queryId);
+            if (current != null && required(query, current) && Set.of("COMPLETED", "PARTIAL").contains(str(query, "status"))) PublicSymbolResultProof.require(store, query, current);
+            return true;
         }
+    }
+
+    private static Checked inspectFollowup(ExecutionStore store, QueryAuthorityResolver authorities, QuerySubject subject,
+                                           Map<String, Object> query, SymbolFollowupCondition condition) {
+        PublicQueryService.ownedQuery(subject, subject, query);
+        if (!subject.asMap().equals(map(query, "subject")) || !condition.digest().equals(query.get("conditionDigest"))) throw rejected();
+        var lineage = PublicSymbolLineage.inspect(store, authorities, subject, condition);
+        String queryId = str(query, "id"); Map<String, Object> input = store.find("publicSymbolAnalysis", queryId);
+        if (input == null) {
+            if (Set.of("COMPLETED", "PARTIAL").contains(str(query, "status"))) throw rejected();
+        } else {
+            PublicSymbolResultProof.sealed(input); lineage.requireInput(input);
+            if (!queryId.equals(input.get("id")) || !subject.asMap().equals(map(input, "subject")) || !subject.authorityDigest().equals(input.get("authorityDigest"))
+                    || !condition.digest().equals(input.get("conditionDigest")) || !json(condition.toMap()).equals(json(input.get("condition"))) || !required(query, input)
+                    || !json(wireQuery(condition, lineage.anchor())).equals(json(input.get("wireQuery")))
+                    || !digest(json(input.get("wireQuery"))).equals(input.get("queryDigest"))) throw rejected();
+            if (Set.of("COMPLETED", "PARTIAL").contains(str(query, "status"))) PublicSymbolResultProof.require(store, query, input);
+        }
+        Checked checked = new Checked(queryId, subject.authorityDigest(), json(query), input == null ? null : json(input)); checked.lineage = lineage;
+        return checked;
+    }
+
+    static Map<String, Object> wireQuery(SymbolFollowupCondition condition, Map<String, Object> anchor) {
+        var query = obj("operation", condition.operation().wireValue(), "path", map(anchor, "location").get("relativePath"),
+            "position", map(map(anchor, "location"), "range").get("start"), "limit", condition.limit());
+        if (condition instanceof SymbolFollowupCondition.References references) query.put("includeDeclaration", references.includeDeclaration());
+        return query;
+    }
+
+    private static boolean required(Map<String, Object> query, Map<String, Object> proof) {
+        int version = num(proof, "schemaVersion", -1);
+        if (version == 1 && !proof.containsKey("resultProofRequired") && !map(map(query, "result"), "navigation").containsKey("proofVersion")) return false;
+        if (version != 2 || !Boolean.TRUE.equals(proof.get("resultProofRequired"))) throw rejected();
+        return true;
     }
 
     private static Map<String, Object> object(String encoded) throws Exception {
