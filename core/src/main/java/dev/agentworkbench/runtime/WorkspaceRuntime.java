@@ -1023,12 +1023,26 @@ public class WorkspaceRuntime {
                             "toolOrdinal", toolOrdinal, "argumentDigest", FileEditSession.argumentDigest(Objects.toString(function.get("arguments"), "{}")));
                         if (Set.of("write_file", "delete_file").contains(name)) entry.put("expectedReadVersion", FileEditSession.requestedVersion(args.get("expectedVersion")));
                         writeMetadataAtomic(operation, json.writeValueAsBytes(entry));
-                        receiptPhase = "SEND_METADATA";
-                        entry.put("state", "SENT"); writeMetadataAtomic(operation, json.writeValueAsBytes(entry));
-                        log.accept("工具 · " + name + (args.containsKey("path") ? " · " + args.get("path") : ""));
                         Object observation;
-                        receiptPhase = "TOOL_EXECUTION";
-                        try (AutoCloseable toolLease = session == null ? () -> {} : session.acquireTool()) {
+                        AutoCloseable toolLease;
+                        receiptPhase = "RESOURCE_ACQUIRE";
+                        try {
+                            toolLease = session == null ? () -> {} : session.acquireTool();
+                        } catch (CancellationException exception) {
+                            entry.putAll(object("state", "CANCELLED", "reason", "RESOURCE_WAIT_CANCELLED", "completedAt", java.time.Instant.now().toString()));
+                            writeMetadataAtomic(operation, json.writeValueAsBytes(entry));
+                            return result(-1, "工具等待已取消，尚未执行本次工具。", "CANCELLED");
+                        } catch (ApiException exception) {
+                            if (exception.status() < 400 || exception.status() >= 500) throw exception;
+                            entry.putAll(object("state", "REJECTED", "reason", "RESOURCE_ADMISSION_REJECTED", "completedAt", java.time.Instant.now().toString()));
+                            writeMetadataAtomic(operation, json.writeValueAsBytes(entry));
+                            return result(-1, "工具资源申请被拒绝，尚未执行本次工具；请核对资源等待及权限后重新安排。", "WAITING_INPUT");
+                        }
+                        try (toolLease) {
+                            receiptPhase = "SEND_METADATA";
+                            entry.put("state", "SENT"); writeMetadataAtomic(operation, json.writeValueAsBytes(entry));
+                            log.accept("工具 · " + name + (args.containsKey("path") ? " · " + args.get("path") : ""));
+                            receiptPhase = "TOOL_EXECUTION";
                             observation = invokeTool(root, name, args, readOnly, scope, route, cancelled, log, session, fileEdits, opId);
                             toolReturned = true;
                             if (Set.of("read_file", "inspect_file", "write_file", "delete_file").contains(name) && observation instanceof Map<?, ?> fileReceipt) {
@@ -1137,7 +1151,14 @@ public class WorkspaceRuntime {
     private Map<String, Object> apiRequest(URI url, String key, Map<String, Object> payload, int round, BooleanSupplier cancelled,
             Consumer<String> log, BooleanSupplier acquireCall, List<Map<String, Object>> observedUsage, AgentToolSession session,
             Map<String, Object> requestAttributes, SelectionSize selectedSize) throws Exception {
-        try (AutoCloseable lease = session == null ? () -> {} : session.acquireModel()) {
+        AutoCloseable lease;
+        try {
+            lease = session == null ? () -> {} : session.acquireModel();
+        } catch (ApiException exception) {
+            if (exception.status() < 400 || exception.status() >= 500) throw exception;
+            throw new ModelCallFailure(result(-1, "模型资源申请被拒绝，尚未发送本次请求；请核对资源等待及权限后重新安排。", "WAITING_INPUT"));
+        }
+        try (lease) {
             return apiExchange(url, key, payload, round, cancelled, log, acquireCall, observedUsage, requestAttributes, selectedSize);
         }
     }

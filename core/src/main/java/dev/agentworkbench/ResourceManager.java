@@ -1,9 +1,20 @@
 package dev.agentworkbench;
 
 import org.springframework.stereotype.Component;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
@@ -15,50 +26,497 @@ import java.util.function.BooleanSupplier;
  */
 @Component
 public class ResourceManager {
+    private static final int RETAINED_CYCLES = 32;
     private final Map<String, Integer> used = new HashMap<>();
     private final Map<String, Integer> capacities = new HashMap<>(Map.of("model", 2, "tool", 2, "process", 4));
+    private final Map<String, Lease> leases = new LinkedHashMap<>();
+    private final Map<String, ResourceRequest> requests = new LinkedHashMap<>();
+    private final Map<String, DependencyWaitSnapshot> dependencies = new LinkedHashMap<>();
+    private final Deque<CycleReport> rejectedCycles = new ArrayDeque<>();
     private final ReentrantLock reservations = new ReentrantLock();
     private final Condition changed = reservations.newCondition();
+    private long sequence;
 
     public Lease acquire(Map<String, Integer> requested, BooleanSupplier cancelled) {
-        Map<String, Integer> ordered = new TreeMap<>(requested);
-        reservations.lock();
-        try {
-            for (var entry : ordered.entrySet()) {
-                int capacity = capacities.getOrDefault(entry.getKey(), 1);
-                if (entry.getValue() < 1 || entry.getValue() > capacity) {
-                    throw new ApiException(409, "资源需求无法满足：" + entry.getKey());
-                }
-            }
-            while (true) {
-                if (cancelled.getAsBoolean()) { throw new CancellationException("根任务已停止"); }
-                boolean available = ordered.entrySet().stream().allMatch(entry -> used.getOrDefault(entry.getKey(), 0) + entry.getValue() <= capacities.getOrDefault(entry.getKey(), 1));
-                if (available) {
-                    ordered.forEach((key, count) -> used.merge(key, count, Integer::sum));
-                    return new Lease(ordered);
-                }
-                try { changed.await(100, TimeUnit.MILLISECONDS); } catch (InterruptedException exception) { Thread.currentThread().interrupt(); throw new CancellationException(); }
-            }
-        } finally { reservations.unlock(); }
+        ResourceOwner owner = new ResourceOwner(id("anonymous"), "", "", "", "");
+        return acquire(owner, requested, cancelled);
     }
 
-    public int activeModels() { reservations.lock(); try { return used.getOrDefault("model", 0); } finally { reservations.unlock(); } }
+    public Lease acquire(ResourceOwner owner, Map<String, Integer> requested, BooleanSupplier cancelled) {
+        Objects.requireNonNull(owner, "资源申请缺少执行主体");
+        Objects.requireNonNull(cancelled, "资源申请缺少停止检查");
+        reservations.lock();
+        try {
+            Map<String, Integer> ordered = validate(requested);
+            ResourceRequest request = new ResourceRequest(id("request"), owner, ordered, ++sequence, Instant.now());
+            requests.put(request.requestId(), request);
+            try {
+                while (true) {
+                    if (cancelledOutsideLock(cancelled) || Thread.currentThread().isInterrupted()) {
+                        throw new CancellationException("根任务已停止");
+                    }
+                    if (available(ordered, freeResources())) {
+                        LeaseSnapshot snapshot = new LeaseSnapshot(id("lease"), request.requestId(), owner, ordered, ++sequence, Instant.now());
+                        Lease lease = new Lease(snapshot);
+                        ordered.forEach((key, count) -> used.merge(key, count, Integer::sum));
+                        leases.put(snapshot.leaseId(), lease);
+                        return lease;
+                    }
+                    rejectCycle(request.requestId(), "RESOURCE", owner);
+                    try {
+                        changed.await(100, TimeUnit.MILLISECONDS);
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new CancellationException("资源等待已中断");
+                    }
+                }
+            } finally {
+                requests.remove(request.requestId());
+                changed.signalAll();
+            }
+        } finally {
+            reservations.unlock();
+        }
+    }
 
-    public Map<String, Integer> snapshot() { reservations.lock(); try { return Map.copyOf(used); } finally { reservations.unlock(); } }
+    /**
+     * 依赖只覆盖真实等待区间；关闭原句柄不会移除同一主体的其他等待。
+     */
+    public DependencyWait dependencyWait(ResourceOwner owner, ResourceOwner target, String reason) {
+        Objects.requireNonNull(owner, "依赖等待缺少执行主体");
+        Objects.requireNonNull(target, "依赖等待缺少目标主体");
+        reservations.lock();
+        try {
+            DependencyWaitSnapshot snapshot = new DependencyWaitSnapshot(id("wait"), owner, target, reason == null ? "" : reason, ++sequence, Instant.now());
+            dependencies.put(snapshot.waitId(), snapshot);
+            try {
+                rejectCycle(snapshot.waitId(), "DEPENDENCY", owner);
+                changed.signalAll();
+                return new DependencyWait(snapshot);
+            } catch (RuntimeException exception) {
+                dependencies.remove(snapshot.waitId());
+                changed.signalAll();
+                throw exception;
+            }
+        } finally {
+            reservations.unlock();
+        }
+    }
+
+    public int activeModels() {
+        reservations.lock();
+        try {
+            return used.getOrDefault("model", 0);
+        } finally {
+            reservations.unlock();
+        }
+    }
+
+    public Map<String, Integer> snapshot() {
+        reservations.lock();
+        try {
+            return Map.copyOf(used);
+        } finally {
+            reservations.unlock();
+        }
+    }
+
+    public ResourceDiagnostics diagnostics() {
+        reservations.lock();
+        try {
+            List<LeaseSnapshot> holders = leaseSnapshots();
+            Map<String, Integer> free = freeResources();
+            List<BlockedRequest> blocked = new ArrayList<>();
+            for (ResourceRequest request : requests.values()) {
+                Map<String, Integer> missing = missingResources(request.resources(), free);
+                if (!missing.isEmpty()) {
+                    List<LeaseSnapshot> blocking = holders.stream().filter(lease -> lease.resources().keySet().stream().anyMatch(missing::containsKey)).toList();
+                    blocked.add(new BlockedRequest(request.requestId(), request.owner(), missing, blocking));
+                }
+            }
+            return new ResourceDiagnostics(knownCapacities(), used, holders, new ArrayList<>(requests.values()),
+                new ArrayList<>(dependencies.values()), blocked, new ArrayList<>(rejectedCycles));
+        } finally {
+            reservations.unlock();
+        }
+    }
+
+    private Map<String, Integer> validate(Map<String, Integer> requested) {
+        if (requested == null) {
+            throw new ApiException(409, "资源需求不能为空");
+        }
+        Map<String, Integer> ordered = new TreeMap<>();
+        for (var entry : requested.entrySet()) {
+            String resource = entry.getKey();
+            Integer count = entry.getValue();
+            if (resource == null || resource.isBlank() || !resource.equals(resource.trim()) || count == null
+                || count < 1 || count > capacity(resource)) {
+                throw new ApiException(409, "资源需求无法满足：" + resource);
+            }
+            ordered.put(resource, count);
+        }
+        return immutableMap(ordered);
+    }
+
+    /**
+     * 停止检查可能访问持久存储，不能在资源锁内等待其他业务锁。
+     */
+    private boolean cancelledOutsideLock(BooleanSupplier cancelled) {
+        reservations.unlock();
+        try {
+            return cancelled.getAsBoolean();
+        } finally {
+            reservations.lock();
+        }
+    }
+
+    private int capacity(String resource) {
+        return capacities.getOrDefault(resource, 1);
+    }
+
+    private Map<String, Integer> knownCapacities() {
+        Map<String, Integer> known = new TreeMap<>(capacities);
+        used.keySet().forEach(resource -> known.putIfAbsent(resource, capacity(resource)));
+        requests.values().forEach(request -> request.resources().keySet().forEach(resource -> known.putIfAbsent(resource, capacity(resource))));
+        return known;
+    }
+
+    private Map<String, Integer> freeResources() {
+        Map<String, Integer> free = knownCapacities();
+        free.replaceAll((resource, capacity) -> capacity - used.getOrDefault(resource, 0));
+        return free;
+    }
+
+    private boolean available(Map<String, Integer> demand, Map<String, Integer> free) {
+        return demand.entrySet().stream().allMatch(entry -> entry.getValue() <= free.getOrDefault(entry.getKey(), capacity(entry.getKey())));
+    }
+
+    private Map<String, Integer> missingResources(Map<String, Integer> demand, Map<String, Integer> free) {
+        Map<String, Integer> missing = new TreeMap<>();
+        demand.forEach((resource, count) -> {
+            int shortage = count - free.getOrDefault(resource, capacity(resource));
+            if (shortage > 0) {
+                missing.put(resource, shortage);
+            }
+        });
+        return missing;
+    }
+
+    private List<LeaseSnapshot> leaseSnapshots() {
+        return leases.values().stream().map(lease -> lease.snapshot).toList();
+    }
+
+    /**
+     * 可继续的主体先在分析副本中归还持有量，容量大于一时不能直接按持有者边判环。
+     */
+    private void rejectCycle(String newestId, String kind, ResourceOwner owner) {
+        List<LeaseSnapshot> holders = leaseSnapshots();
+        Map<String, Map<String, Integer>> allocations = new LinkedHashMap<>();
+        Set<String> unfinished = new LinkedHashSet<>();
+        for (LeaseSnapshot holder : holders) {
+            String ownerId = holder.owner().ownerId();
+            unfinished.add(ownerId);
+            Map<String, Integer> allocation = allocations.computeIfAbsent(ownerId, ignored -> new HashMap<>());
+            holder.resources().forEach((resource, count) -> allocation.merge(resource, count, Integer::sum));
+        }
+        requests.values().forEach(request -> unfinished.add(request.owner().ownerId()));
+        dependencies.values().forEach(wait -> {
+            unfinished.add(wait.owner().ownerId());
+            unfinished.add(wait.target().ownerId());
+        });
+        Map<String, Integer> work = freeResources();
+        boolean progressed;
+        do {
+            progressed = false;
+            for (String ownerId : new ArrayList<>(unfinished)) {
+                if (canFinish(ownerId, unfinished, work)) {
+                    allocations.getOrDefault(ownerId, Map.of()).forEach((resource, count) -> work.merge(resource, count, Integer::sum));
+                    unfinished.remove(ownerId);
+                    progressed = true;
+                }
+            }
+        } while (progressed);
+        if (!unfinished.contains(owner.ownerId())) {
+            return;
+        }
+        Map<String, List<CycleEdge>> graph = waitGraph(unfinished, work, holders, allocations);
+        List<CycleEdge> cycle = newestCycle(owner.ownerId(), newestId, graph);
+        if (cycle.isEmpty() || !latestWait(newestId, cycle)) {
+            return;
+        }
+        CycleReport report = new CycleReport(newestId, kind, owner, cycle, Instant.now());
+        rejectedCycles.addLast(report);
+        while (rejectedCycles.size() > RETAINED_CYCLES) {
+            rejectedCycles.removeFirst();
+        }
+        throw new ResourceCycleException("RESOURCE".equals(kind) ? newestId : "", "DEPENDENCY".equals(kind) ? newestId : "", report);
+    }
+
+    private boolean latestWait(String newestId, List<CycleEdge> cycle) {
+        long newestSequence = waitSequence(newestId);
+        return cycle.stream().allMatch(edge -> waitSequence(edge.waitId()) <= newestSequence);
+    }
+
+    private long waitSequence(String waitId) {
+        ResourceRequest request = requests.get(waitId);
+        if (request != null) {
+            return request.sequence();
+        }
+        DependencyWaitSnapshot dependency = dependencies.get(waitId);
+        return dependency == null ? -1 : dependency.sequence();
+    }
+
+    /**
+     * 同主体有多个并行申请时，任一完整需求可推进就不判其已互锁。
+     */
+    private boolean canFinish(String ownerId, Set<String> unfinished, Map<String, Integer> work) {
+        for (DependencyWaitSnapshot wait : dependencies.values()) {
+            if (ownerId.equals(wait.owner().ownerId()) && unfinished.contains(wait.target().ownerId())) {
+                return false;
+            }
+        }
+        boolean pending = false;
+        for (ResourceRequest request : requests.values()) {
+            if (ownerId.equals(request.owner().ownerId())) {
+                pending = true;
+                if (available(request.resources(), work)) {
+                    return true;
+                }
+            }
+        }
+        return !pending;
+    }
+
+    private Map<String, List<CycleEdge>> waitGraph(Set<String> unfinished, Map<String, Integer> work, List<LeaseSnapshot> holders,
+        Map<String, Map<String, Integer>> allocations) {
+        Map<String, List<CycleEdge>> graph = new LinkedHashMap<>();
+        for (ResourceRequest request : requests.values()) {
+            if (!unfinished.contains(request.owner().ownerId())) {
+                continue;
+            }
+            for (String resource : missingResources(request.resources(), work).keySet()) {
+                for (LeaseSnapshot holder : holders) {
+                    if (unfinished.contains(holder.owner().ownerId()) && holder.resources().containsKey(resource)) {
+                        boolean sameOwner = request.owner().ownerId().equals(holder.owner().ownerId());
+                        int alreadyHeld = allocations.getOrDefault(request.owner().ownerId(), Map.of()).getOrDefault(resource, 0);
+                        if (sameOwner && alreadyHeld + request.resources().get(resource) <= capacity(resource)) {
+                            continue;
+                        }
+                        CycleEdge edge = new CycleEdge(request.owner(), holder.owner(), "RESOURCE", request.requestId(), List.of(resource), List.of(holder.leaseId()));
+                        graph.computeIfAbsent(request.owner().ownerId(), ignored -> new ArrayList<>()).add(edge);
+                    }
+                }
+            }
+        }
+        for (DependencyWaitSnapshot wait : dependencies.values()) {
+            if (unfinished.contains(wait.owner().ownerId()) && unfinished.contains(wait.target().ownerId())) {
+                CycleEdge edge = new CycleEdge(wait.owner(), wait.target(), "DEPENDENCY", wait.waitId(), List.of(), List.of());
+                graph.computeIfAbsent(wait.owner().ownerId(), ignored -> new ArrayList<>()).add(edge);
+            }
+        }
+        return graph;
+    }
+
+    private List<CycleEdge> newestCycle(String ownerId, String newestId, Map<String, List<CycleEdge>> graph) {
+        for (CycleEdge first : graph.getOrDefault(ownerId, List.of())) {
+            if (!newestId.equals(first.waitId())) {
+                continue;
+            }
+            if (ownerId.equals(first.target().ownerId())) {
+                return List.of(first);
+            }
+            Deque<String> pending = new ArrayDeque<>();
+            Set<String> visited = new LinkedHashSet<>();
+            Map<String, CycleEdge> previous = new HashMap<>();
+            pending.add(first.target().ownerId());
+            visited.add(first.target().ownerId());
+            while (!pending.isEmpty()) {
+                String current = pending.removeFirst();
+                for (CycleEdge edge : graph.getOrDefault(current, List.of())) {
+                    String target = edge.target().ownerId();
+                    if (!visited.add(target)) {
+                        continue;
+                    }
+                    previous.put(target, edge);
+                    if (ownerId.equals(target)) {
+                        List<CycleEdge> path = new ArrayList<>();
+                        String step = ownerId;
+                        while (!first.target().ownerId().equals(step)) {
+                            CycleEdge preceding = previous.get(step);
+                            path.add(preceding);
+                            step = preceding.owner().ownerId();
+                        }
+                        Collections.reverse(path);
+                        path.addFirst(first);
+                        return path;
+                    }
+                    pending.addLast(target);
+                }
+            }
+        }
+        return List.of();
+    }
+
+    private static String id(String prefix) {
+        return prefix + "-" + UUID.randomUUID();
+    }
+
+    private static Map<String, Integer> immutableMap(Map<String, Integer> values) {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(values));
+    }
+
+    private static String required(String value, String label) {
+        if (value == null || value.isBlank()) {
+            throw new ApiException(409, label + "不能为空");
+        }
+        return value;
+    }
+
+    private static String optional(String value) {
+        return value == null ? "" : value;
+    }
+
+    /**
+     * ownerId 固定标识执行主体，operationId 仅标明本次资源动作来源。
+     */
+    public record ResourceOwner(String ownerId, String taskId, String taskExecutionId, String agentRunId, String operationId) {
+        public ResourceOwner {
+            ownerId = required(ownerId, "资源主体身份");
+            taskId = optional(taskId);
+            taskExecutionId = optional(taskExecutionId);
+            agentRunId = optional(agentRunId);
+            operationId = optional(operationId);
+        }
+
+        public static ResourceOwner agent(String taskId, String taskExecutionId, String agentRunId, String operationId) {
+            required(taskId, "根任务身份");
+            required(agentRunId, "Agent 运行身份");
+            return new ResourceOwner("agent:" + taskId + ":" + agentRunId, taskId, taskExecutionId, agentRunId, operationId);
+        }
+
+        public ResourceOwner withOperation(String operationId) {
+            return new ResourceOwner(ownerId, taskId, taskExecutionId, agentRunId, operationId);
+        }
+    }
+
+    public record ResourceRequest(String requestId, ResourceOwner owner, Map<String, Integer> resources, long sequence, Instant queuedAt) {
+        public ResourceRequest {
+            resources = immutableMap(resources);
+        }
+    }
+
+    public record LeaseSnapshot(String leaseId, String requestId, ResourceOwner owner, Map<String, Integer> resources, long sequence, Instant grantedAt) {
+        public LeaseSnapshot {
+            resources = immutableMap(resources);
+        }
+    }
+
+    public record DependencyWaitSnapshot(String waitId, ResourceOwner owner, ResourceOwner target, String reason, long sequence, Instant since) {}
+
+    public record BlockedRequest(String requestId, ResourceOwner owner, Map<String, Integer> missing, List<LeaseSnapshot> holders) {
+        public BlockedRequest {
+            missing = immutableMap(missing);
+            holders = List.copyOf(holders);
+        }
+    }
+
+    public record CycleEdge(ResourceOwner owner, ResourceOwner target, String kind, String waitId, List<String> resources, List<String> leaseIds) {
+        public CycleEdge {
+            resources = List.copyOf(resources);
+            leaseIds = List.copyOf(leaseIds);
+        }
+    }
+
+    public record CycleReport(String rejectedId, String rejectedKind, ResourceOwner owner, List<CycleEdge> edges, Instant detectedAt) {
+        public CycleReport {
+            edges = List.copyOf(edges);
+        }
+    }
+
+    public record ResourceDiagnostics(Map<String, Integer> capacities, Map<String, Integer> used, List<LeaseSnapshot> holders,
+        List<ResourceRequest> waiters, List<DependencyWaitSnapshot> dependencyWaits, List<BlockedRequest> blocked, List<CycleReport> rejectedCycles) {
+        public ResourceDiagnostics {
+            capacities = immutableMap(capacities);
+            used = immutableMap(used);
+            holders = List.copyOf(holders);
+            waiters = List.copyOf(waiters);
+            dependencyWaits = List.copyOf(dependencyWaits);
+            blocked = List.copyOf(blocked);
+            rejectedCycles = List.copyOf(rejectedCycles);
+        }
+    }
+
+    /**
+     * 循环拒绝发生在新动作外派前，不改变任何已持有租约。
+     */
+    public static final class ResourceCycleException extends ApiException {
+        private final String requestId;
+        private final String waitId;
+        private final CycleReport cycle;
+
+        private ResourceCycleException(String requestId, String waitId, CycleReport cycle) {
+            super(409, "资源等待形成循环，尚未派发的动作已拒绝");
+            this.requestId = requestId;
+            this.waitId = waitId;
+            this.cycle = cycle;
+        }
+
+        public String requestId() { return requestId; }
+        public String waitId() { return waitId; }
+        public CycleReport cycle() { return cycle; }
+    }
 
     public final class Lease implements AutoCloseable {
-        private final Map<String, Integer> resources;
+        private final LeaseSnapshot snapshot;
         private boolean closed;
-        private Lease(Map<String, Integer> resources) { this.resources = resources; }
+
+        private Lease(LeaseSnapshot snapshot) {
+            this.snapshot = snapshot;
+        }
+
+        public String leaseId() { return snapshot.leaseId(); }
+        public String requestId() { return snapshot.requestId(); }
+        public ResourceOwner owner() { return snapshot.owner(); }
+        public Map<String, Integer> resources() { return snapshot.resources(); }
 
         @Override
         public void close() {
             reservations.lock();
             try {
-                if (closed) { return; }
-                resources.forEach((key, count) -> used.compute(key, (ignored, current) -> Math.max(0, (current == null ? 0 : current) - count)));
-                closed = true; changed.signalAll();
-            } finally { reservations.unlock(); }
+                if (closed) {
+                    return;
+                }
+                snapshot.resources().forEach((key, count) -> used.compute(key, (ignored, current) -> {
+                    int remaining = (current == null ? 0 : current) - count;
+                    return remaining > 0 ? remaining : null;
+                }));
+                leases.remove(snapshot.leaseId());
+                closed = true;
+                changed.signalAll();
+            } finally {
+                reservations.unlock();
+            }
+        }
+    }
+
+    public final class DependencyWait implements AutoCloseable {
+        private final DependencyWaitSnapshot snapshot;
+
+        private DependencyWait(DependencyWaitSnapshot snapshot) {
+            this.snapshot = snapshot;
+        }
+
+        public String waitId() { return snapshot.waitId(); }
+
+        @Override
+        public void close() {
+            reservations.lock();
+            try {
+                dependencies.remove(snapshot.waitId());
+                changed.signalAll();
+            } finally {
+                reservations.unlock();
+            }
         }
     }
 }

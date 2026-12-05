@@ -1,6 +1,7 @@
 package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.ResourceManager.ResourceOwner;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import dev.agentworkbench.runtime.ModelCallObserver;
 import dev.agentworkbench.runtime.AgentToolSession;
@@ -1101,7 +1102,7 @@ public class WorkbenchEngine {
             if (bool(map(task, "collaboration"), "enabled", false)) {
                 collaborativeStage(taskId, stage, route, workspace, prompt, before, reserved, control, runId); return null;
             }
-            try (var capacity = new ModelCapacity(taskId, str(task, "routeId"), control)) {
+            try (var capacity = new ModelCapacity(taskId, runId, str(task, "routeId"), control)) {
                 capacity.acquire();
                 checkStopped(control);
                 store.editTask(taskId, value -> value.put("state", "RUNNING"), "ROUTE_SELECTED", "使用已固定路由 " + str(route, "name") + "；遵守锁定、根预算与阶段权限");
@@ -1237,7 +1238,9 @@ public class WorkbenchEngine {
         boolean passed = true;
         for (String command : commands) {
             checkStopped(control);
-            try (var ignored = resources.acquire(Map.of("tool", 1, "process", 1), () -> cancelled(control))) {
+            ResourceOwner owner = new ResourceOwner("verification:" + taskId + ":" + control.taskExecutionId + ":" + stageId,
+                taskId, control.taskExecutionId, "", "");
+            try (var ignored = resources.acquire(owner, Map.of("tool", 1, "process", 1), () -> cancelled(control))) {
                 Map<String, Object> operation = store.beginOperation(taskId, stageId, "VERIFICATION", command);
                 executionWorker.dispatch(str(operation, "id"), workspace, obj("version", version));
                 Map<String, Object> result = runtime.verify(workspace, command, () -> cancelled(control), message -> log(taskId, stageId, message));
@@ -1281,7 +1284,9 @@ public class WorkbenchEngine {
             + "\n平台独立验证证据：\n" + mapper.writeValueAsString(objects(task.get("evidence")).stream().filter(item -> Set.of("BASELINE", "VERIFICATION").contains(str(item, "kind"))).toList())
             + "\n审查必须只输出一个 JSON 对象：{\"approved\":true或false,\"issues\":[{\"title\":\"问题\",\"severity\":\"blocking或suggestion\",\"evidence\":\"位置与证据\"}]}。未验证或无法确认不能 approved:true。";
         return trackedAgent(task, stage, copy, reviewVersion, true, control, runId -> {
-            try (var ignored = resources.acquire(Map.of("model", 1, "process", 1, "route:" + str(task, "routeId"), 1), () -> cancelled(control))) {
+            Map<String, Object> run = store.get("agentRun", runId);
+            ResourceOwner owner = ResourceOwner.agent(taskId, str(run, "taskExecutionId"), runId, "");
+            try (var ignored = resources.acquire(owner, Map.of("model", 1, "process", 1, "route:" + str(task, "routeId"), 1), () -> cancelled(control))) {
                 checkStopped(control);
                 Map<String, Object> operation = store.beginOperation(taskId, stageId, "REVIEW", copy, runId);
                 executionWorker.dispatch(str(operation, "id"), copy, obj("version", version));
@@ -1608,19 +1613,22 @@ public class WorkbenchEngine {
      */
     private final class ModelCapacity implements AutoCloseable {
         private final String taskId;
+        private final String runId;
         private final String routeId;
         private final Control control;
         private ResourceManager.Lease lease;
 
-        private ModelCapacity(String taskId, String routeId, Control control) {
-            this.taskId = taskId; this.routeId = routeId; this.control = control;
+        private ModelCapacity(String taskId, String runId, String routeId, Control control) {
+            this.taskId = taskId; this.runId = runId; this.routeId = routeId; this.control = control;
         }
 
         private void acquire() {
             if (lease != null) { return; }
             checkStopped(control);
             store.editTask(taskId, task -> task.put("state", "WAITING_RESOURCE"), "RESOURCE_WAIT", "等待模型与路由容量");
-            lease = resources.acquire(Map.of("model", 1, "process", 1, "route:" + routeId, 1), () -> cancelled(control));
+            Map<String, Object> run = store.get("agentRun", runId);
+            ResourceOwner owner = ResourceOwner.agent(taskId, str(run, "taskExecutionId"), runId, str(run, "operationId"));
+            lease = resources.acquire(owner, Map.of("model", 1, "process", 1, "route:" + routeId, 1), () -> cancelled(control));
             checkStopped(control);
             store.editTask(taskId, task -> task.put("state", "RUNNING"), "RESOURCE_ACQUIRED", "已取得模型与路由容量");
         }

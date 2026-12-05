@@ -13,6 +13,7 @@ async function fixture(page: Page, capabilities = ['read', 'search', 'write'], w
   const errors: string[] = [], legacyPosts: unknown[] = [];
   const ui = { includeStateDraft: false, holdDisable: false, releaseDisable: null as (() => void) | null };
   page.on('pageerror', failure => errors.push(failure.message));
+  await page.route('**/workbench-config.json', intercepted => intercepted.fulfill({ json: { apiBaseUrl: '' } }));
   await page.route('**/api/**', async intercepted => {
     if (await protocol.handle(intercepted)) return;
     const request = intercepted.request(), path = new URL(request.url()).pathname;

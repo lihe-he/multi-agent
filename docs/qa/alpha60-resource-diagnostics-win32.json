@@ -1,0 +1,669 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-05T06:32:38.401Z",
+  "version": "0.2.0-alpha.60",
+  "status": "LOCAL_WINDOWS_AFFECTED_SCOPE_VERIFIED",
+  "baseCommit": "c905aec96df0b56816d6c59a10800a8428dce61e",
+  "scope": "Actual local resource ownership and Team dependencies, capacity-aware cycle refusal, known admission boundaries, read-only HTTP and production UI. Separate affected-test batches retain the original failures. Not a complete core suite or milestone certification.",
+  "jar": {
+    "path": "core/target/agent-workbench-core-0.2.0-alpha.60.jar",
+    "sha256": "0ab95b786264746e2ce02adf4436e6ec75f9a51a4d6008b53afa09b06c911ad8",
+    "bytes": 45227077,
+    "binding": {
+      "path": ".runtime/alpha60-final-jar-binding.json",
+      "sha256": "1f4021e54fd3636423441f4c9ff5ddb2ca5644b014fdc59ab09b85888caf9f84",
+      "bytes": 92219
+    },
+    "inputCount": 310,
+    "applicationEntryCount": 432,
+    "allApplicationEntriesEqualCurrentCompiledOutput": true,
+    "productionSourcesIdenticalBetweenCoreBatches": true,
+    "onlyChangedInputBetweenBatches": [
+      "core/src/test/java/dev/agentworkbench/ProcessWorkspaceRuntimeTest.java"
+    ]
+  },
+  "core": {
+    "originalAffectedBatch": {
+      "tests": 176,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "exitCode": 1,
+      "signal": null,
+      "inputsUnchanged": true,
+      "result": {
+        "path": ".runtime/alpha60-core-Liqibj/result.json",
+        "sha256": "836ed7aef45488affc17e67b9e697dc41caddcb07dc13c5c74681c10a91a48d3",
+        "bytes": 4611
+      },
+      "command": {
+        "path": ".runtime/alpha60-core-Liqibj/command.json",
+        "sha256": "75ae756db45652f56c886152f6133983f84e40a10c4be41a1754ceed1ef2f3c8",
+        "bytes": 2461
+      },
+      "exit": {
+        "path": ".runtime/alpha60-core-Liqibj/exit.json",
+        "sha256": "4c9af17da07526f865d136e06aa5e8813e02ab393f2a8d391a9a95cf21ad9716",
+        "bytes": 70
+      },
+      "close": {
+        "path": ".runtime/alpha60-core-Liqibj/close.json",
+        "sha256": "e8ca123ddd7206756534bc17cbf7f62d052e6921ac3df96e00b06e23eebe41f7",
+        "bytes": 70
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha60-core-Liqibj/inputs-before.json",
+        "sha256": "123225e522695684eb14514be8ba37b6d3ad463e808324d7109e02351688ef03",
+        "bytes": 53425
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha60-core-Liqibj/inputs-after.json",
+        "sha256": "123225e522695684eb14514be8ba37b6d3ad463e808324d7109e02351688ef03",
+        "bytes": 53425
+      },
+      "log": {
+        "path": ".runtime/alpha60-core-Liqibj/output.log",
+        "sha256": "43a80716bccf5e4f6a648f95ad29fa09d5419c32257f79bc8d1bcc58bfe50563",
+        "bytes": 17594
+      },
+      "reports": [
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.mcp.McpIntegrationTest-alpha60-core-Liqibj.xml",
+          "sha256": "85393751137e3c4eee382cc4e7a75a73d6159ab24d2a92bf5e11d352ba24f2b5",
+          "tests": 26,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27662
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.PlanAndPolicyTest-alpha60-core-Liqibj.xml",
+          "sha256": "472514d1c2d426367e5689233a43fbd876a939e98deb7a38b6f617f2f361acc1",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 24022
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.ProcessWorkspaceRuntimeTest-alpha60-core-Liqibj.xml",
+          "sha256": "cae0dbfaf76c856149403950e53e977c4931fd7792688707d502c496ec4e136a",
+          "tests": 28,
+          "failures": 2,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 35729
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.ResourceDiagnosticsControllerTest-alpha60-core-Liqibj.xml",
+          "sha256": "3b86313dac105357de78e96c00b9eefe7d20b89e4b1cc0acbe1b2c3b84be9177",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25334
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.ResourceManagerTest-alpha60-core-Liqibj.xml",
+          "sha256": "73311d893d475a847f8e3d45af0962856bb0a3bd51d8d35c6574957682e8459a",
+          "tests": 18,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25679
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.runtime.WorkspaceRuntimeContextCompactionTest-alpha60-core-Liqibj.xml",
+          "sha256": "daef29701b6b0d4501247f48b5c5b39832be801f3d133bd2973c8b0726f6ff5a",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 24515
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.runtime.WorkspaceRuntimeReflectionContinuationTest-alpha60-core-Liqibj.xml",
+          "sha256": "80f42ab3cefcf4ecb9a62a4b96fefaf1cd5ba9b2f9cd44f07c9024ac3ebe428f",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 23597
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.RuntimeDelegationTest-alpha60-core-Liqibj.xml",
+          "sha256": "7dd32e5c2038a30ed9556815cf539822740b08a9c4d31ed7b343c82e78e1f4eb",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 23650
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.TeamExecutionTest-alpha60-core-Liqibj.xml",
+          "sha256": "5242be924160bb494fb199bb411df77ab777de7a15f8109d817491f152dcfbc8",
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25140
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.WorkbenchEngineTest-alpha60-core-Liqibj.xml",
+          "sha256": "d20008f2a9d44d17143aace5a219f37be666b12db94c69c52a2ae8b1c7184d47",
+          "tests": 42,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29329
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.WorkbenchVersionTest-alpha60-core-Liqibj.xml",
+          "sha256": "55c47530acfa67bd8b3684acde5f4dab41adc77ccac5ed4571319a7efd2f3dca",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 23159
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.WorkerRpcTest-alpha60-core-Liqibj.xml",
+          "sha256": "79520ae97666ee3d3511bd5b447b5b2e43ab6d9bb1a9f1fe760650d0afe128db",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 23605
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.WorkflowExecutionTest-alpha60-core-Liqibj.xml",
+          "sha256": "43a37627b3de22722d88f1397624985a544c7d7f4bbc2016056d1a46567f4f94",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 24290
+        },
+        {
+          "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.WorkspaceWriteEngineTest-alpha60-core-Liqibj.xml",
+          "sha256": "286c18d150916a25f2167f5332249db5ac39898af73bbc78c0cd7cb8a467fe5e",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 24381
+        }
+      ],
+      "passes": 174,
+      "failureExplanation": "The new MODEL_503 and TOOL_503 cases incorrectly expected RELEASED. Original production correctly retained UNKNOWN in the Worker lease state/stop/receipt and operation. This failed batch did not produce a release Jar."
+    },
+    "correctedTargetedBatch": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "signal": null,
+      "inputsUnchanged": true,
+      "result": {
+        "path": ".runtime/alpha60-core-Bogdp1/result.json",
+        "sha256": "64413341d8f43fc1506494ab2975347212419c55eedadf7a9010db0d4ee21519",
+        "bytes": 885
+      },
+      "command": {
+        "path": ".runtime/alpha60-core-Bogdp1/command.json",
+        "sha256": "8dd73e1b5a77ea9b402d0b85b164635d961e2169715153c3a53d847a1a5b0c62",
+        "bytes": 1777
+      },
+      "exit": {
+        "path": ".runtime/alpha60-core-Bogdp1/exit.json",
+        "sha256": "63107a568451aa049d13c7cada69d0fe091fcaed5feb066565ba83b4cea66062",
+        "bytes": 70
+      },
+      "close": {
+        "path": ".runtime/alpha60-core-Bogdp1/close.json",
+        "sha256": "a97a1d96b76c3a5436e6eaf16602f56ccd79970a366f262f733df4ed21ae9e36",
+        "bytes": 70
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha60-core-Bogdp1/inputs-before.json",
+        "sha256": "d8341e5f40446b0063bf866c3ff8be8469ec8d6f4f1aad586cab9ddfa0a7bbdb",
+        "bytes": 53425
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha60-core-Bogdp1/inputs-after.json",
+        "sha256": "d8341e5f40446b0063bf866c3ff8be8469ec8d6f4f1aad586cab9ddfa0a7bbdb",
+        "bytes": 53425
+      },
+      "log": {
+        "path": ".runtime/alpha60-core-Bogdp1/output.log",
+        "sha256": "1b95f6d539d4170d2469566382cdd0570bd4aedd68c531736085246dd4cb2f0b",
+        "bytes": 3646
+      },
+      "reports": [
+        {
+          "path": ".runtime/alpha60-core-Bogdp1/xml/TEST-dev.agentworkbench.ProcessWorkspaceRuntimeTest-alpha60-core-Bogdp1.xml",
+          "sha256": "bfc18ca1335c6c56fa97185661fa43d1c6193cec08e36fda820da68353526c17",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 23977
+        }
+      ],
+      "change": "Only the two new 503 expectations and corresponding original UNKNOWN assertions changed. Production source bytes did not change.",
+      "coverage": [
+        "Actual ResourceManager self-cycle admission refusal through the independent Worker pipe; original held lease retained and zero model HTTP/budget",
+        "MODEL_409, TOOL_409, MODEL_503, TOOL_503 and waiting TOOL_CANCEL through the actual Worker pipe"
+      ],
+      "limitation": "The actual cycle uses a controlled resource held by the original AgentRun. It is not a natural user stage-resource declaration lifecycle."
+    },
+    "alreadyPassedAffectedClasses": [
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.mcp.McpIntegrationTest-alpha60-core-Liqibj.xml",
+        "tests": 26
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.PlanAndPolicyTest-alpha60-core-Liqibj.xml",
+        "tests": 8
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.ResourceDiagnosticsControllerTest-alpha60-core-Liqibj.xml",
+        "tests": 4
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.ResourceManagerTest-alpha60-core-Liqibj.xml",
+        "tests": 18
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.runtime.WorkspaceRuntimeContextCompactionTest-alpha60-core-Liqibj.xml",
+        "tests": 8
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.runtime.WorkspaceRuntimeReflectionContinuationTest-alpha60-core-Liqibj.xml",
+        "tests": 3
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.RuntimeDelegationTest-alpha60-core-Liqibj.xml",
+        "tests": 4
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.TeamExecutionTest-alpha60-core-Liqibj.xml",
+        "tests": 14
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.WorkbenchEngineTest-alpha60-core-Liqibj.xml",
+        "tests": 42
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.WorkbenchVersionTest-alpha60-core-Liqibj.xml",
+        "tests": 1
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.WorkerRpcTest-alpha60-core-Liqibj.xml",
+        "tests": 4
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.WorkflowExecutionTest-alpha60-core-Liqibj.xml",
+        "tests": 8
+      },
+      {
+        "path": ".runtime/alpha60-core-Liqibj/xml/TEST-dev.agentworkbench.WorkspaceWriteEngineTest-alpha60-core-Liqibj.xml",
+        "tests": 8
+      }
+    ],
+    "teamEvidence": {
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "scope": "Actual local HTTP and independent Worker: both parents reached WAITING_CHILDREN before children were admitted, model/route/tool slots were released, original persistent writer protection remained HELD, another JVM could not take writer.lock; dependsOn registered an actual wait; complete three-proposal/three-critique/synthesis order preserved original request and budget records."
+    },
+    "testBatchPolicy": "The original 176-case batch and corrected 6-case batch remain separate; their counts are not added and described as one complete suite."
+  },
+  "productionWeb": {
+    "build": {
+      "receipt": {
+        "path": ".runtime/alpha60-web-build-BUJtif/receipt.json",
+        "sha256": "ce513482b9f105bdd3a764c91cbee3721c9d5238b4adc933cc18c6b1f7a0031b",
+        "bytes": 25303
+      },
+      "exitCode": 0,
+      "signal": null,
+      "sourceCount": 130,
+      "outputCount": 20,
+      "sourcesUnchanged": true,
+      "warning": "Existing Vite main chunk exceeds 500 kB; TypeScript and production build exited 0."
+    },
+    "selectedResources": {
+      "receipt": {
+        "path": ".runtime/ui-production-hGWh3E/receipt.json",
+        "sha256": "098f58b38c4b9b7b7587d1562c8951e55ff63130bba2256b557af3c5e121eb87",
+        "bytes": 27024
+      },
+      "stats": {
+        "startTime": "2026-12-05T05:49:41.401Z",
+        "duration": 14169.522,
+        "expected": 15,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "scope": "15 production browser protocol-fixture tests, prior to the candidate fixture-only configuration binding."
+    },
+    "full": {
+      "receipt": {
+        "path": ".runtime/ui-production-ZNwUwX/receipt.json",
+        "sha256": "19a2e3def52da02dcfe0e05c387c5e965ce6b2df354f8e88fb9673d26f55f20c",
+        "bytes": 27056
+      },
+      "rawPlaywright": {
+        "path": ".runtime/ui-production-ZNwUwX/playwright.json",
+        "sha256": "203cdb9057625b1b4a4b5d0d63808ffe4ec65dcca4c2c18a61698a466d35ea13",
+        "bytes": 538856
+      },
+      "commandLog": {
+        "path": ".runtime/ui-production-ZNwUwX/command.log",
+        "sha256": "c8e2a6a964facab3314296634d8acc9b9dfda0d4d76e10ab8c8035e42a92c68d",
+        "bytes": 50731
+      },
+      "staticRequests": {
+        "path": ".runtime/ui-production-ZNwUwX/static-requests.json",
+        "sha256": "4375db63a3835138e7f98afd45bfa1f97cdc2858fb24dc18104449b6229c0b62",
+        "bytes": 346821
+      },
+      "stats": {
+        "startTime": "2026-12-05T06:10:02.736Z",
+        "duration": 322293.39200000005,
+        "expected": 402,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "rawCases": 402,
+      "attemptsPerCase": 1,
+      "retries": 0,
+      "runnerErrors": 0,
+      "sourcesUnchanged": true,
+      "buildSourcesUnchanged": true,
+      "assetsUnchanged": true,
+      "historicalImagesPreserved": 46,
+      "scope": "Production Web with explicit protocol fixtures; the actual resource Jar lifecycle is recorded separately."
+    }
+  },
+  "actualResourceLifecycle": {
+    "receipt": {
+      "path": ".runtime/resource-diagnostics-tLdpMG/reports/receipt.json",
+      "sha256": "4d56f039deaed9916c2ba0d792436977e7aa2dbd2797e9d990de0203abf34f47",
+      "bytes": 11858
+    },
+    "inputs": {
+      "path": ".runtime/resource-diagnostics-tLdpMG/reports/inputs.json",
+      "sha256": "cc755d13ffc0fff55c88a473454271fa26ce04d8294ca1e1b2697c7d0cf5f8c1",
+      "bytes": 4460
+    },
+    "apiTranscript": {
+      "path": ".runtime/resource-diagnostics-tLdpMG/reports/api-transcript.json",
+      "sha256": "c0e90fbc2ef485117f6a055f0af17404c1a7bf345ec077ae36c7cfba8305dd26",
+      "bytes": 10316179
+    },
+    "checks": [
+      {
+        "name": "Production Jar and its original independent Worker served authenticated bounded diagnostics",
+        "status": "passed",
+        "at": "2026-12-05T06:13:16.007Z"
+      },
+      {
+        "name": "Actual original HTTP bytes matched the root model request, run, attempt, operation and independent Worker lease",
+        "status": "passed",
+        "at": "2026-12-05T06:13:28.335Z"
+      },
+      {
+        "name": "Same-route root waited on its original pending request and exact blocking lease without new HTTP or budget",
+        "status": "passed",
+        "at": "2026-12-05T06:13:37.357Z"
+      },
+      {
+        "name": "Production browser read the actual original holder and pending source at 1440 and 430 pixels without write controls",
+        "status": "passed",
+        "at": "2026-12-05T06:13:40.086Z"
+      },
+      {
+        "name": "Cancelling the waiting root removed only its pending request, with zero budget and the original held HTTP and lease intact",
+        "status": "passed",
+        "at": "2026-12-05T06:13:41.545Z"
+      },
+      {
+        "name": "The original HTTP request completed once; verification and review settled, and all local capacity and dynamic keys cleared",
+        "status": "passed",
+        "at": "2026-12-05T06:13:57.343Z"
+      }
+    ],
+    "jarSha256": "0ab95b786264746e2ce02adf4436e6ec75f9a51a4d6008b53afa09b06c911ad8",
+    "actualModelHttpRequests": 3,
+    "actualStages": [
+      "INVESTIGATE",
+      "IMPLEMENT",
+      "REVIEW"
+    ],
+    "originalTaskExecutionId": "b655a45f-7a91-4c3e-baff-f2b3676a2ce2",
+    "originalAgentRunId": "0452e2e7-9861-4bfa-83ba-0e47073b690f",
+    "originalOperationId": "ce864223-fa2d-411d-83c9-dab89381e513",
+    "operationIdAtResourceAcquire": "",
+    "operationSourceRule": "Noncollaborative capacity precedes beginOperation; an empty acquisition operationId stays empty and is not backfilled",
+    "originalResourceLeaseId": "lease-b635bec2-04e8-44b0-a66f-20c5b9cebac4",
+    "originalResourceRequestId": "request-da44f042-502f-4dfd-8f5b-efb31a4a8778",
+    "cancelledPendingRequestId": "request-dd812215-02c6-43e2-9139-2eaf095af89c",
+    "budget": {
+      "held": 1,
+      "cancelled": 0,
+      "completed": 3
+    },
+    "automaticReplay": false,
+    "humanAcceptance": "AWAITING_ACCEPTANCE",
+    "originalSourceUnchanged": true,
+    "lifecycle": {
+      "startedAt": "2026-12-05T06:12:58.412Z",
+      "forced": false,
+      "pid": 48960,
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-05T06:13:58.985Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-05T06:13:58.985Z"
+      }
+    },
+    "processCleanup": [
+      {
+        "pid": 48960,
+        "originalStartedAt": "2026-12-05T06:12:59.999Z",
+        "currentStartedAt": "",
+        "alive": false,
+        "matchesOriginal": false,
+        "stopRequested": false,
+        "beforeStopAlive": false,
+        "originalStopped": true
+      },
+      {
+        "pid": 55288,
+        "originalStartedAt": "2026-12-05T06:13:04.711Z",
+        "currentStartedAt": "",
+        "alive": false,
+        "matchesOriginal": false,
+        "stopRequested": false,
+        "beforeStopAlive": false,
+        "originalStopped": true
+      }
+    ],
+    "browserOnlyGet": true,
+    "screenshots": [
+      {
+        "width": 1440,
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/resource-held-and-waiting-1440.png",
+        "sha256": "64bbbbd30496cba4f6ed77f57c255493504dbf9b3a6fd6bdc682c6d71691d8ab",
+        "bytes": 201340,
+        "visuallyInspected": true
+      },
+      {
+        "width": 430,
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/resource-held-and-waiting-430.png",
+        "sha256": "3bbe1b4258197ed1ed0d252abcd25f8f9c92f4927f4f02db46f9e5621b072a31",
+        "bytes": 157961,
+        "visuallyInspected": true
+      }
+    ],
+    "originalFacts": [
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/first-held.json",
+        "sha256": "11d1d4932c841d67a1f91cdd980eaac5125b37862cf02e64b21b31bfdab7e6e4",
+        "bytes": 70531
+      },
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/model-1-request.json",
+        "sha256": "d31108267c064e0939514c411a6a90e2f900c546e07ca3643e0802a542bcd83c",
+        "bytes": 3836
+      },
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/model-1-response.json",
+        "sha256": "04e0add8da7da36c5b7db7e49322c23d15f978c1ba61aa4bb9a9968e2b543eb3",
+        "bytes": 270
+      },
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/model-2-request.json",
+        "sha256": "730f565b9513f0c433cd1d53796f2ad1ece1728c313d2506bff80280a221cc2c",
+        "bytes": 5124
+      },
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/model-2-response.json",
+        "sha256": "e99de929476a09781c1739618584dea144ff8f18f9fb56052c0084b1244e6361",
+        "bytes": 270
+      },
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/model-3-request.json",
+        "sha256": "3a04562247a180481716a0edf94dc60b5f3265884db04bcbf1cb84aa85413b88",
+        "bytes": 6023
+      },
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/model-3-response.json",
+        "sha256": "87db5023e0ddd2cf14f096495f10aaf102912b4278d87bcdc91b35ac5226ab8c",
+        "bytes": 319
+      },
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/original-completed-and-cleared.json",
+        "sha256": "31c7cd9eb1bdf22a8cb79df0d842adea9c31c68cc0d1b4f735f55171d4d75e8e",
+        "bytes": 191940
+      },
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/original-process-stop.json",
+        "sha256": "dfc2e6688a3547e702bde78dcc9061a694bfb06a73f603a908aad32c1d034cc9",
+        "bytes": 491
+      },
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/original-processes.json",
+        "sha256": "0a9ffa14be0f950e09bac0aff52c218e4a270ac65cefb174758827a857e60fba",
+        "bytes": 1593
+      },
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/second-waiting.json",
+        "sha256": "271ebbce06acca62e42574961f7b070c3af13ba6eae514e48873bd6ae087c61d",
+        "bytes": 128103
+      },
+      {
+        "path": ".runtime/resource-diagnostics-tLdpMG/reports/waiting-cancelled-holder-preserved.json",
+        "sha256": "3ff53ef1e22c4274c77060e35f369dedf118128c52c526c349e1291e106ea138",
+        "bytes": 132722
+      }
+    ],
+    "scope": "PRODUCTION_JAR_AND_PRODUCTION_WEB_WITH_LOCAL_HTTP_RESPONSE_GATE",
+    "controlledEntryPoint": false,
+    "databaseMutation": false,
+    "factsReadScope": "RESOURCE_DIAGNOSTICS_ARE_ATOMIC; OTHER_TASK_API_READS_ARE_SEQUENTIAL_NOT_A_SHARED_SQLITE_SNAPSHOT",
+    "limitations": [
+      "Deterministic local model HTTP, not external provider quality.",
+      "This real HTTP/browser lifecycle proves waiting cancellation and original-holder retention, not a natural user-declared resource cycle."
+    ]
+  },
+  "originalProtocol": {
+    "status": "passed",
+    "checks": 41,
+    "wrapper": {
+      "path": ".runtime/alpha60-integration-iMixoU/result.json",
+      "sha256": "87a5b4341f142febdb7841ed87617a6f09789a66fce5e80a99249ae41f9f41fb",
+      "bytes": 604
+    },
+    "log": {
+      "path": ".runtime/alpha60-integration-iMixoU/output.log",
+      "sha256": "500dc0b6eebf6951afa9e15ddae6cddb8f4942e86b90662cd61eb3b6b278d8fb",
+      "bytes": 3152
+    },
+    "report": {
+      "path": ".runtime/ci-2w6VKu/report.json",
+      "sha256": "ad979f4fbf9997e84b2915b7ee5d1c8e6783a70a43079b45d9ac4c80183a4b44",
+      "bytes": 56310
+    },
+    "lifecycle": {
+      "path": ".runtime/ci-2w6VKu/lifecycle.json",
+      "sha256": "a4d99573ae9ad0b893cafb02c59a5cccd9077efc7ad3e19c8b7d5513baa172ad",
+      "bytes": 411
+    },
+    "jarSha256": "0ab95b786264746e2ce02adf4436e6ec75f9a51a4d6008b53afa09b06c911ad8",
+    "limitation": "The smoke core lifecycle records exit only; complete original process-stop evidence is provided by the separate actual resource lifecycle."
+  },
+  "releaseGuards": {
+    "receipt": {
+      "path": ".runtime/alpha60-release-guards.json",
+      "sha256": "172f26477bd4bbde78167d99351d370f2ddba55b46f9255b24db39893f297a66",
+      "bytes": 3461
+    },
+    "tests": 4,
+    "status": "passed",
+    "inputsUnchanged": true
+  },
+  "independentReview": {
+    "path": ".runtime/alpha60-review.json",
+    "sha256": "e39bd7787ccca61b911b722cab2d3f5d10ff4fda40bdc3417b83f5152e715f20",
+    "bytes": 34846
+  },
+  "priorCi": {
+    "receipt": {
+      "path": "docs/qa/alpha59-ci-c905aec.json",
+      "sha256": "3fb7254c348f5ae8ade967d85c8cc41c475eedbc001ae6a931de020308685203",
+      "bytes": 53244
+    },
+    "commit": "c905aec96df0b56816d6c59a10800a8428dce61e",
+    "runId": 47478565355,
+    "attempt": 1,
+    "conclusion": "failure",
+    "windows": "success",
+    "ubuntu": "success",
+    "macos": "one production browser initialization failure; subsequent lifecycle and packaging skipped",
+    "fixtureOnlyChange": {
+      "file": {
+        "path": "web/tests/agent-definition-candidates.spec.ts",
+        "sha256": "4bf26d361a871c4a67656d6ac3ace3af8363b21382e74bd29491deaefeebcc15",
+        "bytes": 30336
+      },
+      "change": "Bind default workbench-config.json to the candidate protocol fixture; dedicated delayed-configuration overrides and all product timeouts/assertions/retry policies remain.",
+      "limits": "The exact original macOS renderer/clock scheduling mechanism remains unproven. Local full UI success does not rewrite the original CI result."
+    }
+  },
+  "currentReleaseCi": {
+    "status": "NOT_YET_DISPATCHED_AT_LOCAL_RECORDING",
+    "policy": "Track the new exact commit and original attempt after push; prior-version CI cannot certify this source."
+  },
+  "remaining": [
+    "Natural stage resource declaration to production acquisition, explicit supported-resource configuration and a genuine reverse resource-order lifecycle.",
+    "External waiting graph for MCP per-server locks, STOP_UNCONFIRMED processes and persistent workspace writer protection.",
+    "Global remote UNKNOWN model/route occupancy and restart recovery; local released capacity does not certify at most two remote in-flight requests.",
+    "Complete T25/T26, other T32 capabilities, native CLI mixed stages, external-provider task quality, long-duration load and three-platform installed-product acceptance."
+  ],
+  "milestoneExits": {
+    "completed": 0,
+    "total": 4,
+    "scope": "M0 through M3 complete product exits remain unfulfilled."
+  }
+}

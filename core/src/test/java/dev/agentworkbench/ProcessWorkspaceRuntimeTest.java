@@ -1,7 +1,9 @@
 package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.sun.net.httpserver.HttpServer;
+import dev.agentworkbench.ResourceManager.ResourceOwner;
 import dev.agentworkbench.runtime.AgentToolSession;
 import dev.agentworkbench.runtime.ModelCallObserver;
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,7 @@ import java.sql.DriverManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -60,6 +63,8 @@ class ProcessWorkspaceRuntimeTest {
         volatile Consumer<Map<String, Object>> beforeCompactionFinished = ignored -> {};
         volatile Consumer<Map<String, Object>> beforeStageInput = ignored -> {};
         volatile Runnable beforeWorkerCheck = () -> {};
+        volatile Runnable beforeModelAcquire = () -> {};
+        volatile Runnable beforeToolAcquire = () -> {};
 
         Fixture() throws Exception { this(null); }
 
@@ -129,9 +134,10 @@ class ProcessWorkspaceRuntimeTest {
                 @Override public List<Map<String, Object>> definitions() { return List.of(); }
                 @Override public Map<String, Object> permissions() { return obj("capabilities", List.of("read", "write", "search"), "readScopeLayers", List.of(List.of("**")), "writeScopeLayers", List.of(List.of("**"))); }
                 @Override public AutoCloseable acquireModel() {
+                    beforeModelAcquire.run();
                     ResourceManager.Lease lease = resources.acquire(Map.of("model", 1, "process", 1), cancelled::get); store.agentRunWaiting(runId, "RUNNING"); return lease;
                 }
-                @Override public AutoCloseable acquireTool() { return resources.acquire(Map.of("tool", 1, "process", 1), cancelled::get); }
+                @Override public AutoCloseable acquireTool() { beforeToolAcquire.run(); return resources.acquire(Map.of("tool", 1, "process", 1), cancelled::get); }
                 @Override public Map<String, Object> invoke(String alias, Map<String, Object> arguments) { throw new IllegalArgumentException("fixture has no team tools"); }
             };
             var trace = new RequestObservation(store, catalog, "root", runId, false, cancelled::get, new AtomicBoolean(), () -> {}, tools, 0);
@@ -150,6 +156,90 @@ class ProcessWorkspaceRuntimeTest {
             return runtime.run(route, key, workspace, "private prompt " + key, false, List.of("**"), callCancelled, ignored -> {}, observer);
         }
         @Override public void close() throws Exception { released.countDown(); worker.close(); server.stop(0); threads.shutdownNow(); store.close(); }
+    }
+
+    @Test
+    void actualResourceCycleRejectionKeepsTheOriginalLeaseAcrossTheWorkerPipe() throws Exception {
+        try (var fixture = new Fixture()) {
+            String runId = fixture.beginRun();
+            String operationId = str(fixture.operation(runId), "id");
+            ResourceOwner owner = ResourceOwner.agent("root", str(fixture.store.get("agentRun", runId), "taskExecutionId"), runId, operationId);
+            try (var held = fixture.resources.acquire(owner, Map.of("write:cycle-fixture", 1), () -> false)) {
+                fixture.beforeModelAcquire = () -> fixture.resources.acquire(owner, Map.of("write:cycle-fixture", 1), () -> false);
+                Map<String, Object> result = fixture.invokeRun(runId, () -> false);
+                assertEquals("WAITING_INPUT", result.get("status"), result.toString());
+                assertEquals(0, fixture.httpCalls.get());
+                assertTrue(fixture.store.list("modelRequest").isEmpty());
+                assertEquals(0, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1));
+                var diagnostics = fixture.resources.diagnostics();
+                assertTrue(diagnostics.waiters().isEmpty());
+                assertEquals(List.of(held.leaseId()), diagnostics.holders().stream().map(lease -> lease.leaseId()).toList());
+                assertEquals(1, diagnostics.rejectedCycles().size());
+                var cycle = diagnostics.rejectedCycles().getFirst();
+                assertEquals(owner, cycle.owner());
+                assertEquals("RESOURCE", cycle.rejectedKind());
+                assertEquals(List.of(held.leaseId()), cycle.edges().getFirst().leaseIds());
+                fixture.worker.evidence("root", operationId, obj("id", id(), "stage", "implement", "kind", "AGENT", "status", "WAITING_INPUT", "output", str(result, "output")));
+                fixture.store.finishAgentRun(runId, "WAITING_INPUT", "resource cycle rejected before dispatch");
+                fixture.worker.settleRun(runId);
+                assertEquals("RELEASED", fixture.store.get("workerLease", str(fixture.operation(runId), "workerLeaseId")).get("state"));
+                assertTrue(fixture.runtime.available());
+                assertTrue(fixture.errors.isEmpty(), fixture.errors.toString());
+            }
+            assertTrue(fixture.resources.diagnostics().holders().isEmpty());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MODEL_409", "TOOL_409", "MODEL_503", "TOOL_503", "TOOL_CANCEL"})
+    void resourceAdmissionReplyCrossesTheActualWorkerPipeWithoutDispatchingTheRejectedAction(String failure) throws Exception {
+        try (var fixture = new Fixture()) {
+            boolean tool = failure.startsWith("TOOL");
+            boolean stopped = failure.endsWith("CANCEL");
+            int status = failure.endsWith("409") ? 409 : 503;
+            Runnable reject = () -> {
+                if (stopped) throw new CancellationException("resource wait cancelled");
+                throw new ApiException(status, "resource fixture private control");
+            };
+            if (tool) {
+                fixture.beforeToolAcquire = reject;
+                fixture.response = (round, request) -> obj("role", "assistant", "tool_calls", List.of(obj("id", "blocked-tool", "type", "function",
+                    "function", obj("name", "write_file", "arguments", "{\"path\":\"blocked.txt\",\"content\":\"must not write\"}"))));
+            } else {
+                fixture.beforeModelAcquire = reject;
+            }
+            String runId = fixture.beginRun();
+            String operationId = str(fixture.operation(runId), "id");
+            Map<String, Object> result = fixture.invokeRun(runId, () -> false);
+            assertEquals(stopped ? "CANCELLED" : status == 409 ? "WAITING_INPUT" : "UNKNOWN", result.get("status"), result.toString());
+            assertFalse(str(result, "output").contains("resource fixture private control"));
+            assertEquals(tool ? 1 : 0, fixture.httpCalls.get());
+            assertEquals(tool ? 1 : 0, fixture.store.list("modelRequest").size());
+            assertEquals(tool ? 1 : 0, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1));
+            assertFalse(Files.exists(Path.of(fixture.workspace).resolve("blocked.txt")));
+            assertTrue(fixture.resources.diagnostics().holders().isEmpty());
+            if (tool) {
+                Path journal = Path.of(fixture.workspace).getParent().resolve("operations");
+                List<Path> entries;
+                try (Stream<Path> files = Files.list(journal)) { entries = files.filter(file -> file.getFileName().toString().endsWith(".json")).toList(); }
+                assertEquals(1, entries.size());
+                Map<String, Object> entry = mapper.readValue(Files.readAllBytes(entries.getFirst()), new TypeReference<>() {});
+                assertEquals(stopped ? "CANCELLED" : status == 409 ? "REJECTED" : "UNKNOWN", entry.get("state"));
+                assertFalse(Boolean.TRUE.equals(entry.get("toolReturned")));
+                assertEquals("SUCCEEDED", fixture.store.list("modelRequest").getFirst().get("state"));
+            }
+            fixture.worker.evidence("root", operationId, obj("id", id(), "stage", "implement", "kind", "AGENT", "status", result.get("status"), "output", str(result, "output")));
+            fixture.store.finishAgentRun(runId, str(result, "status"), "resource admission result");
+            fixture.worker.settleRun(runId);
+            Map<String, Object> lease = fixture.store.get("workerLease", str(fixture.operation(runId), "workerLeaseId"));
+            boolean unknown = !stopped && status >= 500;
+            assertEquals(unknown ? "UNKNOWN" : "RELEASED", lease.get("state"));
+            assertEquals(unknown ? "UNKNOWN" : "CONFIRMED", lease.get("stopState"));
+            assertEquals(unknown ? "UNKNOWN" : "ACKNOWLEDGED", lease.get("receiptState"));
+            assertEquals(unknown ? "UNKNOWN" : "ACKNOWLEDGED", fixture.operation(runId).get("state"));
+            assertTrue(fixture.runtime.available());
+            assertTrue(fixture.errors.isEmpty(), fixture.errors.toString());
+        }
     }
 
     @ParameterizedTest

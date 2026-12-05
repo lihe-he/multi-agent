@@ -98,6 +98,10 @@ jobs:
         run: npm run test:ui:production
         env:
           PLAYWRIGHT_CHANNEL: chromium
+      - name: Actual final Jar and production Web resource ownership and waiting cancellation
+        run: node tools/resource-diagnostics-smoke.mjs
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
       - name: Production theme initialization and storage fallback
         run: npm run test:themes:web
         env:
@@ -231,12 +235,18 @@ jobs:
             docs/qa/checkpoints-*.json
             docs/qa/preview-native-*.json
             docs/qa/ui-production-*.json
+            docs/qa/resource-diagnostics-*.json
             docs/qa/terminals-*.json
             docs/qa/bundled-workspace-writer-*.json
             docs/qa/themes-*.json
             docs/qa/sidebar-*.json
             .runtime/themes-web-*/
             .runtime/ui-production-*/
+            .runtime/resource-diagnostics-*/reports/
+            .runtime/resource-diagnostics-*/probe-classes/
+            .runtime/resource-diagnostics-*/data/workbench.sqlite*
+            .runtime/resource-diagnostics-*/data/workspaces/
+            .runtime/resource-diagnostics-*/中文 空格 resource project/
             .runtime/page-recovery-*/
             .runtime/ci-*/
             .runtime/retrieval-quality-*/

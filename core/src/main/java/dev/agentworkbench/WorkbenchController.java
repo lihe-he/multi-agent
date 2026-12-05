@@ -1,6 +1,7 @@
 package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.ResourceManager.ResourceDiagnostics;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -91,6 +92,28 @@ public class WorkbenchController {
 
     @PostMapping("/projects")
     public Map<String, Object> project(@RequestBody Map<String, Object> body) { return catalog.importProject(body); }
+
+    /**
+     * 当前核心的持有、申请和依赖等待分别呈现；诊断读取不释放资源。
+     */
+    @GetMapping("/resources")
+    public Map<String, Object> resourceDiagnostics(@RequestParam(defaultValue = "50") int limit) {
+        if (limit < 1 || limit > 200) throw new ApiException(400, "资源诊断条数应为 1 至 200");
+        ResourceDiagnostics snapshot = resources.diagnostics();
+        List<Map<String, Object>> blocked = snapshot.blocked().stream().limit(limit)
+            .map(request -> obj("requestId", request.requestId(), "owner", request.owner(), "missing", request.missing(),
+                "holders", request.holders().stream().limit(limit).toList(), "holderCount", request.holders().size())).toList();
+        List<Map<String, Object>> cycles = snapshot.rejectedCycles().reversed().stream().limit(limit)
+            .map(cycle -> obj("rejectedId", cycle.rejectedId(), "rejectedKind", cycle.rejectedKind(), "owner", cycle.owner(),
+                "edges", cycle.edges().stream().limit(limit).toList(), "edgeCount", cycle.edges().size(), "detectedAt", cycle.detectedAt())).toList();
+        return obj("protocolVersion", 1, "scope", "LOCAL_LEASES_AND_TEAM_DEPENDENCIES", "capturedAt", now(),
+            "capacities", snapshot.capacities(), "used", snapshot.used(),
+            "holders", obj("total", snapshot.holders().size(), "items", snapshot.holders().stream().limit(limit).toList()),
+            "waiters", obj("total", snapshot.waiters().size(), "items", snapshot.waiters().stream().limit(limit).toList()),
+            "dependencyWaits", obj("total", snapshot.dependencyWaits().size(), "items", snapshot.dependencyWaits().stream().limit(limit).toList()),
+            "blocked", obj("total", snapshot.blocked().size(), "items", blocked),
+            "rejectedCycles", obj("total", snapshot.rejectedCycles().size(), "items", cycles));
+    }
 
     @GetMapping("/execution-nodes")
     public List<Map<String, Object>> executionNodes() {

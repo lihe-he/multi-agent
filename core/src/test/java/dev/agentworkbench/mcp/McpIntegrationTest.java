@@ -365,10 +365,10 @@ class McpIntegrationTest {
                 assertEquals("UNKNOWN", str(manager.operations(serverId).getFirst(), "state"));
                 stopped.set(true);
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-                while (resources.snapshot().get("process") != 0 && System.nanoTime() < deadline) Thread.sleep(20);
-                assertEquals(0, resources.snapshot().get("process"), "Capacity must be released after observed exit without a new dispatch");
+                while (resources.snapshot().getOrDefault("process", 0) != 0 && System.nanoTime() < deadline) Thread.sleep(20);
+                assertEquals(0, resources.snapshot().getOrDefault("process", 0), "Capacity must be released after observed exit without a new dispatch");
                 manager.requireTaskStopped("retained");
-                assertEquals(0, resources.snapshot().get("process")); assertEquals(0, resources.snapshot().get("tool"));
+                assertEquals(0, resources.snapshot().getOrDefault("process", 0)); assertEquals(0, resources.snapshot().getOrDefault("tool", 0));
                 assertEquals("CONFIRMED", str(manager.operations(serverId).getFirst(), "stopState"));
                 assertEquals("PAUSED", str(engine.action("retained", "reconcile", reconciliation), "state"));
                 assertEquals(definitionChanged ? "REJECTED" : "UNKNOWN", str(manager.invokeFixedTool("retained", "IMPLEMENT", alias, () -> false), "state"));
@@ -491,8 +491,8 @@ class McpIntegrationTest {
             assertEquals(409, assertThrows(ApiException.class, () -> manager.probe(serverId)).status()); assertTrue(store.list("mcpOperation").isEmpty());
             stopped.set(true); manager.requireTaskStopped("unrelated");
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
-            while (resources.snapshot().get("process") != 0 && System.nanoTime() < deadline) Thread.sleep(20);
-            assertEquals(0, resources.snapshot().get("process")); assertEquals(0, resources.snapshot().get("tool"));
+            while (resources.snapshot().getOrDefault("process", 0) != 0 && System.nanoTime() < deadline) Thread.sleep(20);
+            assertEquals(0, resources.snapshot().getOrDefault("process", 0)); assertEquals(0, resources.snapshot().getOrDefault("tool", 0));
         } finally { stopped.set(true); }
     }
 

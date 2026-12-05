@@ -3,7 +3,12 @@ package dev.agentworkbench;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
+import dev.agentworkbench.ResourceManager.DependencyWaitSnapshot;
+import dev.agentworkbench.ResourceManager.LeaseSnapshot;
+import dev.agentworkbench.ResourceManager.ResourceDiagnostics;
+import dev.agentworkbench.WorkspaceWriteEngineTest.LockProbe;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
+import dev.agentworkbench.runtime.WorkspaceRuntime.FixedToolInvoker;
 import dev.agentworkbench.mcp.McpManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,8 +21,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.net.InetSocketAddress;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -25,6 +32,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -47,12 +56,15 @@ class TeamExecutionTest {
     private final AtomicInteger calls = new AtomicInteger();
     private final AtomicInteger peak = new AtomicInteger();
     private final List<String> prompts = new CopyOnWriteArrayList<>();
+    private final List<HttpRequestObservation> httpRequests = new CopyOnWriteArrayList<>();
     private final List<String> errors = new CopyOnWriteArrayList<>();
     private final AtomicReference<Fixture> fixture = new AtomicReference<>();
     private final CountDownLatch release = new CountDownLatch(1);
 
     @FunctionalInterface
     private interface Fixture { Map<String, Object> respond(String prompt, List<Map<String, Object>> tools, List<String> names) throws Exception; }
+
+    private record HttpRequestObservation(String requestId, int activeModels, int routeModels, List<LeaseSnapshot> holders) { }
 
     @BeforeEach
     void prepare() throws Exception {
@@ -72,6 +84,8 @@ class TeamExecutionTest {
                 assertFalse(str(persisted, "workerLeaseId").isBlank()); assertEquals(engine.workerIdentity().get("id"), persisted.get("workerId"));
                 assertNotEquals(ProcessHandle.current().pid(), ((Number) engine.workerIdentity().get("pid")).longValue()); assertEquals("LOCAL_PROCESS", engine.workerIdentity().get("deployment"));
                 assertTrue(num(store.get("agentRun", str(persisted, "agentRunId")), "calls", 0) > 0, "原请求与预算在 HTTP 到达前已经保存");
+                ResourceDiagnostics diagnostics = resources.diagnostics();
+                httpRequests.add(new HttpRequestObservation(str(persisted, "id"), resources.activeModels(), diagnostics.used().getOrDefault("route:" + str(persisted, "routeId"), 0), diagnostics.holders()));
                 calls.incrementAndGet(); peak.accumulateAndGet(resources.activeModels(), Math::max);
                 List<Map<String, Object>> messages = objects(request.get("messages"));
                 String prompt = messages.stream().filter(message -> Set.of("user", "system").contains(str(message, "role"))).map(message -> str(message, "content")).reduce("", (a, b) -> a + "\n" + b); prompts.add(prompt);
@@ -108,7 +122,10 @@ class TeamExecutionTest {
     }
 
     private Map<String, Object> awaitTask(String taskId, Set<String> states) throws Exception {
-        long timeout = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        return awaitTask(taskId, states, System.nanoTime() + TimeUnit.SECONDS.toNanos(60));
+    }
+
+    private Map<String, Object> awaitTask(String taskId, Set<String> states, long timeout) throws Exception {
         while (System.nanoTime() < timeout) {
             Map<String, Object> task = store.get("task", taskId);
             if (states.contains(str(task, "state")) && (!"AWAITING_ACCEPTANCE".equals(str(task, "state"))
@@ -118,6 +135,73 @@ class TeamExecutionTest {
             Thread.sleep(50);
         }
         fail("Timed out: " + store.get("task", taskId) + " / " + errors); return obj();
+    }
+
+    /**
+     * 子运行在原请求派发前等待测试门禁，模型容量仍由实际 Worker 申请。
+     */
+    private void gateChildBeforeModel(String goal, CountDownLatch entered, CountDownLatch permit) {
+        engine.shutdown();
+        runtime = new ProcessWorkspaceRuntime(mapper, directory.resolve("data").toString()) {
+            @Override
+            public Map<String, Object> runWithMcp(Map<String, Object> route, String apiKey, String workspace, String prompt, boolean readOnly, List<String> scope,
+                                                  BooleanSupplier cancelled, Consumer<String> log, BooleanSupplier acquireCall, List<Map<String, Object>> bindings, FixedToolInvoker invoker) {
+                if (stage(prompt, "SUBAGENT") && prompt.contains("委派目标：" + goal)) {
+                    entered.countDown();
+                    try {
+                        if (!permit.await(15, TimeUnit.SECONDS)) throw new IllegalStateException("子运行必须在原有界等待内进入真实模型派发");
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new CancellationException("子运行测试门禁已停止");
+                    }
+                }
+                return super.runWithMcp(route, apiKey, workspace, prompt, readOnly, scope, cancelled, log, acquireCall, bindings, invoker);
+            }
+        };
+        catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+        engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper);
+    }
+
+    private boolean lockAvailable(Path lock, String name) throws Exception {
+        String java = Path.of(System.getProperty("java.home"), "bin", System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString();
+        Path output = directory.resolve(name + ".json"), error = directory.resolve(name + ".stderr");
+        Process probe = new ProcessBuilder(java, "-Dfile.encoding=UTF-8", "-Djdk.virtualThreadScheduler.parallelism=2", "-Djdk.virtualThreadScheduler.maxPoolSize=2", "-cp", System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")), LockProbe.class.getName(), lock.toString())
+            .redirectOutput(output.toFile()).redirectError(error.toFile()).start();
+        String birth = probe.info().startInstant().orElseThrow().toString();
+        try {
+            assertTrue(probe.waitFor(10, TimeUnit.SECONDS));
+            assertEquals(0, probe.exitValue(), Files.readString(error));
+            Map<String, Object> result = mapper.readValue(Files.readAllBytes(output), new TypeReference<>() {});
+            assertEquals(probe.pid(), ((Number) result.get("pid")).longValue());
+            assertEquals(birth, result.get("processStartedAt"));
+            return bool(result, "acquired", false);
+        } finally {
+            if (probe.isAlive()) {
+                assertEquals(birth, probe.info().startInstant().orElseThrow().toString());
+                probe.destroyForcibly();
+                assertTrue(probe.waitFor(5, TimeUnit.SECONDS));
+            }
+        }
+    }
+
+    private void assertOriginalModelLease(HttpRequestObservation observation) {
+        Map<String, Object> request = store.get("modelRequest", observation.requestId());
+        Map<String, Object> run = store.get("agentRun", str(request, "agentRunId"));
+        List<LeaseSnapshot> original = observation.holders().stream().filter(holder -> str(run, "id").equals(holder.owner().agentRunId())
+            && holder.resources().getOrDefault("model", 0) == 1).toList();
+        assertEquals(1, original.size());
+        LeaseSnapshot lease = original.getFirst();
+        assertFalse(lease.leaseId().isBlank());
+        assertFalse(lease.requestId().isBlank());
+        assertEquals(request.get("taskId"), lease.owner().taskId());
+        assertEquals(request.get("taskExecutionId"), lease.owner().taskExecutionId());
+        assertEquals(request.get("agentRunId"), lease.owner().agentRunId());
+        if (!lease.owner().operationId().isBlank()) assertEquals(run.get("operationId"), lease.owner().operationId());
+        else assertEquals("REVIEW", run.get("kind"), "协作阶段的模型申请已有原操作，不能丢失来源");
+        assertEquals("agent:" + request.get("taskId") + ":" + request.get("agentRunId"), lease.owner().ownerId());
+        assertEquals(1, lease.resources().get("route:" + str(request, "routeId")));
+        assertTrue(observation.activeModels() > 0 && observation.activeModels() <= 2);
+        assertEquals(1, observation.routeModels());
     }
 
     private Map<String, Object> call(String name, Map<String, Object> args) throws Exception {
@@ -138,7 +222,7 @@ class TeamExecutionTest {
             Files.createDirectories(evidence);
             java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class)
                 .dumpThreads(evidence.resolve("threads.json").toString(), com.sun.management.HotSpotDiagnosticMXBean.ThreadDumpFormat.JSON);
-            mapper.writeValue(evidence.resolve("facts.json").toFile(), obj("remainingChildren", remaining, "resources", resources.snapshot(), "worker", engine.workerIdentity(),
+            mapper.writeValue(evidence.resolve("facts.json").toFile(), obj("remainingChildren", remaining, "resources", resources.snapshot(), "resourceDiagnostics", resources.diagnostics(), "worker", engine.workerIdentity(),
                 "tasks", store.list("task"), "agentRuns", store.list("agentRun"), "subtasks", store.list("subtask"), "modelRequests", store.list("modelRequest"),
                 "operations", store.list("operation"), "errors", errors, "prompts", prompts));
             return "parents must release both model slots before children can proceed; evidence=" + evidence;
@@ -253,6 +337,8 @@ class TeamExecutionTest {
     @Test
     void actualDelegationSharesRootBudgetAndDependencySnapshotBeforeGuardedAdoption() throws Exception {
         CountDownLatch parentEntered = new CountDownLatch(1);
+        CountDownLatch writerPrepared = new CountDownLatch(1), writerMayRequest = new CountDownLatch(1);
+        gateChildBeforeModel("CHILD_WRITE", writerPrepared, writerMayRequest);
         fixture.set((prompt, results, names) -> {
             if (stage(prompt, "INVESTIGATE") && results.isEmpty()) parentEntered.countDown();
             if (stage(prompt, "SUBAGENT") && prompt.contains("委派目标：CHILD_WRITE")) {
@@ -290,7 +376,33 @@ class TeamExecutionTest {
         Map<String, Object> task = task("TEAM_FULL", 40); String taskId = str(task, "id"); engine.action(taskId, "approve", obj());
         // 首轮实际请求前的准备另设门禁，根执行结束仍须满足原完成条件。
         assertTrue(parentEntered.await(60, TimeUnit.SECONDS), () -> executionWaitFailure(taskId, "root must start an actual request before delegation and guarded adoption"));
-        Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        long timeout = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        try {
+            while (writerPrepared.getCount() > 0 || resources.diagnostics().dependencyWaits().stream().noneMatch(wait -> "dependsOn".equals(wait.reason()))
+                    || resources.diagnostics().dependencyWaits().stream().noneMatch(wait -> "wait_agent".equals(wait.reason()))) {
+                assertTrue(System.nanoTime() < timeout, () -> executionWaitFailure(taskId, "dependent child and parent must both register their actual waits"));
+                Thread.sleep(25);
+            }
+            Map<String, Object> writer = store.list("subtask").stream().filter(child -> "CHILD_WRITE".equals(str(child, "goal"))).findFirst().orElseThrow();
+            Map<String, Object> reader = store.list("subtask").stream().filter(child -> "CHILD_READ".equals(str(child, "goal"))).findFirst().orElseThrow();
+            List<DependencyWaitSnapshot> waits = resources.diagnostics().dependencyWaits();
+            DependencyWaitSnapshot dependency = waits.stream().filter(wait -> "dependsOn".equals(wait.reason())).findFirst().orElseThrow();
+            DependencyWaitSnapshot parentWait = waits.stream().filter(wait -> "wait_agent".equals(wait.reason())).findFirst().orElseThrow();
+            assertEquals(reader.get("agentRunId"), dependency.owner().agentRunId());
+            assertEquals(writer.get("agentRunId"), dependency.target().agentRunId());
+            assertEquals(reader.get("parentRunId"), parentWait.owner().agentRunId());
+            assertEquals(reader.get("agentRunId"), parentWait.target().agentRunId());
+            assertEquals(writer.get("taskExecutionId"), dependency.owner().taskExecutionId());
+            assertEquals(writer.get("taskExecutionId"), dependency.target().taskExecutionId());
+            assertEquals("WAITING_DEPENDENCY", store.get("agentRun", str(reader, "agentRunId")).get("state"));
+            assertEquals("WAITING_CHILDREN", store.get("agentRun", str(reader, "parentRunId")).get("state"));
+            assertEquals(0, resources.activeModels());
+            assertTrue(resources.diagnostics().holders().isEmpty());
+            assertTrue(store.list("modelRequest").stream().noneMatch(request -> request.containsKey("subtaskId")));
+        } finally {
+            writerMayRequest.countDown();
+        }
+        Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"), timeout);
         assertEquals("made\n", Files.readString(Path.of(str(finished, "workspace")).resolve("src/source.txt"))); assertEquals("base\n", Files.readString(source.resolve("src/source.txt")));
         List<Map<String, Object>> children = objects(store.team(taskId).get("agents")); assertEquals(2, children.size()); assertTrue(children.stream().allMatch(child -> "SUCCEEDED".equals(str(child, "state"))));
         assertEquals(1, children.stream().filter(child -> "ADOPTED".equals(str(child, "integrationState"))).count());
@@ -310,6 +422,8 @@ class TeamExecutionTest {
         assertTrue(store.list("modelRequest").stream().filter(value -> parent.get("id").equals(value.get("agentRunId"))).allMatch(value -> model.get("workerLeaseId").equals(value.get("workerLeaseId"))));
         assertEquals("ACKNOWLEDGED", model.get("state")); assertEquals("RELEASED", store.get("workerLease", str(model, "workerLeaseId")).get("state"));
         assertTrue(peak.get() <= 2); assertEquals(0, resources.activeModels()); assertTrue(errors.isEmpty(), errors.toString());
+        assertTrue(resources.diagnostics().dependencyWaits().isEmpty());
+        assertTrue(resources.diagnostics().waiters().isEmpty());
         engine.action(taskId, "accept", obj()); assertEquals("COMPLETED", str(store.get("task", taskId), "state"));
     }
 
@@ -420,6 +534,8 @@ class TeamExecutionTest {
     @Test
     void twoParentsWaitingForChildrenMakeProgressAtCapacityTwo() throws Exception {
         CountDownLatch parentsReady = new CountDownLatch(2), entered = new CountDownLatch(2);
+        CountDownLatch childrenPrepared = new CountDownLatch(2), childrenMayRequest = new CountDownLatch(1);
+        gateChildBeforeModel("BARRIER", childrenPrepared, childrenMayRequest);
         AtomicInteger parentRequests = new AtomicInteger();
         fixture.set((prompt, results, names) -> {
             if (stage(prompt, "SUBAGENT")) { entered.countDown(); assertTrue(entered.await(8, TimeUnit.SECONDS), () -> barrierFailure(entered.getCount())); return answer("child observation"); }
@@ -434,10 +550,64 @@ class TeamExecutionTest {
             }
             return ordinary(prompt);
         });
-        Map<String, Object> first = task("PARENT_ONE", 24), second = task("PARENT_TWO", 24); engine.action(str(first, "id"), "approve", obj()); engine.action(str(second, "id"), "approve", obj());
-        awaitTask(str(first, "id"), Set.of("AWAITING_ACCEPTANCE")); awaitTask(str(second, "id"), Set.of("AWAITING_ACCEPTANCE"));
+        Map<String, Object> first = task("PARENT_ONE", 24), second = task("PARENT_TWO", 24);
+        Map<String, Map<String, Object>> originalWrites = new LinkedHashMap<>();
+        long timeout = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        engine.action(str(first, "id"), "approve", obj()); engine.action(str(second, "id"), "approve", obj());
+        try {
+            while (childrenPrepared.getCount() > 0 || resources.diagnostics().dependencyWaits().size() != 2
+                    || store.list("agentRun").stream().filter(run -> "WAITING_CHILDREN".equals(str(run, "state"))).count() != 2) {
+                assertTrue(System.nanoTime() < timeout, () -> barrierFailure(entered.getCount()));
+                Thread.sleep(25);
+            }
+            ResourceDiagnostics waiting = resources.diagnostics();
+            assertEquals(0, resources.activeModels());
+            assertTrue(waiting.waiters().isEmpty());
+            assertTrue(waiting.holders().isEmpty(), "模型回执已经结束，父等待不持 model、route 或临时工具容量");
+            assertEquals(2, entered.getCount(), "子请求尚未派发，等待事实来自真实父 wait_agent");
+            assertEquals(4, calls.get());
+            for (DependencyWaitSnapshot wait : waiting.dependencyWaits()) {
+                Map<String, Object> parent = store.get("agentRun", wait.owner().agentRunId());
+                Map<String, Object> child = store.list("subtask").stream().filter(value -> wait.target().agentRunId().equals(str(value, "agentRunId"))).findFirst().orElseThrow();
+                assertEquals("wait_agent", wait.reason());
+                assertEquals("WAITING_CHILDREN", parent.get("state"));
+                assertEquals(parent.get("id"), child.get("parentRunId"));
+                assertEquals(parent.get("taskExecutionId"), wait.owner().taskExecutionId());
+                assertEquals(parent.get("taskExecutionId"), wait.target().taskExecutionId());
+                assertEquals("agent:" + parent.get("taskId") + ":" + parent.get("id"), wait.owner().ownerId());
+                assertEquals("agent:" + child.get("taskId") + ":" + child.get("agentRunId"), wait.target().ownerId());
+                assertEquals(parent.get("operationId"), wait.owner().operationId());
+            }
+            for (Map<String, Object> created : List.of(first, second)) {
+                String taskId = str(created, "id");
+                Map<String, Object> task = store.get("task", taskId), lease = store.get("workspaceWriteLease", str(task, "workspaceWriteLeaseId"));
+                originalWrites.put(taskId, lease);
+                assertEquals("HELD", lease.get("state"));
+                assertFalse(bool(lease, "protectionReleased", true));
+                assertEquals(task.get("taskExecutionId"), lease.get("taskExecutionId"));
+                assertEquals(engine.workerIdentity().get("id"), lease.get("workerId"));
+                assertEquals(WorkspaceWriteLedger.identity(lease), WorkspaceWriteLedger.identity(map(map(lease, "grant"), "identity")));
+                assertFalse(lockAvailable(Path.of(str(map(lease, "grant"), "lockPath")), taskId + "-parent-wait"));
+            }
+            assertEquals(2, resources.diagnostics().dependencyWaits().size());
+            assertEquals(0, resources.activeModels());
+        } finally {
+            childrenMayRequest.countDown();
+        }
+        awaitTask(str(first, "id"), Set.of("AWAITING_ACCEPTANCE"), timeout); awaitTask(str(second, "id"), Set.of("AWAITING_ACCEPTANCE"), timeout);
         assertEquals(0, entered.getCount()); assertEquals(2, peak.get()); assertEquals(0, resources.activeModels()); assertTrue(errors.isEmpty(), errors.toString());
         assertEquals(2, store.list("subtask").size()); assertTrue(store.list("subtask").stream().allMatch(child -> "SUCCEEDED".equals(str(child, "state"))));
+        assertTrue(resources.diagnostics().dependencyWaits().isEmpty());
+        assertTrue(resources.diagnostics().waiters().isEmpty());
+        assertTrue(resources.diagnostics().holders().isEmpty());
+        for (var original : originalWrites.entrySet()) {
+            Map<String, Object> finished = store.get("task", original.getKey()), lease = store.get("workspaceWriteLease", str(original.getValue(), "id"));
+            assertEquals("RELEASED", lease.get("state"));
+            assertTrue(bool(lease, "protectionReleased", false));
+            assertEquals(WorkspaceWriteLedger.identity(original.getValue()), WorkspaceWriteLedger.identity(map(map(lease, "release"), "identity")));
+            assertEquals(httpRequests.stream().filter(observation -> original.getKey().equals(str(store.get("modelRequest", observation.requestId()), "taskId"))).count(), num(map(finished, "budget"), "usedCalls", 0));
+        }
+        httpRequests.forEach(this::assertOriginalModelLease);
     }
 
     @Test
@@ -525,21 +695,82 @@ class TeamExecutionTest {
     @Test
     void independentProposalsCannotReceiveBroadcastsOrPublishThroughHiddenTeamTools() throws Exception {
         AtomicInteger proposals = new AtomicInteger(); CountDownLatch proposalEntered = new CountDownLatch(1);
+        List<String> roles = List.of("architect", "developer", "tester");
+        List<String> completedProposals = new CopyOnWriteArrayList<>(), completedCritiques = new CopyOnWriteArrayList<>();
+        AtomicInteger syntheses = new AtomicInteger();
         fixture.set((prompt, results, names) -> {
             if (stage(prompt, "PROPOSAL")) {
                 proposalEntered.countDown();
                 assertFalse(prompt.contains("BROADCAST_SECRET")); assertFalse(prompt.contains("OTHER_PROPOSAL_SECRET"));
                 assertFalse(names.contains("delegate_agent")); assertFalse(names.contains("send_team_message")); assertFalse(names.contains("list_team_agents"));
                 if (results.isEmpty()) return call("send_team_message", obj("content", "OTHER_PROPOSAL_SECRET"));
-                assertTrue(result(results, 0).containsKey("error")); proposals.incrementAndGet(); return answer("independent proposal evidence");
+                String role = roles.stream().filter(value -> prompt.contains("阶段 kind=PROPOSAL，role=" + value + "。")).findFirst().orElseThrow();
+                assertTrue(result(results, 0).containsKey("error"));
+                assertFalse(completedProposals.contains(role));
+                completedProposals.add(role);
+                proposals.incrementAndGet();
+                return answer("PROPOSAL_ORIGINAL_" + role);
+            }
+            if (stage(prompt, "CRITIQUE")) {
+                String role = roles.stream().filter(value -> prompt.contains("阶段 kind=CRITIQUE，role=" + value + "。")).findFirst().orElseThrow();
+                assertEquals(3, proposals.get());
+                roles.forEach(value -> assertTrue(prompt.contains("PROPOSAL_ORIGINAL_" + value)));
+                assertFalse(completedCritiques.contains(role));
+                completedCritiques.add(role);
+                return answer("CRITIQUE_ORIGINAL_" + role);
+            }
+            if (stage(prompt, "SYNTHESIS")) {
+                assertEquals(3, completedCritiques.size());
+                roles.forEach(value -> assertTrue(prompt.contains("CRITIQUE_ORIGINAL_" + value)));
+                syntheses.incrementAndGet();
+                return answer("synthesis preserves observed proposals, disagreements and unknowns");
             }
             return ordinary(prompt);
         });
         Map<String, Object> task = task("INDEPENDENT_TEAM", 40, obj("mode", "ROUNDTABLE")); String taskId = str(task, "id"); store.teamMessage(taskId, "USER", "", "before-proposals", "BROADCAST_SECRET", "", ""); engine.action(taskId, "approve", obj());
         // 独立提案真正开始后仍须在原六十秒内完成根收尾，准备阶段另设有界门禁。
         assertTrue(proposalEntered.await(60, TimeUnit.SECONDS), () -> executionWaitFailure(taskId, "root must start an actual independent proposal"));
-        awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE")); assertEquals(3, proposals.get()); assertEquals(1, store.list("teamMessage").size()); assertTrue(store.list("subtask").isEmpty());
+        Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE")); assertEquals(3, proposals.get()); assertEquals(1, store.list("teamMessage").size()); assertTrue(store.list("subtask").isEmpty());
         assertTrue(prompts.stream().anyMatch(prompt -> stage(prompt, "CRITIQUE") && prompt.contains("BROADCAST_SECRET")), "shared input becomes available only after independent proposals"); assertTrue(errors.isEmpty(), errors.toString());
+        assertEquals(roles, completedProposals);
+        assertEquals(roles, completedCritiques);
+        assertEquals(1, syntheses.get());
+        List<String> requestStages = httpRequests.stream().map(observation -> str(store.get("modelRequest", observation.requestId()), "stage")).toList();
+        assertEquals(List.of("proposal-architect", "proposal-architect", "proposal-developer", "proposal-developer", "proposal-tester", "proposal-tester",
+            "critique-architect", "critique-developer", "critique-tester", "synthesis", "implement", "review"), requestStages);
+        for (HttpRequestObservation observation : httpRequests) {
+            assertOriginalModelLease(observation);
+            Map<String, Object> request = store.get("modelRequest", observation.requestId());
+            Map<String, Object> run = store.get("agentRun", str(request, "agentRunId"));
+            assertEquals("SUCCEEDED", request.get("state"));
+            assertEquals(finished.get("taskExecutionId"), request.get("taskExecutionId"));
+            assertFalse(str(run, "inputVersion").isBlank());
+            assertEquals(1, observation.holders().stream().filter(holder -> holder.resources().containsKey("model")).count(), "固定圆桌按实际阶段分轮，上一轮模型租约已结束");
+            assertTrue(observation.holders().stream().filter(holder -> holder.resources().containsKey("model")).allMatch(holder -> str(run, "id").equals(holder.owner().agentRunId())));
+        }
+        List<Map<String, Object>> roundRuns = store.list("agentRun").stream().filter(run -> Set.of("PROPOSAL", "CRITIQUE", "SYNTHESIS").contains(str(run, "kind"))).toList();
+        assertEquals(7, roundRuns.size());
+        for (Map<String, Object> run : roundRuns) {
+            assertEquals("SUCCEEDED", run.get("state"));
+            assertTrue(run.containsKey("endedAt"));
+            Map<String, Object> evidence = objects(finished.get("evidence")).stream().filter(value -> str(run, "stage").equals(str(value, "stage")) && "AGENT".equals(str(value, "kind"))).findFirst().orElseThrow();
+            assertEquals(run.get("inputVersion"), evidence.get("inputVersion"));
+            assertEquals(run.get("role"), evidence.get("role"));
+            assertEquals(run.get("id"), evidence.get("agentRunId"));
+            Map<String, Object> operation = store.get("operation", str(run, "operationId"));
+            assertEquals("ACKNOWLEDGED", operation.get("state"));
+            assertEquals("RELEASED", store.get("workerLease", str(operation, "workerLeaseId")).get("state"));
+        }
+        assertEquals(calls.get(), num(map(finished, "budget"), "usedCalls", 0));
+        assertEquals(httpRequests.size(), store.list("modelRequest").size());
+        assertTrue(peak.get() > 0 && peak.get() <= 2);
+        assertEquals(0, resources.activeModels());
+        assertTrue(resources.diagnostics().holders().isEmpty());
+        assertTrue(resources.diagnostics().waiters().isEmpty());
+        assertTrue(resources.diagnostics().dependencyWaits().isEmpty());
+        Map<String, Object> writeLease = store.get("workspaceWriteLease", str(finished, "workspaceWriteLeaseId"));
+        assertEquals("RELEASED", writeLease.get("state"));
+        assertEquals(WorkspaceWriteLedger.identity(map(map(writeLease, "grant"), "identity")), WorkspaceWriteLedger.identity(map(map(writeLease, "release"), "identity")));
     }
 
     @Test

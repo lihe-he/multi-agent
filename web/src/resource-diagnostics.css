@@ -1,0 +1,41 @@
+.resource-diagnostics { min-width: 0; margin-bottom: 20px; }
+.resource-diagnostic-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 16px; }
+.resource-diagnostic-heading h3 { color: var(--text); font-size: 13px; }
+.resource-diagnostic-heading p, .resource-diagnostic-note, .resource-empty { color: var(--muted); font-size: 10px; line-height: 1.9; }
+.resource-diagnostic-heading p { margin-top: 7px; }
+.resource-diagnostic-heading button { flex-shrink: 0; }
+.resource-diagnostic-note { margin: 12px 0; }
+.resource-capacities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px; margin: 18px 0; }
+.resource-capacities > div { display: flex; flex-direction: column; gap: 7px; border: 1px solid var(--border); border-radius: 6px; padding: 13px; min-width: 0; background: var(--surface-muted); }
+.resource-capacities span { font-family: Consolas, monospace; font-size: 10px; overflow-wrap: anywhere; color: var(--text-secondary); }
+.resource-capacities strong { font-size: 18px; color: var(--text); }
+.resource-capacities small { font-size: 9px; color: var(--muted); }
+.resource-diagnostic-group { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 18px; min-width: 0; }
+.resource-diagnostic-group > header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.resource-diagnostic-group h4 { font-size: 11px; color: var(--text); }
+.resource-diagnostic-group > header > span { font-size: 9px; color: var(--muted); }
+.resource-records { display: grid; gap: 12px; list-style: none; padding: 0; margin: 0; }
+.resource-records > li { border: 1px solid var(--border); border-radius: 6px; padding: 14px; min-width: 0; font-size: 10px; line-height: 1.8; color: var(--text-secondary); }
+.resource-records b { color: var(--text); font-weight: 600; }
+.resource-records h5 { font-size: 10px; color: var(--muted); margin: 10px 0 6px; }
+.resource-records details { margin-top: 9px; }
+.resource-records summary { color: var(--text-secondary); cursor: pointer; overflow-wrap: anywhere; }
+.resource-records p { margin-top: 7px; overflow-wrap: anywhere; }
+.resource-source dl, .resource-identifiers { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 5px 10px; margin: 8px 0; }
+.resource-source dt, .resource-identifiers dt { color: var(--muted); }
+.resource-source dd, .resource-identifiers dd { margin: 0; overflow-wrap: anywhere; font-family: Consolas, monospace; }
+p.resource-identifiers { display: block; font-family: Consolas, monospace; font-size: 9px; color: var(--muted); }
+.resource-amounts { display: flex; gap: 7px; flex-wrap: wrap; margin: 10px 0; }
+.resource-amounts > div { display: flex; gap: 9px; align-items: baseline; padding: 4px 8px; background: var(--surface-muted); border: 1px solid var(--border); border-radius: 4px; min-width: 0; }
+.resource-amounts dt { overflow-wrap: anywhere; font-family: Consolas, monospace; }
+.resource-amounts dd { margin: 0; font-weight: 600; flex-shrink: 0; }
+.resource-dependency { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.resource-lease-record + .resource-lease-record { padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--border); }
+.resource-cycle-edges { padding-left: 20px; }
+.resource-cycle-edges > li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+@media (max-width: 700px) {
+  .resource-diagnostic-heading { flex-direction: column; gap: 12px; }
+  .resource-dependency { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .resource-source dl, .resource-identifiers { grid-template-columns: 64px minmax(0, 1fr); gap: 5px 8px; }
+  .resource-records > li { padding: 12px; }
+}

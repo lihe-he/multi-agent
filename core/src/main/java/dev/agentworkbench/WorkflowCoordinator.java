@@ -1,6 +1,7 @@
 package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.ResourceManager.ResourceOwner;
 import dev.agentworkbench.runtime.AgentToolSession;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import java.time.Duration;
@@ -171,7 +172,7 @@ final class WorkflowCoordinator {
         String version = str(workflow, "baselineVersion");
         Map<String, Object> operation = store.beginOperation(taskId, "workflow", "WORKFLOW_ROOT_SNAPSHOT", str(task, "workspace"));
         String operationId = str(operation, "id");
-        try (var ignored = resources.acquire(Map.of("tool", 1, "process", 1, "write:" + str(task, "workspace"), 1), stopped)) {
+        try (var ignored = resources.acquire(resourceOwner(taskId, "", operationId), Map.of("tool", 1, "process", 1, "write:" + str(task, "workspace"), 1), stopped)) {
             worker.dispatch(operationId, str(task, "workspace"), obj("workflowRunId", runId, "inputVersion", version));
             String copy = runtime.reviewCopy(str(task, "workspace"), taskId, version);
             worker.finish(operationId, "ACKNOWLEDGED", obj("workspace", copy, "inputVersion", version));
@@ -212,7 +213,7 @@ final class WorkflowCoordinator {
             Map<String, Object> inputsOperation = store.beginOperation(taskId, str(store.get("agentRun", runId), "stage"), "WORKFLOW_INPUTS", workspace, runId);
             String inputsId = str(inputsOperation, "id");
             Map<String, Object> inputs;
-            try (var ignored = resources.acquire(Map.of("tool", 1, "process", 1, "write:" + workspace, 1), stopped)) {
+            try (var ignored = resources.acquire(resourceOwner(taskId, runId, inputsId), Map.of("tool", 1, "process", 1, "write:" + workspace, 1), stopped)) {
                 worker.dispatch(inputsId, workspace, obj("workflowRunId", workflowId, "workflowNodeAttemptId", attemptId));
                 List<Map<String, Object>> receipts = new ArrayList<>();
                 for (Map<String, Object> source : sources) {
@@ -432,7 +433,7 @@ final class WorkflowCoordinator {
         Map<String, Object> task = store.get("task", taskId); String workspace = str(task, "workspace");
         if (!runtime.fingerprint(workspace).equals(str(ledger.current(runId), "rootVersion"))) throw new ApiException(409, "整合前根现场存在后续修改，保留原成果并重新核对");
         Map<String, Object> operation = store.beginOperation(taskId, "workflow", "WORKFLOW_INTEGRATE", workspace); String operationId = str(operation, "id");
-        try (var ignored = resources.acquire(Map.of("tool", 1, "process", 1, "write:" + workspace, 1), stopped)) {
+        try (var ignored = resources.acquire(resourceOwner(taskId, "", operationId), Map.of("tool", 1, "process", 1, "write:" + workspace, 1), stopped)) {
             worker.dispatch(operationId, workspace, obj("workflowRunId", runId, "workflowNodeAttemptId", attempt.get("id"), "nodeResultVersion", attempt.get("resultVersion")));
             Map<String, Object> result = runtime.integrateDelegation(str(attempt, "baseWorkspace"), str(attempt, "workspace"), workspace,
                 str(attempt, "resultVersion"), map(attempt, "permissions"));
@@ -443,9 +444,16 @@ final class WorkflowCoordinator {
     private Map<String, Object> workerStep(String taskId, String runId, String kind, String workspace, BooleanSupplier stopped, Work work) throws Exception {
         store.agentRunWaiting(runId, "WAITING_RESOURCE");
         Map<String, Object> operation = store.beginOperation(taskId, str(store.get("agentRun", runId), "stage"), kind, workspace, runId); String operationId = str(operation, "id");
-        try (var ignored = resources.acquire(Map.of("tool", 1, "process", 1, "write:" + workspace, 1), stopped)) {
+        try (var ignored = resources.acquire(resourceOwner(taskId, runId, operationId), Map.of("tool", 1, "process", 1, "write:" + workspace, 1), stopped)) {
             worker.dispatch(operationId, workspace, obj()); Map<String, Object> result = work.run(); worker.finish(operationId, "ACKNOWLEDGED", result); return result;
         } catch (Exception exception) { finishFailedOperation(operationId, exception); throw exception; }
+    }
+
+    private ResourceOwner resourceOwner(String taskId, String runId, String operationId) {
+        if (runId.isBlank()) {
+            return new ResourceOwner("operation:" + operationId, taskId, str(store.get("task", taskId), "taskExecutionId"), "", operationId);
+        }
+        return ResourceOwner.agent(taskId, str(store.get("agentRun", runId), "taskExecutionId"), runId, operationId);
     }
 
     private void finishFailedOperation(String operationId, Exception exception) {

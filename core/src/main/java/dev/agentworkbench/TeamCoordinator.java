@@ -1,6 +1,9 @@
 package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.ResourceManager.DependencyWait;
+import dev.agentworkbench.ResourceManager.ResourceCycleException;
+import dev.agentworkbench.ResourceManager.ResourceOwner;
 import dev.agentworkbench.runtime.AgentToolSession;
 import dev.agentworkbench.runtime.ModelCallObserver;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
@@ -94,6 +97,7 @@ final class TeamCoordinator {
     final class Session implements AgentToolSession {
         private final String taskId;
         private final String runId;
+        private final String taskExecutionId;
         private final String workspace;
         private final Map<String, Object> route;
         private final Map<String, Object> permissions;
@@ -105,6 +109,7 @@ final class TeamCoordinator {
 
         private Session(String taskId, String runId, String workspace, Map<String, Object> route, BooleanSupplier cancelled, int timeoutSeconds) {
             this.taskId = taskId; this.runId = runId; this.workspace = workspace; this.route = route; this.cancelled = cancelled;
+            this.taskExecutionId = str(store.get("agentRun", runId), "taskExecutionId");
             this.permissions = map(store.get("agentRun", runId), "permissions");
             this.sharedTeam = !Set.of("PROPOSAL", "REVIEW", "WORKFLOW_GENERATION", "AGENT_DEFINITION_TRIAL").contains(str(store.get("agentRun", runId), "kind"));
             this.deadline = System.nanoTime() + Duration.ofSeconds(timeoutSeconds).toNanos();
@@ -146,7 +151,7 @@ final class TeamCoordinator {
         @Override
         public AutoCloseable acquireModel() {
             checkCurrent(); store.agentRunWaiting(runId, "WAITING_RESOURCE");
-            ResourceManager.Lease lease = resources.acquire(Map.of("model", 1, "process", 1, "route:" + str(route, "id"), 1), this::stopped);
+            ResourceManager.Lease lease = resources.acquire(resourceOwner(), Map.of("model", 1, "process", 1, "route:" + str(route, "id"), 1), this::stopped);
             try { checkCurrent(); store.agentRunWaiting(runId, "RUNNING"); }
             catch (RuntimeException exception) { lease.close(); throw exception; }
             return () -> {
@@ -158,7 +163,25 @@ final class TeamCoordinator {
         @Override
         public AutoCloseable acquireTool() {
             checkCurrent();
-            return resources.acquire(Map.of("tool", 1, "process", 1, "write:" + workspace, 1), this::stopped);
+            return resources.acquire(resourceOwner(), Map.of("tool", 1, "process", 1, "write:" + workspace, 1), this::stopped);
+        }
+
+        private ResourceOwner resourceOwner() {
+            return ResourceOwner.agent(taskId, taskExecutionId, runId, str(store.get("agentRun", runId), "operationId"));
+        }
+
+        private void awaitDependency(String childId, String reason) throws InterruptedException {
+            Map<String, Object> child = store.subtask(taskId, childId);
+            if (child.containsKey("endedAt")) return;
+            checkCurrent();
+            Map<String, Object> targetRun = store.get("agentRun", str(child, "agentRunId"));
+            ResourceOwner target = ResourceOwner.agent(taskId, str(targetRun, "taskExecutionId"), str(targetRun, "id"), str(targetRun, "operationId"));
+            try (DependencyWait wait = resources.dependencyWait(resourceOwner(), target, reason)) {
+                while (!store.subtask(taskId, childId).containsKey("endedAt")) {
+                    checkCurrent();
+                    Thread.sleep(50);
+                }
+            }
         }
 
         @Override
@@ -251,7 +274,7 @@ final class TeamCoordinator {
         private Map<String, Object> awaitChild(String childId) throws Exception {
             directChild(childId); store.agentRunWaiting(runId, "WAITING_CHILDREN");
             try {
-                while (!store.subtask(taskId, childId).containsKey("endedAt")) { checkCurrent(); Thread.sleep(50); }
+                awaitDependency(childId, "wait_agent");
                 Map<String, Object> result = childResult(taskId, childId);
                 if (!"UNKNOWN".equals(str(result, "state")) && !"CANCELLED".equals(str(result, "state"))) result.put("state", "ACKNOWLEDGED");
                 result.put("agentState", store.subtask(taskId, childId).get("state")); return result;
@@ -271,6 +294,10 @@ final class TeamCoordinator {
                 executionWorker.dispatchTeam(str(operation, "id"), workspace);
                 Map<String, Object> result = runtime.integrateDelegation(str(child, "baseWorkspace"), str(child, "workspace"), workspace, str(child, "resultVersion"), map(child, "permissions"));
                 executionWorker.finishTeam(str(operation, "id"), "ACKNOWLEDGED", result);
+                return result;
+            } catch (ResourceCycleException exception) {
+                Map<String, Object> result = obj("state", "REJECTED", "error", safe(exception));
+                executionWorker.finishTeam(str(operation, "id"), "REJECTED", result);
                 return result;
             } catch (IllegalArgumentException exception) {
                 Map<String, Object> result = obj("state", "REJECTED", "error", safe(exception)); executionWorker.finishTeam(str(operation, "id"), "REJECTED", result); return result;
@@ -311,7 +338,7 @@ final class TeamCoordinator {
             session = session(taskId, runId, str(child, "workspace"), route, cancelled);
             List<Map<String, Object>> inputs = new ArrayList<>(), dependencies = new ArrayList<>();
             for (String dependencyId : strings(child.get("dependsOn"))) {
-                while (!store.subtask(taskId, dependencyId).containsKey("endedAt")) { session.checkCurrent(); Thread.sleep(50); }
+                session.awaitDependency(dependencyId, "dependsOn");
                 Map<String, Object> dependency = store.subtask(taskId, dependencyId);
                 if (!"SUCCEEDED".equals(str(dependency, "state"))) throw new IllegalArgumentException("前置副任务未成功：" + dependencyId);
                 inputs.add(childResult(taskId, dependencyId)); dependencies.add(dependency);
@@ -360,6 +387,7 @@ final class TeamCoordinator {
             reason = safe(exception);
             state = !store.healthy() ? "UNKNOWN" : !preparationId.isBlank() ? finishFailedPreparation(preparationId, exception)
                 : exception instanceof CancellationException ? "CANCELLED" : operationId.isBlank() ? "FAILED" : "UNKNOWN";
+            if (exception instanceof ResourceCycleException && "FAILED".equals(state)) state = "WAITING_INPUT";
             if (!operationId.isBlank() && store.healthy()) executionWorker.finish(operationId, state.equals("UNKNOWN") ? "UNKNOWN" : "ACKNOWLEDGED", obj("error", reason));
         } finally {
             if (session != null) {
