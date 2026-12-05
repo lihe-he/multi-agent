@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowDownToLine, GitBranch, Plus, Upload } from 'lucide-react';
-import { api, post } from './api';
+import { api, currentConnection, post } from './api';
 import type { AgentDefinition, Project } from './types';
 import { Badge, Empty, Field, formatTime, Modal, SaveButton, SectionHeading, shortHash } from './ui';
 import { WorkflowNodes, workflowPath, workflowVersionPath } from './WorkflowPicker';
@@ -147,6 +147,16 @@ export function WorkflowEditor({ title, projects, actors, projectId: initialProj
   const [checked, setChecked] = useState<Validation | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const connection = currentConnection();
+  const [checkedConnection, setCheckedConnection] = useState(connection);
+  const epoch = useRef(0), mounted = useRef(false);
+  const valid = checkedConnection === connection && checked?.valid;
+  useEffect(() => {
+    mounted.current = true; ++epoch.current; setChecked(null); setBusy(false);
+    const hide = () => { ++epoch.current; setChecked(null); setBusy(false); setError('流程检查已暂停，请重新校验。'); };
+    window.addEventListener('pagehide', hide);
+    return () => { mounted.current = false; ++epoch.current; window.removeEventListener('pagehide', hide); };
+  }, [connection]);
   const availableActors = actors.filter(actor => actor.enabled && actor.capabilities.includes('read') && (!actor.projectId || actor.projectId === projectId));
   function values(): EditValues {
     if (new Blob([script]).size > maxJsonBytes) throw new Error('流程 DSL 不能超过 1 MB。');
@@ -156,18 +166,22 @@ export function WorkflowEditor({ title, projects, actors, projectId: initialProj
     return { name: name.trim(), projectId, enabled, dsl };
   }
   async function validate() {
+    const generation = ++epoch.current;
+    const current = () => mounted.current && generation === epoch.current && connection === currentConnection();
     setBusy(true); setChecked(null); setError('');
-    try { const { dsl, projectId } = values(); setChecked(await post<Validation>('/workflows/validate', { dsl, projectId })); }
-    catch (error) { setError((error as Error).message); } finally { setBusy(false); }
+    try { const { dsl, projectId } = values(); const result = await post<Validation>('/workflows/validate', { dsl, projectId }); if (current()) { setChecked(result); setCheckedConnection(connection); } }
+    catch (error) { if (current()) setError((error as Error).message); } finally { if (current()) setBusy(false); }
   }
   async function submit(event: FormEvent) {
-    event.preventDefault(); if (busy || !checked?.valid || !name.trim()) return;
+    event.preventDefault(); if (busy || !valid || !name.trim() || connection !== currentConnection()) return;
+    const generation = ++epoch.current;
+    const current = () => mounted.current && generation === epoch.current && connection === currentConnection();
     setBusy(true); setError('');
     try {
       const value = values();
       const result = publish ? await publish(value) : await post<WorkflowSaved>('/workflows', { ...value, ...(definition ? { id: definition.id, expectedVersion: definition.version } : {}) });
-      onSaved(result);
-    } catch (error) { setError((error as Error).message); } finally { setBusy(false); }
+      if (current()) onSaved(result);
+    } catch (error) { if (current()) setError((error as Error).message); } finally { if (current()) setBusy(false); }
   }
   return <Modal wide title={title} description="用 JSON 声明节点、依赖、范围和调用上限。发布后可为任务选择此版本。" onClose={() => { if (!busy) onClose(); }}>
     <form onSubmit={submit}><div className="form-body workflow-stack">
@@ -178,11 +192,12 @@ export function WorkflowEditor({ title, projects, actors, projectId: initialProj
       {!definition && !version && !proposal && <div className="workflow-inline"><Field label="起步节点职责"><select disabled={busy} value={actorId} onChange={event => setActorId(event.target.value)}>
         <option value="">选择一个可读职责</option>{availableActors.map(actor => <option key={actor.id} value={actor.id}>{actor.name} · {actor.id} v{actor.version}</option>)}
       </select></Field><button type="button" className="button secondary small" disabled={!actorId || !!script || busy} onClick={() => { const actor = availableActors.find(item => item.id === actorId); if (actor) { setScript(json(starter(actor))); setChecked(null); } }}>插入调查节点</button></div>}
-      <Field label="流程 DSL（JSON）" hint="可从内置模板复制。校验会检查依赖环、职责版本、范围、能力和逻辑输入输出。"><textarea className="mono" rows={16} spellCheck={false} required disabled={busy} value={script} onChange={event => { setScript(event.target.value); setChecked(null); }} /></Field>
+      <Field label="流程 DSL（JSON）" hint="可从内置模板复制。可选 resources 为阶段资源登记中的 UUID 清单（最多 16 项，每项一份）；不可与 delegate 或 mcp 声明共用。校验仍检查依赖、职责、权限和输入输出。"><textarea className="mono" rows={16} spellCheck={false} required disabled={busy} value={script} onChange={event => { setScript(event.target.value); setChecked(null); }} /></Field>
+      <p className="form-note">资源编号可在「资源与运行状态 → Workflow 阶段资源登记」中复制。预约覆盖完整原节点尝试；模型、工具仍按原调用取得容量。登记不增加外部访问权限。</p>
       {!proposal && <label className="checkbox-row"><input type="checkbox" disabled={busy} checked={enabled} onChange={event => setEnabled(event.target.checked)} />允许任务选择此流程</label>}
-      {checked?.valid && <div className="workflow-stack" role="status"><p className="form-note">流程校验通过 · 执行顺序：{checked.order?.join(' → ')}</p>{checked.dsl && <WorkflowNodes dsl={checked.dsl} />}</div>}
+      {valid && <div className="workflow-stack" role="status"><p className="form-note">流程校验通过 · 执行顺序：{checked?.order?.join(' → ')}</p>{checked?.dsl && <WorkflowNodes dsl={checked.dsl} />}</div>}
       {(error || checked?.errors.length) ? <p className="form-error" role="alert">{error || checked?.errors.join('；')}</p> : null}
-    </div><footer><button type="button" className="button secondary" disabled={busy} onClick={onClose}>取消</button><button type="button" className="button secondary" disabled={busy || !script.trim()} onClick={validate}>校验流程</button><SaveButton busy={busy} disabled={!checked?.valid || !name.trim()}>发布流程</SaveButton></footer></form>
+    </div><footer><button type="button" className="button secondary" disabled={busy} onClick={onClose}>取消</button><button type="button" className="button secondary" disabled={busy || !script.trim()} onClick={validate}>校验流程</button><SaveButton busy={busy} disabled={!valid || !name.trim()}>发布流程</SaveButton></footer></form>
   </Modal>;
 }
 

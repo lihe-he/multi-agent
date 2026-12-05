@@ -1,10 +1,12 @@
 import type { AgentDefinition, AgentPermission, Route } from './types';
+import type { StageResourceBinding, WorkflowResourceLease } from './stage-resources';
 
 export interface WorkflowNode {
   id: string; kind: string; title: string; role: string; goal: string;
   definitionId: string; definitionVersion: number; dependencies: string[];
   inputs: string[]; outputs: string[]; scope: string[]; permissions: string[];
   maxCalls: number; timeoutSeconds: number; acceptance: string[]; termination: string;
+  resources?: string[];
 }
 export interface WorkflowDsl {
   dslVersion: number; inputs: string[]; maxParallel: number; nodes: WorkflowNode[];
@@ -21,8 +23,9 @@ export interface WorkflowVersion {
 export type WorkflowRevision = Pick<WorkflowVersion, 'id' | 'definitionId' | 'version' | 'name' | 'digest' | 'source' | 'sourceVersionId' | 'createdAt' | 'nodeCount'>;
 export interface WorkflowSnapshot {
   protocolVersion: number; definitionId: string; version: number; name: string;
+  projectId?: string;
   digest: string; snapshotDigest: string; dsl?: WorkflowDsl; agentDefinitions?: AgentDefinition[];
-  bindings?: { nodeId: string; actor: AgentDefinition; routeSnapshot: Route; permissions: AgentPermission }[];
+  bindings?: { nodeId: string; actor: AgentDefinition; routeSnapshot: Route; permissions: AgentPermission; resources?: StageResourceBinding[]; resourceScope?: 'WORKFLOW_NODE_ATTEMPT' }[];
 }
 export interface WorkflowVersionSelection {
   definitionId: string; version: number; digest: string;
@@ -37,6 +40,7 @@ export interface WorkflowRouteIdentity {
 export interface WorkflowReadinessNode {
   id: string; title: string; rootInputs: string[]; inputs: string[]; blockers: string[];
   route?: WorkflowRouteIdentity;
+  resources?: StageResourceBinding[]; resourceScope?: 'WORKFLOW_NODE_ATTEMPT';
 }
 export interface WorkflowReadiness {
   rootRoute: WorkflowRouteIdentity; blockers: string[];
@@ -53,6 +57,7 @@ export interface WorkflowAttempt {
   state: string; node: WorkflowNode; agentRunId: string; evidenceId?: string;
   permissions: AgentPermission; ancestorNodeIds: string[]; inputVersion?: string; resultVersion?: string;
   createdAt: string; endedAt?: string; reason?: string; integrationState: string;
+  taskExecutionId?: string; dispatchActionId?: string; workflowResourceLeases?: WorkflowResourceLease[];
   inputs?: Record<string, { sourceNodeId: string; sourceAttemptId: string; evidenceId: string; output?: string }>;
 }
 export interface WorkflowProposal {

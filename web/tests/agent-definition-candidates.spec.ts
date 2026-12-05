@@ -1,10 +1,38 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 import type { AgentDefinition } from '../src/types';
 import { candidateContent, createCandidateProtocol } from './agent-definition-candidate-fixture';
 
+type ConnectionEvent = { event: string; atMs: number; path: string; requestId: number; status?: number; error?: string; timing?: ReturnType<Request['timing']> };
+const connectionDiagnostics = new WeakMap<Page, ConnectionEvent[]>();
+
+function observeConnectionRequests(page: Page) {
+  const events: ConnectionEvent[] = [], requests = new WeakMap<Request, number>();
+  const startedAt = performance.now(); let nextRequest = 0;
+  connectionDiagnostics.set(page, events);
+  function record(event: string, request: Request, details: Partial<ConnectionEvent> = {}) {
+    const path = new URL(request.url()).pathname;
+    if (!path.endsWith('/workbench-config.json') && !path.endsWith('/api/state')) return;
+    let requestId = requests.get(request);
+    if (requestId === undefined) { requestId = ++nextRequest; requests.set(request, requestId); }
+    events.push({ event, atMs: Math.round(performance.now() - startedAt), path, requestId, ...details });
+  }
+  page.on('request', request => record('request', request));
+  page.on('response', response => record('response', response.request(), { status: response.status() }));
+  page.on('requestfinished', request => record('request-finished', request, { timing: request.timing() }));
+  page.on('requestfailed', request => record('request-failed', request, { error: request.failure()?.errorText, timing: request.timing() }));
+}
+
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus) return;
+  const banner = await page.locator('.connection-banner').allTextContents().catch(() => []);
+  await testInfo.attach('candidate-connection-failure', { body: JSON.stringify({ fixture: 'agent-definition-candidates.spec.ts owns runtime config and /api state',
+    connectionBanner: banner, events: connectionDiagnostics.get(page) || [] }, null, 2), contentType: 'application/json' });
+});
+
 async function fixture(page: Page, capabilities = ['read', 'search', 'write'], withSamples = true) {
+  observeConnectionRequests(page);
   const project = { id: 'candidate-project', name: '候选试运行项目', path: 'fixture-only' };
   const route = { id: 'candidate-route', name: '已确认 API 路由', engine: 'API', model: 'candidate-model', version: 1, enabled: true };
   const definitions: AgentDefinition[] = [{ id: 'candidate-auditor', version: 3, name: '候选核查员', role: 'reviewer', instructions: '核对真实文件和原始证据。<script>literal data</script>', capabilities, scope: ['src/**'], maxCalls: 5, enabled: true, projectId: project.id, routeId: route.id }];

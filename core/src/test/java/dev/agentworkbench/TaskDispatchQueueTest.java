@@ -290,7 +290,8 @@ class TaskDispatchQueueTest {
     void schemaTenInstallsWorkflowIndexesAndKeepsOriginalPendingAction() throws Exception {
         Map<String, Object> action = enqueue(), task = store.get("task", taskId); store.close();
         Set<String> indexes = Set.of("entities_workflow_generation", "entities_workflow_run_task", "entities_workflow_node_attempt",
-            "entities_workflow_node_active", "entities_workflow_nodes_run", "entities_workflow_proposal_source");
+            "entities_workflow_node_active", "entities_workflow_nodes_run", "entities_workflow_resource_attempt", "entities_workflow_resource_task",
+            "entities_workflow_proposal_source");
         for (String index : indexes) sql("DROP INDEX " + index);
         sql("PRAGMA user_version=10");
         store = new ExecutionStore(new ObjectMapper(), directory.toString());

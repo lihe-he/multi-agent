@@ -4,11 +4,13 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发候选版本为 **0.2.0-alpha.60**。“资源与设置 → 资源与运行状态”可以读取实际持有租约、待申请动作、Team 依赖、资源不足与最近的循环拒绝，并核对原任务和 AgentRun。容量感知检测只拒绝最新尚未派发的闭环等待，原租约与写入保护由原执行收尾。快照通过手动刷新更新，断连和连接切换清除旧数据；范围与剩余边界见[资源诊断约定](./docs/resource-diagnostics-contract.md)。完整 T25、T26 仍须完成阶段资源声明、外部保护等待图及远端 UNKNOWN 的全局占用验收。
+当前开发候选版本为 **0.2.0-alpha.61**。“资源与设置 → 资源与运行状态”可以登记适用于明确项目的 Workflow 逻辑容量，并在流程节点的 `resources` 中引用稳定编号。任务固定资源版本；实际节点在首次 Worker 动作前申请整组预约，完整收尾后释放。等待时取消不发送该节点的模型请求或扣减预算；UNKNOWN 保留原预约，核心重启后恢复原租约身份，核对原任务、进程和外部效果后才显式释放。容量、项目范围及完整边界见[节点资源预约协议](./docs/stage-resource-contract.md)。
+
+同一设置页可以读取实际持有租约、待申请动作、Team 依赖、资源不足与最近的循环拒绝，并核对原任务和 AgentRun。容量感知检测只拒绝最新尚未派发的闭环等待，原租约与写入保护由原执行收尾。快照通过手动刷新更新，断连和连接切换清除旧数据；恢复校验失败会显示新资源准入已封闭。范围见[资源诊断约定](./docs/resource-diagnostics-contract.md)。完整 T25、T26 仍须完成自然反向资源链、外部保护等待图及远端 UNKNOWN 的全局占用验收。
 
 职责编辑、Markdown 导入与历史恢复先建立不可变候选，选取已确认且完整收尾的样例，核对权限、范围、路由和调用上限后，在独立 Git 副本真实试运行，再明确发布正式版本。首版以实际工具回执核对 read/search/write；命令、委派、MCP 等未覆盖能力会阻止发布。试运行沿用样例原根累计开发预算，保留验证预留；旧任务与 Workflow 继续使用原固定职责快照。纯停用仍可即时撤权，回执未确认时先沿稳定编号读取原事实。版本浏览、完整预览和 `.md` 导出继续保留，范围与入口见[职责协议](./docs/team-contract.md)。
 
-Workflow 的只读 `REFLECT` 和有界证据核查沿用原预算，进入核查后撤销原阶段输入桥；不同提案文本不被解释为独立证据。具体边界见[流程协议](./docs/workflow-contract.md)。alpha.60 的生产 Web 402/402、同 JAR 原协议 41/41 和真实资源 HTTP/浏览器 6/6 项检查通过；受影响 Java 首批 176 项中两个新增测试期望失败与修正后 6/6 分别保存，不合计为完整核心回归。[本机验收范围](./docs/qa/alpha60-resource-diagnostics-win32.json)和 alpha.59 原提交的[三平台 CI 记录](./docs/qa/alpha59-ci-c905aec.json)分别记录，后者 Windows/Ubuntu 成功、macOS 一项界面初始化失败。
+Workflow 的只读 `REFLECT` 和有界证据核查沿用原预算，进入核查后撤销原阶段输入桥；不同提案文本不被解释为独立证据。具体边界见[流程协议](./docs/workflow-contract.md)。alpha.61 的生产 Web 431/431 与真实节点资源 HTTP、Worker、重启及生产浏览器 10/10 项检查通过；准确核心、最终包及原失败分别见[本版验收范围](./docs/qa/alpha61-stage-resources-win32.json)。alpha.60 原提交的[三平台 CI 记录](./docs/qa/alpha60-ci-12ef3cd.json)为 Windows/Ubuntu 成功、macOS 一项连接初始化失败；本版增加阶段诊断，原五秒期限继续覆盖配置请求与正文解析，尚未证实 macOS 原失败的具体原因。
 
 知识页的公共 TypeScript 符号查询已支持定义与引用续查，沿用固定 5.7.2 引擎、不可变输入、当前授权及原查询视图。正常异步状态变化会重新核验，持续竞争、失效授权和损坏证明仍明确拒绝。查询可以分页、重开读取并选入项目任务；缺配置、超限、取消、失败和停止未知均保存独立状态。任务查询 API 仅分析当前获准的 READY 工作区。范围与运行入口见[公共符号查询约定](./docs/public-symbol-query-contract.md)。
 
@@ -58,7 +60,7 @@ alpha.19 生产提交 `eb666f4` 的 Windows、macOS、Linux CI 已通过，三�
 
 计划确认与显式继续同事务保存根执行尝试和待派发动作。未领取动作可跨重启保留原编号，门禁满足后领取一次；已领取后缺少结果保持 UNKNOWN，核对后继续建立新尝试并沿用累计预算。“任务派发”页和 ZIP 保存完整历史，执行结束与人工验收分别记录。边界见[根派发协议](./docs/task-dispatch-contract.md)。
 
-创建任务可从实际本地或远程分支选择提交，以独立 clone 或锁定的 detached Git worktree 执行。计划保存所选 SHA、源文件与 index 快照，排队期间源变化会要求重新确认；完整 READY 现场在核对原目录、关联、归属和内容后可复用，原未知尝试与规则保留在历史和 ZIP 中。SQLite schema 为 17，API 与 Worker 帧协议仍为 1；旧核心不能打开新库。协议见[启动现场约定](./docs/workspace-selection-contract.md)。
+创建任务可从实际本地或远程分支选择提交，以独立 clone 或锁定的 detached Git worktree 执行。计划保存所选 SHA、源文件与 index 快照，排队期间源变化会要求重新确认；完整 READY 现场在核对原目录、关联、归属和内容后可复用，原未知尝试与规则保留在历史和 ZIP 中。SQLite schema 为 18，API 与 Worker 帧协议仍为 1；旧核心不能打开新库。协议见[启动现场约定](./docs/workspace-selection-contract.md)。
 
 原 Worker 从准备到根收尾持有实际文件锁，写入意图与根领取、授予与操作 ACK 分别同事务保存。模型容量释放和客户端退出保留根保护；丢失回执保持原 UNKNOWN，核对原进程及效果后释放保护，下一次恢复建立新的写入编号。Worker 页、请求/MCP 来源和 ZIP 可查看完整记录，边界见[根写入保护协议](./docs/workspace-write-contract.md)。当前目录执行、跨核心共享现场协调与完整 worktree 归档恢复继续实施。
 

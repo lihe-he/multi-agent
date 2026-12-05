@@ -12,7 +12,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import static dev.agentworkbench.Json.*;
+import static dev.agentworkbench.Json.map;
+import static dev.agentworkbench.Json.obj;
+import static dev.agentworkbench.Json.str;
+import static dev.agentworkbench.Json.strings;
 
 /**
  * Workflow 定义只描述有界节点和依赖；必要验证、独立审查与人工验收由根任务保留。
@@ -22,7 +25,7 @@ final class WorkflowDsl {
     static final Set<String> KINDS = Set.of("INVESTIGATE", "DESIGN", "PROPOSAL", "CRITIQUE", "SYNTHESIS", "REFLECT", "IMPLEMENT");
     private static final Set<String> ROOT_FIELDS = Set.of("dslVersion", "inputs", "maxParallel", "nodes");
     private static final Set<String> NODE_FIELDS = Set.of("id", "kind", "title", "role", "goal", "definitionId", "definitionVersion",
-        "dependencies", "inputs", "outputs", "scope", "permissions", "maxCalls", "timeoutSeconds", "acceptance", "termination");
+        "dependencies", "inputs", "outputs", "scope", "permissions", "maxCalls", "timeoutSeconds", "acceptance", "termination", "resources");
     static final Set<String> ROOT_INPUTS = Set.of("goal", "contract", "context", "baseline");
     private static final Set<String> RESERVED_IDS = Set.of("baseline", "workflow", "verify", "review", "delivery", "prepare");
 
@@ -51,6 +54,8 @@ final class WorkflowDsl {
             if (!permissions.contains("read")) throw bad(id + " 需要读取已有现场的能力");
             if (!"IMPLEMENT".equals(kind) && permissions.stream().anyMatch(permission -> Set.of("write", "verify", "mcp").contains(permission))) throw bad(id + " 的只读阶段不能申请写入、命令或 MCP 能力");
             if ("PROPOSAL".equals(kind) && permissions.contains("delegate")) throw bad("独立提案不共享团队委派能力");
+            List<String> resources = node.containsKey("resources") ? StageResourceCatalog.resourceIds(node.get("resources")) : List.of();
+            if (!resources.isEmpty() && permissions.stream().anyMatch(permission -> Set.of("delegate", "mcp").contains(permission))) throw bad(id + " 的阶段资源预约暂不支持委派或 MCP 能力组合");
             List<String> scope = AgentPermissions.scope(list(node, "scope", 100, 300, true));
             List<String> dependencies = list(node, "dependencies", 64, 64, false);
             List<String> inputs = list(node, "inputs", 64, 128, false), outputs = list(node, "outputs", 16, 128, true);
@@ -61,11 +66,13 @@ final class WorkflowDsl {
             for (String name : inputs) product(name);
             String definition = text(node, "definitionId", 100);
             if (!definition.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")) throw bad("Agent 定义编号无效");
-            nodes.add(obj("id", id, "kind", kind, "title", text(node, "title", 180), "role", role, "goal", text(node, "goal", 12000),
+            Map<String, Object> normalizedNode = obj("id", id, "kind", kind, "title", text(node, "title", 180), "role", role, "goal", text(node, "goal", 12000),
                 "definitionId", definition, "definitionVersion", integer(node, "definitionVersion", -1, 1, Integer.MAX_VALUE),
                 "dependencies", dependencies, "inputs", inputs, "outputs", outputs, "scope", scope, "permissions", permissions,
                 "maxCalls", integer(node, "maxCalls", 8, 1, 1000), "timeoutSeconds", integer(node, "timeoutSeconds", 900, 1, 900),
-                "acceptance", list(node, "acceptance", 16, 4000, true), "termination", text(node, "termination", 4000)));
+                "acceptance", list(node, "acceptance", 16, 4000, true), "termination", text(node, "termination", 4000));
+            if (!resources.isEmpty()) normalizedNode.put("resources", resources);
+            nodes.add(normalizedNode);
         }
         Map<String, Map<String, Object>> byId = byId(nodes);
         for (Map<String, Object> node : nodes) for (String dependency : strings(node.get("dependencies"))) {

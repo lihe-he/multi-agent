@@ -2,11 +2,20 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import static dev.agentworkbench.Json.*;
+import static dev.agentworkbench.Json.bool;
+import static dev.agentworkbench.Json.id;
+import static dev.agentworkbench.Json.map;
+import static dev.agentworkbench.Json.now;
+import static dev.agentworkbench.Json.num;
+import static dev.agentworkbench.Json.obj;
+import static dev.agentworkbench.Json.objects;
+import static dev.agentworkbench.Json.str;
+import static dev.agentworkbench.Json.strings;
 
 /**
  * 流程版本固定 DSL 与职责定义；执行授权仍由任务创建和运行门禁分别核验。
@@ -16,9 +25,12 @@ final class WorkflowCatalog {
     private static final Set<String> VERSION_FIELDS = Set.of("definitionId", "version", "digest");
     private static final Set<String> SELECTION_FIELDS = Set.of("definitionId", "version", "digest", "rootRouteVersion", "allowedRouteVersions", "allowedRouteIds");
     private final ExecutionStore store;
+    private final StageResourceCatalog stageResources;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    WorkflowCatalog(ExecutionStore store) { this.store = store; }
+    WorkflowCatalog(ExecutionStore store) { this.store = store; stageResources = new StageResourceCatalog(store); }
+
+    StageResourceCatalog stageResources() { return stageResources; }
 
     void defaults() {
         Map<String, Map<String, Object>> actors = new LinkedHashMap<>();
@@ -61,17 +73,25 @@ final class WorkflowCatalog {
     Map<String, Object> validate(Map<String, Object> input) {
         try {
             Map<String, Object> normalized = WorkflowDsl.normalize(input);
+            requireResources(normalized, "");
             return obj("valid", true, "errors", List.of(), "dsl", normalized,
                 "order", WorkflowDsl.order(objects(normalized.get("nodes"))), "dslDigest", WorkflowDsl.digest(normalized, mapper));
         } catch (ApiException exception) { return obj("valid", false, "errors", List.of(exception.getMessage())); }
     }
 
     Map<String, Object> validateDefinition(Map<String, Object> input) {
+        synchronized (store) { return validateDefinitionLocked(input); }
+    }
+
+    private Map<String, Object> validateDefinitionLocked(Map<String, Object> input) {
         if (!Set.of("dsl", "projectId").containsAll(input.keySet()) || !(input.get("dsl") instanceof Map<?, ?>)
                 || input.containsKey("projectId") && !(input.get("projectId") instanceof String)) throw new ApiException(400, "流程校验需要 DSL 对象和项目归属");
         String projectId = str(input, "projectId"); if (!projectId.isBlank()) store.get("project", projectId);
         Map<String, Object> checked = validate(map(input, "dsl"));
-        if (bool(checked, "valid", false)) try { checked.put("agentDefinitions", actors(map(checked, "dsl"), projectId)); }
+        if (bool(checked, "valid", false)) try {
+            checked.put("agentDefinitions", actors(map(checked, "dsl"), projectId));
+            requireResources(map(checked, "dsl"), projectId);
+        }
         catch (ApiException exception) { checked.put("valid", false); checked.put("errors", List.of(exception.getMessage())); }
         return checked;
     }
@@ -94,6 +114,10 @@ final class WorkflowCatalog {
     }
 
     private Map<String, Object> save(Map<String, Object> input, String source, String sourceVersionId, Map<String, Object> publication) {
+        synchronized (store) { return saveLocked(input, source, sourceVersionId, publication); }
+    }
+
+    private Map<String, Object> saveLocked(Map<String, Object> input, String source, String sourceVersionId, Map<String, Object> publication) {
         if (input == null || !EDIT_FIELDS.containsAll(input.keySet())) throw new ApiException(400, "Workflow 编辑包含未支持的字段");
         if (!(input.get("dsl") instanceof Map<?, ?> record) || record.keySet().stream().anyMatch(key -> !(key instanceof String))) throw new ApiException(400, "Workflow DSL 必须为对象");
         if (input.containsKey("enabled") && !(input.get("enabled") instanceof Boolean)) throw new ApiException(400, "enabled 必须为布尔值");
@@ -108,6 +132,7 @@ final class WorkflowCatalog {
         String name = requiredText(input, "name", 160);
         Map<String, Object> normalized = WorkflowDsl.normalize(map(record));
         List<Map<String, Object>> actors = actors(normalized, projectId);
+        requireResources(normalized, projectId);
         int next = expected + 1; String versionId = definitionId + ":v" + next;
         Map<String, Object> definition = obj("id", definitionId, "version", next, "currentVersionId", versionId,
             "name", name, "projectId", projectId, "enabled", bool(input, "enabled", true), "updatedAt", now(),
@@ -137,6 +162,10 @@ final class WorkflowCatalog {
      * 任务固定流程、职责和发送路由，节点能力严格取阶段、根授权与职责的交集。
      */
     Map<String, Object> snapshot(Map<String, Object> task, Map<String, Object> selection) {
+        synchronized (store) { return snapshotLocked(task, selection); }
+    }
+
+    private Map<String, Object> snapshotLocked(Map<String, Object> task, Map<String, Object> selection) {
         if (!SELECTION_FIELDS.containsAll(selection.keySet())) throw new ApiException(400, "流程选择包含未支持的字段");
         Map<String, Object> version = selectedVersion(task, selection);
         if (selection.containsKey("allowedRouteIds")) {
@@ -170,11 +199,18 @@ final class WorkflowCatalog {
             if (objects(map(task, "mcpAuthorization").get("bindings")).isEmpty()) actual.remove("mcp");
             permissions.put("capabilities", actual);
             if (!actual.contains("read")) throw new ApiException(403, "节点没有根授权允许的读取能力");
-            bindings.add(obj("nodeId", node.get("id"), "actor", actor, "routeSnapshot", new LinkedHashMap<>(route), "permissions", permissions));
+            Map<String, Object> binding = obj("nodeId", node.get("id"), "actor", actor, "routeSnapshot", new LinkedHashMap<>(route), "permissions", permissions);
+            List<String> resourceIds = resources(node);
+            if (!resourceIds.isEmpty()) {
+                String projectId = requiredText(task, "projectId", 100);
+                binding.putAll(obj("resources", stageResources.bindings(resourceIds, projectId), "resourceScope", "WORKFLOW_NODE_ATTEMPT"));
+            }
+            bindings.add(binding);
         }
         Map<String, Object> snapshot = obj("protocolVersion", 1, "definitionId", version.get("definitionId"), "version", version.get("version"),
             "versionId", version.get("id"), "name", version.get("name"), "digest", version.get("digest"), "dsl", version.get("dsl"),
             "agentDefinitions", version.get("agentDefinitions"), "bindings", bindings, "createdAt", now());
+        if (bindings.stream().anyMatch(binding -> binding.containsKey("resources"))) snapshot.put("projectId", task.get("projectId"));
         snapshot.put("snapshotDigest", snapshotDigest(snapshot));
         return snapshot;
     }
@@ -183,6 +219,10 @@ final class WorkflowCatalog {
      * 只检查路由和职责，按节点展示实际接收者与声明输入，不发起模型调用。
      */
     Map<String, Object> readiness(Map<String, Object> task, Map<String, Object> selection) {
+        synchronized (store) { return readinessLocked(task, selection); }
+    }
+
+    private Map<String, Object> readinessLocked(Map<String, Object> task, Map<String, Object> selection) {
         if (!selection.keySet().equals(VERSION_FIELDS)) throw new ApiException(400, "流程路由检查需要固定版本及摘要");
         RoutePlan plan = resolveRoutes(task, selectedVersion(task, selection));
         List<String> blockers = new ArrayList<>();
@@ -191,10 +231,19 @@ final class WorkflowCatalog {
         for (NodeRoute resolved : plan.nodes()) {
             Map<String, Object> node = resolved.node();
             List<String> inputs = strings(node.get("inputs"));
-            List<String> nodeBlockers = resolved.blocker().isEmpty() ? List.of() : List.of(resolved.blocker());
-            if (!nodeBlockers.isEmpty()) blockers.add(str(node, "title") + "：" + resolved.blocker());
+            List<String> nodeBlockers = new ArrayList<>();
+            if (!resolved.blocker().isEmpty()) nodeBlockers.add(resolved.blocker());
             Map<String, Object> preview = obj("id", node.get("id"), "title", node.get("title"), "inputs", inputs,
                 "rootInputs", inputs.stream().filter(WorkflowDsl.ROOT_INPUTS::contains).toList(), "blockers", nodeBlockers);
+            List<String> resourceIds = resources(node);
+            if (!resourceIds.isEmpty()) {
+                preview.putAll(obj("resources", List.of(), "resourceScope", "WORKFLOW_NODE_ATTEMPT"));
+                try {
+                    String projectId = requiredText(task, "projectId", 100);
+                    preview.put("resources", stageResources.bindings(resourceIds, projectId));
+                } catch (ApiException exception) { nodeBlockers.add(exception.getMessage()); }
+            }
+            for (String blocker : nodeBlockers) blockers.add(str(node, "title") + "：" + blocker);
             if (resolved.route() != null) preview.put("route", routeIdentity(resolved.route()));
             nodes.add(preview);
         }
@@ -267,14 +316,19 @@ final class WorkflowCatalog {
     private record RoutePlan(String rootBlocker, List<NodeRoute> nodes, Map<String, Map<String, Object>> extraRoutes) { }
 
     String snapshotDigest(Map<String, Object> snapshot) {
-        return WorkflowDsl.digest(obj("definitionId", snapshot.get("definitionId"), "version", snapshot.get("version"), "digest", snapshot.get("digest"),
-            "dsl", snapshot.get("dsl"), "agentDefinitions", snapshot.get("agentDefinitions"), "bindings", snapshot.get("bindings")), mapper);
+        Map<String, Object> content = obj("definitionId", snapshot.get("definitionId"), "version", snapshot.get("version"), "digest", snapshot.get("digest"),
+            "dsl", snapshot.get("dsl"), "agentDefinitions", snapshot.get("agentDefinitions"), "bindings", snapshot.get("bindings"));
+        if (snapshot.containsKey("projectId")) content.put("projectId", snapshot.get("projectId"));
+        return WorkflowDsl.digest(content, mapper);
     }
 
     Map<String, Object> binding(Map<String, Object> snapshot, String nodeId) {
-        if (!str(snapshot, "snapshotDigest").equals(snapshotDigest(snapshot))) throw new ApiException(409, "任务固定流程内容已变化，停止执行并核对");
-        return objects(snapshot.get("bindings")).stream().filter(binding -> nodeId.equals(str(binding, "nodeId"))).findFirst()
-            .orElseThrow(() -> new ApiException(409, "流程缺少节点职责与权限快照"));
+        synchronized (store) {
+            if (!str(snapshot, "snapshotDigest").equals(snapshotDigest(snapshot))) throw new ApiException(409, "任务固定流程内容已变化，停止执行并核对");
+            requireResourceBindings(snapshot);
+            return objects(snapshot.get("bindings")).stream().filter(binding -> nodeId.equals(str(binding, "nodeId"))).findFirst()
+                .orElseThrow(() -> new ApiException(409, "流程缺少节点职责与权限快照"));
+        }
     }
 
     List<Map<String, Object>> definitions(String projectId) {
@@ -374,6 +428,46 @@ final class WorkflowCatalog {
             }
             return new ArrayList<>(pinned.values());
         }
+    }
+
+    private void requireResources(Map<String, Object> normalized, String projectId) {
+        for (Map<String, Object> node : objects(normalized.get("nodes"))) {
+            List<String> ids = resources(node);
+            if (!ids.isEmpty()) stageResources.bindings(ids, projectId);
+        }
+    }
+
+    private List<String> resources(Map<String, Object> node) {
+        return node.containsKey("resources") ? StageResourceCatalog.resourceIds(node.get("resources")) : List.of();
+    }
+
+    /**
+     * 声明和固定资源逐节点对应；历史读取不借用当前启用版本，也不补写旧快照字段。
+     */
+    private void requireResourceBindings(Map<String, Object> snapshot) {
+        Map<String, Object> normalized;
+        try { normalized = WorkflowDsl.normalize(map(snapshot, "dsl")); }
+        catch (ApiException exception) { throw new ApiException(409, "任务固定流程结构不完整，请保留原内容核对"); }
+        if (!(snapshot.get("bindings") instanceof List<?> values) || values.size() > 64) throw new ApiException(409, "任务固定节点绑定不完整");
+        Map<String, Map<String, Object>> nodes = WorkflowDsl.byId(objects(normalized.get("nodes")));
+        Set<String> bound = new HashSet<>();
+        for (Object value : values) {
+            if (!(value instanceof Map<?, ?> record) || !(record.get("nodeId") instanceof String nodeId)
+                    || !bound.add(nodeId) || !nodes.containsKey(nodeId)) throw new ApiException(409, "任务固定节点绑定重复或归属无效");
+            Map<String, Object> binding = map(record);
+            List<String> declared = resources(nodes.get(nodeId));
+            if (declared.isEmpty()) {
+                if (binding.containsKey("resources") || binding.containsKey("resourceScope")) throw new ApiException(409, "无声明节点不能附加阶段资源绑定");
+                continue;
+            }
+            if (!"WORKFLOW_NODE_ATTEMPT".equals(binding.get("resourceScope"))) throw new ApiException(409, "阶段资源预约范围不完整");
+            String projectId;
+            try { projectId = requiredText(snapshot, "projectId", 100); }
+            catch (ApiException exception) { throw new ApiException(409, "阶段资源缺少原任务项目范围"); }
+            List<Map<String, Object>> fixed = stageResources.checkedBindings(binding.get("resources"), projectId);
+            if (!declared.equals(fixed.stream().map(resource -> str(resource, "id")).toList())) throw new ApiException(409, "阶段资源声明与原固定绑定不符");
+        }
+        if (!bound.equals(nodes.keySet())) throw new ApiException(409, "任务固定流程缺少原节点绑定");
     }
 
     private static void validActor(Map<String, Object> actor) {

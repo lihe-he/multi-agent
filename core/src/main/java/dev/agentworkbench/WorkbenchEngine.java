@@ -281,7 +281,11 @@ public class WorkbenchEngine {
         if (before < 0 || limit < 1 || limit > 100) throw new ApiException(400, "流程节点游标或页大小无效");
         List<Map<String, Object>> selected = workflows.ledger().attempts(taskId, runId).stream().filter(attempt -> before == 0 || num(attempt, "sequence", 0) < before)
             .sorted((a, b) -> Integer.compare(num(b, "sequence", 0), num(a, "sequence", 0))).toList();
-        List<Map<String, Object>> page = selected.stream().limit(limit).toList();
+        List<Map<String, Object>> page = selected.stream().limit(limit).map(attempt -> {
+            Map<String, Object> detail = new LinkedHashMap<>(attempt);
+            detail.put("workflowResourceLeases", workflows.resourceLeases().forAttempt(str(attempt, "id")));
+            return detail;
+        }).toList();
         return obj("attempts", page, "hasMore", selected.size() > page.size(), "next", page.isEmpty() ? before : num(page.getLast(), "sequence", 0));
     }
 
@@ -546,6 +550,7 @@ public class WorkbenchEngine {
         }
         executionWorker.reconcile(taskId, str(body, "note"));
         checkpoints.reconciled(taskId, str(body, "note"));
+        workflows.resourceLeases().reconcile(taskId, str(body, "note"));
         dispatchQueue.reconcile(taskId, body, value -> {
             value.put("state", "PAUSED"); value.put("reconciliation", obj("processesStopped", true, "sideEffectsChecked", true, "note", str(body, "note"), "createdAt", now()));
             value.remove("activeOperation"); value.remove("error");
@@ -711,6 +716,7 @@ public class WorkbenchEngine {
     }
 
     private String dispatchWaitReason(Map<String, Object> task) {
+        if (resources.admission().blocked()) return "资源恢复未通过核对，原排队动作尚未领取：" + resources.admission().reason();
         boolean restoring = !str(task, "pendingCheckpointRestoreId").isBlank() || !str(task, "pendingTerminalId").isBlank();
         Map<String, Object> route = map(task, "routeSnapshot");
         Map<String, Object> live = store.get("route", str(task, "routeId"));
@@ -1478,6 +1484,7 @@ public class WorkbenchEngine {
 
     private boolean hasUnknownOperation(String taskId) {
         return languageAnalysis.hasUnsettledTask(taskId)
+            || workflows.resourceLeases().hasUnsettledTask(taskId)
             || store.hasUnknownTaskExecution(taskId)
             || store.hasUnknownTerminalEffects(taskId)
             || store.list("operation").stream().anyMatch(operation -> taskId.equals(str(operation, "taskId")) && Set.of("PREPARED", "DISPATCHED", "UNKNOWN").contains(str(operation, "state")))

@@ -3,6 +3,7 @@ package dev.agentworkbench;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -14,7 +15,10 @@ public final class LanguageAnalysisFixtureMain {
         String mode = args[0];
         if ("no-read".equals(mode)) { Thread.sleep(120_000); return; }
         if ("child".equals(mode)) {
-            Files.writeString(Path.of(args[1]), Long.toString(ProcessHandle.current().pid()));
+            Path ready = Path.of(args[1]);
+            Path pending = ready.resolveSibling(ready.getFileName() + ".pending");
+            Files.writeString(pending, Long.toString(ProcessHandle.current().pid()));
+            Files.move(pending, ready, StandardCopyOption.ATOMIC_MOVE);
             Thread.sleep(120_000); return;
         }
         byte[] input = System.in.readAllBytes();

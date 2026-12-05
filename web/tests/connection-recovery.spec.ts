@@ -45,6 +45,7 @@ for (const width of [1440, 430]) test(`运行时配置失败可明确重读，�
   });
   await page.goto('/');
   await expect(page.getByText('无法读取工作台运行时配置，请检查 workbench-config.json。')).toBeVisible();
+  await expect(page.locator('.connection-banner')).toContainText('配置阶段 response，HTTP 503');
   expect(reads).toBe(1); expect(requests).toHaveLength(0);
   await page.getByRole('button', { name: '重试连接', exact: true }).click();
   await expect.poll(() => reads).toBe(2);
@@ -117,6 +118,8 @@ test('原五秒配置期限超时后可明确重试，旧配置返回不会重�
   });
   await page.goto('/');
   await expect(page.locator('.connection-banner')).toContainText('signal timed out', { timeout: 10000 });
+  await expect(page.locator('.connection-banner')).toContainText('配置阶段 request，HTTP 未收到响应头');
+  await expect(page.locator('.connection-banner')).toContainText('原期限 5000 ms');
   expect(requests).toHaveLength(0); expect(reads).toBe(1);
   await page.getByRole('button', { name: '重试连接', exact: true }).click();
   await expect(page.getByRole('button', { name: '本地核心已连接', exact: true })).toBeVisible();
@@ -208,6 +211,8 @@ test('配置收到真实200响应头后正文仍受原五秒期限约束，超�
     await expect.poll(() => page.evaluate(() => (window as any).__runtimeConfigTimeline.some((item: any) => item.event === 'json-start' && item.read === 1))).toBe(true);
     await expect(page.locator('.connection-banner')).toContainText('signal timed out', { timeout: 10000 });
     expect(requests).toHaveLength(0); expect(reads).toBe(1);
+    await expect(page.locator('.connection-banner')).toContainText('配置阶段 response-body，HTTP 200');
+    await expect(page.locator('.connection-banner')).toContainText('原期限 5000 ms');
     const timeline = await page.evaluate(() => (window as any).__runtimeConfigTimeline as { event: string; at: number; read: number; status?: number }[]);
     const index = (event: string) => timeline.findIndex(item => item.read === 1 && item.event === event);
     expect(index('headers')).toBeGreaterThan(index('fetch-start')); expect(timeline[index('headers')].status).toBe(200);

@@ -14,6 +14,8 @@ Team 的 `wait_agent` 和 `dependsOn` 在真实等待前登记原等待方与目
 
 固定容量仍为 model=2、tool=2、process=4；路由和其他动态排他资源默认容量一。一次申请必须全部可授予才会取得租约。取消检查在资源锁外执行，避免读取持久存储时形成锁顺序循环。
 
+alpha.61 的显式节点资源另以 `declared:<UUID>` 登记固定容量；创建不占用，原节点首次动作前申请，并在整个节点尝试期间保留。正常完成按原持久回执释放，UNKNOWN 在重启时恢复原租约身份。详细范围见[节点资源约定](stage-resource-contract.md)。
+
 检测先在分析副本中消减可完成主体及其持有量，再检查剩余等待关系。容量大于一时，一个正在正常运行的持有者可以完成并归还数量，不能只因图上有回路外观就认定互锁。相同主体同时存在多个待申请动作时，检测采用保守的可推进判断。
 
 形成闭合等待环时，仅拒绝该环中最新的、尚未派发的资源申请或依赖登记，返回 409 并保留有界循环记录。检测不会遍历关闭其他租约、终止已有进程、撤销写保护或重发请求。原持有者仍须通过原执行和停止回执收尾。
@@ -37,6 +39,7 @@ Team 的 `wait_agent` 和 `dependsOn` 在真实等待前登记原等待方与目
 | dependencyWaits | 原 waitId、owner、target、原因、序号及开始时间 |
 | blocked | 待申请缺少的数量、相关实际持有租约及 holderCount |
 | rejectedCycles | 拒绝的原编号和种类、owner、原等待边、edgeCount 及检测时间 |
+| admission | alpha.61 起返回 blocked 和 reason；原预约恢复失败时封闭新增申请并保留原因 |
 
 五组列表均返回 `total` 和 `items`，items 最多 limit 条；blocked 的嵌套 holders、循环的嵌套 edges 同样受 limit 限制。循环保留最近 32 条，按检测时间从新到旧返回。边记录真实 owner/target、RESOURCE 或 DEPENDENCY、原 waitId、资源名称及相关 leaseId。读取快照不产生模型请求，不修改任务事件或释放资源。
 
@@ -48,13 +51,13 @@ Team 的 `wait_agent` 和 `dependsOn` 在真实等待前登记原等待方与目
 
 ## 验收范围与后续
 
-本版覆盖 ResourceManager 中实际登记的租约与 Team 依赖，并将原任务、AgentRun 和操作来源接入实际 Engine、Workflow 和 Worker 入口。受控资源反例通过真实 Worker 管道验证循环拒绝；该注入边界不代表用户已能通过阶段声明自然构造任意数据库资源组合。
+诊断覆盖 ResourceManager 中实际登记的租约与 Team 依赖，并将原任务、AgentRun 和操作来源接入实际 Engine、Workflow 和 Worker 入口。受控资源反例通过真实 Worker 管道验证循环拒绝。alpha.61 将显式声明接入节点逻辑预约，其范围独立于外部数据库和操作系统锁，不能据此宣称任意自然资源组合已验证。
 
 构建当前 JAR 和生产 Web 并安装浏览器后，可运行 `node tools/resource-diagnostics-smoke.mjs` 验证真实核心、独立 Worker、同路由排队取消和只读浏览器诊断。每次原始输入、HTTP 事实、截图与退出回执保存在独立 `.runtime/resource-diagnostics-*/reports/`，失败先保留原事实再清理；该验证使用确定性的本地模型 HTTP，不评价外部供应商质量。
 
 以下仍须后续完成，不能据当前快照将完整 T25、T26 或 M2 勾选为完成：
 
-- 阶段资源声明至生产申请的完整纵向入口、配置及相应自然循环证据。
+- 声明资源与外部实际资源形成自然反向等待的完整循环证据。
 - MCP 服务锁、STOP_UNCONFIRMED 进程及根持久写入保护的完整外部等待图。已有停止与写保护规则继续有效，诊断没有转移这些保护的权限。
 - 远端 UNKNOWN 的全局模型与路由占用及重启恢复。本机传输取消可归还本地槽，远端效果仍未知；model=2 目前只表示登记的本地容量，不能认证最多两个远端实际在途请求。
 - 不支持可证挂起的原生 CLI 动态组合、外部供应商质量和三端实际发行验收。

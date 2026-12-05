@@ -1,0 +1,20 @@
+.stage-resource-panel, .stage-resource-list, .stage-resource-card, .stage-resource-form, .stage-resource-bindings { display: grid; gap: 14px; min-width: 0; }
+.stage-resource-panel { margin-bottom: 18px; padding: 20px; }
+.stage-resource-heading, .stage-resource-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.stage-resource-heading { justify-content: space-between; }
+.stage-resource-heading h3, .stage-resource-card h4 { margin: 0; }
+.stage-resource-scope, .stage-resource-card p, .stage-resource-bindings p { margin: 0; font-size: 12px; line-height: 1.7; color: var(--text-secondary); overflow-wrap: anywhere; }
+.stage-resource-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.stage-resource-card { align-content: start; padding: 14px; border: 1px solid var(--border); border-radius: 9px; overflow-wrap: anywhere; }
+.stage-resource-card code, .stage-resource-bindings code, .stage-resource-source dd { overflow-wrap: anywhere; white-space: normal; font-size: 12px; }
+.stage-resource-projects { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; font-size: 12px; }
+.stage-resource-projects label { display: flex; gap: 6px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.stage-resource-bindings { padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+.stage-resource-bindings ul { display: grid; gap: 10px; padding-left: 18px; margin: 0; }
+.stage-resource-bindings li { min-width: 0; overflow-wrap: anywhere; }
+.stage-resource-source { display: grid; grid-template-columns: minmax(70px, auto) minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 12px; }
+.stage-resource-source dt { color: var(--text-secondary); }
+.stage-resource-source dd { margin: 0; }
+.stage-resource-declaration { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.stage-resource-message { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+@media(max-width: 530px) { .stage-resource-panel { padding: 14px; } .stage-resource-heading { align-items: start; } }

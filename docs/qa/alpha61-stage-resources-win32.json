@@ -1,0 +1,2586 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-05T10:19:35.322Z",
+  "version": "0.2.0-alpha.61",
+  "status": "LOCAL_WINDOWS_AFFECTED_SCOPE_VERIFIED_WITH_ORIGINAL_FULL_SUITE_FAILURES",
+  "baseCommit": "12ef3cd5bb4b0eb7f25db14794c4e4fb0372d369",
+  "scope": "Explicit local-core logical reservations for complete original Workflow node attempts; registry, fixed binding, admission, cancellation, known settlement, original UNKNOWN restart and explicit reconciliation. Original failures and distinct batches remain separate; no milestone certification.",
+  "jar": {
+    "path": "core/target/agent-workbench-core-0.2.0-alpha.61.jar",
+    "sha256": "5555608148fb323aa671b41329c55e68f685ec0c352b55f9a8f1d476a80e9543",
+    "bytes": 45254905,
+    "binding": {
+      "path": ".runtime/alpha61-final-jar-binding.json",
+      "sha256": "750a3c07166afb4371d9c7bcbd8e52a5fc022b6eab6fa06a855f4f1a39db80be",
+      "bytes": 94459
+    },
+    "inputCount": 316,
+    "applicationEntryCount": 435,
+    "allApplicationEntriesEqualCurrentCompiledOutput": true,
+    "productionSourcesIdenticalSinceFirstPackage": true,
+    "changedInputsSinceFirstPackage": [
+      "core/src/test/java/dev/agentworkbench/LanguageAnalysisFixtureMain.java",
+      "core/src/test/java/dev/agentworkbench/RetrievalLedgerSchemaTest.java",
+      "core/src/test/java/dev/agentworkbench/StageResourceCatalogTest.java",
+      "core/src/test/java/dev/agentworkbench/StageResourceControllerTest.java",
+      "core/src/test/java/dev/agentworkbench/TaskDispatchQueueTest.java",
+      "core/src/test/java/dev/agentworkbench/WorkflowBudgetDrainTest.java",
+      "core/src/test/java/dev/agentworkbench/WorkflowDslTest.java",
+      "core/src/test/java/dev/agentworkbench/WorkflowExecutionTest.java",
+      "core/src/test/java/dev/agentworkbench/WorkflowReflectionGateTest.java",
+      "core/src/test/java/dev/agentworkbench/WorkflowStageResourceCatalogTest.java"
+    ],
+    "sameExactJarAsFirstPackage": true
+  },
+  "core": {
+    "firstAffectedPackage": {
+      "tests": 77,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "signal": null,
+      "inputsUnchanged": true,
+      "result": {
+        "path": ".runtime/alpha61-core-d3LAmw/result.json",
+        "sha256": "da19bae9f28a5f38b5312bbeb67af11da19dd661a23e328eb20ae66fd9498e80",
+        "bytes": 2649
+      },
+      "command": {
+        "path": ".runtime/alpha61-core-d3LAmw/command.json",
+        "sha256": "41941b22d8492cfee557c60e9eaaaa120bdd1ac50263bc86a42427eb18e7a056",
+        "bytes": 1731
+      },
+      "exit": {
+        "path": ".runtime/alpha61-core-d3LAmw/exit.json",
+        "sha256": "59ad32ef7e7bf2e361cc127f103289e18eb793dcd0b4d987b9857d60358968c9",
+        "bytes": 70
+      },
+      "close": {
+        "path": ".runtime/alpha61-core-d3LAmw/close.json",
+        "sha256": "ba5e3711187813d9effc2add3ffbee1af987d14ca0629c675b64db841bb5ff14",
+        "bytes": 70
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha61-core-d3LAmw/inputs-before.json",
+        "sha256": "cf7416de214006833678d719de37d456f702f00b2abcd43acfb2faf162b6e074",
+        "bytes": 53940
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha61-core-d3LAmw/inputs-after.json",
+        "sha256": "cf7416de214006833678d719de37d456f702f00b2abcd43acfb2faf162b6e074",
+        "bytes": 53940
+      },
+      "log": {
+        "path": ".runtime/alpha61-core-d3LAmw/output.log",
+        "sha256": "12b3f13f34c36974051fb02d6d88e9ac73c6f4a23f2e2f308bd33f14bfb4f27e",
+        "bytes": 7689
+      },
+      "reports": [
+        {
+          "path": ".runtime/alpha61-core-d3LAmw/xml/TEST-dev.agentworkbench.ResourceDiagnosticsControllerTest-alpha61-core-d3LAmw.xml",
+          "sha256": "d21a9b650a67bb7a9f2350345f92c211babba9a1f41684a80a1b11b84a3c4db0",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25968
+        },
+        {
+          "path": ".runtime/alpha61-core-d3LAmw/xml/TEST-dev.agentworkbench.ResourceManagerTest-alpha61-core-d3LAmw.xml",
+          "sha256": "0e55cf8724d4674bfd05b68a54f22d4e0dd27cd003ac1daa7b779f64ba9cf024",
+          "tests": 21,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25947
+        },
+        {
+          "path": ".runtime/alpha61-core-d3LAmw/xml/TEST-dev.agentworkbench.WorkbenchVersionTest-alpha61-core-d3LAmw.xml",
+          "sha256": "55e8b026d57813665687f279a347feb0298470fb605cd40835f62c66f952435c",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 22977
+        },
+        {
+          "path": ".runtime/alpha61-core-d3LAmw/xml/TEST-dev.agentworkbench.WorkflowCatalogTest-alpha61-core-d3LAmw.xml",
+          "sha256": "395671a616b7d00a35a13e0c8aa8c9b65cf31c9f9262e00a1164d315c646dc8a",
+          "tests": 17,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25510
+        },
+        {
+          "path": ".runtime/alpha61-core-d3LAmw/xml/TEST-dev.agentworkbench.WorkflowDslTest-alpha61-core-d3LAmw.xml",
+          "sha256": "4c22b2ae7c69d4f23a674b9c37945959eee1fc0d75843785a2fb9c53618cfcf4",
+          "tests": 20,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25830
+        },
+        {
+          "path": ".runtime/alpha61-core-d3LAmw/xml/TEST-dev.agentworkbench.WorkflowLedgerTest-alpha61-core-d3LAmw.xml",
+          "sha256": "01aa1976b047c3033ccaeb91602b39566e875834a39eac23f17cc7244164fc47",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 24039
+        },
+        {
+          "path": ".runtime/alpha61-core-d3LAmw/xml/TEST-dev.agentworkbench.WorkflowResourceLeasesTest-alpha61-core-d3LAmw.xml",
+          "sha256": "6b15fe9f4b15a1e412090819f441576ddbaeaece052ba91091466cf7760cb3a6",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 23808
+        }
+      ]
+    },
+    "extendedAffectedOriginalFailure": {
+      "tests": 137,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "exitCode": 1,
+      "signal": null,
+      "inputsUnchanged": true,
+      "result": {
+        "path": ".runtime/alpha61-core-eSKlY4/result.json",
+        "sha256": "ffa4a45b481dc3fa8484a6bd0417469580abbed3ac8e1ad8d1c400cbad4b1cf3",
+        "bytes": 3531
+      },
+      "command": {
+        "path": ".runtime/alpha61-core-eSKlY4/command.json",
+        "sha256": "3f8bd49645da91f7891ac99ccaaf3db70d0f64f6d921a4dc1b1c4adcd6a943c8",
+        "bytes": 1993
+      },
+      "exit": {
+        "path": ".runtime/alpha61-core-eSKlY4/exit.json",
+        "sha256": "5de8f25a352a22b136ee42ab5b4e98aece6254e5652bf6a33089011ee7d0c7c6",
+        "bytes": 70
+      },
+      "close": {
+        "path": ".runtime/alpha61-core-eSKlY4/close.json",
+        "sha256": "527fc6378ebacb00ee7c808f3c531b22beab00e00785388f018783b33e40c83b",
+        "bytes": 70
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha61-core-eSKlY4/inputs-before.json",
+        "sha256": "6d3ee620b2633264dcba04487d7e9d0a014825c940868208bf13811653bc0ea1",
+        "bytes": 54294
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha61-core-eSKlY4/inputs-after.json",
+        "sha256": "6d3ee620b2633264dcba04487d7e9d0a014825c940868208bf13811653bc0ea1",
+        "bytes": 54294
+      },
+      "log": {
+        "path": ".runtime/alpha61-core-eSKlY4/output.log",
+        "sha256": "94dde6601be4462030ebd94b5383334d2a9e0132f326959294c6fa9cde571fda",
+        "bytes": 35775
+      },
+      "reports": [
+        {
+          "path": ".runtime/alpha61-core-eSKlY4/xml/TEST-dev.agentworkbench.StageResourceCatalogTest-alpha61-core-eSKlY4.xml",
+          "sha256": "179007ef1073f75d25814bc40ad92ed2700f96e194bac35ece9975c8915224ac",
+          "tests": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 24285
+        },
+        {
+          "path": ".runtime/alpha61-core-eSKlY4/xml/TEST-dev.agentworkbench.WorkbenchEngineTest-alpha61-core-eSKlY4.xml",
+          "sha256": "6e70440762035cf40328ad69d3ff2d70198c3f786b0ffe458db04576cd75ff38",
+          "tests": 42,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29863
+        },
+        {
+          "path": ".runtime/alpha61-core-eSKlY4/xml/TEST-dev.agentworkbench.WorkerLeaseTest-alpha61-core-eSKlY4.xml",
+          "sha256": "cdbccf01b2f1b9c23151edcfbe5e8c26da754a4067adf9365179a49ebb341f50",
+          "tests": 16,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25123
+        },
+        {
+          "path": ".runtime/alpha61-core-eSKlY4/xml/TEST-dev.agentworkbench.WorkerRpcTest-alpha61-core-eSKlY4.xml",
+          "sha256": "f38a1ba1b06d56d7442db04d355b4594a2a77de15db2c15e68fdceaa6ee95f95",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 23480
+        },
+        {
+          "path": ".runtime/alpha61-core-eSKlY4/xml/TEST-dev.agentworkbench.WorkflowBudgetDrainTest-alpha61-core-eSKlY4.xml",
+          "sha256": "3839d0993425d506b5bc96b42685ac0a77876daf148142e0b72e42948dc5d457",
+          "tests": 2,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 54171
+        },
+        {
+          "path": ".runtime/alpha61-core-eSKlY4/xml/TEST-dev.agentworkbench.WorkflowDslTest-alpha61-core-eSKlY4.xml",
+          "sha256": "fd3acdd0bfb29589153d6bd83950248d8c7ece88902b3aa913939de61f0bd1e3",
+          "tests": 34,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27872
+        },
+        {
+          "path": ".runtime/alpha61-core-eSKlY4/xml/TEST-dev.agentworkbench.WorkflowExecutionTest-alpha61-core-eSKlY4.xml",
+          "sha256": "11a729c07c02b86c99f6e4e74085cabbe22ab4e3fd8277020189b3f86a347795",
+          "tests": 9,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 24330
+        },
+        {
+          "path": ".runtime/alpha61-core-eSKlY4/xml/TEST-dev.agentworkbench.WorkflowResourceLeasesTest-alpha61-core-eSKlY4.xml",
+          "sha256": "6e9e716bfcf7efa60b32704ad7c5bb5b6292107c10f7e87a8a81130e3d3a953f",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 23864
+        },
+        {
+          "path": ".runtime/alpha61-core-eSKlY4/xml/TEST-dev.agentworkbench.WorkflowStageResourceCatalogTest-alpha61-core-eSKlY4.xml",
+          "sha256": "e3f65c484611dc77657ee7d850f57fd804d6730c8f6a3055d7740e71bcbfda2b",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 23959
+        },
+        {
+          "path": ".runtime/alpha61-core-eSKlY4/xml/TEST-dev.agentworkbench.WorkspaceWriteEngineTest-alpha61-core-eSKlY4.xml",
+          "sha256": "358c97d1cfa0cc768552c8278b128a37103ca9aab9de4fbbc2767a2ba36b5cef",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 24257
+        }
+      ],
+      "failureExplanation": "Existing actual-node-failure budget-drain test timed out at its unchanged 30-second thirdQueueChecked gate. The package goal did not run; the observed Jar was the earlier tested package."
+    },
+    "budgetDiagnostic": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "signal": null,
+      "inputsUnchanged": true,
+      "result": {
+        "path": ".runtime/alpha61-core-jobdHH/result.json",
+        "sha256": "f13acecc7ef584542827cbb933f285f04e811b55896e69b5256d16b75d780b5c",
+        "bytes": 881
+      },
+      "command": {
+        "path": ".runtime/alpha61-core-jobdHH/command.json",
+        "sha256": "bd385ed794d5b4c10018de12d7fd076e9a4f58fe82203a4ef34dabd085d1e391",
+        "bytes": 1196
+      },
+      "exit": {
+        "path": ".runtime/alpha61-core-jobdHH/exit.json",
+        "sha256": "bf52a250d78799ec39e7d7b7f9e800478a8d085c410bb9cd5eae667062423969",
+        "bytes": 70
+      },
+      "close": {
+        "path": ".runtime/alpha61-core-jobdHH/close.json",
+        "sha256": "bf52a250d78799ec39e7d7b7f9e800478a8d085c410bb9cd5eae667062423969",
+        "bytes": 70
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha61-core-jobdHH/inputs-before.json",
+        "sha256": "aace0292acdb0186463a5301954835d2816e459659f22a6a4429c137a9eacfec",
+        "bytes": 54470
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha61-core-jobdHH/inputs-after.json",
+        "sha256": "aace0292acdb0186463a5301954835d2816e459659f22a6a4429c137a9eacfec",
+        "bytes": 54470
+      },
+      "log": {
+        "path": ".runtime/alpha61-core-jobdHH/output.log",
+        "sha256": "d317274fff54de7b5f62dcbbb8a2e70963c70170e67c810435ae99416ff338cb",
+        "bytes": 50408
+      },
+      "reports": [
+        {
+          "path": ".runtime/alpha61-core-jobdHH/xml/TEST-dev.agentworkbench.WorkflowBudgetDrainTest-alpha61-core-jobdHH.xml",
+          "sha256": "f1f53d4fec7fd6e5220c64ad38e7e3dbb682fc48d4dbf74c53a3efb28c98133f",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 73443
+        }
+      ],
+      "change": "Failure-only thread/timeline/store facts and original fixture preservation; production behavior, gate, timeout and assertions unchanged.",
+      "conclusion": "Not reproduced in this two-case run; no root-cause repair claimed."
+    },
+    "originalCompleteSuite": {
+      "tests": 1813,
+      "failures": 8,
+      "errors": 1,
+      "skipped": 31,
+      "exitCode": 1,
+      "signal": null,
+      "inputsUnchanged": true,
+      "result": {
+        "path": ".runtime/alpha61-core-17cArW/result.json",
+        "sha256": "f5f76b3f65ecfae91913c22c1de585ab68d22adeae87cdb6d215df667e15c20c",
+        "bytes": 39633
+      },
+      "command": {
+        "path": ".runtime/alpha61-core-17cArW/command.json",
+        "sha256": "40527c78f5b81a62ed9d9a394d1e49fef629377d6156b8cc9833d696cb950cb1",
+        "bytes": 14218
+      },
+      "exit": {
+        "path": ".runtime/alpha61-core-17cArW/exit.json",
+        "sha256": "69f38e1a3d0d8f210de3a87f70bd9d0cfa7145357b941eab86ccd26d53ee8dc7",
+        "bytes": 70
+      },
+      "close": {
+        "path": ".runtime/alpha61-core-17cArW/close.json",
+        "sha256": "51e55055cec6c64e5e1b48356dc35609fe2b59c9aaa0afbf74c6606eb920be4d",
+        "bytes": 70
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha61-core-17cArW/inputs-before.json",
+        "sha256": "aace0292acdb0186463a5301954835d2816e459659f22a6a4429c137a9eacfec",
+        "bytes": 54470
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha61-core-17cArW/inputs-after.json",
+        "sha256": "aace0292acdb0186463a5301954835d2816e459659f22a6a4429c137a9eacfec",
+        "bytes": 54470
+      },
+      "log": {
+        "path": ".runtime/alpha61-core-17cArW/output.log",
+        "sha256": "6889a20ae0a63186fc369222c83a7a7285219a66caea1c3254f3160c1f614aa0",
+        "bytes": 118326
+      },
+      "reports": [
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.AgentDefinitionCandidateRoutesTest-alpha61-core-17cArW.xml",
+          "sha256": "73a5e92cf52267f0f0ffa10b39116dff1da2c6624143c28e16a7f2460b19e17c",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29148
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.AgentDefinitionMarkdownRouteTest-alpha61-core-17cArW.xml",
+          "sha256": "75f74c49526e84ff0fd7f528f54b56609575ef0743c2f589d3a3518b097ceb4e",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28905
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.AgentDefinitionMarkdownTest-alpha61-core-17cArW.xml",
+          "sha256": "eef10a1d664badc78f1e70ee72953fe0a86b04e71610eb40656fee7832bde6c8",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27098
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.AgentDefinitionTrialsTest-alpha61-core-17cArW.xml",
+          "sha256": "75ce5401ef3b4d01f873b6fdd9395eafad40032b407296424e74ba895456ac7f",
+          "tests": 15,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28462
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.AgentDefinitionVersionsRouteTest-alpha61-core-17cArW.xml",
+          "sha256": "a41172e6b6c639e230913b63330e094fac3edf7cb37a17e6b0660ccc615eed6f",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29489
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.AgentDefinitionVersionsTest-alpha61-core-17cArW.xml",
+          "sha256": "e842756235659c1c4a0ba28240c0f286afa00794f39a6a63b8c7095637f7126a",
+          "tests": 18,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29054
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.AgentRunStoreTest-alpha61-core-17cArW.xml",
+          "sha256": "90d3565dd291dbe94baa3794d0e4e394a10098723c98ffae0612943c362cb314",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26405
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.CheckpointEngineTest-alpha61-core-17cArW.xml",
+          "sha256": "6edba3c529339c7d01842541bddd39e302bc356cc5a05b3c8c5ea8b2009a8369",
+          "tests": 21,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29489
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.CheckpointExportHistoryTest-alpha61-core-17cArW.xml",
+          "sha256": "a2c2124285eba52d20b1c5f299aa409744cf82b78865742ba72e4230b55c8792",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28087
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.DailyScheduleTimeTest-alpha61-core-17cArW.xml",
+          "sha256": "d9f648b0e8feeadc7672282ebdad7432df250782c418a5f660653794abeb8081",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26288
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.ExecutionStoreTest-alpha61-core-17cArW.xml",
+          "sha256": "2f4d40ddd2c908457962f8ed244526ccea6d959f68dd721dd1a276f698d1aed0",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26780
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.FileToolHistoryTest-alpha61-core-17cArW.xml",
+          "sha256": "e09796b2e081131068ba59e245e43408350a37e5f88a1527180dc85318d9cb81",
+          "tests": 23,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29512
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.GitWorkspaceTest-alpha61-core-17cArW.xml",
+          "sha256": "074019f5dc68ac2d3df933136cad22b0bb0483eab382c50f47931a22d30d190c",
+          "tests": 20,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1,
+          "bytes": 29650
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.LanguageAnalysisQueryOwnerTest-alpha61-core-17cArW.xml",
+          "sha256": "043712b55a501c88cd375694bff80c6635c0d20086cf5a40873735facb90c136",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28117
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.LanguageAnalysisSupervisorTest-alpha61-core-17cArW.xml",
+          "sha256": "c255f653a8ba5eda2ab4087ab93fff23735f11a8b76232ee4dca2b9fe1f0a80a",
+          "tests": 30,
+          "failures": 0,
+          "errors": 1,
+          "skipped": 1,
+          "bytes": 32187
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.LinuxNativeSandboxWorkerTest-alpha61-core-17cArW.xml",
+          "sha256": "c5bddd1500f344785e76c3cab4dd248d87c3986abcdfa4af01fba1fac6efae4f",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 4,
+          "bytes": 27006
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.LocalAccessFilterTest-alpha61-core-17cArW.xml",
+          "sha256": "d7fabfb603f8f2028f1504bbb35cdd621a7b5f650122255bf2b9f3679a64dc69",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27557
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.ManagedProcessLedgerTest-alpha61-core-17cArW.xml",
+          "sha256": "cbfa912da12367b586545e9c4de32e7fea8460d1684f3ea1043cc4b98afdc6f4",
+          "tests": 24,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1,
+          "bytes": 30372
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.mcp.McpIntegrationTest-alpha61-core-17cArW.xml",
+          "sha256": "774ca04fa5d47824c7437d7fa00f438c4856a562372136b216d6ebd87ca95985",
+          "tests": 26,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29819
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.mcp.McpProjectQueryTest-alpha61-core-17cArW.xml",
+          "sha256": "81a6d92d697d78a46be5246170f3203d33fe9d0b08a1dbe5732c8dcd47912ace",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28198
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.mcp.StageInputMcpControllerTest-alpha61-core-17cArW.xml",
+          "sha256": "ff5cb75487e00a6ecfc4485926da276faf39171e218fbefc7e8bde35c1a133e9",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27616
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.mcp.StageInputMcpRegistryTest-alpha61-core-17cArW.xml",
+          "sha256": "d0b2d990468b632df6b0ef709b03498afb9e775dcd76b111942cbf03358a9744",
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28045
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.ModelRequestStoreTest-alpha61-core-17cArW.xml",
+          "sha256": "3612a81eaa3f978407683f4888f66d00323f81049a90b6b2008a20b8d7b1d5ae",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27994
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.NativeProcessAccessTest-alpha61-core-17cArW.xml",
+          "sha256": "007e51cc3edf821e52017433faeaaaa2bc71b7c3061da7de625cc1bc7ecaa365",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26503
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PersistentScheduleServiceTest-alpha61-core-17cArW.xml",
+          "sha256": "16b5f7734b6aa399f0334efebb7cb3b8f4a27c92a604a9aa9cc613a7e3d54dd9",
+          "tests": 19,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28975
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PlanAndPolicyTest-alpha61-core-17cArW.xml",
+          "sha256": "77b1adbd508d7a150c0eb4b0f35478a5899416fa793a889007c7ab03e20038c7",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27015
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PreviewCatalogTest-alpha61-core-17cArW.xml",
+          "sha256": "6b43a97f6c6ef90304ca2acf26ae04de1117e2b3fa2e1a5d2d7d706d06f5fe25",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27135
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.ProcessWorkspaceRuntimeTest-alpha61-core-17cArW.xml",
+          "sha256": "239316158819c0eb016ab0192ed1ccd4dbb39884f4b36bb4d9b7d6f453177588",
+          "tests": 28,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 30837
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.ProjectDatabaseSourcesTest-alpha61-core-17cArW.xml",
+          "sha256": "62d4ecfe4ebee368eca5674791e1abd3f2ea26fd8e046d3db9bfbe3cfbdca32b",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26955
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PublicQueryRouteTest-alpha61-core-17cArW.xml",
+          "sha256": "c63d5b4e0d1407a83ac41660666715596e368e196d87d32bc2813ddd105b433e",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 33981
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PublicQueryServiceTest-alpha61-core-17cArW.xml",
+          "sha256": "bc66009204445acf7b7befe3867b29c5243b5500a28a72320ade88529d6d1c0f",
+          "tests": 19,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28807
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PublicQuerySymbolReadBoundaryTest-alpha61-core-17cArW.xml",
+          "sha256": "de55ed6aa6804f39b57d6d1ef38c6565b4630c173847d20c6de582c9306e2a47",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28157
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.publicsearch.QueryAuthorityResolverTest-alpha61-core-17cArW.xml",
+          "sha256": "b934c3ed36a8d156e1bb95ef6f1be1a738d84755ba50dda90ee982ba9676affb",
+          "tests": 20,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29222
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.publicsearch.QueryConditionTest-alpha61-core-17cArW.xml",
+          "sha256": "f6c68041f1ec84ee73bcdbb4e50678e8760a019d39e1d21683d015f5235b0553",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26855
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.publicsearch.QueryCoordinatorTest-alpha61-core-17cArW.xml",
+          "sha256": "acf21cbb5a9f7952286f752200fbb3967aa663900783632e0eac5de3b8cfe4a6",
+          "tests": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27579
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.publicsearch.ScopedCaptureAttributeFailureTest-alpha61-core-17cArW.xml",
+          "sha256": "6f754a67187c20a75c8054dae07da9fdcc1d309708fddaa7f7ca5a2ea6c633fa",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27590
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.publicsearch.ScopedCaptureReviewRegressionTest-alpha61-core-17cArW.xml",
+          "sha256": "aa1494846f1dbd01a4dc102213efc6d1a887d5f4b21900ae02ce8842cd275156",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26354
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.publicsearch.ScopedSensitiveCaptureTest-alpha61-core-17cArW.xml",
+          "sha256": "298a564b43901269dc62b494abe82ecdd00d69186ef21a61a70ab84510f3a047",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27066
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.publicsearch.ScopedTextSnapshotCaptureTest-alpha61-core-17cArW.xml",
+          "sha256": "76e0ba3e9cace3cd0bf179f3d470cb0f7412edd60a942ac8bffb0e79406c3162",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28213
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.publicsearch.SymbolFollowupConditionTest-alpha61-core-17cArW.xml",
+          "sha256": "376ad8050799a70468bddf5c0266212097b68410e9a5ca0ab091c8a36dacfafd",
+          "tests": 11,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27829
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.publicsearch.TaskQueryPolicyTest-alpha61-core-17cArW.xml",
+          "sha256": "1024c5aa160f5bee8c5641dfaa60a5b9b3c473d1e04e9870bd7d6eedab001d60",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26776
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.publicsearch.TaskQueryWorkspaceVerifierTest-alpha61-core-17cArW.xml",
+          "sha256": "bf578222b1ad959b9e332ea8fdd051b8a7c75dc1d342ef223eb08fb7fbde2940",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26835
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.publicsearch.TextSnapshotCaptureTest-alpha61-core-17cArW.xml",
+          "sha256": "8c6f163c3f8ef5f8e6aa5dbc661fdaf7958301a17c273e3afa004d5d1dcdc16b",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27929
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PublicSymbolCancellationProjectionTest-alpha61-core-17cArW.xml",
+          "sha256": "a9a8ce5af28b7f60ef49fd92a706c7f9facc4634302659e42d0afe87048460dc",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26398
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PublicSymbolDiagnosticsVisibilityTest-alpha61-core-17cArW.xml",
+          "sha256": "5cae9019711ef2f82d4dd86a33665e306d5cfb0f20a06bfd5ce5e053e06cdee3",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26575
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PublicSymbolFailureLifecycleTest-alpha61-core-17cArW.xml",
+          "sha256": "fd3e69d678f6d29871350a8eab0879315785df53da66fcf2bed6a46b9867305e",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26766
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PublicSymbolFollowupRegistryTest-alpha61-core-17cArW.xml",
+          "sha256": "4dfbbb08f60ceb537f6523778815aed86a63b4cdf743d5561bb6e7a20793842b",
+          "tests": 17,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28754
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PublicSymbolQueryServiceTest-alpha61-core-17cArW.xml",
+          "sha256": "0c46726661feba2dad49178dafeb83ec8e9cdd26d57bb214159ca1ff8f54b45e",
+          "tests": 11,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27688
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PublicSymbolRegistryTest-alpha61-core-17cArW.xml",
+          "sha256": "a85439bc7130f43790d7eba72e24c6c056991ad67a176f5739d01bbca8fb0d05",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27900
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.PublicSymbolSnapshotCaptureTest-alpha61-core-17cArW.xml",
+          "sha256": "c2633868b8fc374b78de9cf2b8c0aa26c09df49fbda307cd03ce747b1a19ddaf",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27193
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.RequestObservationCompletionTest-alpha61-core-17cArW.xml",
+          "sha256": "2516c5b98d0fe5c74ca953b4a453fe2deb164995dfb4581b8c3d121c4e94cea4",
+          "tests": 11,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27844
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.RequestObservationSummaryTest-alpha61-core-17cArW.xml",
+          "sha256": "ce9384fccce21f4391887a2909af6fe1ef14c97ed3176e44bb4b84a016db4efc",
+          "tests": 26,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 30126
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.ResourceDiagnosticsControllerTest-alpha61-core-17cArW.xml",
+          "sha256": "b330a8dc032bc4c1a8571d178d6f959b91dc7473d3ef94f11e8afc6059bc2aca",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28321
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.ResourceManagerTest-alpha61-core-17cArW.xml",
+          "sha256": "6b92a81f385f780818ad8c2f9d064a07278a831b2a0101a1dab0e40639103b71",
+          "tests": 21,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29114
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.RetrievalDiagnosticsServiceTest-alpha61-core-17cArW.xml",
+          "sha256": "bd554626fdd61d38b7055101bad46385cb7d21a40714728f9d586373b2e7e9f8",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27562
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.RetrievalDiagnosticsStoreTest-alpha61-core-17cArW.xml",
+          "sha256": "316ac02efebfbff5e836588b52670bb521dda711c3c9693f03fbd10109f340d4",
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28209
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.RetrievalLedgerSchemaTest-alpha61-core-17cArW.xml",
+          "sha256": "13c25665077acae827552c2d78f427fcd396b5e7139cdbb85f387878347923e8",
+          "tests": 17,
+          "failures": 4,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 32707
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.RetrievalQueryQueueTest-alpha61-core-17cArW.xml",
+          "sha256": "09d7c3f6b9f009c79f80d0b3832411fcde7dd232bf1edc7c527596997bae7fb9",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 35963
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.RootDispatchEngineTest-alpha61-core-17cArW.xml",
+          "sha256": "3bdad9d932289e4673ea7f4b60e048044174ec53b6c4ad039c192d34269cffbc",
+          "tests": 11,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27583
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.ContextCompactionTest-alpha61-core-17cArW.xml",
+          "sha256": "3d2b578e5be32048fd603414e1aef21fd6e02c14789c22ebf13a518b74b7813d",
+          "tests": 11,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27599
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.FileVersionRuntimeTest-alpha61-core-17cArW.xml",
+          "sha256": "3a5885c8ad93c7703e244a9e52e7962ba7f2874b50200ce14887d95b7fea54e1",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1,
+          "bytes": 28744
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.GitBlobBatchTest-alpha61-core-17cArW.xml",
+          "sha256": "6dd9f7e19e1e6beb18a2840926bcb7e1c1e00dc1095652e32853fdcb6b3a0740",
+          "tests": 22,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29355
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.GitDiffViewTest-alpha61-core-17cArW.xml",
+          "sha256": "6424b66acc3b905c9a1d575c82a07c2b44e32e0fc0dcf6ecc97f6d194093f0b3",
+          "tests": 33,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 3,
+          "bytes": 31913
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.LinuxBubblewrapSandboxPolicyTest-alpha61-core-17cArW.xml",
+          "sha256": "967287de203af5057555d9b604e8488f474d78d64cab51bef345de5fe899c53f",
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 14,
+          "bytes": 29659
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.ModelFailureTypesTest-alpha61-core-17cArW.xml",
+          "sha256": "8141b479a8a565cf415b62bfbfd79565daef39dde94f9fbd83491eaa35197869",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26557
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.NativeCliReceiptTest-alpha61-core-17cArW.xml",
+          "sha256": "7cad8912ba25efe01579950b7b61c96abee4121a967eead31c01934622be14ea",
+          "tests": 52,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 33984
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.NativePtyBundleTest-alpha61-core-17cArW.xml",
+          "sha256": "0b3dd3eae4a6e7e92f99b21229557e7652ad557d179731cc48318bb829b9422f",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26507
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.NativePtySessionTest-alpha61-core-17cArW.xml",
+          "sha256": "50949740b844dcb07dd03e26e6598c50abaa4f03762e6c4065aee07a18e2d11a",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 31161
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.SourceObjectStoreReadSessionTest-alpha61-core-17cArW.xml",
+          "sha256": "2fb12ecd1214c3bd71b9a4b8c40fccdb0642d4b45bfd8bc49db463c20c93a2a8",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1,
+          "bytes": 28359
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.SourceObjectStoreTest-alpha61-core-17cArW.xml",
+          "sha256": "5310f587d44cd32bf2903c145102eb9fc3a5a489575f0d01f3cb3026d37438b1",
+          "tests": 25,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1,
+          "bytes": 30593
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.TerminalOutputArchiveTest-alpha61-core-17cArW.xml",
+          "sha256": "b8ea931ff2299a2564a11fddc3c337aab2dd85a196080b911dc577dfe9342a43",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26969
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.WorkspaceCheckpointArchiveTest-alpha61-core-17cArW.xml",
+          "sha256": "ff431bbe53c51f4bc13500ff68124650cf00b585014a8f5f5bbf6679a87d814c",
+          "tests": 33,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 3,
+          "bytes": 33540
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.WorkspaceRuntimeContextCompactionTest-alpha61-core-17cArW.xml",
+          "sha256": "97237fbd42a8b901a1b9e0187197c6c9a90a589aa11dd324a5995fafeb5611cc",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27694
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.WorkspaceRuntimeReflectionContinuationTest-alpha61-core-17cArW.xml",
+          "sha256": "1dd7bab3415627b1e1b9bc287d743eba624d1f1c4e53d2ba58616e2bb64734d7",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26781
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.WorkspaceRuntimeSourceOutputTest-alpha61-core-17cArW.xml",
+          "sha256": "c12719e3358242c03c30e44f9b7522ee12f9185a6b36a51fb3d1cbcfc1281e82",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26571
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.runtime.WorkspaceWriteGuardTest-alpha61-core-17cArW.xml",
+          "sha256": "8ea5982f1751033ee607996b626877498e97057e31e6205b17841ed526a60ad4",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27505
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.RuntimeDelegationTest-alpha61-core-17cArW.xml",
+          "sha256": "a3012a33d2c6905fd8a0869d9c900437f0385963f0aa4f20b847aed5baeca497",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26832
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.RuntimeIntegrationTest-alpha61-core-17cArW.xml",
+          "sha256": "5f755d38463f22a0e074d44ffbe57d86a1d9a5ca79a42ec846a9509ed3e03ee6",
+          "tests": 57,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1,
+          "bytes": 35961
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.ScheduleControllerTest-alpha61-core-17cArW.xml",
+          "sha256": "a0165b1fb6d36ed2a08a5d43212eb174d1f88261becfdf8c176760e1f18e3954",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27839
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.SelectedRequestDispatchTest-alpha61-core-17cArW.xml",
+          "sha256": "1708042c9e72bea85ffa5000933162c02ed46eefff8e40fb9a3b00cdff75f7a1",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26904
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.SessionStoreTest-alpha61-core-17cArW.xml",
+          "sha256": "49c8adea37e5cbba404b10f2438fe76c6fbde37f13fa25067bf6b7aa39be7abd",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27978
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.SourceAnalysisServiceTest-alpha61-core-17cArW.xml",
+          "sha256": "0877ca3a8c4e033ff9d8c1ecbdb79d17d8a8a17eb60a1121938273af7b8e7250",
+          "tests": 41,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 32352
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.SourceAuthorityResolverTest-alpha61-core-17cArW.xml",
+          "sha256": "4bff8e4e8bbe53eb94ba129a555902f3a4b5a6d3b737c12deb7b50afd6f7bf98",
+          "tests": 158,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 53084
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.SourceCaptureStoreTest-alpha61-core-17cArW.xml",
+          "sha256": "dab6ad5f8e9de02953a5eb8390d5853999e294c4c0e69463f578dad099c17e4c",
+          "tests": 22,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29541
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.SourceRetrievalConsumptionTest-alpha61-core-17cArW.xml",
+          "sha256": "aa8e9b1a4314b44db74abd8b1a315019effbc38453165524d8a4d3f2b28de7f5",
+          "tests": 29,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 31097
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.SourceRootToolsTest-alpha61-core-17cArW.xml",
+          "sha256": "f051df361125175ccd278a2379c69fd9d378205d7b829afc80f6e5e4c744bad6",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26378
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.SourceSnapshotMetadataTest-alpha61-core-17cArW.xml",
+          "sha256": "ff733814aba768895d0c34a50bb78645238d87c820fb583b237672dabf340e9d",
+          "tests": 22,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29478
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.StageResourceCatalogTest-alpha61-core-17cArW.xml",
+          "sha256": "94ca9f65c87a66b4c7e69f07a528b95e1a65c11d96997ed0838e53526a1ca095",
+          "tests": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27767
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.StageResourceControllerTest-alpha61-core-17cArW.xml",
+          "sha256": "99702ea6f3ad472183b5c1e992530bd9e57083f3fbf61c581accb0eb98b94dfc",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28508
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.SymbolRetrievalSelectionsTest-alpha61-core-17cArW.xml",
+          "sha256": "eb54fdb59561337b8ca0b075e7d3a0b74c757128b16f0c8b44132a94c4be43f5",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27422
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TaskDispatchQueueTest-alpha61-core-17cArW.xml",
+          "sha256": "b018d6c1733227afc46c679d28ddeb5c3536e99f3d5a550d6866d83cdd4abdd8",
+          "tests": 25,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 31763
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TaskQueryAuthorityIntegrationTest-alpha61-core-17cArW.xml",
+          "sha256": "7248f80e9a0ca3c45db1031c6f08c785898e0e6c1f5125e19727cd698981bfca",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27074
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TaskRetrievalSelectionsTest-alpha61-core-17cArW.xml",
+          "sha256": "f5acbc79f2128b6636213f0fcbb72c3f6b5bab92c464534e45a997cd155713e6",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26995
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TeamExecutionTest-alpha61-core-17cArW.xml",
+          "sha256": "7d85fe1fcdab1bad551e9579a38d2cccb1e63785f06cb372189fce342d8ee389",
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28324
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TeamRecordsTest-alpha61-core-17cArW.xml",
+          "sha256": "722a42668df31cf79f1b86c637a7a62b1d06d663cea828917c911154f23ea4b3",
+          "tests": 9,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27526
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TerminalControllerTest-alpha61-core-17cArW.xml",
+          "sha256": "092bf29379144068484e1dc2464d58b86ff5126d183e2fa641f8d29c03c7ead5",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 30657
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TerminalEngineTest-alpha61-core-17cArW.xml",
+          "sha256": "56c98ea30bd75da3864f8e30ae6c8049f1472f0e5991ec3d8b1dc953c6c9852a",
+          "tests": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27899
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TerminalExportHistoryTest-alpha61-core-17cArW.xml",
+          "sha256": "c98d511faec9ace95dec7d6c0008e1712c02dbd5db303b998e930fd86b59dec4",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26872
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TerminalLedgerTest-alpha61-core-17cArW.xml",
+          "sha256": "2003f4443a914544eb66254d0a0ae12cd603f781fc83293ed363d9e63a828d87",
+          "tests": 30,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 30623
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TerminalQueueTest-alpha61-core-17cArW.xml",
+          "sha256": "8c9a020168ed635805b2ca2c18b43f37b65e8c217d1226484afdd2233a7d150a",
+          "tests": 17,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28773
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TypeScriptAnalysisLauncherTest-alpha61-core-17cArW.xml",
+          "sha256": "080dede56aaf19d2bdfcdd10b066ea81d1ef197716364efef175bdde30465bfe",
+          "tests": 36,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 31737
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.TypeScriptAnalysisLauncherV2Test-alpha61-core-17cArW.xml",
+          "sha256": "75a253548ddad0ee6078856c6ca8695648f60178c84a9c9b79c29108f6809f4c",
+          "tests": 75,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 38198
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.UsageTrendsControllerTest-alpha61-core-17cArW.xml",
+          "sha256": "8c721258af14d743ee6d9b8d3cde9115dd7feafe6fd8fc5b17cdda02169b72c7",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28435
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.UsageTrendsStoreTest-alpha61-core-17cArW.xml",
+          "sha256": "c7811ab4a5f82e4ff062d1062596b02d95380902dde3fd11b24bd9235e25026d",
+          "tests": 9,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27575
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WindowsDescendantSnapshotTest-alpha61-core-17cArW.xml",
+          "sha256": "4f1dd81eefbaab97dd62ab04b13de9ca36bd80ed9a80a7411c2df281a7f174b2",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27468
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WindowsProcessSnapshotTest-alpha61-core-17cArW.xml",
+          "sha256": "4dc0efb8c82ebff465add3fc64f9eb81af275404cf2735b4db72d7fea06ff066",
+          "tests": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27724
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkbenchCatalogTest-alpha61-core-17cArW.xml",
+          "sha256": "c3fc759cd443d000ac187d79bd7db05241903b31996eae9021c3b7d29b30541b",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26647
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkbenchEngineSourceRootTest-alpha61-core-17cArW.xml",
+          "sha256": "ac5c59250e3cd0f894f4f2f5bcbb44f4beb5c37f28c22ec93f7c756ac418212c",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26387
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkbenchEngineTest-alpha61-core-17cArW.xml",
+          "sha256": "ec6d87abe2ee11da203bbc523e1fac628902db406f846a4b1280251dd8a6f5f5",
+          "tests": 42,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 32513
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkbenchVersionTest-alpha61-core-17cArW.xml",
+          "sha256": "cdb8b9c86d79c836f2038e13f0e5e078acc0613849a6c7b43746b83dbdaedd6b",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26341
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkerLeaseTest-alpha61-core-17cArW.xml",
+          "sha256": "0feee73d36bcab215ed87d9e9e7abfb95b1b51d854f0b391eac4f1b70294a7e9",
+          "tests": 16,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28429
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkerProcessTest-alpha61-core-17cArW.xml",
+          "sha256": "5219a0615e2b49cb6a5eb979fed0cce302034946190b5104c79da76faec874ae",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27390
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkerRpcTest-alpha61-core-17cArW.xml",
+          "sha256": "c395571f781b45270822f1cea8915195e002b3aebfc08bdbc1d3c7c6a6879b25",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26787
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkerWireTest-alpha61-core-17cArW.xml",
+          "sha256": "f0aeb197501b624dd1ee57b43c08ed12f634df24987b26a9c4bf37bce306f760",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26491
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowBudgetDrainTest-alpha61-core-17cArW.xml",
+          "sha256": "84d8be706ed60865e37acf4c25f058ca03dc2f253b290de487447a4041b3c49a",
+          "tests": 2,
+          "failures": 2,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29303
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowCatalogTest-alpha61-core-17cArW.xml",
+          "sha256": "744b28543c34d88c79663de9fccb6bf31755b0916863fdf84937bde296e4eb75",
+          "tests": 17,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28873
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowDslTest-alpha61-core-17cArW.xml",
+          "sha256": "26ae1f885dcbff71aa70339aa97e8c3b5efe3e30e9bfef42a3dc2ce4ef08d5aa",
+          "tests": 34,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 31207
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowExecutionTest-alpha61-core-17cArW.xml",
+          "sha256": "7a72c9df254fc8df8af49423eee80a503452ce8b3c8bfcdfbfc9e2e0b617c15d",
+          "tests": 9,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27640
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowLedgerTest-alpha61-core-17cArW.xml",
+          "sha256": "d05b68f4c110627efe6676afa2a0902aca547b3d345d727b63873ea74b508f24",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27403
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowNodeStateMachineTest-alpha61-core-17cArW.xml",
+          "sha256": "066968a736a8ba08723937331897ba476015cff8fd4fd6a62e19dd736371a93b",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26840
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowReadinessControllerTest-alpha61-core-17cArW.xml",
+          "sha256": "e4e130af900ba2640f76643541d276dd7d14d12d9ea4241306a029f6cce2e76c",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29690
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowReflectionGateTest-alpha61-core-17cArW.xml",
+          "sha256": "eea5bc7df658ec223544f6a0f760b12bfc82e77025e96591a3b393c29a61b18c",
+          "tests": 11,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 70932
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowResourceLeasesTest-alpha61-core-17cArW.xml",
+          "sha256": "f1061b4bf819fe37d4280674da54e8249bd96c8fb0b88b4b5610e7cbbfa6231e",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27172
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowStageInputsTest-alpha61-core-17cArW.xml",
+          "sha256": "893118da7e48038a24d413571f4aad6db806de934df51834ea20be4fea118fb3",
+          "tests": 16,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28511
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowStageMcpExecutionTest-alpha61-core-17cArW.xml",
+          "sha256": "127cf33fa78c32a53f8990201c330927c54f5420e00ffefc0b701ae807242810",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28497
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkflowStageResourceCatalogTest-alpha61-core-17cArW.xml",
+          "sha256": "335df8750fb4ccc512d64e063dce8e85be273ed255bb20a034ac25742a877ab9",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27266
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkspaceLongPathTest-alpha61-core-17cArW.xml",
+          "sha256": "6e411634ba879c51acc54754efa5c07f71249ef0e712f0c9a34a3729a4d57984",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26828
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkspaceSelectionEngineTest-alpha61-core-17cArW.xml",
+          "sha256": "5032e1abc8150682b621a7a946d77e58455e5e3788a372c6b67895d41f9793a9",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27590
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkspaceWriteEngineTest-alpha61-core-17cArW.xml",
+          "sha256": "e75693613a95cbb3a79717676567cd92cdf8f94ae6250d1dad6967a96db06267",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27564
+        },
+        {
+          "path": ".runtime/alpha61-core-17cArW/xml/TEST-dev.agentworkbench.WorkspaceWriteLedgerTest-alpha61-core-17cArW.xml",
+          "sha256": "dbd824f2ea511947152d8f3f1e5533755f2c0fa40f30b187ba1819731d2a0b66",
+          "tests": 15,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 28465
+        }
+      ],
+      "expectedClassCount": 130,
+      "exactReportClassSetVerified": true,
+      "passed": 1773,
+      "naturalFinalAudit": {
+        "path": ".runtime/alpha61-review/full-core-original-final-audit.json",
+        "sha256": "e84cca12f7905ddc7e55489f95d0c213b121d04b32ec10b0fc5d64e914b6349c",
+        "bytes": 155261
+      },
+      "scope": "All 130 explicitly inventoried *Test.java classes; original input snapshots and all original failures retained. Corrected test-only follow-up remains a separate batch.",
+      "originalFailures": [
+        {
+          "class": "RetrievalLedgerSchemaTest",
+          "failures": 4,
+          "errors": 0,
+          "cause": "Successful migration and reopen assertions still expected schema17, while production schema18 was correctly installed. Five successful-path expectations corrected; failed v15/v16 rollback expectations retained."
+        },
+        {
+          "class": "TaskDispatchQueueTest",
+          "failures": 1,
+          "errors": 0,
+          "cause": "Successful migration exact Workflow index set omitted the two schema18 resource indexes; exact-set comparison retained."
+        },
+        {
+          "class": "LanguageAnalysisSupervisorTest",
+          "failures": 0,
+          "errors": 1,
+          "cause": "Original fixture published an empty ready filename before completing child PID bytes. Preserved metadata saw 0 bytes before a later sequential read saw PID49588. Only fixture publication changed to completed sibling write then ATOMIC_MOVE.",
+          "originalAudit": {
+            "path": ".runtime/alpha61-review/supervisor-original-diagnostic-audit.json",
+            "sha256": "a5d9d368e2750b7a7439725b1bd66b7fb50bea7134d3ca10d470d65c250a0d7c",
+            "bytes": 10270
+          },
+          "candidateReview": {
+            "path": ".runtime/alpha61-review/supervisor-fixture-candidate-review.json",
+            "sha256": "2be0b932134b8c937cadd16561c73fb782d9bb1248d86c010cd59f41a84c5c9f",
+            "bytes": 3444
+          }
+        },
+        {
+          "class": "WorkflowBudgetDrainTest",
+          "failures": 2,
+          "errors": 0,
+          "checkpoint": "secondResponseStored.await(30 seconds)",
+          "evidence": {
+            "path": ".runtime/alpha61-review/budget-original-fixture-audit.json",
+            "sha256": "6f4990f59bd748e0246b9fd8fad5aa01402e2a97cfb08420f5ac019a921de474",
+            "bytes": 165830
+          },
+          "causeBoundary": "Original 30-second window included root and node preparation. One preserved sample had no model request at failure; the other dispatched the second model about29.59s after approval, shortly before failure. The saved facts are sequential observations, not an atomic exact-deadline snapshot. No production budget-drain defect is inferred.",
+          "correction": "A separately named90-second setup waits for the real first-node runWithMcp entry, then the original three30-second competition/fence/drain waits remain. The second runtime waits before super/model acquisition for the first real output-check entry. Actual two-node parallel workflow, node60s, original budget6/reserve4, third refusal and response-settlement assertions remain.",
+          "oldThirdGateFailure": "The earlier eSKlY4 run reached secondResponseStored but not thirdQueueChecked. No original fixture survived that earlier run. Code supports a possible reverse scheduling fixture cycle at route capacity1, but its actual old runtime cause is not dynamically proven.",
+          "timeoutScope": "Adds a separate setup bound; theoretical sequential main-thread waits increase from180s to270s. This is not a rerun under identical total timing.",
+          "candidateReview": {
+            "path": ".runtime/alpha61-review/budget-fixture-candidate-review.json",
+            "sha256": "2c0a5fa3cd80a57e363f141eaaa9721bd18cde2cac23e845beda672f6b61b32b",
+            "bytes": 4560
+          }
+        },
+        {
+          "class": "WorkflowReflectionGateTest",
+          "failures": 1,
+          "errors": 0,
+          "checkpoint": "Original shared root awaitTask120 seconds",
+          "evidence": {
+            "path": ".runtime/alpha61-reflection-fixture-candidate/manifest.json",
+            "sha256": "2adf9f8929371eb43e52aaffccdaa8d5188836748f813a75b7750a448a5f6758",
+            "bytes": 3080
+          },
+          "causeBoundary": "Original 101-request reflection succeeded around100.30s after confirmation; verify,review,delivery stage completions followed and delivery reached about118.82s. Stage-end checkpoint and root finish gates still follow stage completion. Original snapshot remainedRUNNING; deleted TempDir prevents proving later natural completion, production fault or deadlock.",
+          "correction": "Only the99-turn case first waits up to its existing node180s for the pinned original workflowRun and unique same-task/same-run reflect-check attemptSUCCEEDED, then enters unchanged root awaitTask120 and requireExecutionSettled. Original100 ordinary/1summary/99-source/101calls/token/budget assertions retained.",
+          "timeoutScope": "Theoretical fixture waiting increases explicitly from120s to180+120=300s; product node deadline and other case waits remain unchanged.",
+          "candidateReview": {
+            "path": ".runtime/alpha61-review/reflection-fixture-candidate-review.json",
+            "sha256": "10006d1eb53195b6b315ce894bbe5f3742335a4e0f962dbf325756f391151cfc",
+            "bytes": 4460
+          },
+          "failureDiagnostic": "This one testcase uses original fixture preservation and failure-only VM thread JSON, ledger and bounded recent-event reads. The reads and live copy are not atomic; failures are preserved as gaps without replacing the test exception."
+        }
+      ]
+    },
+    "finalAffectedPackage": {
+      "tests": 86,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "exitCode": 0,
+      "signal": null,
+      "inputsUnchanged": true,
+      "result": {
+        "path": ".runtime/alpha61-core-yQGFE5/result.json",
+        "sha256": "8e1ff21953fff13c3109b7136efbc5188cb05e828ebf1477aedeab62bb53359a",
+        "bytes": 2079
+      },
+      "command": {
+        "path": ".runtime/alpha61-core-yQGFE5/command.json",
+        "sha256": "e8fb121e13cd17a6e9b8ac11c580eee3442644b2e0b450237ffb0f971dbbe7cf",
+        "bytes": 1618
+      },
+      "exit": {
+        "path": ".runtime/alpha61-core-yQGFE5/exit.json",
+        "sha256": "12ea5543f6461d819f2e7746eec565eb7bafc81be59a7679191b725eebf16941",
+        "bytes": 70
+      },
+      "close": {
+        "path": ".runtime/alpha61-core-yQGFE5/close.json",
+        "sha256": "d9ebf35909e48bd26e07f0c59599e0cc69d2f0b81cb14f73b50607f92d530bf0",
+        "bytes": 70
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha61-core-yQGFE5/inputs-before.json",
+        "sha256": "a2616485d25e3034bb4d710c5ea2b43c72130863a4797ea5d850bdd4efe1fc4e",
+        "bytes": 54470
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha61-core-yQGFE5/inputs-after.json",
+        "sha256": "a2616485d25e3034bb4d710c5ea2b43c72130863a4797ea5d850bdd4efe1fc4e",
+        "bytes": 54470
+      },
+      "log": {
+        "path": ".runtime/alpha61-core-yQGFE5/output.log",
+        "sha256": "04acb54a63d18063356155fee1e73754879b51bc16ba35b3195c4c360bec2c41",
+        "bytes": 64435
+      },
+      "reports": [
+        {
+          "path": ".runtime/alpha61-core-yQGFE5/xml/TEST-dev.agentworkbench.LanguageAnalysisSupervisorTest-alpha61-core-yQGFE5.xml",
+          "sha256": "c34695ee133c12a90101b63300a5a4fd73f7506657390160a3641d96223cdaa3",
+          "tests": 30,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1,
+          "bytes": 29089
+        },
+        {
+          "path": ".runtime/alpha61-core-yQGFE5/xml/TEST-dev.agentworkbench.RetrievalLedgerSchemaTest-alpha61-core-yQGFE5.xml",
+          "sha256": "7cc69fd2c868b9473c68fbc413904db05da24d441a716c42c5ab3d0f9b0740d3",
+          "tests": 18,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25526
+        },
+        {
+          "path": ".runtime/alpha61-core-yQGFE5/xml/TEST-dev.agentworkbench.TaskDispatchQueueTest-alpha61-core-yQGFE5.xml",
+          "sha256": "b5012f54b9b6e080031552b234c3972aa580fa317e1aa74b9e88b1ac8e15268e",
+          "tests": 25,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26464
+        },
+        {
+          "path": ".runtime/alpha61-core-yQGFE5/xml/TEST-dev.agentworkbench.WorkflowBudgetDrainTest-alpha61-core-yQGFE5.xml",
+          "sha256": "0dbc2308e27d1700a1ac88c0e9b2b3c46888bfe3e5c901e0c28417aab9d02f47",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 81498
+        },
+        {
+          "path": ".runtime/alpha61-core-yQGFE5/xml/TEST-dev.agentworkbench.WorkflowReflectionGateTest-alpha61-core-yQGFE5.xml",
+          "sha256": "f130c7b89993e0f259672060948021edc99bf93926a022bcf7b7fba5c4a1c3e1",
+          "tests": 11,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 29126
+        }
+      ],
+      "passed": 85,
+      "selectedClasses": [
+        "RetrievalLedgerSchemaTest",
+        "TaskDispatchQueueTest",
+        "LanguageAnalysisSupervisorTest",
+        "WorkflowBudgetDrainTest",
+        "WorkflowReflectionGateTest"
+      ],
+      "candidateIntegrations": [
+        {
+          "path": ".runtime/alpha61-schema-integration.json",
+          "sha256": "c005deaaac1f9adc263969bc19e6258cd261bce1f9133473da04ba550c47b313",
+          "bytes": 1672
+        },
+        {
+          "path": ".runtime/alpha61-supervisor-fixture-integration.json",
+          "sha256": "36677fed39a654f0a2fdbd281b1600207bade73248b24465901e3adf3f7bb913",
+          "bytes": 1127
+        },
+        {
+          "path": ".runtime/alpha61-budget-followup-integration.json",
+          "sha256": "17b664ed89680904218079c7933e854a3d9ee9d135b99c692973954f04ae380c",
+          "bytes": 1120
+        },
+        {
+          "path": ".runtime/alpha61-reflection-fixture-integration.json",
+          "sha256": "e2d477e91002235d04422647bfd776c8d62558c91aef42216aab0c9240ccc5d8",
+          "bytes": 1126
+        }
+      ],
+      "budgetEvidence": {
+        "audit": {
+          "path": ".runtime/alpha61-review/final-budget-evidence-audit.json",
+          "sha256": "4e9abb25a9b15cd5c37efe78cc23b5dacb671adf0028ba572e84538825368487",
+          "bytes": 26947
+        },
+        "checks": 52,
+        "scope": "Original XML system-out verifies real first output, second release/storage, first return, third refusal, drain and original second response return; source/request input bytes and budget results remain tied to each original case.",
+        "limitation": "Printed operation and workerLease IDs do not constitute independent complete-table or process cleanup probes; the HTTP fixture has no separate raw-wire transcript."
+      },
+      "scope": "The five originally failed classes, including corrected schema-success expectations, actual v17 migration preservation and separate fixture timing/publication fixes. Not a rerun of the entire complete suite."
+    },
+    "testBatchPolicy": "Counts from distinct batches are not added or described as one successful complete suite."
+  },
+  "productionWeb": {
+    "build": {
+      "receipt": {
+        "path": ".runtime/alpha61-web-build-jyO4BF/receipt.json",
+        "sha256": "8a18b8e2e68eebcb97565b45ca4a1ebc20823b27e46400c3180968eb964c6c2a",
+        "bytes": 26132
+      },
+      "command": {
+        "path": ".runtime/alpha61-web-build-jyO4BF/command.json",
+        "sha256": "3b5b147c57354243b09d5d234780680ee6ce013030ba9116af4206d07449b29a",
+        "bytes": 353
+      },
+      "exit": {
+        "path": ".runtime/alpha61-web-build-jyO4BF/exit.json",
+        "sha256": "8c93c98511dd31c27607ec97fd38fbe9696c023d7ae3d17422fc3cd47faa6de2",
+        "bytes": 70
+      },
+      "close": {
+        "path": ".runtime/alpha61-web-build-jyO4BF/close.json",
+        "sha256": "b1d6c2bba0b09af53b00ec051b025f1032b14a45837e7d1c10567d6a42d0372b",
+        "bytes": 70
+      },
+      "sourceCount": 135,
+      "outputCount": 20,
+      "sourcesUnchanged": true,
+      "warning": "Existing Vite main chunk warning above 500 kB; successful TypeScript and production build."
+    },
+    "originalBuildFailure": {
+      "log": {
+        "path": ".runtime/alpha61-web-build-first.log",
+        "sha256": "a70f9cb14d2775bc60985862970742cf192d00a9b5d8fe3a79a61d9fd706aef8",
+        "bytes": 159
+      },
+      "failure": "TS18048 optional task.workflow access; corrected with optional chaining before the final frozen build."
+    },
+    "originalStageFixtureFailure": {
+      "receipt": {
+        "path": ".runtime/ui-production-ZjgkO6/receipt.json",
+        "sha256": "abeed1e7ce5f28bee8bb7d199e5bf70cd3090977497397a267cdf155070c3c56",
+        "bytes": 27805
+      },
+      "rawPlaywright": {
+        "path": ".runtime/ui-production-ZjgkO6/playwright.json",
+        "sha256": "03327864caad4b107f1afa2d4ce4cf55ec9ba3eb9287d40eb6aa869f85347738",
+        "bytes": 58424
+      },
+      "stats": {
+        "startTime": "2026-12-05T07:46:42.519Z",
+        "duration": 315162.197,
+        "expected": 20,
+        "skipped": 0,
+        "unexpected": 9,
+        "flaky": 0
+      },
+      "explanation": "Nine cases timed out at an incorrect exact task-button name before their resource action. Only fixture navigation and missing workflowProtocolVersion changed; no product or test timeout widening."
+    },
+    "selectedStageConnectionCandidate": {
+      "receipt": {
+        "path": ".runtime/ui-production-gmI1Kz/receipt.json",
+        "sha256": "a60330c5bf79de65565e04a5c458a3c6b9f9d296a0afc3e71fd98b8aaf6c9b5a",
+        "bytes": 27967
+      },
+      "stats": {
+        "startTime": "2026-12-05T07:52:55.827Z",
+        "duration": 98841.516,
+        "expected": 71,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "scope": "71 selected tests; kept separately from the complete 431-case run."
+    },
+    "full": {
+      "receipt": {
+        "path": ".runtime/ui-production-frgQvg/receipt.json",
+        "sha256": "d4f84344d000fd8906da5afc84e6a4e57b212a8347f2deb6ad4f3523e66c9592",
+        "bytes": 27918
+      },
+      "rawPlaywright": {
+        "path": ".runtime/ui-production-frgQvg/playwright.json",
+        "sha256": "35e823bdf2836b2f6becb90ce2a0029f42d11e731b164e423139f13322ada2f5",
+        "bytes": 569119
+      },
+      "commandLog": {
+        "path": ".runtime/ui-production-frgQvg/command.log",
+        "sha256": "8a28803ecc86b014186f3facd5fdca2978c2f688b39c5ebc90368885c58b34a0",
+        "bytes": 53880
+      },
+      "staticRequests": {
+        "path": ".runtime/ui-production-frgQvg/static-requests.json",
+        "sha256": "f7b536e2cde24fb5b5a1a300e9b28ee135ecba6e6e6474c6caf1d9a27992c63a",
+        "bytes": 368047
+      },
+      "stats": {
+        "startTime": "2026-12-05T07:59:53.306Z",
+        "duration": 496944.294,
+        "expected": 431,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "rawCases": 431,
+      "attemptsPerCase": 1,
+      "retries": 0,
+      "runnerErrors": 0,
+      "sourcesUnchanged": true,
+      "buildSourcesUnchanged": true,
+      "assetsUnchanged": true,
+      "historicalImagesPreserved": 46,
+      "networkScope": "Protocol fixtures with verified production assets; ten unrelated unmocked API fallthrough 404 observations remain in static-requests. Passing fixtures do not mean every network request returned 200."
+    },
+    "finalIntegration": {
+      "path": ".runtime/alpha61-web-final-integration.json",
+      "sha256": "a040ad265e1b55ee9b02249b3acdbb08e7f15cb2682af88d16429c9e50d982fa",
+      "bytes": 386846
+    }
+  },
+  "actualStageResourceLifecycle": {
+    "receipt": {
+      "path": ".runtime/stage-resource-nPTjGh/reports/receipt.json",
+      "sha256": "b2c337730cffe7e0f9ce96a97311364f44de55392d58b09580e6d708e342f6fe",
+      "bytes": 21902
+    },
+    "inputs": {
+      "path": ".runtime/stage-resource-nPTjGh/reports/inputs.json",
+      "sha256": "f6a6c394b83b14c38226d3f7b2579865b62c24b152259abe481b3137ec6bc90d",
+      "bytes": 4820
+    },
+    "apiTranscript": {
+      "path": ".runtime/stage-resource-nPTjGh/reports/api-transcript.json",
+      "sha256": "ac32d6ef881b24abec7615f980ca61b23131ed2d7890a58231e28246923f7178",
+      "bytes": 71138932
+    },
+    "checks": [
+      {
+        "name": "Explicit registry and immutable fixed Workflow bindings were previewed without leases, HTTP or budget",
+        "status": "passed",
+        "at": "2026-12-05T08:05:19.121Z"
+      },
+      {
+        "name": "Actual Workflow node held its declaration while another original node waited before its first operation",
+        "status": "passed",
+        "at": "2026-12-05T08:06:09.731Z"
+      },
+      {
+        "name": "Waiting cancellation persisted neverGranted with zero HTTP, zero budget and no new node operation while preserving the original holder",
+        "status": "passed",
+        "at": "2026-12-05T08:06:12.338Z"
+      },
+      {
+        "name": "Known node, Worker and root settlement released the original declaration",
+        "status": "passed",
+        "at": "2026-12-05T08:06:41.038Z"
+      },
+      {
+        "name": "A fully received original HTTP request became UNKNOWN after its response socket closed and retained its exact declared lease",
+        "status": "passed",
+        "at": "2026-12-05T08:07:06.074Z"
+      },
+      {
+        "name": "A new real core restored the original declared lease ID, request ID, owner, sequence and grant time without replay or budget refund",
+        "status": "passed",
+        "at": "2026-12-05T08:07:35.042Z"
+      },
+      {
+        "name": "Actual original Worker stop and observed process coverage were checked separately from logical release and external effects",
+        "status": "passed",
+        "at": "2026-12-05T08:07:37.684Z"
+      },
+      {
+        "name": "Final restarted production core and production Web showed the original restored holder and actual waiting task at 1440 and 430 pixels",
+        "status": "passed",
+        "at": "2026-12-05T08:07:59.856Z"
+      },
+      {
+        "name": "Only explicit reconciliation of the original stopped task released its exact UNKNOWN reservation and admitted the waiting node without replay",
+        "status": "passed",
+        "at": "2026-12-05T08:08:08.880Z"
+      },
+      {
+        "name": "Dependent Workflow node advanced after the original release while UNKNOWN request identity, debited budget and export evidence remained intact",
+        "status": "passed",
+        "at": "2026-12-05T08:08:48.908Z"
+      }
+    ],
+    "jarSha256": "5555608148fb323aa671b41329c55e68f685ec0c352b55f9a8f1d476a80e9543",
+    "originalResourceLease": {
+      "leaseId": "lease-5b29676c-2207-4441-a8e8-f2fd924a11d5",
+      "requestId": "request-8e92a54d-139b-4a11-904a-e0e5bf1bc9e3",
+      "owner": {
+        "ownerId": "agent:08934b24-549d-430b-9be6-44b04e302f1e:e4fa7308-b5b9-4edf-8e5e-98211417df82",
+        "taskId": "08934b24-549d-430b-9be6-44b04e302f1e",
+        "taskExecutionId": "adf75eab-c55d-4e93-8200-3d1b14a7e39d",
+        "agentRunId": "e4fa7308-b5b9-4edf-8e5e-98211417df82",
+        "operationId": ""
+      },
+      "resources": {
+        "declared:b83cd634-127d-43ec-811a-ef41b3d4c4c5": 1
+      },
+      "sequence": 27,
+      "grantedAt": "2026-12-05T08:06:56.025948300Z"
+    },
+    "originalModelRequestId": "5f552ad7-d77b-4dce-8010-84f2c9dfe200",
+    "originalOperationId": "09f43caa-85f8-4f7e-9190-a3e72d36aaa1",
+    "originalBudget": {
+      "maxCalls": 16,
+      "reserveCalls": 4,
+      "usedCalls": 1,
+      "usedDevelopmentCalls": 1,
+      "usedReservedCalls": 0,
+      "developmentAvailable": 11,
+      "type": "REQUEST_COUNT",
+      "remainingCalls": 15
+    },
+    "originalWorker": {
+      "id": "6b6fb071-ddd2-463d-9a82-a939e5a8a225",
+      "executionNodeId": "805a04af-9a5b-438f-b271-91796e049a94",
+      "epoch": 1,
+      "protocolVersion": 1,
+      "deployment": "LOCAL_PROCESS",
+      "pid": 63968,
+      "processStartedAt": "2026-12-05T08:05:03.019Z",
+      "startedAt": "2026-12-05T08:05:06.011358800Z",
+      "heartbeatAt": "2026-12-05T08:05:13.032488500Z",
+      "expiresAt": "2026-12-05T08:05:43.032488500Z",
+      "state": "RUNNING",
+      "platform": "Windows 11",
+      "architecture": "amd64",
+      "parentPid": 57784,
+      "corePid": 57784,
+      "coreStartedAt": "2026-12-05T08:04:56.226Z",
+      "processSessionId": "eeeacb88-071f-4826-89b7-6ba4ff07547e",
+      "controlEnvironmentPresent": false,
+      "jvmOptionsEnvironmentPresent": false,
+      "controlPropertiesPresent": false,
+      "heartbeatSource": "CHILD_PIPE",
+      "lastHeartbeatSequence": 2,
+      "activeCalls": 0
+    },
+    "restartedWorker": {
+      "id": "fde4b279-b75f-4538-b518-0ab8f9f37343",
+      "executionNodeId": "805a04af-9a5b-438f-b271-91796e049a94",
+      "epoch": 2,
+      "protocolVersion": 1,
+      "deployment": "LOCAL_PROCESS",
+      "pid": 30424,
+      "processStartedAt": "2026-12-05T08:07:26.296Z",
+      "startedAt": "2026-12-05T08:07:28.877877600Z",
+      "heartbeatAt": "2026-12-05T08:07:32.190557600Z",
+      "expiresAt": "2026-12-05T08:08:02.190557600Z",
+      "state": "RUNNING",
+      "platform": "Windows 11",
+      "architecture": "amd64",
+      "parentPid": 48168,
+      "corePid": 48168,
+      "coreStartedAt": "2026-12-05T08:07:16.706Z",
+      "processSessionId": "8803f1b4-3cad-4802-8247-4fbb954c9b5c",
+      "controlEnvironmentPresent": false,
+      "jvmOptionsEnvironmentPresent": false,
+      "controlPropertiesPresent": false,
+      "heartbeatSource": "CHILD_PIPE",
+      "lastHeartbeatSequence": 1,
+      "activeCalls": 0
+    },
+    "actualModelHttp": [
+      {
+        "number": 1,
+        "marker": "NORMAL",
+        "stage": "INVESTIGATE",
+        "nodeId": "inspect",
+        "receivedAt": "2026-12-05T08:05:52.037Z",
+        "inputBytes": 4513,
+        "inputDigest": "90c5f005a5637cb51aa7f51eafc31cb645dc26bf7be75105eefe0b18b7ec1744",
+        "heldAt": "2026-12-05T08:05:52.039Z",
+        "finishedAt": "2026-12-05T08:06:12.347Z",
+        "responseId": "stage-resource-response-1"
+      },
+      {
+        "number": 2,
+        "marker": "NORMAL",
+        "stage": "REVIEW",
+        "receivedAt": "2026-12-05T08:06:28.108Z",
+        "inputBytes": 6052,
+        "inputDigest": "dc98cadce9cea570f9a5afbfa104f4720dd7d12e4c71abb339100fa6f3346de3",
+        "finishedAt": "2026-12-05T08:06:28.113Z",
+        "responseId": "stage-resource-response-2"
+      },
+      {
+        "number": 3,
+        "marker": "UNKNOWN",
+        "stage": "INVESTIGATE",
+        "nodeId": "inspect",
+        "receivedAt": "2026-12-05T08:07:04.604Z",
+        "inputBytes": 4514,
+        "inputDigest": "c5880337786ffffe4bc9ac15cffe64cb881e71801df44312b678b051eebdc16c",
+        "heldAt": "2026-12-05T08:07:04.607Z",
+        "disconnectedAt": "2026-12-05T08:07:04.763Z"
+      },
+      {
+        "number": 4,
+        "marker": "RECOVERY_WAIT",
+        "stage": "INVESTIGATE",
+        "nodeId": "inspect",
+        "receivedAt": "2026-12-05T08:08:08.627Z",
+        "inputBytes": 4520,
+        "inputDigest": "5a97748817f0b8db2fc1c7befa7cf1a40217c9d8d72445d9281f62d33c25b2d3",
+        "heldAt": "2026-12-05T08:08:08.631Z",
+        "finishedAt": "2026-12-05T08:08:08.882Z",
+        "responseId": "stage-resource-response-4"
+      },
+      {
+        "number": 5,
+        "marker": "RECOVERY_WAIT",
+        "stage": "INVESTIGATE",
+        "nodeId": "followup",
+        "receivedAt": "2026-12-05T08:08:21.587Z",
+        "inputBytes": 4523,
+        "inputDigest": "ab4992f2163fb67f21ebb64ee7352fb42792183320ddc9544f0ec9643b1e9c8d",
+        "finishedAt": "2026-12-05T08:08:21.591Z",
+        "responseId": "stage-resource-response-5"
+      },
+      {
+        "number": 6,
+        "marker": "RECOVERY_WAIT",
+        "stage": "REVIEW",
+        "receivedAt": "2026-12-05T08:08:36.736Z",
+        "inputBytes": 6059,
+        "inputDigest": "7c31a6331684962ed75ba7d1ecc60cff7f82e84133c830eebb1097c00745c2b2",
+        "finishedAt": "2026-12-05T08:08:36.740Z",
+        "responseId": "stage-resource-response-6"
+      }
+    ],
+    "originalSourceUnchanged": true,
+    "automaticReplay": false,
+    "naturalCoreStops": true,
+    "coreLifecycle": [
+      {
+        "number": 1,
+        "startedAt": "2026-12-05T08:04:56.220Z",
+        "forced": false,
+        "baseUrl": "http://127.0.0.1:63014",
+        "identity": {
+          "pid": 57784,
+          "processStartedAt": "2026-12-05T08:04:56.226Z"
+        },
+        "health": {
+          "status": "UP",
+          "version": "0.2.0-alpha.61",
+          "apiVersion": 1,
+          "schemaVersion": 18,
+          "workspaceSelectionVersion": 1,
+          "fileToolProtocolVersion": 2,
+          "diffViewProtocolVersion": 1,
+          "checkpointProtocolVersion": 1,
+          "terminalProtocolVersion": 1,
+          "terminalLimits": {
+            "activeSessions": 4,
+            "inputBytes": 16384,
+            "frameBytes": 65536,
+            "outputBytes": 67108864,
+            "actions": 32768,
+            "requestBytes": 32768
+          },
+          "corePid": 57784
+        },
+        "worker": {
+          "id": "6b6fb071-ddd2-463d-9a82-a939e5a8a225",
+          "executionNodeId": "805a04af-9a5b-438f-b271-91796e049a94",
+          "epoch": 1,
+          "protocolVersion": 1,
+          "deployment": "LOCAL_PROCESS",
+          "pid": 63968,
+          "processStartedAt": "2026-12-05T08:05:03.019Z",
+          "startedAt": "2026-12-05T08:05:06.011358800Z",
+          "heartbeatAt": "2026-12-05T08:05:13.032488500Z",
+          "expiresAt": "2026-12-05T08:05:43.032488500Z",
+          "state": "RUNNING",
+          "platform": "Windows 11",
+          "architecture": "amd64",
+          "parentPid": 57784,
+          "corePid": 57784,
+          "coreStartedAt": "2026-12-05T08:04:56.226Z",
+          "processSessionId": "eeeacb88-071f-4826-89b7-6ba4ff07547e",
+          "controlEnvironmentPresent": false,
+          "jvmOptionsEnvironmentPresent": false,
+          "controlPropertiesPresent": false,
+          "heartbeatSource": "CHILD_PIPE",
+          "lastHeartbeatSequence": 2,
+          "activeCalls": 0
+        },
+        "shutdownRequestedAt": "2026-12-05T08:07:06.074Z",
+        "exit": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-05T08:07:13.549Z"
+        },
+        "close": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-05T08:07:13.549Z"
+        }
+      },
+      {
+        "number": 2,
+        "startedAt": "2026-12-05T08:07:16.691Z",
+        "forced": false,
+        "baseUrl": "http://127.0.0.1:59556",
+        "identity": {
+          "pid": 48168,
+          "processStartedAt": "2026-12-05T08:07:16.706Z"
+        },
+        "health": {
+          "status": "UP",
+          "version": "0.2.0-alpha.61",
+          "apiVersion": 1,
+          "schemaVersion": 18,
+          "workspaceSelectionVersion": 1,
+          "fileToolProtocolVersion": 2,
+          "diffViewProtocolVersion": 1,
+          "checkpointProtocolVersion": 1,
+          "terminalProtocolVersion": 1,
+          "terminalLimits": {
+            "activeSessions": 4,
+            "inputBytes": 16384,
+            "frameBytes": 65536,
+            "outputBytes": 67108864,
+            "actions": 32768,
+            "requestBytes": 32768
+          },
+          "corePid": 48168
+        },
+        "worker": {
+          "id": "fde4b279-b75f-4538-b518-0ab8f9f37343",
+          "executionNodeId": "805a04af-9a5b-438f-b271-91796e049a94",
+          "epoch": 2,
+          "protocolVersion": 1,
+          "deployment": "LOCAL_PROCESS",
+          "pid": 30424,
+          "processStartedAt": "2026-12-05T08:07:26.296Z",
+          "startedAt": "2026-12-05T08:07:28.877877600Z",
+          "heartbeatAt": "2026-12-05T08:07:32.190557600Z",
+          "expiresAt": "2026-12-05T08:08:02.190557600Z",
+          "state": "RUNNING",
+          "platform": "Windows 11",
+          "architecture": "amd64",
+          "parentPid": 48168,
+          "corePid": 48168,
+          "coreStartedAt": "2026-12-05T08:07:16.706Z",
+          "processSessionId": "8803f1b4-3cad-4802-8247-4fbb954c9b5c",
+          "controlEnvironmentPresent": false,
+          "jvmOptionsEnvironmentPresent": false,
+          "controlPropertiesPresent": false,
+          "heartbeatSource": "CHILD_PIPE",
+          "lastHeartbeatSequence": 1,
+          "activeCalls": 0
+        },
+        "shutdownRequestedAt": "2026-12-05T08:08:49.595Z",
+        "exit": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-05T08:08:51.173Z"
+        },
+        "close": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-05T08:08:51.173Z"
+        }
+      }
+    ],
+    "cleanup": [
+      {
+        "pid": 57784,
+        "originalStartedAt": "2026-12-05T08:04:56.226Z",
+        "currentStartedAt": "",
+        "alive": false,
+        "matchesOriginal": false,
+        "stopRequested": false,
+        "beforeStopAlive": false,
+        "originalStopped": true
+      },
+      {
+        "pid": 63968,
+        "originalStartedAt": "2026-12-05T08:05:03.019Z",
+        "currentStartedAt": "",
+        "alive": false,
+        "matchesOriginal": false,
+        "stopRequested": false,
+        "beforeStopAlive": false,
+        "originalStopped": true
+      },
+      {
+        "pid": 48168,
+        "originalStartedAt": "2026-12-05T08:07:16.706Z",
+        "currentStartedAt": "",
+        "alive": false,
+        "matchesOriginal": false,
+        "stopRequested": false,
+        "beforeStopAlive": false,
+        "originalStopped": true
+      },
+      {
+        "pid": 30424,
+        "originalStartedAt": "2026-12-05T08:07:26.296Z",
+        "currentStartedAt": "",
+        "alive": false,
+        "matchesOriginal": false,
+        "stopRequested": false,
+        "beforeStopAlive": false,
+        "originalStopped": true
+      }
+    ],
+    "processCoverage": {
+      "report": {
+        "path": ".runtime/stage-resource-nPTjGh/reports/original-process-stop-coverage.json",
+        "sha256": "83a813c9e6c5cb4e853240fc9f382ce8124cbf3e266807d100319b286875da1d",
+        "bytes": 28862
+      },
+      "originalWorkerIndependentProbeStopped": true,
+      "oldSessionState": "CLOSED",
+      "coverage": "OBSERVED_ONLY",
+      "observedProcesses": 280,
+      "returnedRecordedProcesses": 50,
+      "processesTruncated": true,
+      "pendingSessionsBefore": 0,
+      "pendingSessionReconcileBranchExercised": false,
+      "limitation": "The original Worker has an independent PID/birth stop probe. The naturally closed observed session is not an independent probe of every historical descendant; the returned process list is truncated."
+    },
+    "screenshots": [
+      {
+        "width": 1440,
+        "coreNumber": 2,
+        "path": ".runtime/stage-resource-nPTjGh/reports/restored-declaration-and-waiting-1440.png",
+        "sha256": "f446cdb01af3be6c14345ae37a6a1cb86e7aadf1b6a6a42d901284074bcbfdca",
+        "bytes": 243748,
+        "visuallyInspected": true
+      },
+      {
+        "width": 430,
+        "coreNumber": 2,
+        "path": ".runtime/stage-resource-nPTjGh/reports/restored-declaration-and-waiting-430.png",
+        "sha256": "c48185cfe4f61f17ae8f3ea2cf589e15da5f8f8921559b619f8e689e17230caa",
+        "bytes": 197347,
+        "visuallyInspected": true
+      }
+    ],
+    "originalFacts": [
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/browser-restored-1440.json",
+        "sha256": "2535c18ea5b2a611f38198e09d92874ea08214b65f0d14bc07447396b39c23ce",
+        "bytes": 3298
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/browser-restored-430.json",
+        "sha256": "77fd1e0a12c9d0cdbf00cfece696be6a8618b0a1a342e41662ec60db2a1e1e83",
+        "bytes": 3298
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/continued-and-original-export.json",
+        "sha256": "afaa2267d74075df7b7b679f4653c9ebca8303cf46f32f129e69ef81f788cad1",
+        "bytes": 327625
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/core-1-natural-stop.json",
+        "sha256": "34e2b6797143a840013b10eed89172e0c3616d829cdaec2ae200d0c417e1ccd2",
+        "bytes": 528
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/core-1-started.json",
+        "sha256": "ae5ca7a3af96304ee5d29e74d72117a07117c9955d3de04811c6cbd0240b0d56",
+        "bytes": 1489
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/core-2-natural-stop.json",
+        "sha256": "896e95ce0ee1150c9ed1a8357384668c0446ad901e7a4625bbbb79cabda92e20",
+        "bytes": 528
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/core-2-started.json",
+        "sha256": "7a88337fb4994b373ac533ba4d496e516f8f85a8e347bba91e9acacfb8a57c03",
+        "bytes": 1489
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/explicit-original-release-and-next-holder.json",
+        "sha256": "3d7b13c102613d03ae3f39d981d42f242e8dd83302e0981c47868c09c266694f",
+        "bytes": 231151
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/model-1-request.json",
+        "sha256": "90c5f005a5637cb51aa7f51eafc31cb645dc26bf7be75105eefe0b18b7ec1744",
+        "bytes": 4513
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/model-1-response.json",
+        "sha256": "c0e320cdd3382b1afb523ceddd487954cebc544c3bb6f391ba2fed7f3409ac9b",
+        "bytes": 283
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/model-2-request.json",
+        "sha256": "dc98cadce9cea570f9a5afbfa104f4720dd7d12e4c71abb339100fa6f3346de3",
+        "bytes": 6052
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/model-2-response.json",
+        "sha256": "2d61245190aded53ea956837e7cc58687bc5c25787d630738b7aac6292b391b8",
+        "bytes": 314
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/model-3-request.json",
+        "sha256": "c5880337786ffffe4bc9ac15cffe64cb881e71801df44312b678b051eebdc16c",
+        "bytes": 4514
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/model-4-request.json",
+        "sha256": "5a97748817f0b8db2fc1c7befa7cf1a40217c9d8d72445d9281f62d33c25b2d3",
+        "bytes": 4520
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/model-4-response.json",
+        "sha256": "70d0482f3682b5a225d4cfd479bff892f2e1560c4b762cba3a2221da2aa83aca",
+        "bytes": 283
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/model-5-request.json",
+        "sha256": "ab4992f2163fb67f21ebb64ee7352fb42792183320ddc9544f0ec9643b1e9c8d",
+        "bytes": 4523
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/model-5-response.json",
+        "sha256": "e2eb7281cbe61bc76ba94ec1935e58034e4ead03ead4190939015942b10d2aef",
+        "bytes": 284
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/model-6-request.json",
+        "sha256": "7c31a6331684962ed75ba7d1ecc60cff7f82e84133c830eebb1097c00745c2b2",
+        "bytes": 6059
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/model-6-response.json",
+        "sha256": "1deb86a50a9bc76f7fdd1d1a51a1ed7e3f8d4732623559e5b391d0dc515cae97",
+        "bytes": 314
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/normal-held-original-http.json",
+        "sha256": "7a1b6733f8fa6b87d2a284539f87f79a3c63b19998a29cd16055d2e7dc301373",
+        "bytes": 118386
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/normal-settlement.json",
+        "sha256": "147afb382396de49926bbfd23a731a177e109317c553562123da38be1fa56bfa",
+        "bytes": 151978
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/original-process-stop-coverage.json",
+        "sha256": "83a813c9e6c5cb4e853240fc9f382ce8124cbf3e266807d100319b286875da1d",
+        "bytes": 28862
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/registry-readiness-and-fixed-snapshot.json",
+        "sha256": "24cec8e5b60209fa81ba914fe5bef0be728a207053fb2f693f0e59b852c82652",
+        "bytes": 23244
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/restarted-original-lease-restored.json",
+        "sha256": "c7b5d360f188174396e30601cd3e6fb7fc2342abea81265fbb9948717329b859",
+        "bytes": 114639
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/restored-original-holder-blocked-competition.json",
+        "sha256": "a04975e05067a92663fb48e6a983f6c50148aa6a430839126a2ec6b310957afe",
+        "bytes": 83265
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/same-declaration-waiting.json",
+        "sha256": "846da5a22bcd918dc988524b750fc154f1da4b6ddfdc411efc85e8f43c69615e",
+        "bytes": 80932
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/unknown-before-natural-core-stop.json",
+        "sha256": "76351db5929942e2c1203aa6f27b65d5ffed785d02a8812c6737a9ed7d43ba69",
+        "bytes": 124818
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/unknown-original-dispatched-before-disconnect.json",
+        "sha256": "c20266dfaefaaffdb45bcdd7bfb76b4cb1e578af9821d2cd43a9ecffd5ca57e5",
+        "bytes": 118413
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/waiting-cancelled-original-holder-preserved.json",
+        "sha256": "8420fb4c645d010f20a40090f8147fcf113ebaa1ed9e5e025cd9a493ab243935",
+        "bytes": 86259
+      }
+    ],
+    "archives": [
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/normal-task.zip",
+        "sha256": "f45df9c7a752e64764767e80286a116722a3bafbcbe58f96e81b1e57e2547b13",
+        "bytes": 77389
+      },
+      {
+        "path": ".runtime/stage-resource-nPTjGh/reports/original-unknown-task.zip",
+        "sha256": "3e6f0f8345df8d61b5f0f87880619d74bad9e3828c2bf18bc963dabed5a403ac",
+        "bytes": 68151
+      }
+    ],
+    "fixture": "PRODUCTION_JAR_WORKER_HTTP_WORKFLOW_AND_PRODUCTION_WEB",
+    "databaseMutation": false,
+    "controlledEntryPoint": false,
+    "factsReadScope": "RM_DIAGNOSTICS_ATOMIC; TASK_ENDPOINTS_SEQUENTIAL_NOT_ONE_SQLITE_SNAPSHOT",
+    "remoteUnknownOccupancyRestorationVerified": false,
+    "limitations": [
+      "No OS/database/port lock or external target authorization",
+      "No cross-core coordination or natural database/model deadlock proof",
+      "Provider socket closure does not prove remote billing cessation"
+    ]
+  },
+  "originalProtocol": {
+    "status": "passed",
+    "checks": 41,
+    "wrapper": {
+      "path": ".runtime/alpha61-integration-V6HUCd/result.json",
+      "sha256": "6653d52714419621f6bb91ef74651d8dd9237527b94c7233038d6c31a14513f4",
+      "bytes": 604
+    },
+    "log": {
+      "path": ".runtime/alpha61-integration-V6HUCd/output.log",
+      "sha256": "8797229cd99f45df41c467ed8e21c3daa0279c185e7bd2269931308b8739b469",
+      "bytes": 3152
+    },
+    "report": {
+      "path": ".runtime/ci-pTWO7E/report.json",
+      "sha256": "53d358de334bc633b902636a4a8436a695f53df0ee543431bbabec131e5392b7",
+      "bytes": 55850
+    },
+    "lifecycle": {
+      "path": ".runtime/ci-pTWO7E/lifecycle.json",
+      "sha256": "f3640140c195d4463f2252f6b4f6aaa82b92b1bcfc6d0a8729cdd2079903d2b9",
+      "bytes": 411
+    },
+    "jarSha256": "5555608148fb323aa671b41329c55e68f685ec0c352b55f9a8f1d476a80e9543",
+    "limitation": "Protocol driver records observed core exit only; original Worker/process-stop evidence is provided separately by the stage lifecycle within its stated coverage."
+  },
+  "schemaCompatibility": {
+    "manifest": {
+      "path": ".runtime/alpha61-schema-candidate/manifest.json",
+      "sha256": "07ef6d8b5c62165cc572d66aea8a9e64a9f60fc8bebf6032efb6b391dc8d338a",
+      "bytes": 2077
+    },
+    "integration": {
+      "path": ".runtime/alpha61-schema-integration.json",
+      "sha256": "c005deaaac1f9adc263969bc19e6258cd261bce1f9133473da04ba550c47b313",
+      "bytes": 1672
+    },
+    "source": {
+      "path": ".runtime/alpha61-schema-candidate/README.md",
+      "sha256": "3105a837c98b7f8ac471389b85413c28f9c9cec679cae8aae530fe9ec9f7f4da",
+      "bytes": 3485
+    },
+    "toolsChecks": {
+      "path": ".runtime/alpha61-schema-tools-checks.json",
+      "sha256": "a402159c5e993dd96eab3692d760350cd0c76429cddbbc72d400ba4d82d99de7",
+      "bytes": 1236
+    },
+    "scope": "Successful current-version expectations, two resource partial indexes, actual v17 migration and old entity/retrieval data preservation. Historical v15/v16 failure rollback expectations retained."
+  },
+  "releaseGuards": {
+    "receipt": {
+      "path": ".runtime/alpha61-release-guards.json",
+      "sha256": "c130fb1514f29cd4ae62cf1a7bc1f57465e6735db20fffc14c9e8c63394c965a",
+      "bytes": 3461
+    },
+    "tests": 4,
+    "status": "passed",
+    "inputsUnchanged": true
+  },
+  "independentReview": {
+    "source": {
+      "path": ".runtime/alpha61-review/initial-review.json",
+      "sha256": "8e5ffed8205bd73c30f9048aa1adf710fa7cb14a161ebc8d94a7754d7f6aa745",
+      "bytes": 45884
+    },
+    "finalEvidence": {
+      "path": ".runtime/alpha61-review/final-evidence-review.json",
+      "sha256": "d246d2dd81915c652c648df1803638f97cb9d7b992c8630a01f43833cfdafa12",
+      "bytes": 64997
+    }
+  },
+  "priorCi": {
+    "receipt": {
+      "path": "docs/qa/alpha60-ci-12ef3cd.json",
+      "sha256": "6af4ce91654cd82d0eaf29368c39bfbccc01d8d204ea2226a9979a5140e82619",
+      "bytes": 40813
+    },
+    "commit": "12ef3cd5bb4b0eb7f25db14794c4e4fb0372d369",
+    "runId": 47489521017,
+    "attempt": 1,
+    "conclusion": "failure",
+    "windows": "success",
+    "ubuntu": "success",
+    "macos": "401 production browser passes and one initialization failure; later dependent lifecycle steps skipped",
+    "completeMacArtifactDigestVerified": true,
+    "completeMacArtifactSha256": "dec2546c82621b0ac286f3dbe127b0a71e4f4446575675dabdcdc8e8033a933e",
+    "diagnostics": "Configuration route hit; original HTTP 200/17 bytes/approximately 300 ms. No /api/state. Added stage/HTTP/elapsed/original-cause diagnostics retain the same five-second signal through body parsing; original scheduling/parsing root cause is unproven."
+  },
+  "currentReleaseCi": {
+    "status": "NOT_YET_DISPATCHED_AT_LOCAL_RECORDING",
+    "policy": "Track exact new commit and original attempt after push; do not infer success from local or previous-version results."
+  },
+  "remaining": [
+    "Natural reverse-resource lifecycle and external waiting graph for MCP serial locks, STOP_UNCONFIRMED processes and durable workspace writer protection.",
+    "Global remote UNKNOWN model/route occupancy and restart recovery; original declared-reservation recovery does not prove remote in-flight limits or billing cessation.",
+    "Resource declarations combined with delegate/mcp are explicitly unsupported in this version.",
+    "Complete T25/T26, additional T32 capabilities, real native CLI mixed stages, external-provider quality, long-duration load and installed three-platform product acceptance."
+  ],
+  "milestoneExits": {
+    "completed": 0,
+    "total": 4,
+    "scope": "M0 through M3 complete product exits remain unfulfilled."
+  }
+}

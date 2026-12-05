@@ -102,6 +102,10 @@ jobs:
         run: node tools/resource-diagnostics-smoke.mjs
         env:
           PLAYWRIGHT_CHANNEL: chromium
+      - name: Actual declared Workflow resource reservation and original restart reconciliation
+        run: node tools/stage-resource-smoke.mjs
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
       - name: Production theme initialization and storage fallback
         run: npm run test:themes:web
         env:
@@ -236,6 +240,7 @@ jobs:
             docs/qa/preview-native-*.json
             docs/qa/ui-production-*.json
             docs/qa/resource-diagnostics-*.json
+            docs/qa/stage-resource-*.json
             docs/qa/terminals-*.json
             docs/qa/bundled-workspace-writer-*.json
             docs/qa/themes-*.json
@@ -247,6 +252,11 @@ jobs:
             .runtime/resource-diagnostics-*/data/workbench.sqlite*
             .runtime/resource-diagnostics-*/data/workspaces/
             .runtime/resource-diagnostics-*/中文 空格 resource project/
+            .runtime/stage-resource-*/reports/
+            .runtime/stage-resource-*/probe-classes/
+            .runtime/stage-resource-*/data/workbench.sqlite*
+            .runtime/stage-resource-*/data/workspaces/
+            .runtime/stage-resource-*/中文 空格 stage resource project/
             .runtime/page-recovery-*/
             .runtime/ci-*/
             .runtime/retrieval-quality-*/

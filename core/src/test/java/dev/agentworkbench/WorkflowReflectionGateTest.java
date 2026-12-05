@@ -2,16 +2,20 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.management.HotSpotDiagnosticMXBean;
+import com.sun.management.HotSpotDiagnosticMXBean.ThreadDumpFormat;
 import com.sun.net.httpserver.HttpServer;
 import dev.agentworkbench.mcp.McpAccessRegistry;
 import dev.agentworkbench.mcp.StageInputMcpController;
 import dev.agentworkbench.mcp.StageInputMcpRegistry;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
+import java.lang.management.ManagementFactory;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +31,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -425,6 +430,7 @@ class WorkflowReflectionGateTest {
     }
 
     @Test
+    @ExtendWith(CheckpointFailureEvidence.class)
     void reflectionKeepsTheSameNinetyNineTurnCounterAndPersistsTheOriginalCompactionSources() throws Exception {
         AtomicInteger ordinaryTurns = new AtomicInteger();
         AtomicInteger summaries = new AtomicInteger();
@@ -466,7 +472,7 @@ class WorkflowReflectionGateTest {
         inspect.put("timeoutSeconds", 180);
         String taskId = str(createTask(List.of(inspect), 120, 4), "id");
         engine.action(taskId, "approve", obj());
-        Map<String, Object> settled = awaitTask(taskId);
+        Map<String, Object> settled = awaitCompactedReflectionTask(taskId, num(inspect, "timeoutSeconds", 180));
         assertEquals(100, ordinaryTurns.get());
         assertEquals(1, summaries.get());
         Map<String, Object> attempt = store.list("workflowNodeAttempt").getFirst();
@@ -616,6 +622,84 @@ class WorkflowReflectionGateTest {
     @SafeVarargs
     private final Map<String, Object> toolCalls(Map<String, Object>... calls) {
         return obj("role", "assistant", "content", null, "tool_calls", List.of(calls));
+    }
+
+    /**
+     * 原流程完成后，再按独立时限核验根验证、审查与收尾。
+     */
+    private Map<String, Object> awaitCompactedReflectionTask(String taskId, int nodeTimeoutSeconds) throws Exception {
+        String phase = "ORIGINAL_WORKFLOW_COMPLETION";
+        try {
+            awaitOriginalWorkflowCompletion(taskId, nodeTimeoutSeconds);
+            phase = "ROOT_TERMINAL_AND_SETTLED";
+            return awaitTask(taskId);
+        } catch (Exception | AssertionError failure) {
+            preserveReflectionFailure(taskId, phase, nodeTimeoutSeconds, failure);
+            throw failure;
+        }
+    }
+
+    private void awaitOriginalWorkflowCompletion(String taskId, int nodeTimeoutSeconds) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(nodeTimeoutSeconds);
+        String originalWorkflowRunId = "";
+        while (System.nanoTime() < deadline) {
+            Map<String, Object> task = store.get("task", taskId);
+            String workflowRunId = str(task, "workflowRunId");
+            if (!workflowRunId.isBlank()) {
+                if (originalWorkflowRunId.isBlank()) originalWorkflowRunId = workflowRunId;
+                assertEquals(originalWorkflowRunId, workflowRunId, "The original workflow run must not be replaced");
+                Map<String, Object> workflow = store.get("workflowRun", workflowRunId);
+                assertEquals(taskId, str(workflow, "taskId"));
+                if ("SUCCEEDED".equals(str(workflow, "state"))) {
+                    List<Map<String, Object>> attempts = store.list("workflowNodeAttempt").stream()
+                        .filter(attempt -> workflowRunId.equals(str(attempt, "workflowRunId"))).toList();
+                    assertEquals(1, attempts.size(), "The original reflection must complete in its only node attempt");
+                    Map<String, Object> attempt = attempts.getFirst();
+                    assertEquals(taskId, str(attempt, "taskId"));
+                    assertEquals("reflect-check", str(attempt, "nodeId"));
+                    assertEquals("SUCCEEDED", str(attempt, "state"));
+                    return;
+                }
+                if (Set.of("FAILED", "UNKNOWN", "WAITING_INPUT", "CANCELLED", "PAUSED", "BUDGET_EXHAUSTED").contains(str(workflow, "state"))) {
+                    fail("Original reflection workflow did not succeed: " + workflow);
+                }
+            }
+            if (Set.of("FAILED", "UNKNOWN", "WAITING_INPUT", "CANCELLED").contains(str(task, "state"))) {
+                fail("Workflow unexpected state: " + task);
+            }
+            Thread.sleep(30);
+        }
+        fail("Timed out waiting for the original reflection workflow within its node limit: " + store.get("task", taskId));
+    }
+
+    /**
+     * 失败时保存原账本与线程；JUnit 清理前由扩展保留整个夹具。
+     */
+    private void preserveReflectionFailure(String taskId, String phase, int nodeTimeoutSeconds, Throwable failure) {
+        try {
+            Map<String, Object> facts = obj("recordedAt", Instant.now().toString(), "failure", failure.toString(), "phase", phase,
+                "taskId", taskId, "workflowPhaseTimeoutSeconds", nodeTimeoutSeconds, "rootPhaseTimeoutSeconds", 120,
+                "httpRequests", calls.get(), "fixtureErrors", errors);
+            Path evidence = directory.resolve("reflection-original-failure.json");
+            Files.write(evidence, mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(facts));
+            try {
+                Path threads = directory.resolve("reflection-original-threads.json").toAbsolutePath();
+                ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class).dumpThreads(threads.toString(), ThreadDumpFormat.JSON);
+                facts.put("threadDump", threads.toString());
+            } catch (Exception threadFailure) {
+                facts.put("threadDumpGap", threadFailure.toString());
+                failure.addSuppressed(threadFailure);
+            }
+            for (String kind : List.of("task", "workflowRun", "workflowNodeAttempt", "agentRun", "modelRequest", "operation",
+                    "workerLease", "worker", "processSession", "processObservation", "checkpoint", "taskExecution", "dispatchAction")) {
+                facts.put(kind, store.list(kind));
+            }
+            facts.put("recentEvents", store.events(taskId, Math.max(0, store.latestEvent() - 200), 200));
+            Files.write(evidence, mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(facts));
+            System.err.println("reflection-original-failure=" + evidence);
+        } catch (Exception evidenceFailure) {
+            failure.addSuppressed(evidenceFailure);
+        }
     }
 
     private Map<String, Object> awaitTask(String taskId) throws Exception {

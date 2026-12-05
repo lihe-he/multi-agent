@@ -36,6 +36,7 @@ public class ResourceManager {
     private final ReentrantLock reservations = new ReentrantLock();
     private final Condition changed = reservations.newCondition();
     private long sequence;
+    private String admissionFailure = "";
 
     public Lease acquire(Map<String, Integer> requested, BooleanSupplier cancelled) {
         ResourceOwner owner = new ResourceOwner(id("anonymous"), "", "", "", "");
@@ -47,14 +48,17 @@ public class ResourceManager {
         Objects.requireNonNull(cancelled, "资源申请缺少停止检查");
         reservations.lock();
         try {
+            requireAdmission();
             Map<String, Integer> ordered = validate(requested);
             ResourceRequest request = new ResourceRequest(id("request"), owner, ordered, ++sequence, Instant.now());
             requests.put(request.requestId(), request);
             try {
                 while (true) {
+                    requireAdmission();
                     if (cancelledOutsideLock(cancelled) || Thread.currentThread().isInterrupted()) {
                         throw new CancellationException("根任务已停止");
                     }
+                    requireAdmission();
                     if (available(ordered, freeResources())) {
                         LeaseSnapshot snapshot = new LeaseSnapshot(id("lease"), request.requestId(), owner, ordered, ++sequence, Instant.now());
                         Lease lease = new Lease(snapshot);
@@ -121,6 +125,15 @@ public class ResourceManager {
         }
     }
 
+    public AdmissionState admission() {
+        reservations.lock();
+        try {
+            return new AdmissionState(!admissionFailure.isEmpty(), admissionFailure);
+        } finally {
+            reservations.unlock();
+        }
+    }
+
     public ResourceDiagnostics diagnostics() {
         reservations.lock();
         try {
@@ -135,10 +148,89 @@ public class ResourceManager {
                 }
             }
             return new ResourceDiagnostics(knownCapacities(), used, holders, new ArrayList<>(requests.values()),
-                new ArrayList<>(dependencies.values()), blocked, new ArrayList<>(rejectedCycles));
+                new ArrayList<>(dependencies.values()), blocked, new ArrayList<>(rejectedCycles), new AdmissionState(!admissionFailure.isEmpty(), admissionFailure));
         } finally {
             reservations.unlock();
         }
+    }
+
+    /**
+     * 显式登记的逻辑容量不可变，不能覆盖模型、工具或其他内部资源。
+     */
+    void configureDeclaredCapacities(Map<String, Integer> definitions) {
+        reservations.lock();
+        try {
+            for (var entry : definitions.entrySet()) {
+                String key = entry.getKey();
+                Integer capacity = entry.getValue();
+                if (key == null || !key.matches("declared:[0-9a-f-]{36}") || capacity == null || capacity < 1 || capacity > 64
+                        || capacities.containsKey(key) && !capacities.get(key).equals(capacity)) {
+                    throw new ApiException(409, "登记的逻辑资源容量无效或已经变化");
+                }
+            }
+            capacities.putAll(definitions);
+            changed.signalAll();
+        } finally {
+            reservations.unlock();
+        }
+    }
+
+    /**
+     * 恢复整组原租约时先核对全部身份和总容量，失败不留下部分占用。
+     */
+    Map<String, Lease> restoreDeclaredLeases(List<LeaseSnapshot> snapshots) {
+        reservations.lock();
+        try {
+            Map<String, LeaseSnapshot> restore = new LinkedHashMap<>();
+            Set<String> requestIds = new LinkedHashSet<>();
+            Map<String, Integer> totals = new HashMap<>(used);
+            for (LeaseSnapshot snapshot : snapshots) {
+                if (snapshot == null || snapshot.leaseId() == null || snapshot.leaseId().isBlank()
+                        || snapshot.requestId() == null || snapshot.requestId().isBlank() || snapshot.owner() == null
+                        || snapshot.grantedAt() == null || snapshot.sequence() < 1 || snapshot.resources().isEmpty()
+                        || snapshot.resources().keySet().stream().anyMatch(key -> !key.startsWith("declared:") || !capacities.containsKey(key))
+                        || restore.putIfAbsent(snapshot.leaseId(), snapshot) != null || !requestIds.add(snapshot.requestId())
+                        || requests.containsKey(snapshot.requestId())) {
+                    throw new ApiException(409, "逻辑资源恢复的原租约或请求身份不完整或重复");
+                }
+                validate(snapshot.resources());
+                Lease existing = leases.get(snapshot.leaseId());
+                if (existing != null && !existing.snapshot.equals(snapshot)
+                        || leases.values().stream().anyMatch(lease -> lease.requestId().equals(snapshot.requestId()) && !lease.leaseId().equals(snapshot.leaseId()))) {
+                    throw new ApiException(409, "逻辑资源恢复与当前租约身份冲突");
+                }
+                if (existing == null) snapshot.resources().forEach((key, count) -> totals.merge(key, count, Integer::sum));
+            }
+            if (totals.entrySet().stream().anyMatch(entry -> entry.getValue() > capacity(entry.getKey()))) {
+                throw new ApiException(409, "逻辑资源恢复的总占用超过登记容量");
+            }
+            Map<String, Lease> restored = new LinkedHashMap<>();
+            for (LeaseSnapshot snapshot : restore.values()) {
+                Lease lease = leases.computeIfAbsent(snapshot.leaseId(), ignored -> new Lease(snapshot));
+                restored.put(snapshot.leaseId(), lease);
+                sequence = Math.max(sequence, snapshot.sequence());
+            }
+            used.clear();
+            used.putAll(totals);
+            changed.signalAll();
+            return Map.copyOf(restored);
+        } finally {
+            reservations.unlock();
+        }
+    }
+
+    void blockAdmission(String reason) {
+        reservations.lock();
+        try {
+            if (admissionFailure.isEmpty()) admissionFailure = required(reason, "资源恢复失败原因");
+            changed.signalAll();
+        } finally {
+            reservations.unlock();
+        }
+    }
+
+    private void requireAdmission() {
+        if (!admissionFailure.isEmpty()) throw new ApiException(503, "资源恢复未通过核对，已封闭新准入：" + admissionFailure);
     }
 
     private Map<String, Integer> validate(Map<String, Integer> requested) {
@@ -434,7 +526,7 @@ public class ResourceManager {
     }
 
     public record ResourceDiagnostics(Map<String, Integer> capacities, Map<String, Integer> used, List<LeaseSnapshot> holders,
-        List<ResourceRequest> waiters, List<DependencyWaitSnapshot> dependencyWaits, List<BlockedRequest> blocked, List<CycleReport> rejectedCycles) {
+        List<ResourceRequest> waiters, List<DependencyWaitSnapshot> dependencyWaits, List<BlockedRequest> blocked, List<CycleReport> rejectedCycles, AdmissionState admission) {
         public ResourceDiagnostics {
             capacities = immutableMap(capacities);
             used = immutableMap(used);
@@ -445,6 +537,8 @@ public class ResourceManager {
             rejectedCycles = List.copyOf(rejectedCycles);
         }
     }
+
+    public record AdmissionState(boolean blocked, String reason) { }
 
     /**
      * 循环拒绝发生在新动作外派前，不改变任何已持有租约。
@@ -478,6 +572,7 @@ public class ResourceManager {
         public String requestId() { return snapshot.requestId(); }
         public ResourceOwner owner() { return snapshot.owner(); }
         public Map<String, Integer> resources() { return snapshot.resources(); }
+        public LeaseSnapshot snapshot() { return snapshot; }
 
         @Override
         public void close() {

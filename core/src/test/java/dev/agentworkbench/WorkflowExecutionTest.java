@@ -164,6 +164,69 @@ class WorkflowExecutionTest {
         assertFalse(result(results, 1).containsKey("error")); return answer("Actual source changed to done; original read and write versions retained.");
     }
 
+    private String stageResource(String name) {
+        String resourceId = id();
+        catalog.workflows().stageResources().create(obj("id", resourceId, "name", name, "description", "One local logical lane",
+            "capacity", 1, "projectIds", List.of(project.get("id"))));
+        return resourceId;
+    }
+
+    @Test
+    void declaredNodeCompetitionCancelsOnlyTheWaitingAttemptBeforeItsFirstWorkerAction() throws Exception {
+        String resourceId = stageResource("Original node lane"), key = StageResourceCatalog.resourceKey(resourceId);
+        CountDownLatch reached = new CountDownLatch(1);
+        fixture.set((prompt, results, names) -> {
+            if (node(prompt, "holder")) {
+                reached.countDown();
+                assertTrue(release.await(90, TimeUnit.SECONDS), "The original response must be released by the same fixture");
+                return answer("Original declared resource holder completed");
+            }
+            if (node(prompt, "waiter")) throw new AssertionError("The cancelled node must never reach an HTTP model request");
+            return ordinary(prompt);
+        });
+        Map<String, Object> holderNode = node("holder", "left-actor", List.of(), false);
+        holderNode.put("resources", List.of(resourceId));
+        Map<String, Object> waiterNode = node("waiter", "left-actor", List.of(), false);
+        waiterNode.put("resources", List.of(resourceId));
+        String firstTask = str(task("DECLARED_HOLDER", List.of(holderNode)), "id");
+        String secondTask = str(task("DECLARED_WAITER", List.of(waiterNode)), "id");
+        engine.action(firstTask, "approve", obj());
+        assertTrue(reached.await(90, TimeUnit.SECONDS));
+        Map<String, Object> original = store.list("workflowResourceLease").stream().filter(value -> firstTask.equals(str(value, "taskId"))).findFirst().orElseThrow();
+        assertEquals("HELD", original.get("state"));
+        assertEquals(1, resources.snapshot().get(key));
+        engine.action(secondTask, "approve", obj());
+        Map<String, Object> waiting = null;
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
+        while (System.nanoTime() < deadline) {
+            waiting = store.list("workflowResourceLease").stream().filter(value -> secondTask.equals(str(value, "taskId")) && "WAITING".equals(str(value, "state"))).findFirst().orElse(null);
+            if (waiting != null && resources.diagnostics().waiters().stream().anyMatch(value -> secondTask.equals(value.owner().taskId()))) break;
+            Thread.sleep(20);
+        }
+        assertNotNull(waiting, "The second original node must wait for the declared capacity");
+        String waitingAttempt = str(waiting, "workflowNodeAttemptId"), waitingRun = str(waiting, "agentRunId");
+        assertTrue(store.list("operation").stream().noneMatch(operation -> waitingRun.equals(str(operation, "agentRunId"))));
+        assertEquals(0, num(map(store.get("task", secondTask), "budget"), "usedCalls", -1));
+        assertEquals(409, assertThrows(ApiException.class, () -> catalog.workflows().stageResources().setEnabled(resourceId, obj("expectedVersion", 1, "enabled", false))).status());
+        engine.action(secondTask, "cancel", obj());
+        awaitTask(secondTask, Set.of("CANCELLED"));
+        Map<String, Object> cancelled = store.get("workflowResourceLease", waitingAttempt);
+        assertEquals("RELEASED", cancelled.get("state"));
+        assertEquals(true, cancelled.get("neverGranted"));
+        assertEquals(original, store.get("workflowResourceLease", str(original, "id")));
+        assertEquals(1, resources.snapshot().get(key));
+        assertTrue(store.list("modelRequest").stream().noneMatch(request -> secondTask.equals(str(request, "taskId"))));
+        assertTrue(store.list("operation").stream().noneMatch(operation -> waitingRun.equals(str(operation, "agentRunId"))));
+        release.countDown();
+        awaitTask(firstTask, Set.of("AWAITING_ACCEPTANCE"));
+        Map<String, Object> completed = store.get("workflowResourceLease", str(original, "id"));
+        assertEquals("RELEASED", completed.get("state"));
+        assertEquals(map(original, "lease"), map(completed, "lease"));
+        assertTrue(resources.snapshot().isEmpty());
+        assertEquals("base\n", Files.readString(source.resolve("src/source.txt")));
+        assertTrue(errors.isEmpty(), errors.toString());
+    }
+
     @Test
     void forwardDiamondRunsTwoActualModelsAndJoinsOnlyOriginalAncestorEvidence() throws Exception {
         CountDownLatch roots = new CountDownLatch(2); AtomicInteger overlap = new AtomicInteger();
@@ -291,12 +354,17 @@ class WorkflowExecutionTest {
             }
             return ordinary(prompt);
         });
-        String taskId = str(task("WORKER_CRASH_DURING_WORKFLOW_REQUEST", List.of(node("first", "left-actor", List.of(), false))), "id");
+        String resourceId = stageResource("Unknown original node lane");
+        Map<String, Object> declaredNode = node("first", "left-actor", List.of(), false);
+        declaredNode.put("resources", List.of(resourceId));
+        String taskId = str(task("WORKER_CRASH_DURING_WORKFLOW_REQUEST", List.of(declaredNode)), "id");
         engine.action(taskId, "approve", obj());
         assertTrue(held.await(90, TimeUnit.SECONDS), "The original node request must reach the HTTP fixture before the worker is stopped");
         Map<String, Object> attempt = store.list("workflowNodeAttempt").stream().filter(value -> "first".equals(str(value, "nodeId"))).findFirst().orElseThrow();
         Map<String, Object> request = store.list("modelRequest").stream().filter(value -> str(attempt, "agentRunId").equals(str(value, "agentRunId"))).findFirst().orElseThrow();
         Map<String, Object> originalWorkflow = store.get("workflowRun", str(attempt, "workflowRunId"));
+        Map<String, Object> originalReservation = store.get("workflowResourceLease", str(attempt, "id"));
+        assertEquals("HELD", originalReservation.get("state"));
         int committedCalls = num(map(store.get("task", taskId), "budget"), "usedCalls", -1);
         long workerPid = num(engine.workerIdentity(), "pid", 0);
         ProcessHandle worker = ProcessHandle.of(workerPid).orElseThrow();
@@ -339,6 +407,12 @@ class WorkflowExecutionTest {
         assertEquals(1, store.list("modelRequest").stream().filter(value -> str(attempt, "agentRunId").equals(str(value, "agentRunId"))).count());
         assertEquals(1, firstCalls.get());
         assertEquals(0, resources.activeModels());
+        Map<String, Object> recoveredReservation = store.get("workflowResourceLease", str(attempt, "id"));
+        assertEquals("UNKNOWN", recoveredReservation.get("state"));
+        assertEquals(map(originalReservation, "lease"), map(recoveredReservation, "lease"));
+        assertEquals(1, resources.snapshot().get(StageResourceCatalog.resourceKey(resourceId)));
+        assertEquals(map(originalReservation, "lease").get("leaseId"), resources.diagnostics().holders().getFirst().leaseId());
+        assertFalse(resources.admission().blocked());
         assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "resume", obj())).status());
         assertEquals("base\n", Files.readString(source.resolve("src/source.txt")));
     }

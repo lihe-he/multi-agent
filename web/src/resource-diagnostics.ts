@@ -12,6 +12,7 @@ export type ResourceDiagnosticSnapshot = {
   holders: ResourceDiagnosticList<ResourceLease>; waiters: ResourceDiagnosticList<ResourceRequest>;
   dependencyWaits: ResourceDiagnosticList<ResourceDependencyWait>; blocked: ResourceDiagnosticList<BlockedResourceRequest>;
   rejectedCycles: ResourceDiagnosticList<RejectedResourceCycle>;
+  admission?: { blocked: boolean; reason: string };
 };
 
 export const resourceDiagnosticLimit = 50;
@@ -64,7 +65,9 @@ export function requireResourceDiagnostics(value: unknown, previousCapturedAt = 
       || !counts(value.capacities) || !counts(value.used, 0)
       || !list(value.holders, lease, 'leaseId', limit) || !list(value.waiters, request, 'requestId', limit)
       || !list(value.dependencyWaits, dependency, 'waitId', limit) || !list(value.blocked, entry => blocked(entry, limit), 'requestId', limit)
-      || !list(value.rejectedCycles, entry => cycle(entry, limit), 'rejectedId', limit)) {
+      || !list(value.rejectedCycles, entry => cycle(entry, limit), 'rejectedId', limit)
+      || (value.admission !== undefined && (!object(value.admission) || typeof value.admission.blocked !== 'boolean'
+        || typeof value.admission.reason !== 'string' || (value.admission.blocked && !text(value.admission.reason))))) {
     throw new Error('资源诊断回执无效，未展示为有效快照。请重新读取。');
   }
   const capacities = value.capacities;

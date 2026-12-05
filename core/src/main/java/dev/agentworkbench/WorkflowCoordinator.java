@@ -35,16 +35,19 @@ final class WorkflowCoordinator {
     private final ExecutionWorker worker;
     private final ExecutorService workers;
     private final WorkflowLedger ledger;
+    private final WorkflowResourceLeases resourceLeases;
     private final Map<String, RunningNode> executions = new ConcurrentHashMap<>();
 
     WorkflowCoordinator(ExecutionStore store, WorkbenchCatalog catalog, WorkspaceRuntime runtime, ResourceManager resources,
             ObjectMapper mapper, TeamCoordinator teams, ExecutionWorker worker, ExecutorService workers) {
         this.store = store; this.catalog = catalog; this.runtime = runtime; this.resources = resources; this.mapper = mapper;
         this.teams = teams; this.worker = worker; this.workers = workers; this.ledger = new WorkflowLedger(store, catalog.workflows(), mapper);
+        this.resourceLeases = new WorkflowResourceLeases(store, catalog.workflows(), resources, mapper);
     }
 
     WorkflowLedger ledger() { return ledger; }
-    void recover() { ledger.recover(); }
+    WorkflowResourceLeases resourceLeases() { return resourceLeases; }
+    void recover() { resourceLeases.recover(); ledger.recover(); }
 
     void requireStopped(String taskId) {
         if (executions.values().stream().anyMatch(execution -> taskId.equals(execution.taskId()) && !execution.future().isDone())) throw new ApiException(409, "流程节点仍有实际执行或收尾");
@@ -190,6 +193,7 @@ final class WorkflowCoordinator {
         boolean unknownObservation = false;
         try {
             if (stopped.getAsBoolean()) throw new CancellationException();
+            resourceLeases.acquire(attemptId, stopped);
             stateMachine.transition(nodeId, WorkflowNodeStateMachine.Phase.RUNNING, "节点开始准备现场与模型运行");
             Map<String, Object> workflow = ledger.current(workflowId);
             String base = str(workflow, "baseWorkspace"), baselineVersion = str(workflow, "baselineVersion");
@@ -354,6 +358,9 @@ final class WorkflowCoordinator {
                         catch (Exception unresolved) { throw new Failure("UNKNOWN", "节点原完成边界未发布：" + safe(unresolved)); }
                     } else if (!"UNKNOWN".equals(str(original, "state"))) throw new Failure("UNKNOWN", "节点原终态与完成发布不一致");
                 }
+                Map<String, Object> completed = store.get("workflowNodeAttempt", attemptId);
+                try { resourceLeases.settled(attemptId, str(completed, "state"), str(completed, "reason")); }
+                catch (RuntimeException exception) { throw new Failure("UNKNOWN", "原节点逻辑预约未完整收尾：" + safe(exception)); }
             }
         }
         return store.healthy() ? store.get("workflowNodeAttempt", attemptId) : obj("id", attemptId, "state", "UNKNOWN", "reason", "节点持久存储失效");

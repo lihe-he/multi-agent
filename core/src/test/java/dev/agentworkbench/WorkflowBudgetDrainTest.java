@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import static dev.agentworkbench.Json.map;
 import static dev.agentworkbench.Json.num;
@@ -37,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 已承诺的节点请求完成后，根开发额度不足只阻止后续派发，不撤销原请求的输出核查。
  */
+@ExtendWith(CheckpointFailureEvidence.class)
 class WorkflowBudgetDrainTest {
     @TempDir Path directory;
 
@@ -109,9 +112,16 @@ class WorkflowBudgetDrainTest {
                     "rootRouteVersion", route.get("version"), "allowedRouteVersions", obj())));
             String taskId = str(task, "id");
             engine.action(taskId, "approve", obj());
+            gates.record("APPROVAL_RETURNED");
+            gates.beginWait("FIRST_NODE_RUNTIME_SETUP", 90);
+            assertTrue(gates.firstRuntimeEntered.await(90, TimeUnit.SECONDS), "Setup must reach the first node's actual runtime entry");
+            gates.beginWait("SECOND_RESPONSE_COMPETITION", 30);
             assertTrue(gates.secondResponseStored.await(30, TimeUnit.SECONDS), "The second successful response must be stored before its output check");
+            gates.beginWait("THIRD_NODE_BUDGET_FENCE", 30);
             assertTrue(gates.thirdQueueChecked.await(30, TimeUnit.SECONDS), "The third node must reach the exhausted development-budget fence");
+            gates.beginWait("ORIGINAL_RESPONSE_DRAIN", 30);
             assertTrue(gates.drainLoopObserved.await(30, TimeUnit.SECONDS), "The coordinator must enter its budget-failure drain loop before the response is released");
+            gates.beginWait("ORIGINAL_EXECUTION_SETTLED", 90);
             WorkbenchEngine activeEngine = engine;
             await().atMost(Duration.ofSeconds(90)).pollInterval(Duration.ofMillis(30)).until(() -> {
                 if (!Set.of("WAITING_INPUT", "UNKNOWN", "FAILED", "CANCELLED").contains(str(store.get("task", taskId), "state"))) return false;
@@ -121,7 +131,8 @@ class WorkflowBudgetDrainTest {
             Map<String, Object> finished = store.get("task", taskId);
             List<Map<String, Object>> attempts = store.list("workflowNodeAttempt");
             System.out.println("budget-drain-facts=" + mapper.writeValueAsString(obj("taskState", finished.get("state"), "taskError", finished.get("error"),
-                "budget", finished.get("budget"), "attempts", attempts, "requests", store.list("modelRequest"), "errors", fixtureErrors)));
+                "budget", finished.get("budget"), "attempts", attempts, "requests", store.list("modelRequest"), "errors", fixtureErrors,
+                "waits", gates.waits, "elapsedMs", gates.elapsedMillis(), "timeline", gates.timeline)));
             assertEquals(2, attempts.size());
             assertEquals(2, store.list("modelRequest").stream().filter(request -> !str(request, "workflowNodeAttemptId").isBlank()).count());
             assertFalse(store.list("modelRequest").stream().anyMatch(request -> "third".equals(str(request, "workflowNodeId"))));
@@ -152,6 +163,28 @@ class WorkflowBudgetDrainTest {
             assertEquals(3, num(map(finished, "budget"), "usedCalls", -1));
             assertEquals(1, num(map(finished, "budget"), "usedReservedCalls", -1));
             assertEquals(3, requests.get());
+        } catch (Exception | AssertionError failure) {
+            Map<String, Object> facts = obj("failure", failure.toString(), "secondResponseStored", gates.secondResponseStored.getCount(),
+                "thirdQueueChecked", gates.thirdQueueChecked.getCount(), "drainLoopObserved", gates.drainLoopObserved.getCount(),
+                "releaseSecondResponse", gates.releaseSecondResponse.getCount(), "drainLoops", gates.drainLoops.get(),
+                "firstRuntimeEntered", gates.firstRuntimeEntered.getCount(), "firstOutputCheckEntered", gates.firstOutputCheckEntered.getCount(),
+                "waitStage", gates.waitStage, "waits", gates.waits, "elapsedMs", gates.elapsedMillis(),
+                "timeline", gates.timeline, "fixtureErrors", fixtureErrors);
+            try {
+                List<Map<String, Object>> threads = new ArrayList<>();
+                Thread.getAllStackTraces().forEach((thread, stack) -> threads.add(threadFacts(thread, stack)));
+                for (Thread thread : gates.observedThreads) threads.add(threadFacts(thread, thread.getStackTrace()));
+                facts.put("threads", threads);
+                Files.write(directory.resolve("budget-drain-original-failure.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(facts));
+                for (String kind : List.of("task", "workflowRun", "workflowNodeAttempt", "agentRun", "modelRequest", "operation", "workerLease", "worker", "processSession", "processObservation")) {
+                    facts.put(kind, store.list(kind));
+                }
+                Files.write(directory.resolve("budget-drain-original-failure.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(facts));
+                System.err.println("budget-drain-original-failure=" + directory.resolve("budget-drain-original-failure.json"));
+            } catch (Exception evidenceFailure) {
+                failure.addSuppressed(evidenceFailure);
+            }
+            throw failure;
         } finally {
             gates.releaseSecondResponse.countDown();
             if (engine != null) engine.shutdown();
@@ -159,6 +192,11 @@ class WorkflowBudgetDrainTest {
             server.stop(0);
             httpWorkers.shutdownNow();
         }
+    }
+
+    private static Map<String, Object> threadFacts(Thread thread, StackTraceElement[] stack) {
+        return obj("id", thread.threadId(), "name", thread.getName(), "state", thread.getState().name(), "virtual", thread.isVirtual(),
+            "stack", List.of(stack).stream().map(StackTraceElement::toString).toList());
     }
 
     private static Map<String, Object> node(String id) {
@@ -174,12 +212,38 @@ class WorkflowBudgetDrainTest {
     }
 
     private static final class DrainGates {
+        private final CountDownLatch firstRuntimeEntered = new CountDownLatch(1);
+        private final CountDownLatch firstOutputCheckEntered = new CountDownLatch(1);
         private final CountDownLatch secondResponseStored = new CountDownLatch(1);
         private final CountDownLatch thirdQueueChecked = new CountDownLatch(1);
         private final CountDownLatch drainLoopObserved = new CountDownLatch(1);
         private final CountDownLatch releaseSecondResponse = new CountDownLatch(1);
         private volatile Thread coordinator;
         private final AtomicInteger drainLoops = new AtomicInteger();
+        private final long startedNanos = System.nanoTime();
+        private volatile String waitStage = "FIXTURE_SETUP";
+        private final List<Map<String, Object>> waits = new CopyOnWriteArrayList<>();
+        private final List<Map<String, Object>> timeline = new CopyOnWriteArrayList<>();
+        private final List<Thread> observedThreads = new CopyOnWriteArrayList<>();
+
+        private void beginWait(String stage, int timeoutSeconds) {
+            waitStage = stage;
+            Instant started = Instant.now();
+            waits.add(obj("stage", stage, "startedAt", started.toString(), "deadlineAt", started.plusSeconds(timeoutSeconds).toString(),
+                "timeoutSeconds", timeoutSeconds, "elapsedMs", elapsedMillis()));
+            record("WAIT_STARTED:" + stage);
+        }
+
+        private long elapsedMillis() {
+            return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+        }
+
+        private void record(String action) {
+            Thread thread = Thread.currentThread();
+            if (!observedThreads.contains(thread)) observedThreads.add(thread);
+            if (timeline.size() < 64) timeline.add(obj("at", Instant.now().toString(), "elapsedMs", elapsedMillis(),
+                "action", action, "thread", thread.getName(), "threadId", thread.threadId()));
+        }
     }
 
     /**
@@ -196,6 +260,7 @@ class WorkflowBudgetDrainTest {
                     && records.stream().anyMatch(run -> "first".equals(str(run, "workflowNodeId")) && "SUCCEEDED".equals(str(run, "state")))
                     && StackWalker.getInstance().walk(frames -> frames.anyMatch(frame -> WorkflowLedger.class.getName().equals(frame.getClassName()) && "queue".equals(frame.getMethodName())))) {
                 gates.coordinator = Thread.currentThread();
+                gates.record("THIRD_QUEUE_CHECKED");
                 gates.thirdQueueChecked.countDown();
             }
             return records;
@@ -208,6 +273,7 @@ class WorkflowBudgetDrainTest {
                         .filter(frame -> WorkflowCoordinator.class.getName().equals(frame.getClassName()) && "execute".equals(frame.getMethodName())).isPresent())
                     && gates.drainLoops.incrementAndGet() == 2) {
                 gates.drainLoopObserved.countDown();
+                gates.record("BUDGET_DRAIN_OBSERVED");
                 gates.releaseSecondResponse.countDown();
             }
             return super.healthy();
@@ -227,21 +293,43 @@ class WorkflowBudgetDrainTest {
             if (!(acquireCall instanceof ModelCallObserver original) || !prompt.contains("\n节点：")) {
                 return super.runWithMcp(route, apiKey, workspace, prompt, readOnly, scope, cancelled, log, acquireCall, bindings, invoker);
             }
+            if (prompt.contains("\n节点：first\n")) {
+                gates.record("FIRST_RUNTIME_ENTERED");
+                gates.firstRuntimeEntered.countDown();
+            }
+            if (prompt.contains("\n节点：second\n")) {
+                gates.record("SECOND_RUNTIME_ENTERED");
+                try { awaitGate(gates.firstOutputCheckEntered); }
+                catch (RuntimeException | AssertionError failure) { gates.record("SECOND_START_GATE_FAILED:" + failure); throw failure; }
+                gates.record("SECOND_RUNTIME_RELEASED_AFTER_FIRST_OUTPUT_CHECK");
+            }
             ModelCallObserver delayed = new ModelCallObserver() {
                 @Override public boolean begin(Map<String, Object> metadata) { return original.begin(metadata); }
                 @Override public void end(Map<String, Object> observation) {
+                    gates.record("MODEL_END_ENTER:" + (prompt.contains("\n节点：first\n") ? "first" : "second") + ":" + str(observation, "state"));
                     original.end(observation);
+                    gates.record("MODEL_END_STORED:" + (prompt.contains("\n节点：first\n") ? "first" : "second"));
                     if (prompt.contains("\n节点：second\n") && "SUCCEEDED".equals(str(observation, "state"))) {
                         gates.secondResponseStored.countDown();
-                        awaitGate(gates.releaseSecondResponse);
+                        gates.record("SECOND_RESPONSE_STORED");
+                        try { awaitGate(gates.releaseSecondResponse); }
+                        catch (RuntimeException | AssertionError failure) { gates.record("SECOND_RESPONSE_GATE_FAILED:" + failure); throw failure; }
                     }
+                    gates.record("MODEL_END_RETURN:" + (prompt.contains("\n节点：first\n") ? "first" : "second"));
                 }
                 @Override public String lastRequestId() { return original.lastRequestId(); }
                 @Override public AgentToolSession tools() { return original.tools(); }
                 @Override public boolean hasCompletionCheck() { return original.hasCompletionCheck(); }
                 @Override public Map<String, Object> completionCheck(String output) {
-                    if (prompt.contains("\n节点：first\n")) awaitGate(gates.secondResponseStored);
-                    return original.completionCheck(output);
+                    gates.record("OUTPUT_CHECK_ENTER:" + (prompt.contains("\n节点：first\n") ? "first" : "second"));
+                    if (prompt.contains("\n节点：first\n")) {
+                        gates.record("FIRST_OUTPUT_CHECK_ENTERED");
+                        gates.firstOutputCheckEntered.countDown();
+                        awaitGate(gates.secondResponseStored);
+                    }
+                    Map<String, Object> decision = original.completionCheck(output);
+                    gates.record("OUTPUT_CHECK_RETURN:" + (prompt.contains("\n节点：first\n") ? "first" : "second"));
+                    return decision;
                 }
                 @Override public boolean hasRetrievalSelection() { return original.hasRetrievalSelection(); }
                 @Override public Map<String, Object> beginSelectedApiRequest(Map<String, Object> metadata) { return original.beginSelectedApiRequest(metadata); }
@@ -251,7 +339,14 @@ class WorkflowBudgetDrainTest {
                 @Override public Map<String, Object> checkpointContext() { return original.checkpointContext(); }
                 @Override public void checkpoint(Map<String, Object> descriptor) { original.checkpoint(descriptor); }
             };
-            return super.runWithMcp(route, apiKey, workspace, prompt, readOnly, scope, cancelled, log, delayed, bindings, invoker);
+            try {
+                Map<String, Object> result = super.runWithMcp(route, apiKey, workspace, prompt, readOnly, scope, cancelled, log, delayed, bindings, invoker);
+                gates.record("RUN_RETURN:" + (prompt.contains("\n节点：first\n") ? "first" : "second"));
+                return result;
+            } catch (RuntimeException | AssertionError failure) {
+                gates.record("RUN_FAILED:" + (prompt.contains("\n节点：first\n") ? "first" : "second") + ":" + failure);
+                throw failure;
+            }
         }
     }
 

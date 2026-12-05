@@ -105,4 +105,52 @@ class WorkflowDslTest {
         for (int number = 0; number < 7; number++) { Map<String, Object> node = node("node" + number, List.of()); node.put("role", "role" + number); roles.add(node); }
         assertEquals(400, assertThrows(ApiException.class, () -> WorkflowDsl.normalize(graph(roles))).status());
     }
+
+    @Test
+    void optionalResourceIdsKeepLegacyDigestAndCanonicalizeWithoutPartialOrdering() {
+        Map<String, Object> source = node("source", List.of());
+        ObjectMapper mapper = new ObjectMapper();
+        Map<String, Object> legacy = WorkflowDsl.normalize(graph(List.of(source)));
+        String legacyDigest = WorkflowDsl.digest(legacy, mapper);
+        assertEquals("fc216f1c56067a903178e25f5c435eae6e347ab9aa7236c7deb86313724c240a", legacyDigest);
+        assertFalse(objects(legacy.get("nodes")).getFirst().containsKey("resources"));
+        source.put("resources", List.of());
+        assertEquals(legacy, WorkflowDsl.normalize(graph(List.of(source))));
+        String first = "10000000-0000-4000-8000-000000000001", second = "20000000-0000-4000-8000-000000000002";
+        source.put("resources", List.of(second, first));
+        Map<String, Object> declared = WorkflowDsl.normalize(graph(List.of(source)));
+        assertEquals(List.of(first, second), objects(declared.get("nodes")).getFirst().get("resources"));
+        assertNotEquals(legacyDigest, WorkflowDsl.digest(declared, mapper));
+        source.put("resources", List.of(first, second));
+        assertEquals(declared, WorkflowDsl.normalize(graph(List.of(source))));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidResources")
+    void resourceDeclarationsRejectMalformedOrInternalKeys(Object resources) {
+        Map<String, Object> source = node("source", List.of());
+        source.put("resources", resources);
+        assertEquals(400, assertThrows(ApiException.class, () -> WorkflowDsl.normalize(graph(List.of(source)))).status());
+    }
+
+    static Stream<Arguments> invalidResources() {
+        String id = "10000000-0000-4000-8000-000000000001";
+        List<String> oversized = new ArrayList<>();
+        for (int number = 0; number < 17; number++) oversized.add(String.format("10000000-0000-4000-8000-%012d", number));
+        return Stream.<Object>of(null, "not a list", obj("id", id), List.of(1), List.of(id, 2), List.of(" "),
+            List.of("model"), List.of("route:one"), List.of("write:workspace"), List.of("1-1-1-1-1"), List.of(id, id), oversized).map(Arguments::of);
+    }
+
+    @Test
+    void nonemptyReservationCannotCombineWithDeclaredDelegateOrMcpPermissions() {
+        for (String capability : List.of("delegate", "mcp")) {
+            Map<String, Object> source = node("source", List.of());
+            source.put("kind", "IMPLEMENT");
+            source.put("permissions", List.of("read", "write", capability));
+            source.put("resources", List.of("10000000-0000-4000-8000-000000000001"));
+            assertEquals(400, assertThrows(ApiException.class, () -> WorkflowDsl.normalize(graph(List.of(source)))).status());
+            source.put("resources", List.of());
+            assertDoesNotThrow(() -> WorkflowDsl.normalize(graph(List.of(source))));
+        }
+    }
 }

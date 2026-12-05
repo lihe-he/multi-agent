@@ -1,10 +1,12 @@
 package dev.agentworkbench;
 
 import dev.agentworkbench.ResourceManager.DependencyWait;
+import dev.agentworkbench.ResourceManager.LeaseSnapshot;
 import dev.agentworkbench.ResourceManager.ResourceCycleException;
 import dev.agentworkbench.ResourceManager.ResourceOwner;
 import org.junit.jupiter.api.Test;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,66 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ResourceManagerTest {
     private final ResourceManager resources = new ResourceManager();
+
+    @Test
+    void restoresOriginalDeclaredIdentitiesAtomicallyAndIdempotently() {
+        String key = "declared:00000000-0000-0000-0000-000000000001";
+        resources.configureDeclaredCapacities(Map.of(key, 2));
+        LeaseSnapshot first = new LeaseSnapshot("original-lease-one", "original-request-one", owner("one"), Map.of(key, 1), 19, Instant.parse("2026-12-05T06:00:00Z"));
+        LeaseSnapshot second = new LeaseSnapshot("original-lease-two", "original-request-two", owner("two"), Map.of(key, 1), 29, Instant.parse("2026-12-05T06:00:01Z"));
+        var restored = resources.restoreDeclaredLeases(List.of(first, second));
+        assertEquals(Map.of(key, 2), resources.snapshot());
+        assertEquals(List.of(first, second), resources.diagnostics().holders());
+        assertEquals(restored, resources.restoreDeclaredLeases(List.of(first, second)));
+        assertEquals(Map.of(key, 2), resources.snapshot());
+        assertEquals(409, assertThrows(ApiException.class, () -> resources.configureDeclaredCapacities(Map.of(key, 3))).status());
+        restored.get(first.leaseId()).close();
+        try (var next = resources.acquire(owner("next"), Map.of(key, 1), () -> false)) {
+            assertTrue(next.snapshot().sequence() > second.sequence());
+            assertNotEquals(first.requestId(), next.requestId());
+        }
+        restored.get(second.leaseId()).close();
+        assertTrue(resources.snapshot().isEmpty());
+    }
+
+    @Test
+    void restoreRejectsOverCapacityAndAliasesWithoutPartialOccupancy() {
+        String key = "declared:00000000-0000-0000-0000-000000000001";
+        resources.configureDeclaredCapacities(Map.of(key, 1));
+        LeaseSnapshot first = new LeaseSnapshot("lease-one", "request-one", owner("one"), Map.of(key, 1), 1, Instant.now());
+        LeaseSnapshot second = new LeaseSnapshot("lease-two", "request-two", owner("two"), Map.of(key, 1), 2, Instant.now());
+        assertThrows(ApiException.class, () -> resources.restoreDeclaredLeases(List.of(first, second)));
+        assertTrue(resources.snapshot().isEmpty());
+        assertTrue(resources.diagnostics().holders().isEmpty());
+        LeaseSnapshot alias = new LeaseSnapshot("lease-two", first.requestId(), owner("two"), Map.of(key, 1), 2, Instant.now());
+        assertThrows(ApiException.class, () -> resources.restoreDeclaredLeases(List.of(first, alias)));
+        assertTrue(resources.diagnostics().holders().isEmpty());
+        resources.restoreDeclaredLeases(List.of(first));
+        assertThrows(ApiException.class, () -> resources.restoreDeclaredLeases(List.of(alias)));
+        assertEquals(List.of(first), resources.diagnostics().holders());
+    }
+
+    @Test
+    void failedRestorationFencesNewAndAlreadyWaitingAdmissionsButKeepsOriginalHolder() throws Exception {
+        AtomicBoolean cancelled = new AtomicBoolean();
+        try (var original = resources.acquire(owner("holder"), Map.of("model", 2), () -> false)) {
+            CompletableFuture<ApiException> waiting = CompletableFuture.supplyAsync(() ->
+                assertThrows(ApiException.class, () -> resources.acquire(owner("waiter"), Map.of("model", 1), cancelled::get)));
+            try {
+                await(() -> !resources.diagnostics().waiters().isEmpty());
+                resources.blockAdmission("original reservation source is incomplete");
+                assertEquals(503, waiting.get(2, TimeUnit.SECONDS).status());
+                assertEquals(503, assertThrows(ApiException.class, () -> resources.acquire(owner("new"), Map.of("tool", 1), () -> false)).status());
+                assertTrue(resources.admission().blocked());
+                assertEquals("original reservation source is incomplete", resources.diagnostics().admission().reason());
+                assertEquals(List.of(original.snapshot()), resources.diagnostics().holders());
+                assertTrue(resources.diagnostics().waiters().isEmpty());
+                assertEquals(2, resources.activeModels());
+            } finally {
+                cancelled.set(true);
+            }
+        }
+    }
 
     @Test
     void bundleWaitExposesItsOriginalOwnerAndHoldsNoPartialResources() throws Exception {

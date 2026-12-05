@@ -4,6 +4,12 @@
 
 alpha.33 补充节点单次调用上限和 API 上下文压缩规则；不改变既有 DSL 版本、固定输入投影或历史节点尝试。
 
+## alpha.61 节点逻辑资源预约
+
+DSL v1 节点可选 `resources`，引用用户明确登记的稳定 UUID，每项占一份本核心逻辑容量。最多 16 个不同编号，非空声明与 `delegate` 或 `mcp` 能力组合拒绝。任务固定登记版本、允许项目与容量，readiness 只核对这些绑定，不占用资源。缺省和空清单不改变旧流程的规范字段和摘要。
+
+原节点首次 Worker 动作前先持久登记等待，整组授予并保存原 RM 租约后才派发。预约持续到节点、Session、Worker 与节点终态完整收尾；未知结果保留容量，核心重启恢复原身份而不重放。未知预约仅沿原任务显式停止和效果核对路径释放。逻辑预约不取得外部锁或访问权限，范围、接口及恢复门禁见[节点资源约定](stage-resource-contract.md)。
+
 ## alpha.57 状态迁移与证据自检
 
 `REFLECT` 加入 DSL v1 的只读节点类型，与其他只读节点一样不能申请 write、verify 或 mcp。它可作为显式流程节点使用；成功响应仍需原模型请求、Worker 回执、固定输入和范围核验，不代替根验证与独立审查。
@@ -94,7 +100,7 @@ Workflow 使用版本 `1` 的 JSON DSL，仅接受 `dslVersion`、根输入、`m
 
 候选不会自动成为任务流程或已发布版本。用户可以查看原证据和摘要、修改名称及 DSL、重新校验，再按原来源摘要发布。发布采用版本冲突检查；相同原请求和发布参数的重试不会生成第二个版本。使用候选需要另行对发布版本做任务选择与授权确认。
 
-任务 ZIP 含 `workflow-runs.json`、`workflow-node-attempts.json`、`workflow-proposals.json` 与 `workflow-generations.json`。归档保留流程运行、节点尝试、生成请求和候选之间的来源引用；任务导出不是数据库或完整配置备份。
+任务 ZIP 含 `workflow-runs.json`、`workflow-node-attempts.json`、`workflow-resource-leases.json`、`workflow-proposals.json` 与 `workflow-generations.json`。归档保留流程运行、节点尝试、资源预约、生成请求和候选之间的来源引用；任务导出不是数据库或完整配置备份。
 
 ## API
 

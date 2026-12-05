@@ -108,11 +108,27 @@ public class WorkbenchController {
                 "edges", cycle.edges().stream().limit(limit).toList(), "edgeCount", cycle.edges().size(), "detectedAt", cycle.detectedAt())).toList();
         return obj("protocolVersion", 1, "scope", "LOCAL_LEASES_AND_TEAM_DEPENDENCIES", "capturedAt", now(),
             "capacities", snapshot.capacities(), "used", snapshot.used(),
+            "admission", snapshot.admission(),
             "holders", obj("total", snapshot.holders().size(), "items", snapshot.holders().stream().limit(limit).toList()),
             "waiters", obj("total", snapshot.waiters().size(), "items", snapshot.waiters().stream().limit(limit).toList()),
             "dependencyWaits", obj("total", snapshot.dependencyWaits().size(), "items", snapshot.dependencyWaits().stream().limit(limit).toList()),
             "blocked", obj("total", snapshot.blocked().size(), "items", blocked),
             "rejectedCycles", obj("total", snapshot.rejectedCycles().size(), "items", cycles));
+    }
+
+    @GetMapping("/stage-resources")
+    public Map<String, Object> stageResources(@RequestParam(defaultValue = "") String projectId) {
+        return catalog.workflows().stageResources().list(projectId);
+    }
+
+    @PostMapping("/stage-resources")
+    public Map<String, Object> createStageResource(@RequestBody Map<String, Object> body) {
+        return catalog.workflows().stageResources().create(body);
+    }
+
+    @PostMapping("/stage-resources/{id}/enabled")
+    public Map<String, Object> setStageResourceEnabled(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        return catalog.workflows().stageResources().setEnabled(id, body);
     }
 
     @GetMapping("/execution-nodes")
@@ -680,6 +696,7 @@ public class WorkbenchController {
             putZip(zip, "team-operations.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("teamOperation").stream().filter(operation -> id.equals(str(operation, "taskId"))).toList()));
             putZip(zip, "workflow-runs.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("workflowRun").stream().filter(run -> id.equals(str(run, "taskId"))).toList()));
             putZip(zip, "workflow-node-attempts.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("workflowNodeAttempt").stream().filter(attempt -> id.equals(str(attempt, "taskId"))).toList()));
+            putZip(zip, "workflow-resource-leases.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("workflowResourceLease").stream().filter(lease -> id.equals(str(lease, "taskId"))).toList()));
             putZip(zip, "workflow-proposals.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("workflowProposal").stream().filter(proposal -> id.equals(str(proposal, "taskId"))).toList()));
             putZip(zip, "workflow-generations.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("workflowGeneration").stream().filter(generation -> id.equals(str(generation, "taskId"))).toList()));
             StringBuilder lines = new StringBuilder(); long cursor = 0;

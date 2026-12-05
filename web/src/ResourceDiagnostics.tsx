@@ -74,6 +74,7 @@ export function ResourceDiagnostics({ connected }: { connected: boolean }) {
     {error && <p role="alert" className="form-error">{error}</p>}
     {valid && <>
       <p className="resource-diagnostic-note">读取时快照 · {formatTime(valid.capturedAt)}。后续变化请手动刷新。</p>
+      {valid.admission?.blocked && <p className="form-error" role="alert">新资源申请已阻塞：{valid.admission.reason}。本次列表不能证明原持有记录已清空，请核对原执行与恢复诊断。</p>}
       <section aria-label="登记资源容量" className="resource-capacities">{Object.entries(valid.capacities).slice(0, resourceDiagnosticLimit).map(([name, capacity]) => <div key={name}><span>{name}</span><strong>{valid.used[name] ?? 0} / {capacity}</strong><small>已登记占用 / 容量</small></div>)}</section>
       {Object.keys(valid.capacities).length > resourceDiagnosticLimit && <p className="form-note">容量项显示 {resourceDiagnosticLimit} / {Object.keys(valid.capacities).length}。</p>}
       <ResourceSection title="已持有租约" total={valid.holders.total} count={valid.holders.items.length} empty="本次快照没有已登记的持有租约。">

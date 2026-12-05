@@ -21,21 +21,35 @@ function abortable<T>(operation: Promise<T>, signal?: AbortSignal) {
   });
 }
 
+async function readRuntimeConnection(): Promise<Connection> {
+  const startedAt = performance.now(), timeoutMs = 5000;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  let phase = 'request', status: number | undefined;
+  try {
+    const response = await fetch('./workbench-config.json', { cache: 'no-store', signal: timeout });
+    status = response.status; phase = 'response';
+    if (!response.ok) throw new Error('无法读取工作台运行时配置，请检查 workbench-config.json。');
+    phase = 'response-body';
+    const config: unknown = await response.json();
+    phase = 'validation';
+    if (!config || typeof config !== 'object' || Array.isArray(config) || Object.keys(config).some(key => key !== 'apiBaseUrl')) throw new Error('运行时配置仅允许 apiBaseUrl，不能包含令牌或凭据。');
+    const baseUrl = (config as { apiBaseUrl?: unknown }).apiBaseUrl;
+    if (baseUrl !== undefined && typeof baseUrl !== 'string') throw new Error('apiBaseUrl 必须为字符串。');
+    return { ...connection, baseUrl: validateApiBase(baseUrl as string | undefined ?? connection.baseUrl) };
+  } catch (failure) {
+    const reason = failure instanceof Error ? `${failure.name}: ${failure.message}` : '无法读取运行时配置';
+    const elapsedMs = Math.round(performance.now() - startedAt);
+    throw new Error(`${reason}（workbench-config.json，配置阶段 ${phase}，HTTP ${status ?? '未收到响应头'}，已用 ${elapsedMs} ms，原期限 ${timeoutMs} ms）`, { cause: failure });
+  }
+}
+
 export async function initializeConnection(signal?: AbortSignal) {
   const original = connection;
   let next: Connection;
   if (window.workbench) next = await window.workbench.getConnection();
   else {
     if (!runtimeConfigRead) {
-      const timeout = AbortSignal.timeout(5000);
-      runtimeConfigRead = fetch('./workbench-config.json', { cache: 'no-store', signal: timeout }).then(async response => {
-        if (!response.ok) throw new Error('无法读取工作台运行时配置，请检查 workbench-config.json。');
-        const config: unknown = await response.json();
-        if (!config || typeof config !== 'object' || Array.isArray(config) || Object.keys(config).some(key => key !== 'apiBaseUrl')) throw new Error('运行时配置仅允许 apiBaseUrl，不能包含令牌或凭据。');
-        const baseUrl = (config as { apiBaseUrl?: unknown }).apiBaseUrl;
-        if (baseUrl !== undefined && typeof baseUrl !== 'string') throw new Error('apiBaseUrl 必须为字符串。');
-        return { ...connection, baseUrl: validateApiBase(baseUrl as string | undefined ?? connection.baseUrl) };
-      }).finally(() => { runtimeConfigRead = null; });
+      runtimeConfigRead = readRuntimeConnection().finally(() => { runtimeConfigRead = null; });
     }
     next = await abortable(runtimeConfigRead, signal);
   }

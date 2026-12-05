@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { api, post } from './api';
+import { api, currentConnection, post } from './api';
 import { startPagePolling } from './page-polling';
 import type { AgentDefinition, Project, Route, Task } from './types';
 import { Badge, Field, formatTime, Modal, SaveButton, SectionHeading, shortHash } from './ui';
@@ -9,6 +9,7 @@ import type { WorkflowSaved } from './WorkflowLibrary';
 import { currentWorkflowSelection, WorkflowNodes, WorkflowPicker } from './WorkflowPicker';
 import type { ReviewedWorkflowSelection } from './WorkflowPicker';
 import type { WorkflowAttempt, WorkflowGeneration, WorkflowPage, WorkflowProposal, WorkflowRun } from './workflow-types';
+import { StageResourceBindings, WorkflowAttemptResources } from './StageResourceDetails';
 
 const editableStates = new Set(['DRAFT', 'PAUSED', 'WAITING_INPUT', 'FAILED', 'AWAITING_ACCEPTANCE']);
 const states: Record<string, string> = { VALIDATED: '待人工发布', INVALID: '校验未通过', PUBLISHED: '已发布', PREPARING: '准备基线', INTEGRATED: '已整合', NOT_INTEGRATED: '未整合' };
@@ -20,28 +21,39 @@ function WorkflowBadge({ state }: { state: string }) {
 }
 
 function useWorkflowPage<K extends string, T extends { id: string }>(path: string, key: K, revision: number) {
+  const connection = currentConnection();
+  const [readConnection, setReadConnection] = useState(connection);
   const [latest, setLatest] = useState<WorkflowPage<K, T> | null>(null);
   const [previous, setPrevious] = useState<WorkflowPage<K, T> | null>(null);
   const [items, setItems] = useState<T[]>([]);
   const [error, setError] = useState(''); const [moreError, setMoreError] = useState('');
   const [before, setBefore] = useState(0); const [loading, setLoading] = useState(false);
-  useEffect(() => startPagePolling(async signal => {
-    const result = await api<WorkflowPage<K, T>>(`${path}?limit=15`, { signal });
-    if (!signal.aborted) { setLatest(result); setError(''); }
-  }, 3000, { onError: error => setError((error as Error).message) }), [path, revision]);
+  useEffect(() => {
+    setLatest(null); setPrevious(null); setItems([]); setBefore(0); setError(''); setMoreError('');
+    return startPagePolling(async signal => {
+      const result = await api<WorkflowPage<K, T>>(`${path}?limit=15`, { signal });
+      if (!signal.aborted && connection === currentConnection()) { setLatest(result); setReadConnection(connection); setError(''); }
+    }, 3000, {
+      onError: error => { if (connection === currentConnection()) { setLatest(null); setPrevious(null); setItems([]); setError((error as Error).message); } },
+      onPause: () => { setLatest(null); setPrevious(null); setItems([]); setBefore(0); },
+    });
+  }, [path, revision, connection]);
   useEffect(() => {
     if (!before) return;
     const controller = new AbortController(); setLoading(true); setMoreError('');
     api<WorkflowPage<K, T>>(`${path}?before=${before}&limit=15`, { signal: controller.signal })
-      .then(page => { if (!controller.signal.aborted) { setPrevious(page); setItems(current => [...current, ...page[key]]); } })
-      .catch(error => { if (!controller.signal.aborted) { setMoreError(error.message); setBefore(0); } })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [path, before]);
-  const page = previous || latest;
-  const current = latest?.[key] || [];
+      .then(page => { if (!controller.signal.aborted && connection === currentConnection()) { setPrevious(page); setItems(current => [...current, ...page[key]]); setReadConnection(connection); } })
+      .catch(error => { if (!controller.signal.aborted && connection === currentConnection()) { setMoreError(error.message); setBefore(0); } })
+      .finally(() => { if (!controller.signal.aborted && connection === currentConnection()) setLoading(false); });
+    const hide = () => { controller.abort(); setLoading(false); };
+    window.addEventListener('pagehide', hide);
+    return () => { controller.abort(); window.removeEventListener('pagehide', hide); };
+  }, [path, before, connection]);
+  const currentSource = readConnection === connection;
+  const page = currentSource ? previous || latest : null;
+  const current = currentSource ? latest?.[key] || [] : [];
   const currentIds = new Set(current.map(item => item.id));
-  return { items: [...current, ...new Map(items.filter(item => !currentIds.has(item.id)).map(item => [item.id, item])).values()], loading, error: error || moreError, ready: !!latest, more: page?.hasMore ? () => setBefore(page.next) : undefined };
+  return { items: [...current, ...new Map((currentSource ? items : []).filter(item => !currentIds.has(item.id)).map(item => [item.id, item])).values()], loading, error: currentSource ? error || moreError : '', ready: currentSource && !!latest, more: page?.hasMore ? () => setBefore(page.next) : undefined };
 }
 
 export function TaskWorkflow({ task, project, routes, onChanged, onSelectionSaved, onNotice, onEvidence, onRequest }: {
@@ -68,10 +80,11 @@ export function TaskWorkflow({ task, project, routes, onChanged, onSelectionSave
     <section className="card"><SectionHeading title="任务固定流程" subtitle={task.workflow ? `${task.workflow.name} · v${task.workflow.version} · 摘要 ${shortHash(task.workflow.digest)}` : '此任务当前使用默认协作计划。'} />
       <div className="workflow-stack workflow-list">
         {task.workflow?.dsl && <WorkflowNodes dsl={task.workflow.dsl} />}
-        {!!task.workflow?.bindings?.length && <details className="workflow-record"><summary>实际节点授权与路由</summary><div className="workflow-stack">{task.workflow.bindings.map(binding => <p className="workflow-meta" key={binding.nodeId}>
+        {!!task.workflow?.bindings?.length && <details className="workflow-record"><summary>实际节点授权与路由</summary><div className="workflow-stack">{task.workflow.bindings.map(binding => <div className="workflow-meta" key={binding.nodeId}>
           <b>{binding.nodeId}</b> · {binding.actor.name} v{binding.actor.version} · {binding.routeSnapshot.name} · {binding.permissions.capabilities.join('、')}
           <br />读取范围：{binding.permissions.readScopeLayers.map(layer => layer.join('、')).join(' ∩ ')} · 写入范围：{binding.permissions.writeScopeLayers.map(layer => layer.join('、')).join(' ∩ ') || '无'}
-        </p>)}</div></details>}
+          {(binding.resources !== undefined || task.workflow?.dsl?.nodes.find(node => node.id === binding.nodeId)?.resources?.length) && <StageResourceBindings resources={binding.resources} declared={task.workflow?.dsl?.nodes.find(node => node.id === binding.nodeId)?.resources || []} projectId={task.projectId} resourceScope={task.workflow?.projectId === task.projectId ? binding.resourceScope : undefined} />}
+        </div>)}</div></details>}
         {!!task.workflowHistory?.length && <details className="workflow-record"><summary>流程换版记录</summary><div className="workflow-stack">{task.workflowHistory.map((item, index) => <p className="workflow-meta" key={index}>{item.snapshot.name} v{item.snapshot.version} · {formatTime(item.createdAt)} {item.note && `· ${item.note}`}</p>)}</div></details>}
         {route?.engine === 'API' ? <div className="workflow-actions">
           <button className="button secondary small" disabled={!settled || !editableStates.has(task.state)} onClick={() => setDialog('select')}>{restart ? '选择版本并重新开始' : '选择任务流程'}</button>
@@ -85,7 +98,7 @@ export function TaskWorkflow({ task, project, routes, onChanged, onSelectionSave
         {selectedRun ? <><Field label="流程运行代次"><select value={selectedRun.id} onChange={event => setRunId(event.target.value)}>{runs.items.map(run => <option value={run.id} key={run.id}>第 {run.generation} 代 · 流程 v{run.definitionVersion} · {formatTime(run.createdAt)}</option>)}</select></Field>
           <div className="workflow-actions"><WorkflowBadge state={selectedRun.state} /><p className="workflow-meta">基线 <code>{shortHash(selectedRun.baselineVersion)}</code> · 现场 <code>{shortHash(selectedRun.rootVersion)}</code> {selectedRun.reason && `· ${selectedRun.reason}`}</p></div>
           <div className="workflow-actions" aria-label="节点状态">{Object.entries(selectedRun.nodes).map(([id, value]) => <span className="workflow-actions" key={id}><code>{id}</code><WorkflowBadge state={value.state} /></span>)}</div>
-          <WorkflowAttempts key={selectedRun.id} path={`${root}/workflow-runs/${encodeURIComponent(selectedRun.id)}/attempts`} onEvidence={onEvidence} />
+          <WorkflowAttempts key={selectedRun.id} path={`${root}/workflow-runs/${encodeURIComponent(selectedRun.id)}/attempts`} taskId={task.id} projectId={task.projectId} runId={selectedRun.id} snapshotDigest={selectedRun.snapshotDigest} onEvidence={onEvidence} />
         </> : <p className="form-note">{runs.ready ? '尚无流程运行。' : '正在读取流程运行…'}</p>}
         {runs.more && <button className="text-button" disabled={runs.loading} onClick={runs.more}>读取更早运行</button>}
         {runs.error && <p className="form-error" role="alert">{runs.error}</p>}
@@ -112,7 +125,7 @@ export function TaskWorkflow({ task, project, routes, onChanged, onSelectionSave
   </section>;
 }
 
-function WorkflowAttempts({ path, onEvidence }: { path: string; onEvidence: (id: string) => void }) {
+function WorkflowAttempts({ path, taskId, projectId, runId, snapshotDigest, onEvidence }: { path: string; taskId: string; projectId: string; runId: string; snapshotDigest?: string; onEvidence: (id: string) => void }) {
   const attempts = useWorkflowPage<'attempts', WorkflowAttempt>(path, 'attempts', 0);
   return <><div className="workflow-stack">{attempts.items.map(attempt => <details className="workflow-record" key={attempt.id}>
     <summary>{attempt.node.title} · 第 {attempt.attempt} 次 <WorkflowBadge state={attempt.state} /></summary>
@@ -121,6 +134,7 @@ function WorkflowAttempts({ path, onEvidence }: { path: string; onEvidence: (id:
         {attempt.evidenceId && <button className="text-button" onClick={() => onEvidence(attempt.evidenceId!)}>查看节点证据</button>}</div>
       {Object.entries(attempt.inputs || {}).map(([name, input]) => <div className="workflow-actions workflow-meta" key={name}><code>{name}</code> · {input.sourceNodeId || '根任务固定输入'}
         {input.evidenceId && <button className="text-button" onClick={() => onEvidence(input.evidenceId)}>查看交接证据</button>}</div>)}
+      <WorkflowAttemptResources attempt={attempt} taskId={taskId} projectId={projectId} runId={runId} snapshotDigest={snapshotDigest} />
     </div>
   </details>)}</div>{attempts.more && <button className="text-button" disabled={attempts.loading} onClick={attempts.more}>读取更早尝试</button>}
     {attempts.error && <p className="form-error" role="alert">{attempts.error}</p>}

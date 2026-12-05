@@ -70,6 +70,7 @@ final class WorkerLedger {
             store.requireActiveTaskExecution(task, operation);
             nodes.requireCurrent(task);
             if (store.hasUnknownEffects(str(task, "id")) || store.hasUnknownTaskExecution(str(task, "id"))) throw new ApiException(409, "根任务有未核对效果，新租约不能绕过");
+            requireWorkflowReservation(operation, task);
             if (store.workerLeaseForOperation(kind, operationId) != null) throw new ApiException(409, "同一操作只能有一次执行租约");
             Map<String, Object> execution = map(task, "execution");
             if (!execution.isEmpty() && !str(worker, "executionNodeId").equals(str(execution, "executionNodeId"))) throw new ApiException(403, "Worker 不属于任务固定节点");
@@ -118,6 +119,30 @@ final class WorkerLedger {
             }
             store.commitRecords(records, str(task, "id"), "WORKER_DISPATCHED", str(operation, "stage") + " · 操作 " + operationId + " · Worker " + str(worker, "id"));
             return lease;
+        }
+    }
+
+    /**
+     * 有逻辑资源声明的节点只允许使用首次动作前已经持久授予的原预约。
+     */
+    private void requireWorkflowReservation(Map<String, Object> operation, Map<String, Object> task) {
+        String attemptId = str(operation, "workflowNodeAttemptId");
+        if (attemptId.isBlank() || str(operation, "agentRunId").isBlank()) return;
+        Map<String, Object> attempt = store.get("workflowNodeAttempt", attemptId);
+        List<String> declared = strings(map(attempt, "node").get("resources"));
+        if (declared.isEmpty()) return;
+        Map<String, Object> reservation = store.get("workflowResourceLease", attemptId);
+        Map<String, Object> lease = map(reservation, "lease"), owner = map(lease, "owner");
+        if (!"HELD".equals(str(reservation, "state")) || !attemptId.equals(str(reservation, "workflowNodeAttemptId"))
+                || !str(operation, "agentRunId").equals(str(reservation, "agentRunId"))
+                || !str(task, "id").equals(str(reservation, "taskId"))
+                || !str(operation, "taskExecutionId").equals(str(reservation, "taskExecutionId"))
+                || !str(operation, "dispatchActionId").equals(str(reservation, "dispatchActionId"))
+                || !str(map(task, "workflow"), "snapshotDigest").equals(str(reservation, "snapshotDigest"))
+                || str(lease, "leaseId").isBlank() || str(lease, "requestId").isBlank()
+                || !str(operation, "agentRunId").equals(str(owner, "agentRunId"))
+                || !declared.equals(objects(reservation.get("bindings")).stream().map(binding -> str(binding, "id")).toList())) {
+            throw new ApiException(409, "原节点未取得完整持久预约，不能派发 Worker 动作");
         }
     }
 

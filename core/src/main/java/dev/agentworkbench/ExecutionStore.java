@@ -40,7 +40,7 @@ public class ExecutionStore implements AutoCloseable {
     /**
      * 结构化状态版本包含终端会话、原动作与字节游标索引。
      */
-    public static final int SCHEMA_VERSION = 17;
+    public static final int SCHEMA_VERSION = 18;
     private final Connection connection;
     private final ObjectMapper mapper;
     private final Path directory;
@@ -135,6 +135,8 @@ public class ExecutionStore implements AutoCloseable {
                 statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_workflow_node_attempt ON entities(json_extract(body,'$.workflowRunId'),json_extract(body,'$.nodeId'),json_extract(body,'$.attempt')) WHERE kind='workflowNodeAttempt'");
                 statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_workflow_node_active ON entities(json_extract(body,'$.workflowRunId'),json_extract(body,'$.nodeId')) WHERE kind='workflowNodeAttempt' AND json_extract(body,'$.endedAt') IS NULL");
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_workflow_nodes_run ON entities(json_extract(body,'$.workflowRunId'),json_extract(body,'$.nodeId')) WHERE kind='workflowNodeAttempt'");
+                statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_workflow_resource_attempt ON entities(json_extract(body,'$.workflowNodeAttemptId')) WHERE kind='workflowResourceLease'");
+                statement.execute("CREATE INDEX IF NOT EXISTS entities_workflow_resource_task ON entities(json_extract(body,'$.taskId'),json_extract(body,'$.state')) WHERE kind='workflowResourceLease'");
                 statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_workflow_proposal_source ON entities(json_extract(body,'$.agentRunId'),json_extract(body,'$.modelRequestId'),json_extract(body,'$.toolCallId')) WHERE kind='workflowProposal'");
                 statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_schedule_occurrence ON entities(json_extract(body,'$.scheduleId'),json_extract(body,'$.occurrenceKey')) WHERE kind='scheduleOccurrence'");
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_schedule_occurrence_history ON entities(json_extract(body,'$.scheduleId'),json_extract(body,'$.state')) WHERE kind='scheduleOccurrence'");
@@ -1974,7 +1976,7 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     public synchronized boolean hasUnknownEffects(String taskId) {
-        try (var query = connection.prepareStatement("SELECT 1 FROM entities WHERE (kind IN ('operation','mcpOperation','teamOperation') OR (kind IN ('terminalSession','terminalAction') AND json_extract(body,'$.reconciliation') IS NULL) OR (kind='workspaceWriteLease' AND json_extract(body,'$.protectionReleased')=0)) AND json_extract(body,'$.taskId')=? AND json_extract(body,'$.state')='UNKNOWN' LIMIT 1")) {
+        try (var query = connection.prepareStatement("SELECT 1 FROM entities AS entity WHERE (entity.kind IN ('operation','mcpOperation','teamOperation','workflowResourceLease') OR (entity.kind IN ('terminalSession','terminalAction') AND json_extract(entity.body,'$.reconciliation') IS NULL) OR (entity.kind='workspaceWriteLease' AND json_extract(entity.body,'$.protectionReleased')=0)) AND json_extract(entity.body,'$.taskId')=? AND json_extract(entity.body,'$.state')='UNKNOWN' LIMIT 1")) {
             query.setString(1, taskId); try (var rows = query.executeQuery()) { return rows.next(); }
         } catch (SQLException exception) { throw failure(exception); }
     }

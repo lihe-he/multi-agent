@@ -363,7 +363,7 @@ class RetrievalLedgerSchemaTest {
             execute(database, "PRAGMA user_version=15");
         }
         try (var migrated = open(); var database = database()) {
-            assertEquals(17, scalar(database, "PRAGMA user_version"));
+            assertEquals(ExecutionStore.SCHEMA_VERSION, scalar(database, "PRAGMA user_version"));
             assertEquals("preserved", migrated.get("task", "legacy").get("goal"));
             assertEquals(originalCapture, migrated.sourceCapture(CAPTURE));
             assertEquals(5, retrievalTableCount(database));
@@ -401,7 +401,7 @@ class RetrievalLedgerSchemaTest {
         }
         try (var restored = open(); var database = database()) {
             assertTrue(restored.healthy());
-            assertEquals(17, scalar(database, "PRAGMA user_version"));
+            assertEquals(ExecutionStore.SCHEMA_VERSION, scalar(database, "PRAGMA user_version"));
             assertEquals(5, retrievalTableCount(database));
             assertEquals(originalCapture, restored.sourceCapture(CAPTURE));
             assertEquals(originalEntity, text(database, "SELECT body FROM entities WHERE kind='task' AND id='legacy'"));
@@ -413,7 +413,7 @@ class RetrievalLedgerSchemaTest {
     void schemaSixteenMigrationPreservesSnapshotChildrenAndAllowsTaskWorkspace() throws Exception {
         Map<String, List<Map<String, Object>>> original = legacyV16Fixture(false);
         try (var migrated = open(); var database = database()) {
-            assertEquals(17, scalar(database, "PRAGMA user_version"));
+            assertEquals(ExecutionStore.SCHEMA_VERSION, scalar(database, "PRAGMA user_version"));
             assertEquals(original.get("retrieval_snapshots"), rows(database, "SELECT * FROM retrieval_snapshots ORDER BY snapshot_id"));
             assertEquals(original.get("retrieval_candidates"), rows(database, "SELECT * FROM retrieval_candidates ORDER BY query_id,ordinal"));
             assertEquals(original.get("retrieval_omissions"), rows(database, "SELECT * FROM retrieval_omissions ORDER BY query_id,ordinal"));
@@ -427,7 +427,7 @@ class RetrievalLedgerSchemaTest {
             assertTrue(migrated.healthy());
         }
         try (var reopened = open(); var database = database()) {
-            assertEquals(17, scalar(database, "PRAGMA user_version"));
+            assertEquals(ExecutionStore.SCHEMA_VERSION, scalar(database, "PRAGMA user_version"));
             assertEquals(3, scalar(database, "SELECT COUNT(*) FROM retrieval_snapshots"));
             assertEquals(0, foreignKeyViolationCount(database));
             assertTrue(reopened.healthy());
@@ -455,7 +455,7 @@ class RetrievalLedgerSchemaTest {
             execute(database, "DROP TABLE retrieval_snapshots_query_order");
         }
         try (var restored = open(); var database = database()) {
-            assertEquals(17, scalar(database, "PRAGMA user_version"));
+            assertEquals(ExecutionStore.SCHEMA_VERSION, scalar(database, "PRAGMA user_version"));
             assertEquals(original.get("retrieval_snapshots"), rows(database, "SELECT * FROM retrieval_snapshots ORDER BY snapshot_id"));
             assertEquals(original.get("retrieval_candidates"), rows(database, "SELECT * FROM retrieval_candidates ORDER BY query_id,ordinal"));
             assertEquals(original.get("retrieval_omissions"), rows(database, "SELECT * FROM retrieval_omissions ORDER BY query_id,ordinal"));
@@ -463,6 +463,66 @@ class RetrievalLedgerSchemaTest {
             assertEquals(0, foreignKeyViolationCount(database));
             insert(database, "retrieval_snapshots", changed(snapshot("snapshot-workspace", "query-workspace"), "source_kind", "TASK_WORKSPACE"));
             assertTrue(restored.healthy());
+        }
+    }
+
+    @Test
+    void schemaSeventeenMigrationAddsWorkflowResourceIndexesAndPreservesExistingData() throws Exception {
+        List<Map<String, Object>> originalEntities;
+        Map<String, List<Map<String, Object>>> originalRetrieval = new LinkedHashMap<>();
+        try (var store = open(); var database = database()) {
+            store.put("task", Json.obj("id", "legacy-task", "goal", "preserved", "state", "UNKNOWN"));
+            store.put("workflowRun", Json.obj("id", "legacy-run", "taskId", "legacy-task", "generation", 1, "state", "UNKNOWN"));
+            store.put("workflowNodeAttempt", Json.obj("id", "legacy-attempt", "taskId", "legacy-task", "workflowRunId", "legacy-run",
+                "nodeId", "source", "attempt", 1, "state", "UNKNOWN", "endedAt", TIME));
+            store.put("operation", Json.obj("id", "legacy-operation", "taskId", "legacy-task", "workflowNodeAttemptId", "legacy-attempt",
+                "state", "UNKNOWN", "dispatchCount", 1));
+            insert(database, "retrieval_queries", changed(query("query-a", "request-a"), "status", "COMPLETED"));
+            insert(database, "retrieval_snapshots", snapshot("snapshot-a", "query-a"));
+            insert(database, "retrieval_candidates", candidate("query-a", 1, "candidate-a", "snapshot-a"));
+            insert(database, "retrieval_omissions", omission("query-a", 1, "snapshot-a"));
+            insert(database, "retrieval_query_events", event("query-a", 1));
+            originalEntities = rows(database, "SELECT entity.* FROM entities AS entity ORDER BY entity.kind,entity.id");
+            for (String table : TABLES) {
+                originalRetrieval.put(table, rows(database, "SELECT ledger.* FROM " + table + " AS ledger ORDER BY ledger.query_id"));
+            }
+            execute(database, "DROP INDEX entities_workflow_resource_attempt");
+            execute(database, "DROP INDEX entities_workflow_resource_task");
+            execute(database, "PRAGMA user_version=17");
+            assertEquals(0, scalar(database, "SELECT COUNT(*) FROM sqlite_master AS schema_entry WHERE schema_entry.type='index' AND schema_entry.name IN ('entities_workflow_resource_attempt','entities_workflow_resource_task')"));
+        }
+        try (var migrated = open(); var database = database()) {
+            assertEquals(ExecutionStore.SCHEMA_VERSION, scalar(database, "PRAGMA user_version"));
+            assertEquals(originalEntities, rows(database, "SELECT entity.* FROM entities AS entity ORDER BY entity.kind,entity.id"));
+            for (String table : TABLES) {
+                assertEquals(originalRetrieval.get(table), rows(database, "SELECT ledger.* FROM " + table + " AS ledger ORDER BY ledger.query_id"), table);
+            }
+            assertTrue(migrated.list("workflowResourceLease").isEmpty());
+            assertEquals(1, scalar(database, "SELECT COUNT(*) FROM pragma_index_list('entities') AS entity_index WHERE entity_index.name='entities_workflow_resource_attempt' AND entity_index.\"unique\"=1 AND entity_index.partial=1"));
+            assertEquals(1, scalar(database, "SELECT COUNT(*) FROM pragma_index_list('entities') AS entity_index WHERE entity_index.name='entities_workflow_resource_task' AND entity_index.\"unique\"=0 AND entity_index.partial=1"));
+
+            Map<String, Object> reservation = Json.obj("id", "legacy-attempt", "workflowNodeAttemptId", "legacy-attempt", "taskId", "legacy-task", "state", "WAITING");
+            migrated.put("workflowResourceLease", reservation);
+            Map<String, Object> duplicate = changed(reservation, "id", "duplicate-attempt", "taskId", "other-task");
+            assertRejected(database, "entities", Json.obj("kind", "workflowResourceLease", "id", duplicate.get("id"),
+                "body", new ObjectMapper().writeValueAsString(duplicate)), "UNIQUE");
+            migrated.put("workflowResourceLease", changed(reservation, "id", "other-attempt", "workflowNodeAttemptId", "other-attempt", "state", "RELEASED"));
+            migrated.put("workflowResourceLease", changed(reservation, "id", "other-task-attempt", "workflowNodeAttemptId", "other-task-attempt", "taskId", "other-task"));
+            assertEquals(List.of(Map.of("id", "legacy-attempt")), rows(database, """
+                SELECT entity.id FROM entities AS entity INDEXED BY entities_workflow_resource_task
+                WHERE entity.kind='workflowResourceLease' AND json_extract(entity.body,'$.taskId')='legacy-task'
+                    AND json_extract(entity.body,'$.state')='WAITING'
+                """));
+            assertEquals(0, foreignKeyViolationCount(database));
+            assertTrue(migrated.healthy());
+        }
+        try (var reopened = open(); var database = database()) {
+            assertEquals(ExecutionStore.SCHEMA_VERSION, scalar(database, "PRAGMA user_version"));
+            assertEquals(originalEntities, rows(database, "SELECT entity.* FROM entities AS entity WHERE entity.kind<>'workflowResourceLease' ORDER BY entity.kind,entity.id"));
+            assertEquals(3, reopened.list("workflowResourceLease").size());
+            assertEquals(2, scalar(database, "SELECT COUNT(*) FROM sqlite_master AS schema_entry WHERE schema_entry.type='index' AND schema_entry.name IN ('entities_workflow_resource_attempt','entities_workflow_resource_task')"));
+            assertEquals(0, foreignKeyViolationCount(database));
+            assertTrue(reopened.healthy());
         }
     }
 
