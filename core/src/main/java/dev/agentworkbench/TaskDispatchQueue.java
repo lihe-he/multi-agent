@@ -16,6 +16,7 @@ import static dev.agentworkbench.Json.*;
  */
 final class TaskDispatchQueue {
     static final String WORKFLOW_GENERATION = "USER_WORKFLOW_GENERATION";
+    static final String AGENT_DEFINITION_TRIAL = "USER_AGENT_DEFINITION_TRIAL";
     static final Set<String> EXECUTION_STATES = Set.of("QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "UNKNOWN", "PAUSED", "CANCELLED", "WAITING_INPUT");
     static final Set<String> ACTION_STATES = Set.of("PENDING", "CLAIMED", "SETTLED", "WITHDRAWN", "UNKNOWN");
     static final int MAX_ACTIVE_TERMINALS = 4;
@@ -41,9 +42,10 @@ final class TaskDispatchQueue {
             Map<String, Object> task = store.get("task", taskId);
             boolean terminalStart = "USER_TERMINAL".equals(trigger);
             boolean generationStart = WORKFLOW_GENERATION.equals(trigger);
+            boolean trialStart = AGENT_DEFINITION_TRIAL.equals(trigger);
             if (!Set.of("DRAFT", "PAUSED", "WAITING_INPUT", "FAILED").contains(str(task, "state"))
-                    && !(("USER_CHECKPOINT_RESTORE".equals(trigger) || terminalStart || generationStart) && "AWAITING_ACCEPTANCE".equals(str(task, "state")))
-                    && !(generationStart && "COMPLETED".equals(str(task, "state")))) throw new ApiException(409, "当前任务不能建立新的执行尝试");
+                    && !(("USER_CHECKPOINT_RESTORE".equals(trigger) || terminalStart || generationStart || trialStart) && "AWAITING_ACCEPTANCE".equals(str(task, "state")))
+                    && !((generationStart || trialStart) && "COMPLETED".equals(str(task, "state")))) throw new ApiException(409, "当前任务不能建立新的执行尝试");
             if (store.hasUnknownTaskExecution(taskId) || store.hasUnknownEffects(taskId)) throw new ApiException(409, "根执行或外部效果尚未核对，不能建立新尝试");
             String previousState = str(task, "state"), time = now(), executionId = id(), actionId = id();
             edit.accept(task);
@@ -68,6 +70,13 @@ final class TaskDispatchQueue {
                 for (String key : List.of("state", "outcome", "error", "stoppedAt")) if (task.containsKey(key)) original.put(key, task.get(key));
                 execution.put("beforeWorkflowGeneration", original);
             }
+            Map<String, Object> trial = trialStart ? trialIntent(task, related, executionId, actionId) : obj();
+            if (!trial.isEmpty()) {
+                execution.put("agentDefinitionTrialId", trial.get("id")); action.put("agentDefinitionTrialId", trial.get("id"));
+                Map<String, Object> original = obj();
+                for (String key : List.of("state", "outcome", "error", "stoppedAt")) if (task.containsKey(key)) original.put(key, task.get(key));
+                execution.put("beforeAgentDefinitionTrial", original);
+            }
             task.putAll(obj("state", "QUEUED", "taskExecutionId", executionId, "dispatchActionId", actionId, "updatedAt", time));
             task.remove("workspaceWriteLeaseId");
             task.remove("error"); summarize(task, execution, action);
@@ -76,9 +85,10 @@ final class TaskDispatchQueue {
             if ("USER_RESUME".equals(trigger)) events.add(obj("type", "CONTEXT_REFRESHED", "message", "按当前有效记忆重新组装上下文，旧证据保留"));
             events.add(obj("type", "QUEUED", "message", "任务与第 " + attempt + " 次执行已同事务进入持久队列，动作 " + actionId + " 尚未领取"));
             Map<String, List<Map<String, Object>>> records = records(task, execution, action);
-            if (!terminalStart && !generationStart && !Set.of("checkpointRestorePreview").containsAll(related.keySet())) throw new ApiException(400, "根队列包含无效关联记录。");
+            if (!terminalStart && !generationStart && !trialStart && !Set.of("checkpointRestorePreview").containsAll(related.keySet())) throw new ApiException(400, "根队列包含无效关联记录。");
             if (terminalStart) records.put("terminalSession", List.of(terminal));
             else if (generationStart) records.put("workflowGeneration", List.of(generation));
+            else if (trialStart) records.put("agentDefinitionTrial", List.of(trial));
             else records.putAll(related);
             store.commitRecords(records, taskId, events);
             return action;
@@ -101,6 +111,9 @@ final class TaskDispatchQueue {
             }
             if (WORKFLOW_GENERATION.equals(str(execution, "trigger")) && !queuedGeneration(task, execution, action)) {
                 waiting(actionId, "原生成意图或根归属已变化，当前动作不会领取"); return Map.of();
+            }
+            if (AGENT_DEFINITION_TRIAL.equals(str(execution, "trigger")) && !queuedTrial(task, execution, action)) {
+                waiting(actionId, "原职责试运行意图或根归属已变化，当前动作不会领取"); return Map.of();
             }
             if (store.hasUnknownEffects(str(task, "id")) || store.hasUnknownTaskExecution(str(task, "id"))) {
                 waiting(actionId, "存在尚未核对的根执行或外部效果，当前动作不会领取"); return Map.of();
@@ -142,11 +155,14 @@ final class TaskDispatchQueue {
             Map<String, Object> execution = store.get("taskExecution", str(action, "taskExecutionId"));
             if (!unclaimed(task, execution, action)) throw new ApiException(409, "原任务不再是未领取意图");
             boolean generation = WORKFLOW_GENERATION.equals(str(execution, "trigger"));
+            boolean trial = AGENT_DEFINITION_TRIAL.equals(str(execution, "trigger"));
             if (generation && !queuedGeneration(task, execution, action)) throw new ApiException(409, "原流程生成不再是未领取意图");
+            if (trial && !queuedTrial(task, execution, action)) throw new ApiException(409, "原试运行不再是未领取意图");
             Map<String, List<Map<String, Object>>> records = records(task, execution, action);
-            task.putAll(obj("state", state, "updatedAt", now(), "stoppedAt", now()));
+            task.putAll(obj("state", state, "updatedAt", now(), "stoppedAt", now(), "userStopRequestId", id()));
             if ("CANCELLED".equals(state)) task.put("outcome", "CANCELLED");
             if (generation) closeGeneration(records, task, execution, state, reason);
+            if (trial) closeTrial(records, task, execution, state, reason);
             end(execution, task, state, reason); action.putAll(obj("state", "WITHDRAWN", "version", num(action, "version", 1) + 1, "endedAt", now(), "reason", reason));
             summarize(task, execution, action);
             if (!str(action, "terminalId").isBlank()) {
@@ -188,6 +204,7 @@ final class TaskDispatchQueue {
                 default -> "UNKNOWN";
             };
             boolean generation = WORKFLOW_GENERATION.equals(str(execution, "trigger"));
+            boolean trial = AGENT_DEFINITION_TRIAL.equals(str(execution, "trigger"));
             if (generation && !"UNKNOWN".equals(str(task, "state"))) {
                 Map<String, Object> original = store.get("workflowGeneration", str(execution, "workflowGenerationId"));
                 if (Set.of("COMPLETED", "INVALID").contains(str(original, "state"))) state = "SUCCEEDED";
@@ -195,8 +212,14 @@ final class TaskDispatchQueue {
             }
             Map<String, List<Map<String, Object>>> records = records(task, execution, action);
             if (generation && "UNKNOWN".equals(state) && !"UNKNOWN".equals(str(task, "state"))) unresolved(task, "流程生成缺少原结束回执，保留原编号供核对");
+            if (trial && !Set.of("UNKNOWN", "CANCELLED", "PAUSED").contains(str(task, "state"))) {
+                Map<String, Object> originalTrial = store.get("agentDefinitionTrial", str(execution, "agentDefinitionTrialId"));
+                if ("SUCCEEDED".equals(str(originalTrial, "state"))) state = "SUCCEEDED";
+                else if ("SUCCEEDED".equals(state)) state = "UNKNOWN";
+            }
             String reason = str(task, "error");
             if (generation) closeGeneration(records, task, execution, state, reason);
+            if (trial) closeTrial(records, task, execution, state, reason);
             end(execution, task, state, reason);
             action.putAll(obj("state", "UNKNOWN".equals(state) ? "UNKNOWN" : "SETTLED", "version", num(action, "version", 1) + 1, "endedAt", now(), "executionState", state));
             if (executionId.equals(str(task, "taskExecutionId"))) { task.put("updatedAt", now()); summarize(task, execution, action); }
@@ -217,7 +240,8 @@ final class TaskDispatchQueue {
                 if (!"CLAIMED".equals(str(action, "state"))) continue;
                 String reason = "核心重启，原动作已领取但根结束回执缺失；保留原身份和预算，不自动重放";
                 boolean generation = WORKFLOW_GENERATION.equals(str(execution, "trigger"));
-                if (str(execution, "id").equals(str(task, "taskExecutionId")) && (generation || !Set.of("COMPLETED", "CANCELLED").contains(str(task, "state")))) task.putAll(obj("state", "UNKNOWN", "error", reason, "updatedAt", now()));
+                boolean trial = AGENT_DEFINITION_TRIAL.equals(str(execution, "trigger"));
+                if (str(execution, "id").equals(str(task, "taskExecutionId")) && (generation || trial || !Set.of("COMPLETED", "CANCELLED").contains(str(task, "state")))) task.putAll(obj("state", "UNKNOWN", "error", reason, "updatedAt", now()));
                 if ("RUNNING".equals(str(execution, "state"))) end(execution, task, "UNKNOWN", reason);
                 action.putAll(obj("state", "UNKNOWN", "version", num(action, "version", 1) + 1, "endedAt", now(), "reason", reason, "executionState", "UNKNOWN"));
                 if (str(execution, "id").equals(str(task, "taskExecutionId"))) summarize(task, execution, action);
@@ -230,6 +254,7 @@ final class TaskDispatchQueue {
                     }
                 }
                 if (generation) closeGeneration(records, task, execution, "UNKNOWN", reason);
+                if (trial) closeTrial(records, task, execution, "UNKNOWN", reason);
                 store.commitRecords(records, str(task, "id"), "RECOVERY_REQUIRED", reason);
             }
         }
@@ -279,8 +304,46 @@ final class TaskDispatchQueue {
         for (String field : List.of("contract", "execution", "workspaceSelection", "routeId", "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion", "retrievalSelection")) if (task.containsKey(field)) authorization.put(field, task.get(field));
         if (task.containsKey("workflow")) authorization.put("workflowSnapshotDigest", map(task, "workflow").get("snapshotDigest"));
         if (task.containsKey("pendingWorkflowGenerationId")) authorization.put("pendingWorkflowGenerationId", task.get("pendingWorkflowGenerationId"));
+        if (task.containsKey("pendingAgentDefinitionTrialId")) authorization.put("pendingAgentDefinitionTrialId", task.get("pendingAgentDefinitionTrialId"));
         if (!str(task, "pendingTerminalId").isBlank()) for (String field : List.of("pendingTerminalId", "workspace", "workspaceOwnership")) authorization.put(field, task.get(field));
         return authorization;
+    }
+
+    private Map<String, Object> trialIntent(Map<String, Object> task, Map<String, List<Map<String, Object>>> related, String executionId, String actionId) {
+        if (!related.keySet().equals(Set.of("agentDefinitionTrial")) || related.get("agentDefinitionTrial").size() != 1) throw new ApiException(400, "试运行需要唯一原意图");
+        Map<String, Object> trial = new LinkedHashMap<>(related.get("agentDefinitionTrial").getFirst());
+        if (!"QUEUED".equals(str(trial, "state")) || !str(task, "id").equals(str(trial, "taskId"))
+                || !str(trial, "id").equals(str(task, "pendingAgentDefinitionTrialId")) || store.find("agentDefinitionTrial", str(trial, "id")) != null
+                || str(task, "workspace").isBlank()) throw new ApiException(409, "试运行意图不属于已准备的样例根任务");
+        trial.putAll(obj("taskExecutionId", executionId, "dispatchActionId", actionId));
+        return trial;
+    }
+
+    private boolean queuedTrial(Map<String, Object> task, Map<String, Object> execution, Map<String, Object> action) {
+        Map<String, Object> trial = store.find("agentDefinitionTrial", str(action, "agentDefinitionTrialId"));
+        return trial != null && "QUEUED".equals(str(trial, "state")) && str(task, "id").equals(str(trial, "taskId"))
+            && str(trial, "id").equals(str(task, "pendingAgentDefinitionTrialId")) && str(trial, "id").equals(str(execution, "agentDefinitionTrialId"))
+            && str(execution, "id").equals(str(trial, "taskExecutionId")) && str(action, "id").equals(str(trial, "dispatchActionId"));
+    }
+
+    /**
+     * 独立试运行不替换样例验收；取消与未知保留本次状态，不能恢复成旧成功。
+     */
+    private void closeTrial(Map<String, List<Map<String, Object>>> records, Map<String, Object> task, Map<String, Object> execution, String state, String reason) {
+        Map<String, Object> trial = store.get("agentDefinitionTrial", str(execution, "agentDefinitionTrialId"));
+        if (!str(task, "id").equals(str(trial, "taskId")) || !str(execution, "id").equals(str(trial, "taskExecutionId"))
+                || !str(execution, "dispatchActionId").equals(str(trial, "dispatchActionId"))) throw new ApiException(409, "原试运行根执行来源不完整");
+        if (Set.of("QUEUED", "RUNNING").contains(str(trial, "state")) || "UNKNOWN".equals(state) || Set.of("CANCELLED", "PAUSED").contains(str(task, "state"))) {
+            trial.putAll(obj("state", state, "reason", reason, "endedAt", now(), "budgetAfter", task.get("budget")));
+        }
+        records.put("agentDefinitionTrial", List.of(trial));
+        if (!str(trial, "id").equals(str(task, "pendingAgentDefinitionTrialId"))) return;
+        task.remove("pendingAgentDefinitionTrialId"); task.put("lastAgentDefinitionTrialId", trial.get("id"));
+        if (Set.of("UNKNOWN", "CANCELLED", "PAUSED").contains(state) || Set.of("UNKNOWN", "CANCELLED", "PAUSED").contains(str(task, "state"))) return;
+        Map<String, Object> original = map(execution, "beforeAgentDefinitionTrial");
+        for (String key : List.of("state", "outcome", "error", "stoppedAt")) {
+            if (original.containsKey(key)) task.put(key, original.get(key)); else task.remove(key);
+        }
     }
 
     /**

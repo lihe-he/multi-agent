@@ -112,25 +112,24 @@ class AgentDefinitionMarkdownRouteTest {
     }
 
     @Test
-    void importRequiresCurrentRevisionAndNeverOverwritesAfterStaleOrMalformedRequests() throws Exception {
+    void directImportRequiresACandidateAndNeverCreatesOrOverwritesALiveRevision() throws Exception {
         String path = ROOT + "/markdown/import";
         mvc.perform(authenticated(path)).andExpect(status().isConflict());
         mvc.perform(authenticated(path).content(mapper.writeValueAsBytes(obj("markdown", markdown, "expectedVersion", 1))))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("Markdown 职责导入需要创建候选、试运行并明确发布"));
         mvc.perform(authenticated(path).content(mapper.writeValueAsBytes(obj("markdown", markdown, "expectedVersion", 1))))
             .andExpect(status().isConflict());
         for (Object version : List.of("2", 2.0, false, 0, 2147483648L)) {
             mvc.perform(authenticated(path).content(mapper.writeValueAsBytes(obj("markdown", markdown, "expectedVersion", version))))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isConflict());
         }
         mvc.perform(authenticated(path).content(mapper.writeValueAsBytes(obj("markdown", markdown, "expectedVersion", null))))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isConflict());
         String newTarget = markdown.replace("id: \"http-auditor\"", "id: \"missing-auditor\"");
         mvc.perform(authenticated(path).content(mapper.writeValueAsBytes(obj("markdown", newTarget, "expectedVersion", 1))))
             .andExpect(status().isConflict());
-        assertEquals(2, num(store.get("agentDefinition", "http-auditor"), "version", 0));
-        assertEquals(1, store.list("agentDefinitionRevision").size());
-        assertEquals(1, num(map(store.list("agentDefinitionRevision").getFirst(), "record"), "version", 0));
+        assertEquals(1, num(store.get("agentDefinition", "http-auditor"), "version", 0));
+        assertTrue(store.list("agentDefinitionRevision").isEmpty());
         assertEquals(definitionCount, store.list("agentDefinition").size());
         assertNoExecution();
     }
@@ -147,32 +146,31 @@ class AgentDefinitionMarkdownRouteTest {
                     obj("markdown", markdown, "id", null), obj("markdown", markdown, "id", 42),
                     obj("markdown", markdown, "id", "../outside"), obj("markdown", markdown, "id", "other-auditor"),
                     obj("markdown", markdown.replace("name: \"HTTP 审计员\"", "name: null")))) {
-                mvc.perform(authenticated(path).content(mapper.writeValueAsBytes(payload))).andExpect(status().isBadRequest());
+                mvc.perform(authenticated(path).content(mapper.writeValueAsBytes(payload)))
+                    .andExpect(path.endsWith("/import") ? status().isConflict() : status().isBadRequest());
             }
         }
         mvc.perform(authenticated(ROOT + "/markdown/import").content(mapper.writeValueAsBytes(obj("markdown", markdown, "routeId", List.of("route")))))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isConflict());
         assertEquals(definitionCount, store.list("agentDefinition").size());
         assertTrue(store.list("agentDefinitionRevision").isEmpty());
         assertNoExecution();
     }
 
     @Test
-    void callerAssignedFallbackIdentityPreventsDuplicateCreationAfterAnUnknownResponse() throws Exception {
+    void callerAssignedPreviewIdentityRemainsReadOnlyAndDirectImportCannotPublishIt() throws Exception {
         String withoutId = markdown.replace("id: \"http-auditor\"\n", "");
         Map<String, Object> request = obj("markdown", withoutId, "id", "stable-import-identity");
         mvc.perform(authenticated(ROOT + "/markdown/preview").content(mapper.writeValueAsBytes(request)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.parsed.id").value("stable-import-identity"))
             .andExpect(jsonPath("$.existing").isEmpty());
         mvc.perform(authenticated(ROOT + "/markdown/import").content(mapper.writeValueAsBytes(request)))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("stable-import-identity"))
-            .andExpect(jsonPath("$.version").value(1));
+            .andExpect(status().isConflict());
         mvc.perform(authenticated(ROOT + "/markdown/import").content(mapper.writeValueAsBytes(request)))
             .andExpect(status().isConflict());
         mvc.perform(authenticated(ROOT + "/markdown/preview").content(mapper.writeValueAsBytes(request)))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.existing.id").value("stable-import-identity"))
-            .andExpect(jsonPath("$.existing.version").value(1));
-        assertEquals(definitionCount + 1, store.list("agentDefinition").size());
+            .andExpect(status().isOk()).andExpect(jsonPath("$.existing").isEmpty());
+        assertEquals(definitionCount, store.list("agentDefinition").size());
         assertTrue(store.list("agentDefinitionRevision").isEmpty());
         assertNoExecution();
     }

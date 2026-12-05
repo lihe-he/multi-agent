@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    timeout-minutes: 90
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
@@ -83,7 +83,7 @@ jobs:
         run: npm run build --prefix web
       - name: Full local protocol lifecycle
         run: node tools/ci-smoke.mjs
-      - name: Portable agent Markdown and definition version lifecycle
+      - name: Actual agent candidate trial publication and portable Markdown lifecycle
         run: npm run test:agent-markdown
       - name: Retrieval quality scoring guards
         run: npm run test:retrieval-quality:metrics
@@ -264,6 +264,15 @@ jobs:
             .runtime/process-recovery-*/
             .runtime/agent-markdown-http-*/receipt.json
             .runtime/agent-markdown-http-*/core-*.log
+            .runtime/agent-markdown-http-*/driver-source.mjs
+            .runtime/agent-markdown-http-*/workbench.sqlite*
+            .runtime/agent-markdown-http-*/workspaces/
+            .runtime/agent-markdown-http-*/中文 candidate source/
+            .runtime/standalone-*/receipt.json
+            .runtime/standalone-*/core.log
+            .runtime/standalone-*/driver-source.mjs
+            .runtime/standalone-*/team-fixture-source.mjs
+            .runtime/standalone-*/failure-before-cleanup.json
             .runtime/dispatch-queue-*/reports/
             .runtime/dispatch-queue-*/fixture-classes/
             .runtime/dispatch-queue-*/queue-data/workbench.sqlite*

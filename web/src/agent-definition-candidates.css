@@ -1,0 +1,21 @@
+.definition-candidate-list { display: grid; gap: 14px; padding: 18px; margin-top: 22px; }
+.definition-candidate-fields { display: grid; gap: 18px; border: 0; padding: 0; min-width: 0; margin: 0; }
+.definition-candidate-list h3, .definition-candidate-dialog h3 { font-size: 14px; }
+.definition-candidate-list p, .definition-candidate-dialog p, .definition-candidate-dialog dd, .definition-candidate-dialog dt { font-size: 12px; line-height: 1.75; overflow-wrap: anywhere; }
+.definition-candidate-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--border); }
+.definition-candidate-row > div { display: grid; gap: 5px; min-width: 0; }
+.definition-candidate-row span, .definition-candidate-row code { font-size: 11px; overflow-wrap: anywhere; }
+.definition-candidate-block, .definition-candidate-preview { display: grid; min-width: 0; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.definition-candidate-dialog dl { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px 12px; margin: 0; }
+.definition-candidate-dialog dd { margin: 0; }
+.definition-candidate-dialog dt { color: var(--muted); }
+.definition-candidate-dialog code { overflow-wrap: anywhere; }
+.definition-candidate-dialog pre { margin: 0; max-height: 32vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.75; }
+.definition-candidate-dialog h4 { font-size: 12px; }
+.definition-trial-inputs { display: grid; min-width: 0; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.definition-trial-inputs summary { cursor: pointer; font-size: 12px; line-height: 1.75; }
+.definition-trial-permissions { display: flex; flex-wrap: wrap; gap: 14px; border: 1px solid var(--border); border-radius: 6px; padding: 12px; font-size: 12px; }
+.definition-trial-permissions label, .definition-trial-consent { display: flex; align-items: start; gap: 8px; font-size: 12px; line-height: 1.75; }
+.definition-trial-consent input { margin-top: 5px; flex: 0 0 auto; }
+.definition-candidate-note { padding: 12px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-secondary); font-size: 12px; line-height: 1.75; overflow-wrap: anywhere; }
+@media(max-width:530px) { .definition-candidate-dialog dl { grid-template-columns: 74px minmax(0, 1fr); } .definition-candidate-block, .definition-candidate-preview { padding: 12px; } }

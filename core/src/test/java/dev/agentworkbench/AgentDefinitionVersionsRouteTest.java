@@ -117,18 +117,13 @@ class AgentDefinitionVersionsRouteTest {
     }
 
     @Test
-    void rollbackPublishesANewVersionKeepsDisabledStateAndRequiresTheLatestExpectedVersion() throws Exception {
-        mvc.perform(authenticated(BASE + "/rollback")).andExpect(status().isOk())
-            .andExpect(jsonPath("$.version").value(3)).andExpect(jsonPath("$.name").value("Original auditor"))
-            .andExpect(jsonPath("$.instructions").value("Inspect original evidence.")).andExpect(jsonPath("$.enabled").value(false))
-            .andExpect(jsonPath("$.projectId").value("one")).andExpect(jsonPath("$.source").value("ROLLBACK"))
-            .andExpect(jsonPath("$.sourceVersion").value(1));
+    void directRollbackRequiresACandidateAndKeepsTheLiveDisabledRevision() throws Exception {
+        mvc.perform(authenticated(BASE + "/rollback")).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error").value("历史职责内容需要创建 ROLLBACK 候选、试运行并明确发布"));
         mvc.perform(authenticated(BASE + "/rollback")).andExpect(status().isConflict());
         mvc.perform(authenticated(BASE + "/versions/2")).andExpect(status().isOk())
             .andExpect(jsonPath("$.name").value("Current auditor")).andExpect(jsonPath("$.source").value("EDIT"));
-        assertEquals(3, num(store.get("agentDefinition", DEFINITION_ID), "version", 0));
-        assertEquals(2, store.list("agentDefinitionRevision").size());
-        assertNoExecution();
+        assertUnchanged();
     }
 
     @Test
@@ -145,11 +140,11 @@ class AgentDefinitionVersionsRouteTest {
         mvc.perform(authenticated(BASE + "/versions/9")).andExpect(status().isNotFound());
         mvc.perform(authenticated(ROOT + "/missing/versions")).andExpect(status().isNotFound());
         mvc.perform(authenticated(ROOT + "/missing/versions/1")).andExpect(status().isNotFound());
-        mvc.perform(authenticated(ROOT + "/missing/rollback")).andExpect(status().isNotFound());
+        mvc.perform(authenticated(ROOT + "/missing/rollback")).andExpect(status().isConflict());
         mvc.perform(authenticated(BASE + "/rollback").content(mapper.writeValueAsBytes(obj("expectedVersion", 2, "version", 9))))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isConflict());
         mvc.perform(authenticated(BASE + "/rollback").content(mapper.writeValueAsBytes(obj("expectedVersion", 2, "version", 2))))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isConflict());
         assertUnchanged();
     }
 
@@ -161,13 +156,13 @@ class AgentDefinitionVersionsRouteTest {
         for (Map<String, Object> body : List.of(obj(), obj("expectedVersion", 2), obj("version", 1),
                 obj("expectedVersion", 2, "version", 1, "enabled", true), obj("expectedVersion", 2, "version", 1, "source", "EDIT"),
                 obj("expectedVersion", 2, "version", 1, "sourceVersion", 1))) {
-            mvc.perform(authenticated(BASE + "/rollback").content(mapper.writeValueAsBytes(body))).andExpect(status().isBadRequest());
+            mvc.perform(authenticated(BASE + "/rollback").content(mapper.writeValueAsBytes(body))).andExpect(status().isConflict());
         }
         for (Object invalid : new Object[] {null, "2", 2.0, 1.5, false, 0, -1, 2147483648L}) {
             mvc.perform(authenticated(BASE + "/rollback").content(mapper.writeValueAsBytes(obj("expectedVersion", invalid, "version", 1))))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isConflict());
             mvc.perform(authenticated(BASE + "/rollback").content(mapper.writeValueAsBytes(obj("expectedVersion", 2, "version", invalid))))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isConflict());
         }
         assertUnchanged();
     }

@@ -894,6 +894,12 @@ public class ExecutionStore implements AutoCloseable {
      * 新写入意图与原根领取共用事务，任何一项失败都不留下可执行的归属。
      */
     synchronized boolean claimDispatch(Map<String, Object> task, Map<String, Object> execution, Map<String, Object> action, int expectedVersion, Map<String, Object> writeLease) {
+        Map<String, Object> trial = str(action, "agentDefinitionTrialId").isBlank() ? obj() : get("agentDefinitionTrial", str(action, "agentDefinitionTrialId"));
+        if (!trial.isEmpty()) {
+            if (!"QUEUED".equals(str(trial, "state")) || !str(task, "id").equals(str(trial, "taskId"))
+                    || !str(execution, "id").equals(str(trial, "taskExecutionId")) || !str(action, "id").equals(str(trial, "dispatchActionId"))) throw new ApiException(409, "试运行领取失去原根意图");
+            copyTaskExecutionSource(trial, task);
+        }
         boolean[] claimed = {false};
         transaction(() -> {
             try (var update = connection.prepareStatement("UPDATE entities SET body=? WHERE kind='dispatchAction' AND id=? AND json_extract(body,'$.state')='PENDING' AND json_extract(body,'$.version')=? AND json_extract(body,'$.dispatchCount')=0"
@@ -906,6 +912,7 @@ public class ExecutionStore implements AutoCloseable {
             if (claimed[0]) {
                 write("task", task); write("taskExecution", execution);
                 if (!writeLease.isEmpty()) write("workspaceWriteLease", writeLease);
+                if (!trial.isEmpty()) write("agentDefinitionTrial", trial);
                 appendEvent(str(task, "id"), "TASK_DISPATCHED", "原动作 " + action.get("id") + " 已领取一次，根执行 " + execution.get("id"));
             }
         });
@@ -1556,7 +1563,7 @@ public class ExecutionStore implements AutoCloseable {
             compaction.put("status", "PREPARED");
             request.put("contextCompaction", compaction);
         }
-        for (String key : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "teamId", "subtaskId", "parentRunId", "definitionId", "definitionVersion", "depth", "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "workerLeaseId", "workerId", "workerEpoch", "executionNodeId", "repositoryBindingId", "bindingVersion", "deployment", "executorPid", "processStartedAt", "corePid", "processSessionId")) if (run.containsKey(key)) request.put(key, run.get(key));
+        for (String key : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "teamId", "subtaskId", "parentRunId", "definitionId", "definitionVersion", "depth", "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "workerLeaseId", "workerId", "workerEpoch", "executionNodeId", "repositoryBindingId", "bindingVersion", "deployment", "executorPid", "processStartedAt", "corePid", "processSessionId", "agentDefinitionTrialId", "candidateId", "candidateDigest", "expectedBaseVersion")) if (run.containsKey(key)) request.put(key, run.get(key));
         for (String key : List.of("round", "messageCount", "inputBytes", "inputDigest", "toolCount", "inputPreview", "inputTruncated", "toolRetrievalContext")) {
             if (metadata.containsKey(key)) request.put(key, metadata.get(key));
         }
@@ -1854,12 +1861,62 @@ public class ExecutionStore implements AutoCloseable {
     /**
      * 历史损坏不能阻止撤权；例外只允许停用，不允许同时改动职责或宿主绑定。
      */
-    private static boolean pureAgentDefinitionDisable(Map<String, Object> current, Map<String, Object> definition) {
+    static boolean pureAgentDefinitionDisable(Map<String, Object> current, Map<String, Object> definition) {
         if (!Boolean.TRUE.equals(current.get("enabled")) || !Boolean.FALSE.equals(definition.get("enabled"))) return false;
         for (String key : List.of("id", "projectId", "routeId", "name", "role", "instructions", "capabilities", "scope", "maxCalls", "createdAt", "builtin")) {
             if (!Objects.equals(current.get(key), definition.get(key))) return false;
         }
         return true;
+    }
+
+    /**
+     * 正式职责、真实历史与候选发布回执在同一事务提交，重试不能创建第二个正式版本。
+     */
+    synchronized Map<String, Object> publishAgentDefinition(Map<String, Object> candidate, Map<String, Object> definition,
+            int expectedVersion, Map<String, Object> receipt, String fingerprint) {
+        String definitionId = str(definition, "id");
+        Map<String, Object> storedCandidate = get("agentDefinitionCandidate", str(candidate, "id"));
+        if (!"DRAFT".equals(str(storedCandidate, "state")) || !str(storedCandidate, "digest").equals(str(candidate, "digest"))) {
+            throw new ApiException(409, "原职责候选已经发布或内容变化");
+        }
+        Map<String, Object> current = find("agentDefinition", definitionId);
+        int actual = current == null ? 0 : num(current, "version", -1);
+        if (actual != expectedVersion || actual == Integer.MAX_VALUE || num(definition, "version", -1) != actual + 1) {
+            throw new ApiException(409, "职责基准版本变化或已达版本上限，请重新创建候选");
+        }
+        validAgentDefinitionRecord(definition, definitionId);
+        if (current != null) agentDefinitionVersionEntries(definitionId);
+        storedCandidate.putAll(obj("state", "PUBLISHED", "publishedAt", now(), "publicationFingerprint", fingerprint,
+            "publicationRequestId", candidate.get("publicationRequestId"), "publicationReceipt", receipt,
+            "publicationReceiptDigest", WorkflowDsl.digest(obj("value", receipt), mapper), "publishedVersion", definition.get("version")));
+        transaction(() -> {
+            if (current != null) write("agentDefinitionRevision", obj("id", id(), "definitionId", definitionId, "record", current, "createdAt", now()));
+            write("agentDefinition", definition);
+            write("agentDefinitionCandidate", storedCandidate);
+        });
+        return receipt;
+    }
+
+    /**
+     * 试运行保留独立候选来源，正式职责尚未发布时不借用正式版本身份。
+     */
+    synchronized Map<String, Object> queueAgentDefinitionTrialRun(Map<String, Object> trial, Map<String, Object> candidate) {
+        Map<String, Object> task = get("task", str(trial, "taskId")), route = map(trial, "routeSnapshot");
+        String trialId = str(trial, "id");
+        Map<String, Object> run = obj("id", id(), "schemaVersion", 1, "taskId", task.get("id"), "rootTaskId", task.get("id"),
+            "projectId", task.get("projectId"), "sessionId", task.getOrDefault("sessionId", ""), "stage", "agent-definition-trial", "kind", "AGENT_DEFINITION_TRIAL",
+            "title", map(candidate, "definition").get("name"), "role", map(candidate, "definition").get("role"), "attempt", 1,
+            "state", "WAITING_RESOURCE", "createdAt", now(), "workspace", task.get("workspace"), "inputVersion", trial.get("inputVersion"),
+            "readOnly", !AgentPermissions.has(map(trial, "permissions"), "write"), "scope", trial.get("requestedScope"),
+            "routeId", route.get("id"), "routeVersion", route.get("version"), "routeName", route.get("name"), "engine", "API", "model", route.get("model"),
+            "provider", route.get("provider"), "reserved", false, "calls", 0, "callUnit", "API_REQUEST", "usage", obj("cost", "UNKNOWN"),
+            "permissions", trial.get("permissions"), "agentDefinitionTrialId", trialId, "candidateId", candidate.get("id"),
+            "candidateDigest", candidate.get("digest"), "expectedBaseVersion", candidate.get("expectedBaseVersion"));
+        copyTaskExecutionSource(run, task);
+        trial.putAll(obj("state", "RUNNING", "agentRunId", run.get("id"), "startedAt", now()));
+        copyTaskExecutionSource(trial, task);
+        commitRecords(Map.of("agentRun", List.of(run), "agentDefinitionTrial", List.of(trial)), str(task, "id"), "AGENT_DEFINITION_TRIAL_STARTED", "在独立副本试运行固定候选，调用计入原根开发预算");
+        return run;
     }
 
     /**
@@ -2306,7 +2363,7 @@ public class ExecutionStore implements AutoCloseable {
      * 根尝试来源从原任务或父运行传递；历史记录没有来源时不推测补造。
      */
     static void copyTaskExecutionSource(Map<String, Object> target, Map<String, Object> source) {
-        for (String key : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "workflowAncestorNodeIds")) if (!str(source, key).isBlank()) target.put(key, source.get(key));
+        for (String key : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "workflowAncestorNodeIds", "agentDefinitionTrialId", "candidateId", "candidateDigest", "expectedBaseVersion")) if (!str(source, key).isBlank()) target.put(key, source.get(key));
     }
 
     /**

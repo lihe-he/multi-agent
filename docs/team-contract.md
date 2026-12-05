@@ -6,25 +6,31 @@
 
 ## 创建前固定定义与路由
 
-`GET /api/agent-definitions?projectId=` 返回全局或该项目可选定义。`POST /api/agent-definitions` 接受：
+`GET /api/agent-definitions?projectId=` 返回全局或该项目可选的正式定义。alpha.59 起，新建、编辑、重新启用和恢复历史都先建立不可变候选；正式版本只在真实试运行成功、来源完整且用户明确发布后产生。创建 EDIT 候选的请求如下：
 
 ```json
 {
-  "id": "agent-developer",
-  "expectedVersion": 1,
-  "name": "实现副 Agent",
-  "role": "developer",
-  "instructions": "在独立现场完成实现，保留原始证据，由父 Agent 核对采纳。",
-  "capabilities": ["read", "search", "write"],
-  "scope": ["src/"],
-  "projectId": "",
-  "routeId": "",
-  "maxCalls": 8,
-  "enabled": true
+  "requestId": "22980322-f59e-4906-b8d0-2f0950aef61e",
+  "definitionId": "agent-developer",
+  "expectedBaseVersion": 1,
+  "source": "EDIT",
+  "definition": {
+    "name": "实现副 Agent",
+    "role": "developer",
+    "instructions": "在独立现场完成实现，保留原始证据，由父 Agent 核对采纳。",
+    "capabilities": ["read", "search", "write"],
+    "scope": ["src/"],
+    "projectId": "",
+    "routeId": "",
+    "maxCalls": 8,
+    "enabled": true
+  }
 }
 ```
 
-新建可省略 id 和 expectedVersion；修改必须携带当前整数版本，冲突返回 409。旧版本保存为修订记录，进行中的任务使用其创建时快照。停用定义或运行路由会停止相关执行新增调用；在途 HTTP 被停止等待时保留 UNKNOWN，不推测远端停止。
+请求提交到 `POST /api/agent-definition-candidates`，需要稳定的小写 UUID requestId 和明确的目标 definitionId。新目标的 expectedBaseVersion 为 0，修改已有目标则为当前整数版本；同号同内容返回原候选，改变内容返回 409。候选不进入普通任务的可选职责，不提前占用正式下一版本。旧任务和已发布 Workflow 保留原固定快照。停用定义或运行路由会停止相关执行新增调用；在途 HTTP 被停止等待时保留 UNKNOWN，不推测远端停止。
+
+`POST /api/agent-definitions` 只保留当前 enabled 从 true 变为 false、其他内容与绑定不变的即时撤权例外，须携带 id 和 expectedVersion。新建、编辑及重新启用返回 409；该例外不能夹带正文、权限或绑定修改，历史损坏仍不妨碍纯停用。
 
 能力仅接受 read、search、write、verify、delegate、mcp。maxCalls 默认为 8，alpha.33 起接受 1–1000 的整数。范围是 1–100 项项目内相对路径或 glob，反斜线规范为正斜线，拒绝绝对路径、盘符、`..` 和无效 glob。空 routeId 继承根路由，空 projectId 表示全局可选。字段不是命令或系统权限授权。
 
@@ -38,13 +44,13 @@ YAML 使用现有 SnakeYAML 安全构造器，拒绝重复键、集合别名、�
 | --- | --- |
 | `GET /api/agent-definitions/{id}/markdown` | 返回 fileName、markdown、原定义 version 与已省略的宿主绑定字段清单 |
 | `POST /api/agent-definitions/markdown/preview` | 接受 markdown、可选 id/projectId；只解析校验，返回 parsed 和当前 existing 版本，不写定义 |
-| `POST /api/agent-definitions/markdown/import` | 接受 markdown、可选 id/projectId/routeId/expectedVersion；保存前重新解析并沿用定义版本 CAS |
+| `POST /api/agent-definitions/markdown/import` | alpha.59 起返回 409，指引调用方建立 MARKDOWN 候选并试运行 |
 
-导出不携带宿主项目、路由或凭据。导入时由当前宿主显式选择项目与 API 路由；若 body 指定 id，须与模板中已有 id 相同，无模板 id 时可用稳定 id 防止回执丢失后的重试重复创建。已有定义必须携带当前 expectedVersion，版本冲突返回 409；对已不存在的定义提交更新版本也被拒绝。省略 id 的直接 API 调用属于单次创建，需要重试保证的调用方应提供稳定 id。
+导出不携带宿主项目、路由或凭据。alpha.59 的 MARKDOWN 候选接受 requestId、definitionId、expectedBaseVersion、source=MARKDOWN、markdown、projectId、routeId。目标编号须与模板中已有 id 相同；无编号模板在同一待确认内容下使用稳定目标编号。宿主绑定由当前用户另行选择，模板不能携带。
 
-进行中任务继续使用固定职责快照，导入不会修改它们的任务授权、根预算或路由硬锁。疑似秘密模式与宿主已知凭据脱敏均有覆盖边界，不能视为识别所有秘密的证明；发布前试运行仍属于后续 T32 工作。
+进行中任务继续使用固定职责快照，候选与发布不会改写它们的任务授权、根预算或路由硬锁。疑似秘密模式与宿主已知凭据脱敏均有覆盖边界，不能视为识别所有秘密的证明。
 
-`npm run test:agent-markdown` 在独立数据目录启动当前 JAR，检查真实 HTTP 预览、稳定编号、版本冲突、导出和重启后的记录保留；结果保存在 `.runtime/agent-markdown-http-*/receipt.json`。该验证不调用外部模型，已接入三平台 CI；本机成功仍不代替三端实际运行结果。
+`npm run test:agent-markdown` 在独立数据目录启动当前 JAR，使用真实 Worker、SQLite、Git 副本和确定性本地 HTTP 模型，检查预览、候选、实际 read/search/write、明确发布、并发幂等、历史与重启。结果保存在 `.runtime/agent-markdown-http-*/receipt.json`。该验证已接入三平台 CI；本机成功不代替外部供应商、业务质量或三端实际发行验收。
 
 ### alpha.58 职责版本浏览与回退
 
@@ -54,13 +60,39 @@ YAML 使用现有 SnakeYAML 安全构造器，拒绝重复键、集合别名、�
 | --- | --- |
 | `GET /api/agent-definitions/{id}/versions?before=0&limit=15` | 返回当前 definition、有界 versions 摘要、hasMore 和 next |
 | `GET /api/agent-definitions/{id}/versions/{version}` | 返回指定版本的完整真实职责记录 |
-| `POST /api/agent-definitions/{id}/rollback` | 只接受 expectedVersion、version，按当前版本 CAS 创建新修订 |
+| `POST /api/agent-definitions/{id}/rollback` | alpha.59 起返回 409，指引调用方建立 ROLLBACK 候选并试运行 |
 
 回退只恢复历史的 name、role、instructions、capabilities、scope、maxCalls；当前 id、projectId、routeId、enabled 以及已有 createdAt/builtin 保持。已停用定义不会因回退而启用，历史模型路由不会替换当前绑定。新版本单调增加，宿主记录 `source=ROLLBACK`、`sourceVersion`；普通编辑和 Markdown 导入由宿主标为 `EDIT`，客户端不能伪造来源。达到整数版本上限时停止保存。
 
 当前记录与历史在同一存储观察边界核验包装层、内部编号、版本及类型。目标定义的重复、归属冲突或损坏历史返回 409，其他定义的损坏修订不扩散到健康定义。当前定义仅由启用改为停用且职责内容、绑定及宿主元数据不变时，仍可按原 CAS 保存撤权；该例外不修复历史，也不能夹带权限、范围或正文变更。
 
-界面先展示恢复内容与当前绑定，明确确认后提交；切换历史、发现当前新版本、409 或回执未确认都会废止原确认。失败后先重读当前事实，不自动重发回退。进行中任务与已发布 Workflow 继续保留原固定职责快照，实际执行仍检查当前启用状态及原授权。版本浏览与回退完成 T32 的一部分；候选版本在既定预算和权限内试运行后发布的闭环继续实施。
+alpha.59 的 ROLLBACK 候选只接受共同身份字段及 sourceVersion，宿主从真实历史恢复六项职责内容并保留当前绑定和启停状态。界面先展示恢复内容与当前绑定，再进入统一试运行流程；切换历史、发现当前新版本、409 或回执未确认都会废止原确认。失败后先重读当前事实，不自动重发回退。
+
+### alpha.59 候选试运行与明确发布
+
+普通编辑、Markdown 与历史恢复共用候选对话框。样例必须已经确认完成约定、存在归属有效的准备现场，并且原根执行、操作和 Worker 全部收尾；DRAFT、活动执行、未知效果和含任务检索选材的样例不进入首版范围。样例可以处于已收尾的暂停、等待输入、失败、等待验收或完成状态。用户先核对候选内容、样例输入、接收路由、权限、范围及调用上限，确认后才执行。
+
+| 路由 | 行为 |
+| --- | --- |
+| `POST /api/agent-definition-candidates` | 建立 EDIT、MARKDOWN 或 ROLLBACK 不可变候选 |
+| `GET /api/agent-definition-candidates?before=0&limit=15&definitionId=` | 正式定义编号可选筛选，默认 15、最多 30 项，倒序游标分页 |
+| `GET /api/agent-definition-candidates/{id}` | 读取并核对原候选摘要 |
+| `GET /api/agent-definition-candidates/{id}/samples` | 最多返回 30 个当前可用的已确认、已收尾样例 |
+| `GET /api/agent-definition-candidates/{id}/trials` | 最多返回 30 个该候选的试运行记录 |
+| `POST /api/tasks/{id}/agent-definition-trials/preview` | 只接受 candidateId、permissions、scope、maxCalls；返回固定 inputs（原目标、完成约定、规则上下文、版本及现场）、授权、路由和摘要，不执行模型 |
+| `POST /api/tasks/{id}/agent-definition-trials` | 在预览参数上增加 requestId、expectedPreviewDigest、confirmed=true，建立原根新尝试 |
+| `GET /api/tasks/{id}/agent-definition-trials?requestId=` | 根据稳定请求编号重读原启动事实，避免响应丢失后重放 |
+| `GET /api/agent-definition-trials/{id}` | 返回原请求、证据、覆盖、cancelable、publishable 和拒绝发布原因 |
+| `POST /api/agent-definition-trials/{id}/cancel` | 空对象请求；只停止该试运行所属的原根尝试 |
+| `POST /api/agent-definition-candidates/{id}/publish` | 只接受 requestId、trialId、expectedCandidateDigest、expectedBaseVersion、expectedSourceDigest |
+
+试运行使用独立 Git 副本和明确的候选身份，不冒用未发布的正式职责版本；关闭共享团队工具、收件箱、委派和 MCP。实际能力、读取与写入范围按原根授权、候选和本次请求逐层求交。首版支持实际 read/search/write；verify、delegate、mcp 保留为未覆盖，含这些能力的候选不能发布。工具出现在模型清单或模型自报成功不能证明覆盖，只有绑定成功模型请求和工具调用身份的原 Worker 文件账本计数。
+
+每次普通或压缩请求继续从原根累计开发预算承诺，失败不退款，不使用验证预留。试运行不自动新建样例、翻转原 confirmed 或重置预算。原计划、完成约定、团队及 Workflow 快照、验证和审查结论保持；试运行成功不替样例补造任务验收。取消、暂停、授权撤回、在途 UNKNOWN 与失败根收尾阻止发布；试运行已标记成功但根仍在收尾时，cancelable 仍可为 true。
+
+发布重新核对候选、当前正式基准、原样例输入与授权、路由和节点/仓库绑定、实际成果现场、原操作、完整请求及 Worker 停止回执。正式职责 CAS、真实历史归档、候选 PUBLISHED 与原发布回执在一个 SQL 事务提交。相同发布请求返回原版本回执；即使正式职责后来已更新，也不借最新版本替代。修改任何发布参数返回冲突。候选内容、基准或输入发生变化时另建候选或明确重新试运行。
+
+界面将试运行与发布分开确认；连接变化、参数变化、冲突及未确认回执清除原确认，先沿原请求编号读回事实。刷新页面可从候选列表恢复；自动读取不会发起新执行或发布。交付 ZIP 附带 `agent-definition-candidates.json` 和 `agent-definition-trials.json`，与原 Agent、请求、派发和 Worker 来源一同保存。首版实现范围及未覆盖能力见[设计与验证记录](research/agent-definition-trial-design-2026-12-04.md)，完整 T32 继续验收。
 
 `POST /api/tasks` 增加可选 collaboration 对象：
 

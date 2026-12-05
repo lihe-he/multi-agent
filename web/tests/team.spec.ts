@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { createCandidateProtocol } from './agent-definition-candidate-fixture';
 
 // Browser protocol fixtures; actual execution is covered by the Java and Jar tests.
 async function teamFixture(page: Page, loseFirstResponse = false) {
@@ -14,6 +15,8 @@ async function teamFixture(page: Page, loseFirstResponse = false) {
     { id: 'agent-reviewer', version: 1, name: '核对副 Agent', role: 'reviewer', instructions: '只读检查依赖成果。', capabilities: ['read', 'search'], scope: ['src/'], maxCalls: 5, enabled: true },
     { id: 'agent-research', version: 1, name: '调查副 Agent', role: 'researcher', instructions: '仅使用经任务确认的额外模型。', capabilities: ['read', 'search'], routeId: 'alternate-route', scope: ['src/'], maxCalls: 4, enabled: true },
   ];
+  for (const definition of definitions) { definition.projectId ||= ''; definition.routeId ||= ''; }
+  const candidates = createCandidateProtocol({ definitions: () => definitions, route: routes[0] as any });
   const fixedDefinitions = definitions.map(definition => ({ ...definition, routeSnapshot: routes.find(route => route.id === (definition.routeId || 'root-route')) }));
   const task: any = { id: 'team-task', projectId: project.id, title: '查看副任务与团队来源', goal: '仅用于浏览器协议测试，不执行模型。', state: 'RUNNING', mode: 'LEAD', routeId: 'root-route', routeSnapshot: routes[0], contract: { scope: ['src/'], commands: ['node verify.mjs'], acceptance: ['范围与来源可核对'] }, budget: { maxCalls: 24, usedCalls: 8, reserveCalls: 4 }, plan: [], context: [], teamId: 'team-id', collaboration: { enabled: true, maxActive: 6, maxDepth: 3, maxTotal: 24, spawned: 2, definitions: fixedDefinitions }, evidence: [{ id: 'writer-evidence', kind: 'SUBAGENT', stage: 'subagent-writer', status: 'PASSED', version: 'a'.repeat(64), output: 'writer original evidence <script>literal data</script>' }], createdAt: '2026-11-07T10:00:00Z' };
   const tasks: any[] = [task];
@@ -28,6 +31,7 @@ async function teamFixture(page: Page, loseFirstResponse = false) {
   let lost = false; page.on('pageerror', error => errors.push(error.message));
   await page.route('**/api/**', async route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname;
+    if (await candidates.handle(route)) return;
     if (path === '/api/state') return route.fulfill({ json: { projects: [project], tasks: tasks.map(item => ({ ...item, collaboration: item.collaboration ? { ...item.collaboration, definitions: undefined } : undefined, evidence: undefined })), routes, agentDefinitions: definitions, profiles: [], memories: [], system: { modelCapacity: 2, activeModels: 0, storageHealthy: true, version: 'team-ui-fixture' } } });
     if (path === '/api/agent-definitions') {
       if (request.method() === 'GET') return route.fulfill({ json: definitions });
@@ -66,7 +70,7 @@ async function teamFixture(page: Page, loseFirstResponse = false) {
     if (path.startsWith('/api/tasks/')) return route.fulfill({ json: tasks.find(item => path === `/api/tasks/${item.id}`) || {} });
     return route.fulfill({ json: {} });
   });
-  return { task, routes, definitions, agents, runs, messages, messagePosts, taskPosts, definitionPosts, messageQueries, modelQueries, errors };
+  return { task, routes, definitions, agents, runs, messages, messagePosts, taskPosts, definitionPosts, candidates, messageQueries, modelQueries, errors };
 }
 
 async function openTeam(page: Page) {
@@ -75,17 +79,18 @@ async function openTeam(page: Page) {
 }
 
 for (const width of [1440, 430]) {
-  test(`定义编辑提交能力、路由和版本，过期编辑保留输入 ${width}px`, async ({ page }) => {
+  test(`定义编辑建立候选并固定能力、路由和基准，过期编辑保留输入 ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1100 }); const fixture = await teamFixture(page);
     await page.goto('/'); await page.getByRole('button', { name: '资源与设置', exact: true }).click(); await page.getByRole('button', { name: '动态副 Agent', exact: true }).click();
     const card = page.locator('.definition-card').filter({ has: page.getByRole('heading', { name: '实现副 Agent', exact: true }) }); await card.getByRole('button', { name: '编辑定义与模型' }).click();
     const dialog = page.getByRole('dialog'); await dialog.getByLabel('Agent 名称', { exact: true }).fill('版本化实现副 Agent'); await dialog.getByLabel('职责与交付要求').fill('保留已有注释与字面资料 <script>data</script>'); await dialog.getByLabel('文件范围', { exact: true }).fill('src/' + String.fromCharCode(10) + 'tests/'); await dialog.getByLabel('模型运行路由').selectOption('alternate-route'); await dialog.getByLabel('单次调用上限').fill('6');
     await dialog.getByLabel('验证命令', { exact: true }).check(); fixture.definitions[0].version = 2;
-    await dialog.getByRole('button', { name: '保存定义版本' }).click(); await expect(dialog.getByRole('alert')).toHaveText('Agent 定义已变化，请刷新后编辑'); await expect(dialog.getByLabel('Agent 名称')).toHaveValue('版本化实现副 Agent');
-    expect(fixture.definitionPosts[0]).toMatchObject({ id: 'agent-developer', expectedVersion: 1, routeId: 'alternate-route', scope: ['src/', 'tests/'], maxCalls: 6 }); expect(fixture.definitionPosts[0].capabilities).toContain('verify');
+    await dialog.getByRole('button', { name: '保存职责候选' }).click(); await expect(dialog.getByRole('alert').first()).toContainText('Agent 定义已变化'); await expect(dialog.getByLabel('Agent 名称')).toHaveValue('版本化实现副 Agent');
+    expect(fixture.candidates.candidatePosts[0]).toMatchObject({ definitionId: 'agent-developer', expectedBaseVersion: 1, source: 'EDIT', definition: { routeId: 'alternate-route', scope: ['src/', 'tests/'], maxCalls: 6 } }); expect(fixture.candidates.candidatePosts[0].definition?.capabilities).toContain('verify');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await page.screenshot({ path: `qa/agent-definition-${width === 430 ? 'narrow' : 'desktop'}.png` });
-    await dialog.getByRole('button', { name: '取消', exact: true }).click(); await expect(card.getByText('developer · v2')).toBeVisible(); await card.getByRole('button', { name: '编辑定义与模型' }).click(); await dialog.getByLabel('Agent 名称').fill('保存第二版之后'); await dialog.getByRole('button', { name: '保存定义版本' }).click(); await expect(dialog).toHaveCount(0);
-    expect(fixture.definitionPosts[1].expectedVersion).toBe(2); expect(fixture.definitions[0].version).toBe(3); expect(fixture.errors).toEqual([]);
+    await dialog.getByRole('button', { name: '取消', exact: true }).click(); await expect(card.getByText('developer · v2')).toBeVisible(); await card.getByRole('button', { name: '编辑定义与模型' }).click(); await dialog.getByLabel('Agent 名称').fill('保存第二版之后'); await dialog.getByRole('button', { name: '保存职责候选' }).click();
+    await expect(page.getByRole('dialog', { name: '职责候选、试运行与发布' }).getByRole('heading', { name: '保存第二版之后' })).toBeVisible();
+    expect(fixture.candidates.candidatePosts[1].expectedBaseVersion).toBe(2); expect(fixture.definitions[0].version).toBe(2); expect(fixture.definitionPosts).toHaveLength(0); expect(fixture.errors).toEqual([]);
   });
 
   test(`团队显示真实字段、依赖、权限与证据，历史轮询保持游标 ${width}px`, async ({ page }) => {

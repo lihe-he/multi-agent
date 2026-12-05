@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
@@ -21,6 +21,13 @@ const java = home ? join(home, 'bin', windows ? 'java.exe' : 'java') : 'java';
 const jar = join(root, `core/target/agent-workbench-core-${version}.jar`);
 const webDist = resolve(root, process.env.WORKBENCH_STANDALONE_WEB_DIST || 'web/dist');
 if (!existsSync(jar) || !existsSync(join(webDist, 'workbench-config.json'))) throw new Error('请先构建核心和 Web。');
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+const jarSha256 = sha256(readFileSync(jar)), driverSource = readFileSync(new URL(import.meta.url));
+writeFileSync(join(dir, 'driver-source.mjs'), driverSource, { flag: 'wx' });
+const teamFixtureSource = readFileSync(new URL('./team-smoke-fixture.mjs', import.meta.url));
+writeFileSync(join(dir, 'team-fixture-source.mjs'), teamFixtureSource, { flag: 'wx' });
+const coreLog = join(dir, 'core.log'); writeFileSync(coreLog, '', { flag: 'wx' });
+const lifecycle = { startedAt: new Date().toISOString(), forced: false };
 let logs = '';
 const core = spawn(java, ['-Dfile.encoding=UTF-8', '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', '-jar', jar], {
   cwd: dir, windowsHide: true,
@@ -28,21 +35,58 @@ const core = spawn(java, ['-Dfile.encoding=UTF-8', '-Djdk.virtualThreadScheduler
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let processError;
-core.once('error', error => { processError = error; });
-core.stdout.on('data', chunk => { logs = (logs + chunk).slice(-20000); });
-core.stderr.on('data', chunk => { logs = (logs + chunk).slice(-20000); });
+lifecycle.pid = core.pid;
+core.once('error', error => { processError = error; lifecycle.error = error.message; });
+core.once('exit', (code, signal) => { lifecycle.exit = { code, signal, at: new Date().toISOString() }; });
+core.once('close', (code, signal) => { lifecycle.close = { code, signal, at: new Date().toISOString() }; });
+core.stdout.on('data', chunk => { logs = (logs + chunk).slice(-20000); appendFileSync(coreLog, chunk); });
+core.stderr.on('data', chunk => { logs = (logs + chunk).slice(-20000); appendFileSync(coreLog, chunk); });
 let baseUrl, browser, desktop;
+let report, failure;
 const pendingModelResponses = [];
-const teamProtocol = createTeamProtocol({ model: 'fixture', holdWriter: true });
+let releasePendingWriter, confirmParentWait, parentWaitObserved = false;
+const pendingWriterGate = new Promise(done => { releasePendingWriter = done; });
+const parentWaitGate = new Promise(done => { confirmParentWait = done; });
+const teamProtocol = createTeamProtocol({ model: 'fixture', beforeMcpCall: async () => {
+  let timer;
+  try {
+    await Promise.race([parentWaitGate, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Parent did not select wait_agent before the child MCP deadline')), 14000); })]);
+  } finally { clearTimeout(timer); }
+} });
 const modelErrors = [];
+const routeTrialCalls = [];
 const model = createServer(async (request, response) => {
   try {
     if (request.url === '/team-mcp') { await teamProtocol.handleMcp(request, response); return; }
     let raw = ''; for await (const chunk of request) raw += chunk;
-    const body = JSON.parse(raw), { prompt, results } = inspectModel(body);
-    assert.equal(request.url, '/v1/chat/completions'); assert.ok(teamProtocol.matches(body));
-    if (prompt.includes('阶段 kind=SUBAGENT') && prompt.includes('委派目标：TEAM_SMOKE_WRITE') && !results.length) pendingModelResponses.push(response);
+    const body = JSON.parse(raw), { prompt, results, names } = inspectModel(body);
+    assert.equal(request.url, '/v1/chat/completions');
+    if (prompt.includes('STANDALONE_ROUTE_SAMPLE')) {
+      const stage = prompt.match(/阶段 kind=([A-Z_]+)/)?.[1] || 'UNKNOWN';
+      const number = routeTrialCalls.length + 1;
+      routeTrialCalls.push({ number, stage, tools: names, completedTools: results.length });
+      let message = { role: 'assistant', content: stage === 'REVIEW' ? JSON.stringify({ approved: true, issues: [], summary: 'Original route sample review' }) : 'The fixed route sample retained its original file and completion agreement.' };
+      if (stage === 'AGENT_DEFINITION_TRIAL') {
+        assert.ok(!names.some(name => name.startsWith('mcp_') || ['write_file', 'run_command', 'delegate_agent', 'send_team_message'].includes(name)));
+        for (const result of results) assert.equal(JSON.parse(result.content).error, undefined, result.content);
+        const tool = (name, args) => ({ role: 'assistant', content: null, tool_calls: [{ id: `standalone-route-${number}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
+        if (results.length === 0) message = tool('read_file', { path: 'src/greeting.txt' });
+        else if (results.length === 1) message = tool('search_files', { query: 'hello' });
+        else message = { role: 'assistant', content: 'The reviewer candidate exercised the actual read and search tools on its independent copy.' };
+      }
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ id: `standalone-route-${number}`, model: 'fixture', choices: [{ message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5 } }));
+      return;
+    }
+    assert.ok(teamProtocol.matches(body));
     const message = await teamProtocol.message(body);
+    if (prompt.includes('阶段 kind=IMPLEMENT') && message.tool_calls?.some(call => call.function.name === 'wait_agent')) {
+      parentWaitObserved = true; confirmParentWait();
+    }
+    if (prompt.includes('阶段 kind=SUBAGENT') && prompt.includes('委派目标：TEAM_SMOKE_WRITE') && results.length === 3) {
+      assert.equal(parentWaitObserved, true, 'Hold the final child HTTP only after the parent has selected its dependency wait');
+      pendingModelResponses.push(response); await pendingWriterGate;
+    }
     response.writeHead(200, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify({ id: `standalone-team-${teamProtocol.calls.length}`, model: 'fixture', choices: [{ message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5 } }));
   } catch (error) {
@@ -167,11 +211,42 @@ try {
   await page.getByRole('button', { name: '返回最新记录', exact: true }).click();
   const route = await api('/routes', { name: 'Local lifecycle fixture', engine: 'API', model: 'fixture', baseUrl: `http://127.0.0.1:${model.address().port}/v1` });
   const childRoute = await api('/routes', { name: 'Explicit child lifecycle route', engine: 'API', model: 'fixture', baseUrl: route.baseUrl });
-  const developer = (await api('/agent-definitions')).find(definition => definition.id === 'agent-developer');
-  await api('/agent-definitions', { ...developer, expectedVersion: developer.version, routeId: childRoute.id });
+  const reviewer = (await api('/agent-definitions')).find(definition => definition.id === 'agent-reviewer');
+  const sample = await api('/tasks', { projectId: project.id, routeId: childRoute.id, title: '固定副路由样例', goal: 'STANDALONE_ROUTE_SAMPLE: inspect the original greeting without changing it.', mode: 'LEAD',
+    contract: { scope: ['src/**'], acceptance: ['Keep the original greeting unchanged.'], commands: ['node verify.mjs'] }, budget: { maxCalls: 24, reserveCalls: 6 }, locks: { engine: 'API', model: 'fixture' } });
+  await api(`/tasks/${sample.id}/approve`, {});
+  let sampleReady = false;
+  for (let attempt = 0; attempt < 600; attempt++) {
+    const current = await api(`/tasks/${sample.id}`);
+    assert.ok(!['FAILED', 'UNKNOWN', 'WAITING_INPUT', 'CANCELLED'].includes(current.state), `route sample ${current.state}: ${current.error}`);
+    if (current.state === 'AWAITING_ACCEPTANCE' && current.taskExecution?.state === 'SUCCEEDED') {
+      const actions = await api(`/tasks/${sample.id}/dispatch-actions?limit=1`);
+      if (actions.actions[0]?.state === 'SETTLED') { sampleReady = true; break; }
+    }
+    await new Promise(resolveWait => setTimeout(resolveWait, 100));
+  }
+  assert.equal(sampleReady, true, 'The route sample must settle before candidate confirmation');
+  const content = Object.fromEntries(['name', 'role', 'instructions', 'capabilities', 'scope', 'maxCalls', 'projectId', 'routeId', 'enabled'].map(key => [key, reviewer[key]]));
+  content.routeId = childRoute.id;
+  const candidate = await api('/agent-definition-candidates', { requestId: randomUUID(), definitionId: reviewer.id, expectedBaseVersion: reviewer.version, source: 'EDIT', definition: content });
+  const selection = { candidateId: candidate.id, permissions: ['read', 'search'], scope: ['**'], maxCalls: reviewer.maxCalls };
+  const preview = await api(`/tasks/${sample.id}/agent-definition-trials/preview`, selection);
+  const queued = await api(`/tasks/${sample.id}/agent-definition-trials`, { ...selection, requestId: randomUUID(), expectedPreviewDigest: preview.previewDigest, confirmed: true });
+  let routeTrial;
+  for (let attempt = 0; attempt < 600; attempt++) {
+    routeTrial = await api(`/agent-definition-trials/${queued.id}`);
+    assert.ok(!['FAILED', 'UNKNOWN', 'CANCELLED', 'BUDGET_EXHAUSTED'].includes(routeTrial.state), `route trial ${routeTrial.state}: ${routeTrial.error || routeTrial.publishBlockedReason}`);
+    if (routeTrial.publishable) break;
+    await new Promise(resolveWait => setTimeout(resolveWait, 100));
+  }
+  assert.equal(routeTrial.publishable, true, routeTrial.publishBlockedReason);
+  const reviewerPublication = await api(`/agent-definition-candidates/${candidate.id}/publish`, { requestId: randomUUID(), trialId: routeTrial.id, expectedCandidateDigest: candidate.digest, expectedBaseVersion: reviewer.version, expectedSourceDigest: routeTrial.sourceDigest });
+  assert.equal(reviewerPublication.definition.version, reviewer.version + 1); assert.equal(reviewerPublication.definition.routeId, childRoute.id);
   const mcp = await configureTeamMcp(api, project.id, `http://127.0.0.1:${model.address().port}/team-mcp`);
+  // This response waits through the real dependent copy and parent write before wait_agent.
+  mcp.binding.timeoutMs = 15000;
   const definitions = (await api(`/agent-definitions?projectId=${project.id}`)).filter(definition => ['agent-developer', 'agent-reviewer'].includes(definition.id));
-  const task = await api('/tasks', { projectId: project.id, sessionId: session.id, routeId: route.id, title: '客户端退出不中断', goal: teamGoal, mode: 'LEAD', locks: { engine: 'API', model: 'fixture' }, contract: { scope: ['**'], acceptance: ['核心继续处理在途副请求，按依赖采纳并保留原始来源'], commands: ['node verify.mjs'] }, budget: { maxCalls: 40, reserveCalls: 6 }, collaboration: { enabled: true, definitionIds: definitions.map(definition => definition.id), definitionVersions: Object.fromEntries(definitions.map(definition => [definition.id, definition.version])), allowedRouteIds: [childRoute.id], maxActive: 3, maxDepth: 2, maxTotal: 2 }, mcpBindings: [mcp.binding], mcpBudget: { maxCalls: 2, maxDurationMs: 10000 } });
+  const task = await api('/tasks', { projectId: project.id, sessionId: session.id, routeId: route.id, title: '客户端退出不中断', goal: teamGoal, mode: 'LEAD', locks: { engine: 'API', model: 'fixture' }, contract: { scope: ['**'], acceptance: ['核心继续处理在途副请求，按依赖采纳并保留原始来源'], commands: ['node verify.mjs'] }, budget: { maxCalls: 40, reserveCalls: 6 }, collaboration: { enabled: true, definitionIds: definitions.map(definition => definition.id), definitionVersions: Object.fromEntries(definitions.map(definition => [definition.id, definition.version])), allowedRouteIds: [childRoute.id], maxActive: 3, maxDepth: 2, maxTotal: 2 }, mcpBindings: [mcp.binding], mcpBudget: { maxCalls: 2, maxDurationMs: 20000 } });
   await api(`/tasks/${task.id}/team/messages`, { requestId: 'standalone_team_note', content: userNote });
   await api(`/tasks/${task.id}/approve`, {});
   const observeTask = async (phase, condition, timeoutMs = 60000) => {
@@ -210,7 +285,9 @@ try {
   const tracePanel = page.getByRole('region', { name: '模型请求追踪' });
   await tracePanel.getByText(`subagent-${pendingWriter.id} · 第 1 次 API 请求`, { exact: true }).waitFor();
   const requestTrace = (await api(`/tasks/${task.id}/model-requests`)).requests;
-  const childRequest = requestTrace.find(request => request.agentRunId === pendingWriter.agentRunId);
+  const childRequests = requestTrace.filter(request => request.agentRunId === pendingWriter.agentRunId);
+  assert.equal(childRequests.length, 4); assert.equal(childRequests.filter(request => request.state === 'SUCCEEDED').length, 3);
+  const childRequest = childRequests.find(request => request.state === 'DISPATCHING');
   assert.ok(childRequest); assert.equal(childRequest.state, 'DISPATCHING'); assert.equal(childRequest.subtaskId, pendingWriter.id);
   const pendingLeases = (await api(`/tasks/${task.id}/worker-leases?limit=100`)).leases;
   const childLease = pendingLeases.find(lease => lease.agentRunId === pendingWriter.agentRunId && lease.kind === 'SUBAGENT_MODEL');
@@ -252,7 +329,7 @@ try {
   assert.equal(reconnectedWorker.pid, actualWorker.pid); assert.equal(reconnectedWorker.processStartedAt, actualWorker.processStartedAt); assert.equal(reconnectedWorker.heartbeatSource, 'CHILD_PIPE'); assert.ok(reconnectedWorker.lastHeartbeatSequence > 0);
   assert.equal(existsSync(join(dir, 'desktop/core')), false, '附加模式不创建嵌入核心');
   assert.deepEqual(errors, []);
-  teamProtocol.releaseWriter();
+  releasePendingWriter();
   let finished;
   for (let attempt = 0; attempt < 600; attempt++) {
     finished = await api(`/tasks/${task.id}`);
@@ -261,6 +338,8 @@ try {
     await new Promise(resolveWait => setTimeout(resolveWait, 100));
   }
   const observed = await verifyTeamResult(api, finished, teamProtocol);
+  assert.equal(observed.writer.routeId, route.id); assert.equal(observed.writer.routeVersion, route.version);
+  assert.equal(observed.reader.routeId, childRoute.id); assert.equal(observed.reader.routeVersion, childRoute.version);
   assert.equal(readFileSync(join(projectDir, 'src/greeting.txt'), 'utf8'), 'hello\n');
   assert.deepEqual(modelErrors, []);
   browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || (windows ? 'msedge' : undefined) });
@@ -290,14 +369,18 @@ try {
   assert.equal((await api(`/tasks/${task.id}/team/messages`)).messages.filter(message => message.content === '通过真实代理保存的用户团队资料' && message.sender === 'USER').length, 1);
   await api(`/tasks/${task.id}/accept`, {}); assert.equal((await api(`/tasks/${task.id}`)).state, 'COMPLETED');
   assert.deepEqual(errors, []);
-  const report = { date: new Date().toISOString(), version, platform: process.platform, coreIndependentOfWebAndNpm: true, runtimeProxyConfiguration: true, browserWorkflowWithoutBridge: true, sessionWorkflowThroughProxy: true, sessionSearchAndReopenThroughProxy: true, agentRunActivityThroughProxy: true, modelRequestTraceThroughProxy: true, savedNotesSurviveReload: true, sessionClosePreservesRunningTask: true, browserClosePreservesCore: true, desktopUsesExistingCoreWithoutJava: true, desktopExitPreservesCore: true, clientExitPreservesRunningTask: true, modelRequestsBeforeAndAfterReconnect: pendingModelResponses.length, childRequestPreservedOnReconnect: childRequest.id, workerLeasePreservedOnReconnect: childLease.id, workerId: childLease.workerId, workerEpoch: childLease.epoch, workerPid: actualWorker.pid, repositoryBindingId: finished.execution.repositoryBindingId, workerReceiptsVerified: observed.workerLeases.length, parentWaitReleasesModelCapacity: true, teamDependencyAdoptionThroughProxy: true, teamMessagesSurviveReload: true, mcpActualChildSourceThroughProxy: true, teamRootCalls: finished.budget.usedCalls, teamChildRuns: observed.team.agents.map(agent => ({ id: agent.id, agentRunId: agent.agentRunId, state: agent.state, integrationState: agent.integrationState })), externalMcpCalls: teamProtocol.mcpCalls.length, pageErrors: errors, modelErrors };
+  report = { date: new Date().toISOString(), version, platform: process.platform, coreIndependentOfWebAndNpm: true, runtimeProxyConfiguration: true, browserWorkflowWithoutBridge: true, sessionWorkflowThroughProxy: true, sessionSearchAndReopenThroughProxy: true, agentRunActivityThroughProxy: true, modelRequestTraceThroughProxy: true, savedNotesSurviveReload: true, sessionClosePreservesRunningTask: true, browserClosePreservesCore: true, desktopUsesExistingCoreWithoutJava: true, desktopExitPreservesCore: true, clientExitPreservesRunningTask: true, modelRequestsBeforeAndAfterReconnect: pendingModelResponses.length, childRequestPreservedOnReconnect: childRequest.id, workerLeasePreservedOnReconnect: childLease.id, workerId: childLease.workerId, workerEpoch: childLease.epoch, workerPid: actualWorker.pid, repositoryBindingId: finished.execution.repositoryBindingId, workerReceiptsVerified: observed.workerLeases.length, parentWaitReleasesModelCapacity: true, teamDependencyAdoptionThroughProxy: true, teamMessagesSurviveReload: true, mcpActualChildSourceThroughProxy: true, teamRootCalls: finished.budget.usedCalls, teamChildRuns: observed.team.agents.map(agent => ({ id: agent.id, agentRunId: agent.agentRunId, state: agent.state, integrationState: agent.integrationState })), externalMcpCalls: teamProtocol.mcpCalls.length, pageErrors: errors, modelErrors };
   Object.assign(report, { corePid: core.pid, workerDeployment: actualWorker.deployment, workerProcessStartedAt: actualWorker.processStartedAt, workerHeartbeatSource: reconnectedWorker.heartbeatSource, workerHeartbeatSequenceOnReconnect: reconnectedWorker.lastHeartbeatSequence });
   Object.assign(report, { productionWebRoot: webDist, localCoreReachableWithOfflineNavigatorHint: true, browserOfflineRecovery });
-  mkdirSync(join(root, 'docs/qa'), { recursive: true });
-  writeFileSync(join(root, `docs/qa/standalone-${process.platform}.json`), JSON.stringify(report, null, 2) + '\n');
-  console.log(JSON.stringify(report, null, 2));
+  Object.assign(report, { reviewerCandidateId: candidate.id, reviewerTrialId: routeTrial.id, reviewerPublishedVersion: reviewerPublication.definition.version,
+    candidateRouteSetupScope: 'EXPLICIT_CONFIRMED_SAMPLE_REAL_READ_SEARCH_TRIAL_BEFORE_PUBLICATION; SEPARATE_SAMPLE_BUDGET', routeTrialCalls,
+    rootRouteId: route.id, readerRouteId: observed.reader.routeId, writerRouteId: observed.writer.routeId,
+    parentWaitBeforeChildFinalResponse: parentWaitObserved, heldChildRequestNumber: 4,
+    fixtureDependencyGateTimeoutMs: 14000, fixtureMcpTimeoutMs: mcp.binding.timeoutMs });
+} catch (error) {
+  failure = error;
 } finally {
-  teamProtocol.releaseWriter();
+  confirmParentWait(); releasePendingWriter();
   if (browser) await browser.close();
   if (desktop) await desktop.close();
   for (const response of pendingModelResponses) response.destroy();
@@ -305,6 +388,24 @@ try {
   await new Promise(resolveClose => model.close(resolveClose));
   await new Promise(resolveClose => web.close(resolveClose));
   if (baseUrl) { try { await fetch(`${baseUrl}/api/shutdown`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(2000) }); } catch {} }
-  for (let attempt = 0; attempt < 100 && core.exitCode === null; attempt++) await new Promise(resolveWait => setTimeout(resolveWait, 100));
-  if (core.exitCode === null) core.kill();
+  for (let attempt = 0; attempt < 250 && !lifecycle.close; attempt++) await new Promise(resolveWait => setTimeout(resolveWait, 100));
+  if (!lifecycle.close) {
+    lifecycle.forced = true; core.kill();
+    for (let attempt = 0; attempt < 50 && !lifecycle.close; attempt++) await new Promise(resolveWait => setTimeout(resolveWait, 100));
+  }
+  if (!lifecycle.close) { lifecycle.stopUnconfirmed = true; core.stdout.destroy(); core.stderr.destroy(); core.unref(); }
 }
+const jarUnchanged = sha256(readFileSync(jar)) === jarSha256;
+const passed = Boolean(report) && !failure && jarUnchanged && !lifecycle.forced && !lifecycle.stopUnconfirmed
+  && lifecycle.exit?.code === 0 && lifecycle.close?.code === 0;
+const receipt = { ...report, status: passed ? 'passed' : 'failed', version, directory: dir, jarSha256, jarUnchanged,
+  driverSha256: sha256(driverSource), teamFixtureSha256: sha256(teamFixtureSource), lifecycle, routeTrialCalls, modelErrors,
+  error: failure ? { name: failure.name, message: failure.message, stack: failure.stack } : null };
+writeFileSync(join(dir, 'receipt.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
+if (passed && process.env.WORKBENCH_PRESERVE_QA !== '1') {
+  mkdirSync(join(root, 'docs/qa'), { recursive: true });
+  writeFileSync(join(root, `docs/qa/standalone-${process.platform}.json`), JSON.stringify(receipt, null, 2) + '\n');
+}
+console.log(JSON.stringify(receipt, null, 2));
+if (failure) throw failure;
+assert.equal(passed, true, 'Standalone lifecycle must finish naturally with the original Jar');

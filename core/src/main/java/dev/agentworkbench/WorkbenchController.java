@@ -367,7 +367,7 @@ public class WorkbenchController {
     }
 
     @PostMapping("/agent-definitions")
-    public Map<String, Object> saveAgentDefinition(@RequestBody Map<String, Object> body) { return catalog.saveAgentDefinition(body); }
+    public Map<String, Object> saveAgentDefinition(@RequestBody Map<String, Object> body) { return catalog.disableAgentDefinition(body); }
 
     @GetMapping("/agent-definitions/{id}/versions")
     public Map<String, Object> agentDefinitionVersions(@PathVariable String id, @RequestParam(defaultValue = "0") int before,
@@ -377,7 +377,9 @@ public class WorkbenchController {
     public Map<String, Object> agentDefinitionVersion(@PathVariable String id, @PathVariable int version) { return store.agentDefinitionVersion(id, version); }
 
     @PostMapping("/agent-definitions/{id}/rollback")
-    public Map<String, Object> rollbackAgentDefinition(@PathVariable String id, @RequestBody Map<String, Object> body) { return catalog.rollbackAgentDefinition(id, body); }
+    public Map<String, Object> rollbackAgentDefinition(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        throw new ApiException(409, "历史职责内容需要创建 ROLLBACK 候选、试运行并明确发布");
+    }
 
     @GetMapping("/agent-definitions/{id}/markdown")
     public Map<String, Object> exportAgentDefinitionMarkdown(@PathVariable String id) { return catalog.exportAgentDefinitionMarkdown(id); }
@@ -386,7 +388,48 @@ public class WorkbenchController {
     public Map<String, Object> previewAgentDefinitionMarkdown(@RequestBody Map<String, Object> body) { return catalog.previewAgentDefinitionMarkdown(body); }
 
     @PostMapping("/agent-definitions/markdown/import")
-    public Map<String, Object> importAgentDefinitionMarkdown(@RequestBody Map<String, Object> body) { return catalog.importAgentDefinitionMarkdown(body); }
+    public Map<String, Object> importAgentDefinitionMarkdown(@RequestBody Map<String, Object> body) {
+        throw new ApiException(409, "Markdown 职责导入需要创建候选、试运行并明确发布");
+    }
+
+    @PostMapping("/agent-definition-candidates")
+    public Map<String, Object> createAgentDefinitionCandidate(@RequestBody Map<String, Object> body) { return engine.agentDefinitionTrials().create(body); }
+
+    @GetMapping("/agent-definition-candidates")
+    public Map<String, Object> agentDefinitionCandidates(@RequestParam(defaultValue = "") String definitionId,
+            @RequestParam(defaultValue = "0") int before, @RequestParam(defaultValue = "15") int limit) {
+        return engine.agentDefinitionTrials().page(definitionId, before, limit);
+    }
+
+    @GetMapping("/agent-definition-candidates/{id}")
+    public Map<String, Object> agentDefinitionCandidate(@PathVariable String id) { return engine.agentDefinitionTrials().candidate(id); }
+
+    @GetMapping("/agent-definition-candidates/{id}/samples")
+    public Map<String, Object> agentDefinitionCandidateSamples(@PathVariable String id) { return engine.agentDefinitionTrials().samples(id); }
+
+    @GetMapping("/agent-definition-candidates/{id}/trials")
+    public Map<String, Object> agentDefinitionCandidateTrials(@PathVariable String id) { return engine.agentDefinitionTrials().trials("", id, ""); }
+
+    @PostMapping("/tasks/{id}/agent-definition-trials/preview")
+    public Map<String, Object> previewAgentDefinitionTrial(@PathVariable String id, @RequestBody Map<String, Object> body) { return engine.previewAgentDefinitionTrial(id, body); }
+
+    @PostMapping("/tasks/{id}/agent-definition-trials")
+    public Map<String, Object> startAgentDefinitionTrial(@PathVariable String id, @RequestBody Map<String, Object> body) { return engine.startAgentDefinitionTrial(id, body); }
+
+    @GetMapping("/tasks/{id}/agent-definition-trials")
+    public Map<String, Object> taskAgentDefinitionTrials(@PathVariable String id, @RequestParam(defaultValue = "") String requestId) { return engine.agentDefinitionTrials().trials(id, "", requestId); }
+
+    @GetMapping("/agent-definition-trials/{id}")
+    public Map<String, Object> agentDefinitionTrial(@PathVariable String id) { return engine.agentDefinitionTrials().detail(id); }
+
+    @PostMapping("/agent-definition-trials/{id}/cancel")
+    public Map<String, Object> cancelAgentDefinitionTrial(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        if (!body.isEmpty()) throw new ApiException(400, "取消试运行不接受其他字段");
+        return engine.cancelAgentDefinitionTrial(id);
+    }
+
+    @PostMapping("/agent-definition-candidates/{id}/publish")
+    public Map<String, Object> publishAgentDefinitionCandidate(@PathVariable String id, @RequestBody Map<String, Object> body) { return engine.publishAgentDefinitionCandidate(id, body); }
 
     @GetMapping("/tasks/{id}/team")
     public Map<String, Object> team(@PathVariable String id) { return store.team(id); }
@@ -593,6 +636,10 @@ public class WorkbenchController {
             putZip(zip, "terminal-output-sources.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(terminalSnapshot.outputSources()));
             for (var entry : terminalSnapshot.files().entrySet()) putZip(zip, entry.getKey(), entry.getValue());
             putZip(zip, "agent-runs.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("agentRun").stream().filter(run -> id.equals(str(run, "taskId"))).toList()));
+            List<Map<String, Object>> definitionTrials = store.list("agentDefinitionTrial").stream().filter(trial -> id.equals(str(trial, "taskId"))).toList();
+            putZip(zip, "agent-definition-trials.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(definitionTrials));
+            putZip(zip, "agent-definition-candidates.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("agentDefinitionCandidate").stream()
+                .filter(candidate -> definitionTrials.stream().anyMatch(trial -> str(candidate, "id").equals(str(trial, "candidateId")))).toList()));
             putZip(zip, "task-executions.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.taskDispatchRecords("taskExecution", id)));
             putZip(zip, "dispatch-actions.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.taskDispatchRecords("dispatchAction", id)));
             putZip(zip, "workspace-write-leases.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.taskDispatchRecords("workspaceWriteLease", id)));

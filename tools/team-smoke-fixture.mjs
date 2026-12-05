@@ -18,7 +18,7 @@ export function inspectModel(body) {
   };
 }
 
-export function createTeamProtocol({ model = 'smoke-model', holdWriter = false } = {}) {
+export function createTeamProtocol({ model = 'smoke-model', holdWriter = false, beforeMcpCall } = {}) {
   const calls = [], mcpCalls = [];
   let releaseWriter;
   const writerGate = holdWriter ? new Promise(resolve => { releaseWriter = resolve; }) : Promise.resolve();
@@ -95,6 +95,7 @@ export function createTeamProtocol({ model = 'smoke-model', holdWriter = false }
       result = { tools: [{ name: 'echo', description: 'Local receipt for source verification', inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false } }] };
     } else {
       assert.equal(rpc.method, 'tools/call'); assert.equal(rpc.params.name, 'echo'); assert.deepEqual(rpc.params.arguments, { text: 'TEAM_SMOKE_MCP_SOURCE' });
+      await beforeMcpCall?.();
       mcpCalls.push({ method: rpc.method, arguments: rpc.params.arguments });
       result = { content: [{ type: 'text', text: 'TEAM_SMOKE_MCP_SOURCE' }], isError: false };
     }

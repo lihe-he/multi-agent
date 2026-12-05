@@ -106,13 +106,18 @@ final class TeamCoordinator {
         private Session(String taskId, String runId, String workspace, Map<String, Object> route, BooleanSupplier cancelled, int timeoutSeconds) {
             this.taskId = taskId; this.runId = runId; this.workspace = workspace; this.route = route; this.cancelled = cancelled;
             this.permissions = map(store.get("agentRun", runId), "permissions");
-            this.sharedTeam = !Set.of("PROPOSAL", "REVIEW", "WORKFLOW_GENERATION").contains(str(store.get("agentRun", runId), "kind"));
+            this.sharedTeam = !Set.of("PROPOSAL", "REVIEW", "WORKFLOW_GENERATION", "AGENT_DEFINITION_TRIAL").contains(str(store.get("agentRun", runId), "kind"));
             this.deadline = System.nanoTime() + Duration.ofSeconds(timeoutSeconds).toNanos();
         }
 
         @Override public Map<String, Object> permissions() { return permissions; }
         boolean stopped() {
             if (closing.get() || cancelled.getAsBoolean() || System.nanoTime() >= deadline || !store.healthy() || !executionWorker.current(taskId)) return true;
+            String trialId = str(store.get("agentRun", runId), "agentDefinitionTrialId");
+            if (!trialId.isBlank()) {
+                try { new AgentDefinitionTrials(store, catalog, runtime, mapper).requireCurrent(store.get("agentDefinitionTrial", trialId), true); }
+                catch (RuntimeException unavailable) { return true; }
+            }
             Map<String, Object> current = store.find("route", str(route, "id"));
             if (current == null || !bool(current, "enabled", false)) return true;
             String definitionId = str(store.get("agentRun", runId), "definitionId");

@@ -186,10 +186,10 @@ public final class WorkerProcessMain {
             case "WORKSPACE_WRITE" -> Set.of("ACQUIRE_WRITE");
             case "CHECKPOINT_RESTORE" -> Set.of("RESTORE_CHECKPOINT");
             case "TERMINAL" -> Set.of("TERMINAL");
-            case "MODEL", "SUBAGENT_MODEL", "WORKFLOW_MODEL", "WORKFLOW_GENERATION", "REVIEW" -> Set.of("RUN");
+            case "MODEL", "SUBAGENT_MODEL", "WORKFLOW_MODEL", "WORKFLOW_GENERATION", "REVIEW", "AGENT_DEFINITION_TRIAL_MODEL" -> Set.of("RUN");
             case "VERIFICATION" -> Set.of("VERIFY");
             case "REVIEW_SNAPSHOT", "WORKFLOW_ROOT_SNAPSHOT" -> Set.of("REVIEW_COPY");
-            case "SUBAGENT_SNAPSHOT", "WORKFLOW_SNAPSHOT" -> Set.of("DELEGATION_COPY");
+            case "SUBAGENT_SNAPSHOT", "WORKFLOW_SNAPSHOT", "AGENT_DEFINITION_TRIAL_SNAPSHOT" -> Set.of("DELEGATION_COPY");
             case "SUBAGENT_DEPENDENCIES", "WORKFLOW_INPUTS" -> Set.of("INTEGRATE", "REVIEW_COPY");
             case "ADOPT_SUBAGENT", "WORKFLOW_INTEGRATE" -> Set.of("INTEGRATE");
             default -> Set.of();

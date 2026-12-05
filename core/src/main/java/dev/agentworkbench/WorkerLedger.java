@@ -127,6 +127,7 @@ final class WorkerLedger {
             Map<String, Object> run = store.get("agentRun", str(operation, "agentRunId"));
             String child = str(run, "subtaskId"); if (!child.isBlank()) return child;
             if (!str(run, "workflowNodeAttemptId").isBlank()) return str(run, "workflowNodeAttemptId");
+            if (!str(run, "agentDefinitionTrialId").isBlank()) return str(run, "agentDefinitionTrialId");
         }
         return str(task, "id");
     }

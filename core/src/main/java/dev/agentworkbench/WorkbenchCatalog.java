@@ -98,6 +98,11 @@ public class WorkbenchCatalog {
     }
 
     public Map<String, Object> saveAgentDefinition(Map<String, Object> input) {
+        Map<String, Object> definition = prepareAgentDefinition(input);
+        return store.saveAgentDefinition(definition, store.find("agentDefinition", str(definition, "id")));
+    }
+
+    Map<String, Object> prepareAgentDefinition(Map<String, Object> input) {
         if (input == null) throw new ApiException(400, "职责定义请求不能为空");
         for (String field : List.of("maxCalls", "expectedVersion")) if (input.containsKey(field) && (!(input.get(field) instanceof Number number) || number.doubleValue() != number.intValue() || number.intValue() < 1)) throw new ApiException(400, field + " 必须为正整数");
         if (input.containsKey("enabled") && !(input.get("enabled") instanceof Boolean)) throw new ApiException(400, "enabled 必须为布尔值");
@@ -129,7 +134,22 @@ public class WorkbenchCatalog {
                 }
             }
         }
-        return store.saveAgentDefinition(definition, previous);
+        return definition;
+    }
+
+    /**
+     * 旧发布入口只保留内容和绑定不变的即时停用，其他修订必须经过候选与试运行。
+     */
+    Map<String, Object> disableAgentDefinition(Map<String, Object> input) {
+        synchronized (store) {
+            Map<String, Object> definition = prepareAgentDefinition(input), current = store.find("agentDefinition", str(definition, "id"));
+            if (current == null || !ExecutionStore.pureAgentDefinitionDisable(current, definition)) {
+                throw new ApiException(409, "职责修订需要先创建候选、试运行并明确发布，请使用职责候选入口");
+            }
+            Map<String, Object> disabled = new LinkedHashMap<>(current);
+            for (String field : List.of("version", "updatedAt", "enabled")) disabled.put(field, definition.get(field));
+            return store.saveAgentDefinition(disabled, current);
+        }
     }
 
     /**

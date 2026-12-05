@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, Bot, Plus, Upload } from 'lucide-react';
-import { api, post } from './api';
+import { api, currentConnection, post } from './api';
 import type { AgentDefinition, Project, Route } from './types';
 import { Badge, Field, lines, Modal, SaveButton } from './ui';
 import { AgentDefinitionVersions } from './AgentDefinitionVersions';
+import { AgentDefinitionCandidateDialog } from './AgentDefinitionCandidateDialog';
+import { AgentDefinitionCandidateList } from './AgentDefinitionCandidateList';
+import { CandidateCreationFeedback, useDefinitionCandidateCreation } from './DefinitionCandidateCreation';
+import { isRecord, isTextList, requirePublishedCandidate } from './agent-definition-candidates';
+import type { DefinitionCandidate } from './agent-definition-candidates';
 
 const capabilities = { read: '读取', search: '检索', write: '修改', verify: '验证命令', delegate: '继续委派', mcp: '已确认的 MCP' };
 const maxMarkdownBytes = 65536;
@@ -15,12 +20,46 @@ type MarkdownPreview = {
   permissionBoundaryNote: string;
 };
 
+function requireMarkdownPreview(value: unknown): MarkdownPreview {
+  if (!isRecord(value) || value.valid !== true || !isRecord(value.parsed) || typeof value.parsed.name !== 'string' || typeof value.parsed.role !== 'string'
+      || typeof value.parsed.instructions !== 'string' || !isTextList(value.parsed.capabilities) || !isTextList(value.parsed.scope)
+      || typeof value.parsed.maxCalls !== 'number' || !Number.isSafeInteger(value.parsed.maxCalls) || value.parsed.maxCalls < 1 || value.parsed.maxCalls > 1000
+      || typeof value.parsed.enabled !== 'boolean' || value.parsed.id !== undefined && typeof value.parsed.id !== 'string'
+      || value.existing !== null && (!isRecord(value.existing) || typeof value.existing.id !== 'string' || typeof value.existing.name !== 'string'
+        || typeof value.existing.version !== 'number' || !Number.isSafeInteger(value.existing.version) || value.existing.version < 1)
+      || typeof value.permissionBoundaryNote !== 'string') throw new Error('模板预览回执不完整，请重新校验。');
+  return value as unknown as MarkdownPreview;
+}
+
 export function AgentDefinitions({ definitions, projects, routes, onRefresh }: { definitions: AgentDefinition[]; projects: Project[]; routes: Route[]; onRefresh: () => Promise<void> }) {
   const [editing, setEditing] = useState<AgentDefinition | null | undefined>(undefined);
   const [importing, setImporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [historyId, setHistoryId] = useState('');
   const historyDefinition = definitions.find(definition => definition.id === historyId);
+  const [candidateId, setCandidateId] = useState(''), [candidateRevision, setCandidateRevision] = useState(0);
+  const [disabling, setDisabling] = useState('');
+  const disableInFlight = useRef(false);
+
+  function createdCandidate(candidate: DefinitionCandidate) {
+    setEditing(undefined); setImporting(false); setHistoryId(''); setCandidateId(candidate.id); setCandidateRevision(value => value + 1);
+  }
+
+  async function disableDefinition(definition: AgentDefinition) {
+    if (disableInFlight.current || !definition.enabled || !window.confirm(`立即停用“${definition.name}”并阻止其新增调用？职责内容和当前绑定保持原值。`)) return;
+    disableInFlight.current = true; setDisabling(definition.id); setExportError('');
+    const connection = currentConnection();
+    try {
+      const content = { name: definition.name, role: definition.role,
+        instructions: definition.instructions, capabilities: definition.capabilities, scope: definition.scope, maxCalls: definition.maxCalls,
+        projectId: definition.projectId || '', routeId: definition.routeId || '', enabled: false };
+      const saved = await post<unknown>('/agent-definitions', { id: definition.id, expectedVersion: definition.version, ...content });
+      requirePublishedCandidate(saved, { definitionId: definition.id, expectedBaseVersion: definition.version, definition: content });
+      if (connection !== currentConnection()) return;
+      await onRefresh();
+    } catch (failure) { setExportError(`停用回执未确认：${(failure as Error).message}。请刷新正式职责后核对，不自动重发。`); }
+    finally { disableInFlight.current = false; setDisabling(''); }
+  }
 
   async function exportMarkdown(definitionId: string) {
     setExportError('');
@@ -45,15 +84,17 @@ export function AgentDefinitions({ definitions, projects, routes, onRefresh }: {
       <header><Bot size={20} /><div><h3>{definition.name}</h3><p>{definition.role} · v{definition.version}</p></div><Badge state={definition.enabled ? 'ACTIVE' : 'DISABLED'} /></header>
       <p className="definition-instructions">{definition.instructions}</p><div className="definition-capabilities">{definition.capabilities.map(capability => <span className="chip" key={capability}>{capabilities[capability as keyof typeof capabilities] || capability}</span>)}</div>
       <dl><dt>路由</dt><dd>{routes.find(route => route.id === definition.routeId)?.name || '继承根任务路由'}</dd><dt>项目</dt><dd>{projects.find(project => project.id === definition.projectId)?.name || '全局可选'}</dd><dt>范围</dt><dd><code>{definition.scope.join('，')}</code></dd><dt>调用上限</dt><dd>{definition.maxCalls} 次，仍计入根预算</dd></dl>
-      <div className="workflow-actions"><button className="button secondary small" onClick={() => setEditing(definition)}>编辑定义与模型</button><button className="button secondary small" onClick={() => setHistoryId(definition.id)}>版本与回退</button><button className="button secondary small" onClick={() => exportMarkdown(definition.id)}><ArrowDownToLine size={14} />导出 .md</button></div>
+      <div className="workflow-actions"><button className="button secondary small" onClick={() => setEditing(definition)}>编辑定义与模型</button><button className="button secondary small" onClick={() => setHistoryId(definition.id)}>版本与回退</button><button className="button secondary small" onClick={() => exportMarkdown(definition.id)}><ArrowDownToLine size={14} />导出 .md</button>{definition.enabled && <button className="button secondary small" disabled={!!disabling} onClick={() => void disableDefinition(definition)}>{disabling === definition.id ? '正在停用…' : '立即停用'}</button>}</div>
     </article>)}</div>{!definitions.length && <p className="muted-text">尚未配置动态副 Agent 定义。</p>}
-    {editing !== undefined && <DefinitionDialog key={editing?.id || 'new'} definition={editing || undefined} projects={projects} routes={routes} onClose={() => setEditing(undefined)} onSaved={onRefresh} />}
-    {importing && <MarkdownImportDialog projects={projects} routes={routes} onClose={() => setImporting(false)} onImported={onRefresh} />}
-    {historyDefinition && <AgentDefinitionVersions key={historyDefinition.id} definition={historyDefinition} projects={projects} routes={routes} onClose={() => setHistoryId('')} onSaved={onRefresh} />}
+    <AgentDefinitionCandidateList revision={candidateRevision} onOpen={setCandidateId} />
+    {editing !== undefined && <DefinitionDialog key={editing?.id || 'new'} definition={editing || undefined} currentVersion={definitions.find(item => item.id === editing?.id)?.version || 0} projects={projects} routes={routes} onClose={() => setEditing(undefined)} onCandidate={createdCandidate} />}
+    {importing && <MarkdownImportDialog definitions={definitions} projects={projects} routes={routes} onClose={() => setImporting(false)} onCandidate={createdCandidate} />}
+    {historyDefinition && <AgentDefinitionVersions key={historyDefinition.id} definition={historyDefinition} projects={projects} routes={routes} onClose={() => setHistoryId('')} onCandidate={createdCandidate} />}
+    {candidateId && <AgentDefinitionCandidateDialog key={candidateId} candidateId={candidateId} definitions={definitions} projects={projects} routes={routes} onClose={() => { setCandidateId(''); setCandidateRevision(value => value + 1); }} onPublished={onRefresh} />}
   </section>;
 }
 
-function MarkdownImportDialog({ projects, routes, onClose, onImported }: { projects: Project[]; routes: Route[]; onClose: () => void; onImported: () => Promise<void> }) {
+function MarkdownImportDialog({ definitions, projects, routes, onClose, onCandidate }: { definitions: AgentDefinition[]; projects: Project[]; routes: Route[]; onClose: () => void; onCandidate: (candidate: DefinitionCandidate) => void }) {
   const [markdown, setMarkdown] = useState('');
   const [projectId, setProjectId] = useState('');
   const [routeId, setRouteId] = useState('');
@@ -61,15 +102,21 @@ function MarkdownImportDialog({ projects, routes, onClose, onImported }: { proje
   const [draftDefinitionId, setDraftDefinitionId] = useState(() => crypto.randomUUID());
   const [definitionIdForPreview, setDefinitionIdForPreview] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [imported, setImported] = useState(false);
+  const creation = useDefinitionCandidateCreation(onCandidate);
   const [error, setError] = useState('');
   const active = useRef(true);
   const inFlight = useRef(false);
   const request = useRef<AbortController | null>(null);
+  const connection = useRef(currentConnection());
+  const definitionVersions = JSON.stringify(definitions.map(item => [item.id, item.version]));
+  const routeVersions = JSON.stringify(routes.map(item => [item.id, item.version, item.enabled, item.model]));
+  const baseline = useRef(''); baseline.current = `${definitionVersions}:${routeVersions}`;
   useEffect(() => {
     active.current = true;
     return () => { active.current = false; request.current?.abort(); };
   }, []);
+  useEffect(() => { request.current?.abort(); setPreview(null); }, [definitionVersions, routeVersions]);
+  const sameConnection = () => connection.current === currentConnection();
 
   function changeMarkdown(value: string) {
     if (value !== markdown) {
@@ -82,7 +129,7 @@ function MarkdownImportDialog({ projects, routes, onClose, onImported }: { proje
   }
 
   async function readMarkdown(file?: File) {
-    if (!file || inFlight.current) return;
+    if (!file || inFlight.current || creation.locked || !sameConnection()) return;
     setPreview(null); setError('');
     if (file.size > maxMarkdownBytes) {
       setError('Markdown 模板不能超过 64 KiB（UTF-8）。');
@@ -101,7 +148,7 @@ function MarkdownImportDialog({ projects, routes, onClose, onImported }: { proje
   }
 
   async function checkPreview() {
-    if (inFlight.current || !markdown.trim()) return;
+    if (inFlight.current || creation.locked || !markdown.trim() || !sameConnection()) return;
     setPreview(null); setError('');
     if (new TextEncoder().encode(markdown).length > maxMarkdownBytes) {
       setError('Markdown 模板不能超过 64 KiB（UTF-8）。');
@@ -109,11 +156,11 @@ function MarkdownImportDialog({ projects, routes, onClose, onImported }: { proje
     }
     inFlight.current = true; setBusy(true);
     const controller = new AbortController(); request.current = controller;
+    const originalBaseline = baseline.current;
     try {
-      const checked = await api<MarkdownPreview>('/agent-definitions/markdown/preview', { method: 'POST', body: JSON.stringify({ markdown, projectId, ...(definitionIdForPreview ? { id: definitionIdForPreview } : {}) }), signal: controller.signal });
-      if (active.current && !controller.signal.aborted) {
-        setPreview(checked.valid ? checked : null);
-        if (checked.valid) setDefinitionIdForPreview(checked.parsed.id || draftDefinitionId);
+      const checked = requireMarkdownPreview(await api<unknown>('/agent-definitions/markdown/preview', { method: 'POST', body: JSON.stringify({ markdown, projectId, ...(definitionIdForPreview ? { id: definitionIdForPreview } : {}) }), signal: controller.signal }));
+      if (active.current && !controller.signal.aborted && sameConnection() && originalBaseline === baseline.current) {
+        setPreview(checked); setDefinitionIdForPreview(checked.parsed.id || draftDefinitionId);
       }
     } catch (failure) {
       if (active.current && !controller.signal.aborted) setError((failure as Error).message);
@@ -123,60 +170,49 @@ function MarkdownImportDialog({ projects, routes, onClose, onImported }: { proje
     }
   }
 
-  return <Modal title="导入 Markdown 职责模板" description="先校验职责与版本，再确认导入。模板中的宿主绑定字段与疑似凭据会被拒绝；实际权限受任务授权约束。" onClose={() => { if (!inFlight.current) onClose(); }}><form onSubmit={async event => {
+  return <Modal title="导入 Markdown 职责模板" description="先校验职责与基准，再保存未发布候选。候选仍需真实试运行和单独批准发布。" onClose={() => { if (!inFlight.current && !creation.busy) onClose(); }}><form onSubmit={async event => {
     event.preventDefault();
-    if (inFlight.current || (!imported && !preview?.valid)) return;
+    if (inFlight.current || creation.locked || !preview?.valid || !sameConnection()) return;
     inFlight.current = true; setBusy(true); setError('');
-    let saved = imported;
     try {
-      if (!imported && preview) {
-        await post('/agent-definitions/markdown/import', {
-          id: preview.parsed.id || draftDefinitionId,
-          markdown,
-          projectId,
-          routeId,
-          ...(preview.existing ? { expectedVersion: preview.existing.version } : {}),
-        });
-        saved = true;
-        if (active.current) setImported(true);
-      }
-      await onImported();
-      if (active.current) onClose();
+      const created = await creation.create({ definitionId: preview.parsed.id || draftDefinitionId, expectedBaseVersion: preview.existing?.version || 0,
+        source: 'MARKDOWN', markdown, projectId, routeId }, { ...preview.parsed, projectId, routeId });
+      if (!created && active.current) setPreview(null);
     } catch (failure) {
-      if (active.current) {
-        setPreview(null);
-        setError(saved ? `模板已导入，列表刷新失败：${(failure as Error).message}。请刷新职责列表。` : `${(failure as Error).message}。请重新校验并核对已有定义后再确认。`);
-      }
+      if (active.current) { setPreview(null); setError((failure as Error).message); }
     } finally {
       inFlight.current = false;
       if (active.current) setBusy(false);
     }
   }}><div className="form-body">
-    <Field label="选择本地 .md 文件（可选）"><input type="file" disabled={busy || imported} accept=".md,text/markdown,text/plain" onChange={event => { void readMarkdown(event.target.files?.[0]); event.target.value = ''; }} /></Field>
-    <Field label="Markdown 模板内容" hint="需包含 --- 包裹的 YAML 元数据与职责说明正文，最多 64 KiB（UTF-8）。"><textarea required disabled={busy || imported} rows={8} className="mono" value={markdown} onChange={event => changeMarkdown(event.target.value)} /></Field>
-    <div className="form-grid"><Field label="绑定模型路由"><select disabled={busy || imported} value={routeId} onChange={event => setRouteId(event.target.value)}><option value="">继承根任务路由</option>{routes.filter(route => route.engine === 'API').map(route => <option key={route.id} value={route.id}>{route.name} · {route.model}</option>)}</select></Field><Field label="绑定项目范围"><select disabled={busy || imported} value={projectId} onChange={event => { setProjectId(event.target.value); setPreview(null); setError(''); }}><option value="">全局可选</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></Field></div>
-    {preview && <div className="card workflow-card" role="region" aria-label="模板预览"><p><strong>预览通过：</strong>{preview.parsed.name}（{preview.parsed.role}） · 上限 {preview.parsed.maxCalls} 次</p><p className="form-note">能力：{preview.parsed.capabilities.join(', ')} · 范围：{preview.parsed.scope.join(', ')}</p>{preview.existing && <p className="form-note">将更新已有定义 <code>{preview.existing.id}</code>（当前 v{preview.existing.version} → v{preview.existing.version + 1}）</p>}<p className="form-note">{preview.permissionBoundaryNote}</p></div>}
-    {error && <p role="alert" className="form-error">{error}</p>}
-  </div><footer>{!imported && <button type="button" className="button secondary" disabled={busy || !markdown.trim() || new TextEncoder().encode(markdown).length > maxMarkdownBytes} onClick={checkPreview}>校验预览</button>}<button type="button" className="button secondary" disabled={busy} onClick={onClose}>{imported ? '关闭' : '取消'}</button><SaveButton busy={busy} disabled={!imported && !preview?.valid}>{imported ? '刷新职责列表' : '确认导入模板'}</SaveButton></footer></form></Modal>;
+    <Field label="选择本地 .md 文件（可选）"><input type="file" disabled={busy || creation.locked} accept=".md,text/markdown,text/plain" onChange={event => { void readMarkdown(event.target.files?.[0]); event.target.value = ''; }} /></Field>
+    <Field label="Markdown 模板内容" hint="需包含 --- 包裹的 YAML 元数据与职责说明正文，最多 64 KiB（UTF-8）。"><textarea required disabled={busy || creation.locked} rows={8} className="mono" value={markdown} onChange={event => changeMarkdown(event.target.value)} /></Field>
+    <div className="form-grid"><Field label="绑定模型路由"><select disabled={busy || creation.locked} value={routeId} onChange={event => { setRouteId(event.target.value); setPreview(null); setError(''); }}><option value="">继承根任务路由</option>{routes.filter(route => route.engine === 'API').map(route => <option key={route.id} value={route.id}>{route.name} · {route.model}</option>)}</select></Field><Field label="绑定项目范围"><select disabled={busy || creation.locked} value={projectId} onChange={event => { setProjectId(event.target.value); setPreview(null); setError(''); }}><option value="">全局可选</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></Field></div>
+    {preview && <div className="card workflow-card" role="region" aria-label="模板预览"><p><strong>预览通过：</strong>{preview.parsed.name}（{preview.parsed.role}） · 上限 {preview.parsed.maxCalls} 次</p><p className="form-note">能力：{preview.parsed.capabilities.join(', ')} · 范围：{preview.parsed.scope.join(', ')}</p>{preview.existing && <p className="form-note">目标职责 <code>{preview.existing.id}</code> · 候选基准 v{preview.existing.version}，保存候选后仍需试运行与批准发布</p>}<p className="form-note">{preview.permissionBoundaryNote}</p></div>}
+    {error && <p role="alert" className="form-error">{error}</p>}<CandidateCreationFeedback creation={creation} />
+  </div><footer><button type="button" className="button secondary" disabled={busy || creation.locked || !markdown.trim() || new TextEncoder().encode(markdown).length > maxMarkdownBytes} onClick={checkPreview}>校验预览</button><button type="button" className="button secondary" disabled={busy || creation.busy} onClick={onClose}>取消</button><SaveButton busy={busy || creation.busy} disabled={creation.locked || !preview?.valid}>保存 Markdown 候选</SaveButton></footer></form></Modal>;
 }
 
-function DefinitionDialog({ definition, projects, routes, onClose, onSaved }: { definition?: AgentDefinition; projects: Project[]; routes: Route[]; onClose: () => void; onSaved: () => Promise<void> }) {
+function DefinitionDialog({ definition, currentVersion, projects, routes, onClose, onCandidate }: { definition?: AgentDefinition; currentVersion: number; projects: Project[]; routes: Route[]; onClose: () => void; onCandidate: (candidate: DefinitionCandidate) => void }) {
   const [name, setName] = useState(definition?.name || ''); const [role, setRole] = useState(definition?.role || 'researcher');
   const [instructions, setInstructions] = useState(definition?.instructions || ''); const [selected, setSelected] = useState(definition?.capabilities || ['read', 'search']);
   const [routeId, setRouteId] = useState(definition?.routeId || ''); const [projectId, setProjectId] = useState(definition?.projectId || '');
   const [scope, setScope] = useState(definition?.scope.join('\n') || '**'); const [maxCalls, setMaxCalls] = useState(definition?.maxCalls || 8); const [enabled, setEnabled] = useState(definition?.enabled ?? true);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
-  return <Modal title={definition ? '编辑副 Agent 定义' : '新建副 Agent 定义'} description="定义提供职责和能力需求，任务确认后固定版本。停用会阻止当前副 Agent 新增调用。" onClose={onClose}><form onSubmit={async event => {
-    event.preventDefault(); setBusy(true); setError('');
-    try { await post('/agent-definitions', { ...(definition ? { id: definition.id, expectedVersion: definition.version } : {}), name, role, instructions, capabilities: selected, scope: lines(scope), routeId, projectId, maxCalls, enabled }); await onSaved(); onClose(); }
+  const [newDefinitionId] = useState(() => crypto.randomUUID());
+  const creation = useDefinitionCandidateCreation(onCandidate);
+  const baseChanged = currentVersion !== (definition?.version || 0);
+  return <Modal title={definition ? '编辑副 Agent 定义' : '新建副 Agent 定义'} description="修改保存为未发布候选，真实试运行和单独批准后才更新正式职责。立即停用请使用职责卡片上的独立操作。" onClose={() => { if (!creation.busy) onClose(); }}><form onSubmit={async event => {
+    event.preventDefault(); if (creation.locked || baseChanged) return; setBusy(true); setError('');
+    try { await creation.create({ definitionId: definition?.id || newDefinitionId, expectedBaseVersion: definition?.version || 0, source: 'EDIT', definition: { name, role, instructions, capabilities: selected, scope: lines(scope), routeId, projectId, maxCalls, enabled } }); }
     catch (error) { setError((error as Error).message); } finally { setBusy(false); }
-  }}><div className="form-body">
+  }}><div className="form-body"><fieldset className="definition-candidate-fields" disabled={creation.locked || baseChanged}>
     <div className="form-grid"><Field label="Agent 名称"><input required maxLength={160} value={name} onChange={event => setName(event.target.value)} /></Field><Field label="角色标识"><input required maxLength={64} value={role} onChange={event => setRole(event.target.value)} /></Field></div>
     <Field label="职责与交付要求"><textarea required rows={5} maxLength={24000} value={instructions} onChange={event => setInstructions(event.target.value)} /></Field>
     <div className="field" role="group" aria-label="能力需求"><span>能力需求</span><div className="checkbox-row definition-permission-options">{Object.entries(capabilities).map(([capability, label]) => <label key={capability}><input type="checkbox" checked={selected.includes(capability)} onChange={event => setSelected(current => event.target.checked ? [...current, capability] : current.filter(value => value !== capability))} />{label}</label>)}</div><small>未被根任务或父阶段授权的能力会被移除。窄文件范围无法约束命令与外部 MCP 的访问，因此交回根授权阶段执行。</small></div>
     <div className="form-grid"><Field label="模型运行路由"><select value={routeId} onChange={event => setRouteId(event.target.value)}><option value="">继承根任务路由</option>{routes.filter(route => route.engine === 'API').map(route => <option key={route.id} value={route.id}>{route.name} · {route.model}</option>)}</select></Field><Field label="可选项目范围"><select value={projectId} onChange={event => setProjectId(event.target.value)}><option value="">全局可选</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></Field></div>
     <Field label="文件范围" hint="每行一项相对路径或 glob，与父执行和根授权逐层相交。"><textarea required rows={2} className="mono" value={scope} onChange={event => setScope(event.target.value)} /></Field>
     <Field label="单次调用上限"><input type="number" min={1} max={1000} value={maxCalls} onChange={event => setMaxCalls(Number(event.target.value))} /></Field>
-    <label className="checkbox-row"><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} />启用此定义</label>{error && <p role="alert" className="form-error">{error}</p>}
-  </div><footer><button type="button" className="button secondary" onClick={onClose}>取消</button><SaveButton busy={busy}>保存定义版本</SaveButton></footer></form></Modal>;
+    <label className="checkbox-row"><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} />发布后启用此定义</label></fieldset>{baseChanged && <p role="alert" className="form-error">正式职责基准已变化，输入保留在此处。请复制所需内容，关闭后基于当前版本重新编辑。</p>}{error && <p role="alert" className="form-error">{error}</p>}<CandidateCreationFeedback creation={creation} />
+  </div><footer><button type="button" className="button secondary" disabled={creation.busy} onClick={onClose}>取消</button><SaveButton busy={busy || creation.busy} disabled={creation.locked || baseChanged}>保存职责候选</SaveButton></footer></form></Modal>;
 }

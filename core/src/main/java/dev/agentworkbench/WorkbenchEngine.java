@@ -44,6 +44,7 @@ public class WorkbenchEngine {
     private final TeamCoordinator teams;
     private final WorkflowCoordinator workflows;
     private final WorkflowProposals workflowProposals;
+    private final AgentDefinitionTrials agentDefinitionTrials;
     private final LocalExecutionWorker executionWorker;
     private final ManagedProcessLedger processLedger;
     private final LanguageAnalysisSupervisor languageAnalysis;
@@ -98,6 +99,7 @@ public class WorkbenchEngine {
         this.teams = new TeamCoordinator(store, catalog, runtime, resources, mapper, mcp, workers, executionWorker);
         this.workflows = new WorkflowCoordinator(store, catalog, runtime, resources, mapper, teams, executionWorker, workers);
         this.workflowProposals = new WorkflowProposals(store, catalog.workflows(), mapper);
+        this.agentDefinitionTrials = new AgentDefinitionTrials(store, catalog, runtime, mapper);
     }
 
     /**
@@ -109,6 +111,51 @@ public class WorkbenchEngine {
     }
 
     Map<String, Object> workerIdentity() { return executionWorker.identity(); }
+    AgentDefinitionTrials agentDefinitionTrials() { return agentDefinitionTrials; }
+
+    Map<String, Object> previewAgentDefinitionTrial(String taskId, Map<String, Object> body) {
+        dispatchGate.lock();
+        try { requireExecutionSettled(taskId); return agentDefinitionTrials.preview(taskId, body); }
+        finally { dispatchGate.unlock(); }
+    }
+
+    Map<String, Object> startAgentDefinitionTrial(String taskId, Map<String, Object> body) {
+        dispatchGate.lock();
+        try {
+            Map<String, Object> original = agentDefinitionTrials.original(taskId, body);
+            if (original != null) return original;
+            requireExecutionSettled(taskId); processLedger.requireDispatch();
+            teams.requireStopped(taskId); workflows.requireStopped(taskId); executionWorker.requireStopped(taskId);
+            if (shuttingDown || !store.healthy() || !(runtime instanceof ProcessWorkspaceRuntime) || !executionWorker.current(taskId)) throw new ApiException(409, "试运行需要可用的原独立 Worker");
+            Map<String, Object> trial = agentDefinitionTrials.prepare(taskId, body);
+            dispatchQueue.enqueue(taskId, TaskDispatchQueue.AGENT_DEFINITION_TRIAL, task -> task.put("pendingAgentDefinitionTrialId", trial.get("id")), Map.of("agentDefinitionTrial", List.of(trial)));
+            startDispatcher();
+            return store.get("agentDefinitionTrial", str(trial, "id"));
+        } finally { dispatchGate.unlock(); }
+    }
+
+    Map<String, Object> cancelAgentDefinitionTrial(String trialId) {
+        dispatchGate.lock();
+        try {
+            Map<String, Object> trial = store.get("agentDefinitionTrial", trialId), task = store.get("task", str(trial, "taskId"));
+            if (trialId.equals(str(task, "pendingAgentDefinitionTrialId"))) {
+                if (!agentDefinitionTrials.cancelable(trial)) throw new ApiException(409, "原试运行执行归属未完整核对");
+                action(str(task, "id"), "cancel", obj());
+            } else if (Set.of("QUEUED", "RUNNING").contains(str(trial, "state"))) {
+                if (!trialId.equals(str(task, "pendingAgentDefinitionTrialId"))) throw new ApiException(409, "此试运行已经失去原根归属");
+            }
+            return obj("trial", store.get("agentDefinitionTrial", trialId), "taskState", store.get("task", str(trial, "taskId")).get("state"));
+        } finally { dispatchGate.unlock(); }
+    }
+
+    Map<String, Object> publishAgentDefinitionCandidate(String candidateId, Map<String, Object> body) {
+        dispatchGate.lock();
+        try {
+            Map<String, Object> candidate = agentDefinitionTrials.candidate(candidateId);
+            if (!"PUBLISHED".equals(str(candidate, "state"))) requireExecutionSettled(str(store.get("agentDefinitionTrial", str(body, "trialId")), "taskId"));
+            return agentDefinitionTrials.publish(candidateId, body);
+        } finally { dispatchGate.unlock(); }
+    }
     LanguageAnalysisSupervisor languageAnalysis() { return languageAnalysis; }
     public Map<String, Object> processRecovery() { return processLedger.snapshot(); }
     public Map<String, Object> processSession(String id) { return processLedger.detail(id); }
@@ -444,6 +491,7 @@ public class WorkbenchEngine {
             languageAnalysis.requestTaskStop(taskId);
             Control control = controls.get(taskId);
             if ((control == null || Set.of("COMPLETED", "CANCELLED", "UNKNOWN").contains(state)) && retainUnsettledAnalysis(taskId)) {
+                store.editTask(taskId, value -> value.put("userStopRequestId", id()), null, "");
                 if (control != null) {
                     control.reason = "用户请求" + ("cancel".equals(action) ? "取消" : "暂停"); control.request = "cancel".equals(action) ? "CANCEL" : "PAUSE";
                     workers.submit(() -> runtime.stop(taskId));
@@ -454,11 +502,11 @@ public class WorkbenchEngine {
             if ("UNKNOWN".equals(state)) throw new ApiException(409, "执行结果未知，请先核对停止状态；取消请求不能证明外部效果已撤销");
             if (control == null) {
                 if (dispatchQueue.withdraw(taskId, "cancel".equals(action) ? "CANCELLED" : "PAUSED", "任务已" + ("cancel".equals(action) ? "取消" : "暂停"))) return;
-                store.editTask(taskId, value -> { value.put("state", "cancel".equals(action) ? "CANCELLED" : "PAUSED"); if ("cancel".equals(action)) value.put("outcome", "CANCELLED"); }, "CONTROL", "任务已" + ("cancel".equals(action) ? "取消" : "暂停"));
+                store.editTask(taskId, value -> { value.put("state", "cancel".equals(action) ? "CANCELLED" : "PAUSED"); value.put("userStopRequestId", id()); if ("cancel".equals(action)) value.put("outcome", "CANCELLED"); }, "CONTROL", "任务已" + ("cancel".equals(action) ? "取消" : "暂停"));
             } else {
                 control.reason = "用户请求" + ("cancel".equals(action) ? "取消" : "暂停");
                 control.request = "cancel".equals(action) ? "CANCEL" : "PAUSE";
-                store.editTask(taskId, value -> { value.put("state", "cancel".equals(action) ? "CANCELLING" : "PAUSING"); value.put("stopRequestedAt", now()); }, "STOP_REQUESTED", control.reason + "，等待运行器确认停止");
+                store.editTask(taskId, value -> { value.put("state", "cancel".equals(action) ? "CANCELLING" : "PAUSING"); value.put("stopRequestedAt", now()); value.put("userStopRequestId", id()); }, "STOP_REQUESTED", control.reason + "，等待运行器确认停止");
                 workers.submit(() -> runtime.stop(taskId));
             }
         }
@@ -721,12 +769,15 @@ public class WorkbenchEngine {
                 executionWorker.finish(str(operation, "id"), "ACKNOWLEDGED", acquired);
                 store.editTask(taskId, value -> value.remove("activeOperation"), "WORKSPACE_WRITE_HELD", "原 Worker 已取得本次根尝试的现场写入保护");
             }
+            boolean trialRunning = !str(task, "pendingAgentDefinitionTrialId").isBlank();
             boolean generating = !str(task, "pendingWorkflowGenerationId").isBlank();
-            store.editTask(taskId, value -> value.put("state", "RUNNING"), "RUNNING", generating ? "开始只读生成流程候选" : "开始执行已确认的计划");
+            String executionMessage = trialRunning ? "开始在独立副本试运行职责候选" : generating ? "开始只读生成流程候选" : "开始执行已确认的计划";
+            store.editTask(taskId, value -> value.put("state", "RUNNING"), "RUNNING", executionMessage);
             task = store.get("task", taskId);
             if (!str(task, "pendingCheckpointRestoreId").isBlank()) { executeCheckpointUndo(taskId, control); return; }
             if (!str(task, "pendingTerminalId").isBlank()) { executeTerminal(taskId, control); return; }
             if (!str(task, "pendingWorkflowGenerationId").isBlank()) { executeWorkflowGeneration(taskId, control); return; }
+            if (!str(task, "pendingAgentDefinitionTrialId").isBlank()) { executeAgentDefinitionTrial(taskId, control); return; }
             automaticCheckpoint(taskId, "WORKSPACE_READY", "prepare");
             while (true) {
                 checkStopped(control);
@@ -779,13 +830,15 @@ public class WorkbenchEngine {
         } catch (BudgetExhausted exception) {
             try {
                 Map<String, Object> current = store.get("task", taskId);
+                boolean trialRunning = !str(current, "pendingAgentDefinitionTrialId").isBlank();
                 boolean generating = !str(current, "pendingWorkflowGenerationId").isBlank();
-                if (!generating && !str(current, "workspace").isBlank() && !"review".equals(str(current, "currentStage")) && !cancelled(control)) {
+                if (!generating && !trialRunning && !str(current, "workspace").isBlank() && !"review".equals(str(current, "currentStage")) && !cancelled(control)) {
                     store.event(taskId, "VERIFICATION_RESERVE", "开发额度不足，停止新增开发并尝试使用剩余预留完成验证与独立审查");
                     boolean verified = verification(taskId, "verify", false, control);
                     if (verified && num(map(store.get("task", taskId), "budget"), "usedCalls", 0) < num(map(current, "budget"), "maxCalls", 0)) { review(taskId, "review", control); }
                 }
-                waitInput(taskId, exception.getMessage() + (generating ? "；只读生成已停止，验证预留保留" : "；预留内可执行的验证已记录，未完成部分保持未验证"));
+                String budgetMessage = trialRunning ? "；职责试运行已停止，验证预留保留" : generating ? "；只读生成已停止，验证预留保留" : "；预留内可执行的验证已记录，未完成部分保持未验证";
+                waitInput(taskId, exception.getMessage() + budgetMessage);
             } catch (UnknownResult unknown) {
                 try { store.editTask(taskId, task -> { task.put("state", "UNKNOWN"); task.put("error", unknown.getMessage()); }, "RESULT_UNKNOWN", unknown.getMessage()); } catch (RuntimeException ignored) { }
             } catch (CancellationException cancelled) { stopped(control); }
@@ -806,7 +859,7 @@ public class WorkbenchEngine {
             try { executionWorker.settleTask(taskId); }
             finally {
                 try {
-                    if (store.healthy()) {
+                    if (store.healthy() && str(store.get("task", taskId), "pendingAgentDefinitionTrialId").isBlank()) {
                         if ("UNKNOWN".equals(str(store.get("task", taskId), "state")) || store.hasUnknownEffects(taskId) || languageAnalysis.hasUnsettledTask(taskId)) checkpoints.unknown(taskId, "原根收尾存在未确认效果，撤销必须人工核对");
                         checkpoints.stopBeforeUndo(taskId); captureFinalCheckpoint(taskId);
                     }
@@ -822,6 +875,79 @@ public class WorkbenchEngine {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * 试运行只修改原 Worker 创建的独立副本，不派发或替换样例根任务的固定计划。
+     */
+    private void executeAgentDefinitionTrial(String taskId, Control control) throws Exception {
+        Map<String, Object> task = store.get("task", taskId), trial = store.get("agentDefinitionTrial", str(task, "pendingAgentDefinitionTrialId"));
+        agentDefinitionTrials.requireCurrent(trial, true);
+        String trialId = str(trial, "id"), rootWorkspace = str(task, "workspace"), before = str(trial, "inputVersion");
+        Map<String, Object> candidate = agentDefinitionTrials.candidate(str(trial, "candidateId"));
+        Map<String, Object> run = store.queueAgentDefinitionTrialRun(trial, candidate);
+        String runId = str(run, "id");
+        TeamCoordinator.Session session = null;
+        try {
+            Map<String, Object> preparation = store.beginOperation(taskId, "agent-definition-trial", "AGENT_DEFINITION_TRIAL_SNAPSHOT", rootWorkspace, runId);
+            executionWorker.dispatch(str(preparation, "id"), rootWorkspace, obj("agentDefinitionTrialId", trialId));
+            Map<String, Object> copy = runtime.delegationCopy(rootWorkspace, trialId, before);
+            executionWorker.finish(str(preparation, "id"), "ACKNOWLEDGED", copy);
+            String workspace = str(copy, "workspace");
+            run = store.get("agentRun", runId); run.put("workspace", workspace);
+            trial = store.get("agentDefinitionTrial", trialId); trial.putAll(copy); trial.put("snapshotOperationId", preparation.get("id"));
+            store.commitRecords(Map.of("agentRun", List.of(run), "agentDefinitionTrial", List.of(trial)), taskId, "AGENT_DEFINITION_TRIAL_COPY", "已固定试运行副本与真实样例输入版本");
+            store.agentRunWaiting(runId, "WAITING_RESOURCE");
+            Map<String, Object> operation = store.beginOperation(taskId, "agent-definition-trial", "AGENT_DEFINITION_TRIAL_MODEL", workspace, runId);
+            executionWorker.dispatch(str(operation, "id"), workspace, obj("agentDefinitionTrialId", trialId));
+            Map<String, Object> route = new LinkedHashMap<>(map(trial, "routeSnapshot")); route.put("allowedCommands", List.of());
+            session = teams.session(taskId, runId, workspace, route, () -> cancelled(control), 900);
+            TeamCoordinator.Session active = session;
+            AtomicBoolean denied = new AtomicBoolean();
+            RequestObservation observer = new RequestObservation(store, catalog, taskId, runId, false, active::stopped, denied, active::checkCurrent, active, num(trial, "maxCalls", 1));
+            String prompt = "阶段 kind=AGENT_DEFINITION_TRIAL。你正在独立副本执行职责候选试运行，不是原根计划，不能提交、推送、发布、调用命令、MCP、委派或团队消息。"
+                + "\n完整候选职责与交付要求：" + mapper.writeValueAsString(candidate.get("definition"))
+                + "\n样例目标与原完成约定、规则来源：" + mapper.writeValueAsString(trial.get("inputs"))
+                + "\n实际授权与文件范围交集：" + mapper.writeValueAsString(trial.get("permissions"))
+                + "\n请用实际工具核对所声明且获授权的能力，最终返回原始依据与适用性限制；没有使用的能力保持未验证。";
+            Map<String, Object> result = runtime.runWithMcp(route, catalog.credential(str(route, "id"), num(route, "version", 1)), workspace, prompt,
+                !AgentPermissions.has(map(trial, "permissions"), "write"), List.of("**"), active::stopped,
+                text -> log(taskId, "agent-definition-trial", text), observer, List.of(), alias -> obj("state", "REJECTED", "error", "试运行未提供外部 MCP"));
+            String version = runtime.fingerprint(workspace);
+            Map<String, Object> evidence = evidence("agent-definition-trial", "AGENT_DEFINITION_TRIAL", version, "", result);
+            evidence.putAll(obj("inputVersion", before, "candidateDigest", candidate.get("digest"), "changedPaths", List.of(), "coveredCapabilities", List.of()));
+            if (!before.equals(runtime.fingerprint(rootWorkspace)) || !AgentPermissions.has(map(trial, "permissions"), "write") && !before.equals(version)) {
+                evidence.put("status", "UNKNOWN");
+            } else {
+                try {
+                    evidence.put("changedPaths", runtime.delegationChanges(str(copy, "baseWorkspace"), workspace, map(trial, "permissions")));
+                    evidence.put("coveredCapabilities", agentDefinitionTrials.coverage(trial, workspace));
+                    evidence.put("toolJournalDigest", agentDefinitionTrials.journalDigest(workspace));
+                } catch (RuntimeException invalidScopeOrReceipt) { evidence.put("status", "FAILED"); evidence.put("reason", safeMessage(invalidScopeOrReceipt)); }
+            }
+            executionWorker.evidence(taskId, str(operation, "id"), evidence);
+            if ("UNKNOWN".equals(str(evidence, "status"))) throw new UnknownResult("试运行现场或实际结果未知");
+            checkResult(result, control, denied.get());
+            if (!"PASSED".equals(str(evidence, "status")) || str(evidence, "output").isBlank()) throw new ApiException(409, "试运行没有完整成功输出、范围或工具回执");
+            session.settle();
+            store.finishAgentRun(runId, "SUCCEEDED", "独立候选试运行执行完成，业务适用性由用户核对");
+            executionWorker.settleRun(runId);
+            agentDefinitionTrials.finish(trialId, evidence);
+        } catch (Exception failure) {
+            if (store.healthy()) {
+                Map<String, Object> currentRun = store.get("agentRun", runId);
+                String state = failure instanceof UnknownResult || store.hasUnknownEffects(taskId) ? "UNKNOWN" : failure instanceof BudgetExhausted ? "BUDGET_EXHAUSTED"
+                    : failure instanceof CancellationException ? "CANCEL".equals(control.request) ? "CANCELLED" : "PAUSED" : "FAILED";
+                if (!Set.of("SUCCEEDED", "FAILED", "UNKNOWN", "CANCELLED", "PAUSED", "BUDGET_EXHAUSTED").contains(str(currentRun, "state"))) store.finishAgentRun(runId, state, safeMessage(failure));
+                Map<String, Object> failedTrial = store.get("agentDefinitionTrial", trialId);
+                failedTrial.putAll(obj("state", state, "reason", safeMessage(failure), "endedAt", now(), "budgetAfter", store.get("task", taskId).get("budget")));
+                store.put("agentDefinitionTrial", failedTrial);
+            }
+            throw failure;
+        } finally {
+            if (session != null) { session.stopChildren(); session.requireStoppedChildren(); }
+            executionWorker.settleRun(runId);
         }
     }
 
@@ -1417,7 +1543,7 @@ public class WorkbenchEngine {
             if ("CANCEL".equals(control.request) && !unknown) { task.put("outcome", "CANCELLED"); }
             else if (unknown && "CANCELLED".equals(str(task, "outcome"))) task.remove("outcome");
             task.put("stoppedAt", now());
-            if (str(task, "pendingWorkflowGenerationId").isBlank()) resetRunningStages(task);
+            if (str(task, "pendingWorkflowGenerationId").isBlank() && str(task, "pendingAgentDefinitionTrialId").isBlank()) resetRunningStages(task);
         }, "STOPPED", "运行器已返回，已记录实际停止状态与未确认操作");
     }
 
@@ -1444,7 +1570,7 @@ public class WorkbenchEngine {
     private void waitInput(String taskId, String reason) {
         store.editTask(taskId, task -> {
             task.put("state", "WAITING_INPUT"); task.put("error", reason);
-            if (str(task, "pendingWorkflowGenerationId").isBlank()) resetRunningStages(task);
+            if (str(task, "pendingWorkflowGenerationId").isBlank() && str(task, "pendingAgentDefinitionTrialId").isBlank()) resetRunningStages(task);
         }, "NEEDS_ATTENTION", reason);
     }
 

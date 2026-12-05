@@ -1,208 +1,333 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createServer } from 'node:net';
 import { javaHome } from './java-runtime.mjs';
 import { retrievalChildEnvironment } from './retrieval-quality-environment.mjs';
 
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const root = resolve('.');
 mkdirSync(join(root, '.runtime'), { recursive: true });
 const directory = mkdtempSync(join(root, '.runtime/agent-markdown-http-'));
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 const jar = join(root, `core/target/agent-workbench-core-${version}.jar`);
-const jarDigest = createHash('sha256').update(readFileSync(jar)).digest('hex');
-const token = randomUUID(), checks = [], lifecycles = [];
-const portServer = createServer();
-await new Promise(done => portServer.listen(0, '127.0.0.1', done));
-const port = portServer.address().port;
-await new Promise(done => portServer.close(done));
-const url = `http://127.0.0.1:${port}`;
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const jarDigest = hash(readFileSync(jar));
+const driverSource = readFileSync(new URL(import.meta.url));
+writeFileSync(join(directory, 'driver-source.mjs'), driverSource, { flag: 'wx' });
+const token = randomUUID(), checks = [], lifecycles = [], calls = [], fixtureErrors = [];
 const pause = milliseconds => new Promise(done => setTimeout(done, milliseconds));
+const source = join(directory, '中文 candidate source');
+mkdirSync(join(source, 'src'), { recursive: true });
+writeFileSync(join(source, 'src/source.txt'), 'base\n');
+writeFileSync(join(source, 'outside.txt'), 'outside candidate scope\n');
+writeFileSync(join(source, 'verify.mjs'), "console.log('original sample verified');\n");
+const gitConfig = join(directory, 'empty-git-config'), hooks = join(directory, 'empty-hooks');
+writeFileSync(gitConfig, ''); mkdirSync(hooks);
+const gitIsolation = { configPath: gitConfig, hooksPath: hooks };
+const fixtureEnv = retrievalChildEnvironment(process.env, directory, 0, token, gitIsolation);
+function git(...args) {
+  return execFileSync('git', ['-C', source, ...args], { env: fixtureEnv, encoding: 'utf8', windowsHide: true }).trim();
+}
+git('init', '--initial-branch=main'); git('config', 'user.name', 'Candidate protocol fixture');
+git('config', 'user.email', 'candidate@example.invalid'); git('config', 'core.autocrlf', 'false');
+git('add', '.'); git('commit', '-m', 'original candidate sample');
+
+// Local deterministic HTTP responses exercise the actual Jar, Workers, SQLite and Git copies.
+const model = createServer(async (incoming, response) => {
+  try {
+    const chunks = [];
+    for await (const chunk of incoming) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    assert.equal(incoming.url, '/v1/chat/completions'); assert.equal(body.model, 'candidate-fixture');
+    const messages = body.messages || [], names = (body.tools || []).map(value => value.function?.name);
+    const prompt = messages.filter(value => ['system', 'user'].includes(value.role)).map(value => String(value.content)).join('\n');
+    const results = messages.filter(value => value.role === 'tool');
+    const stage = prompt.match(/阶段 kind=([A-Z_]+)/)?.[1] || 'UNKNOWN';
+    const number = calls.length + 1;
+    calls.push({ number, stage, names, resultCount: results.length, at: new Date().toISOString() });
+    let message = { role: 'assistant', content: stage === 'REVIEW' ? JSON.stringify({ approved: true, issues: [], summary: 'Original fixed sample review' }) : 'Original sample goal and completion agreement retained.' };
+    if (stage === 'AGENT_DEFINITION_TRIAL') {
+      assert.match(prompt, /Candidate original instructions/); assert.match(prompt, /Original sample goal/);
+      assert.ok(!names.some(name => name.startsWith('mcp_') || ['delegate_agent', 'wait_agent', 'adopt_agent_changes', 'send_team_message', 'list_team_agents', 'run_command'].includes(name)));
+      for (const result of results) assert.equal(JSON.parse(result.content).error, undefined, result.content);
+      const tool = (name, args) => {
+        assert.ok(names.includes(name), `${stage} did not receive ${name}`);
+        return { role: 'assistant', content: null, tool_calls: [{ id: `candidate-tool-${number}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }] };
+      };
+      if (!prompt.includes('TRIAL_NO_TOOLS')) {
+        if (results.length === 0) message = tool('read_file', { path: 'src/source.txt' });
+        else if (results.length === 1 && prompt.includes('TRIAL_WRITE')) {
+          const read = JSON.parse(results[0].content); assert.match(read.readVersion, /^file-read-/);
+          message = tool('write_file', { path: 'src/source.txt', content: 'isolated trial output\n', expectedVersion: read.readVersion });
+        } else if (results.length === 1 && names.includes('search_files')) message = tool('search_files', { query: 'base' });
+        else message = { role: 'assistant', content: 'Actual candidate trial evidence: inspected the fixed source and exercised the granted file tools.' };
+      }
+    }
+    response.writeHead(200, { 'Content-Type': 'application/json', 'x-request-id': `candidate-provider-${number}` });
+    response.end(JSON.stringify({ id: `candidate-response-${number}`, model: body.model, choices: [{ index: 0, message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 12, completion_tokens: 6, total_tokens: 18 } }));
+  } catch (error) {
+    fixtureErrors.push({ name: error.name, message: error.message });
+    response.writeHead(500, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ error: { message: error.message } }));
+  }
+});
+await new Promise(done => model.listen(0, '127.0.0.1', done));
+const modelUrl = `http://127.0.0.1:${model.address().port}/v1`;
+const portProbe = createServer();
+await new Promise(done => portProbe.listen(0, '127.0.0.1', done));
+const port = portProbe.address().port;
+await new Promise(done => portProbe.close(done));
+const url = `http://127.0.0.1:${port}`;
 let running;
+async function request(path, body, authenticated = true) {
+  const response = await fetch(url + '/api' + path, { method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', ...(authenticated ? { Authorization: `Bearer ${token}` } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(15000) });
+  const raw = await response.text();
+  let parsed; try { parsed = JSON.parse(raw); } catch { parsed = raw; }
+  return { status: response.status, body: parsed, cacheControl: response.headers.get('cache-control') };
+}
+async function api(path, body, expected = 200) {
+  const result = await request(path, body);
+  assert.equal(result.status, expected, `${path}: ${JSON.stringify(result.body).slice(0, 1800)}`);
+  return result.body;
+}
 async function start() {
   const child = spawn(join(javaHome(root), 'bin', process.platform === 'win32' ? 'java.exe' : 'java'), ['-Dfile.encoding=UTF-8',
     '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2',
     `-Djdk.net.unixdomain.tmpdir=${relative(root, directory)}`, '-jar', jar,
     '--spring.config.location=classpath:/application.properties', `--server.port=${port}`, `--workbench.data-dir=${directory}`], {
-    cwd: root, env: retrievalChildEnvironment(process.env, directory, port, token),
+    cwd: root, env: retrievalChildEnvironment(process.env, directory, port, token, gitIsolation),
     windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  const log = join(directory, `core-${lifecycles.length}.log`);
-  writeFileSync(log, '', { flag: 'wx' });
+  const log = join(directory, `core-${lifecycles.length}.log`); writeFileSync(log, '', { flag: 'wx' });
   for (const stream of [child.stdout, child.stderr]) stream.on('data', bytes => appendFileSync(log, bytes));
   const lifecycle = { pid: child.pid, startedAt: new Date().toISOString(), log, forced: false };
   child.once('exit', (code, signal) => { lifecycle.exit = { code, signal }; });
-  lifecycle.closed = new Promise(done => child.once('close', (code, signal) => { lifecycle.close = { code, signal }; done(); }));
+  child.once('close', (code, signal) => { lifecycle.close = { code, signal }; });
   child.once('error', error => { lifecycle.error = error.message; });
   lifecycles.push(lifecycle); running = { child, lifecycle };
-  for (let attempt = 0; attempt < 150; attempt++) {
+  for (let attempt = 0; attempt < 180; attempt++) {
     if (lifecycle.close || lifecycle.error) throw new Error('Core did not start');
     try { const health = await request('/health'); if (health.status === 200) { assert.equal(health.body.version, version); return; } } catch { }
     await pause(200);
   }
   throw new Error('Core startup deadline reached');
 }
-async function request(path, body, authenticated = true) {
-  const response = await fetch(url + '/api' + path, { method: body === undefined ? 'GET' : 'POST',
-    headers: { 'Content-Type': 'application/json', ...(authenticated ? { Authorization: `Bearer ${token}` } : {}) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(10000) });
-  return { status: response.status, body: await response.json(), cacheControl: response.headers.get('cache-control') };
-}
 async function stop() {
   if (!running) return;
   const { child, lifecycle } = running;
   if (!lifecycle.close) {
     await request('/shutdown', {}).catch(() => {});
-    for (let attempt = 0; attempt < 200 && !lifecycle.close; attempt++) await pause(100);
+    for (let attempt = 0; attempt < 250 && !lifecycle.close; attempt++) await pause(100);
     if (!lifecycle.close) {
-      lifecycle.forced = true;
-      child.kill();
+      lifecycle.forced = true; child.kill();
       for (let attempt = 0; attempt < 50 && !lifecycle.close; attempt++) await pause(100);
     }
-    if (!lifecycle.close) {
-      lifecycle.stopUnconfirmed = true;
-      child.stdout.destroy();
-      child.stderr.destroy();
-      child.unref();
-    }
+    if (!lifecycle.close) { lifecycle.stopUnconfirmed = true; child.stdout.destroy(); child.stderr.destroy(); child.unref(); }
   }
   running = undefined;
 }
-const check = (name, callback) => Promise.resolve().then(callback).then(() => checks.push({ name, passed: true }));
-const id = 'markdown-http-' + randomUUID();
-const markdown = '---\nschemaVersion: 1\nname: "HTTP 职责 😀"\nrole: reviewer\ncapabilities: [read, search]\nscope: ["src/**"]\nmaxCalls: 8\nenabled: true\n---\n\n只读核查并保留未知项。\n';
-let error, currentRouteId;
+async function check(name, callback) {
+  const started = Date.now();
+  try { const result = await callback(); checks.push({ name, passed: true, durationMs: Date.now() - started }); return result; }
+  catch (failure) { checks.push({ name, passed: false, durationMs: Date.now() - started, message: failure.message }); throw failure; }
+}
+async function waitTask(taskId) {
+  for (let attempt = 0; attempt < 600; attempt++) {
+    const task = await api(`/tasks/${taskId}`);
+    if (task.taskExecution?.state === 'SUCCEEDED' && task.state === 'AWAITING_ACCEPTANCE') {
+      const actions = await api(`/tasks/${taskId}/dispatch-actions?limit=1`);
+      if (actions.actions[0]?.state === 'SETTLED') return task;
+    }
+    if (['FAILED', 'UNKNOWN', 'CANCELLED', 'WAITING_INPUT'].includes(task.state)) throw new Error(`Sample unexpectedly ended: ${JSON.stringify(task).slice(0, 4500)}`);
+    await pause(200);
+  }
+  throw new Error('Sample settlement deadline reached');
+}
+async function waitTrial(trialId) {
+  for (let attempt = 0; attempt < 600; attempt++) {
+    const trial = await api(`/agent-definition-trials/${trialId}`);
+    if (['FAILED', 'UNKNOWN', 'CANCELLED', 'BUDGET_EXHAUSTED'].includes(trial.state)) throw new Error(`Trial unexpectedly ended: ${JSON.stringify(trial).slice(0, 6500)}`);
+    if (trial.state === 'SUCCEEDED') {
+      const actions = await api(`/tasks/${trial.taskId}/dispatch-actions?limit=1`);
+      if (actions.actions[0]?.state === 'SETTLED') return api(`/agent-definition-trials/${trialId}`);
+    }
+    await pause(200);
+  }
+  throw new Error('Trial settlement deadline reached');
+}
+const definitionId = 'candidate-http-' + randomUUID();
+const markdown = '---\nschemaVersion: 1\nname: "HTTP 职责 😀"\nrole: researcher\ncapabilities: [read, search]\nscope: ["src/**"]\nmaxCalls: 4\nenabled: true\n---\n\nCandidate original instructions and completion agreement.\n';
+let project, route, sample, candidate, firstTrial, firstReceipt, firstPublication, latestDefinition, error, completed = false;
+const trialFacts = [];
+const selection = value => ({ candidateId: value.id, permissions: value.definition.capabilities.filter(cap => ['read', 'search', 'write'].includes(cap)), scope: ['src/**'], maxCalls: 4 });
+const publication = (value, trial) => ({ requestId: randomUUID(), trialId: trial.id, expectedCandidateDigest: value.digest, expectedBaseVersion: value.expectedBaseVersion, expectedSourceDigest: trial.sourceDigest });
+async function runTrial(value) {
+  const selected = selection(value), preview = await api(`/tasks/${sample.id}/agent-definition-trials/preview`, selected);
+  const body = { ...selected, requestId: randomUUID(), expectedPreviewDigest: preview.previewDigest, confirmed: true };
+  const queued = await api(`/tasks/${sample.id}/agent-definition-trials`, body);
+  const original = await api(`/tasks/${sample.id}/agent-definition-trials`, body); assert.equal(original.id, queued.id);
+  const found = await api(`/tasks/${sample.id}/agent-definition-trials?requestId=${body.requestId}`); assert.equal(found.trials.length, 1); assert.equal(found.trials[0].id, queued.id);
+  const trial = await waitTrial(queued.id); trialFacts.push({ candidate: value, preview, start: body, trial }); return trial;
+}
 try {
   await start();
-  const before = await request('/state'); assert.equal(before.status, 200);
-  await check('new routes require local bearer', async () => {
-    for (const [path, body] of [['/agent-definitions/agent-research/markdown', undefined], ['/agent-definitions/markdown/preview', { markdown }], ['/agent-definitions/markdown/import', { markdown }]]) {
-      assert.equal((await request(path, body, false)).status, 401);
+  const initialState = await api('/state');
+  await check('candidate trial publication and history routes require local bearer', async () => {
+    for (const [path, body] of [['/agent-definition-candidates', undefined], ['/agent-definition-candidates', {}], ['/agent-definition-candidates/missing', undefined],
+      ['/agent-definition-candidates/missing/samples', undefined], ['/agent-definition-candidates/missing/trials', undefined], ['/agent-definition-candidates/missing/publish', {}],
+      ['/tasks/missing/agent-definition-trials/preview', {}], ['/tasks/missing/agent-definition-trials', {}], ['/tasks/missing/agent-definition-trials', undefined],
+      ['/agent-definition-trials/missing', undefined], ['/agent-definition-trials/missing/cancel', {}], ['/agent-definitions/agent-research/versions', undefined],
+      ['/agent-definitions/agent-research/markdown', undefined], ['/agent-definitions/markdown/preview', { markdown }]]) assert.equal((await request(path, body, false)).status, 401);
+  });
+  await check('Markdown preview is read only and rejects malformed YAML and host data', async () => {
+    const preview = await api('/agent-definitions/markdown/preview', { markdown, id: definitionId }); assert.equal(preview.parsed.id, definitionId); assert.equal(preview.existing, null);
+    for (const invalid of [markdown.replace('maxCalls: 4', 'maxCalls: !!int nope'), markdown.replace('role: researcher', 'role: researcher\nrouteId: foreign'), markdown + 'sk-1234567890abcdefghijklmnop']) await api('/agent-definitions/markdown/preview', { markdown: invalid }, 400);
+    assert.deepEqual((await api('/state')).agentDefinitions, initialState.agentDefinitions); assert.equal(calls.length, 0);
+  });
+  await check('all old direct publication entry points require candidate trial', async () => {
+    await api('/agent-definitions/markdown/import', { markdown, id: definitionId }, 409);
+    await api(`/agent-definitions/agent-research/rollback`, { expectedVersion: 1, version: 1 }, 409);
+    await api('/agent-definitions', { id: definitionId, name: 'Direct publication', role: 'researcher', instructions: 'Do not bypass trial', capabilities: ['read'], scope: ['src/**'], maxCalls: 4 }, 409);
+    assert.deepEqual((await api('/state')).agentDefinitions, initialState.agentDefinitions);
+  });
+  await check('create a real fixed API sample without running before approval', async () => {
+    project = await api('/projects', { name: 'Candidate HTTP sample', path: source });
+    route = await api('/routes', { name: 'Candidate deterministic local protocol', engine: 'API', provider: 'LOCAL_TEST_ONLY', model: 'candidate-fixture', baseUrl: modelUrl, enabled: true });
+    sample = await api('/tasks', { projectId: project.id, routeId: route.id, title: 'Candidate fixed sample', goal: 'Original sample goal: inspect the unchanged source and retain the completion agreement.', mode: 'LEAD',
+      contract: { scope: ['src/**'], commands: ['node verify.mjs'], acceptance: ['Preserve the original sample evidence and source.'] }, budget: { maxCalls: 64, reserveCalls: 6 },
+      locks: { engine: 'API', model: 'candidate-fixture', routeId: route.id } });
+    assert.equal(sample.state, 'DRAFT'); assert.equal(calls.length, 0);
+  });
+  const createBody = { requestId: randomUUID(), definitionId, expectedBaseVersion: 0, source: 'EDIT', definition: { name: 'HTTP 职责 😀', role: 'researcher', instructions: 'Candidate original instructions and completion agreement.', capabilities: ['read', 'search'], scope: ['src/**'], maxCalls: 4, projectId: project.id, routeId: route.id, enabled: true } };
+  await check('immutable candidate is recoverable by the same request ID and does not create a live version', async () => {
+    candidate = await api('/agent-definition-candidates', createBody); assert.equal(candidate.id, createBody.requestId);
+    assert.deepEqual(await api('/agent-definition-candidates', createBody), candidate);
+    assert.deepEqual(await api(`/agent-definition-candidates/${candidate.id}`), candidate);
+    await api('/agent-definition-candidates', { ...createBody, definition: { ...createBody.definition, name: 'changed same request' } }, 409);
+    assert.ok(!(await api('/state')).agentDefinitions.some(value => value.id === definitionId));
+  });
+  await check('DRAFT sample cannot authorize a trial or appear in ready samples', async () => {
+    assert.deepEqual((await api(`/agent-definition-candidates/${candidate.id}/samples`)).tasks, []);
+    await api(`/tasks/${sample.id}/agent-definition-trials/preview`, selection(candidate), 409); assert.equal(calls.length, 0);
+  });
+  await check('approve and settle the real sample with verification and review', async () => {
+    await api(`/tasks/${sample.id}/approve`, {}); sample = await waitTask(sample.id);
+    assert.equal(sample.contract.confirmed, true); assert.ok(sample.workspace); assert.ok(calls.some(call => call.stage === 'REVIEW'));
+    assert.ok(sample.evidence.some(value => value.kind === 'VERIFICATION' && value.status === 'PASSED'));
+    assert.equal(readFileSync(join(sample.workspace, 'src/source.txt'), 'utf8'), 'base\n');
+    assert.ok((await api(`/agent-definition-candidates/${candidate.id}/samples`)).tasks.some(value => value.id === sample.id));
+  });
+  await check('trial preview binds input route permission scope and budget without model calls', async () => {
+    const before = calls.length, preview = await api(`/tasks/${sample.id}/agent-definition-trials/preview`, selection(candidate));
+    assert.equal(preview.candidateDigest, candidate.digest); assert.equal(preview.inputVersion, sample.version); assert.equal(preview.route.id, route.id);
+    assert.equal(preview.route.version, route.version); assert.equal(preview.maxCalls, 4); assert.deepEqual(preview.unsupportedCapabilities, []);
+    for (const key of ['goal', 'contract', 'context', 'version', 'workspace']) assert.deepEqual(preview.inputs[key], sample[key], key);
+    assert.ok(preview.previewDigest && preview.authorizationDigest && preview.inputDigest); assert.equal(calls.length, before);
+    await api(`/tasks/${sample.id}/agent-definition-trials`, { ...selection(candidate), requestId: randomUUID(), expectedPreviewDigest: preview.previewDigest, confirmed: false }, 400);
+    await api(`/tasks/${sample.id}/agent-definition-trials`, { ...selection(candidate), requestId: randomUUID(), expectedPreviewDigest: 'changed', confirmed: true }, 409);
+    assert.equal(calls.length, before);
+  });
+  await check('real read search trial has one stable execution and confirmed Worker evidence', async () => {
+    firstTrial = await runTrial(candidate); assert.equal(firstTrial.state, 'SUCCEEDED'); assert.equal(firstTrial.publishable, true, firstTrial.publishBlockedReason);
+    assert.deepEqual(firstTrial.coveredCapabilities, ['read', 'search']); assert.equal(firstTrial.requests.length, 3);
+    assert.ok(firstTrial.requests.every(value => value.state === 'SUCCEEDED' && value.httpStatus === 200 && value.agentDefinitionTrialId === firstTrial.id));
+    const runs = (await api(`/tasks/${sample.id}/agent-runs?limit=100`)).runs, agent = runs.find(value => value.id === firstTrial.agentRunId); assert.ok(agent);
+    assert.equal(agent.kind, 'AGENT_DEFINITION_TRIAL'); assert.notEqual(agent.workspace, sample.workspace); assert.ok(!Object.hasOwn(agent, 'definitionId'));
+    const leases = (await api(`/tasks/${sample.id}/worker-leases?limit=100`)).leases.filter(value => value.agentDefinitionTrialId === firstTrial.id);
+    assert.ok(leases.length >= 2); assert.ok(leases.every(value => value.state === 'RELEASED' && value.stopState === 'CONFIRMED' && value.candidateDigest === candidate.digest));
+  });
+  await check('trial preserves original plan agreement outcome snapshots and verification reserve', async () => {
+    const after = await api(`/tasks/${sample.id}`);
+    for (const key of ['plan', 'contract', 'collaboration', 'profileSnapshot', 'review', 'verification', 'state', 'outcome']) assert.deepEqual(after[key], sample[key], key);
+    assert.equal(after.budget.usedDevelopmentCalls, sample.budget.usedDevelopmentCalls + firstTrial.requests.length);
+    assert.equal(after.budget.usedReservedCalls, sample.budget.usedReservedCalls); assert.equal(readFileSync(join(sample.workspace, 'src/source.txt'), 'utf8'), 'base\n');
+  });
+  await check('same publication request commits exactly once and changed retry conflicts', async () => {
+    firstPublication = publication(candidate, firstTrial);
+    const replies = await Promise.all([api(`/agent-definition-candidates/${candidate.id}/publish`, firstPublication), api(`/agent-definition-candidates/${candidate.id}/publish`, firstPublication)]);
+    assert.deepEqual(replies[0], replies[1]); firstReceipt = replies[0]; latestDefinition = firstReceipt.definition;
+    assert.equal(latestDefinition.version, 1); assert.equal(latestDefinition.candidateId, candidate.id); assert.equal(latestDefinition.trialId, firstTrial.id);
+    await api(`/agent-definition-candidates/${candidate.id}/publish`, { ...firstPublication, requestId: randomUUID() }, 409);
+    assert.deepEqual((await api(`/agent-definitions/${definitionId}/versions?limit=15`)).versions.map(value => value.version), [1]);
+  });
+  const exported = await check('portable Unicode Markdown export omits host route project and credentials', async () => {
+    const result = await request(`/agent-definitions/${definitionId}/markdown`); assert.equal(result.status, 200); assert.equal(result.cacheControl, 'no-store');
+    assert.deepEqual(result.body.omittedHostBindings, ['projectId', 'routeId', 'credentials']);
+    const preview = await api('/agent-definitions/markdown/preview', { markdown: result.body.markdown }); assert.equal(preview.parsed.name, 'HTTP 职责 😀'); assert.equal(preview.existing.version, 1);
+    return result.body;
+  });
+  await check('pure disable revokes immediately but cannot reenable or carry content edits', async () => {
+    const disabled = await api('/agent-definitions', { ...latestDefinition, enabled: false, expectedVersion: 1 }); assert.equal(disabled.version, 2); assert.equal(disabled.enabled, false);
+    await api('/agent-definitions', { ...disabled, enabled: true, expectedVersion: 2 }, 409);
+    await api('/agent-definitions', { ...disabled, instructions: 'content change on disabled definition', expectedVersion: 2 }, 409); latestDefinition = disabled;
+    assert.deepEqual(await api(`/agent-definition-candidates/${candidate.id}/publish`, firstPublication), firstReceipt);
+  });
+  await check('Markdown creates a candidate and reenable publishes only after a fresh trial', async () => {
+    const imported = await api('/agent-definition-candidates', { requestId: randomUUID(), definitionId, expectedBaseVersion: 2, source: 'MARKDOWN', markdown: exported.markdown.replace('Candidate original instructions', 'Candidate original instructions updated via Markdown'), projectId: project.id, routeId: route.id });
+    assert.equal((await api('/state')).agentDefinitions.find(value => value.id === definitionId).version, 2);
+    const trial = await runTrial(imported); assert.equal(trial.publishable, true, trial.publishBlockedReason);
+    latestDefinition = (await api(`/agent-definition-candidates/${imported.id}/publish`, publication(imported, trial))).definition;
+    assert.equal(latestDefinition.version, 3); assert.equal(latestDefinition.enabled, true); assert.match(latestDefinition.instructions, /updated via Markdown/);
+  });
+  await check('historical rollback also requires its own candidate trial and preserves current bindings', async () => {
+    await api(`/agent-definitions/${definitionId}/rollback`, { expectedVersion: 3, version: 1 }, 409);
+    const rollback = await api('/agent-definition-candidates', { requestId: randomUUID(), definitionId, expectedBaseVersion: 3, source: 'ROLLBACK', sourceVersion: 1 });
+    const trial = await runTrial(rollback); assert.equal(trial.publishable, true, trial.publishBlockedReason);
+    latestDefinition = (await api(`/agent-definition-candidates/${rollback.id}/publish`, publication(rollback, trial))).definition;
+    assert.equal(latestDefinition.version, 4); assert.equal(latestDefinition.source, 'ROLLBACK'); assert.equal(latestDefinition.sourceVersion, 1);
+    assert.equal(latestDefinition.routeId, route.id); assert.equal(latestDefinition.projectId, project.id); assert.equal(latestDefinition.enabled, true);
+    assert.equal(latestDefinition.instructions, firstReceipt.definition.instructions);
+  });
+  await check('bounded history preserves every real version and rollback provenance', async () => {
+    const first = await api(`/agent-definitions/${definitionId}/versions?limit=2`); assert.deepEqual(first.versions.map(value => value.version), [4, 3]); assert.equal(first.next, 3);
+    const last = await api(`/agent-definitions/${definitionId}/versions?before=3&limit=2`); assert.deepEqual(last.versions.map(value => value.version), [2, 1]); assert.equal(last.next, 0); assert.equal(last.hasMore, false);
+    assert.equal((await api(`/agent-definitions/${definitionId}/versions/2`)).enabled, false); assert.equal((await api(`/agent-definitions/${definitionId}/versions/1`)).trialId, firstTrial.id);
+    await api(`/agent-definitions/${definitionId}/versions/999`, undefined, 404); await api(`/agent-definitions/${definitionId}/versions?limit=0`, undefined, 400);
+  });
+  await check('unsupported and unexercised capabilities cannot publish after a successful model result', async () => {
+    for (const [suffix, capabilities, marker] of [['unsupported', ['read', 'search', 'delegate'], ''], ['unexercised', ['read', 'search'], ' TRIAL_NO_TOOLS']]) {
+      const value = await api('/agent-definition-candidates', { ...createBody, requestId: randomUUID(), definitionId: `${definitionId}-${suffix}`, definition: { ...createBody.definition, capabilities, instructions: createBody.definition.instructions + marker } });
+      const trial = await runTrial(value); assert.equal(trial.state, 'SUCCEEDED'); assert.equal(trial.publishable, false);
+      if (suffix === 'unsupported') assert.deepEqual(trial.unsupportedCapabilities, ['delegate']); else assert.deepEqual(trial.coveredCapabilities, []);
+      await api(`/agent-definition-candidates/${value.id}/publish`, publication(value, trial), 409);
     }
   });
-  await check('preview is read only and accepts stable id', async () => {
-    const preview = await request('/agent-definitions/markdown/preview', { markdown, id });
-    assert.equal(preview.status, 200); assert.equal(preview.body.parsed.id, id); assert.equal(preview.body.existing, null);
-    assert.deepEqual((await request('/state')).body.agentDefinitions, before.body.agentDefinitions);
+  await check('real write trial changes its independent copy and keeps root and original source unchanged', async () => {
+    const writer = await api('/agent-definition-candidates', { ...createBody, requestId: randomUUID(), definitionId: `${definitionId}-writer`, definition: { ...createBody.definition, capabilities: ['read', 'write'], instructions: createBody.definition.instructions + ' TRIAL_WRITE' } });
+    const trial = await runTrial(writer); assert.equal(trial.publishable, true, trial.publishBlockedReason); assert.deepEqual(trial.coveredCapabilities, ['read', 'write']);
+    assert.deepEqual(trial.evidence.changedPaths, ['src/source.txt']);
+    const agent = (await api(`/tasks/${sample.id}/agent-runs?limit=100`)).runs.find(value => value.id === trial.agentRunId);
+    assert.equal(readFileSync(join(agent.workspace, 'src/source.txt'), 'utf8'), 'isolated trial output\n');
+    assert.equal(readFileSync(join(sample.workspace, 'src/source.txt'), 'utf8'), 'base\n'); assert.equal(readFileSync(join(source, 'src/source.txt'), 'utf8'), 'base\n');
+    assert.equal((await api(`/agent-definition-candidates/${writer.id}/publish`, publication(writer, trial))).definition.version, 1);
   });
-  await check('create saves exact unicode and scope', async () => {
-    const created = await request('/agent-definitions/markdown/import', { markdown, id });
-    assert.equal(created.status, 200); assert.equal(created.body.version, 1); assert.equal(created.body.name, 'HTTP 职责 😀');
-    assert.deepEqual(created.body.scope, ['src/**']); assert.equal(created.body.instructions, '只读核查并保留未知项。');
+  await check('candidate pagination is bounded and sample cumulative budget matches all actual requests', async () => {
+    const page = await api('/agent-definition-candidates?limit=2'); assert.equal(page.candidates.length, 2); assert.equal(page.hasMore, true); assert.ok(page.next > 0);
+    const next = await api(`/agent-definition-candidates?limit=2&before=${page.next}`); assert.ok(next.candidates.every(value => !page.candidates.some(previous => previous.id === value.id)));
+    await api('/agent-definition-candidates?limit=31', undefined, 400);
+    const after = await api(`/tasks/${sample.id}`), requests = (await api(`/tasks/${sample.id}/model-requests?limit=100`)).requests;
+    assert.equal(after.budget.usedCalls, calls.length); assert.equal(requests.length, calls.length); assert.equal(after.budget.usedReservedCalls, sample.budget.usedReservedCalls);
+    assert.deepEqual(after.plan, sample.plan); assert.deepEqual(after.contract, sample.contract); assert.equal(git('status', '--porcelain'), '');
   });
-  await check('same id cannot create twice after response loss', async () => {
-    assert.equal((await request('/agent-definitions/markdown/import', { markdown, id })).status, 409);
-    const preview = await request('/agent-definitions/markdown/preview', { markdown, id });
-    assert.equal(preview.body.existing.version, 1);
-    assert.equal((await request('/state')).body.agentDefinitions.filter(item => item.id === id).length, 1);
-  });
-  await check('confirmed current version updates and stale version rejects', async () => {
-    const updated = await request('/agent-definitions/markdown/import', { markdown: markdown.replace('maxCalls: 8', 'maxCalls: 12'), id, expectedVersion: 1 });
-    assert.equal(updated.status, 200); assert.equal(updated.body.version, 2); assert.equal(updated.body.maxCalls, 12);
-    assert.equal((await request('/agent-definitions/markdown/import', { markdown, id, expectedVersion: 1 })).status, 409);
-  });
-  await check('export is no-store and portable', async () => {
-    const exported = await request(`/agent-definitions/${id}/markdown`);
-    assert.equal(exported.status, 200); assert.equal(exported.cacheControl, 'no-store');
-    assert.deepEqual(exported.body.omittedHostBindings, ['projectId', 'routeId', 'credentials']);
-    const preview = await request('/agent-definitions/markdown/preview', { markdown: exported.body.markdown });
-    assert.equal(preview.status, 200); assert.equal(preview.body.parsed.maxCalls, 12); assert.equal(preview.body.existing.version, 2);
-  });
-  await check('malformed YAML, host fields and embedded secrets reject before save', async () => {
-    for (const rejected of [markdown.replace('maxCalls: 8', 'maxCalls: !!int nope'), markdown.replace('role: reviewer', 'role: reviewer\nrouteId: foreign'), markdown + 'sk-1234567890abcdefghijklmnop']) {
-      assert.equal((await request('/agent-definitions/markdown/import', { markdown: rejected, id })).status, 400);
-    }
-    assert.equal((await request('/state')).body.agentDefinitions.find(item => item.id === id).version, 2);
-  });
-  await check('version history is bounded and exposes the same current definition', async () => {
-    const page = await request(`/agent-definitions/${id}/versions?before=0&limit=1`);
-    assert.equal(page.status, 200); assert.equal(page.body.definition.version, 2);
-    assert.deepEqual(page.body.versions.map(item => item.version), [2]);
-    assert.equal(page.body.versions[0].current, true); assert.equal(page.body.hasMore, true); assert.equal(page.body.next, 2);
-    const earlier = await request(`/agent-definitions/${id}/versions?before=2&limit=1`);
-    assert.equal(earlier.status, 200); assert.deepEqual(earlier.body.versions.map(item => item.version), [1]);
-    assert.equal(earlier.body.versions[0].current, false); assert.equal(earlier.body.hasMore, false); assert.equal(earlier.body.next, 0);
-  });
-  await check('historical details retain exact original role content', async () => {
-    const first = await request(`/agent-definitions/${id}/versions/1`);
-    assert.equal(first.status, 200); assert.equal(first.body.id, id); assert.equal(first.body.version, 1);
-    assert.equal(first.body.maxCalls, 8); assert.equal(first.body.name, 'HTTP 职责 😀');
-    assert.equal(first.body.instructions, '只读核查并保留未知项。'); assert.deepEqual(first.body.scope, ['src/**']);
-    assert.deepEqual(first.body.capabilities, ['read', 'search']); assert.equal(first.body.routeId, '');
-  });
-  await check('current route and disabled state can change independently of old history', async () => {
-    const route = await request('/routes', { name: 'Version lifecycle unused API', engine: 'API', provider: 'fixture', model: 'no-model-call', baseUrl: 'http://127.0.0.1:9/v1', enabled: true });
-    assert.equal(route.status, 200); currentRouteId = route.body.id;
-    const current = (await request('/state')).body.agentDefinitions.find(item => item.id === id);
-    const edited = await request('/agent-definitions', { id, projectId: current.projectId, name: current.name, role: current.role, capabilities: current.capabilities, scope: current.scope, expectedVersion: 2, routeId: currentRouteId, enabled: false, maxCalls: 14, instructions: '当前已停用职责。' });
-    assert.equal(edited.status, 200); assert.equal(edited.body.version, 3); assert.equal(edited.body.routeId, currentRouteId); assert.equal(edited.body.enabled, false);
-  });
-  await check('rollback publishes a new version and retains current bindings and disabled state', async () => {
-    const rolled = await request(`/agent-definitions/${id}/rollback`, { expectedVersion: 3, version: 1 });
-    assert.equal(rolled.status, 200); assert.equal(rolled.body.version, 4); assert.equal(rolled.body.source, 'ROLLBACK'); assert.equal(rolled.body.sourceVersion, 1);
-    assert.equal(rolled.body.instructions, '只读核查并保留未知项。'); assert.equal(rolled.body.maxCalls, 8);
-    assert.equal(rolled.body.routeId, currentRouteId); assert.equal(rolled.body.enabled, false);
-    assert.equal((await request(`/agent-definitions/${id}/versions/3`)).body.maxCalls, 14);
-    assert.equal((await request(`/agent-definitions/${id}/versions/1`)).body.routeId, '');
-  });
-  await check('retrying the original rollback cannot publish a second version', async () => {
-    assert.equal((await request(`/agent-definitions/${id}/rollback`, { expectedVersion: 3, version: 1 })).status, 409);
-    const page = await request(`/agent-definitions/${id}/versions?before=0&limit=15`);
-    assert.equal(page.body.definition.version, 4); assert.deepEqual(page.body.versions.map(item => item.version), [4, 3, 2, 1]);
-  });
-  await check('version routes reject missing authentication invalid inputs and absent history', async () => {
-    for (const [path, body] of [[`/agent-definitions/${id}/versions`, undefined], [`/agent-definitions/${id}/versions/1`, undefined], [`/agent-definitions/${id}/rollback`, { expectedVersion: 4, version: 1 }]]) {
-      assert.equal((await request(path, body, false)).status, 401);
-    }
-    for (const body of [{ expectedVersion: 4, version: 1.5 }, { expectedVersion: '4', version: 1 }, { expectedVersion: 4, version: 1, enabled: true }]) {
-      assert.equal((await request(`/agent-definitions/${id}/rollback`, body)).status, 400);
-    }
-    assert.equal((await request(`/agent-definitions/${id}/versions/999`)).status, 404);
-    assert.equal((await request(`/agent-definitions/${id}/versions?before=0&limit=0`)).status, 400);
-    assert.equal((await request(`/agent-definitions/${id}/versions?before=-1&limit=1`)).status, 400);
-    assert.equal((await request('/state')).body.agentDefinitions.find(item => item.id === id).version, 4);
-  });
-  await check('concurrent rollbacks share the version CAS and publish only once', async () => {
-    const replies = await Promise.all([1, 2].map(() => request(`/agent-definitions/${id}/rollback`, { expectedVersion: 4, version: 2 })));
-    assert.deepEqual(replies.map(reply => reply.status).sort(), [200, 409]);
-    const published = replies.find(reply => reply.status === 200).body;
-    assert.equal(published.version, 5); assert.equal(published.sourceVersion, 2); assert.equal(published.maxCalls, 12);
-    assert.equal(published.enabled, false); assert.equal(published.routeId, currentRouteId);
-  });
-  await check('paged history preserves all original versions and rollback provenance', async () => {
-    const first = await request(`/agent-definitions/${id}/versions?before=0&limit=2`);
-    assert.deepEqual(first.body.versions.map(item => item.version), [5, 4]); assert.equal(first.body.next, 4);
-    const second = await request(`/agent-definitions/${id}/versions?before=${first.body.next}&limit=2`);
-    assert.deepEqual(second.body.versions.map(item => item.version), [3, 2]); assert.equal(second.body.next, 2);
-    const last = await request(`/agent-definitions/${id}/versions?before=${second.body.next}&limit=2`);
-    assert.deepEqual(last.body.versions.map(item => item.version), [1]); assert.equal(last.body.hasMore, false); assert.equal(last.body.next, 0);
-    assert.equal((await request(`/agent-definitions/${id}/versions/4`)).body.sourceVersion, 1);
-    assert.equal((await request(`/agent-definitions/${id}/versions/2`)).body.maxCalls, 12);
-  });
-  await check('template operations create no tasks or model activity', async () => {
-    const state = (await request('/state')).body;
-    assert.deepEqual(state.tasks, before.body.tasks); assert.equal(state.system.activeModels, 0);
-  });
+  const requestsBeforeRestart = calls.length;
   await stop(); await start();
-  await check('core restart retains exact definition and portable export', async () => {
-    const stored = (await request('/state')).body.agentDefinitions.find(item => item.id === id);
-    assert.equal(stored.version, 5); assert.equal(stored.maxCalls, 12);
-    assert.equal(stored.enabled, false); assert.equal(stored.routeId, currentRouteId); assert.equal(stored.sourceVersion, 2);
-    assert.deepEqual(stored.capabilities, ['read', 'search']);
-    assert.equal((await request(`/agent-definitions/${id}/versions/1`)).body.maxCalls, 8);
-    assert.deepEqual((await request(`/agent-definitions/${id}/versions?limit=15`)).body.versions.map(item => item.version), [5, 4, 3, 2, 1]);
-    assert.equal((await request(`/agent-definitions/${id}/markdown`)).status, 200);
+  await check('restart preserves original publication receipt historical versions and never replays trials', async () => {
+    assert.deepEqual(await api(`/agent-definition-candidates/${candidate.id}/publish`, firstPublication), firstReceipt);
+    const current = (await api('/state')).agentDefinitions.find(value => value.id === definitionId); assert.equal(current.version, 4); assert.equal(current.sourceVersion, 1);
+    assert.deepEqual((await api(`/agent-definitions/${definitionId}/versions?limit=15`)).versions.map(value => value.version), [4, 3, 2, 1]);
+    const recovered = await api(`/tasks/${sample.id}/agent-definition-trials?requestId=${trialFacts[0].start.requestId}`); assert.equal(recovered.trials.length, 1); assert.equal(recovered.trials[0].id, firstTrial.id);
+    assert.equal(calls.length, requestsBeforeRestart); assert.deepEqual(fixtureErrors, []);
   });
-} catch (failure) { error = { name: failure.name, message: failure.message }; }
-finally { await stop(); }
-for (const lifecycle of lifecycles) delete lifecycle.closed;
-const jarUnchanged = createHash('sha256').update(readFileSync(jar)).digest('hex') === jarDigest;
-const passed = !error && jarUnchanged && checks.length === 17 && lifecycles.length === 2
+  completed = true;
+} catch (failure) { error = { name: failure.name, message: failure.message, stack: failure.stack }; }
+finally { await stop(); await new Promise(done => model.close(done)); }
+const jarUnchanged = hash(readFileSync(jar)) === jarDigest;
+const passed = completed && !error && jarUnchanged && fixtureErrors.length === 0 && lifecycles.length === 2
   && lifecycles.every(item => !item.forced && !item.stopUnconfirmed && item.exit?.code === 0 && item.close?.code === 0);
-const receipt = { version, directory, recordedAt: new Date().toISOString(), status: passed ? 'passed' : 'failed',
-  jarSha256: jarDigest, jarUnchanged, checks, lifecycles, error };
+const receipt = { version, directory, recordedAt: new Date().toISOString(), status: passed ? 'passed' : 'failed', scope: 'LOCAL_DETERMINISTIC_HTTP_WITH_REAL_JAR_WORKERS_SQLITE_GIT; NOT_EXTERNAL_PROVIDER_OR_BUSINESS_QUALITY_ACCEPTANCE',
+  driverSha256: hash(driverSource), jarSha256: jarDigest, jarUnchanged, checks, lifecycles, calls, trialFacts, fixtureErrors, error };
 writeFileSync(join(directory, 'receipt.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
-console.log(JSON.stringify(receipt));
-process.exitCode = passed && receipt.jarUnchanged ? 0 : 1;
+console.log(JSON.stringify({ version, directory, status: receipt.status, checks: checks.length, passed: checks.filter(value => value.passed).length, lifecycles, error }));
+process.exitCode = passed ? 0 : 1;
