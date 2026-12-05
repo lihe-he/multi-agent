@@ -33,6 +33,10 @@ p.resource-identifiers { display: block; font-family: Consolas, monospace; font-
 .resource-lease-record + .resource-lease-record { padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--border); }
 .resource-cycle-edges { padding-left: 20px; }
 .resource-cycle-edges > li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.external-wait-diagnostics { min-width: 0; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+.external-wait-diagnostics > h3 { color: var(--text); font-size: 13px; }
+.external-recorded-processes { list-style: none; margin: 0; padding: 0; }
+.external-recorded-processes > li + li { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
 @media (max-width: 700px) {
   .resource-diagnostic-heading { flex-direction: column; gap: 12px; }
   .resource-dependency { grid-template-columns: minmax(0, 1fr); gap: 8px; }

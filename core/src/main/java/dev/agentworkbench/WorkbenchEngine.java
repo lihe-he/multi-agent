@@ -159,6 +159,23 @@ public class WorkbenchEngine {
     }
     LanguageAnalysisSupervisor languageAnalysis() { return languageAnalysis; }
     public Map<String, Object> processRecovery() { return processLedger.snapshot(); }
+
+    /**
+     * 各段独立读取现存观察；不取得派发门锁，也不执行停止、恢复或接管。
+     */
+    public Map<String, Object> externalResourceWaits(int limit) {
+        if (limit < 1 || limit > 200) throw new ApiException(400, "外部等待诊断条数应为 1 至 200");
+        if (mcp == null) throw new ApiException(503, "MCP 诊断服务未初始化");
+        Map<String, Object> segments = mcp.externalWaitSegments(limit);
+        segments.put("processGates", processLedger.persistedRecoveryCandidates(limit));
+        segments.put("workspaceProtections", workspaceWrites.protectionSnapshot(limit));
+        return obj("protocolVersion", 1, "scope", "LOCAL_MCP_WAITS_AND_PERSISTED_GATES", "capturedAt", now(),
+            "coreSessionId", store.coreSessionId(), "limit", limit,
+            "coverage", obj("atomicAcrossSegments", false, "atomicWithServerLock", false, "volatileWaitsRestored", false,
+                "osProcessesProbed", false, "workspaceLocksProbed", false, "remoteInternalsObserved", false, "cycleDetectionScope", "RESOURCE_MANAGER_ONLY"),
+            "segments", segments);
+    }
+
     public Map<String, Object> processSession(String id) { return processLedger.detail(id); }
     public List<Map<String, Object>> taskProcessSessions(String taskId) { store.get("task", taskId); return processLedger.taskSessions(taskId); }
     public List<Map<String, Object>> taskProcessObservations(String taskId) { store.get("task", taskId); return processLedger.taskObservations(taskId); }

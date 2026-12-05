@@ -3,6 +3,7 @@ package dev.agentworkbench.mcp;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.ApiException;
 import dev.agentworkbench.ExecutionStore;
+import dev.agentworkbench.ExternalWaitDiagnostics;
 import dev.agentworkbench.WorkbenchCatalog;
 import dev.agentworkbench.WorkbenchVersion;
 import dev.agentworkbench.ResourceManager;
@@ -43,6 +44,7 @@ public class McpManager {
     private volatile boolean observing = true;
     private final Map<String, String> tokens = new ConcurrentHashMap<>();
     private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
+    private final McpInvocationRegistry invocations = new McpInvocationRegistry();
 
     public McpManager(ExecutionStore store, ObjectMapper mapper, WorkbenchCatalog catalog) { this(store, mapper, catalog, new ResourceManager()); }
 
@@ -97,12 +99,33 @@ public class McpManager {
 
     public List<Map<String, Object>> list() { return store.list("mcpServer").stream().map(this::visible).toList(); }
 
+    /**
+     * 服务调用观察和持久门禁分别采样，读取不参与锁竞争或停止确认。
+     */
+    public Map<String, Object> externalWaitSegments(int limit) {
+        if (limit < 1 || limit > 200) throw new ApiException(400, "外部等待诊断条数应为 1 至 200");
+        Map<String, Object> segments = invocations.snapshot(limit);
+        String capturedAt;
+        List<Map<String, Object>> gates;
+        synchronized (store) {
+            capturedAt = now();
+            gates = store.list("mcpOperation").stream().filter(operation -> Set.of("PREPARED", "DISPATCHED", "UNKNOWN").contains(str(operation, "state")))
+                .map(operation -> obj("operationId", str(operation, "id"), "serverId", str(operation, "serverId"), "serverIdentity", str(operation, "identity"),
+                    "serverConfigVersion", operation.get("configVersion") instanceof Number version ? version.longValue() : null,
+                    "state", str(operation, "state"), "dispatchState", str(operation, "dispatchState"), "stopState", str(operation, "stopState"),
+                    "canReconcile", bool(operation, "canReconcile", false), "createdAt", str(operation, "createdAt"), "source", ExternalWaitDiagnostics.source(operation))).toList();
+        }
+        segments.put("mcpGates", ExternalWaitDiagnostics.segment("PERSISTED_MCP_OPERATION_GATES", capturedAt, "ORIGINAL_PERSISTED_OPERATION_STATE", gates, limit));
+        return segments;
+    }
+
     public Map<String, Object> probe(String serverId) {
-        try (var serviceLease = acquireServer(serverId, () -> false)) {
+        try (var serviceLease = acquireServer(serverId, () -> false, "PROBE", "", null, Map.of())) {
             requireServerResolved(serverId);
             Map<String, Object> server = store.get("mcpServer", serverId);
+            serviceLease.invocation.identify(str(server, "identity"), num(server, "version", 0), Map.of());
             if (!bool(server, "enabled", false)) { throw new ApiException(409, "MCP 服务已停用"); }
-            try (var transport = openTransport(server, () -> false, Duration.ofSeconds(30), null)) {
+            try (var transport = openTransport(server, () -> false, Duration.ofSeconds(30), null, serviceLease.invocation)) {
                 Map<String, Object> discovery = discover(server, transport);
                 persistDiscovery(server, discovery);
                 return discovery;
@@ -121,7 +144,7 @@ public class McpManager {
      * 交互工具调用先核验最新定义；请求编号在同一服务内去重。
      */
     public Map<String, Object> call(String serverId, Map<String, Object> input) {
-        try (var serviceLease = acquireServer(serverId, () -> false)) {
+        try (var serviceLease = acquireServer(serverId, () -> false, "INTERACTIVE", "", null, Map.of())) {
             requireServerResolved(serverId);
             Map<String, Object> server = store.get("mcpServer", serverId);
             String projectId = required(input, "projectId", 100), tool = required(input, "name", 200), requestId = required(input, "requestId", 100);
@@ -130,6 +153,7 @@ public class McpManager {
             String taskId = str(input, "taskId");
             if (!taskId.isBlank() && !projectId.equals(str(store.get("task", taskId), "projectId"))) { throw new ApiException(403, "任务不属于授权项目"); }
             if (!taskId.isBlank()) { throw new ApiException(403, "任务内 MCP 只能通过固定授权动作入口派发"); }
+            serviceLease.invocation.identify(str(server, "identity"), num(server, "version", 0), obj("taskId", "", "projectId", projectId));
             String expectedVersion = required(input, "definitionVersion", 128);
             Map<String, Object> arguments = map(input, "arguments");
             String operationId = hash(obj("server", serverId, "request", requestId));
@@ -142,8 +166,9 @@ public class McpManager {
             Map<String, Object> operation = obj("id", operationId, "requestId", requestId, "serverId", serverId, "identity", server.get("identity"), "projectId", projectId, "taskId", taskId,
                 "tool", tool, "definitionVersion", expectedVersion, "argumentKeys", new ArrayList<>(arguments.keySet()), "argumentHash", hash(arguments),
                 "state", "PREPARED", "dispatchState", "NOT_SENT", "stopState", "UNCONFIRMED", "createdAt", now());
+            operation.put("configVersion", server.get("version"));
             boolean sent = false;
-            try (var transport = openTransport(server, () -> false, Duration.ofSeconds(30), operation)) {
+            try (var transport = openTransport(server, () -> false, Duration.ofSeconds(30), operation, serviceLease.invocation)) {
                 Map<String, Object> discovery = discover(server, transport);
                 persistDiscovery(server, discovery);
                 if (!expectedVersion.equals(str(discovery, "definitionVersion"))) { throw new ApiException(409, "MCP 工具定义已变化，请重新检查工具与授权后使用新版本"); }
@@ -188,7 +213,9 @@ public class McpManager {
         if (cancelled.getAsBoolean()) return obj("state", "CANCELLED", "error", "任务已请求停止，MCP 动作未派发");
         String serverId = str(binding, "serverId"), actionKey = str(binding, "actionKey");
         String operationId = hash(obj("taskId", taskId, "actionKey", actionKey));
-        try (var serviceLease = acquireServer(serverId, cancelled)) {
+        Map<String, Object> invocationSource = new LinkedHashMap<>(ExternalWaitDiagnostics.source(task));
+        invocationSource.putAll(source); invocationSource.put("taskId", taskId); invocationSource.put("projectId", task.get("projectId"));
+        try (var serviceLease = acquireServer(serverId, cancelled, "FIXED_TASK", str(binding, "identity"), num(binding, "configVersion", 0), invocationSource)) {
             task = store.get("task", taskId);
             if (!source.isEmpty()) store.agentToolSource(taskId, str(source, "agentRunId"), str(source, "modelRequestId"), str(source, "toolCallId"));
             McpTaskPolicy.assertCurrent(store, task);
@@ -208,9 +235,11 @@ public class McpManager {
                 "inputSummary", "固定参数键：" + String.join(", ", map(binding, "fixedArguments").keySet()),
                 "state", "PREPARED", "dispatchState", "NOT_SENT", "stopState", "UNCONFIRMED", "canReconcile", false, "createdAt", now());
             operation.putAll(source);
+            operation.put("configVersion", binding.get("configVersion"));
             store.beginMcpOperation(taskId, operation, authVersion, timeout);
+            serviceLease.invocation.operationPersisted(operation);
             boolean sent = false;
-            try (var transport = openTransport(server, cancelled, Duration.ofMillis(timeout), operation)) {
+            try (var transport = openTransport(server, cancelled, Duration.ofMillis(timeout), operation, serviceLease.invocation)) {
                 Map<String, Object> discovery = discover(server, transport);
                 if (!str(binding, "definitionVersion").equals(str(discovery, "definitionVersion"))) throw new ApiException(409, "MCP 工具定义已变化，派发已阻止");
                 Map<String, Object> latestTask = store.get("task", taskId);
@@ -245,24 +274,54 @@ public class McpManager {
     /**
      * 服务串行等待响应根取消；拿到锁后复验账本，避免沿用等待前的状态。
      */
-    private ServiceLease acquireServer(String serverId, BooleanSupplier cancelled) {
+    private ServiceLease acquireServer(String serverId, BooleanSupplier cancelled, String kind, String serverIdentity, Integer configVersion, Map<String, Object> source) {
         ReentrantLock lock = locks.computeIfAbsent(serverId, ignored -> new ReentrantLock(true));
+        McpInvocationRegistry.Invocation invocation = invocations.begin(serverId, kind, serverIdentity, configVersion, source);
+        boolean acquired = false, granted = false;
         try {
             while (true) {
                 if (cancelled.getAsBoolean()) { throw new CancellationException("MCP 服务等待已停止"); }
                 if (lock.tryLock(100, TimeUnit.MILLISECONDS)) {
-                    if (cancelled.getAsBoolean()) { lock.unlock(); throw new CancellationException("MCP 服务等待已停止"); }
-                    return new ServiceLease(lock);
+                    acquired = true;
+                    invocation.acquired();
+                    if (cancelled.getAsBoolean()) throw new CancellationException("MCP 服务等待已停止");
+                    granted = true;
+                    return new ServiceLease(lock, invocation);
                 }
+                invocation.waiting();
             }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt(); throw new CancellationException("MCP 服务等待被中断");
+        } finally {
+            if (!granted) {
+                try {
+                    if (acquired) {
+                        invocation.releasing();
+                        lock.unlock();
+                    }
+                }
+                finally { invocation.finished(); }
+            }
         }
     }
 
-    private record ServiceLease(ReentrantLock lock) implements AutoCloseable {
+    private static final class ServiceLease implements AutoCloseable {
+        private final ReentrantLock lock;
+        private final McpInvocationRegistry.Invocation invocation;
+        private boolean closed;
+
+        private ServiceLease(ReentrantLock lock, McpInvocationRegistry.Invocation invocation) {
+            this.lock = lock;
+            this.invocation = invocation;
+        }
+
         @Override
-        public void close() { lock.unlock(); }
+        public void close() {
+            if (closed) return;
+            closed = true;
+            invocation.releasing();
+            try { lock.unlock(); } finally { invocation.finished(); }
+        }
     }
 
     private Map<String, Object> unknownMcp(String taskId, Map<String, Object> operation, String reason) {
@@ -286,13 +345,14 @@ public class McpManager {
         McpTransport open(Map<String, Object> server, String token, ObjectMapper mapper, BooleanSupplier cancelled, Duration timeout) throws Exception;
     }
 
-    private ManagedTransport openTransport(Map<String, Object> server, BooleanSupplier cancelled, Duration timeout, Map<String, Object> operation) throws Exception {
+    private ManagedTransport openTransport(Map<String, Object> server, BooleanSupplier cancelled, Duration timeout, Map<String, Object> operation, McpInvocationRegistry.Invocation invocation) throws Exception {
         processLedger.requireDispatch();
-        var lease = resources.acquire(resourceRequest(server), cancelled);
+        var lease = resources.acquire(invocation.owner(), resourceRequest(server), cancelled);
+        invocation.resourceGranted(lease.snapshot());
         ManagedProcessLedger.Tracking tracking = null;
         try {
             processLedger.requireDispatch();
-            if (operation != null) { operation.put("transport", server.get("transport")); store.put("mcpOperation", operation); }
+            if (operation != null) { operation.put("transport", server.get("transport")); store.put("mcpOperation", operation); invocation.operationPersisted(operation); }
             McpTransport delegate;
             if (trackNativeProcesses && "STDIO".equals(str(server, "transport"))) {
                 Map<String, Object> source = obj("serverId", server.get("id"), "serverIdentity", server.get("identity"));
@@ -302,16 +362,16 @@ public class McpManager {
                 if (operation != null) { operation.put("processSessionId", tracking.id()); store.put("mcpOperation", operation); }
                 delegate = McpTransport.open(server, tokens.getOrDefault(str(server, "id"), ""), mapper, cancelled, timeout, tracking);
             } else delegate = transportFactory.open(server, tokens.getOrDefault(str(server, "id"), ""), mapper, cancelled, timeout);
-            var managed = new ManagedTransport(str(server, "id"), delegate, lease, operation);
+            var managed = new ManagedTransport(str(server, "id"), delegate, lease, operation, invocation);
             transports.put(str(server, "id"), managed);
             return managed;
         } catch (Exception exception) {
             if (tracking != null) { try { tracking.failed(); } catch (RuntimeException ignored) { } }
             if (exception instanceof McpTransport.LaunchFailure failure) {
-                var managed = new ManagedTransport(str(server, "id"), failure.transport, lease, operation);
+                var managed = new ManagedTransport(str(server, "id"), failure.transport, lease, operation, invocation);
                 transports.put(str(server, "id"), managed);
                 try { managed.close(); } catch (RuntimeException cleanup) { exception.addSuppressed(cleanup); }
-            } else lease.close();
+            } else { lease.close(); invocation.resourceReleased(lease.leaseId()); }
             throw exception;
         }
     }
@@ -324,12 +384,14 @@ public class McpManager {
         private final McpTransport delegate;
         private final ResourceManager.Lease lease;
         private final String operationId;
+        private final McpInvocationRegistry.Invocation invocation;
         private final ReentrantLock stopLock = new ReentrantLock();
         private boolean closed;
         private boolean released;
+        private String closeRequestedAt = "";
 
-        private ManagedTransport(String serverId, McpTransport delegate, ResourceManager.Lease lease, Map<String, Object> operation) {
-            this.serverId = serverId; this.delegate = delegate; this.lease = lease; this.operationId = operation == null ? "" : str(operation, "id");
+        private ManagedTransport(String serverId, McpTransport delegate, ResourceManager.Lease lease, Map<String, Object> operation, McpInvocationRegistry.Invocation invocation) {
+            this.serverId = serverId; this.delegate = delegate; this.lease = lease; this.operationId = operation == null ? "" : str(operation, "id"); this.invocation = invocation;
         }
 
         @Override public Map<String, Object> request(String method, Map<String, Object> params) throws Exception { processLedger.requireDispatch(); return delegate.request(method, params); }
@@ -341,7 +403,12 @@ public class McpManager {
             stopLock.lock();
             try {
                 if (released) return true;
-                if (!closed || !delegate.stopConfirmed()) return false;
+                if (!closed) return false;
+                boolean stopped;
+                try { stopped = delegate.stopConfirmed(); }
+                catch (RuntimeException exception) { invocation.stopObserved(lease.snapshot(), closeRequestedAt, false, now()); throw exception; }
+                invocation.stopObserved(lease.snapshot(), closeRequestedAt, stopped, now());
+                if (!stopped) return false;
                 synchronized (store) {
                     Map<String, Object> current = operationId.isBlank() ? null : store.find("mcpOperation", operationId);
                     if (current != null) {
@@ -351,6 +418,7 @@ public class McpManager {
                     }
                 }
                 lease.close(); transports.remove(serverId, this);
+                invocation.resourceReleased(lease.leaseId());
                 released = true;
                 return true;
             } finally { stopLock.unlock(); }
@@ -360,6 +428,7 @@ public class McpManager {
         public void close() {
             stopLock.lock();
             try {
+                if (closeRequestedAt.isBlank()) closeRequestedAt = now();
                 try { delegate.close(); }
                 finally {
                     closed = true;

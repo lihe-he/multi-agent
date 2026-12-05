@@ -4,13 +4,17 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发候选版本为 **0.2.0-alpha.61**。“资源与设置 → 资源与运行状态”可以登记适用于明确项目的 Workflow 逻辑容量，并在流程节点的 `resources` 中引用稳定编号。任务固定资源版本；实际节点在首次 Worker 动作前申请整组预约，完整收尾后释放。等待时取消不发送该节点的模型请求或扣减预算；UNKNOWN 保留原预约，核心重启后恢复原租约身份，核对原任务、进程和外部效果后才显式释放。容量、项目范围及完整边界见[节点资源预约协议](./docs/stage-resource-contract.md)。
+当前开发候选版本为 **0.2.0-alpha.62**。“资源与设置 → 资源与运行状态 → 外部等待与保护”显示实际 MCP 服务持有者、等待者、保留传输，以及原 MCP 门禁、进程恢复候选和写入保护。刷新分别读取容量与外部诊断；等待取消只移除原等待调用，响应丢失继续保留 UNKNOWN，核心重启后沿原账本核对。进程和写保护记录是历史事实，页面不探测当前系统锁或远端状态，也不自动释放。完整范围见[外部等待与保护协议](./docs/external-waits-contract.md)。
+
+同一设置页可以登记适用于明确项目的 Workflow 逻辑容量，并在流程节点的 `resources` 中引用稳定编号。任务固定资源版本；实际节点在首次 Worker 动作前申请整组预约，完整收尾后释放。等待时取消不发送该节点的模型请求或扣减预算；UNKNOWN 保留原预约，核心重启后恢复原租约身份，核对原任务、进程和外部效果后才显式释放。容量、项目范围及完整边界见[节点资源预约协议](./docs/stage-resource-contract.md)。
 
 同一设置页可以读取实际持有租约、待申请动作、Team 依赖、资源不足与最近的循环拒绝，并核对原任务和 AgentRun。容量感知检测只拒绝最新尚未派发的闭环等待，原租约与写入保护由原执行收尾。快照通过手动刷新更新，断连和连接切换清除旧数据；恢复校验失败会显示新资源准入已封闭。范围见[资源诊断约定](./docs/resource-diagnostics-contract.md)。完整 T25、T26 仍须完成自然反向资源链、外部保护等待图及远端 UNKNOWN 的全局占用验收。
 
 职责编辑、Markdown 导入与历史恢复先建立不可变候选，选取已确认且完整收尾的样例，核对权限、范围、路由和调用上限后，在独立 Git 副本真实试运行，再明确发布正式版本。首版以实际工具回执核对 read/search/write；命令、委派、MCP 等未覆盖能力会阻止发布。试运行沿用样例原根累计开发预算，保留验证预留；旧任务与 Workflow 继续使用原固定职责快照。纯停用仍可即时撤权，回执未确认时先沿稳定编号读取原事实。版本浏览、完整预览和 `.md` 导出继续保留，范围与入口见[职责协议](./docs/team-contract.md)。
 
-Workflow 的只读 `REFLECT` 和有界证据核查沿用原预算，进入核查后撤销原阶段输入桥；不同提案文本不被解释为独立证据。具体边界见[流程协议](./docs/workflow-contract.md)。alpha.61 的生产 Web 431/431 与真实节点资源 HTTP、Worker、重启及生产浏览器 10/10 项检查通过；准确核心、最终包及原失败分别见[本版验收范围](./docs/qa/alpha61-stage-resources-win32.json)。alpha.60 原提交的[三平台 CI 记录](./docs/qa/alpha60-ci-12ef3cd.json)为 Windows/Ubuntu 成功、macOS 一项连接初始化失败；本版增加阶段诊断，原五秒期限继续覆盖配置请求与正文解析，尚未证实 macOS 原失败的具体原因。
+Workflow 的只读 `REFLECT` 和有界证据核查沿用原预算，进入核查后撤销原阶段输入桥；不同提案文本不被解释为独立证据。具体边界见[流程协议](./docs/workflow-contract.md)。alpha.62 的九类核心定向共 109 项（108 通过、1 条件跳过），完整生产 Web 451/451、真实 MCP HTTP/Worker/重启及生产浏览器 9/9 项检查、同最终 JAR 原协议 41/41 通过。原两项页面选择器失败及精确修正分别保留，准确范围见[本版验收记录](./docs/qa/alpha62-external-waits-win32.json)。alpha.61 的[节点资源验收](./docs/qa/alpha61-stage-resources-win32.json)继续按原范围保留，完整 T25/T26 和首发里程碑仍未完成。
+
+alpha.61 准确提交的原 CI attempt 1 已自然结束：Windows、Ubuntu 成功，macOS 完整核心零失败/错误，但生产 Web 430 通过、1 失败。原附件确认配置正文读取超时后没有发送 `/api/state`，职责列表未初始化；有效配置在网络侧已完整返回，正文处理延迟的底层原因仍未确定。后续跳过步骤及原失败见[原 CI 回执](./docs/qa/alpha61-ci-3eb6c00.json)，不以本机 alpha.62 通过推定该问题已修复。
 
 知识页的公共 TypeScript 符号查询已支持定义与引用续查，沿用固定 5.7.2 引擎、不可变输入、当前授权及原查询视图。正常异步状态变化会重新核验，持续竞争、失效授权和损坏证明仍明确拒绝。查询可以分页、重开读取并选入项目任务；缺配置、超限、取消、失败和停止未知均保存独立状态。任务查询 API 仅分析当前获准的 READY 工作区。范围与运行入口见[公共符号查询约定](./docs/public-symbol-query-contract.md)。
 
@@ -129,6 +133,8 @@ npm run start
 `npm run test:diff-view` 使用当前最终 Jar、原独立 Worker、真实 clone/worktree 和生产 Web，检查文件修改、原/新行号、旧接口与交付补丁、实际二进制/排除/大小/行限制、版本及 HEAD 冲突、窄屏和显式刷新，并独立核验原 PID/出生停止。实际集成与浏览器协议夹具证据分别保存。
 
 `npm run test:checkpoints` 使用普通最终 Jar、原 Worker 和生产 Web，验证 clone/worktree 的实际文件/index保存、工具请求来源、稳定历史分页、过期预览零写入、撤销与用户后续文件保全、重新验证状态和完整引用 ZIP。两处 SQLite 回执故障分别保留原 APPLIED/ACK/UNKNOWN，重启核对原身份并检查零重放；本机确定性模型、故障注入源码、编译类和完整现场按每次独立运行保存。
+
+构建当前核心和生产 Web 后，`node tools/external-waits-smoke.mjs` 使用独立数据目录、真实 Worker、本地模型与 MCP HTTP 及生产页面，检查原服务等待取消、同调用继续、UNKNOWN、同数据目录重启及原任务显式核对。输出保存实际请求实体、原始来源、自然退出、PID/出生探针和两种宽度截图；它不证明远端费用停止、原生 stdio 未确认停止或完整外部等待环。
 
 `npm run test:previews` 检查端口与导航策略、窄 IPC、配置同步和清理失败边界。`npm run test:previews:native` 启动实际开发桌面、核心与 Worker，用本地 HTTP 登录夹具检查持久 Cookie、项目/会话隔离、多标签、弹窗暂停、站点清理、代次账本与撤权。完成 `npm run package:prepared` 后，`npm run test:previews:packaged` 核对包内 Jar、JRE 与全部桌面/Web 字节，移除 PATH 中的外部 Java/Node 后对实际发行程序运行相同九组检查。两个原生入口在 Linux 均需虚拟显示；安装器生命周期、外部 OAuth 与远程转发分别验收。
 

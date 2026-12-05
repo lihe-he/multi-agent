@@ -116,6 +116,15 @@ public class WorkbenchController {
             "rejectedCycles", obj("total", snapshot.rejectedCycles().size(), "items", cycles));
     }
 
+    /**
+     * 本机 MCP 等待与原持久门禁逐段采样，不推断未登记的资源申请。
+     */
+    @GetMapping("/resources/external-waits")
+    public Map<String, Object> externalResourceWaits(@RequestParam(defaultValue = "50") int limit) {
+        if (limit < 1 || limit > 200) throw new ApiException(400, "外部等待诊断条数应为 1 至 200");
+        return engine.externalResourceWaits(limit);
+    }
+
     @GetMapping("/stage-resources")
     public Map<String, Object> stageResources(@RequestParam(defaultValue = "") String projectId) {
         return catalog.workflows().stageResources().list(projectId);

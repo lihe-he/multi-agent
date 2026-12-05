@@ -7,6 +7,8 @@ import dev.agentworkbench.ApiException;
 import dev.agentworkbench.ExecutionStore;
 import dev.agentworkbench.WorkbenchCatalog;
 import dev.agentworkbench.ResourceManager;
+import dev.agentworkbench.ResourceManager.LeaseSnapshot;
+import dev.agentworkbench.ResourceManager.ResourceOwner;
 import dev.agentworkbench.WorkbenchEngine;
 import dev.agentworkbench.PlanValidator;
 import dev.agentworkbench.ManagedProcessLedger;
@@ -353,6 +355,13 @@ class McpIntegrationTest {
             assertEquals(definitionChanged ? 0 : 1, calls.get());
             if (!definitionChanged) assertTrue(operation.containsKey("result"), "A received result must remain available during cleanup uncertainty");
             assertEquals(1, resources.snapshot().get("process")); assertEquals(1, resources.snapshot().get("tool"));
+            Map<String, Object> external = manager.externalWaitSegments(50);
+            assertEquals(0, num(map(external, "serviceHolders"), "total", -1));
+            Map<String, Object> retained = objects(map(external, "retainedTransports").get("items")).getFirst();
+            assertEquals(str(operation, "id"), str(retained, "operationId"));
+            assertEquals("retained", str(map(retained, "source"), "taskId"));
+            assertFalse(bool(retained, "stopConfirmed", true));
+            assertFalse(bool(retained, "capacityReleased", true));
             assertEquals(409, assertThrows(ApiException.class, () -> manager.probe(serverId)).status());
             store.editTask("retained", task -> task.put("state", "UNKNOWN"), "TEST", "Unknown stop");
             WorkspaceRuntime engineRuntime = mock(WorkspaceRuntime.class);
@@ -381,6 +390,7 @@ class McpIntegrationTest {
     void fixedActionWaitingForServiceCanCancelWithoutBudgetOrDispatch() throws Exception {
         var saved = manager.save(httpConfiguration()); String serverId = str(saved, "id"); var discovery = manager.probe(serverId);
         String alias = fixedTask("waiting-task", saved, discovery);
+        String continuingAlias = fixedTask("continuing-task", saved, discovery);
         callEntered = new CountDownLatch(1); releaseCall = new CountDownLatch(1);
         AtomicBoolean cancelled = new AtomicBoolean(); CountDownLatch waiting = new CountDownLatch(2);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -391,15 +401,139 @@ class McpIntegrationTest {
                     waiting.countDown(); return cancelled.get();
                 }));
                 assertTrue(waiting.await(2, TimeUnit.SECONDS), "Waiting must check cancellation while the service remains busy");
+                Map<String, Object> snapshot = awaitServiceWaiters(1);
+                Map<String, Object> held = objects(map(snapshot, "serviceHolders").get("items")).getFirst();
+                Map<String, Object> queued = objects(map(snapshot, "serviceWaiters").get("items")).getFirst();
+                assertEquals(str(held, "invocationId"), str(queued, "holderInvocationId"));
+                assertEquals("FIXED_TASK", str(queued, "invocationKind"));
+                assertEquals("waiting-task", str(map(queued, "source"), "taskId"));
+                assertEquals("", str(queued, "operationId")); assertNull(queued.get("resourceLease"));
+                LeaseSnapshot heldLease = (LeaseSnapshot) held.get("resourceLease");
+                ResourceOwner heldOwner = (ResourceOwner) held.get("owner");
+                assertEquals("", heldLease.owner().operationId(), "Interactive RM grant precedes operation persistence");
+                assertEquals(str(held, "operationId"), heldOwner.operationId());
+                assertFalse(heldOwner.operationId().isBlank()); assertEquals(heldOwner.ownerId(), heldLease.owner().ownerId());
+                var continuing = executor.submit(() -> manager.invokeFixedTool("continuing-task", "IMPLEMENT", continuingAlias, () -> false));
+                Map<String, Object> bothWaiting = awaitServiceWaiters(2);
+                Map<String, Object> otherWaiter = objects(map(bothWaiting, "serviceWaiters").get("items")).stream()
+                    .filter(item -> "continuing-task".equals(str(map(item, "source"), "taskId"))).findFirst().orElseThrow();
                 cancelled.set(true);
                 assertEquals("CANCELLED", str(waiter.get(2, TimeUnit.SECONDS), "state"));
+                Map<String, Object> afterCancel = manager.externalWaitSegments(50);
+                assertEquals(1, num(map(afterCancel, "serviceWaiters"), "total", -1));
+                assertEquals(str(otherWaiter, "invocationId"), str(objects(map(afterCancel, "serviceWaiters").get("items")).getFirst(), "invocationId"));
+                assertEquals(str(held, "invocationId"), str(objects(map(afterCancel, "serviceHolders").get("items")).getFirst(), "invocationId"));
                 assertFalse(holder.isDone(), "Cancellation must not wait for the unrelated call");
                 assertEquals(1, calls.get());
                 assertEquals(0, num(map(store.get("task", "waiting-task"), "mcpBudget"), "usedCalls", -1));
                 assertTrue(store.list("mcpOperation").stream().noneMatch(item -> "waiting-task".equals(str(item, "taskId"))));
                 releaseCall.countDown(); assertEquals("ACKNOWLEDGED", str(holder.get(3, TimeUnit.SECONDS), "state"));
+                assertEquals("ACKNOWLEDGED", str(continuing.get(3, TimeUnit.SECONDS), "state"));
             } finally { releaseCall.countDown(); }
         }
+    }
+
+    @Test
+    void sameActorConcurrentFixedCallsKeepOriginalSourcesAndIndependentInvocationOwners() throws Exception {
+        ResourceManager resources = new ResourceManager();
+        manager.stopObservers(); manager = new McpManager(store, mapper, catalog, resources);
+        var saved = manager.save(httpConfiguration());
+        String serverId = str(saved, "id"), taskId = "actor-fixed", alias = fixedTask(taskId, saved, manager.probe(serverId));
+        store.put("agentRun", obj("id", "original-actor", "taskId", taskId, "rootTaskId", taskId, "kind", "IMPLEMENT", "state", "RUNNING",
+            "readOnly", false, "permissions", obj("capabilities", List.of("read", "write", "mcp"), "readScopeLayers", List.of(List.of("**")), "writeScopeLayers", List.of(List.of("**"))),
+            "taskExecutionId", "original-execution", "dispatchActionId", "original-dispatch", "workspaceWriteLeaseId", "original-writer",
+            "workerId", "original-worker", "workerEpoch", 7, "executionNodeId", "original-node", "executorPid", 345L,
+            "processStartedAt", "original-birth", "definitionVersion", 3, "bindingVersion", 4));
+        store.put("modelRequest", obj("id", "original-request", "taskId", taskId, "agentRunId", "original-actor", "state", "SUCCEEDED"));
+        callEntered = new CountDownLatch(1); releaseCall = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            try {
+                var first = executor.submit(() -> manager.invokeFixedTool(taskId, "IMPLEMENT", alias, "original-actor", "original-request", "first-tool-call", () -> false));
+                assertTrue(callEntered.await(3, TimeUnit.SECONDS));
+                var second = executor.submit(() -> manager.invokeFixedTool(taskId, "IMPLEMENT", alias, "original-actor", "original-request", "second-tool-call", () -> false));
+                Map<String, Object> snapshot = awaitServiceWaiters(1);
+                Map<String, Object> holder = objects(map(snapshot, "serviceHolders").get("items")).getFirst();
+                Map<String, Object> waiter = objects(map(snapshot, "serviceWaiters").get("items")).getFirst();
+                ResourceOwner heldOwner = (ResourceOwner) holder.get("owner"), waitingOwner = (ResourceOwner) waiter.get("owner");
+                assertNotEquals(heldOwner.ownerId(), waitingOwner.ownerId());
+                assertEquals("mcp-invocation:" + str(holder, "invocationId"), heldOwner.ownerId());
+                assertEquals("original-actor", heldOwner.agentRunId()); assertEquals("original-actor", waitingOwner.agentRunId());
+                assertEquals("original-execution", heldOwner.taskExecutionId());
+                assertEquals("original-request", str(map(waiter, "source"), "modelRequestId"));
+                assertEquals("second-tool-call", str(map(waiter, "source"), "toolCallId"));
+                assertEquals("first-tool-call", str(map(holder, "source"), "toolCallId"));
+                assertEquals("original-worker", str(map(waiter, "source"), "workerId"));
+                assertEquals(3L, map(waiter, "source").get("definitionVersion")); assertEquals(4L, map(waiter, "source").get("bindingVersion"));
+                assertEquals(num(saved, "version", -1), num(waiter, "serverConfigVersion", -2));
+                LeaseSnapshot heldLease = (LeaseSnapshot) holder.get("resourceLease");
+                assertEquals(heldOwner, heldLease.owner()); assertEquals(heldLease.leaseId(), resources.diagnostics().holders().getFirst().leaseId());
+                assertTrue(resources.diagnostics().rejectedCycles().isEmpty());
+                assertEquals(1, store.list("mcpOperation").size());
+                assertEquals(1, num(map(store.get("task", taskId), "mcpBudget"), "usedCalls", -1));
+                releaseCall.countDown();
+                assertEquals("ACKNOWLEDGED", str(first.get(3, TimeUnit.SECONDS), "state"));
+                assertTrue(bool(second.get(3, TimeUnit.SECONDS), "deduplicated", false));
+                assertEquals(1, calls.get()); assertTrue(resources.diagnostics().holders().isEmpty());
+                assertEquals(0, num(map(manager.externalWaitSegments(50), "serviceHolders"), "total", -1));
+                assertEquals("first-tool-call", str(store.list("mcpOperation").getFirst(), "toolCallId"));
+            } finally { releaseCall.countDown(); }
+        }
+    }
+
+    @Test
+    void confirmedStopWithFailedPersistenceRetainsOriginalCapacityAndReadOnlyStopFacts() throws Exception {
+        ResourceManager resources = new ResourceManager(); AtomicBoolean rejectStopReceipt = new AtomicBoolean();
+        AtomicInteger stopChecks = new AtomicInteger(), failedWrites = new AtomicInteger();
+        manager.stopObservers(); store = spy(store);
+        doAnswer(invocation -> {
+            Map<String, Object> operation = invocation.getArgument(1);
+            if (rejectStopReceipt.get() && "mcpOperation".equals(invocation.getArgument(0)) && "CONFIRMED".equals(str(operation, "stopState"))) {
+                failedWrites.incrementAndGet(); throw new ApiException(503, "injected original stop receipt persistence failure");
+            }
+            return invocation.callRealMethod();
+        }).when(store).put(anyString(), anyMap());
+        manager = new McpManager(store, mapper, catalog, resources, (server, token, json, cancelled, timeout) -> {
+            McpTransport delegate = McpTransport.open(httpConfiguration(), token, json, cancelled, timeout);
+            return new McpTransport() {
+                @Override public Map<String, Object> request(String method, Map<String, Object> params) throws Exception { return delegate.request(method, params); }
+                @Override public void notify(String method, Map<String, Object> params) throws Exception { delegate.notify(method, params); }
+                @Override public boolean stopConfirmed() { stopChecks.incrementAndGet(); return true; }
+                @Override public void close() { delegate.close(); }
+            };
+        });
+        var saved = manager.save(httpConfiguration()); String serverId = str(saved, "id"), taskId = "stop-write-failure";
+        String alias = fixedTask(taskId, saved, manager.probe(serverId));
+        manager.stopObservers(); rejectStopReceipt.set(true);
+        try {
+            assertThrows(ApiException.class, () -> manager.invokeFixedTool(taskId, "IMPLEMENT", alias, () -> false));
+            int checksBefore = stopChecks.get(), writesBefore = failedWrites.get();
+            long eventsBefore = store.latestEvent();
+            Map<String, Object> originalOperation = store.list("mcpOperation").getFirst();
+            Map<String, Object> snapshot = manager.externalWaitSegments(50);
+            Map<String, Object> retained = objects(map(snapshot, "retainedTransports").get("items")).getFirst();
+            assertEquals(0, num(map(snapshot, "serviceHolders"), "total", -1));
+            assertTrue(bool(retained, "stopConfirmed", false)); assertFalse(bool(retained, "capacityReleased", true));
+            LeaseSnapshot lease = (LeaseSnapshot) retained.get("resourceLease");
+            assertEquals(lease.leaseId(), resources.diagnostics().holders().getFirst().leaseId());
+            manager.externalWaitSegments(1);
+            assertEquals(checksBefore, stopChecks.get()); assertEquals(writesBefore, failedWrites.get());
+            assertEquals(eventsBefore, store.latestEvent()); assertEquals(originalOperation, store.list("mcpOperation").getFirst());
+            assertThrows(UnsupportedOperationException.class, () -> retained.put("capacityReleased", true));
+            rejectStopReceipt.set(false); manager.requireTaskStopped(taskId);
+            assertTrue(resources.diagnostics().holders().isEmpty());
+            assertEquals(0, num(map(manager.externalWaitSegments(50), "retainedTransports"), "total", -1));
+            assertFalse(bool(retained, "capacityReleased", true), "A prior snapshot must retain its original facts");
+        } finally { rejectStopReceipt.set(false); manager.requireTaskStopped(taskId); }
+    }
+
+    private Map<String, Object> awaitServiceWaiters(int count) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        Map<String, Object> snapshot = manager.externalWaitSegments(50);
+        while (num(map(snapshot, "serviceWaiters"), "total", -1) != count && System.nanoTime() < deadline) {
+            Thread.sleep(10); snapshot = manager.externalWaitSegments(50);
+        }
+        assertEquals(count, num(map(snapshot, "serviceWaiters"), "total", -1), "Only a real service-lock miss creates a waiter");
+        return snapshot;
     }
 
     @Test

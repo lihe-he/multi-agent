@@ -1,0 +1,713 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-05T11:51:41.164Z",
+  "version": "0.2.0-alpha.62",
+  "status": "LOCAL_WINDOWS_AFFECTED_SCOPE_AND_PRODUCTION_EXTERNAL_WAIT_CHAIN_VERIFIED",
+  "baseCommit": "3eb6c001f7a8bd064fe656a2b6caa5f7a32b616e",
+  "scope": "Actual local MCP service wait registration, original trusted sources, six read-only segments and production UI; cancellation, one-time continuation, UNKNOWN, same-DATA_DIR restart and formal original-task reconciliation. Not complete T25/T26 or milestone certification.",
+  "jar": {
+    "path": "core/target/agent-workbench-core-0.2.0-alpha.62.jar",
+    "bytes": 45267560,
+    "sha256": "b6371dda0664fb8dae430a0bb0b347ce8ae30812313936af5d18c98f91058428",
+    "binding": {
+      "path": ".runtime/alpha62-final-jar-binding.json",
+      "bytes": 93032,
+      "sha256": "1a9f3f1400ba63477f2dc71a4b29ac16d81b6723f09082c0071fe03ded143b26"
+    },
+    "backup": {
+      "path": ".runtime/alpha62-core-7Jt0UR/tested-core.jar",
+      "bytes": 45267560,
+      "sha256": "b6371dda0664fb8dae430a0bb0b347ce8ae30812313936af5d18c98f91058428"
+    },
+    "inputCount": 319,
+    "applicationEntryCount": 438,
+    "allApplicationEntriesEqualCurrentCompiledOutput": true
+  },
+  "core": {
+    "affectedPackage": {
+      "tests": 109,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 108,
+      "exitCode": 0,
+      "signal": null,
+      "inputsUnchanged": true,
+      "selectedClasses": [
+        "ExternalWaitDiagnosticsTest",
+        "McpIntegrationTest",
+        "ResourceDiagnosticsControllerTest",
+        "ResourceManagerTest",
+        "ManagedProcessLedgerTest",
+        "WorkspaceWriteLedgerTest",
+        "WorkspaceWriteEngineTest",
+        "WorkflowStageMcpExecutionTest",
+        "WorkbenchVersionTest"
+      ],
+      "result": {
+        "path": ".runtime/alpha62-core-7Jt0UR/result.json",
+        "bytes": 3268,
+        "sha256": "cd186fe3c6c91a87582416dd602ed2672a5865408be6a5551917ac6ad235c61f"
+      },
+      "command": {
+        "path": ".runtime/alpha62-core-7Jt0UR/command.json",
+        "bytes": 2003,
+        "sha256": "a9c3b79afee0f5089794c076fa6f3303909696522aa6f6a5397c4a5789b3fd13"
+      },
+      "exit": {
+        "path": ".runtime/alpha62-core-7Jt0UR/exit.json",
+        "bytes": 70,
+        "sha256": "1f358b89d61aa3e2f2a8bf5f86cd198c2de27645279fdcd37bab2c8719882aac"
+      },
+      "close": {
+        "path": ".runtime/alpha62-core-7Jt0UR/close.json",
+        "bytes": 70,
+        "sha256": "b2d3389483b1e349da4fc109f493e506112584bf7cdd77ab84c26e0177aae5a7"
+      },
+      "inputsBefore": {
+        "path": ".runtime/alpha62-core-7Jt0UR/inputs-before.json",
+        "bytes": 54992,
+        "sha256": "02bd3948ff6f20cde71b0b38861a1c9b92764f87f68156af3028dc251e1fa661"
+      },
+      "inputsAfter": {
+        "path": ".runtime/alpha62-core-7Jt0UR/inputs-after.json",
+        "bytes": 54992,
+        "sha256": "02bd3948ff6f20cde71b0b38861a1c9b92764f87f68156af3028dc251e1fa661"
+      },
+      "log": {
+        "path": ".runtime/alpha62-core-7Jt0UR/output.log",
+        "bytes": 10966,
+        "sha256": "3514367db24aee164d6b7e68a11f97315396d596c69f8982c2d367ffab2b30fd"
+      },
+      "reports": [
+        {
+          "path": ".runtime/alpha62-core-7Jt0UR/xml/TEST-dev.agentworkbench.ExternalWaitDiagnosticsTest-alpha62-core-7Jt0UR.xml",
+          "sha256": "e6276337f5e76ab7ae734ec4ef03220c1c562355d4bead0a1ae8f6c4ad165bb5",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26034
+        },
+        {
+          "path": ".runtime/alpha62-core-7Jt0UR/xml/TEST-dev.agentworkbench.ManagedProcessLedgerTest-alpha62-core-7Jt0UR.xml",
+          "sha256": "0c35dc6a97bf38ef6840fc490d334858488c7a9dc3bb97f30a35f92f511f24b5",
+          "tests": 24,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1,
+          "bytes": 27272
+        },
+        {
+          "path": ".runtime/alpha62-core-7Jt0UR/xml/TEST-dev.agentworkbench.mcp.McpIntegrationTest-alpha62-core-7Jt0UR.xml",
+          "sha256": "58e1a9a1494d63b5278c889802c82a22cc8bfa03015aec87ef7b6084a284abc0",
+          "tests": 28,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 27053
+        },
+        {
+          "path": ".runtime/alpha62-core-7Jt0UR/xml/TEST-dev.agentworkbench.ResourceDiagnosticsControllerTest-alpha62-core-7Jt0UR.xml",
+          "sha256": "6b541f0891d9c1d54572b82b849015804a2afd5b8c5b342f7584dcd9aa186254",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25221
+        },
+        {
+          "path": ".runtime/alpha62-core-7Jt0UR/xml/TEST-dev.agentworkbench.ResourceManagerTest-alpha62-core-7Jt0UR.xml",
+          "sha256": "ff34ec4971c723f907d1d16b0a1d5c025b9f7961e5e774fea665f81a4792635b",
+          "tests": 21,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 26020
+        },
+        {
+          "path": ".runtime/alpha62-core-7Jt0UR/xml/TEST-dev.agentworkbench.WorkbenchVersionTest-alpha62-core-7Jt0UR.xml",
+          "sha256": "9c6bc3def4d59e0305424a3dadf7d67fd0ae51d7427961c4cdcd36f43c7673ec",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 23047
+        },
+        {
+          "path": ".runtime/alpha62-core-7Jt0UR/xml/TEST-dev.agentworkbench.WorkflowStageMcpExecutionTest-alpha62-core-7Jt0UR.xml",
+          "sha256": "f87d1f4d61c6e87d51166ef484889cc0afbf1c2de17bcdca3acf65e830fa061c",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25202
+        },
+        {
+          "path": ".runtime/alpha62-core-7Jt0UR/xml/TEST-dev.agentworkbench.WorkspaceWriteEngineTest-alpha62-core-7Jt0UR.xml",
+          "sha256": "ea749f6816cb6f16b754b41dffc19da76c9d77ae7489a1d693d0d1677d079981",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 24271
+        },
+        {
+          "path": ".runtime/alpha62-core-7Jt0UR/xml/TEST-dev.agentworkbench.WorkspaceWriteLedgerTest-alpha62-core-7Jt0UR.xml",
+          "sha256": "e8d3155aca8a8f284fdcb0814e4f567a161184089a1ee7f132d991958f6258ff",
+          "tests": 15,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "bytes": 25172
+        }
+      ]
+    },
+    "completeCoreRerunForThisVersion": false,
+    "boundary": "Nine affected classes, not all core tests. Prior alpha61 full-suite failures and subsequent test-only corrections retain their original distinct evidence; alpha61 CI covers its own exact commit.",
+    "priorVersionEvidence": {
+      "path": "docs/qa/alpha61-stage-resources-win32.json",
+      "bytes": 105016,
+      "sha256": "d2c409346797b5521d4d6bb6c98866fa7cb7380676552d3f28f03adb27c3c70a"
+    }
+  },
+  "productionWeb": {
+    "build": {
+      "receipt": {
+        "path": ".runtime/alpha62-web-build-E1KELM/receipt.json",
+        "bytes": 26802,
+        "sha256": "477eb5b08bc7661510e85547297b80507250f4fcea6076d53db7e944219f9807"
+      },
+      "command": {
+        "path": ".runtime/alpha62-web-build-E1KELM/command.json",
+        "bytes": 353,
+        "sha256": "21b29c1d5fb0f8492f685817abbe420e6382970c7e1d0d186d37a2035af648c9"
+      },
+      "exit": {
+        "path": ".runtime/alpha62-web-build-E1KELM/exit.json",
+        "bytes": 70,
+        "sha256": "88a22124db855c12723ade07e38138c7d666b377173253a6a81aeaca9c25b21e"
+      },
+      "close": {
+        "path": ".runtime/alpha62-web-build-E1KELM/close.json",
+        "bytes": 70,
+        "sha256": "d42a9c64edc4ca8c7ceabc2de5445ff361e9a76a2c6ac5a022da4f56946309e1"
+      },
+      "sourceCount": 139,
+      "outputCount": 20,
+      "sourcesUnchanged": true,
+      "originalBuild": {
+        "path": ".runtime/alpha62-web-build-7Olzfe/receipt.json",
+        "bytes": 26802,
+        "sha256": "bf66a26d506048d57e328e86d45a636b7170d27b13b594694c59db9e91488146"
+      },
+      "productionOutputIdenticalToOriginalBuildAndActualSmoke": true,
+      "changedInputsSinceOriginalBuild": [
+        "web/tests/external-waits.spec.ts",
+        "web/tests/resource-diagnostics.spec.ts"
+      ],
+      "warning": "Existing Vite chunk warning above 500 kB; TypeScript and production build succeeded."
+    },
+    "originalCompleteUiFailure": {
+      "receipt": {
+        "path": ".runtime/ui-production-RrwDYo/receipt.json",
+        "bytes": 28547,
+        "sha256": "d3042daaf01c943f28bb0d800d72a963dcec879d5c98af7aeb877b9ce67bce74"
+      },
+      "playwright": {
+        "path": ".runtime/ui-production-RrwDYo/playwright.json",
+        "bytes": 615942,
+        "sha256": "b340693a0fb32f37621214b1177c118c6e7f4f8362bbcc2dd19e166c0fa3f4d9"
+      },
+      "commandLog": {
+        "path": ".runtime/ui-production-RrwDYo/command.log",
+        "bytes": 68356,
+        "sha256": "c82a6e38f7fd1d721bcff527373cabfb549e05987a7bbbab599c0645a16c873d"
+      },
+      "stats": {
+        "startTime": "2026-12-05T10:35:41.073Z",
+        "duration": 588890.321,
+        "expected": 449,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "exitCode": 1,
+      "scope": "451 cases, one attempt each, 449 passed and two strict-locator failures. No timeout widening, retries, skipped cases or product changes in the correction.",
+      "correction": [
+        {
+          "file": "web/tests/external-waits.spec.ts",
+          "line": 132,
+          "reason": "Same original agentRunId is rendered in both visible SourceFacts summary and closed execution details. Restrict exact visible literal check to source summary DL; no lease existed in these fixture holders. Script-count and 430px overflow checks remain."
+        },
+        {
+          "file": "web/tests/resource-diagnostics.spec.ts",
+          "line": 146,
+          "reason": "Both original RM and nested external segment have pause messages. Select exact original RM pause-and-clear status; all late-response, refresh and leave-page assertions remain."
+        }
+      ],
+      "integration": {
+        "path": ".runtime/alpha62-ui-locator-integration.json",
+        "bytes": 2340,
+        "sha256": "1860be0dcfa45f8ce3ae7188e7978bbf0b4ba4185e7805078d7109c41b4a53b0"
+      },
+      "candidateManifest": {
+        "path": ".runtime/alpha62-ui-locator-candidate/manifest.json",
+        "bytes": 4188,
+        "sha256": "83378e50e7b7f0371cce71bdb057548f7a2dba92c48a42898d9f4145e47d06fb"
+      }
+    },
+    "completeUi": {
+      "receipt": {
+        "path": ".runtime/ui-production-EWquv4/receipt.json",
+        "bytes": 28547,
+        "sha256": "fd60287e0e2f1c2a23f30874ea1592ef6e757930b52748b87e81c3494429e75e"
+      },
+      "playwright": {
+        "path": ".runtime/ui-production-EWquv4/playwright.json",
+        "bytes": 590939,
+        "sha256": "a3c143f96901d10c7300a5491b9510097612fb0ffa435ed5d5e10828eb04e12d"
+      },
+      "commandLog": {
+        "path": ".runtime/ui-production-EWquv4/command.log",
+        "bytes": 56272,
+        "sha256": "8ef6e7488bdbe83324546495272b63155d7b22bb81060c2d8f06dcc212c7d98d"
+      },
+      "staticRequests": {
+        "path": ".runtime/ui-production-EWquv4/static-requests.json",
+        "bytes": 382847,
+        "sha256": "0b323c045f1acf529fa3601719eb07aa42b124aab62c7ad4489161bb47398d90"
+      },
+      "stats": {
+        "startTime": "2026-12-05T11:18:14.964Z",
+        "duration": 499083.489,
+        "expected": 451,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "rawCases": 451,
+      "sourceCount": 137,
+      "assetCount": 20,
+      "attemptsPerCase": 1,
+      "retries": 0,
+      "sourcesUnchanged": true,
+      "buildSourcesUnchanged": true,
+      "assetsUnchanged": true,
+      "historicalImagesPreserved": 46
+    }
+  },
+  "actualProductionAcceptance": {
+    "receipt": {
+      "path": ".runtime/external-waits-c8j8E3/reports/receipt.json",
+      "bytes": 141036,
+      "sha256": "72df5705a8cf339e646d14fd6132392a0df6aac2760b4779cd8e4fec246fcfc7"
+    },
+    "inputs": {
+      "path": ".runtime/external-waits-c8j8E3/reports/inputs.json",
+      "bytes": 61633,
+      "sha256": "9ae4595162347370121459294c22efc7ca39249ea94e1e78defd416f14e26ded"
+    },
+    "manifest": {
+      "path": ".runtime/external-waits-c8j8E3/reports/output-manifest.json",
+      "bytes": 20982,
+      "sha256": "281f1e940e83581f7c1699744c6efb2790d772a3e0f9465698d4f113dc2117b3"
+    },
+    "checkedManifestFiles": 130,
+    "script": {
+      "path": "tools/external-waits-smoke.mjs",
+      "bytes": 70515,
+      "sha256": "3e2f7fbc39af0d507a062267bfca386608c428d3031486bbfd4fcdc56f49211d"
+    },
+    "checks": [
+      {
+        "name": "Authenticated read-only HTTP exposed exactly six independently sampled segments without claiming atomicity or OS probes",
+        "status": "passed",
+        "at": "2026-12-05T10:50:29.684Z"
+      },
+      {
+        "name": "Cancelling the actual service waiter preserved its MCP budget and sent no MCP HTTP while retaining the original holder, lease and observed transport session",
+        "status": "passed",
+        "at": "2026-12-05T10:51:08.594Z"
+      },
+      {
+        "name": "The identical actual waiter invocation obtained the service after the original response and completed exactly one business request",
+        "status": "passed",
+        "at": "2026-12-05T10:52:20.985Z"
+      },
+      {
+        "name": "Production Web displayed real holder and waiter sources at 1440 and 430 pixels; diagnostic GETs changed no operation, MCP budget or business HTTP",
+        "status": "passed",
+        "at": "2026-12-05T10:52:20.986Z"
+      },
+      {
+        "name": "The fully received business request became UNKNOWN after its response socket closed; the real successor sent no business action and retained zero MCP commitment",
+        "status": "passed",
+        "at": "2026-12-05T10:52:56.09Z"
+      },
+      {
+        "name": "A new production core on the identical DATA_DIR preserved the original UNKNOWN action, budgets and writer; old volatile locks and MCP capacity were not invented",
+        "status": "passed",
+        "at": "2026-12-05T10:53:16.764Z"
+      },
+      {
+        "name": "Original process probes and historical coverage remained separate from the persisted server gate and writer shown by production Web at both widths",
+        "status": "passed",
+        "at": "2026-12-05T10:53:40.733Z"
+      },
+      {
+        "name": "Only formal original-task reconciliation released its gate and writer; a new action then executed once without replaying the UNKNOWN action or refunding its budgets",
+        "status": "passed",
+        "at": "2026-12-05T10:54:19.357Z"
+      },
+      {
+        "name": "Original source HEAD, index and file bytes remained fixed; both real cores ended with natural exit and close evidence",
+        "status": "passed",
+        "at": "2026-12-05T10:54:23.6Z"
+      }
+    ],
+    "jarUnchanged": true,
+    "webUnchanged": true,
+    "sourcesUnchanged": true,
+    "coreLifecycle": [
+      {
+        "number": 1,
+        "identity": {
+          "pid": 47288,
+          "processStartedAt": "2026-12-05T10:50:11.39Z"
+        },
+        "exit": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-05T10:52:58.261Z"
+        },
+        "close": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-05T10:52:58.262Z"
+        },
+        "forced": false
+      },
+      {
+        "number": 2,
+        "identity": {
+          "pid": 60468,
+          "processStartedAt": "2026-12-05T10:53:00.682Z"
+        },
+        "exit": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-05T10:54:22.331Z"
+        },
+        "close": {
+          "code": 0,
+          "signal": null,
+          "at": "2026-12-05T10:54:22.331Z"
+        },
+        "forced": false
+      }
+    ],
+    "originalCoreAndWorkerIndependentProbes": [
+      {
+        "pid": 47288,
+        "originalStartedAt": "2026-12-05T10:50:11.39Z",
+        "currentStartedAt": "",
+        "alive": false,
+        "matchesOriginal": false,
+        "stopRequested": false,
+        "beforeStopAlive": false,
+        "originalStopped": true
+      },
+      {
+        "pid": 32608,
+        "originalStartedAt": "2026-12-05T10:50:16.988Z",
+        "currentStartedAt": "",
+        "alive": false,
+        "matchesOriginal": false,
+        "stopRequested": false,
+        "beforeStopAlive": false,
+        "originalStopped": true
+      },
+      {
+        "pid": 60468,
+        "originalStartedAt": "2026-12-05T10:53:00.682Z",
+        "currentStartedAt": "",
+        "alive": false,
+        "matchesOriginal": false,
+        "stopRequested": false,
+        "beforeStopAlive": false,
+        "originalStopped": true
+      },
+      {
+        "pid": 44756,
+        "originalStartedAt": "2026-12-05T10:53:06.754Z",
+        "currentStartedAt": "",
+        "alive": false,
+        "matchesOriginal": false,
+        "stopRequested": false,
+        "beforeStopAlive": false,
+        "originalStopped": true
+      }
+    ],
+    "screenshots": [
+      {
+        "file": "actual-holder-and-waiter-1440.png",
+        "width": 1440,
+        "coreNumber": 1,
+        "sha256": "26dd22cac8bd4a84b7a509bb138b25980b0c08cb0fdddd72bd9a34062c7dcb03",
+        "path": ".runtime/external-waits-c8j8E3/reports/actual-holder-and-waiter-1440.png",
+        "bytes": 650707
+      },
+      {
+        "file": "actual-holder-and-waiter-430.png",
+        "width": 430,
+        "coreNumber": 1,
+        "sha256": "c8d927450b46d10901781099399e186d00553a19cbb5142a55a073b83aeedecd",
+        "path": ".runtime/external-waits-c8j8E3/reports/actual-holder-and-waiter-430.png",
+        "bytes": 571969
+      },
+      {
+        "file": "restarted-original-unknown-gate-and-writer-1440.png",
+        "width": 1440,
+        "coreNumber": 2,
+        "sha256": "eeec6d454169ec9cad5adbd27aeca8a249aaae5e62f647bb1bf026fd82619b38",
+        "path": ".runtime/external-waits-c8j8E3/reports/restarted-original-unknown-gate-and-writer-1440.png",
+        "bytes": 392396
+      },
+      {
+        "file": "restarted-original-unknown-gate-and-writer-430.png",
+        "width": 430,
+        "coreNumber": 2,
+        "sha256": "0fcf0b253de36a17d94eecad518ef2a93453af865638ebd07f7ffaee744e96c4",
+        "path": ".runtime/external-waits-c8j8E3/reports/restarted-original-unknown-gate-and-writer-430.png",
+        "bytes": 335556
+      }
+    ],
+    "apiTranscript": {
+      "path": ".runtime/external-waits-c8j8E3/reports/api-transcript.json",
+      "bytes": 263281111,
+      "sha256": "2ffd159a8cce52f74fe218306e5dfae10ccf53896bac1623da68b26712586603"
+    },
+    "originalChainEvidence": [
+      {
+        "path": ".runtime/external-waits-c8j8E3/reports/cancel-only-waiter-original-holder-preserved.json",
+        "bytes": 230970,
+        "sha256": "5f0d048adfe2078556b3264a0c1c7741186e43b47951d26e61531ec2defe66bc"
+      },
+      {
+        "path": ".runtime/external-waits-c8j8E3/reports/continue-original-waiter-and-readonly-observation.json",
+        "bytes": 241427,
+        "sha256": "a23c72f4387937396d2ad4977a5d51f61ce52ca160cee58a7df25baaa49f3394"
+      },
+      {
+        "path": ".runtime/external-waits-c8j8E3/reports/same-original-waiter-now-holds-after-real-response.json",
+        "bytes": 233827,
+        "sha256": "90cd969337f85ad62d90e3618a512942c185ca11e60fd2ffc2c65b330686d304"
+      },
+      {
+        "path": ".runtime/external-waits-c8j8E3/reports/unknown-original-received-request-and-real-waiter.json",
+        "bytes": 231171,
+        "sha256": "6a5c6966c30646ce8557a4d7f63a3f76debef380228ba13b4c1171afa8ff0e1f"
+      },
+      {
+        "path": ".runtime/external-waits-c8j8E3/reports/unknown-original-gate-writer-and-rejected-successor.json",
+        "bytes": 206815,
+        "sha256": "f0657ffe8af534efbb76a5c94c65b7d633a5d6acd275c412fe83f528eb1af89e"
+      },
+      {
+        "path": ".runtime/external-waits-c8j8E3/reports/restarted-original-persisted-gates-without-volatile-restoration.json",
+        "bytes": 107945,
+        "sha256": "f7197aaa7822eda453b99d7cfa133d94efed78c449858e6b1ef88313c9e15573"
+      },
+      {
+        "path": ".runtime/external-waits-c8j8E3/reports/original-process-stop-and-coverage.json",
+        "bytes": 28930,
+        "sha256": "4df3ef678c645b8132a224acb858dd8c228e219531d3db20eaf95654a01e30cf"
+      },
+      {
+        "path": ".runtime/external-waits-c8j8E3/reports/new-authorized-task-rejected-by-original-server-gate.json",
+        "bytes": 96683,
+        "sha256": "90eb52b28668dc5288d8a764ed5de19be778fb560bf4223b9d4491f884110c01"
+      },
+      {
+        "path": ".runtime/external-waits-c8j8E3/reports/formal-original-reconciliation-and-new-actual-dispatch.json",
+        "bytes": 268526,
+        "sha256": "fcc1439bf7ad33b6d6faa46f05def806904b1570afd8c3fc218701ddb4e160ba"
+      },
+      {
+        "path": ".runtime/external-waits-c8j8E3/reports/original-unknown-task.zip",
+        "bytes": 63183,
+        "sha256": "412ac0d7ab0830d146e0929d2116271c4798c24660abb540a4be62dce0562291"
+      }
+    ],
+    "wireCounts": {
+      "modelRequests": 24,
+      "mcpHttpMessages": 29,
+      "mcpBusinessRequests": 5
+    },
+    "semanticBoundary": "Rejected successors stay WAITING_INPUT with zero MCP commitment and no MCP business HTTP; their prior successful model requests and model budgets remain committed. Unknown original stays UNKNOWN until formal task effect reconciliation, then PAUSED; old request and budgets are not replayed or refunded.",
+    "processCoverage": {
+      "receipt": {
+        "path": ".runtime/external-waits-c8j8E3/reports/original-process-stop-and-coverage.json",
+        "bytes": 28930,
+        "sha256": "4df3ef678c645b8132a224acb858dd8c228e219531d3db20eaf95654a01e30cf"
+      },
+      "pendingRecoverySessions": 0,
+      "pendingSessionStopAndReconcileBranchExercised": false,
+      "independentScope": "Two original cores and their original independent Workers. Prior process sessions already closed naturally; bounded returned historical records are not a full descendant-tree proof."
+    },
+    "limitations": [
+      "HTTP fixture does not exercise native STDIO unconfirmed-stop transport retention or all OS descendant stop branches.",
+      "Captured request/response entities are hashed before JSON parsing; saved API text and JSON redact local session tokens. Authorization headers are omitted. Output-manifest hashes bind saved redacted bytes, not TCP packet capture.",
+      "A local HTTP socket closing does not prove remote effect cessation or stopped billing.",
+      "New-core volatile service holders/waiters/transports and old MCP RM occupancy are intentionally absent; persisted original gates and workspace protection remain.",
+      "No natural reverse-resource T26 cycle, external PENDING graph, external cycle eviction, cross-core coordination, remote UNKNOWN global model/route restoration or milestone completion is claimed."
+    ]
+  },
+  "originalProtocol": {
+    "wrapperResult": {
+      "path": ".runtime/alpha62-integration-lgI5NW/result.json",
+      "bytes": 604,
+      "sha256": "92b9940bf9abc9fdeaa124b4353b4c60d5ed1582de589783bf129a2901fc42a5"
+    },
+    "command": {
+      "path": ".runtime/alpha62-integration-lgI5NW/command.json",
+      "bytes": 296,
+      "sha256": "0a808d8e46d42bbe8d99801452e726e1be71e3a5c071d61e1a3a9243a7d4bc74"
+    },
+    "exit": {
+      "path": ".runtime/alpha62-integration-lgI5NW/exit.json",
+      "bytes": 70,
+      "sha256": "ea4cd7f02764fd565d0a1176dcdb6b2a3f7ddc9dc9491f539a290df2ba79381e"
+    },
+    "close": {
+      "path": ".runtime/alpha62-integration-lgI5NW/close.json",
+      "bytes": 70,
+      "sha256": "3b49edb666232d0c55e91443aed7dd99ccaba802673c1716c369d663ae305c6a"
+    },
+    "inputsBefore": {
+      "path": ".runtime/alpha62-integration-lgI5NW/inputs-before.json",
+      "bytes": 54992,
+      "sha256": "02bd3948ff6f20cde71b0b38861a1c9b92764f87f68156af3028dc251e1fa661"
+    },
+    "inputsAfter": {
+      "path": ".runtime/alpha62-integration-lgI5NW/inputs-after.json",
+      "bytes": 54992,
+      "sha256": "02bd3948ff6f20cde71b0b38861a1c9b92764f87f68156af3028dc251e1fa661"
+    },
+    "log": {
+      "path": ".runtime/alpha62-integration-lgI5NW/output.log",
+      "bytes": 3152,
+      "sha256": "13722da2b38b9e7dc96abd84178f50179fa5475e85ecc7b1812dfe355b00ac07"
+    },
+    "report": {
+      "path": ".runtime/ci-Lg5JFC/report.json",
+      "bytes": 55882,
+      "sha256": "e21ed0acff9a0f4df4808c9100b6c5407a36a1bdbf9dbaedd879e108508ffa21"
+    },
+    "checks": 41,
+    "sameFinalJar": true,
+    "scope": "Deterministic local protocol fixture, not external provider quality."
+  },
+  "releaseGuards": {
+    "receipt": {
+      "path": ".runtime/alpha62-release-guards.json",
+      "bytes": 3461,
+      "sha256": "44b776ee70c175370311c891df40a2cca781f6ecf36cd6f28e093760ead426c5"
+    },
+    "tests": 4,
+    "inputsUnchanged": true
+  },
+  "independentReview": {
+    "scope": "Offline static and dynamic audits of the original saved runs and final binding. These audits do not replace execution receipts or certify unexecuted cases.",
+    "receipts": [
+      {
+        "path": ".runtime/alpha62-review/backend-static-review.json",
+        "bytes": 20274,
+        "sha256": "0962eed0971cc881874b2375b080892c923aff7aad10ce7ea0a57047eb82dc7e"
+      },
+      {
+        "path": ".runtime/alpha62-review/smoke-static-review.json",
+        "bytes": 7440,
+        "sha256": "93d9fee44dc7ce8bc709fd763f3ffef56ef348992186c920290bcedd86df5f97"
+      },
+      {
+        "path": ".runtime/alpha62-review/frontend-static-review.json",
+        "bytes": 11142,
+        "sha256": "f743f61b85f58e8a81d04ffd938ad5dee9793c38a4018836a631b82160fabcb8"
+      },
+      {
+        "path": ".runtime/alpha62-review/ui-original-failure-review.json",
+        "bytes": 45768,
+        "sha256": "a02967dbe71ad5def401003acb18227ab2cdc45c3b6c086016939cc450dc20f9"
+      },
+      {
+        "path": ".runtime/alpha62-review/core-evidence-audit/evidence-audit.json",
+        "bytes": 182887,
+        "sha256": "eef9b77cab3b84f00455253db0731f1e37dc5ffb51f8204767506cee718127f4"
+      },
+      {
+        "path": ".runtime/alpha62-review/production-smoke-audit/checks.json",
+        "bytes": 81093,
+        "sha256": "5f222468858f190fd9c4ef0bc4595746ac0084f6507141a2179f29fc4ce2cea7"
+      },
+      {
+        "path": ".runtime/alpha62-review/final-jar-binding-audit.json",
+        "bytes": 304143,
+        "sha256": "f88642b5c53798ed74d2a520e183efd10d3772b8daad603d3df124910fbf6800"
+      },
+      {
+        "path": ".runtime/alpha62-review/production-input-visual-audit-v2.json",
+        "bytes": 144237,
+        "sha256": "5505f2b167ff3679f3447bd356f373604cdd0100797bd7383c363574ae677a25"
+      },
+      {
+        "path": ".runtime/alpha62-review/final-protocol-audit.json",
+        "bytes": 178585,
+        "sha256": "a1a24db2c08a967cdaf99b4303d41c1803aac2cb36fc38818d2da5189c86bbd2"
+      },
+      {
+        "path": ".runtime/alpha62-review/production-and-binding-review.md",
+        "bytes": 5339,
+        "sha256": "5f7247f434db074d4244aac01213043ab966137ab69a2d241d01c14cfd8365f7"
+      },
+      {
+        "path": ".runtime/alpha62-review/frozen-evidence-integrity-final.json",
+        "bytes": 6150,
+        "sha256": "ce1f16333d7402a2d550cb83e80de47e451a48f45a085fa2d42a111a934fc4ea"
+      },
+      {
+        "path": ".runtime/alpha62-review/final-ui-build-audit/receipt.md",
+        "bytes": 5293,
+        "sha256": "1c9185d50a5ae002af9bc7b2cdd43a52124790da76b416c637290414794f0994"
+      },
+      {
+        "path": ".runtime/alpha62-review/final-ui-build-audit/checks.json",
+        "bytes": 1286270,
+        "sha256": "8311efdb80f625c33b2880e3099b2402694e2e08a5276032b5d0afd9a8261b9b"
+      }
+    ],
+    "auditCalculationCorrection": {
+      "initialAudit": ".runtime/alpha62-review/production-input-visual-audit.json",
+      "initialSha256": "1a34e918154a1ab3b653f5c4fbb0411f852bac599f555ba144ca03267cafafec",
+      "correctedAudit": ".runtime/alpha62-review/production-input-visual-audit-v2.json",
+      "reason": "Initial audit read workerId instead of the saved Worker id and used wildcard counting for a literal query separator. Version 2 corrects the offline calculation; product inputs and original execution evidence were not modified."
+    },
+    "finalUiAuditCalculationCorrection": {
+      "preservedInitialAuditDirectory": ".runtime/alpha62-review/final-ui-build-audit/",
+      "reason": "The first offline audit treated intentional non-asset fixture API 404 responses as asset failures. The corrected rule matches known assets at HTTP 200 plus content hash and non-assets at HTTP 404 without asset hash. Initial audit files are preserved; no product input or run evidence changed."
+    }
+  },
+  "remaining": {
+    "firstReleaseMilestonesCompleted": 0,
+    "firstReleaseMilestonesTotal": 4,
+    "completeT25": false,
+    "completeT26": false,
+    "work": [
+      "Natural reverse-resource chain",
+      "Complete external wait graph and native unconfirmed-stop coverage",
+      "Remote UNKNOWN global model/route reservation and original-identity recovery",
+      "Remaining ordered plan tasks and complete three-platform installation and sustained-load acceptance"
+    ]
+  }
+}

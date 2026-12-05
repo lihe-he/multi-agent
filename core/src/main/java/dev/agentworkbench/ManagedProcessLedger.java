@@ -201,6 +201,29 @@ public final class ManagedProcessLedger {
             "coverage", "OBSERVED_ONLY", "corePid", corePid, "coreStartedAt", coreStartedAt);
     }
 
+    /**
+     * 仅投影原恢复候选及持久观察清单，不以历史记录代替当前 OS 出生核验。
+     */
+    Map<String, Object> persistedRecoveryCandidates(int limit) {
+        String capturedAt;
+        List<Map<String, Object>> candidates = new ArrayList<>();
+        synchronized (store) {
+            capturedAt = now();
+            for (Map<String, Object> session : store.list("processSession")) {
+                if (!couldRequireRecovery(session)) continue;
+                List<Map<String, Object>> recorded = observations(str(session, "id"));
+                candidates.add(obj("processSessionId", str(session, "id"), "type", str(session, "type"), "state", str(session, "state"),
+                    "launchPhase", str(session, "launchPhase"), "launchReceipt", str(session, "launchReceipt"), "coverage", str(session, "coverage"),
+                    "ownerCoreSessionId", str(session, "ownerCoreSessionId"), "ownerCorePid", number(session, "ownerCorePid"),
+                    "ownerCoreStartedAt", str(session, "ownerCoreStartedAt"), "currentCoreSession", current(session),
+                    "observedProcessesStopped", session.get("observedProcessesStopped") instanceof Boolean value ? value : null,
+                    "createdAt", str(session, "createdAt"), "source", ExternalWaitDiagnostics.source(session), "recordedProcessCount", recorded.size(),
+                    "recordedProcesses", recorded.stream().limit(50).map(ExternalWaitDiagnostics::recordedProcess).toList(), "processesTruncated", recorded.size() > 50));
+            }
+        }
+        return ExternalWaitDiagnostics.segment("PERSISTED_PROCESS_RECOVERY_CANDIDATES", capturedAt, "PERSISTED_RECORDS_ONLY_OS_NOT_PROBED", candidates, limit);
+    }
+
     public Map<String, Object> detail(String sessionId) { return inspect(store.get("processSession", sessionId)); }
 
     /**

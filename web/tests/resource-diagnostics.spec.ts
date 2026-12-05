@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { ResourceDiagnosticSnapshot, ResourceOwner } from '../src/resource-diagnostics';
+import { emptyExternalWaits } from './external-waits-fixture';
 
 const emptyState = { projects: [], tasks: [], routes: [], profiles: [], memories: [], system: { storageHealthy: true, version: 'resource-protocol-fixture' } };
 const source = (run: string): ResourceOwner => ({ ownerId: `agent:task-original:${run}`, taskId: 'task-original', taskExecutionId: 'attempt-original', agentRunId: run, operationId: `operation-${run}` });
@@ -30,6 +31,7 @@ async function fixture(page: Page) {
   await page.route('**/api/**', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.pathname.endsWith('/api/state')) return route.fulfill({ status: control.stateFailure ? 503 : 200, json: control.stateFailure ? { message: '核心当前不可达' } : emptyState });
+    if (url.pathname.endsWith('/api/resources/external-waits')) return route.fulfill({ json: emptyExternalWaits() });
     if (url.pathname.endsWith('/api/resources')) {
       requests.push({ path: url.pathname + url.search, method: request.method(), authorization: request.headers().authorization });
       const value = structuredClone(control.value), status = control.status;
@@ -141,7 +143,7 @@ test('页面暂停后取消原读取，恢复与离开设置均不接受迟到�
   await expect(panel.getByText(/读取时快照/)).toBeVisible(); state.control.holdNext = true;
   await panel.getByRole('button', { name: '刷新资源快照' }).click(); await expect.poll(() => state.requests.length).toBe(2);
   await page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
-  await expect(panel.getByText(/页面已暂停/)).toBeVisible(); state.control.release(); await expect.poll(() => state.control.returned).toBe(2);
+  await expect(panel.getByText('页面已暂停，资源快照已清除。恢复后请刷新读取。', { exact: true })).toBeVisible(); state.control.release(); await expect.poll(() => state.control.returned).toBe(2);
   await expect(panel.getByText(/读取时快照/)).toHaveCount(0); expect(state.requests).toHaveLength(2);
   await panel.getByRole('button', { name: '刷新资源快照' }).click(); await expect(panel.getByText(/读取时快照/)).toBeVisible();
   state.control.holdNext = true; await panel.getByRole('button', { name: '刷新资源快照' }).click(); await expect.poll(() => state.requests.length).toBe(4);

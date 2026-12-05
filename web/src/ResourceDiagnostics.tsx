@@ -4,6 +4,9 @@ import { RefreshCw } from 'lucide-react';
 import { api, currentConnection } from './api';
 import type { ResourceCounts, ResourceDiagnosticSnapshot, ResourceLease, ResourceOwner } from './resource-diagnostics';
 import { requireResourceDiagnostics, resourceDiagnosticLimit } from './resource-diagnostics';
+import { ExternalWaitDiagnostics } from './ExternalWaitDiagnostics';
+import type { ExternalWaitSnapshot } from './external-waits';
+import { requireExternalWaits } from './external-waits';
 import { formatTime } from './ui';
 import './resource-diagnostics.css';
 
@@ -35,22 +38,27 @@ function LeaseRecord({ lease }: { lease: ResourceLease }) {
 export function ResourceDiagnostics({ connected }: { connected: boolean }) {
   const connection = currentConnection();
   const [snapshot, setSnapshot] = useState<ResourceDiagnosticSnapshot | null>(null);
+  const [external, setExternal] = useState<ExternalWaitSnapshot | null>(null);
+  const [externalBusy, setExternalBusy] = useState(false), [externalError, setExternalError] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [refresh, setRefresh] = useState(0), [paused, setPaused] = useState(false);
-  const epoch = useRef(0), captured = useRef({ connection, at: '' });
+  const epoch = useRef(0), captured = useRef({ connection, at: '', external: null as ExternalWaitSnapshot | null });
   const manualRequired = useRef(!connected);
   useEffect(() => {
     const controller = new AbortController(), requestEpoch = ++epoch.current;
-    if (captured.current.connection !== connection) { captured.current = { connection, at: '' }; manualRequired.current = true; }
+    if (captured.current.connection !== connection) { captured.current = { connection, at: '', external: null }; manualRequired.current = true; }
     const current = () => !controller.signal.aborted && requestEpoch === epoch.current && connection === currentConnection();
-    const invalidate = () => { ++epoch.current; controller.abort(); manualRequired.current = true; setSnapshot(null); setBusy(false); setPaused(true); setError(''); };
+    const invalidate = () => {
+      ++epoch.current; controller.abort(); manualRequired.current = true; setSnapshot(null); setExternal(null);
+      setBusy(false); setExternalBusy(false); setPaused(true); setError(''); setExternalError('');
+    };
     window.addEventListener('pagehide', invalidate);
-    setSnapshot(null); setError('');
+    setSnapshot(null); setExternal(null); setError(''); setExternalError('');
     if (!connected) manualRequired.current = true;
     if (connected && !manualRequired.current) {
-      setBusy(true); setPaused(false);
+      setBusy(true); setExternalBusy(true); setPaused(false);
       queueMicrotask(() => {
         if (!current()) return;
-        void api<unknown>(`/resources?limit=${resourceDiagnosticLimit}`, { signal: controller.signal, cache: 'no-store' }).then(value => {
+        const resourceRead = api<unknown>(`/resources?limit=${resourceDiagnosticLimit}`, { signal: controller.signal, cache: 'no-store' }).then(value => {
           if (!current()) return;
           const next = requireResourceDiagnostics(value, captured.current.at);
           captured.current.at = next.capturedAt;
@@ -58,14 +66,24 @@ export function ResourceDiagnostics({ connected }: { connected: boolean }) {
         }).catch(failure => {
           if (current()) { setSnapshot(null); setError(failure instanceof Error ? failure.message : '无法读取资源诊断。'); }
         }).finally(() => { if (current()) setBusy(false); });
+        const externalRead = api<unknown>(`/resources/external-waits?limit=${resourceDiagnosticLimit}`, { signal: controller.signal, cache: 'no-store' }).then(value => {
+          if (!current()) return;
+          const next = requireExternalWaits(value, captured.current.external);
+          captured.current.external = next;
+          setExternal(next);
+        }).catch(failure => {
+          if (current()) { setExternal(null); setExternalError(failure instanceof Error ? failure.message : '无法读取外部等待诊断。'); }
+        }).finally(() => { if (current()) setExternalBusy(false); });
+        void Promise.allSettled([resourceRead, externalRead]);
       });
-    } else setBusy(false);
+    } else { setBusy(false); setExternalBusy(false); }
     return () => { ++epoch.current; controller.abort(); window.removeEventListener('pagehide', invalidate); };
   }, [connected, connection, refresh]);
   const valid = connected && !paused && captured.current.connection === connection ? snapshot : null;
+  const validExternal = connected && !paused && captured.current.connection === connection ? external : null;
   return <section className="card compact full-width resource-diagnostics" aria-label="资源持有与等待">
-    <header className="resource-diagnostic-heading"><div><h3>资源持有与等待</h3><p>仅显示本机登记的容量与团队等待。未确认进程、远端请求和持久写入保护，请核对原执行记录。</p></div>
-      <button type="button" className="button secondary small" disabled={!connected || busy} onClick={() => { manualRequired.current = false; setRefresh(value => value + 1); }}><RefreshCw size={14} />刷新资源快照</button>
+    <header className="resource-diagnostic-heading"><div><h3>资源持有与等待</h3><p>本机资源容量、团队等待与外部保护分别采样。未确认的停止和外部效果，请沿原执行记录核对。</p></div>
+      <button type="button" className="button secondary small" disabled={!connected || busy || externalBusy} onClick={() => { manualRequired.current = false; setRefresh(value => value + 1); }}><RefreshCw size={14} />刷新资源快照</button>
     </header>
     {!connected && <p role="status" className="resource-diagnostic-note">核心连接未确认，资源快照已清除。恢复后请刷新读取。</p>}
     {connected && paused && <p role="status" className="resource-diagnostic-note">页面已暂停，资源快照已清除。恢复后请刷新读取。</p>}
@@ -98,5 +116,6 @@ export function ResourceDiagnostics({ connected }: { connected: boolean }) {
             <p className="resource-identifiers">原等待 {edge.waitId}</p>{edge.resources.length > 0 && <p className="resource-identifiers">资源 {edge.resources.join('、')}</p>}{edge.leaseIds.length > 0 && <p className="resource-identifiers">原租约 {edge.leaseIds.join('、')}</p>}</li>)}</ol></details></li>)}</ul>
       </ResourceSection>
     </>}
+    <ExternalWaitDiagnostics snapshot={validExternal} busy={externalBusy} error={externalError} connected={connected} paused={paused} />
   </section>;
 }

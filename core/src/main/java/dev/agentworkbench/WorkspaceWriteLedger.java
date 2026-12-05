@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +23,30 @@ final class WorkspaceWriteLedger {
     private final ExecutionStore store;
 
     WorkspaceWriteLedger(ExecutionStore store) { this.store = store; }
+
+    /**
+     * 原保护是否释放以账本字段为准；历史授予回执不证明当前 OS 锁状态。
+     */
+    Map<String, Object> protectionSnapshot(int limit) {
+        String capturedAt;
+        List<Map<String, Object>> protections = new ArrayList<>();
+        synchronized (store) {
+            capturedAt = now();
+            for (Map<String, Object> lease : store.list("workspaceWriteLease")) {
+                if (bool(lease, "protectionReleased", false)) continue;
+                Map<String, Object> grant = map(lease, "grant"), recordedGrant = null;
+                if (!grant.isEmpty()) recordedGrant = obj("state", str(grant, "state"), "lockValid", bool(grant, "lockValid", false),
+                    "lockPath", str(grant, "lockPath"), "manifestPath", str(grant, "manifestPath"), "fileKey", str(grant, "fileKey"),
+                    "executorPid", ExternalWaitDiagnostics.number(grant, "executorPid"), "processStartedAt", str(grant, "processStartedAt"));
+                protections.add(obj("workspaceWriteLeaseId", str(lease, "id"), "state", str(lease, "state"), "protectionReleased", false,
+                    "scopePath", str(lease, "scopePath"), "scopeKey", str(lease, "scopeKey"), "ownerCoreSessionId", str(lease, "ownerCoreSessionId"),
+                    "ownerCorePid", ExternalWaitDiagnostics.number(lease, "ownerCorePid"), "ownerCoreStartedAt", str(lease, "ownerCoreStartedAt"),
+                    "createdAt", str(lease, "createdAt"), "grantedAt", str(lease, "grantedAt"), "lostAt", str(lease, "lostAt"),
+                    "source", ExternalWaitDiagnostics.source(lease), "recordedGrant", recordedGrant));
+            }
+        }
+        return ExternalWaitDiagnostics.segment("PERSISTED_WORKSPACE_WRITE_PROTECTIONS", capturedAt, "PERSISTED_PROTECTION_AND_HISTORICAL_GRANT_ONLY", protections, limit);
+    }
 
     /**
      * 返回待承诺的原意图，由根领取事务一并保存，不在这里单独取得写入权。
