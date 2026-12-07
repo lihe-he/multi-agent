@@ -2,6 +2,8 @@
 
 适用版本：0.2.0-alpha.7 起，alpha.8 增加动态团队来源，alpha.33 增加 API 上下文压缩来源与应用状态。`ModelRequest` 表示一次已承诺根预算的 API 请求或 CLI 会话，归属一个实际 AgentRun。请求收到结果、摘要应用、Agent 阶段完成、独立审查意见和根任务人工验收分别记录。
 
+alpha.63 使用 SQLite schema 19，公开 HTTP API 与请求实体 schemaVersion 仍为 1，私有 WorkerWire 为 2。所有生产 API 的普通、selected 和压缩请求统一取得 remote（model/route）与 local（process）双授予；原请求、根预算、run.calls、modelRequestLease 及反向引用同事务保存后才可派发。CLI 保持 CLI_SESSION 口径；完整约定见[未决 API 模型请求预约协议](./model-request-leases-contract.md)。
+
 ## 查询与交付
 
 `GET /api/tasks/{taskId}/model-requests?runId=&before=0&limit=30&state=&q=` 返回 `{requests: ModelRequest[], cursor: number, hasMore: boolean}`。
@@ -15,6 +17,7 @@
 | 字段 | 含义 |
 | --- | --- |
 | `id`, `schemaVersion` | 核心生成的不可复用身份、实体版本 1 |
+| `modelRequestLeaseId` | alpha.63 API 请求反向关联原 remote leaseId 对应的持久预约；CLI 和历史缺失记录不补造 |
 | `taskId`, `rootTaskId`, `projectId`, `sessionId`, `agentRunId`, `stage` | 从实际运行派生的归属；客户端不能指定或改写 |
 | `taskExecutionId`, `dispatchActionId` | alpha.12 原 AgentRun 所属根尝试与动作；请求终态和来源不因根核对或新尝试改变，历史缺失来源不补造 |
 | `teamId`, `subtaskId`, `parentRunId`, `definitionId`, `definitionVersion`, `depth` | alpha.8 动态运行存在时从实际 AgentRun 派生的团队、父子与固定定义来源；没有该关系的旧请求不补造 |
@@ -49,6 +52,8 @@ alpha.12 根恢复见[根派发协议](./task-dispatch-contract.md)。原已领�
 结束记录不可覆盖。AgentRun 结束时，同一事务把仍处于 DISPATCHING 的请求记为 UNKNOWN/MISSING_OBSERVATION；核心重启沿用此规则。已有成功或失败记录保持原状。人工核对在根任务及操作账本中记录，继续执行创建新的 AgentRun 和请求身份。
 
 API 追踪围住每轮传输和协议回执，工具执行另走原权限、预算与证据路径。取消在途 HTTP 等待会取消本地 future，但请求仍记 UNKNOWN/LOCAL_CANCEL_WAIT，不能证明供应商停止执行或取消费用。当前没有请求重试或单独的请求恢复接口。
+
+alpha.63 的 API UNKNOWN 保留原 remote 的模型与路由容量；完整 HTTP 回执（包括 500 或坏 JSON）先同事务保存原结果与预约 RELEASED，再关闭原 remote。同 DATA_DIR 重启只恢复原 remote，不恢复 local。原任务 reconcile 的 modelRequestReconciliations 必须精确提交全部未决预约的 request、lease、version 与逐项依据，先持久化人工核对再释放本任务原句柄；原 UNKNOWN、累计预算与费用 UNKNOWN 保留，不重放或退款。
 
 ## 选中资料的请求回执
 

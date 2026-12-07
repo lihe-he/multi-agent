@@ -334,6 +334,10 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
         final Map<String, AutoCloseable> resources = new LinkedHashMap<>();
         long callbacks;
         boolean requestInFlight;
+        String modelToken = "";
+        String modelRequestId = "";
+        String modelRequestLeaseId = "";
+        boolean modelBound;
         boolean readOnlyContinuation;
         boolean closed;
         volatile StageInputMcpRegistry.Handle stageInput;
@@ -441,14 +445,28 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                             throw new ApiException(409, "原上下文摘要没有成功应用，不能派发后续请求");
                         }
                     }
-                    if (selected) {
-                        var prepared = observer.beginSelectedApiRequest(map(arguments, "metadata"));
-                        requestInFlight = "READY".equals(str(prepared, "state")); yield prepared;
+                    boolean api = isApiRequest();
+                    if (api && (modelToken.isBlank() || modelBound || !modelToken.equals(str(arguments, "token")) || !resources.containsKey(modelToken))) {
+                        throw new ApiException(409, "模型派发缺少同一次原容量 token");
                     }
-                    requestInFlight = observer.begin(map(arguments, "metadata")); yield requestInFlight;
+                    if (!api && !str(arguments, "token").isBlank()) throw new ApiException(409, "CLI 会话不能使用 API 容量 token");
+                    Map<String, Object> prepared = selected ? new LinkedHashMap<>(observer.beginSelectedApiRequest(map(arguments, "metadata")))
+                        : obj("state", observer.begin(map(arguments, "metadata")) ? "READY" : "DENIED");
+                    requestInFlight = "READY".equals(str(prepared, "state"));
+                    if (requestInFlight) {
+                        modelBound = api;
+                        modelRequestId = observer.activeModelRequestId();
+                        modelRequestLeaseId = observer.activeModelRequestLeaseId();
+                        if (modelRequestId.isBlank() || api && modelRequestLeaseId.isBlank()) throw new ApiException(503, "原模型请求已提交但缺少精确身份回执");
+                        prepared.putAll(obj("modelRequestId", modelRequestId, "modelRequestLeaseId", modelRequestLeaseId));
+                    }
+                    yield prepared;
                 }
                 case "MODEL_END" -> {
-                    if (!requestInFlight || observer == null) throw new ApiException(409, "模型回执缺少原请求派发");
+                    if (!requestInFlight || observer == null || !modelRequestId.equals(str(arguments, "modelRequestId"))
+                            || !modelRequestLeaseId.equals(str(arguments, "modelRequestLeaseId")) || !modelToken.equals(str(arguments, "token"))) {
+                        throw new ApiException(409, "模型回执与原 token、请求或预约不一致");
+                    }
                     observer.end(map(arguments, "observation")); requestInFlight = false; yield observer.lastRequestId();
                 }
                 case "OUTPUT_CHECK" -> {
@@ -490,14 +508,29 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                     requireSuccessfulRequest(observer.lastRequestId(), "MODEL_RESPONSE");
                     observer.checkpoint(map(arguments, "descriptor")); yield true;
                 }
-                case "MODEL_ACQUIRE", "TOOL_ACQUIRE" -> {
-                    if (tools == null) throw new ApiException(403, "原调用没有逐请求资源会话");
-                    AutoCloseable resource = "MODEL_ACQUIRE".equals(action) ? tools.acquireModel() : tools.acquireTool(); String token = id(); resources.put(token, resource); yield token;
+                case "MODEL_ACQUIRE" -> {
+                    if (!"RUN".equals(method) || observer == null || !isApiRequest() || requestInFlight || !modelToken.isBlank()) {
+                        throw new ApiException(409, "原 API 调用不是可申请容量的空闲边界");
+                    }
+                    AutoCloseable resource = observer.acquireApiRequest();
+                    String token = id(); resources.put(token, resource); modelToken = token; modelBound = false;
+                    modelRequestId = ""; modelRequestLeaseId = ""; yield token;
+                }
+                case "TOOL_ACQUIRE" -> {
+                    if (tools == null) throw new ApiException(403, "原调用没有工具资源会话");
+                    AutoCloseable resource = tools.acquireTool(); String token = id(); resources.put(token, resource); yield token;
                 }
                 case "RESOURCE_CLOSE" -> {
                     AutoCloseable resource = resources.remove(str(arguments, "token"));
                     if (resource == null) throw new ApiException(409, "资源回执不属于原申请或已经释放");
-                    resource.close(); yield true;
+                    boolean missingEnd = modelToken.equals(str(arguments, "token")) && requestInFlight;
+                    resource.close();
+                    if (modelToken.equals(str(arguments, "token"))) {
+                        requestInFlight = false;
+                        modelToken = ""; modelBound = false; modelRequestId = ""; modelRequestLeaseId = "";
+                    }
+                    if (missingEnd) throw new ApiException(409, "原模型请求缺少 END 回执，已保存未知结果");
+                    yield true;
                 }
                 case "INBOX" -> { if (tools == null) throw new ApiException(403, "原调用没有团队收件箱"); yield readOnlyContinuation ? List.of() : tools.inbox(); }
                 case "TOOL" -> {
@@ -512,6 +545,11 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                 }
                 default -> throw new IllegalArgumentException("核心回调未获支持");
             };
+        }
+
+        private boolean isApiRequest() {
+            String runId = str(claim.lease, "agentRunId");
+            return !runId.isBlank() && "API".equals(str(store.get("agentRun", runId), "engine"));
         }
 
         private void requireReceipt(Map<String, Object> arguments) {

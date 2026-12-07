@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readModelRequestLeaseSnapshot } from './model-request-reconciliation-fixture.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -24,12 +25,12 @@ const scrub = value => JSON.parse(JSON.stringify(value).replaceAll(token, '[LOCA
 const save = (name, value) => writeFileSync(join(evidence, name), JSON.stringify(scrub(value), null, 2) + '\n', { flag: 'wx' });
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const pass = name => { checks.push({ name, status: 'passed', at: new Date().toISOString() }); console.log(`PASS ${name}`); };
-let phase = 'inputs', core, coreLogs = '', coreError, baseUrl, browser, page, failure, result, first, second, originalHolder, pendingRequest, firstHeldFacts;
+let phase = 'inputs', core, coreLogs = '', coreError, baseUrl, browser, page, failure, result, first, second, originalHolder, originalLocalHolder, pendingRequest, firstHeldFacts;
 let releaseHeld;
 const heldGate = new Promise(done => { releaseHeld = done; });
 const inputs = { version, platform: process.platform, jar, jarSha256: hash(readFileSync(jar)), webDist, coreUnixDomainTmpdir: windows ? directory : '.',
   productionWeb: readdirSync(webDist, { recursive: true }).filter(file => statSync(join(webDist, file)).isFile()).sort().map(file => ({ file: file.replaceAll('\\', '/'), sha256: hash(readFileSync(join(webDist, file))) })),
-  sources: [fileURLToPath(import.meta.url), join(root, 'tools/java-runtime.mjs'), join(root, 'tools/ProcessRecoveryProbe.java')].map(path => ({ path, sha256: hash(readFileSync(path)) })),
+  sources: [fileURLToPath(import.meta.url), join(root, 'tools/java-runtime.mjs'), join(root, 'tools/ProcessRecoveryProbe.java'), join(root, 'tools/model-request-reconciliation-fixture.mjs')].map(path => ({ path, sha256: hash(readFileSync(path)) })),
   browserModule: '@playwright/test from web/package.json', browserVersion: modules('@playwright/test/package.json').version,
   fixture: 'PRODUCTION_JAR_AND_PRODUCTION_WEB_WITH_LOCAL_HTTP_RESPONSE_GATE', controlledEntryPoint: false, databaseMutation: false,
   diagnosticScope: 'LOCAL_LEASES_AND_TEAM_DEPENDENCIES; persistent write protection and remote UNKNOWN remain separate original records',
@@ -83,6 +84,8 @@ function assertOriginalHolder(snapshot) {
   assert.equal(snapshot.protocolVersion, 1); assert.equal(snapshot.scope, 'LOCAL_LEASES_AND_TEAM_DEPENDENCIES');
   const held = snapshot.holders.items.find(item => item.leaseId === originalHolder.leaseId);
   assert.deepEqual(held, originalHolder, 'The original lease, request and acquisition owner must remain unchanged');
+  assert.deepEqual(snapshot.holders.items.find(item => item.leaseId === originalLocalHolder.leaseId), originalLocalHolder, 'The original local process grant remains independent from the remote reservation');
+  assert.deepEqual(snapshot.holders.items.filter(item => item.requestId === originalHolder.requestId).map(item => item.leaseId).sort(), [originalHolder.leaseId, originalLocalHolder.leaseId].sort());
   assert.equal(snapshot.used.model, 1); assert.equal(snapshot.used.process, 1); assert.equal(snapshot.used[`route:${first.routeId}`], 1);
   return held;
 }
@@ -154,7 +157,7 @@ try {
   for (const stream of [core.stdout, core.stderr]) stream.on('data', bytes => { coreLogs += bytes.toString('utf8'); });
   await until('原生产 JAR 启动', () => { if (coreError) throw coreError; if (lifecycle.exit) throw new Error('Original production Jar exited during startup'); const port = coreLogs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; } });
   remember(probe('identity', core.pid));
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.corePid, core.pid);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 19); assert.equal(health.corePid, core.pid);
   assert.equal((await fetch(`${baseUrl}/api/resources?limit=50`, { signal: AbortSignal.timeout(5000) })).status, 401);
   await api('/resources?limit=0', undefined, 400); await api('/resources?limit=201', undefined, 400);
   const worker = await until('原独立 Worker 实际心跳', async () => (await api('/workers')).find(item => item.state === 'RUNNING' && item.heartbeatSource === 'CHILD_PIPE'));
@@ -189,8 +192,14 @@ try {
   assert.equal(originalModelRequest.workerId, worker.id); assert.equal(originalModelRequest.executorPid, worker.pid); assert.equal(originalWorkerLease.workerId, worker.id);
   assert.equal(originalModelRequest.workerEpoch, worker.epoch); assert.equal(originalOperation.workerEpoch, worker.epoch); assert.equal(originalWorkerLease.epoch, worker.epoch);
   for (const record of [originalModelRequest, originalOperation, originalWorkerLease]) assert.equal(record.processStartedAt, worker.processStartedAt);
-  assert.deepEqual(originalHolder.resources, { model: 1, process: 1, [`route:${route.id}`]: 1 });
-  save('first-held.json', { snapshot: await api('/resources?limit=50'), facts: firstHeldFacts, originalHolder, actualHttp: modelCalls[0], source: originalSource });
+  const modelReservations = await readModelRequestLeaseSnapshot(api, first.id);
+  assert.equal(modelReservations.reservations.total, 1);
+  const originalReservation = modelReservations.reservations.items[0];
+  assert.equal(originalReservation.modelRequestId, originalModelRequest.id); assert.equal(originalModelRequest.modelRequestLeaseId, originalHolder.leaseId);
+  assert.deepEqual(originalReservation.remoteLease, originalHolder); originalLocalHolder = originalReservation.localProcessLease;
+  assert.deepEqual(originalHolder.resources, { model: 1, [`route:${route.id}`]: 1 }); assert.deepEqual(originalLocalHolder.resources, { process: 1 });
+  const originalPairSnapshot = await api('/resources?limit=50'); assertOriginalHolder(originalPairSnapshot);
+  save('first-held.json', { snapshot: originalPairSnapshot, facts: firstHeldFacts, originalHolder, originalLocalHolder, modelReservations, actualHttp: modelCalls[0], source: originalSource });
   pass('Actual original HTTP bytes matched the root model request, run, attempt, operation and independent Worker lease');
 
   phase = 'real same-route wait'; second = await createTask('原资源排队根', 'RESOURCE_DIAGNOSTICS_QUEUED: preserve the original source; this task must wait for the occupied route.'); tasks.push(second.id); await api(`/tasks/${second.id}/approve`, {});
@@ -204,7 +213,7 @@ try {
   assert.equal(waitingRun.calls, 0);
   const waitingExecutionId = secondWaitingFacts.task.taskExecutionId, waitingActionId = secondWaitingFacts.task.dispatchActionId;
   assert.equal(secondWaitingFacts.task.budget.usedCalls, 0); assert.equal(secondWaitingFacts.requests.length, 0); assert.equal(modelCalls.length, 1);
-  assert.deepEqual(pendingRequest.resources, originalHolder.resources);
+  assert.deepEqual(pendingRequest.resources, { model: 1, process: 1, [`route:${route.id}`]: 1 });
   const blocked = queuedSnapshot.blocked.items.find(item => item.requestId === pendingRequest.requestId);
   assert.ok(blocked); assert.deepEqual(blocked.owner, pendingRequest.owner); assert.deepEqual(blocked.missing, { [`route:${route.id}`]: 1 }); assert.equal(blocked.holderCount, 1); assert.deepEqual(blocked.holders, [originalHolder]);
   save('second-waiting.json', { snapshot: queuedSnapshot, first: await facts(first.id), second: secondWaitingFacts, actualHttp: modelCalls });
@@ -224,9 +233,13 @@ try {
     await page.setViewportSize({ width, height: 1000 }); const snapshot = await refreshPanel(panel); assertOriginalHolder(snapshot);
     assert.equal(snapshot.waiters.items[0].requestId, pendingRequest.requestId);
     const holders = panel.getByRole('region', { name: '已持有租约', exact: true }), waiters = panel.getByRole('region', { name: '待申请动作', exact: true });
-    await expect(holders.getByText(originalHolder.owner.agentRunId, { exact: true })).toBeVisible(); await expect(waiters.getByText(pendingRequest.owner.agentRunId, { exact: true })).toBeVisible();
-    await openDetails(holders.getByText('执行来源', { exact: true })); await expect(holders.getByText(originalHolder.owner.taskExecutionId, { exact: true })).toBeVisible();
-    await openDetails(holders.getByText('原租约与申请', { exact: true })); await expect(holders.getByText(originalHolder.leaseId, { exact: true })).toBeVisible(); await expect(holders.getByText(originalHolder.requestId, { exact: true })).toBeVisible();
+    for (const grant of [originalHolder, originalLocalHolder]) {
+      const originalCard = holders.locator('.resource-records > li').filter({ has: page.getByText(grant.leaseId, { exact: true }) });
+      await expect(originalCard).toHaveCount(1); await expect(originalCard.getByText(grant.owner.agentRunId, { exact: true })).toBeVisible();
+      await openDetails(originalCard.getByText('执行来源', { exact: true })); await expect(originalCard.getByText(grant.owner.taskExecutionId, { exact: true })).toBeVisible();
+      await openDetails(originalCard.getByText('原租约与申请', { exact: true })); await expect(originalCard.getByText(grant.leaseId, { exact: true })).toBeVisible(); await expect(originalCard.getByText(grant.requestId, { exact: true })).toBeVisible();
+    }
+    await expect(waiters.getByText(pendingRequest.owner.agentRunId, { exact: true })).toBeVisible();
     await expect(waiters.getByText(`申请 ${pendingRequest.requestId}`, { exact: false })).toBeVisible();
     await expect(panel.getByRole('region', { name: '资源不足原因', exact: true }).getByText('待申请资源不足', { exact: true })).toBeVisible();
     assert.equal(await panel.getByRole('button').count(), 1); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -287,9 +300,9 @@ try {
   pass('The original HTTP request completed once; verification and review settled, and all local capacity and dynamic keys cleared');
   result = { firstTaskId: first.id, queuedTaskId: second.id, originalTaskExecutionId: originalHolder.owner.taskExecutionId, originalAgentRunId: originalHolder.owner.agentRunId,
     originalOperationId: originalOperation.id, operationIdAtResourceAcquire: originalHolder.owner.operationId,
-    operationSourceRule: 'Noncollaborative capacity precedes beginOperation; an empty acquisition operationId stays empty and is not backfilled',
+    operationSourceRule: 'API grants retain the original acquisition owner; an originally empty operationId is never backfilled',
     originalModelRequestId: originalModelRequest.id, originalWorkerLeaseId: originalWorkerLease.id, originalResourceLeaseId: originalHolder.leaseId,
-    originalResourceRequestId: originalHolder.requestId, cancelledPendingRequestId: pendingRequest.requestId, originalWorkerId: worker.id, originalWorkerPid: worker.pid,
+    originalLocalProcessLeaseId: originalLocalHolder.leaseId, originalResourceRequestId: originalHolder.requestId, cancelledPendingRequestId: pendingRequest.requestId, originalWorkerId: worker.id, originalWorkerPid: worker.pid,
     heldBudget: 1, cancelledBudget: 0, completedBudget: 3, automaticReplay: false, originalSourceUnchanged: true, humanAcceptance: 'AWAITING_ACCEPTANCE', screenshots };
 } catch (error) {
   failure = error;

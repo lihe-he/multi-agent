@@ -48,38 +48,95 @@ public class ResourceManager {
         Objects.requireNonNull(cancelled, "资源申请缺少停止检查");
         reservations.lock();
         try {
-            requireAdmission();
-            Map<String, Integer> ordered = validate(requested);
-            ResourceRequest request = new ResourceRequest(id("request"), owner, ordered, ++sequence, Instant.now());
-            requests.put(request.requestId(), request);
+            ResourceRequest request = registerRequest(owner, requested);
             try {
-                while (true) {
-                    requireAdmission();
-                    if (cancelledOutsideLock(cancelled) || Thread.currentThread().isInterrupted()) {
-                        throw new CancellationException("根任务已停止");
-                    }
-                    requireAdmission();
-                    if (available(ordered, freeResources())) {
-                        LeaseSnapshot snapshot = new LeaseSnapshot(id("lease"), request.requestId(), owner, ordered, ++sequence, Instant.now());
-                        Lease lease = new Lease(snapshot);
-                        ordered.forEach((key, count) -> used.merge(key, count, Integer::sum));
-                        leases.put(snapshot.leaseId(), lease);
-                        return lease;
-                    }
-                    rejectCycle(request.requestId(), "RESOURCE", owner);
-                    try {
-                        changed.await(100, TimeUnit.MILLISECONDS);
-                    } catch (InterruptedException exception) {
-                        Thread.currentThread().interrupt();
-                        throw new CancellationException("资源等待已中断");
-                    }
-                }
+                awaitAvailable(request, cancelled);
+                Lease lease = new Lease(new LeaseSnapshot(id("lease"), request.requestId(), owner, request.resources(), ++sequence, Instant.now()));
+                registerGranted(request, List.of(lease));
+                return lease;
             } finally {
                 requests.remove(request.requestId());
                 changed.signalAll();
             }
         } finally {
             reservations.unlock();
+        }
+    }
+
+    /**
+     * 模型与本地执行容量全量准入一次，远端预约和本地作用域分别归还。
+     */
+    public ModelRequestGrant acquireModelRequest(ResourceOwner owner, String routeId, BooleanSupplier cancelled) {
+        Objects.requireNonNull(owner, "模型申请缺少执行主体");
+        Objects.requireNonNull(cancelled, "模型申请缺少停止检查");
+        String routeResource = "route:" + modelRouteId(routeId);
+        reservations.lock();
+        try {
+            ResourceRequest request = registerRequest(owner, Map.of("model", 1, "process", 1, routeResource, 1));
+            try {
+                awaitAvailable(request, cancelled);
+                Instant grantedAt = Instant.now();
+                Lease local = new Lease(new LeaseSnapshot(id("lease"), request.requestId(), owner, Map.of("process", 1), ++sequence, grantedAt));
+                Lease remote = new Lease(new LeaseSnapshot(id("lease"), request.requestId(), owner, Map.of("model", 1, routeResource, 1), ++sequence, grantedAt));
+                ModelRequestGrant grant = new ModelRequestGrant(remote, local);
+                registerGranted(request, List.of(remote, local));
+                return grant;
+            } finally {
+                requests.remove(request.requestId());
+                changed.signalAll();
+            }
+        } finally {
+            reservations.unlock();
+        }
+    }
+
+    private ResourceRequest registerRequest(ResourceOwner owner, Map<String, Integer> requested) {
+        requireAdmission();
+        Map<String, Integer> ordered = validate(requested);
+        ResourceRequest request = new ResourceRequest(id("request"), owner, ordered, ++sequence, Instant.now());
+        requests.put(request.requestId(), request);
+        return request;
+    }
+
+    private void awaitAvailable(ResourceRequest request, BooleanSupplier cancelled) {
+        while (true) {
+            requireAdmission();
+            if (cancelledOutsideLock(cancelled) || Thread.currentThread().isInterrupted()) {
+                throw new CancellationException("根任务已停止");
+            }
+            requireAdmission();
+            if (available(request.resources(), freeResources())) {
+                return;
+            }
+            rejectCycle(request.requestId(), "RESOURCE", request.owner());
+            try {
+                changed.await(100, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new CancellationException("资源等待已中断");
+            }
+        }
+    }
+
+    private void registerGranted(ResourceRequest request, List<Lease> granted) {
+        Map<String, Integer> originalUsage = new HashMap<>(used);
+        Map<String, Integer> totalUsage = new HashMap<>(used);
+        request.resources().forEach((resource, count) -> totalUsage.merge(resource, count, Integer::sum));
+        try {
+            for (Lease lease : granted) {
+                if (leases.putIfAbsent(lease.leaseId(), lease) != null) {
+                    throw new ApiException(409, "资源授予的租约编号已存在");
+                }
+            }
+            used.clear();
+            used.putAll(totalUsage);
+        } catch (RuntimeException | Error exception) {
+            for (Lease lease : granted) {
+                leases.remove(lease.leaseId(), lease);
+            }
+            used.clear();
+            used.putAll(originalUsage);
+            throw exception;
         }
     }
 
@@ -217,6 +274,100 @@ public class ResourceManager {
         } finally {
             reservations.unlock();
         }
+    }
+
+    /**
+     * 启动准入前只恢复原模型与路由预约，本地进程授予不恢复。
+     */
+    Map<String, Lease> restoreModelRequestLeases(List<LeaseSnapshot> snapshots) {
+        if (snapshots == null) {
+            throw new ApiException(409, "模型预约恢复缺少原租约集合");
+        }
+        reservations.lock();
+        try {
+            Map<String, LeaseSnapshot> restore = new LinkedHashMap<>();
+            Set<String> requestIds = new LinkedHashSet<>();
+            Map<String, Integer> totals = new HashMap<>(used);
+            for (LeaseSnapshot snapshot : snapshots) {
+                validateModelRequestSnapshot(snapshot);
+                if (restore.putIfAbsent(snapshot.leaseId(), snapshot) != null || !requestIds.add(snapshot.requestId())
+                        || requests.containsKey(snapshot.requestId())) {
+                    throw new ApiException(409, "模型预约恢复的原租约或请求身份重复");
+                }
+                Lease existing = leases.get(snapshot.leaseId());
+                if (existing != null && !existing.snapshot.equals(snapshot)
+                        || leases.values().stream().anyMatch(lease -> lease.requestId().equals(snapshot.requestId()) && !lease.leaseId().equals(snapshot.leaseId()))) {
+                    throw new ApiException(409, "模型预约恢复与当前租约身份冲突");
+                }
+                if (existing == null) {
+                    snapshot.resources().forEach((resource, count) -> totals.merge(resource, count, Integer::sum));
+                }
+            }
+            if (totals.entrySet().stream().anyMatch(entry -> entry.getValue() > capacity(entry.getKey()))) {
+                throw new ApiException(409, "模型预约恢复的总占用超过容量");
+            }
+            Map<String, Lease> restored = new LinkedHashMap<>();
+            for (LeaseSnapshot snapshot : restore.values()) {
+                Lease lease = leases.get(snapshot.leaseId());
+                restored.put(snapshot.leaseId(), lease == null ? new Lease(snapshot) : lease);
+            }
+            Map<String, Lease> result = Map.copyOf(restored);
+            Map<String, Lease> originalLeases = new LinkedHashMap<>(leases);
+            Map<String, Integer> originalUsage = new HashMap<>(used);
+            try {
+                leases.putAll(restored);
+                used.clear();
+                used.putAll(totals);
+            } catch (RuntimeException | Error exception) {
+                leases.clear();
+                leases.putAll(originalLeases);
+                used.clear();
+                used.putAll(originalUsage);
+                throw exception;
+            }
+            for (LeaseSnapshot snapshot : restore.values()) {
+                sequence = Math.max(sequence, snapshot.sequence());
+            }
+            changed.signalAll();
+            return result;
+        } finally {
+            reservations.unlock();
+        }
+    }
+
+    private void validateModelRequestSnapshot(LeaseSnapshot snapshot) {
+        if (snapshot == null || !stableIdentity(snapshot.leaseId()) || !stableIdentity(snapshot.requestId())
+                || snapshot.grantedAt() == null || snapshot.sequence() < 1 || snapshot.resources().size() != 2
+                || !Integer.valueOf(1).equals(snapshot.resources().get("model"))) {
+            throw new ApiException(409, "模型预约恢复的原租约或授予信息无效");
+        }
+        ResourceOwner owner = snapshot.owner();
+        if (owner == null || !stableIdentity(owner.taskId()) || !stableIdentity(owner.taskExecutionId())
+                || !stableIdentity(owner.agentRunId()) || !owner.ownerId().equals("agent:" + owner.taskId() + ":" + owner.agentRunId())
+                || !owner.operationId().isEmpty() && !stableIdentity(owner.operationId())) {
+            throw new ApiException(409, "模型预约恢复缺少原 Agent 执行主体");
+        }
+        String routeResource = "";
+        for (String resource : snapshot.resources().keySet()) {
+            if (!"model".equals(resource)) {
+                routeResource = resource;
+            }
+        }
+        if (routeResource == null || !routeResource.startsWith("route:") || !Integer.valueOf(1).equals(snapshot.resources().get(routeResource))) {
+            throw new ApiException(409, "模型预约恢复只能包含原模型与路由容量");
+        }
+        modelRouteId(routeResource.substring("route:".length()));
+    }
+
+    private static boolean stableIdentity(String value) {
+        return value != null && !value.isBlank() && value.codePoints().noneMatch(character -> Character.isWhitespace(character) || Character.isSpaceChar(character));
+    }
+
+    private static String modelRouteId(String routeId) {
+        if (!stableIdentity(routeId) || routeId.indexOf(':') >= 0) {
+            throw new ApiException(409, "模型路由编号必须非空且不含空白或资源键前缀");
+        }
+        return routeId;
     }
 
     void blockAdmission(String reason) {
@@ -502,6 +653,11 @@ public class ResourceManager {
             resources = immutableMap(resources);
         }
     }
+
+    /**
+     * 两份原授予共享申请身份，调用方分别管理远端预约和本地作用域。
+     */
+    public record ModelRequestGrant(Lease remoteLease, Lease localProcessLease) { }
 
     public record DependencyWaitSnapshot(String waitId, ResourceOwner owner, ResourceOwner target, String reason, long sequence, Instant since) {}
 

@@ -304,6 +304,9 @@ class WorkflowBudgetDrainTest {
                 gates.record("SECOND_RUNTIME_RELEASED_AFTER_FIRST_OUTPUT_CHECK");
             }
             ModelCallObserver delayed = new ModelCallObserver() {
+                @Override public AutoCloseable acquireApiRequest() { return original.acquireApiRequest(); }
+                @Override public String activeModelRequestId() { return original.activeModelRequestId(); }
+                @Override public String activeModelRequestLeaseId() { return original.activeModelRequestLeaseId(); }
                 @Override public boolean begin(Map<String, Object> metadata) { return original.begin(metadata); }
                 @Override public void end(Map<String, Object> observation) {
                     gates.record("MODEL_END_ENTER:" + (prompt.contains("\n节点：first\n") ? "first" : "second") + ":" + str(observation, "state"));

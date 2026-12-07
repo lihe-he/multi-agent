@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { ResourceDiagnosticSnapshot, ResourceOwner } from '../src/resource-diagnostics';
 import { emptyExternalWaits } from './external-waits-fixture';
+import { emptyModelRequestLeases } from './model-request-leases-fixture';
 
 const emptyState = { projects: [], tasks: [], routes: [], profiles: [], memories: [], system: { storageHealthy: true, version: 'resource-protocol-fixture' } };
 const source = (run: string): ResourceOwner => ({ ownerId: `agent:task-original:${run}`, taskId: 'task-original', taskExecutionId: 'attempt-original', agentRunId: run, operationId: `operation-${run}` });
@@ -32,6 +33,7 @@ async function fixture(page: Page) {
     const request = route.request(), url = new URL(request.url());
     if (url.pathname.endsWith('/api/state')) return route.fulfill({ status: control.stateFailure ? 503 : 200, json: control.stateFailure ? { message: '核心当前不可达' } : emptyState });
     if (url.pathname.endsWith('/api/resources/external-waits')) return route.fulfill({ json: emptyExternalWaits() });
+    if (url.pathname.endsWith('/api/resources/model-request-leases')) return route.fulfill({ json: emptyModelRequestLeases() });
     if (url.pathname.endsWith('/api/resources')) {
       requests.push({ path: url.pathname + url.search, method: request.method(), authorization: request.headers().authorization });
       const value = structuredClone(control.value), status = control.status;

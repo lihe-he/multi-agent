@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { emptyModelRequestLeases } from './model-request-leases-fixture';
 
 test('运行时配置切换同源 API 前缀，凭据不进入公开配置', async ({ page }) => {
   const requests: { url: string; authorization?: string }[] = [];
@@ -45,6 +46,7 @@ async function fixture(page: Page, taskState = '') {
     const path = url.pathname.replace('/api', '');
     if (path.endsWith('/agent-runs')) return route.fulfill({ json: { runs: [], cursor: 0, hasMore: false } });
     if (path.endsWith('/model-requests')) return route.fulfill({ json: { requests: [], cursor: 0, hasMore: false } });
+    if (path.endsWith('/model-request-leases')) return route.fulfill({ json: emptyModelRequestLeases(path === '/resources/model-request-leases' ? '' : 'task-fixture') });
     if (path === '/state') return route.fulfill({ json: { projects: [project], tasks: taskState ? [task] : [], routes: [runner], memories: [], profiles: [], system: { modelCapacity: 2, activeModels: 0, version: 'ui-test', storageHealthy: true } } });
     if (path === '/mcp/task-tools') return route.fulfill({ json: { tools: [{ serverId: 'mcp-fixture', serverName: '测试服务', name: 'write_note', description: '写入笔记', configVersion: 3, definitionVersion: 'fixture-def', inputSchema: { type: 'object' }, available: true }] } });
     if (path.endsWith('/mcp-operations')) return route.fulfill({ json: [] });
@@ -109,7 +111,7 @@ test('结果未知只能经明确现场核对恢复，不能自动重放', async
   await page.getByRole('button', { name: '记录人工核对', exact: true }).click();
   expect((await saved).ok()).toBe(true);
   expect(actions).toHaveLength(1);
-  expect(actions[0]).toEqual({ action: '/tasks/task-fixture/reconcile', body: { processesStopped: true, sideEffectsChecked: true, note: '检查了本机进程树与工作目录，已确认没有残留写入。' } });
+  expect(actions[0]).toEqual({ action: '/tasks/task-fixture/reconcile', body: { processesStopped: true, sideEffectsChecked: true, note: '检查了本机进程树与工作目录，已确认没有残留写入。', modelRequestReconciliations: [] } });
   await expect(page.getByRole('button', { name: '核验并继续', exact: true })).toBeVisible();
 });
 

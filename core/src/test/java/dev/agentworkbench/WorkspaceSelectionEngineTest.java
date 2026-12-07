@@ -2,6 +2,7 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
+import dev.agentworkbench.runtime.ModelCallObserver;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -57,7 +58,9 @@ class WorkspaceSelectionEngineTest {
         doReturn(result("verified")).when(runtime).verify(anyString(), anyString(), any(), any());
         doAnswer(invocation -> {
             BooleanSupplier acquire = invocation.getArgument(8); if (!acquire.getAsBoolean()) return obj("status", "FAILED", "exitCode", -1);
-            calls.incrementAndGet(); return result(((String) invocation.getArgument(3)).contains("kind=REVIEW") ? "{\"approved\":true,\"issues\":[]}" : "observed stage");
+            calls.incrementAndGet();
+            if (acquire instanceof ModelCallObserver observer) observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"));
+            return result(((String) invocation.getArgument(3)).contains("kind=REVIEW") ? "{\"approved\":true,\"issues\":[]}" : "observed stage");
         }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
         catalog = new WorkbenchCatalog(store, runtime, new PlanValidator()); catalog.defaults();
         project = catalog.importProject(obj("name", "selected source", "path", source.toString()));

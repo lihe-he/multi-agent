@@ -1,0 +1,291 @@
+{
+  "recordedAt": "2026-12-06T13:50:37.739Z",
+  "version": "0.2.0-alpha.63",
+  "platform": "win32",
+  "status": "passed",
+  "fixture": "ACTUAL_JAR_WITH_EXTERNAL_QUEUE_GATE_AND_RECEIPT_FAULT",
+  "jarSha256": "0e5b728691833fe90d9b8fcaf80abd5329f5abf03cfd9bb9592b6b4e83ef031d",
+  "scriptSha256": "50544276e167afa3cc64f0064a4db3739453727f02632e7b1490656282b562a5",
+  "productionWebHashes": [
+    {
+      "file": "web/dist/index.html",
+      "sha256": "e2dab27781f0904e79e5327cb33c8d5b714c09a5eec31329be0125ded6754e69"
+    },
+    {
+      "file": "web/dist/theme-init.js",
+      "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70"
+    },
+    {
+      "file": "web/dist/assets/index-BnGk6jan.js",
+      "sha256": "e1add5b33afcf4a9872495a5a7239d0941b3f7a6f9f088edc8043c17b5c3ae43"
+    },
+    {
+      "file": "web/dist/assets/index-qGMFAikX.css",
+      "sha256": "92d06a57d6247d916a2b886d8f5e28b1039be2334ec20f4c68e5fd2331d3299c"
+    },
+    {
+      "file": "web/dist/assets/TaskTerminals-BbT8zRoT.css",
+      "sha256": "cbbcf611656957e8adacaefc7849df70e70db93aa2a6832b5ed771534dddabe5"
+    },
+    {
+      "file": "web/dist/assets/TaskTerminals-BEqrQOqg.js",
+      "sha256": "aad973b3843001c5906bc57c2540cfb6f6543ed2e712fc197ca31875351b085a"
+    }
+  ],
+  "browserModule": "@playwright/test from web/package.json",
+  "browserVersion": "1.64.1",
+  "checks": [
+    {
+      "name": "Current Jar schema and independent Worker were verified with the external queue gate",
+      "status": "passed",
+      "at": "2026-12-06T13:45:13.937Z"
+    },
+    {
+      "name": "Actual local and remote refs excluded aliases and rejected stale creation before any task or model call",
+      "status": "passed",
+      "at": "2026-12-06T13:45:20.490Z"
+    },
+    {
+      "name": "Both strategies settled original stale attempts without preparation, Worker operations or budget use",
+      "status": "passed",
+      "at": "2026-12-06T13:45:41.613Z"
+    },
+    {
+      "name": "Actual Worker created a locked detached worktree at the fixed branch commit and kept source metadata unchanged",
+      "status": "passed",
+      "at": "2026-12-06T13:46:36.470Z"
+    },
+    {
+      "name": "Actual independent clone fetched the remote-only selected commit without borrowing shared Git metadata",
+      "status": "passed",
+      "at": "2026-12-06T13:47:11.714Z"
+    },
+    {
+      "name": "Selections, root attempts, preparation leases and real model requests retained their original identities and cumulative budget",
+      "status": "passed",
+      "at": "2026-12-06T13:47:11.715Z"
+    },
+    {
+      "name": "Full task ZIPs retained fixed selections, previous attempts and actual ownership while removing claim digests",
+      "status": "passed",
+      "at": "2026-12-06T13:47:16.888Z"
+    },
+    {
+      "name": "Production task creation exposed a stale-source 409, kept inputs and submitted refreshed actual Git metadata without execution",
+      "status": "passed",
+      "at": "2026-12-06T13:47:29.400Z"
+    },
+    {
+      "name": "Production browser showed actual ownership and fixed selection history on desktop and narrow screens",
+      "status": "passed",
+      "at": "2026-12-06T13:47:30.163Z"
+    },
+    {
+      "name": "A changed worktree lock blocked a new root attempt and all Worker execution",
+      "status": "passed",
+      "at": "2026-12-06T13:47:31.522Z"
+    },
+    {
+      "name": "Real Worker READY metadata and ACK survived the injected failure saving the task receipt without a model call",
+      "status": "passed",
+      "at": "2026-12-06T13:47:42.961Z"
+    },
+    {
+      "name": "Restart and production authorization kept the original UNKNOWN attempt, READY choice and old rules without requesting a replacement selection",
+      "status": "passed",
+      "at": "2026-12-06T13:48:03.824Z"
+    },
+    {
+      "name": "Ordinary Jar reused the same READY owner after source moved and exported both attempts without another worktree",
+      "status": "passed",
+      "at": "2026-12-06T13:48:51.997Z"
+    },
+    {
+      "name": "The explicit partial-intent fault window remained unchanged and could not be overwritten or reselected",
+      "status": "passed",
+      "at": "2026-12-06T13:48:59.360Z"
+    },
+    {
+      "name": "Both launched cores exited and all original recorded Worker identities were independently confirmed stopped",
+      "status": "passed",
+      "at": "2026-12-06T13:50:37.739Z"
+    }
+  ],
+  "schedulerParallelism": 2,
+  "schedulerMaxPoolSize": 2,
+  "worktreeTaskId": "5d7447e5-403c-4a6f-9fc2-061d54be3d16",
+  "cloneTaskId": "aa0ba81a-2cd6-4cc0-9d9f-37353226c4e4",
+  "readyTaskId": "12ba2d8c-10f9-41a8-8a64-82518a8b0fd2",
+  "partialTaskId": "dc042214-b97f-448a-ac19-31d6b01eb1c0",
+  "featureHead": "392bbca6ce1bd6626a25587be6b621914d7ae595",
+  "remoteHead": "7d97c77f007cccbf30f9c1a950e732f74795d6e3",
+  "worktreeOwner": "2862eae1-3968-4c87-80b6-5a51965b5f3b",
+  "originalReadyOwner": "3a0560eb-404b-439b-a16b-afc91b36f45e",
+  "recoveredReadyOwner": "3a0560eb-404b-439b-a16b-afc91b36f45e",
+  "readyOriginalTaskExecutionId": "c3eb2a1a-ab38-4ddc-b4dd-07691c11b7f2",
+  "readyRecoveredTaskExecutionId": "454dcf01-9d81-4f29-9aae-8c6e873a8a0f",
+  "automaticReplay": false,
+  "corePids": [
+    39104,
+    24808
+  ],
+  "workerPids": [
+    41708,
+    43744
+  ],
+  "modelCalls": [
+    {
+      "number": 1,
+      "marker": "WORKSPACE_WORKTREE_ROOT",
+      "taskId": "5d7447e5-403c-4a6f-9fc2-061d54be3d16",
+      "stage": "INVESTIGATE",
+      "requestId": "6e0af6e5-9906-49db-af4e-74e4edb85f8b",
+      "workerLeaseId": "1017859d-b27c-4875-9e0c-18ee8ca98df1",
+      "workerPid": 41708,
+      "at": "2026-12-06T13:46:11.689Z"
+    },
+    {
+      "number": 2,
+      "marker": "WORKSPACE_WORKTREE_ROOT",
+      "taskId": "5d7447e5-403c-4a6f-9fc2-061d54be3d16",
+      "stage": "IMPLEMENT",
+      "requestId": "ed52af78-f03f-4449-bbc2-f27c603ff5e1",
+      "workerLeaseId": "0e37e7fa-7815-4acf-b401-8457984103e4",
+      "workerPid": 41708,
+      "at": "2026-12-06T13:46:16.530Z"
+    },
+    {
+      "number": 3,
+      "marker": "WORKSPACE_WORKTREE_ROOT",
+      "taskId": "5d7447e5-403c-4a6f-9fc2-061d54be3d16",
+      "stage": "IMPLEMENT",
+      "requestId": "79918c58-eaeb-4c43-9668-c83197401f45",
+      "workerLeaseId": "0e37e7fa-7815-4acf-b401-8457984103e4",
+      "workerPid": 41708,
+      "at": "2026-12-06T13:46:18.050Z"
+    },
+    {
+      "number": 4,
+      "marker": "WORKSPACE_WORKTREE_ROOT",
+      "taskId": "5d7447e5-403c-4a6f-9fc2-061d54be3d16",
+      "stage": "IMPLEMENT",
+      "requestId": "1f6ec87e-2b6b-442b-a047-9a5d0b7abb6b",
+      "workerLeaseId": "0e37e7fa-7815-4acf-b401-8457984103e4",
+      "workerPid": 41708,
+      "at": "2026-12-06T13:46:19.597Z"
+    },
+    {
+      "number": 5,
+      "marker": "WORKSPACE_WORKTREE_ROOT",
+      "taskId": "5d7447e5-403c-4a6f-9fc2-061d54be3d16",
+      "stage": "REVIEW",
+      "requestId": "0306bfb6-acec-4d15-8d32-ff81fe461b3c",
+      "workerLeaseId": "4a031547-ad27-44ea-a950-fd6132cb99ad",
+      "workerPid": 41708,
+      "at": "2026-12-06T13:46:30.273Z"
+    },
+    {
+      "number": 6,
+      "marker": "WORKSPACE_CLONE_ROOT",
+      "taskId": "aa0ba81a-2cd6-4cc0-9d9f-37353226c4e4",
+      "stage": "INVESTIGATE",
+      "requestId": "a95ddefe-5c1f-4186-ba66-a868b8cc4edd",
+      "workerLeaseId": "5e5a4234-c13a-45cc-a8a7-1c17a1eac46e",
+      "workerPid": 41708,
+      "at": "2026-12-06T13:46:48.997Z"
+    },
+    {
+      "number": 7,
+      "marker": "WORKSPACE_CLONE_ROOT",
+      "taskId": "aa0ba81a-2cd6-4cc0-9d9f-37353226c4e4",
+      "stage": "IMPLEMENT",
+      "requestId": "3aefb257-8bb4-4924-81ba-c6e5d5b83fd2",
+      "workerLeaseId": "11309b08-7fef-4146-abf8-329f3d563389",
+      "workerPid": 41708,
+      "at": "2026-12-06T13:46:52.937Z"
+    },
+    {
+      "number": 8,
+      "marker": "WORKSPACE_CLONE_ROOT",
+      "taskId": "aa0ba81a-2cd6-4cc0-9d9f-37353226c4e4",
+      "stage": "IMPLEMENT",
+      "requestId": "87a778e2-c935-416f-b099-189e04e12296",
+      "workerLeaseId": "11309b08-7fef-4146-abf8-329f3d563389",
+      "workerPid": 41708,
+      "at": "2026-12-06T13:46:54.546Z"
+    },
+    {
+      "number": 9,
+      "marker": "WORKSPACE_CLONE_ROOT",
+      "taskId": "aa0ba81a-2cd6-4cc0-9d9f-37353226c4e4",
+      "stage": "IMPLEMENT",
+      "requestId": "f3788932-b254-4d3d-b37d-7912ddb384b0",
+      "workerLeaseId": "11309b08-7fef-4146-abf8-329f3d563389",
+      "workerPid": 41708,
+      "at": "2026-12-06T13:46:55.927Z"
+    },
+    {
+      "number": 10,
+      "marker": "WORKSPACE_CLONE_ROOT",
+      "taskId": "aa0ba81a-2cd6-4cc0-9d9f-37353226c4e4",
+      "stage": "REVIEW",
+      "requestId": "4482728e-bb3d-403f-8d9e-7513dccb3e4e",
+      "workerLeaseId": "01bde99d-a0e7-40bc-a56b-ea303086f747",
+      "workerPid": 41708,
+      "at": "2026-12-06T13:47:05.534Z"
+    },
+    {
+      "number": 11,
+      "marker": "WORKSPACE_READY_ROOT",
+      "taskId": "12ba2d8c-10f9-41a8-8a64-82518a8b0fd2",
+      "stage": "INVESTIGATE",
+      "requestId": "fc8355a3-e41b-4321-880c-4fbfb6125d65",
+      "workerLeaseId": "133fde51-02f2-48e0-8916-4e5428149338",
+      "workerPid": 43744,
+      "at": "2026-12-06T13:48:23.467Z"
+    },
+    {
+      "number": 12,
+      "marker": "WORKSPACE_READY_ROOT",
+      "taskId": "12ba2d8c-10f9-41a8-8a64-82518a8b0fd2",
+      "stage": "IMPLEMENT",
+      "requestId": "6806ec08-16ff-427e-8b89-c7608d9076d7",
+      "workerLeaseId": "aef3202d-3531-43c7-8fe4-fa744723f557",
+      "workerPid": 43744,
+      "at": "2026-12-06T13:48:28.792Z"
+    },
+    {
+      "number": 13,
+      "marker": "WORKSPACE_READY_ROOT",
+      "taskId": "12ba2d8c-10f9-41a8-8a64-82518a8b0fd2",
+      "stage": "IMPLEMENT",
+      "requestId": "709cb47c-a8d6-4472-ad6e-26a52e46d4bf",
+      "workerLeaseId": "aef3202d-3531-43c7-8fe4-fa744723f557",
+      "workerPid": 43744,
+      "at": "2026-12-06T13:48:30.632Z"
+    },
+    {
+      "number": 14,
+      "marker": "WORKSPACE_READY_ROOT",
+      "taskId": "12ba2d8c-10f9-41a8-8a64-82518a8b0fd2",
+      "stage": "IMPLEMENT",
+      "requestId": "6550f42b-6a3a-4c40-a08e-172e4a3adc3a",
+      "workerLeaseId": "aef3202d-3531-43c7-8fe4-fa744723f557",
+      "workerPid": 43744,
+      "at": "2026-12-06T13:48:32.365Z"
+    },
+    {
+      "number": 15,
+      "marker": "WORKSPACE_READY_ROOT",
+      "taskId": "12ba2d8c-10f9-41a8-8a64-82518a8b0fd2",
+      "stage": "REVIEW",
+      "requestId": "c1c48020-2978-424b-b8be-79124d259254",
+      "workerLeaseId": "f0b2dcda-ab09-405a-9e8f-18a0c63aef3d",
+      "workerPid": 43744,
+      "at": "2026-12-06T13:48:42.425Z"
+    }
+  ],
+  "pageErrors": [],
+  "modelErrors": [],
+  "evidenceDirectory": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\.runtime\\workspace-selection-HUqb50\\reports"
+}

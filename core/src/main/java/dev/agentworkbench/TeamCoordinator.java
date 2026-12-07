@@ -150,7 +150,9 @@ final class TeamCoordinator {
 
         @Override
         public AutoCloseable acquireModel() {
-            checkCurrent(); store.agentRunWaiting(runId, "WAITING_RESOURCE");
+            checkCurrent();
+            if ("API".equals(str(route, "engine"))) throw new ApiException(409, "API 容量只由原逐请求 observer 申请");
+            store.agentRunWaiting(runId, "WAITING_RESOURCE");
             ResourceManager.Lease lease = resources.acquire(resourceOwner(), Map.of("model", 1, "process", 1, "route:" + str(route, "id"), 1), this::stopped);
             try { checkCurrent(); store.agentRunWaiting(runId, "RUNNING"); }
             catch (RuntimeException exception) { lease.close(); throw exception; }

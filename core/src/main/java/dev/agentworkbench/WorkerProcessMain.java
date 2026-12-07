@@ -16,6 +16,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
@@ -425,13 +426,16 @@ public final class WorkerProcessMain {
 
         private final class RemoteObserver implements ModelCallObserver {
             private String receiptId = "";
+            private String modelToken = "";
+            private String modelRequestId = "";
+            private String modelRequestLeaseId = "";
             private final AgentToolSession tools = new AgentToolSession() {
                 @Override public List<Map<String, Object>> definitions() { return objects(parameters.get("definitions")); }
                 @Override public Map<String, Object> permissions() { return map(parameters, "permissions"); }
                 @Override public boolean usesRootBuiltinTools() { return bool(parameters, "usesRootBuiltinTools", false); }
                 @Override public List<Map<String, Object>> inbox() { return objects(callback("INBOX", obj())); }
                 @Override public void checkCurrent() { callback("CHECK_CURRENT", obj()); }
-                @Override public AutoCloseable acquireModel() { return resource("MODEL_ACQUIRE"); }
+                @Override public AutoCloseable acquireModel() { return RemoteObserver.this.acquireApiRequest(); }
                 @Override public AutoCloseable acquireTool() { return resource("TOOL_ACQUIRE"); }
                 @Override public Map<String, Object> invoke(String alias, Map<String, Object> arguments) { return invoke(alias, arguments, "", ""); }
                 @Override public Map<String, Object> invoke(String alias, Map<String, Object> arguments, String requestId, String toolCallId) {
@@ -444,12 +448,40 @@ public final class WorkerProcessMain {
                     return () -> { if (released.compareAndSet(false, true)) callback("RESOURCE_CLOSE", obj("token", token)); };
                 }
             };
-            @Override public boolean begin(Map<String, Object> metadata) { receiptId = ""; return Boolean.TRUE.equals(callback("MODEL_BEGIN", obj("metadata", metadata))); }
+            @Override public AutoCloseable acquireApiRequest() {
+                if (!modelToken.isBlank()) throw new IllegalStateException("原 API 容量作用域尚未关闭");
+                String token = Objects.toString(callback("MODEL_ACQUIRE", obj()), "");
+                if (token.isBlank()) throw new IllegalStateException("核心容量回执缺少原 token");
+                modelToken = token;
+                AtomicBoolean released = new AtomicBoolean();
+                return () -> {
+                    if (released.compareAndSet(false, true)) {
+                        try { callback("RESOURCE_CLOSE", obj("token", token)); }
+                        finally { if (token.equals(modelToken)) { modelToken = ""; modelRequestId = ""; modelRequestLeaseId = ""; } }
+                    }
+                };
+            }
+            @Override public boolean begin(Map<String, Object> metadata) {
+                receiptId = "";
+                return "READY".equals(str(beginDecision("MODEL_BEGIN", metadata), "state"));
+            }
             @Override public boolean hasRetrievalSelection() { return bool(parameters, "hasRetrievalSelection", false); }
             @Override public Map<String, Object> beginSelectedApiRequest(Map<String, Object> metadata) {
-                receiptId = ""; return valueMap(callback("MODEL_BEGIN_SELECTED", obj("metadata", metadata)));
+                receiptId = ""; return beginDecision("MODEL_BEGIN_SELECTED", metadata);
             }
-            @Override public void end(Map<String, Object> observation) { receiptId = java.util.Objects.toString(callback("MODEL_END", obj("observation", observation)), ""); }
+            private Map<String, Object> beginDecision(String action, Map<String, Object> metadata) {
+                Map<String, Object> decision = valueMap(callback(action, obj("token", modelToken, "metadata", metadata)));
+                if ("READY".equals(str(decision, "state"))) {
+                    modelRequestId = str(decision, "modelRequestId"); modelRequestLeaseId = str(decision, "modelRequestLeaseId");
+                    boolean api = "API".equals(str(map(parameters, "route"), "engine"));
+                    if (modelRequestId.isBlank() || api && (modelToken.isBlank() || modelRequestLeaseId.isBlank())) throw new IllegalStateException("核心 READY 缺少原请求和预约身份");
+                }
+                return decision;
+            }
+            @Override public void end(Map<String, Object> observation) {
+                receiptId = java.util.Objects.toString(callback("MODEL_END", obj("token", modelToken, "modelRequestId", modelRequestId,
+                    "modelRequestLeaseId", modelRequestLeaseId, "observation", observation)), "");
+            }
             @Override public String lastRequestId() { return receiptId; }
             @Override public boolean hasCompletionCheck() { return bool(parameters, "hasCompletionCheck", false); }
             @Override public Map<String, Object> completionCheck(String output) {

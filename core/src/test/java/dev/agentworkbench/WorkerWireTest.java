@@ -1,6 +1,10 @@
 package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.runtime.WorkspaceRuntime;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -12,6 +16,24 @@ import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WorkerWireTest {
+    @TempDir Path directory;
+
+    @Test
+    void newWorkerRegistrationRequiresWireTwoAndDoesNotRewriteHistoricalProtocolOneFacts() throws Exception {
+        assertEquals(2, WorkerWire.PROTOCOL_VERSION);
+        ObjectMapper mapper = new ObjectMapper();
+        try (var store = new ExecutionStore(mapper, directory.toString())) {
+            store.put("worker", obj("id", "historical-worker", "protocolVersion", 1, "state", "STOPPED"));
+            WorkerLedger ledger = new WorkerLedger(store, new ExecutionNodes(store, new WorkspaceRuntime(mapper, directory.toString())));
+            String birth = ProcessHandle.current().info().startInstant().map(Instant::toString).orElseThrow();
+            assertEquals(403, assertThrows(ApiException.class, () -> ledger.start(Instant.now(), obj("deployment", "CORE_PROCESS",
+                "pid", ProcessHandle.current().pid(), "processStartedAt", birth, "protocolVersion", 1))).status());
+            assertEquals(1, store.list("worker").size());
+            assertEquals(WorkerWire.PROTOCOL_VERSION, ledger.start(Instant.now()).get("protocolVersion"));
+            assertEquals(1, store.get("worker", "historical-worker").get("protocolVersion"));
+        }
+    }
+
     @Test
     void fragmentedUtf8FramesRemainSeparateAndPreserveOriginalValues() throws Exception {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();

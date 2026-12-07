@@ -1,0 +1,1638 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-07T09:44:37+08:00",
+  "version": "0.2.0-alpha.63",
+  "platform": "Windows 11 x64",
+  "status": "CURRENT_SOURCE_COMPLETE_CORE_VERIFIED",
+  "command": "npm run verify:core",
+  "java": 21,
+  "maven": {
+    "result": "BUILD SUCCESS",
+    "goal": "mvn clean verify",
+    "signal": null,
+    "exitCode": 0,
+    "elapsed": "01:28"
+  },
+  "tests": {
+    "total": 1870,
+    "failures": 0,
+    "passed": 1839,
+    "suiteFiles": 132,
+    "skipped": 31,
+    "errors": 0
+  },
+  "inputs": {
+    "files": [
+      {
+        "path": "core/pom.xml",
+        "bytes": 2996,
+        "sha256": "83dae1360562dd8eb650825150b9df04928da22bf3094442c82bcba8cb384cd8"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/AgentDefinitionMarkdown.java",
+        "bytes": 11589,
+        "sha256": "9bbdcf951d8c9bc7c92a7045c8aa8fc20e888f08f91856165eb7314ebb74ae34"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/AgentDefinitionTrials.java",
+        "bytes": 40175,
+        "sha256": "5f3ac97b17cb83c650933d304dd40ed3383491bcdcf4515c2de8ea8f54836bad"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/AgentPermissions.java",
+        "bytes": 5437,
+        "sha256": "689ad652b06e61cabce5449e59e050bf575fbac73e17998e38a77adc439dc0b8"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ApiErrors.java",
+        "bytes": 1727,
+        "sha256": "7145d3bb7ac039276895ff72edf7e69ced634f66b4776d93538e2cd8ec68a76e"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ApiException.java",
+        "bytes": 321,
+        "sha256": "062ac9698433cd2629679d74b99f17445645f15f9881c704804608712cbb370c"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/BudgetPolicy.java",
+        "bytes": 1439,
+        "sha256": "3fa6bc1a2bae4a4f2b3738d982095e1f014fe2a05172257559403c6dca413629"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/CheckpointExportHistory.java",
+        "bytes": 8002,
+        "sha256": "09a91d077202e3e159a9c6e2fd1650caa6ac89e607115e54e122679232ce344c"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/CheckpointLedger.java",
+        "bytes": 20976,
+        "sha256": "ad7123c5b8b6ff0e5438ce781f5e21606ee8429c2e980b588c618c5b726fd8b8"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/CollaborationPolicy.java",
+        "bytes": 6772,
+        "sha256": "0ecffa3326248f85d1aea8ef211ba0bda416c5ac368bae14e68599bc5670d083"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/DailyScheduleTime.java",
+        "bytes": 1656,
+        "sha256": "4979cf1f5c52893f70975046de34f6161b8d1ba4d2632b42cce399277bc9b092"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ExecutionNodes.java",
+        "bytes": 11344,
+        "sha256": "22ea42117d12b5753f1549e4701ea9158763f3699eafdf3b54d3fd33afc0aaba"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ExecutionStore.java",
+        "bytes": 197354,
+        "sha256": "e22c6bca7e463aabfed7cbebf2244a8917a3005f53f1dc11346d2e07ec04fdd1"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ExecutionWorker.java",
+        "bytes": 747,
+        "sha256": "78d2e6747036e5063820920a2d12f9f97434f5969d6b83929f4735a794f897f5"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ExternalWaitDiagnostics.java",
+        "bytes": 2693,
+        "sha256": "65b8ff1277a97541300a39857be87d7769c7aeffec0deab040f97d519754a74e"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/FileToolHistory.java",
+        "bytes": 14106,
+        "sha256": "7e1fca7fe0454d091a293643191f51c81123e15a116964926545f4a7a4f26a4c"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/Json.java",
+        "bytes": 2471,
+        "sha256": "0f1739eefb3977f8d463abd577f007f71bbf2f960bb596636a02040954ac0e62"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/LanguageAnalysisSupervisor.java",
+        "bytes": 42002,
+        "sha256": "25e2d0b289c68a04723653b4c94b91484161c4e456f0445db884302b720bf4fc"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/LocalAccessFilter.java",
+        "bytes": 5089,
+        "sha256": "6dea96f9f05f95d87291e3a09697acc00acc19b2d755efcce4563e2bbec5eb2b"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/LocalExecutionWorker.java",
+        "bytes": 16932,
+        "sha256": "346b954ca045782f72521ae806399354ceb269ab662522297d82bda6a83e3c02"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ManagedProcessLedger.java",
+        "bytes": 34256,
+        "sha256": "3a943079f6fc57f7d46e33b3f5d8b8c221310827e10e5f22362651c5eeb09f00"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/mcp/McpAccessRegistry.java",
+        "bytes": 3791,
+        "sha256": "f63dd07812eeb876359718af9efb835805f333c159a532a88510f5311a1947b8"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/mcp/McpController.java",
+        "bytes": 13044,
+        "sha256": "aba9e3739c9b5861851ad83376f685a5382aa31e0ce57e935b07a1cd499c0826"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/mcp/McpInvocationRegistry.java",
+        "bytes": 7297,
+        "sha256": "2ecd5a5100e8d35e9f39552436b3b8568fa48e52ebc5263079387739c043d407"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/mcp/McpManager.java",
+        "bytes": 39562,
+        "sha256": "bac1d1d80fa75584ccdd58449ae33e4c0cb413ffb5270965a5fe6e0ac0bd481f"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/mcp/McpTaskPolicy.java",
+        "bytes": 12333,
+        "sha256": "9e649ae1c9a378deb9ed90bc24dd0339245c0b447c30e0a17794056d8b409018"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/mcp/McpTransport.java",
+        "bytes": 21064,
+        "sha256": "34b8ed96fad9293878c61546e87c7d540d16fedb8612dfde2af48638b4d2137e"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/mcp/StageInputMcpController.java",
+        "bytes": 6618,
+        "sha256": "7b29049d28c9abb46ff118715a406f274226a0fde32b0b3f0fb67db8e87a651e"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/mcp/StageInputMcpRegistry.java",
+        "bytes": 7533,
+        "sha256": "77ec4b8ddb793cb1faeb4bf0dd0dad27093421244770d83e96e967e4fa63ba0a"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ModelRequestLeases.java",
+        "bytes": 34604,
+        "sha256": "5e79211773f3e033ce74fd7424ab7eab309b23dde0adb01e5bdc556ab5a675a3"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PersistentScheduleService.java",
+        "bytes": 31622,
+        "sha256": "62e24aa1b32a608c2cdc33b3fa7c412a100af9b43f7153f8d111aa333b9b66cb"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PlanValidator.java",
+        "bytes": 4500,
+        "sha256": "60d9742b53b3d54f66adc641b94c40b655126b5703690f4e0aac119fbf80c091"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PreviewCatalog.java",
+        "bytes": 12217,
+        "sha256": "3bdac663f906018412f9dfb5dbe6c13bad99716ae90ad47832aafb834bf90c0a"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PreviewController.java",
+        "bytes": 1261,
+        "sha256": "53fb1ec80db788731c83bfced3cef70c2c2d7501b5c69a81e26d9c62f4e75828"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ProcessWorkspaceRuntime.java",
+        "bytes": 43871,
+        "sha256": "8bf0b389ff9e943085231b90e6e097658da069519d2576bedab979ec343a350e"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ProjectDatabaseSources.java",
+        "bytes": 15832,
+        "sha256": "7a632e9a329663da9f045679fa0291833d41ba5d9bbe5eb701e2a207291dbdc7"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PublicQueryService.java",
+        "bytes": 34751,
+        "sha256": "02d214687c9339da48caa96cb1add71eaaf7685ddb5be9d6508ed81450a68147"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/ConditionInput.java",
+        "bytes": 3223,
+        "sha256": "c7f540f025d30982c0dd17a818697e64cf9ce094e6da8d066cb62c7bca15fde3"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/FollowupOperation.java",
+        "bytes": 689,
+        "sha256": "3f5ee453c97ffb54377b3c13928dc102ec1529b26c9bd5610821ff04ddd314fa"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/FollowupRequest.java",
+        "bytes": 2979,
+        "sha256": "02fe0f18a9d4e8f531cf696368cb99543887facdc18ad90359ea9a6d6961b135"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/PublicQueryCondition.java",
+        "bytes": 420,
+        "sha256": "3fbcc29924f5b41bb82a2ed0929a50b8e09b76581da8adb35cdb1afd1fd1385b"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/PublicQueryConditions.java",
+        "bytes": 2278,
+        "sha256": "572a68623c320950833ba85231c65a27aace16d2ff1194b4c92206517c4da847"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryAuthorities.java",
+        "bytes": 1706,
+        "sha256": "1e8d5986bcfc7b19ff14308ed0447bbaeca24a44fed822e95f206c4e46cd9e77"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryAuthorityJson.java",
+        "bytes": 7653,
+        "sha256": "c4080e314786f974489364bc3d3ffa3034f8bd72c7a560953692b23cfa86e6b0"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryAuthorityResolver.java",
+        "bytes": 17531,
+        "sha256": "6c1b5270755978b82db5bc8e09d76681d33652b845ffe7948a389765ec0a081b"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryCapabilities.java",
+        "bytes": 2066,
+        "sha256": "af12c797823580dd02cc6210bd7c2602b7da02b6a852a4debd02be6d2c129752"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryCondition.java",
+        "bytes": 6136,
+        "sha256": "1d040ac0202b60e4104b95067bbcabac21456ccd9609804ac68385732b663f05"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryCoordinator.java",
+        "bytes": 11980,
+        "sha256": "253348e3d3e8ffaa5307cd9d850fac3a9cbb0c61e67ae972e0b3f05a63b3e615"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/QueryPathScope.java",
+        "bytes": 2218,
+        "sha256": "755b587382d560290f24da64a4f6c94dce73eb7462139feb6e3bf8acead97d54"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/QuerySubject.java",
+        "bytes": 8270,
+        "sha256": "92599ca59b3106f2bb4fdf8a91d627902fd824957bc904d27bfa6cfc39ee567f"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/SymbolFollowupCondition.java",
+        "bytes": 2948,
+        "sha256": "5cf34f04db091ebaa8206c5ed6540dcf8132b83b552437527897b24b209a723c"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/TaskQueryPolicy.java",
+        "bytes": 5536,
+        "sha256": "6e651b56a42d042af2abb30b628b29f0fd26ffc81d9e98fd74c9dccf168f2918"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/TaskQueryWorkspaceVerifier.java",
+        "bytes": 8906,
+        "sha256": "e301ab67ca30408509f30b218c4eee48dac41009357edc399004db59be35d39e"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/publicsearch/TextSnapshotCapture.java",
+        "bytes": 37787,
+        "sha256": "c7cb0dbc4c91967bc28ccfd35384197ef15a8381ddb7abd75dfc49d8d0e0e257"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PublicSymbolCaptureAccess.java",
+        "bytes": 4191,
+        "sha256": "21bdc9cccfc10d43c82856202bb7c2c03485ccf09d53ac7c56ebaf36c6ab03d4"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PublicSymbolLineage.java",
+        "bytes": 8591,
+        "sha256": "e0f382fba7233e23f4f80b4fa7be62528298c6966593008fb1b1879bd1a6c7a3"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PublicSymbolQueries.java",
+        "bytes": 22114,
+        "sha256": "ca8d6dbeaed6d1f19d00caa848177ecbe4eb07aec4b484a698c9871f131cbe54"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PublicSymbolRegistry.java",
+        "bytes": 16607,
+        "sha256": "bc1a4b20a5ee1d4219f6ead837d6c8db98047a92a252bd72116490d79c897c8b"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PublicSymbolResultProof.java",
+        "bytes": 5962,
+        "sha256": "0182a7ceec6bb82a665723db64c50514a4b0dbf8d128ebd63a2e5ed3163ebb99"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/PublicSymbolVisibility.java",
+        "bytes": 10862,
+        "sha256": "62151835eb6138b16453eae97def86081fd064942525e68a352766f68231ccac"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/RequestObservation.java",
+        "bytes": 27054,
+        "sha256": "aa81c7e83e6ba5a9016cd1a6de312ebc5e6811efd2c103a78a5c1c35b693b987"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ResourceManager.java",
+        "bytes": 34641,
+        "sha256": "2bdd9410b3f60ce291bbe303970c31db44bcf87ef8f8e881b5b502beb65184d3"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/RetrievalDiagnosticsService.java",
+        "bytes": 29912,
+        "sha256": "b9675d201d58a1b6860ed5069aa2aa4fd37460c725ffc03dd58d88d512b8cf8e"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/RetrievalLedger.java",
+        "bytes": 26880,
+        "sha256": "f5fc6f92c64d83271896d1247dcfcd37cadaf5833f0f5749269adcd0c79b7c62"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/RetrievalLedgerSchema.java",
+        "bytes": 11479,
+        "sha256": "3f8bfd2d8fc8c38665c3c7b91489c75c26151899fa448f8e4220f96f557dbf98"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/RetrievalPublication.java",
+        "bytes": 5624,
+        "sha256": "2c5bf03912b470f0d45b258e90d959bb5ca8e42e18305a3657625a68ac5d22d8"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/RetrievalQueryQueue.java",
+        "bytes": 9481,
+        "sha256": "508e77a727b7d47599cacfc226d1e181d51e0fc42558ee826059c40b44f06a06"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/RetrievalSourceBatch.java",
+        "bytes": 639,
+        "sha256": "c4025290593bdeb37dffb7ac3dbf35e9b028becc87f92510b56d64ac69a186ba"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/AgentToolSession.java",
+        "bytes": 987,
+        "sha256": "735adfebe11c188c763a4cbade68481cd12385a93002f77fd6d011662eab7a87"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/CheckpointRestoreRejected.java",
+        "bytes": 351,
+        "sha256": "ae36d6345f29bb2600e5f5c9cc47535f8c0d589062cd2779bb05dd6719be3434"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/ContextCompaction.java",
+        "bytes": 10205,
+        "sha256": "30bed059084e57cf70ee0a71c64fef0775229317c343718653d8f17bf23668ff"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/FileEditSession.java",
+        "bytes": 14484,
+        "sha256": "2e0c163777e8f35ebe5f33e8f70ae8922902706ee01bb1633f7091eabf231931"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/GitBlobBatch.java",
+        "bytes": 5093,
+        "sha256": "1987e99126e20238c1cde54b4214052dcdddb98592ee2bd0aaaf7e24d12ed0aa"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/GitDiffView.java",
+        "bytes": 25617,
+        "sha256": "4ae4f43b2a0ce32b8cfb5ca23126361ec23f0ac9d3aa916dcec6fc719a13e09a"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/GitWorkspaces.java",
+        "bytes": 19434,
+        "sha256": "e528cd0cd7cf80a319e03df29fccbf9385d19def19eadd3a1ea7b3fd17c936fb"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/LinuxBubblewrapSandboxPolicy.java",
+        "bytes": 17414,
+        "sha256": "39ddf8e0752b1fa4235c0f47c6f9a1e239cd8cb285b59fcdaf29b97c7e4fee96"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/LinuxSeccompFilter.java",
+        "bytes": 5452,
+        "sha256": "314f36c822be6b2da8820098575e7e7dec3eb1e3d7ae5083bbdd6a51efb72e24"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/ModelCallObserver.java",
+        "bytes": 2628,
+        "sha256": "f61cea86e85d115619e4021b069ac78ff91bb58c870a858fa5759e3458e79bfa"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/NativeCliReceipt.java",
+        "bytes": 20661,
+        "sha256": "a5b7d2599713a4deab30dc3d042d67d4fd2a7f01f62da73afc427d6416464b8c"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/NativePtyBundle.java",
+        "bytes": 11875,
+        "sha256": "78f8dc1c9110b9f01bbdb0d81ad10bfbcc2690663a6a2eae86494340ebcd750d"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/NativePtySession.java",
+        "bytes": 29680,
+        "sha256": "2a88abbd9d908a58ccaeea36def7ce5604981f76676eb7862829b9a165e649d1"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/NativeSandboxPolicy.java",
+        "bytes": 3098,
+        "sha256": "096a52762c37420de6d80c5eb832231ea1fd898523f18fdce479a21afe645cdf"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/OwnedConPtyInput.java",
+        "bytes": 4660,
+        "sha256": "688e45ab9cde58ce5ed2e254c656678d08d78c9738e55d81c5f06ee0ca4e03ef"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/SourceCaptureFiles.java",
+        "bytes": 8327,
+        "sha256": "aeff6c004bb93ac4a348045cc5cdfbb7c87e046a749274d6ca7dccb02318309e"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/SourceObjectStore.java",
+        "bytes": 23807,
+        "sha256": "0191ba734a56f987ff291ba60eb3dc2fa311a6dd9fc144015d43e023de7bf436"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/SourceToolMessage.java",
+        "bytes": 1556,
+        "sha256": "fab4ceda5870404ee958fbeeffa2bbff519309c75c7cd0a8ac1f924c66c7a8a8"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/SourceWorkspaceIdentity.java",
+        "bytes": 568,
+        "sha256": "a7d10ef6c441f1916c6c051d3823bd9adb407bfb9f3dc5dbad1916fe4547388d"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/TerminalOutputArchive.java",
+        "bytes": 17743,
+        "sha256": "3cb4b79b622da1fb038743dd8e9e450647b872ddb795db77d0f8a65e4ed23a12"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/WorkspaceCheckpointArchive.java",
+        "bytes": 50350,
+        "sha256": "c126538e41f1effe0af6073a9eab397aeccd247a1e889e42d28a8f11102c4fbc"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/WorkspaceCheckpointOwnership.java",
+        "bytes": 7349,
+        "sha256": "6744090889e9d3f6e70bac38816771e9712f80aa067a10bbdbd3338756d5e448"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/WorkspaceContentSnapshot.java",
+        "bytes": 725,
+        "sha256": "99ecd6232333ed76d9d6ed6f7655b747f4a170585465744c22efde9276fafa79"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/WorkspaceFileIdentity.java",
+        "bytes": 4599,
+        "sha256": "363b6c0310d3a846c506208d12920340df9b0e0f907444d5f86862db9dafcad3"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/WorkspaceRuntime.java",
+        "bytes": 147801,
+        "sha256": "ba3438ad068eb32110a89c2e147151156e70feb340a2ff01963da2557b468b84"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/WorkspaceSelectionConflict.java",
+        "bytes": 375,
+        "sha256": "b2116022762bc850a02102b7cba3423caab945ea9d5bcb161cc0ccdbea461195"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/runtime/WorkspaceWriteGuard.java",
+        "bytes": 19338,
+        "sha256": "ecee6413ef6c85651054e22d36c9ca36151d39920f4840e5556fbaeae60e4360"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/ScheduleController.java",
+        "bytes": 2124,
+        "sha256": "ed2eb076e0c3ed10ad1493b996207c06b73b0edfe7957a2abe490203f2daa6c6"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/SelectedRequestInput.java",
+        "bytes": 4615,
+        "sha256": "b666c5d09a3d49f1d46a66fc619997c207eec8b5215eb806969acb745aae3c0d"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/SessionController.java",
+        "bytes": 3712,
+        "sha256": "36bb653f56502090837db1dc36a18b7883ef4673fa2f6aba961b3e522ff211f1"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/SourceAnalysisRequestBuilder.java",
+        "bytes": 5057,
+        "sha256": "f56cab512a0bc2c89e364d9d8b1d3109d4bee248bdc09e126ce64abe40271121"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/SourceAnalysisService.java",
+        "bytes": 25470,
+        "sha256": "53a6a4ab0e7c79dea55937a9a08e04958f132a48a71f1e479b98b036e8f772ce"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/SourceAuthorityResolver.java",
+        "bytes": 40543,
+        "sha256": "0d47ab4f94c996ad5ab592d5fbcd9a9c2fe34dc6373334918b2cda8d27d6b112"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/SourceRetrievalDiagnostics.java",
+        "bytes": 19386,
+        "sha256": "f4713f5a7e4225c4a00ed8ba885ebfa73b5fecfbb47271a9a30b59f3bdd4f16d"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/SourceSnapshotCapture.java",
+        "bytes": 27394,
+        "sha256": "0e28f96815248e75b48fc38c9cb832e9cdfc16775821eb10a5f808dc0f8fe05a"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/SourceSnapshotMetadata.java",
+        "bytes": 21979,
+        "sha256": "25140902eab8694d239648cf120a38467d22311b04440666dc817e05f5d20e28"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/SourceSnapshotRegistry.java",
+        "bytes": 14251,
+        "sha256": "c506c60b18bb1c4eb34a9464977fc46f6a1781b3ae0f234a15b882f7d2ddce07"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/StageResourceCatalog.java",
+        "bytes": 17417,
+        "sha256": "b5645c709e700d461e7c719ccec7557d69f9b8b109e4271391681267414c5170"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/SymbolSelectionView.java",
+        "bytes": 14896,
+        "sha256": "74a51dd867b5fc2efd6a90b28b5e9fbee205a93b2825ab31b7aaf5719008d3b1"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/TaskDispatchQueue.java",
+        "bytes": 38166,
+        "sha256": "c3a5f0d2642a7498da9fc5d62dcc87645033c70f0a6f9317eada126695d62f95"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/TaskRetrievalSelections.java",
+        "bytes": 15527,
+        "sha256": "9d20719b5d4821139f1658fd209b269d87c080a88975d465edcdde8c4e6c0063"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/TeamCoordinator.java",
+        "bytes": 32893,
+        "sha256": "ea7f3cd1ff3bf914ee28b27450893c746b78c4c82ad230c0a37329a1ccc24003"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/TerminalController.java",
+        "bytes": 2984,
+        "sha256": "fde23aadcde4edd9a39a88cd9d306d4084539a6b5b977c5f94a12e7ed376d527"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/TerminalExportHistory.java",
+        "bytes": 8595,
+        "sha256": "b1be7fa4e85c2b55942b96c841352484d73a83c52affe5f5639ef68a9ca81c68"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/TerminalLedger.java",
+        "bytes": 33172,
+        "sha256": "fbec3fec075195ce217cd7e864c7ff4418942df987ec98a9f3714e44ab54d787"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/TerminalRequestBody.java",
+        "bytes": 2244,
+        "sha256": "ba46e74648fdcb70b4eb9d2037201eb9a620a9c8c9dbef79a49d16499ed0c4d4"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/TypeScriptAnalysisLauncher.java",
+        "bytes": 31080,
+        "sha256": "9b77e1875b62d20d4c411c2cae828747fddd3c2e4c420f6ee8208c72790fe4f9"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/TypeScriptAnalysisProtocolV2.java",
+        "bytes": 33440,
+        "sha256": "f0f8cc57ee87532a3dcb31961b99865e6881fe2d9a17bd88c0a8495aa6259901"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/UsageTrends.java",
+        "bytes": 9547,
+        "sha256": "3341a856d2e91d0c05fdc66a9e4be60d64f34371ec4c283e817d2d5dd9c191ed"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WindowsDescendantSnapshot.java",
+        "bytes": 3880,
+        "sha256": "04b4539a96052b87a201292a110f1ab10f06eb97ed6c3a62a0778e8344b64c93"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WindowsProcessSnapshot.java",
+        "bytes": 8785,
+        "sha256": "32cc5d92c6c78ce9e36075aa0f73a84a44d0ccc3bb08400a6706620fd61dfd98"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkbenchApplication.java",
+        "bytes": 1411,
+        "sha256": "f4b157fa0fe5ea34fc0bac8427e25d87951f1d306425070419442a1052bba961"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkbenchCatalog.java",
+        "bytes": 42102,
+        "sha256": "b8992e329a8b93894b45c7355fdaaf9db5a3bc60aed9f8abc90ab983d5f969e3"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkbenchController.java",
+        "bytes": 55037,
+        "sha256": "585e5c11f93a2d5e5a528c0404f4eac1040c49a41ef8d254e889e7a26fe8b62d"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkbenchEngine.java",
+        "bytes": 135508,
+        "sha256": "ed48762ab4be3dc9b303204bd5fc30fce3850812ef5e8dbd1c0d3d1bafb8e28c"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkbenchVersion.java",
+        "bytes": 1231,
+        "sha256": "f85900539c811a04e9066d3b93822d4903359decc8a8a739dab5098e850d9c45"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkerLedger.java",
+        "bytes": 25386,
+        "sha256": "2b27088601c3636e12e0951ecdf622d7d54b38ce2099d857863bc8161304043e"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkerProcess.java",
+        "bytes": 18654,
+        "sha256": "5ad48e073f8a963dbd93513eccfa6dc2677ddf61ccb231bdabb49526756154aa"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkerProcessMain.java",
+        "bytes": 37188,
+        "sha256": "616e22f945715fe78539760b1f7a3442b942000f1a8439223b3e078a09e746c9"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkerRpc.java",
+        "bytes": 10078,
+        "sha256": "08570f5e8a9f3174d4d355fa789293391082fdf273ad3334f9c45fd902bb8572"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkerWire.java",
+        "bytes": 2917,
+        "sha256": "1636b650f5487d491cadc33f1f6d4b146a8c9da807a5ad032d79c3d324344203"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkflowCatalog.java",
+        "bytes": 37154,
+        "sha256": "7f063874e6bb10ae73a08dcc737b67d64de9e48bb04d74ed4724dcc8222749a4"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkflowCoordinator.java",
+        "bytes": 40699,
+        "sha256": "2cc49da6b90c6ed83e7254c4fb5cf10eb1546ff0c7e352835de1e1233588ed35"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkflowDsl.java",
+        "bytes": 11516,
+        "sha256": "edf85b3e1e91a8bc61205c500e4c2be958bf64a24b6a985783167ad68d9ed433"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkflowLedger.java",
+        "bytes": 29698,
+        "sha256": "38890a52bb232cb5c0cef8683919297ebefcaf53ab50290c04ae21aa23e61d1e"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkflowNodeStateMachine.java",
+        "bytes": 9737,
+        "sha256": "30e39d3c9dbc7774c48c07604f2727b8ca86068b42898ff9ea8a6f3c3314c8ab"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkflowProposals.java",
+        "bytes": 20901,
+        "sha256": "11e2a632bae957dfe949d4e9c750e3791870ef924a2796092b6ab3ec0fb03ebf"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkflowReflectionGate.java",
+        "bytes": 6436,
+        "sha256": "3cfd0cc4ca9d1606d2498773f4fcf2eb706318ed0e43463f5928172e42022945"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkflowResourceLeases.java",
+        "bytes": 22337,
+        "sha256": "bf3d13e950233318dc238b5aa03cd12aff851cd890861820fa1534bcb880c8a0"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkflowStageInputs.java",
+        "bytes": 15427,
+        "sha256": "da37a5458834de464c885334b64e65d9baaf9092f3cd2498108a0d3686b2fa02"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkflowTemplates.java",
+        "bytes": 5613,
+        "sha256": "23ab068b833e4f6a9459a82681556e10542f265d1e35da4a7fe84cd42c2b83cc"
+      },
+      {
+        "path": "core/src/main/java/dev/agentworkbench/WorkspaceWriteLedger.java",
+        "bytes": 14119,
+        "sha256": "47d70681f08034c0d8b914db0fb823f387cbea0595e85d777f6b0d4796992ee4"
+      },
+      {
+        "path": "core/src/main/resources/application.properties",
+        "bytes": 437,
+        "sha256": "63c626160add9f4156c1c2c31ebbcfb3e2293a6a6cf5a954b541a89190626e39"
+      },
+      {
+        "path": "core/src/main/resources/symbols/typescript-worker.cjs",
+        "bytes": 44386,
+        "sha256": "43e5f4584bdfdbf1adfb293aaa0b4d32aec1fada7b6d4ed02b6e1a50e9b0b195"
+      },
+      {
+        "path": "core/src/main/resources/terminal-native-inventory.json",
+        "bytes": 4724,
+        "sha256": "c68e89bbfbfc7f11397242a111dfd2a2ce322fdd20ae2669b6199e329773ecd9"
+      },
+      {
+        "path": "core/src/main/resources/third-party/annotations-24.0.1/LICENSE.txt",
+        "bytes": 11352,
+        "sha256": "8c1e966c7855fb54027bcaf6ebe7a43abe4785791e8cf9148c363761d493d097"
+      },
+      {
+        "path": "core/src/main/resources/third-party/kotlin-stdlib-1.9.22/LICENSE.txt",
+        "bytes": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "core/src/main/resources/third-party/kotlin-stdlib-1.9.22/NOTICE.txt",
+        "bytes": 482,
+        "sha256": "ea7099352103ade6a6918bc7efb00f8bcd43db0e76b2da2e83237c0bc0ff1b19"
+      },
+      {
+        "path": "core/src/main/resources/third-party/native/OpenConsole-LICENSE.txt",
+        "bytes": 1116,
+        "sha256": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b"
+      },
+      {
+        "path": "core/src/main/resources/third-party/native/winpty-LICENSE.txt",
+        "bytes": 1085,
+        "sha256": "c39e428064b4f3e4fe81a975bf0fd3b845922b431bc4d9a7ffc8bfb091981836"
+      },
+      {
+        "path": "core/src/main/resources/third-party/origins.json",
+        "bytes": 5075,
+        "sha256": "87e8268ebdc74cbcb31c437c8e08682daa5715e2d9eb9f7d47c5a62c335856e9"
+      },
+      {
+        "path": "core/src/main/resources/third-party/pty4j/LICENSE.txt",
+        "bytes": 11231,
+        "sha256": "3a4a6fe55f67f02b92be0ec9907e347de8ab5c8edf9214c5c8019e5820517884"
+      },
+      {
+        "path": "core/src/main/resources/third-party/pty4j/NOTICE.txt",
+        "bytes": 421,
+        "sha256": "7f1b01b809cecc274e9a0aaeba288ccb36a18cb96a97b8cc1fde58c1e713e845"
+      },
+      {
+        "path": "core/src/main/resources/third-party/pty4j/pty4j-0.13.4-sources.jar",
+        "bytes": 66477,
+        "sha256": "0669c0c5b41abb1c71a42730f4002895929c162371651b6f29bffb04da38ce01"
+      },
+      {
+        "path": "core/src/main/resources/third-party/SOURCE-OFFER.txt",
+        "bytes": 1766,
+        "sha256": "b13f9c5d6c9e4d9563c63354720973c23f351c89ab404cda0dabb502ce9a1d2d"
+      },
+      {
+        "path": "core/src/main/resources/third-party/THIRD-PARTY-NOTICES.txt",
+        "bytes": 467,
+        "sha256": "179d93e97c4de96898d86cd089402ab6f0e3db9741e740d2f4155ae7d0735d5e"
+      },
+      {
+        "path": "core/src/main/resources/third-party/xterm-addon-fit/LICENSE.txt",
+        "bytes": 1103,
+        "sha256": "e256f01188af527e4d06d21d06fbf785ae9c50d4b328bf03cbe0ba7f0aa4228f"
+      },
+      {
+        "path": "core/src/main/resources/third-party/xterm/LICENSE.txt",
+        "bytes": 1261,
+        "sha256": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd"
+      },
+      {
+        "path": "core/src/main/resources/workbench-build.properties",
+        "bytes": 26,
+        "sha256": "a05491a42096ba89d5c2c8427789ba36886319067180e433df3ad3fe569dd458"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/AgentDefinitionCandidateRoutesTest.java",
+        "bytes": 11132,
+        "sha256": "0b09a86cebb8e8ecc28b1ec8cda70d5d7d13429d7adacac842683ddc52ec8191"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/AgentDefinitionMarkdownRouteTest.java",
+        "bytes": 11455,
+        "sha256": "615990fcd91c8c8193eaebb569604eeb09b55c3ff1e047ce850abd9eb19cb2b8"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/AgentDefinitionMarkdownTest.java",
+        "bytes": 13931,
+        "sha256": "dfcd1226d156e369a7d13d1c97358473acd6346083c3fc4e793d8c84f6dd25c8"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/AgentDefinitionTrialsTest.java",
+        "bytes": 34869,
+        "sha256": "ac859129c13572887acada97341df268120b474bec2a7a4833d16c027bef9956"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/AgentDefinitionVersionsRouteTest.java",
+        "bytes": 12479,
+        "sha256": "2b7f840187a39fed8bb7fc6f1373afdd67f81e013367ca200a3fc3c38386664d"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/AgentDefinitionVersionsTest.java",
+        "bytes": 34028,
+        "sha256": "6f757ffeba71f4707602d327a3172adcaedf253a6d570c0d35f74bd6a86545e3"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/AgentRunStoreTest.java",
+        "bytes": 6064,
+        "sha256": "b89ee4f4f690f0aeaf622ba857fe4999fbc1698cac5d8377d09b953f919b7ff0"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/AnalysisSupervisorEvidence.java",
+        "bytes": 10612,
+        "sha256": "659a57608941c73ddda09d5e0da16b0f732a36b6316d3f6395bc248990c22caa"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/ApiModelRequestFixture.java",
+        "bytes": 2217,
+        "sha256": "e00fe73bd2dae21ef586f9c5609f3f5838f2b6d039b67bca4dd88dd06d598721"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/CheckpointEngineTest.java",
+        "bytes": 37172,
+        "sha256": "db9aec145ef8a0c25ee735e9a0d71665b7d9646613255233c49c0664a53e545c"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/CheckpointExportHistoryTest.java",
+        "bytes": 14835,
+        "sha256": "8c8c65c25392cc4b2b267c7445f84a6115f13cca4d8687d65415b0db61a902a6"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/CheckpointFailureEvidence.java",
+        "bytes": 6324,
+        "sha256": "dab58ec5fd4d2c6f0a0f10148cbf2a0f94600379a1b4300e38c5dfe6ce5109f3"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/DailyScheduleTimeTest.java",
+        "bytes": 1217,
+        "sha256": "6c0040440ca4ed716f8d2f03aaa920fc8fe8c6e10040d8f5b94ac17ac71c2aa3"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/ExecutionStoreTest.java",
+        "bytes": 6486,
+        "sha256": "8637357b07997d0926e0f1c50b45fcc91079ac34db95815cf5f68251aa856be6"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/ExternalWaitDiagnosticsTest.java",
+        "bytes": 13251,
+        "sha256": "a6be73d77af025f90eb7fb725388ebcee04496afb3235b597753abc1dac0eb3c"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/FileToolHistoryTest.java",
+        "bytes": 30872,
+        "sha256": "a5c94d4bb58f819e22754440e08859732b2b77845af8180da076e45da15139c3"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/GitWorkspaceTest.java",
+        "bytes": 18875,
+        "sha256": "fcca217c250775136f8a87606ebe3025bb69f7118c46b07d1aa92c1d2d429a83"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/LanguageAnalysisFixtureMain.java",
+        "bytes": 3193,
+        "sha256": "bfc5c0703346ab37f4f0cf978d3d7e636e3f85eb8857a55daad64f0dbb7b73f8"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/LanguageAnalysisQueryOwnerTest.java",
+        "bytes": 17364,
+        "sha256": "3349d464725e505f6c2009d17324ec2f8241a58ef0b17a23e8896ccb869c3ec7"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/LanguageAnalysisSupervisorTest.java",
+        "bytes": 31074,
+        "sha256": "6287cdf28efc4b139734d37c521439fd82f0149631c389542bda49f731b0bfaf"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/LinuxNativeSandboxWorkerTest.java",
+        "bytes": 27269,
+        "sha256": "94bf41c4bfbe228dc634eefd57443a2255d470df9dfedf5e7fd522b62bd338bb"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/LocalAccessFilterTest.java",
+        "bytes": 8696,
+        "sha256": "329ab598d517bcf96b6588a1dcc13c7828eb5f5a5b93ef19b1c736f7a9bdf7a3"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/ManagedProcessLedgerTest.java",
+        "bytes": 43947,
+        "sha256": "d06822d24c59836459ad58ffaa1ddceedd53d463601d51ae9dfd028b5125779f"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/mcp/McpIntegrationTest.java",
+        "bytes": 57774,
+        "sha256": "9c2593ce44ff87af8b42443829dd2fd027de1ea44962ed1c276b4ebde7069dce"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/mcp/McpProjectQueryTest.java",
+        "bytes": 8757,
+        "sha256": "802a1db36e5b13a144bef3fe8c1835eb2c7e133d4221cce6343d27408e97151f"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/mcp/StageInputMcpControllerTest.java",
+        "bytes": 9497,
+        "sha256": "2e9605a2847e022696acc73db0d810d4a62a5fd2cdb6d1d651d01cd5ce7a2e1e"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/mcp/StageInputMcpRegistryTest.java",
+        "bytes": 14776,
+        "sha256": "1a65ea7598ef6e35cd37c0f2320c3017cd907bc0e1e3d5e7c181d51c7accf35f"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/ModelRequestLeasesTest.java",
+        "bytes": 34941,
+        "sha256": "2df85eece0718dcb8af16d2a63d45fadc8bf253ae31eddc12f4de1565c31a2b2"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/ModelRequestStoreTest.java",
+        "bytes": 32651,
+        "sha256": "95159a784e911b2e5e633bf3c42b08060751ba9a840354cdcf73264832c4b7a6"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/NativeProcessAccessTest.java",
+        "bytes": 3973,
+        "sha256": "3462442dd53638ed302c6acab12f7d45e5754f3001c7ad95de3e48905b13e370"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PersistentScheduleServiceTest.java",
+        "bytes": 29755,
+        "sha256": "f0bf183820d3096f5cfb8cd1e4f40075e11634131569c32f42b13aba6ba86890"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PlanAndPolicyTest.java",
+        "bytes": 4910,
+        "sha256": "18316f11c6d518b3fb774ff2a0f12a02104eed8c7269d6549eeb8c28b2aecc3c"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PreviewCatalogTest.java",
+        "bytes": 9636,
+        "sha256": "3b3212413e646f445bfd1ea87477981dfa70fdcee30edf8a4f9573ee736ee554"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/ProcessWorkspaceRuntimeTest.java",
+        "bytes": 77171,
+        "sha256": "817dbe2077248f5ea6b38e95a0707342a2aaf5898036c18f6b8227633207c4d3"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/ProjectDatabaseSourcesTest.java",
+        "bytes": 16959,
+        "sha256": "02645c9dcabe04d696b53b007b9c67d3c1ac7ba87cf82a6d8272b05290fc0182"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicQueryRouteTest.java",
+        "bytes": 22418,
+        "sha256": "bb17926cb8252f17643a01265ef1e80713cc30caff306ef04e652094b1bfa3d7"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicQueryServiceTest.java",
+        "bytes": 31196,
+        "sha256": "9728ca00955a652caca16c08d382535fb6b95adaf59d11312c57e99ce638dfd3"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicQuerySymbolReadBoundaryTest.java",
+        "bytes": 14202,
+        "sha256": "6b132a0cb669dcc968509d2501f8226b7f76f1b70b029a12d3f4d591db9005ab"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/QueryAuthorityResolverTest.java",
+        "bytes": 16131,
+        "sha256": "3858ab9c527ea06d3f5da142717c4f96736f585a98be52ec8d0ce5667f04101f"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/QueryConditionTest.java",
+        "bytes": 3767,
+        "sha256": "49d401b73795d785c10f64d9964bfb9e372317ed863c5bfa553f3523fdb6bc54"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/QueryCoordinatorTest.java",
+        "bytes": 8362,
+        "sha256": "aec44a6fc522a519eb30d1011ac733f975773b05d2fc6eb3393070e233ffc22a"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/Revision03ScopedCaptureProbe.java",
+        "bytes": 4382,
+        "sha256": "106e7de59434e1e9678e85543fec61aaaead57d99248e3cf05a7ef5fe3ea5975"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/ScopedCaptureAttributeFailureTest.java",
+        "bytes": 10800,
+        "sha256": "54a05562e01eda76bda77c5087e318f6a77e632cfdf34fe813a5be09f81f97c9"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/ScopedCaptureReviewRegressionTest.java",
+        "bytes": 3805,
+        "sha256": "af08af89037a60afd89652ab5bc439a799fbe5a1f471fb16e04999ad5193a5a2"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/ScopedSensitiveCaptureTest.java",
+        "bytes": 9342,
+        "sha256": "94c1d24ebed3bda738f9861a5342627d4b2393f61bce015a29c417aed0a54629"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/ScopedTextSnapshotCaptureTest.java",
+        "bytes": 15860,
+        "sha256": "ef2d997a23734a10b168f03dd494d83eb504ffcbd7beeea18671b798dd4c6602"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/SymbolFollowupConditionTest.java",
+        "bytes": 3709,
+        "sha256": "4cbbe8e0c9767c513154c3b5d532f5e46ddf7b1d2df35d0558167ef995259076"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/TaskQueryPolicyTest.java",
+        "bytes": 4573,
+        "sha256": "ba2601b1ff878cd0f373583e892bd6c845a7f6713d17f97293b3d79ec815c84f"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/TaskQueryWorkspaceVerifierTest.java",
+        "bytes": 6131,
+        "sha256": "dd3d35a24bd361b1be9d17c907c06bb55b5cb2a583ba47bff5e98aefe0a40da5"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/publicsearch/TextSnapshotCaptureTest.java",
+        "bytes": 12022,
+        "sha256": "bdbeae9127554db405051a3fb41297103b93de6bc7a4f931d0db61c5dc70c5ab"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicSymbolCancellationProjectionTest.java",
+        "bytes": 11061,
+        "sha256": "b75eb23897a4185918851de63174aeb5e7c16f61353b292c47dc8c9a09633a4e"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicSymbolDiagnosticsVisibilityTest.java",
+        "bytes": 15657,
+        "sha256": "1e7b0b83e413cc9421fd8e4157d747487004d1af2335e5fc71ae8ef219e7f21c"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicSymbolFailureLifecycleTest.java",
+        "bytes": 11157,
+        "sha256": "61f99c00f36d8a01b12629234e4677c9bbd0487f13ab5355780e89f3882573ad"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicSymbolFollowupRegistryTest.java",
+        "bytes": 15820,
+        "sha256": "38601cdc9d556b22a33e7f1725de6dc7ab16dd74213e59977c208590946c7467"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicSymbolModelRoundtrip.java",
+        "bytes": 20695,
+        "sha256": "013fe32f921b1cc7048c6249398035a4fe1aadda4473df0f81f1ccae591c334e"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicSymbolQueryServiceTest.java",
+        "bytes": 7160,
+        "sha256": "960e5ad2f4978249f886d97a234ecbf4dde964606f29e21d0011668ee3f0b60a"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicSymbolRegistryTest.java",
+        "bytes": 28664,
+        "sha256": "0ffa6574274aa5d4f91fccd68d797a457a9104c936a8c5a042df65d091c2ffe7"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicSymbolSnapshotCaptureTest.java",
+        "bytes": 19090,
+        "sha256": "c861e69adcfafadd3f31718e9a6192ddb931308e522373aaa33316fb1b307896"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/PublicSymbolTaskRoundtrip.java",
+        "bytes": 34772,
+        "sha256": "aa9ebc03646d9cb8ac5500dfdb7eda115a89c8bc1497e49f134729de1756d3a2"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/QueryAnalysisFixtureMain.java",
+        "bytes": 770,
+        "sha256": "40e87b1f2d282bfa8181bf26088164f80a2772ce880595ee466b3574e105caeb"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/RequestObservationCompletionTest.java",
+        "bytes": 16675,
+        "sha256": "35e17d5fb9a619c24e3b4b3de2c1db63cb6de44b012b9c8a8313f92230684bdb"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/RequestObservationSummaryTest.java",
+        "bytes": 14220,
+        "sha256": "50d64078e34b5c15d0ea4ad5fef1c9f08373b0b7d05c3145b7c1077b0b6e4ff6"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/ResourceDiagnosticsControllerTest.java",
+        "bytes": 7444,
+        "sha256": "c76c42544dc943be547eb0b247b49cbcfc26f16f734e1d770e6c871573947ffc"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/ResourceManagerTest.java",
+        "bytes": 59812,
+        "sha256": "821d58ad1804fe7fe1fb52fe49db5f93c711f4d071b76d85d483562520a492a5"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/RetrievalDiagnosticsServiceTest.java",
+        "bytes": 20217,
+        "sha256": "95fce94d4c7b4754eeb8d16cd573f1f3d100e1d4c2a979c671aec1d8f1e386ec"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/RetrievalDiagnosticsStoreTest.java",
+        "bytes": 13265,
+        "sha256": "f0e6c5b7e637b916ab6de52c84cdb0311665859d514e53a44efa9a89b85f1f9b"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/RetrievalLedgerSchemaTest.java",
+        "bytes": 52695,
+        "sha256": "73d6fa9bfbde85db142089a3648434cc817471f6922dcc0632ad3d9b19fdaf3e"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/RetrievalQueryQueueTest.java",
+        "bytes": 15236,
+        "sha256": "79cb098293d035f25b18bffd7d330d2a1382b9b363bf53cf8e9a516208093f99"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/RootDispatchEngineTest.java",
+        "bytes": 19389,
+        "sha256": "51a7f09bf5b1407fb9441da661b224df7c785f0d650e3493529c2eca4deb462d"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/ContextCompactionTest.java",
+        "bytes": 9691,
+        "sha256": "82c323a97cffa3005756922f497261ae47c50b957ff40fd5fdc40ae471a16da9"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/FileVersionRuntimeTest.java",
+        "bytes": 26646,
+        "sha256": "4284d7296801ab736dfa43296b3c73e126a28f9d4c8bf8bbe207a85b000fc0f7"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/GitBlobBatchTest.java",
+        "bytes": 5812,
+        "sha256": "48c3b499f9bddeed65dbc87171bab5f09f89365c244d201a0d64811c29855295"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/GitDiffViewTest.java",
+        "bytes": 40128,
+        "sha256": "cd626f66c1e3f2608351c0965b82d38a8d7d8bed0ab183a46ddc758b91a4b81c"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/LinuxBubblewrapSandboxPolicyTest.java",
+        "bytes": 38484,
+        "sha256": "ffa9ff6cc949f512d8c705166f9eab8827395fb80e006a8f4c07977f2f5aa01c"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/ModelFailureTypesTest.java",
+        "bytes": 1794,
+        "sha256": "4878f7672d4b80bb1a9b0ba7c1495237cea04f07c8033824084b17a723667d70"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/NativeCliReceiptTest.java",
+        "bytes": 24742,
+        "sha256": "3f20eb88afa5f49055a66f456c6826da3589013b58f4d554871960c75ada24d1"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/NativePtyBundleTest.java",
+        "bytes": 4543,
+        "sha256": "f01254a326bd891aa744bc6ac887b80d00e9d48770cd4490c368f71cad8bec60"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/NativePtySessionTest.java",
+        "bytes": 40544,
+        "sha256": "b406076b1d4e39c3d41ed8d038551bd76a183b1aaa54ba1c360183eda457b6ca"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/SourceObjectStoreReadSessionTest.java",
+        "bytes": 14410,
+        "sha256": "f6ddc94eb3f605b2f36dbb758a31a958ff0c970f15cadc960374ffbdfdbbe310"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/SourceObjectStoreTest.java",
+        "bytes": 16537,
+        "sha256": "02a488f55718986fb43ffe872c58fe5428c5e05dbfec976abd30d8bfc664acec"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/TerminalOutputArchiveTest.java",
+        "bytes": 6795,
+        "sha256": "939335cfe8bd8f4fe8a77d3b74c5764feb9af5c321340cb9deb9fa675d166e28"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/WorkspaceCheckpointArchiveTest.java",
+        "bytes": 44600,
+        "sha256": "a0c8dc3af0e7288a2817da5657e5372a8ea5c768a70881738448301a8588a23b"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/WorkspaceRuntimeContextCompactionTest.java",
+        "bytes": 30808,
+        "sha256": "a43f1aec538c25c42e9cc98d8b28dd95ca6aeb74d419f61be6fac1db5d55b528"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/WorkspaceRuntimeReflectionContinuationTest.java",
+        "bytes": 14904,
+        "sha256": "36f301cf98e03acb7e921d37b0620c3c84e2850887391335fd21a4c5ac0e8517"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/WorkspaceRuntimeSourceOutputTest.java",
+        "bytes": 2187,
+        "sha256": "d9b0d09be2c9b66b4ae3d133928d753038b2180c8fb8142a159e37061169234e"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/runtime/WorkspaceWriteGuardTest.java",
+        "bytes": 18843,
+        "sha256": "cc6da2e5189079dd0c68e13f1b2ac6b9dcb19cd8a0968cb37f308ffd6f5c6c03"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/RuntimeDelegationTest.java",
+        "bytes": 13733,
+        "sha256": "0a76b668b9ad77f80f8648fa8f4c155272d4dab4ae16cc2a090eb84304882be7"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/RuntimeIntegrationTest.java",
+        "bytes": 87376,
+        "sha256": "b7c35c5da911164cb902bfa688cc348da4acd30c06e30e2ba5b534440758aca8"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/ScheduleControllerTest.java",
+        "bytes": 4753,
+        "sha256": "4305ab23d5f808dc8899bd1ad383ef5856f38e7e24b794d4d16f75988f2e2965"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SelectedRequestDispatchTest.java",
+        "bytes": 14279,
+        "sha256": "9513603070ea1aa4f4fc0eb002e940f68a6e2af20e5d8f1fce318fcf6c77057f"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SessionStoreTest.java",
+        "bytes": 17162,
+        "sha256": "265ffb3660201b3ab6e1ac0e718649308e00f14a3515a3706feb6dbd7e467b62"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceAnalysisServiceFixture.java",
+        "bytes": 6292,
+        "sha256": "e85cf442a677e0ce9eb54b83e0f54338edec7a872c0ce7e6b8e03e484b910b22"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceAnalysisServiceRoundtrip.java",
+        "bytes": 7712,
+        "sha256": "e3bd3c18a65160429f3d3edada6de7bbb5f49c001ae854210dd82ea4cfafa6b1"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceAnalysisServiceTest.java",
+        "bytes": 14141,
+        "sha256": "700ef2a12ad3b8cdadacfcfc5dbbe88bd0dd525ba6a6154653c874433c1e74e8"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceAuthorityResolverTest.java",
+        "bytes": 45720,
+        "sha256": "ade32e46bad8585985820759405a05f0fd06875865be651d958e843257e3dc93"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceCaptureStoreTest.java",
+        "bytes": 20564,
+        "sha256": "fbbfb87602dddefe2d05225fea157ce1b0e17841126faa72075c48ce0691a15d"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceEngineRoundtrip.java",
+        "bytes": 26741,
+        "sha256": "3f9e477c386bfbebb4a169817a2a68fd8d8f4cdfddc12605d58eb9298153fa92"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceRetrievalConsumptionTest.java",
+        "bytes": 34375,
+        "sha256": "715ee23cfbb8067a1c7bf3277a117fbd220b0e90f0d2d4f94fde0a2c27a0732f"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceRootToolsTest.java",
+        "bytes": 17373,
+        "sha256": "ac150a695f2c8f741a56d9d1e65ef298002a621fbbf112437b6bddda3a2bf136"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceSnapshotCaptureRoundtrip.java",
+        "bytes": 23837,
+        "sha256": "55d598af8c647ae53a85ca78be79a929a4a397132bd073832ec1a31118f6ec5b"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SourceSnapshotMetadataTest.java",
+        "bytes": 24652,
+        "sha256": "f1cf8a585e2735ad919814612c3b2a3d077f45d08bb6b3ea157fd8b59462e0a0"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/StageResourceCatalogTest.java",
+        "bytes": 12963,
+        "sha256": "7ad1c10679e00c669670691f9f7abafb781bddd3eb5ba584cf140e028bb31695"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/StageResourceControllerTest.java",
+        "bytes": 7971,
+        "sha256": "0e43c101365928bcd7e52af90e560b637ed812c919107d7278b7112c3816da14"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/SymbolRetrievalSelectionsTest.java",
+        "bytes": 18474,
+        "sha256": "806ec541a7273240b015c15d1f4531440ce9994a5bd288a1a508952daabbb21b"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TaskDispatchQueueTest.java",
+        "bytes": 24726,
+        "sha256": "39183d38e19b42e57f55b57a3461368dd4395750e6ed58f93239c876c963f618"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TaskQueryAuthorityIntegrationTest.java",
+        "bytes": 18925,
+        "sha256": "4c41407f90dc0d95d8e85a5efcfc724cc01974081ec906798bbb45e10ee654ed"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TaskRetrievalSelectionsTest.java",
+        "bytes": 12866,
+        "sha256": "90eae2f5d7fd11a165711582be656917329579a351206aafc12bcb971f75ff5b"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TeamExecutionTest.java",
+        "bytes": 83026,
+        "sha256": "c5b76612e7ce2092c0e033b5c5817755d42e2080c2801b685ddbc4cb35ceb7b6"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TeamRecordsTest.java",
+        "bytes": 32447,
+        "sha256": "e60c43fc8dfc3ae05623febbcb2c2e0c76bbd4eef6c058ae7a8fc41ccbb30a2e"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TerminalControllerTest.java",
+        "bytes": 6656,
+        "sha256": "295f4b0832fbe498578718b32f4f055ff3c1fdaa17572038eb21a4eec134bd57"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TerminalEngineTest.java",
+        "bytes": 38850,
+        "sha256": "ecf001184df1c558d30fb61e590b633a2f3f07bd63ec107180b45868ee08b514"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TerminalExportHistoryTest.java",
+        "bytes": 8211,
+        "sha256": "f0b2a4535aa918d6d9354939dc49ca3788037b606c109cfb1344ed1d29a0c7cb"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TerminalLedgerTest.java",
+        "bytes": 27461,
+        "sha256": "4568536579d3bd0f928b521c25267c8775084be0b1a5ea713524d9569f08c102"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TerminalQueueTest.java",
+        "bytes": 16327,
+        "sha256": "50ed0827fb053d9586a386141831c455be1ee93b0385f9be46fd6ca7c4c14148"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TypeScriptAnalysisLauncherTest.java",
+        "bytes": 23679,
+        "sha256": "9e3af645920fab7a110d9604423d1f889d1c2e4bd8dc2716670709616fcbac0f"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TypeScriptAnalysisLauncherV2Roundtrip.java",
+        "bytes": 4127,
+        "sha256": "bcd3925acf8793d1a090c1da7e6eecb83923c04c6b06e2c1684c7774bba45a33"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/TypeScriptAnalysisLauncherV2Test.java",
+        "bytes": 18037,
+        "sha256": "dfb2e3adecb43e06161775361868de8f65ba0c203f64bec69151bdba33108974"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/UsageTrendsControllerTest.java",
+        "bytes": 8254,
+        "sha256": "8c3c7155937410798116d8e0d06bef325cc799f55a0ac4127aa4bb10d213d039"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/UsageTrendsStoreTest.java",
+        "bytes": 19810,
+        "sha256": "5b02603fb6154e43265fd42193088f62bbf042d7d69527c9fff993c633e55ca9"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WindowsDescendantSnapshotTest.java",
+        "bytes": 6444,
+        "sha256": "63fa9b4c6cd604759df67a959c3faabe5f71ed1ff8502abbd7834da6b7b08225"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WindowsProcessSnapshotTest.java",
+        "bytes": 9396,
+        "sha256": "ccc5d65c794340aff0489c8cdc2e173ebe505f4903ebfc3f53d9ef32824c0f9d"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkbenchCatalogTest.java",
+        "bytes": 8560,
+        "sha256": "fd800162ae559eb5da25fb3ac1182fde748a65e5177f577892d7e87331d2510a"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkbenchEngineSourceRootTest.java",
+        "bytes": 3742,
+        "sha256": "154b1426985678cb0ace72d647ee3ea7e6086fcf4d7b8b532ab5526bd2a08cf9"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkbenchEngineTest.java",
+        "bytes": 57152,
+        "sha256": "34106d1a8ad89127880891df5bf0d9a30e074ae1e39a67a1b0169dd167ff9868"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkbenchVersionTest.java",
+        "bytes": 682,
+        "sha256": "e57175347caca9522b3f27f5430d4d0a3c30d938c805f51e8506c99c92e84c28"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkerLeaseTest.java",
+        "bytes": 25537,
+        "sha256": "d6116570f47cc4e64983487f1990dc16c70d0479d43bd1bf689412abc4d0566e"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkerProcessTest.java",
+        "bytes": 12800,
+        "sha256": "5828d2b4096694ace9fc42a010b5e24c10bc5b80edd0d0d40229a3e24ce543d1"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkerRpcTest.java",
+        "bytes": 6744,
+        "sha256": "bcce0d726d4c6062e86d2eb9739130164ff1ba764f8bae7688e1835af0cc92bb"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkerWireTest.java",
+        "bytes": 4602,
+        "sha256": "e3671abc3c57a7b6b5a9f73cf1d8b6da1a0ccf18be253060c82975c6644de26d"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowBudgetDrainTest.java",
+        "bytes": 25186,
+        "sha256": "41afa3022523a158e7c20328c846f0e04639be9d9a58a19bfe290417dfe438ea"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowCatalogTest.java",
+        "bytes": 31952,
+        "sha256": "cf407d7fc06ec9418cc307cbd84bae5d9e7c8c595fb746b5e3496e52bb343b6d"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowDslTest.java",
+        "bytes": 10310,
+        "sha256": "6635f5f0b30a3287705f63dd0975820b0862b8cac8b21ca43b8ae4f7cb656501"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowExecutionTest.java",
+        "bytes": 47033,
+        "sha256": "d62ea25b1c5969ba25ef1c2d47b35597300186ca45f9173f14fe1967a43f2daa"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowLedgerTest.java",
+        "bytes": 9075,
+        "sha256": "6d7a4d9e28726b94b00c6b8b263906edcab086ff2ff193915c2d546f0fce1736"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowNodeStateMachineTest.java",
+        "bytes": 6580,
+        "sha256": "4d6708bedcb63ddef446e86224b5593dfad1ee36968dd037d10e204056115289"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowReadinessControllerTest.java",
+        "bytes": 12081,
+        "sha256": "17116f6f507dc52b0eea903d1d1eaaf07c5f85de7228ba2ef73630660e57c47b"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowReflectionGateTest.java",
+        "bytes": 45806,
+        "sha256": "1dea64c482a37e80a14f95404a42eeed753e92346158d3544a19afeacdddf104"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowResourceLeasesTest.java",
+        "bytes": 14298,
+        "sha256": "758a5b3f988046a344f1ee5ce19f4a6a7b78fcd19f6e1ca246ebef1f4ec964e4"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowStageInputsTest.java",
+        "bytes": 17101,
+        "sha256": "8de30d0c37fbb76c589a5f00f2d6bbfe1d5b42eca780c4ba1418f0ca0065c46d"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowStageMcpExecutionTest.java",
+        "bytes": 19286,
+        "sha256": "dc224484c069b7ac535bc47be236b941983576c70afb225afbdd7396709f864b"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkflowStageResourceCatalogTest.java",
+        "bytes": 13322,
+        "sha256": "6499bca04d1047b8813aa1542363a3f2aae3d0d00ab430d3bcbcec9862c87254"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkspaceLongPathTest.java",
+        "bytes": 13914,
+        "sha256": "ad4e0ed8ad810c5a3e32411ed4884f1f0ed5ed24b7125a1a31573e633f4088af"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkspaceSelectionEngineTest.java",
+        "bytes": 20463,
+        "sha256": "069ef936c8f04be9c4e0a10bae6bd5a4a3b0d954230e6fe9bb8d3e1b601d3ac3"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkspaceWriteEngineTest.java",
+        "bytes": 30218,
+        "sha256": "ddfa778adaaaf3056aec3c119715685781d7c04baae4fd9979a2d1ee5a7aafe0"
+      },
+      {
+        "path": "core/src/test/java/dev/agentworkbench/WorkspaceWriteLedgerTest.java",
+        "bytes": 23752,
+        "sha256": "ce01c8121f1754fd4f544e3ca69d3d45e9dcf40a41dd13a3ad656fb8874dccb5"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/capture-partial.input.json",
+        "bytes": 2513919,
+        "sha256": "9a598ad17a2c409909fe38afd5d21eb3b352800f05bb8045c18d3c0ebb04c28e"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/capture-partial.output.json",
+        "bytes": 2475,
+        "sha256": "abbcb936897e2cb7e8474c3d8b234240764b797e89ec46b20bac2ce55f04ec90"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/diagnostics.input.json",
+        "bytes": 2513496,
+        "sha256": "c565c773bfe37d164e4c6fdf58c9d7ba2eaa359e65cf80a800b2f45f520b6d66"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/diagnostics.output.json",
+        "bytes": 1986,
+        "sha256": "01ae245f80bcdac8e347642e445440a0534c3b6c2b114a8d07b24c153d69a4fb"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/dot-ts.input.json",
+        "bytes": 2513472,
+        "sha256": "9e63538dcee56969a0a991d894f0fda10b6d880dcd77a0f903f282e01bd74ae2"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/dot-ts.output.json",
+        "bytes": 2228,
+        "sha256": "2368feca56c5b9d9b17a44bca287b67b96c7453e5b824965c10dc1c35313c7c7"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/lib-definition.input.json",
+        "bytes": 2513562,
+        "sha256": "5bfc3257a99bb6b6a8a1bff44b988f92f58abff082bfc7fcb25698addb3c952f"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/lib-definition.output.json",
+        "bytes": 4710,
+        "sha256": "91c6a701fce157c5c095313ff595c0ba7cdcc074bda3b6ff2771630a27be0798"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/metadata-integral.input.json",
+        "bytes": 2513798,
+        "sha256": "596b20922a3ab6e71264e397e910ad564c154cf589d593dbe49b7fc218f0b8fc"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/metadata-integral.output.json",
+        "bytes": 2260,
+        "sha256": "1c7a55085b3e1e51fb96f9b883c36683860da3de25d04037b4ea49d631cb37cd"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/option-relative.input.json",
+        "bytes": 2513505,
+        "sha256": "d021fee5aa534783e04d69127777b699efbbcdbb1c5e0390e0969dcb6fb6ef29"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/option-relative.output.json",
+        "bytes": 2260,
+        "sha256": "acf450a2e807673de11e545316a51921bdf0f6657f39c3312a6f993b474c9510"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/references.input.json",
+        "bytes": 2513580,
+        "sha256": "b3fd1762d80fe8e156f7fa77c94a86a2d5a512653d30cdbccf7a67b0464b8252"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/references.output.json",
+        "bytes": 3126,
+        "sha256": "9d1c01ddd6a8606f57c628ff1895a9fb047dcef17c6dc64a82dea760a7a04d14"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/symbols.input.json",
+        "bytes": 2513825,
+        "sha256": "17b1d7c0a8683c139e55981759398b826200d2b1b2018a4d77d6a0c9a054d814"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/symbols.output.json",
+        "bytes": 2260,
+        "sha256": "438f0c0c8ce49c3798f6e6c210ed7068b120bdee218278356b376b8855d44ce1"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/unicode-path.input.json",
+        "bytes": 2513488,
+        "sha256": "b95d5e43cc7f3be46aa1882c294d48c87f7c47a90c7c35ca795b7ffe9001226e"
+      },
+      {
+        "path": "core/src/test/resources/symbols/launcher-v2/unicode-path.output.json",
+        "bytes": 2260,
+        "sha256": "a89648bf8b8720e1c17585d4aecb38cc9dac14f3ff706e270bb7462644c49795"
+      }
+    ],
+    "count": 320,
+    "beforePath": ".runtime/alpha63-current-core-inputs-before.json",
+    "afterMatchesBefore": true,
+    "beforeSha256": "5c9375c2670d492d233c6206f4737bb6899571d9777a0852266e1df757323636"
+  },
+  "jar": {
+    "path": "core/target/agent-workbench-core-0.2.0-alpha.63.jar",
+    "sha256": "1202e2cd1e1894175fd6aeeed2e5b1af4a398463d8cfbee7a2a4c47173c9eb4b",
+    "bytes": 45294093
+  },
+  "priorSmokeJarMismatchRevalidated": true
+}

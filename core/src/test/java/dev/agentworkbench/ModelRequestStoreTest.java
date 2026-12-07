@@ -24,6 +24,7 @@ class ModelRequestStoreTest {
         store.createTask(obj("id", taskId, "projectId", "project", "evidence", new ArrayList<>(),
             "routeSnapshot", obj("engine", engine, "model", "fixture", "apiKey", "never-copy-key"),
             "budget", obj("maxCalls", 3, "reserveCalls", 1, "usedCalls", 0, "usedDevelopmentCalls", 0, "usedReservedCalls", 0)));
+        ApiModelRequestFixture.claim(store, taskId);
         var run = store.queueAgentRun(taskId, obj("id", "implement", "role", "developer"), "workspace", "version", false);
         store.beginOperation(taskId, "implement", "MODEL", "workspace", str(run, "id"));
         return str(run, "id");
@@ -138,7 +139,7 @@ class ModelRequestStoreTest {
         try {
             String runId = running(store, "task");
             requestId = store.beginModelRequest("task", runId, false, obj("inputDigest", "digest", "apiKey", "never-copy-key", "input", "private prompt"));
-            store.finishModelRequest(requestId, obj("state", "SUCCEEDED", "responseId", "response-1", "usage", obj("inputTokens", 0, "outputTokens", "UNKNOWN"), "apiKey", "never-copy-key"));
+            store.finishModelRequest(requestId, obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "responseId", "response-1", "usage", obj("inputTokens", 0, "outputTokens", "UNKNOWN"), "apiKey", "never-copy-key"));
             assertEquals(409, assertThrows(ApiException.class, () -> store.finishModelRequest(requestId, obj("state", "FAILED"))).status());
             String pending = store.beginModelRequest("task", runId, false, Map.of());
             assertEquals("", store.beginModelRequest("task", runId, false, Map.of()), "development reserve cannot be consumed");
@@ -163,11 +164,11 @@ class ModelRequestStoreTest {
         try (var store = new ExecutionStore(new ObjectMapper(), directory.toString())) {
             String runId = running(store, "context-compaction");
             String sourceId = store.beginModelRequest("context-compaction", runId, false, Map.of());
-            store.finishModelRequest(sourceId, obj("state", "SUCCEEDED"));
+            store.finishModelRequest(sourceId, obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"));
 
             String otherRunId = running(store, "other-context-compaction");
             String otherSourceId = store.beginModelRequest("other-context-compaction", otherRunId, false, Map.of());
-            store.finishModelRequest(otherSourceId, obj("state", "SUCCEEDED"));
+            store.finishModelRequest(otherSourceId, obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"));
             Map<String, Object> metadata = obj("requestKind", "CONTEXT_COMPACTION", "contextCompaction", obj(
                 "trigger", "TURN_LIMIT", "turnStart", 1, "turnEnd", 1, "turnsSincePrevious", 1,
                 "sourceMessageCount", 2, "sourceDigest", "a".repeat(64), "sourceRequestIds", List.of(sourceId)));
@@ -178,7 +179,7 @@ class ModelRequestStoreTest {
 
             String compactionId = store.beginModelRequest("context-compaction", runId, false, metadata);
             assertEquals("PREPARED", str(map(store.get("modelRequest", compactionId), "contextCompaction"), "status"));
-            store.finishModelRequest(compactionId, obj("state", "SUCCEEDED"));
+            store.finishModelRequest(compactionId, obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"));
             assertEquals(409, assertThrows(ApiException.class, () -> store.finishAgentRun(runId, "SUCCEEDED", "done")).status());
 
             store.finishContextCompaction(compactionId, "APPLIED", obj("summaryDigest", "b".repeat(64), "summary", "{}", "retainedTurns", 1));
@@ -196,7 +197,7 @@ class ModelRequestStoreTest {
         try (var store = new ExecutionStore(new ObjectMapper(), directory.toString())) {
             String runId = running(store, "unfinished-context-compaction");
             String sourceId = store.beginModelRequest("unfinished-context-compaction", runId, false, Map.of());
-            store.finishModelRequest(sourceId, obj("state", "SUCCEEDED"));
+            store.finishModelRequest(sourceId, obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"));
             compactionId = store.beginModelRequest("unfinished-context-compaction", runId, false,
                 obj("requestKind", "CONTEXT_COMPACTION", "contextCompaction", obj("trigger", "TURN_LIMIT", "turnStart", 1,
                     "turnEnd", 1, "turnsSincePrevious", 1, "sourceMessageCount", 4, "sourceDigest", "a".repeat(64),
@@ -213,7 +214,7 @@ class ModelRequestStoreTest {
             Map<String, Object> request = reopened.get("modelRequest", compactionId);
             assertEquals("UNKNOWN", str(request, "state"));
             assertEquals("UNKNOWN", str(map(request, "contextCompaction"), "status"));
-            assertEquals(409, assertThrows(ApiException.class, () -> reopened.finishModelRequest(compactionId, obj("state", "SUCCEEDED"))).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> reopened.finishModelRequest(compactionId, obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"))).status());
         }
     }
 
@@ -290,7 +291,7 @@ class ModelRequestStoreTest {
             var observer = new RequestObservation(store, catalog, "invalid-summary-preview", runId, false, () -> false,
                 new java.util.concurrent.atomic.AtomicBoolean(), () -> {}, null, 0);
             assertTrue(observer.begin(obj("inputPreview", mapper.writeValueAsString(obj("messages", List.of(obj("role", "user", "content", "original goal")))))));
-            observer.end(obj("state", "SUCCEEDED", "outputPreview", mapper.writeValueAsString(obj("role", "assistant", "content", "observed fact"))));
+            observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", mapper.writeValueAsString(obj("role", "assistant", "content", "observed fact"))));
             String sourceId = observer.lastRequestId();
             assertTrue(observer.begin(obj("requestKind", "CONTEXT_COMPACTION", "contextCompaction", obj(
                 "trigger", "TURN_LIMIT", "turnStart", 1, "turnEnd", 1, "turnsSincePrevious", 1,
@@ -339,7 +340,7 @@ class ModelRequestStoreTest {
             for (int level = 0; level < 20; level++) deep = obj("nested", deep);
             String malformed = mapper.writeValueAsString(obj("credential", secret)) + " trailing invalid JSON";
             assertTrue(observer.begin(obj("inputPreview", malformed)));
-            observer.end(obj("state", "SUCCEEDED", "outputPreview", mapper.writeValueAsString(deep)));
+            observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", mapper.writeValueAsString(deep)));
             var first = store.get("modelRequest", observer.lastRequestId());
             assertEquals("SUCCEEDED", first.get("state"));
             assertEquals("[REDACTED_PREVIEW]", first.get("inputPreview"));
@@ -347,7 +348,7 @@ class ModelRequestStoreTest {
             assertTrue(str(first, "outputPreview").contains("[REDACTED_PREVIEW]"));
 
             assertTrue(observer.begin(Map.of()));
-            observer.end(obj("state", "SUCCEEDED", "outputPreview", mapper.writeValueAsString(obj(secret, "first", "[REDACTED]", "second"))));
+            observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", mapper.writeValueAsString(obj(secret, "first", "[REDACTED]", "second"))));
             var second = store.get("modelRequest", observer.lastRequestId());
             assertEquals("SUCCEEDED", second.get("state"));
             assertFalse(str(second, "outputPreview").contains("first"));
@@ -393,7 +394,7 @@ class ModelRequestStoreTest {
             String secondId = store.beginModelRequest("task", runId, false, Map.of());
             var newest = store.modelRequestPage("task", "", 0, 1, "", "");
             assertEquals(secondId, objects(newest.get("requests")).getFirst().get("id"));
-            store.finishModelRequest(secondId, obj("state", "SUCCEEDED"));
+            store.finishModelRequest(secondId, obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"));
             var older = store.modelRequestPage("task", "", ((Number) newest.get("cursor")).longValue(), 1, "", "");
             assertEquals(firstId, objects(older.get("requests")).getFirst().get("id"));
             assertFalse(bool(older, "hasMore", true));
@@ -423,7 +424,7 @@ class ModelRequestStoreTest {
             requestId = str(request, "id");
             assertEquals("", observer.lastRequestId());
             assertEquals(1, num(map(store.get("task", "task"), "budget"), "usedCalls", -1));
-            assertEquals(409, assertThrows(ApiException.class, () -> store.finishModelRequest(requestId, obj("state", "SUCCEEDED"))).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> store.finishModelRequest(requestId, obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"))).status());
         }
         try (var reopened = new ExecutionStore(new ObjectMapper(), directory.toString())) {
             var request = reopened.get("modelRequest", requestId);

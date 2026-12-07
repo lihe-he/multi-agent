@@ -85,7 +85,7 @@ class SourceAuthorityResolverTest {
         Fixture(boolean localProcess, boolean selected, boolean collaborative) throws Exception {
             String birth = ProcessHandle.current().info().startInstant().map(Instant::toString).orElseThrow();
             worker = localProcess ? ledger.start(NOW, obj("deployment", "LOCAL_PROCESS", "pid", ProcessHandle.current().pid(), "processStartedAt", birth,
-                "protocolVersion", 1, "corePid", ProcessHandle.current().pid(), "coreStartedAt", birth, "parentPid", ProcessHandle.current().pid(), "processSessionId", id())) : ledger.start(NOW);
+                "protocolVersion", WorkerWire.PROTOCOL_VERSION, "corePid", ProcessHandle.current().pid(), "coreStartedAt", birth, "parentPid", ProcessHandle.current().pid(), "processSessionId", id())) : ledger.start(NOW);
             project = nodes.bindImportedProject(obj("id", "project", "name", "fixture", "path", source.toString()));
             execution = nodes.snapshot("project", obj(), 1);
             queue = localProcess ? new TaskDispatchQueue(store, new WorkspaceWriteLedger(store), () -> worker) : new TaskDispatchQueue(store);

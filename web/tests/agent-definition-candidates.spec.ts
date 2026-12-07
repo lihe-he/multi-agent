@@ -206,7 +206,7 @@ test('发布丢回执后只读原发布记录，后续正式版本不改写原�
   const state = await fixture(page), candidate = state.seedCandidate(); let dialog = await openCandidate(page, candidate.id);
   await startTrial(dialog); await expect(dialog.getByRole('button', { name: '明确批准并发布职责' })).toBeVisible();
   state.protocol.control.losePublicationOnce = true; await approvePublish(dialog);
-  await expect(dialog.getByRole('alert')).toContainText('发布回执未确认'); await expect(dialog.getByRole('button', { name: '明确批准并发布职责' })).toHaveCount(0);
+  await expect(dialog.getByRole('alert').filter({ hasText: '发布回执未确认' })).toContainText('发布回执未确认'); await expect(dialog.getByRole('button', { name: '明确批准并发布职责' })).toHaveCount(0);
   state.definitions[0].version = 5; state.definitions[0].name = '发布之后的另一版本';
   dialog = await openCandidate(page, candidate.id); await expect(dialog.getByRole('region', { name: '原发布记录' })).toContainText('已发布职责 v4');
   await expect(dialog.getByRole('region', { name: '原发布记录' })).not.toContainText('v5');

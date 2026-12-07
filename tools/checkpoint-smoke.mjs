@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { modelRequestReconciliationBody, readModelRequestLeaseSnapshot } from './model-request-reconciliation-fixture.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -83,7 +84,7 @@ async function startCore() {
   for (const stream of [child.stdout, child.stderr]) stream.on('data', bytes => core.logs += bytes.toString()); child.once('error', error => core.error = error);
   core.identity = probe('identity', child.pid, '-'); remember(core.identity);
   await until('Original ordinary Jar startup', () => { if (core.error) throw core.error; if (child.exitCode !== null || child.signalCode !== null) throw new Error('Original core exited during startup'); const port = core.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; } });
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.checkpointProtocolVersion, 1); assert.equal(health.schemaVersion, 18); assert.equal(health.apiVersion, 1); assert.equal(health.fileToolProtocolVersion, 2);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.checkpointProtocolVersion, 1); assert.equal(health.schemaVersion, 19); assert.equal(health.apiVersion, 1); assert.equal(health.fileToolProtocolVersion, 2);
   core.worker = (await api('/workers')).find(value => value.state === 'RUNNING'); assert.ok(core.worker); remember(core.worker); assert.notEqual(core.worker.pid, core.identity.pid); assert.equal(core.worker.deployment, 'LOCAL_PROCESS');
   assert.equal(probe('inspect', core.worker.pid, core.worker.processStartedAt).matchesOriginal, true); save(`core-${number}-started.json`, { health, identity: core.identity, worker: core.worker }); return core;
 }
@@ -163,6 +164,7 @@ try {
   execFileSync(join(javaRoot, 'bin', windows ? 'jar.exe' : 'jar'), ['xf', jar], { cwd: boot, windowsHide: true, timeout: 30000 });
   const sources = ['CheckpointDatabaseFixture.java', 'ProcessRecoveryProbe.java', 'WorkspaceWriteProbe.java'].map(file => join(root, 'tools', file));
   execFileSync(join(javaRoot, 'bin', windows ? 'javac.exe' : 'javac'), ['-encoding', 'UTF-8', '-cp', classpath(), '-d', classes, ...sources], { windowsHide: true, timeout: 30000 });
+  sources.push(join(root, 'tools/model-request-reconciliation-fixture.mjs'));
   sources.forEach(file => writeFileSync(join(evidence, file.split(/[\\/]/).at(-1)), readFileSync(file))); writeFileSync(join(evidence, 'checkpoint-smoke-source.mjs'), scriptSource);
   save('fixture.json', { version, fixture: 'ACTUAL_JAR_CHECKPOINT_RESTORE_WITH_SQLITE_RECEIPT_FAULTS', productionEntry: 'JarLauncher', jarSha256, scriptSha256, webFiles, schedulerParallelism: 2, schedulerMaxPoolSize: 2,
     fixtureClasses: readdirSync(classes, { recursive: true }).filter(file => file.endsWith('.class')).map(file => ({ file: file.replaceAll('\\', '/'), sha256: digest(readFileSync(join(classes, file))) })),
@@ -171,7 +173,7 @@ try {
   writeFileSync(join(source, 'verify.mjs'), "import assert from 'node:assert/strict';import{readFileSync}from'node:fs';assert.equal(process.env.WORKBENCH_TOKEN,undefined);assert.ok(['用户原始内容\\n第二行\\n','实现后的内容\\n第二行\\n'].includes(readFileSync('app.txt','utf8')));console.log('ORIGINAL_CHECKPOINT_VERIFIED '+process.pid);\n");
   git(source, 'init', '--initial-branch=main'); git(source, 'config', 'user.name', 'Checkpoint fixture'); git(source, 'config', 'user.email', 'checkpoint@example.invalid'); git(source, 'add', '.'); git(source, 'commit', '-m', 'original checkpoint fixture');
   const sourceBefore = treeFacts(source); save('original-source.json', sourceBefore); await new Promise(done => model.listen(0, '127.0.0.1', done)); await startCore();
-  pass('Ordinary final Jar exposed checkpoint protocol 1 with original independent Worker and schema 14');
+  pass('Ordinary final Jar exposed checkpoint protocol 1 with original independent Worker and schema 19');
   const project = await api('/projects', { path: source }); let route = await api('/routes', { name: 'Actual checkpoint fixture', engine: 'API', model: 'checkpoint-fixture', baseUrl: `http://127.0.0.1:${model.address().port}/v1`, apiKey: credential });
   async function completedTask(marker, strategy) {
     const task = await api('/tasks', { projectId: project.id, routeId: route.id, title: `真实检查点 ${marker}`, goal: marker, mode: 'LEAD', workspaceSelection: { strategy, ref: 'HEAD' }, contract: { scope: ['**'], acceptance: ['Original byte and checkpoint receipts remain reviewable'], commands: ['node verify.mjs'] }, budget: { maxCalls: 24, reserveCalls: 4 } });
@@ -237,7 +239,10 @@ try {
     pass(`${fault} real SQLite fault retained applied files, original observed receipt and unpublished result checkpoint as UNKNOWN across restart without replay or budget rollback`);
     const recovery = await api('/process-recovery'); assert.equal(recovery.hasMore, false);
     for (const session of recovery.sessions) { remember(session); session.recordedProcesses.forEach(remember); const detail = await api(`/process-recovery/${session.id}`); assert.equal(detail.observedProcessesStopped, true); await api(`/process-recovery/${session.id}/reconcile`, { processesStopped: true, coverageChecked: true, note: 'Dedicated ordinary Jar checkpoint fixture: original core/Worker birth identities and observed descendants checked; no independent fixture commands remain in the task.' }); }
-    await api(`/tasks/${original.taskId}/reconcile`, { processesStopped: true, sideEffectsChecked: true, note: 'Original applied journal, exact app/binary bytes, absent new file and fixed HEAD inspected; old UNKNOWN receipt is retained.' });
+    const modelLeaseSnapshot = await readModelRequestLeaseSnapshot(api, original.taskId); assert.equal(modelLeaseSnapshot.reservations.total, 0, 'All model responses preceded the checkpoint restoration fault');
+    const reconciliation = await modelRequestReconciliationBody(api, original.taskId, { processesStopped: true, sideEffectsChecked: true, note: 'Original applied journal, exact app/binary bytes, absent new file and fixed HEAD inspected; old UNKNOWN receipt is retained.' });
+    save(`${fault}-model-request-reconciliation.json`, { snapshot: modelLeaseSnapshot, request: reconciliation });
+    await api(`/tasks/${original.taskId}/reconcile`, reconciliation);
     const checked = await facts(original.taskId); assert.equal(checked.task.state, 'PAUSED'); await restore(original.taskId, request.id, 409); assert.equal(calls.filter(value => value.marker === marker).length, 8); const stillUnknown = await archive(original.taskId, `${fault}-reconciled-export`, 409);
     assert.equal(stillUnknown, null); pass(`${fault} explicit process/effect reconciliation preserved UNKNOWN history and refused the already consumed original preview`);
     route = await api('/routes', { id: route.id, name: 'Actual checkpoint fixture', engine: 'API', model: 'checkpoint-fixture', baseUrl: `http://127.0.0.1:${model.address().port}/v1`, apiKey: credential });
@@ -246,6 +251,7 @@ try {
   phase = 'original process stop verification'; await stopCore(currentCore); const stopped = inspectIdentities('after-shutdown'); assert.ok(stopped.every(value => value.originalStopped)); assert.deepEqual(treeFacts(source), sourceBefore);
   for (const strategy of ['CLONE', 'WORKTREE']) { const original = JSON.parse(readFileSync(join(evidence, `CHECKPOINT_${strategy}-original-completed.json`))), work = original.current.task.workspace, targetManifest = JSON.parse(readFileSync(join(data, 'checkpoints/tasks', original.current.task.id, original.target.id, 'manifest.json'))); assert.equal(digest(readFileSync(resolve(work, git(work, 'rev-parse', '--git-path', 'index').trim()))), targetManifest.index.sha256); }
   assert.equal(digest(readFileSync(jar)), jarSha256); for (const file of webFiles) assert.equal(digest(readFileSync(join(root, file.file))), file.sha256);
+  assert.deepEqual(readFileSync(join(root, 'tools/model-request-reconciliation-fixture.mjs')), readFileSync(join(evidence, 'model-request-reconciliation-fixture.mjs')));
   pass('Every recorded original PID/birth stopped independently and final Jar, production Web and original source bytes remained fixed');
   report = { platform: process.platform, version, status: 'passed', checks, completedAt: new Date().toISOString(), directory, jarSha256, scriptSha256, webFiles, modelCalls: calls.length, originalProcessIdentities: identities.size, coreStarts: cores.length, browserVersion: modules('@playwright/test/package.json').version,
     evidenceScope: 'ACTUAL_ORDINARY_FINAL_JAR_ORIGINAL_WORKER_REAL_GIT_CLONE_WORKTREE_AND_PRODUCTION_WEB', processCoverage: 'OBSERVED_ONLY; CORE_CHECKPOINT_READS_NOT_FULL_HISTORICAL_PROCESS_COVERAGE', modelErrors, pageErrors };

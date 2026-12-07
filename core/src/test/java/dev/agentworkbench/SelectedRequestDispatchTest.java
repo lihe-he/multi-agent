@@ -47,6 +47,7 @@ class SelectedRequestDispatchTest {
             var route = obj("engine", "API", "model", "local-fixture", "baseUrl", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
             store.createTask(obj("id", "task", "projectId", "project", "evidence", List.of(), "routeSnapshot", route,
                 "budget", obj("maxCalls", 5, "reserveCalls", 1, "usedCalls", 0, "usedDevelopmentCalls", 0, "usedReservedCalls", 0)));
+            ApiModelRequestFixture.claim(store, "task");
             String run = str(store.queueAgentRun("task", obj("id", "analysis", "role", "lead", "kind", "DESIGN"), workspace.toString(), "version", false), "id");
             store.beginOperation("task", "analysis", "MODEL", workspace.toString(), run);
             String excerpt = "尚未发布的资料\n包含引号 \" 及 😀";
@@ -120,6 +121,7 @@ class SelectedRequestDispatchTest {
             var route = obj("engine", "API", "model", "local-fixture", "baseUrl", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
             store.createTask(obj("id", "task", "projectId", "project", "routeSnapshot", route,
                 "budget", obj("maxCalls", 5, "reserveCalls", 1, "usedCalls", 0, "usedDevelopmentCalls", 0, "usedReservedCalls", 0)));
+            ApiModelRequestFixture.claim(store, "task");
             String run = str(store.queueAgentRun("task", obj("id", "analysis", "kind", "INVESTIGATE", "role", "lead"), workspace.toString(), "version", false), "id");
             store.beginOperation("task", "analysis", "MODEL", workspace.toString(), run);
             String excerpt = "界".repeat(270) + "𠮷";

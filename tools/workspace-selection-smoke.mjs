@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { modelRequestReconciliationBody, readModelRequestLeaseSnapshot } from './model-request-reconciliation-fixture.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -71,7 +72,7 @@ async function startCore(controlled = false) {
     if (core.error) throw core.error; if (exited(core)) throw new Error(`第 ${number} 次核心启动提前退出`);
     const port = core.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; }
   });
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 18); assert.equal(health.workspaceSelectionVersion, 1); assert.equal(health.corePid, child.pid);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 19); assert.equal(health.workspaceSelectionVersion, 1); assert.equal(health.corePid, child.pid);
   core.worker = (await api('/workers')).find(worker => worker.state === 'RUNNING'); assert.ok(core.worker); remember(core.worker);
   assert.equal(core.worker.deployment, 'LOCAL_PROCESS'); assert.notEqual(core.worker.pid, child.pid);
   if (controlled) { assert.ok(core.logs.includes('CONTROLLED_DISPATCH_FIXTURE engine=jar:')); assert.ok(core.logs.includes('BOOT-INF/classes/')); }
@@ -92,6 +93,8 @@ function compileFixture() {
   execFileSync(join(javaRoot, 'bin', windows ? 'jar.exe' : 'jar'), ['xf', jar], { cwd: boot, encoding: 'utf8', windowsHide: true, timeout: 30000 });
   const sources = ['ControlledDispatchLauncher.java', 'WorkspaceDatabaseFixture.java', 'ProcessRecoveryProbe.java'].map(file => join(root, 'tools', file));
   execFileSync(join(javaRoot, 'bin', windows ? 'javac.exe' : 'javac'), ['-encoding', 'UTF-8', '-cp', fixtureClasspath(), '-d', classes, ...sources], { encoding: 'utf8', windowsHide: true, timeout: 30000 });
+  const reconciliationSource = join(root, 'tools/model-request-reconciliation-fixture.mjs'); sources.push(reconciliationSource);
+  writeFileSync(join(evidence, 'model-request-reconciliation-source.mjs'), readFileSync(reconciliationSource));
   writeFileSync(join(evidence, 'workspace-selection-smoke-source.mjs'), scriptSource);
   const fixtureClasses = readdirSync(classes, { recursive: true }).filter(file => file.endsWith('.class'))
     .map(file => ({ file: file.replaceAll('\\', '/'), sha256: hash(readFileSync(join(classes, file))) }));
@@ -284,7 +287,10 @@ try {
   assert.equal(reopened.task.state, 'UNKNOWN'); assert.equal(reopened.task.workspace, ''); assert.equal(reopened.executions[0].id, beforeRestart.executions[0].id); assert.equal(reopened.executions[0].state, 'UNKNOWN');
   assert.equal(reopened.task.budget.usedCalls, 0); assert.equal(modelCalls.filter(call => call.marker === 'WORKSPACE_READY_ROOT').length, 0); assert.deepEqual(JSON.parse(readFileSync(readyFile)), readyManifest);
   await api(`/tasks/${readyTask.id}/resume`, {}, 409); await reconcileProcesses();
-  await api(`/tasks/${readyTask.id}/reconcile`, { processesStopped: true, sideEffectsChecked: true, note: 'Dedicated Jar fixture: original READY file, task save failure and ACK inspected; no model request or external tool was dispatched. Original PID/birth and recorded descendants independently stopped.' });
+  const modelLeaseSnapshot = await readModelRequestLeaseSnapshot(api, readyTask.id); assert.equal(modelLeaseSnapshot.reservations.total, 0, 'The READY receipt fault preceded every model request');
+  const reconciliation = await modelRequestReconciliationBody(api, readyTask.id, { processesStopped: true, sideEffectsChecked: true, note: 'Dedicated Jar fixture: original READY file, task save failure and ACK inspected; no model request or external tool was dispatched. Original PID/birth and recorded descendants independently stopped.' });
+  save('ready-model-request-reconciliation.json', { snapshot: modelLeaseSnapshot, request: reconciliation });
+  await api(`/tasks/${readyTask.id}/reconcile`, reconciliation);
   await api(`/tasks/${readyTask.id}/workspace-selection`, { expectedVersion: 1, workspaceSelection: choice(await options(project), 'CLONE') }, 409);
   browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : windows ? { channel: 'msedge' } : {}) });
   page = await browser.newPage({ viewport: { width: 430, height: 1000 } }); page.on('pageerror', error => pageErrors.push(error.message));
@@ -319,6 +325,7 @@ try {
   pass('The explicit partial-intent fault window remained unchanged and could not be overwritten or reselected');
   assert.deepEqual(modelErrors, []); assert.deepEqual(pageErrors, []); assert.equal(hash(readFileSync(jar)), jarSha256);
   assert.equal(hash(readFileSync(fileURLToPath(import.meta.url))), scriptSha256);
+  assert.deepEqual(readFileSync(join(root, 'tools/model-request-reconciliation-fixture.mjs')), readFileSync(join(evidence, 'model-request-reconciliation-source.mjs')));
   for (const entry of productionWebHashes) assert.equal(hash(readFileSync(join(root, entry.file))), entry.sha256); await stopCore(second);
   const cleanup = [...identities.values()].map(value => inspectProcess(value.pid, value.processStartedAt, 'stop')); save('independent-fixture-process-stop.json', cleanup); assert.ok(cleanup.every(value => value.originalStopped));
   pass('Both launched cores exited and all original recorded Worker identities were independently confirmed stopped');

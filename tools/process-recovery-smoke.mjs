@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { modelRequestReconciliationBody, readModelRequestLeaseSnapshot } from './model-request-reconciliation-fixture.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -19,7 +20,7 @@ mkdirSync(join(root, '.runtime'), { recursive: true });
 const dir = mkdtempSync(join(root, '.runtime', 'process-recovery-'));
 const probeClasses = join(dir, 'probe-classes');
 const token = randomBytes(32).toString('hex');
-const cores = [], modelCalls = [], heldResponses = [], pageErrors = [], modelErrors = [], checks = [];
+const cores = [], modelCalls = [], heldResponses = [], pageErrors = [], modelErrors = [], checks = [], modelReconciliationAttempts = [];
 const fixtureIdentities = new Map();
 const paths = Object.fromEntries(['pid', 'initialized', 'eof', 'mode', 'calls', 'events'].map(name => [name, join(dir, `mcp-${name}.txt`)]));
 const fixtureArgs = [join(root, 'tools/recovery-mcp-fixture.mjs'), ...Object.values(paths)];
@@ -104,7 +105,7 @@ async function startCore() {
     const port = instance.logs.match(/Tomcat started on port (\d+)/)?.[1];
     if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; }
   });
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 18); assert.equal(health.corePid, core.pid);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 19); assert.equal(health.corePid, core.pid);
   return instance;
 }
 
@@ -147,14 +148,25 @@ async function taskFacts(taskId) {
   return { taskId, state: task.state, budget: task.budget, mcpBudget: task.mcpBudget, taskExecutionId: task.taskExecutionId, dispatchActionId: task.dispatchActionId,
     taskExecutions: (await api(`/tasks/${taskId}/task-executions?limit=100`)).executions, dispatchActions: (await api(`/tasks/${taskId}/dispatch-actions?limit=100`)).actions,
     requests: (await api(`/tasks/${taskId}/model-requests?limit=100`)).requests,
-    leases: (await api(`/tasks/${taskId}/worker-leases?limit=100`)).leases, operations: await api(`/tasks/${taskId}/operations`), sessions: await api(`/tasks/${taskId}/process-sessions`) };
+    leases: (await api(`/tasks/${taskId}/worker-leases?limit=100`)).leases, operations: await api(`/tasks/${taskId}/operations`), sessions: await api(`/tasks/${taskId}/process-sessions`), modelRequestLeases: await readModelRequestLeaseSnapshot(api, taskId) };
 }
 
 const processNote = 'Test fixture: original PID/birth, startup/EOF/stop receipts and all fixture launches checked; unlisted process coverage reviewed separately; unknown external effects were not replayed.';
 const confirmProcesses = { processesStopped: true, coverageChecked: true, note: processNote };
 const effectNote = { processesStopped: true, sideEffectsChecked: true, note: 'Recovery fixture files and the one original external call checked separately; preserved original requests and budget; no replay.' };
 
+async function reconcileTaskEffects(taskId, expected = 200) {
+  const snapshot = await readModelRequestLeaseSnapshot(api, taskId), body = await modelRequestReconciliationBody(api, taskId, effectNote);
+  const attempt = { taskId, expected, snapshot, request: body }; modelReconciliationAttempts.push(attempt);
+  save('model-request-reconciliation-attempts.json', modelReconciliationAttempts);
+  const response = await api(`/tasks/${taskId}/reconcile`, body, expected); attempt.response = response;
+  save('model-request-reconciliation-attempts.json', modelReconciliationAttempts); return response;
+}
+
 try {
+  const reconciliationSource = readFileSync(join(root, 'tools/model-request-reconciliation-fixture.mjs'));
+  writeFileSync(join(dir, 'model-request-reconciliation-source.mjs'), reconciliationSource);
+  save('model-request-reconciliation-input.json', { file: 'tools/model-request-reconciliation-fixture.mjs', bytes: reconciliationSource.length, sha256: createHash('sha256').update(reconciliationSource).digest('hex') });
   mkdirSync(probeClasses);
   const probeSource = join(root, 'tools/ProcessRecoveryProbe.java');
   execFileSync(join(javaRoot, 'bin', windows ? 'javac.exe' : 'javac'), ['-encoding', 'UTF-8', '-d', probeClasses, probeSource], { encoding: 'utf8', windowsHide: true, timeout: 30000 });
@@ -187,6 +199,9 @@ try {
   phase = 'actual model dispatch';
   await until('实际在途模型请求', async () => { const requests = (await api(`/tasks/${heldTask.id}/model-requests`)).requests; return heldResponses.length === 1 && requests.some(request => request.state === 'DISPATCHING'); });
   const before = { mcp: await taskFacts(mcpTask.id), model: await taskFacts(heldTask.id), mcpOperations: await api(`/mcp/servers/${server.id}/operations`), modelCalls: [...modelCalls], externalCalls: lines(paths.calls), recovery: await api('/process-recovery') };
+  assert.equal(before.mcp.modelRequestLeases.reservations.total, 0, 'The original MCP action followed complete model tool-call responses');
+  assert.equal(before.model.modelRequestLeases.reservations.total, 1); const originalModelLease = before.model.modelRequestLeases.reservations.items[0];
+  assert.equal(originalModelLease.modelRequestId, before.model.requests[0].id); assert.equal(originalModelLease.id, before.model.requests[0].modelRequestLeaseId); assert.equal(originalModelLease.state, 'HELD');
   oldWorker = (await api('/workers')).find(worker => worker.state === 'RUNNING'); assert.ok(oldWorker);
   assert.equal(oldWorker.deployment, 'LOCAL_PROCESS'); assert.notEqual(oldWorker.pid, first.core.pid); assert.equal(oldWorker.corePid, first.core.pid);
   assert.ok(before.model.requests.every(request => request.workerId === oldWorker.id && request.processSessionId === oldWorker.processSessionId));
@@ -206,6 +221,11 @@ try {
   assert.equal(after.mcp.state, 'UNKNOWN'); assert.equal(after.model.state, 'UNKNOWN');
   assert.deepEqual(after.mcp.budget, before.mcp.budget); assert.deepEqual(after.mcp.mcpBudget, before.mcp.mcpBudget); assert.deepEqual(after.model.budget, before.model.budget);
   assert.equal(after.model.requests.length, before.model.requests.length); assert.equal(after.model.requests[0].id, before.model.requests[0].id); assert.equal(after.model.requests[0].state, 'UNKNOWN');
+  assert.equal(after.mcp.modelRequestLeases.reservations.total, 0); assert.equal(after.model.modelRequestLeases.reservations.total, 1);
+  const restoredModelLease = after.model.modelRequestLeases.reservations.items[0]; assert.equal(restoredModelLease.id, originalModelLease.id); assert.equal(restoredModelLease.state, 'UNKNOWN');
+  assert.deepEqual(restoredModelLease.remoteLease, originalModelLease.remoteLease); assert.deepEqual(restoredModelLease.localProcessLease, originalModelLease.localProcessLease);
+  const restoredResources = await api('/resources?limit=50'); assert.deepEqual(restoredResources.holders.items.find(item => item.leaseId === originalModelLease.id), originalModelLease.remoteLease); assert.equal(restoredResources.holders.items.some(item => item.leaseId === originalModelLease.localProcessLease.leaseId), false);
+  save('restored-original-model-reservation.json', { originalModelLease, restoredModelLease, restoredResources });
   for (const name of ['mcp', 'model']) {
     assert.equal(after[name].taskExecutionId, before[name].taskExecutionId); assert.equal(after[name].dispatchActionId, before[name].dispatchActionId);
     assert.equal(after[name].taskExecutions.length, 1); assert.equal(after[name].taskExecutions[0].state, 'UNKNOWN');
@@ -223,7 +243,8 @@ try {
 
   const newTask = await createTask('核对后的新任务', 'RECOVERY_NEW_TASK');
   await api(`/tasks/${newTask.id}/approve`, {}, 409); assert.equal((await api(`/tasks/${newTask.id}`)).contract.confirmed, false);
-  await api(`/tasks/${mcpTask.id}/reconcile`, effectNote, 409); await api(`/tasks/${heldTask.id}/reconcile`, effectNote, 409);
+  await reconcileTaskEffects(mcpTask.id, 409); await reconcileTaskEffects(heldTask.id, 409);
+  assert.deepEqual((await readModelRequestLeaseSnapshot(api, heldTask.id)).reservations.items, after.model.modelRequestLeases.reservations.items, 'A rejected live-process assertion cannot release the model reservation');
   await api(`/process-recovery/${mcpSession.id}/reconcile`, confirmProcesses, 409);
   const otherServer = await api('/mcp/servers', { ...server, id: undefined, name: 'Recovery gated second server' });
   await api(`/mcp/servers/${otherServer.id}/probe`, {}, 409); assert.equal((await api(`/mcp/servers/${otherServer.id}/process-sessions`)).length, 0);
@@ -253,7 +274,7 @@ try {
   phase = 'original process stop'; await card.getByRole('button', { name: '请求停止原进程', exact: true }).click();
   await waitForObservedStop(mcpSession.id, 'original-mcp-stop-observations.json');
   const stopped = inspectProcess(mcpSession.pid, mcpSession.processStartedAt); assert.equal(stopped.alive, false); save('original-mcp-stopped.json', stopped);
-  await api(`/tasks/${mcpTask.id}/reconcile`, effectNote, 409); await api(`/tasks/${newTask.id}/approve`, {}, 409);
+  await reconcileTaskEffects(mcpTask.id, 409); await api(`/tasks/${newTask.id}/approve`, {}, 409);
   await card.getByRole('button', { name: '记录核对依据', exact: true }).click(); dialog = page.getByRole('dialog');
   await dialog.getByLabel('我已核对旧执行和已记录进程停止').check(); await dialog.getByLabel('我已核对清单未列出的相关进程').check(); await dialog.getByLabel('旧进程核对依据', { exact: true }).fill(processNote);
   await dialog.getByRole('button', { name: '保存旧进程核对', exact: true }).click(); await dialog.waitFor({ state: 'hidden' });
@@ -267,10 +288,11 @@ try {
   pass('Original process exit and historical coverage recorded separately');
 
   phase = 'original external effects';
-  assert.equal((await api(`/tasks/${mcpTask.id}/reconcile`, effectNote)).state, 'PAUSED'); assert.equal((await api(`/tasks/${heldTask.id}/reconcile`, effectNote)).state, 'PAUSED');
+  assert.equal((await reconcileTaskEffects(mcpTask.id)).state, 'PAUSED'); assert.equal((await reconcileTaskEffects(heldTask.id)).state, 'PAUSED');
   const reconciled = { mcp: await taskFacts(mcpTask.id), model: await taskFacts(heldTask.id), mcpOperations: await api(`/mcp/servers/${server.id}/operations`), mcpSession: await api(`/process-recovery/${mcpSession.id}`) };
   assert.deepEqual(reconciled.mcp.budget, before.mcp.budget); assert.deepEqual(reconciled.mcp.mcpBudget, before.mcp.mcpBudget); assert.deepEqual(reconciled.model.budget, before.model.budget);
   assert.equal(reconciled.model.requests[0].state, 'UNKNOWN'); assert.equal(reconciled.model.requests[0].id, before.model.requests[0].id);
+  assert.equal(reconciled.model.modelRequestLeases.reservations.total, 0); assert.equal(reconciled.mcp.modelRequestLeases.reservations.total, 0); assert.equal(reconciled.model.requests[0].modelRequestLeaseId, originalModelLease.id);
   for (const name of ['mcp', 'model']) {
     assert.equal(reconciled[name].taskExecutions[0].state, 'UNKNOWN'); assert.ok(reconciled[name].taskExecutions[0].reconciliation);
     assert.equal(reconciled[name].dispatchActions[0].state, 'UNKNOWN'); assert.ok(reconciled[name].dispatchActions[0].reconciliation);
@@ -299,6 +321,7 @@ try {
   assert.equal(exportedActions[0].id, before.mcp.dispatchActionId); assert.equal(exportedActions[0].state, 'UNKNOWN'); assert.equal(exportedActions[0].dispatchCount, 1);
   pass('New work completed while original process and request evidence remained exportable');
   assert.deepEqual(modelErrors, []);
+  assert.deepEqual(readFileSync(join(root, 'tools/model-request-reconciliation-fixture.mjs')), readFileSync(join(dir, 'model-request-reconciliation-source.mjs')));
   await stopCore(third);
   const cleanup = cleanupFixture();
   assert.equal(cleanup.originalStopped, true, 'Original fixture stop must be independently confirmed before reporting success');

@@ -1,6 +1,7 @@
 package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.runtime.ModelCallObserver;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,7 +48,9 @@ class RootDispatchEngineTest {
         when(runtime.verify(anyString(), anyString(), any(), any())).thenReturn(result("verified"));
         when(runtime.run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any())).thenAnswer(invocation -> {
             BooleanSupplier acquire = invocation.getArgument(8); if (!acquire.getAsBoolean()) return obj("status", "FAILED", "exitCode", -1);
-            calls.incrementAndGet(); return result(((String) invocation.getArgument(3)).contains("kind=REVIEW") ? "{\"approved\":true,\"issues\":[]}" : "observed stage");
+            calls.incrementAndGet();
+            if (acquire instanceof ModelCallObserver observer) observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"));
+            return result(((String) invocation.getArgument(3)).contains("kind=REVIEW") ? "{\"approved\":true,\"issues\":[]}" : "observed stage");
         });
         catalog = new WorkbenchCatalog(store, runtime, new PlanValidator()); catalog.defaults();
         project = catalog.importProject(obj("name", "root queue", "path", source.toString()));

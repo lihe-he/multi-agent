@@ -49,6 +49,8 @@ final class RequestObservation implements ModelCallObserver {
     private final SelectionSource selectedItems;
     private String requestId = "";
     private String receiptId = "";
+    private ModelRequestLeases.GrantScope apiGrant;
+    private boolean implicitApiScope;
     private String completionOutputDigest = "";
     /**
      * 核心规范摘要只随原成功压缩回执暂存，不进入实体账本。
@@ -86,14 +88,49 @@ final class RequestObservation implements ModelCallObserver {
         this.completionChecker = completionChecker;
     }
 
+    @Override
+    public synchronized AutoCloseable acquireApiRequest() {
+        if (!"API".equals(str(store.get("agentRun", runId), "engine"))) throw new ApiException(409, "CLI 会话不使用 API 请求授予");
+        if (!requestId.isBlank()) {
+            end(obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "MISSING_OBSERVATION", "reason", "前次请求缺少观测回执"));
+            throw new ApiException(409, "前次请求结果未知，不能继续派发");
+        }
+        if (apiGrant != null) throw new ApiException(409, "原 API 容量作用域尚未关闭");
+        before.run();
+        if (cancelled.getAsBoolean()) throw new ApiException(409, "原 API 执行已停止");
+        ModelRequestLeases.GrantScope acquired = store.modelRequestLeases().acquire(taskId, runId, cancelled);
+        apiGrant = acquired;
+        return () -> {
+            synchronized (RequestObservation.this) {
+                try {
+                    if (!requestId.isBlank()) end(obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "MISSING_OBSERVATION", "reason", "API 作用域结束但缺少原回执"));
+                } finally {
+                    acquired.close();
+                    if (apiGrant == acquired) apiGrant = null;
+                }
+            }
+        };
+    }
+
+    @Override public synchronized String activeModelRequestId() { return requestId; }
+    @Override public synchronized String activeModelRequestLeaseId() {
+        return requestId.isBlank() ? "" : str(store.get("modelRequest", requestId), "modelRequestLeaseId");
+    }
+
     private boolean prepareDispatch() {
         preparedSummary = null;
         completionOutputDigest = "";
+        if (!requestId.isBlank()) {
+            end(obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "MISSING_OBSERVATION", "reason", "前次请求缺少观测回执"));
+            throw new ApiException(409, "前次请求结果未知，不能继续派发");
+        }
         if (cancelled.getAsBoolean()) return false;
         before.run();
         if (cancelled.getAsBoolean()) return false;
         if (maxCalls > 0 && num(store.get("agentRun", runId), "calls", 0) >= maxCalls) { denied.set(true); return false; }
-        if (!requestId.isBlank()) end(obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "MISSING_OBSERVATION", "reason", "前次请求缺少观测回执"));
+        if ("API".equals(str(store.get("agentRun", runId), "engine")) && apiGrant == null) {
+            acquireApiRequest(); implicitApiScope = true;
+        }
         return true;
     }
 
@@ -101,6 +138,7 @@ final class RequestObservation implements ModelCallObserver {
     public synchronized boolean begin(Map<String, Object> metadata) {
         if (hasRetrievalSelection() || metadata.containsKey("retrievalContext") || metadata.containsKey("toolRetrievalContext")) throw new ApiException(403, "检索资料只能由原选择派发");
         if (!prepareDispatch()) return false;
+        try {
         synchronized (catalog) { synchronized (store) {
         Map<String, Object> safeInput = new LinkedHashMap<>(metadata);
         addSourceBindings(safeInput, str(metadata, "inputPreview"), metadata.get("sourceToolBindings"), 0);
@@ -108,10 +146,17 @@ final class RequestObservation implements ModelCallObserver {
             String redacted = redactPreview(str(safeInput, "inputPreview"));
             safeInput.put("inputPreview", redacted.substring(0, Math.min(6000, redacted.length()))); safeInput.put("inputTruncated", redacted.length() > 6000);
         }
-        receiptId = ""; requestId = store.beginModelRequest(taskId, runId, reserved, safeInput);
+        receiptId = ""; requestId = store.beginModelRequest(taskId, runId, reserved, safeInput, apiGrant);
         if (requestId.isBlank()) denied.set(true);
         return !requestId.isBlank();
         } }
+        } finally { closeUnboundImplicitScope(); }
+    }
+
+    private void closeUnboundImplicitScope() {
+        if (implicitApiScope && requestId.isBlank() && apiGrant != null) {
+            apiGrant.close(); apiGrant = null; implicitApiScope = false;
+        }
     }
 
     @Override public boolean hasRetrievalSelection() { return selectedItems != null; }
@@ -127,14 +172,14 @@ final class RequestObservation implements ModelCallObserver {
                 addSourceBindings(selected.metadata(), selected.wireInput(), metadata.get("sourceToolBindings"), 1);
                 if (cancelled.getAsBoolean()) return obj("state", "DENIED");
                 receiptId = "";
-                requestId = store.beginSelectedModelRequest(taskId, runId, reserved, selected);
+                requestId = store.beginSelectedModelRequest(taskId, runId, reserved, selected, apiGrant);
                 if (requestId.isBlank()) { denied.set(true); return obj("state", "DENIED"); }
                 return obj("state", "READY", "input", selected.wireInput(), "addedMessageBytes", selected.addedMessageBytes());
             });
         } catch (ApiException exception) {
             if (exception.status() < 500) return obj("state", "REJECTED", "reason", exception.status() == 413 ? "CONTEXT_LIMIT" : "SOURCE_UNAVAILABLE");
             throw exception;
-        }
+        } finally { closeUnboundImplicitScope(); }
     }
 
     private void addSourceBindings(Map<String, Object> metadata, String wireInput, Object bindings, int shift) {
@@ -177,8 +222,11 @@ final class RequestObservation implements ModelCallObserver {
             }
         }
         store.finishModelRequest(requestId, safe);
-        receiptId = "SUCCEEDED".equals(str(safe, "state")) ? requestId : "";
+        receiptId = "SUCCEEDED".equals(str(store.get("modelRequest", requestId), "state")) ? requestId : "";
         requestId = "";
+        if (implicitApiScope && apiGrant != null) {
+            apiGrant.close(); apiGrant = null; implicitApiScope = false;
+        }
         if (completionChecker != null && !receiptId.isBlank() && !compaction
                 && "API".equals(str(store.get("agentRun", runId), "engine"))) {
             try {

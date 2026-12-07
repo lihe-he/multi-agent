@@ -9,6 +9,12 @@ import java.util.function.BooleanSupplier;
 public interface ModelCallObserver extends BooleanSupplier {
     boolean begin(Map<String, Object> metadata);
     void end(Map<String, Object> observation);
+    /**
+     * 一次 API 传输的容量作用域独立于工具会话；核心实现持久绑定远端授予。
+     */
+    default AutoCloseable acquireApiRequest() { return tools() == null ? () -> {} : tools().acquireModel(); }
+    default String activeModelRequestId() { return ""; }
+    default String activeModelRequestLeaseId() { return ""; }
     default AgentToolSession tools() { return null; }
     default String lastRequestId() { return ""; }
 

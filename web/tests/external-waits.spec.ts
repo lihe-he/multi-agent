@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { emptyExternalWaits, originalExternalWaits } from './external-waits-fixture';
+import { emptyModelRequestLeases } from './model-request-leases-fixture';
 
 const stateSnapshot = { projects: [], tasks: [], routes: [], profiles: [], memories: [], system: { storageHealthy: true, version: 'external-waits-fixture' } };
 const resources = () => ({ protocolVersion: 1, scope: 'LOCAL_LEASES_AND_TEAM_DEPENDENCIES', capturedAt: '2026-12-05T12:00:00Z', capacities: { model: 2, tool: 2, process: 4 }, used: {},
@@ -15,6 +16,7 @@ async function fixture(page: Page) {
   await page.route('**/api/**', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.pathname.endsWith('/api/state')) return route.fulfill({ status: control.stateFailure ? 503 : 200, json: control.stateFailure ? { message: '核心暂不可达' } : stateSnapshot });
+    if (url.pathname.endsWith('/api/resources/model-request-leases')) return route.fulfill({ json: emptyModelRequestLeases() });
     if (url.pathname.endsWith('/api/resources') || url.pathname.endsWith('/api/resources/external-waits')) {
       requests.push({ path: url.pathname + url.search, method: request.method(), token: request.headers().authorization || '', cache: request.headers()['cache-control'] || '' });
       if (url.pathname.endsWith('/external-waits')) {

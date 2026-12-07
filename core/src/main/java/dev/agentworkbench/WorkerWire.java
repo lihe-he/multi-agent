@@ -14,7 +14,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * 私有进程管道使用有界 UTF-8 JSON 帧，原生工具输出不进入协议流。
  */
 final class WorkerWire implements AutoCloseable {
-    static final int PROTOCOL_VERSION = 1;
+    static final int PROTOCOL_VERSION = 2;
     static final int MAX_FRAME_BYTES = 8 * 1024 * 1024;
     private final ObjectMapper mapper;
     private final DataInputStream input;

@@ -1,0 +1,419 @@
+{
+  "status": "passed",
+  "recordedAt": "2026-12-06T08:50:51.538Z",
+  "phase": "release original HTTP and settle",
+  "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\.runtime\\resource-diagnostics-nd3RlQ",
+  "evidenceDirectory": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\.runtime\\resource-diagnostics-nd3RlQ\\reports",
+  "firstTaskId": "57a975e1-b13b-4f47-96a7-6bbac18d80a3",
+  "queuedTaskId": "86d23a78-3860-4bde-b6e0-e8a536ff71f8",
+  "originalTaskExecutionId": "961e49b5-1fe8-4f73-81e4-a72beeceece7",
+  "originalAgentRunId": "5546b35b-c486-44f8-971d-4d84e47dcea5",
+  "originalOperationId": "b183731e-2530-4962-97f7-2b3a40c75a97",
+  "operationIdAtResourceAcquire": "b183731e-2530-4962-97f7-2b3a40c75a97",
+  "operationSourceRule": "API grants retain the original acquisition owner; an originally empty operationId is never backfilled",
+  "originalModelRequestId": "e6fc3362-b899-4357-a1b3-dd823a351148",
+  "originalWorkerLeaseId": "fa58090e-0e41-430b-bf0e-01a717e176ab",
+  "originalResourceLeaseId": "lease-bb044cc8-1984-4b60-99ea-33ad9fd1d133",
+  "originalLocalProcessLeaseId": "lease-5cf618ee-e36b-47fb-ab80-71a593229dde",
+  "originalResourceRequestId": "request-ec01badb-2543-4d48-8cc3-1c8b03143d24",
+  "cancelledPendingRequestId": "request-d60faa9c-21e2-4721-9f13-d99325eef2ea",
+  "originalWorkerId": "26b2e42e-1d0e-48bf-8897-107d7155177b",
+  "originalWorkerPid": 3740,
+  "heldBudget": 1,
+  "cancelledBudget": 0,
+  "completedBudget": 3,
+  "automaticReplay": false,
+  "originalSourceUnchanged": true,
+  "humanAcceptance": "AWAITING_ACCEPTANCE",
+  "screenshots": [
+    {
+      "file": "resource-held-and-waiting-1440.png",
+      "width": 1440,
+      "sha256": "52534de3dd3774f2aecfaef27c487067ac46aa7f2d6cb2ef3e0a1a754f6fec86"
+    },
+    {
+      "file": "resource-held-and-waiting-430.png",
+      "width": 430,
+      "sha256": "3beb7abda38b83a59b9d50054ee313ced9268c307bfa5a19b064dc2db23e9c14"
+    }
+  ],
+  "inputs": {
+    "version": "0.2.0-alpha.63",
+    "platform": "win32",
+    "jar": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\target\\agent-workbench-core-0.2.0-alpha.63.jar",
+    "jarSha256": "0e5b728691833fe90d9b8fcaf80abd5329f5abf03cfd9bb9592b6b4e83ef031d",
+    "webDist": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\dist",
+    "coreUnixDomainTmpdir": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\.runtime\\resource-diagnostics-nd3RlQ",
+    "productionWeb": [
+      {
+        "file": "assets/TaskTerminals-BEqrQOqg.js",
+        "sha256": "aad973b3843001c5906bc57c2540cfb6f6543ed2e712fc197ca31875351b085a"
+      },
+      {
+        "file": "assets/TaskTerminals-BbT8zRoT.css",
+        "sha256": "cbbcf611656957e8adacaefc7849df70e70db93aa2a6832b5ed771534dddabe5"
+      },
+      {
+        "file": "assets/index-BnGk6jan.js",
+        "sha256": "e1add5b33afcf4a9872495a5a7239d0941b3f7a6f9f088edc8043c17b5c3ae43"
+      },
+      {
+        "file": "assets/index-qGMFAikX.css",
+        "sha256": "92d06a57d6247d916a2b886d8f5e28b1039be2334ec20f4c68e5fd2331d3299c"
+      },
+      {
+        "file": "index.html",
+        "sha256": "e2dab27781f0904e79e5327cb33c8d5b714c09a5eec31329be0125ded6754e69"
+      },
+      {
+        "file": "theme-init.js",
+        "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70"
+      },
+      {
+        "file": "third-party/SOURCE-OFFER.txt",
+        "sha256": "b13f9c5d6c9e4d9563c63354720973c23f351c89ab404cda0dabb502ce9a1d2d"
+      },
+      {
+        "file": "third-party/THIRD-PARTY-NOTICES.txt",
+        "sha256": "179d93e97c4de96898d86cd089402ab6f0e3db9741e740d2f4155ae7d0735d5e"
+      },
+      {
+        "file": "third-party/annotations-24.0.1/LICENSE.txt",
+        "sha256": "8c1e966c7855fb54027bcaf6ebe7a43abe4785791e8cf9148c363761d493d097"
+      },
+      {
+        "file": "third-party/kotlin-stdlib-1.9.22/LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "file": "third-party/kotlin-stdlib-1.9.22/NOTICE.txt",
+        "sha256": "ea7099352103ade6a6918bc7efb00f8bcd43db0e76b2da2e83237c0bc0ff1b19"
+      },
+      {
+        "file": "third-party/native/OpenConsole-LICENSE.txt",
+        "sha256": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b"
+      },
+      {
+        "file": "third-party/native/winpty-LICENSE.txt",
+        "sha256": "c39e428064b4f3e4fe81a975bf0fd3b845922b431bc4d9a7ffc8bfb091981836"
+      },
+      {
+        "file": "third-party/origins.json",
+        "sha256": "87e8268ebdc74cbcb31c437c8e08682daa5715e2d9eb9f7d47c5a62c335856e9"
+      },
+      {
+        "file": "third-party/pty4j/LICENSE.txt",
+        "sha256": "3a4a6fe55f67f02b92be0ec9907e347de8ab5c8edf9214c5c8019e5820517884"
+      },
+      {
+        "file": "third-party/pty4j/NOTICE.txt",
+        "sha256": "7f1b01b809cecc274e9a0aaeba288ccb36a18cb96a97b8cc1fde58c1e713e845"
+      },
+      {
+        "file": "third-party/pty4j/pty4j-0.13.4-sources.jar",
+        "sha256": "0669c0c5b41abb1c71a42730f4002895929c162371651b6f29bffb04da38ce01"
+      },
+      {
+        "file": "third-party/xterm-addon-fit/LICENSE.txt",
+        "sha256": "e256f01188af527e4d06d21d06fbf785ae9c50d4b328bf03cbe0ba7f0aa4228f"
+      },
+      {
+        "file": "third-party/xterm/LICENSE.txt",
+        "sha256": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd"
+      },
+      {
+        "file": "workbench-config.json",
+        "sha256": "433a3723b05792349f41b5bbec0c12b136b0904a481bd81e1717173ab4e45874"
+      }
+    ],
+    "sources": [
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\resource-diagnostics-smoke.mjs",
+        "sha256": "19b6e1b94badaa6b907f5cf9c63059e8398293130d5928d6bd2b2f580935aa23"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\java-runtime.mjs",
+        "sha256": "2da702fe27c046c4af6776fd8db196bbe1be62b0fed35bfe790e24b4f386a282"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\ProcessRecoveryProbe.java",
+        "sha256": "633c55a392cb4bda1bd1b3a1e4b6347eabbcd14b6507dd62f2ff67925b1b3268"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\model-request-reconciliation-fixture.mjs",
+        "sha256": "3fb53d5a72ec21e563ae49ae176e70d646184c4508114b7d3bcdf9fe91746196"
+      }
+    ],
+    "browserModule": "@playwright/test from web/package.json",
+    "browserVersion": "1.64.1",
+    "fixture": "PRODUCTION_JAR_AND_PRODUCTION_WEB_WITH_LOCAL_HTTP_RESPONSE_GATE",
+    "controlledEntryPoint": false,
+    "databaseMutation": false,
+    "diagnosticScope": "LOCAL_LEASES_AND_TEAM_DEPENDENCIES; persistent write protection and remote UNKNOWN remain separate original records",
+    "factsReadScope": "RESOURCE_DIAGNOSTICS_ARE_ATOMIC; OTHER_TASK_API_READS_ARE_SEQUENTIAL_NOT_A_SHARED_SQLITE_SNAPSHOT",
+    "runtimeConfig": {
+      "apiBaseUrl": "/service"
+    }
+  },
+  "jarUnchanged": true,
+  "webUnchanged": true,
+  "sourcesUnchanged": true,
+  "lifecycle": {
+    "startedAt": "2026-12-06T08:49:34.845Z",
+    "forced": false,
+    "pid": 16748,
+    "exit": {
+      "code": 0,
+      "signal": null,
+      "at": "2026-12-06T08:50:46.039Z"
+    },
+    "close": {
+      "code": 0,
+      "signal": null,
+      "at": "2026-12-06T08:50:46.039Z"
+    }
+  },
+  "processCleanup": [
+    {
+      "pid": 16748,
+      "originalStartedAt": "2026-12-06T08:49:36.325Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 3740,
+      "originalStartedAt": "2026-12-06T08:49:44.562Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    }
+  ],
+  "checks": [
+    {
+      "name": "Production Jar and its original independent Worker served authenticated bounded diagnostics",
+      "status": "passed",
+      "at": "2026-12-06T08:49:56.999Z"
+    },
+    {
+      "name": "Actual original HTTP bytes matched the root model request, run, attempt, operation and independent Worker lease",
+      "status": "passed",
+      "at": "2026-12-06T08:50:12.978Z"
+    },
+    {
+      "name": "Same-route root waited on its original pending request and exact blocking lease without new HTTP or budget",
+      "status": "passed",
+      "at": "2026-12-06T08:50:23.134Z"
+    },
+    {
+      "name": "Production browser read the actual original holder and pending source at 1440 and 430 pixels without write controls",
+      "status": "passed",
+      "at": "2026-12-06T08:50:26.909Z"
+    },
+    {
+      "name": "Cancelling the waiting root removed only its pending request, with zero budget and the original held HTTP and lease intact",
+      "status": "passed",
+      "at": "2026-12-06T08:50:28.340Z"
+    },
+    {
+      "name": "The original HTTP request completed once; verification and review settled, and all local capacity and dynamic keys cleared",
+      "status": "passed",
+      "at": "2026-12-06T08:50:44.345Z"
+    }
+  ],
+  "actualHttp": [
+    {
+      "number": 1,
+      "stage": "INVESTIGATE",
+      "goal": "held",
+      "receivedAt": "2026-12-06T08:50:12.748Z",
+      "inputBytes": 3858,
+      "inputDigest": "a8563696ebead75628cee3b6291f974e590941c0411afba8ece84df3860e4ae3",
+      "requestPath": "/v1/chat/completions",
+      "heldAt": "2026-12-06T08:50:12.751Z",
+      "releasedAt": "2026-12-06T08:50:28.340Z",
+      "finishedAt": "2026-12-06T08:50:28.341Z",
+      "responseId": "resource-http-response-1"
+    },
+    {
+      "number": 2,
+      "stage": "IMPLEMENT",
+      "goal": "held",
+      "receivedAt": "2026-12-06T08:50:31.659Z",
+      "inputBytes": 5146,
+      "inputDigest": "5d5f705a78ede3d94c21b02ac63ed9a00f7653d5c525178cb923e9718a1c6a2a",
+      "requestPath": "/v1/chat/completions",
+      "finishedAt": "2026-12-06T08:50:31.661Z",
+      "responseId": "resource-http-response-2"
+    },
+    {
+      "number": 3,
+      "stage": "REVIEW",
+      "goal": "held",
+      "receivedAt": "2026-12-06T08:50:39.990Z",
+      "inputBytes": 6095,
+      "inputDigest": "973506cfd6c16cc402d30f75dea6cadd56a9dafde977045ec08e63ea9971701e",
+      "requestPath": "/v1/chat/completions",
+      "finishedAt": "2026-12-06T08:50:39.991Z",
+      "responseId": "resource-http-response-3"
+    }
+  ],
+  "modelErrors": [],
+  "pageErrors": [],
+  "browserRequests": [
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": false
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/stage-resources",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    }
+  ],
+  "productionResponses": [
+    {
+      "path": "/",
+      "status": 200
+    },
+    {
+      "path": "/theme-init.js",
+      "status": 200
+    },
+    {
+      "path": "/assets/index-qGMFAikX.css",
+      "status": 200
+    },
+    {
+      "path": "/assets/index-BnGk6jan.js",
+      "status": 200
+    },
+    {
+      "path": "/workbench-config.json",
+      "status": 200
+    }
+  ],
+  "error": null
+}

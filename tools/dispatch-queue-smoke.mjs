@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { modelRequestReconciliationBody, readModelRequestLeaseSnapshot } from './model-request-reconciliation-fixture.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -78,6 +79,22 @@ function inspectProcess(pid, birth, mode = 'inspect') {
   return JSON.parse(execFileSync(java, ['-Dfile.encoding=UTF-8', '-cp', join(dir, 'fixture-classes'), 'ProcessRecoveryProbe', mode, String(pid), birth], { encoding: 'utf8', windowsHide: true, timeout: 30000 }));
 }
 
+async function confirmWorkerCleanup() {
+  const identityPath = join(evidence, 'original-fixture-identities.tsv');
+  writeFileSync(identityPath, [...identities.values()].map(identity => `${identity.pid}\t${identity.processStartedAt}`).join('\n') + '\n');
+  const rounds = [];
+  const deadline = Date.now() + 15000;
+  let cleanup = [];
+  while (Date.now() < deadline) {
+    cleanup = JSON.parse(execFileSync(java, ['-Dfile.encoding=UTF-8', '-cp', join(dir, 'fixture-classes'), 'ProcessRecoveryProbe', 'stop-all', identityPath],
+      { encoding: 'utf8', windowsHide: true, timeout: 60000 }));
+    rounds.push({ attempt: rounds.length + 1, observedAt: new Date().toISOString(), unresolved: cleanup.filter(fact => !fact.originalStopped).map(fact => fact.pid) });
+    if (cleanup.every(fact => fact.originalStopped)) break;
+    await wait(250);
+  }
+  return { cleanup, rounds };
+}
+
 async function startCore(data, controlled = false) {
   const number = cores.length + 1, marker = join(dir, `release-${number}.marker`);
   const args = ['-Dfile.encoding=UTF-8', '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', `-Djdk.net.unixdomain.tmpdir=${dir}`];
@@ -91,7 +108,7 @@ async function startCore(data, controlled = false) {
     if (child.exitCode !== null || child.signalCode !== null) throw new Error(`第 ${number} 个 Jar 核心提前退出`);
     const port = core.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; }
   });
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 18); assert.equal(health.corePid, child.pid);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 19); assert.equal(health.corePid, child.pid);
   if (controlled) { assert.ok(core.logs.includes('CONTROLLED_DISPATCH_FIXTURE engine=jar:')); assert.ok(core.logs.includes('BOOT-INF/classes/')); }
   core.worker = (await api('/workers')).find(worker => worker.state === 'RUNNING'); assert.ok(core.worker); remember(core.worker);
   assert.notEqual(core.worker.pid, child.pid); assert.equal(core.worker.deployment, 'LOCAL_PROCESS');
@@ -110,7 +127,7 @@ async function taskFacts(taskId) {
   const task = await api(`/tasks/${taskId}`);
   return { task, executions: (await api(`/tasks/${taskId}/task-executions?limit=100`)).executions, actions: (await api(`/tasks/${taskId}/dispatch-actions?limit=100`)).actions,
     operations: await api(`/tasks/${taskId}/operations`), leases: (await api(`/tasks/${taskId}/worker-leases?limit=100`)).leases, runs: (await api(`/tasks/${taskId}/agent-runs?limit=100`)).runs,
-    requests: (await api(`/tasks/${taskId}/model-requests?limit=100`)).requests };
+    requests: (await api(`/tasks/${taskId}/model-requests?limit=100`)).requests, modelRequestLeases: await readModelRequestLeaseSnapshot(api, taskId) };
 }
 
 function zeroExecution(facts) {
@@ -155,6 +172,8 @@ try {
   const classpath = [join(boot, 'BOOT-INF/classes'), join(boot, 'BOOT-INF/lib/*')].join(delimiter);
   const fixtureSources = ['ControlledDispatchLauncher.java', 'DispatchDatabaseFixture.java', 'ProcessRecoveryProbe.java'].map(file => join(root, 'tools', file));
   execFileSync(join(javaRoot, 'bin', windows ? 'javac.exe' : 'javac'), ['-encoding', 'UTF-8', '-cp', classpath, '-d', classes, ...fixtureSources], { encoding: 'utf8', windowsHide: true, timeout: 30000 });
+  const reconciliationSource = join(root, 'tools/model-request-reconciliation-fixture.mjs'); fixtureSources.push(reconciliationSource);
+  writeFileSync(join(evidence, 'model-request-reconciliation-source.mjs'), readFileSync(reconciliationSource));
   save('fixture.json', { version, jar, jarSha256, fixture: 'ACTUAL_JAR_WITH_EXTERNAL_CONTROLLED_EXECUTOR', productionEntry: 'JarLauncher', controlledEntry: 'PropertiesLauncher',
     productionClassesFromTargetDirectory: false, browserModule: '@playwright/test from web/package.json', browserVersion,
     fixtureSources: fixtureSources.map(path => ({ path, sha256: createHash('sha256').update(readFileSync(path)).digest('hex') })), originalProcessProbeCompiledOnce: true,
@@ -229,18 +248,27 @@ try {
   });
   save('held-await-original-polls.json', heldAwaitPolls);
   const claimed = await taskFacts(heldTask.id); save('claimed-before-crash.json', claimed); assert.equal(claimed.actions[0].dispatchCount, 1); assert.equal(claimed.task.budget.usedCalls, 1);
+  assert.equal(claimed.modelRequestLeases.reservations.total, 1); const originalModelLease = claimed.modelRequestLeases.reservations.items[0];
+  assert.equal(originalModelLease.modelRequestId, claimed.requests[0].id); assert.equal(originalModelLease.id, claimed.requests[0].modelRequestLeaseId); assert.equal(originalModelLease.state, 'HELD');
   await stopCore(second, true); save('original-claimed-worker-stop.json', inspectProcess(second.worker.pid, second.worker.processStartedAt, 'stop'));
   pass('Core exited after real claim and in-flight HTTP dispatch');
 
   phase = 'claimed UNKNOWN recovery'; const third = await startCore(queueData), unknown = await taskFacts(heldTask.id); save('claimed-after-reopen.json', unknown);
   assert.equal(unknown.task.state, 'UNKNOWN'); assert.equal(unknown.executions[0].id, claimed.executions[0].id); assert.equal(unknown.executions[0].state, 'UNKNOWN'); assert.equal(unknown.actions[0].id, claimed.actions[0].id); assert.equal(unknown.actions[0].state, 'UNKNOWN'); assert.equal(unknown.actions[0].dispatchCount, 1);
   assert.deepEqual(unknown.task.budget, claimed.task.budget); assert.equal(unknown.requests[0].id, claimed.requests[0].id); assert.equal(unknown.requests[0].state, 'UNKNOWN'); assert.equal(modelCalls.filter(call => call.goal === 'held').length, 1);
+  assert.equal(unknown.modelRequestLeases.reservations.total, 1); const restoredModelLease = unknown.modelRequestLeases.reservations.items[0];
+  assert.equal(restoredModelLease.id, originalModelLease.id); assert.equal(restoredModelLease.state, 'UNKNOWN'); assert.deepEqual(restoredModelLease.remoteLease, originalModelLease.remoteLease); assert.deepEqual(restoredModelLease.localProcessLease, originalModelLease.localProcessLease);
+  const restoredResources = await api('/resources?limit=50'); assert.deepEqual(restoredResources.holders.items.find(item => item.leaseId === originalModelLease.id), originalModelLease.remoteLease); assert.equal(restoredResources.holders.items.some(item => item.leaseId === originalModelLease.localProcessLease.leaseId), false);
   await api(`/tasks/${heldTask.id}/resume`, {}, 409); await reconcileOldProcesses(); await api(`/tasks/${heldTask.id}/resume`, {}, 409);
   pass('Claimed root stayed UNKNOWN with original request and budget, without replay');
 
   phase = 'explicit root reconciliation and new attempt';
-  await api(`/tasks/${heldTask.id}/reconcile`, { processesStopped: true, sideEffectsChecked: true, note: 'Dedicated HTTP fixture: old request deliberately held, no file or external tool mutation; original processes and workspace checked independently.' });
+  const reconciliation = await modelRequestReconciliationBody(api, heldTask.id, { processesStopped: true, sideEffectsChecked: true, note: 'Dedicated HTTP fixture: old request deliberately held, no file or external tool mutation; original processes and workspace checked independently. The original local fixture request and its remote reservation were checked; provider billing remains outside this evidence.' });
+  assert.equal(reconciliation.modelRequestReconciliations.length, 1); assert.equal(reconciliation.modelRequestReconciliations[0].modelRequestLeaseId, originalModelLease.id);
+  save('claimed-model-request-reconciliation.json', { snapshot: await readModelRequestLeaseSnapshot(api, heldTask.id), request: reconciliation, originalModelLease, restoredResources });
+  await api(`/tasks/${heldTask.id}/reconcile`, reconciliation);
   const reconciled = await taskFacts(heldTask.id); assert.equal(reconciled.task.state, 'PAUSED'); assert.equal(reconciled.executions[0].state, 'UNKNOWN'); assert.ok(reconciled.executions[0].reconciliation); assert.equal(reconciled.actions[0].state, 'UNKNOWN'); assert.deepEqual(reconciled.task.budget, claimed.task.budget); save('claimed-reconciled.json', reconciled);
+  assert.equal(reconciled.modelRequestLeases.reservations.total, 0); assert.equal(reconciled.requests[0].state, 'UNKNOWN'); assert.equal(reconciled.requests[0].modelRequestLeaseId, originalModelLease.id);
   pass('Human reconciliation kept original UNKNOWN history and cumulative budget');
   hold = false; for (const response of heldResponses) response.destroy(); await api(`/tasks/${heldTask.id}/resume`, {});
   const resumed = await waitSucceeded(heldTask.id), final = await taskFacts(heldTask.id); save('explicit-new-attempt.json', final);
@@ -250,9 +278,10 @@ try {
   const finalArchive = await archive(heldTask.id, 'unknown-and-resumed-task.zip'); assert.equal(finalArchive.executions.length, 2); assert.equal(finalArchive.actions.length, 2); assert.equal(finalArchive.executions[1].state, 'UNKNOWN'); assert.ok(finalArchive.executions[1].reconciliation);
   pass('Explicit resume created a fresh attempt and exported both histories without budget reset');
   assert.deepEqual(pageErrors, []); await browser.close(); browser = undefined; await stopCore(third);
-  const cleanup = [...identities.values()].map(fact => inspectProcess(fact.pid, fact.processStartedAt, 'stop')); save('independent-fixture-process-stop.json', cleanup); assert.ok(cleanup.every(fact => fact.originalStopped));
+  const { cleanup, rounds } = await confirmWorkerCleanup(); save('worker-stop-probe-rounds.json', rounds); save('independent-fixture-process-stop.json', cleanup); assert.ok(cleanup.every(fact => fact.originalStopped));
   pass('All launched cores exited and original Worker identities independently confirmed stop');
   assert.equal(createHash('sha256').update(readFileSync(jar)).digest('hex'), jarSha256);
+  assert.deepEqual(readFileSync(join(root, 'tools/model-request-reconciliation-fixture.mjs')), readFileSync(join(evidence, 'model-request-reconciliation-source.mjs')));
   report = { recordedAt: new Date().toISOString(), version, platform: process.platform, status: 'passed', jarSha256, fixture: 'ACTUAL_JAR_WITH_EXTERNAL_CONTROLLED_EXECUTOR',
     browserModule: '@playwright/test from web/package.json', browserVersion, checks, schedulerParallelism: 2, schedulerMaxPoolSize: 2, originalProcessProbeCompiledOnce: true,
     pendingTaskId: pending.id, originalPendingTaskExecutionId: original.task.taskExecutionId, originalPendingDispatchActionId: original.actions[0].id, pendingDispatchCount: 1,

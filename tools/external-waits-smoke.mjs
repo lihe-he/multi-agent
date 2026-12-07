@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { modelRequestReconciliationBody, readModelRequestLeaseSnapshot } from './model-request-reconciliation-fixture.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -30,7 +31,7 @@ const pass = name => { checks.push({ name, status: 'passed', at: new Date().toIS
 const markers = ['CANCEL_HOLDER', 'CANCEL_WAITER', 'CONTINUE_HOLDER', 'CONTINUE_WAITER', 'UNKNOWN_HOLDER', 'UNKNOWN_WAITER', 'RESTART_BLOCKED', 'AFTER_RECONCILE'];
 let phase = 'inputs', baseUrl, current, browser, page, panel, externalPanel, failure, result, project, server, discovery, unknownBefore, originalOperation;
 const files = path => readdirSync(path, { recursive: true }).filter(file => statSync(join(path, file)).isFile()).sort();
-const sourceFiles = [fileURLToPath(import.meta.url), join(root, 'tools/java-runtime.mjs'), join(root, 'tools/team-smoke-fixture.mjs'), join(root, 'tools/ProcessRecoveryProbe.java'),
+const sourceFiles = [fileURLToPath(import.meta.url), join(root, 'tools/java-runtime.mjs'), join(root, 'tools/team-smoke-fixture.mjs'), join(root, 'tools/ProcessRecoveryProbe.java'), join(root, 'tools/model-request-reconciliation-fixture.mjs'),
   ...['package.json', 'core/pom.xml', 'web/package.json', 'web/package-lock.json', 'web/index.html', 'web/vite.config.ts', 'web/tsconfig.json'].map(file => join(root, file)),
   ...['core/src/main', 'web/src'].flatMap(path => files(join(root, path)).map(file => join(root, path, file)))];
 const inputs = { version, platform: process.platform, jar, jarSha256: hash(readFileSync(jar)), webDist,
@@ -41,7 +42,7 @@ const inputs = { version, platform: process.platform, jar, jarSha256: hash(readF
   snapshotScope: 'SEGMENTED_LOCAL_MCP_AND_PERSISTED_GATE_OBSERVATIONS; NOT_ONE_SQLITE_RM_OS_ATOMIC_SNAPSHOT',
   processProbeScope: 'CORE_WORKER_AND_RETURNED_RECORDED_PID_BIRTH_IDENTITIES; BOUNDED_SESSION_HISTORY_MAY_BE_TRUNCATED',
   apiBodyEvidence: 'EXACT_HTTP_ENTITY_BYTES_HASHED_BEFORE_JSON_PARSING; SAVED_TEXT_AND_JSON_REDACT_SESSION_TOKENS; AUTHORIZATION_HEADERS_OMITTED',
-  limitations: ['No natural reverse-resource cycle or automatic external-cycle eviction proof', 'No cross-core coordination or restoration of old MCP/model/route ResourceManager occupancy', 'Local HTTP stop and socket closure do not prove remote side effects or billing have stopped', 'Structured PENDING admissionBlocks are outside this version'],
+  limitations: ['No natural reverse-resource cycle or automatic external-cycle eviction proof', 'No cross-core coordination or restoration of old MCP ResourceManager occupancy; this MCP fixture has completed model responses and does not establish remote UNKNOWN model restoration', 'Local HTTP stop and socket closure do not prove remote side effects or billing have stopped', 'Structured PENDING admissionBlocks are outside this version'],
   runtimeConfig: { apiBaseUrl: '/service' }, browserVersion: modules('@playwright/test/package.json').version,
   mcpFixedTimeoutMs: 60000, schedulerParallelism: 2, schedulerMaxPoolSize: 2 };
 save('inputs.json', inputs);
@@ -95,7 +96,7 @@ async function startCore() {
   for (const stream of [instance.core.stdout, instance.core.stderr]) stream.on('data', bytes => { instance.logs += bytes.toString('utf8'); });
   await until(`生产核心 ${instance.number} 启动`, () => { if (instance.error || instance.exit) throw new Error(instance.error || `Core ${instance.number} exited during startup`); const port = instance.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; instance.baseUrl = baseUrl; return true; } });
   instance.identity = probe('identity', { pid: instance.core.pid }); remember(instance.identity);
-  instance.health = await api('/health'); assert.equal(instance.health.version, version); assert.equal(instance.health.schemaVersion, 18); assert.equal(instance.health.corePid, instance.core.pid);
+  instance.health = await api('/health'); assert.equal(instance.health.version, version); assert.equal(instance.health.schemaVersion, 19); assert.equal(instance.health.corePid, instance.core.pid);
   instance.worker = await until('真实独立 Worker 心跳', async () => (await api('/workers')).find(worker => worker.state === 'RUNNING' && worker.corePid === instance.core.pid && worker.heartbeatSource === 'CHILD_PIPE'));
   assert.equal(instance.worker.deployment, 'LOCAL_PROCESS'); assert.notEqual(instance.worker.pid, instance.core.pid); remember(instance.worker);
   assert.deepEqual(probe('identity', instance.worker), { pid: instance.worker.pid, processStartedAt: instance.worker.processStartedAt });
@@ -514,6 +515,7 @@ try {
       && value.actions.find(item => item.id === value.task.dispatchActionId)?.state === 'UNKNOWN' && value;
   });
   const rejectedOriginalWaiter = await finishRejectedTask(unknownB, 'UNKNOWN_WAITER'), unknownSnapshot = await external(); assertOriginalGate(unknownSnapshot, unknownBefore, originalOperation);
+  const originalModelLeaseSnapshot = await readModelRequestLeaseSnapshot(api, unknownA.id); assert.equal(originalModelLeaseSnapshot.reservations.total, 0, 'The original MCP UNKNOWN followed complete model tool-call responses');
   assert.equal(waiterFor(unknownSnapshot, unknownB), undefined); assert.equal(holderFor(unknownSnapshot, unknownA), undefined); assert.equal(businessCalls('UNKNOWN_WAITER').length, 0); assert.equal(businessCalls('UNKNOWN_HOLDER').length, 1);
   assert.equal(businessCalls('UNKNOWN_HOLDER')[0].responseBytes, 0); assert.ok(businessCalls('UNKNOWN_HOLDER')[0].disconnectedAt);
   save('unknown-original-gate-writer-and-rejected-successor.json', { original: unknownBefore, successor: rejectedOriginalWaiter, snapshot: unknownSnapshot, originalWaiterInvocationId: unknownWaiter.waiter.invocationId });
@@ -527,8 +529,10 @@ try {
   assert.equal(restarted.mcpOperations[0].id, originalOperation.id); assert.equal(restarted.mcpOperations[0].modelRequestId, originalOperation.modelRequestId); assert.equal(restarted.mcpOperations[0].toolCallId, originalOperation.toolCallId); assert.equal(restarted.mcpOperations[0].argumentHash, originalOperation.argumentHash);
   assertOriginalGate(restartedSnapshot, restarted, originalOperation);
   for (const name of ['serviceHolders', 'serviceWaiters', 'retainedTransports']) assert.equal(restartedSnapshot.segments[name].total, 0, 'Restart must not fabricate old volatile Java invocations or transports');
-  assert.equal((await api('/resources?limit=50')).holders.items.some(item => item.owner.ownerId === unknownHolder.holder.owner.ownerId), false, 'This version does not restore old MCP RM occupancy');
-  save('restarted-original-persisted-gates-without-volatile-restoration.json', { original: restarted, snapshot: restartedSnapshot, previousCore: firstCore.identity, previousWorker: firstCore.worker, currentCore: secondCore.identity, currentWorker: secondCore.worker });
+  const restartedResources = await api('/resources?limit=50'), restartedModelLeaseSnapshot = await readModelRequestLeaseSnapshot(api, unknownA.id);
+  assert.equal(restartedResources.holders.items.some(item => item.leaseId === unknownHolder.holder.resourceLease.leaseId || (item.owner.ownerId === unknownHolder.holder.owner.ownerId && item.resources[`mcp:${server.id}`])), false, 'Restart must not fabricate an old volatile MCP capacity lease');
+  assert.equal(restartedModelLeaseSnapshot.reservations.total, 0, 'Completed model responses cannot become invented remote UNKNOWN reservations');
+  save('restarted-original-persisted-gates-without-volatile-restoration.json', { original: restarted, snapshot: restartedSnapshot, originalModelLeaseSnapshot, restartedModelLeaseSnapshot, restartedResources, previousCore: firstCore.identity, previousWorker: firstCore.worker, currentCore: secondCore.identity, currentWorker: secondCore.worker });
   const processEvidence = await checkOriginalProcesses(firstCore);
   pass('A new production core on the identical DATA_DIR preserved the original UNKNOWN action, budgets and writer; old volatile locks and MCP capacity were not invented');
 
@@ -542,8 +546,9 @@ try {
 
   phase = 'formal original-task effect reconciliation';
   const originalRequestCount = modelCalls.filter(item => item.marker === 'UNKNOWN_HOLDER').length;
-  const reconciliation = { processesStopped: true, sideEffectsChecked: true,
-    note: `Original Worker ${firstCore.worker.pid}@${firstCore.worker.processStartedAt} independently stopped after natural core exit. Local MCP HTTP server received original fixed request ${unknownHolder.wire.inputDigest} and deliberately closed its response without output. Fixture source, recorded local command effects and original unknown tool action were checked. Bounded historical process identities were not promoted to a complete descendant-tree proof. No remote billing claim.` };
+  const reconciliation = await modelRequestReconciliationBody(api, unknownA.id, { processesStopped: true, sideEffectsChecked: true,
+    note: `Original Worker ${firstCore.worker.pid}@${firstCore.worker.processStartedAt} independently stopped after natural core exit. Local MCP HTTP server received original fixed request ${unknownHolder.wire.inputDigest} and deliberately closed its response without output. Fixture source, recorded local command effects and original unknown tool action were checked. Bounded historical process identities were not promoted to a complete descendant-tree proof. No remote billing claim.` });
+  assert.deepEqual(reconciliation.modelRequestReconciliations, [], 'No unresolved model grant exists in this MCP-only UNKNOWN scenario');
   const reconciledTask = await api(`/tasks/${unknownA.id}/reconcile`, reconciliation); assert.equal(reconciledTask.state, 'PAUSED');
   const reconciled = await facts(unknownA.id), releasedSnapshot = await external();
   assert.equal(reconciled.mcpOperations[0].id, originalOperation.id); assert.equal(reconciled.mcpOperations[0].state, 'RECONCILED'); assert.equal(reconciled.mcpOperations[0].dispatchState, 'UNKNOWN');

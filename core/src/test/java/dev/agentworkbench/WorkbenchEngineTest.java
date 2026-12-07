@@ -18,6 +18,7 @@ import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -37,6 +38,7 @@ class WorkbenchEngineTest {
     private WorkspaceRuntime runtime;
     private WorkbenchCatalog catalog;
     private WorkbenchEngine engine;
+    private ResourceManager resources;
     private Map<String, Object> project;
     private Map<String, Object> route;
     private final AtomicReference<String> version = new AtomicReference<>("version-1");
@@ -45,6 +47,7 @@ class WorkbenchEngineTest {
     @BeforeEach
     void prepare() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
+        resources = new ResourceManager();
         store = new ExecutionStore(mapper, directory.resolve("data").toString());
         runtime = mock(WorkspaceRuntime.class);
         Path source = Files.createDirectories(directory.resolve("source"));
@@ -57,7 +60,7 @@ class WorkbenchEngineTest {
         when(runtime.verify(anyString(), anyString(), any(), any())).thenReturn(success("check passed"));
         normalModel();
         catalog = new WorkbenchCatalog(store, runtime, new PlanValidator()); catalog.defaults();
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
+        engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
         project = catalog.importProject(obj("name", "sample", "path", source.toString()));
         route = catalog.saveRoute(obj("name", "local endpoint", "engine", "API", "model", "fixture", "provider", "fixture", "baseUrl", "http://127.0.0.1:18901/v1", "enabled", true));
     }
@@ -68,11 +71,20 @@ class WorkbenchEngineTest {
     private void normalModel() throws Exception {
         when(runtime.run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any())).thenAnswer(invocation -> {
             BooleanSupplier acquire = invocation.getArgument(8);
-            if (!acquire.getAsBoolean()) { return obj("status", "FAILED", "exitCode", 1, "output", "budget stopped"); }
+            try {
+                if (!acquire.getAsBoolean()) { return obj("status", "FAILED", "exitCode", 1, "output", "budget stopped"); }
+            } catch (CancellationException exception) {
+                return obj("status", "CANCELLED", "exitCode", -1, "output", "root stopped before model dispatch");
+            }
             String prompt = invocation.getArgument(3);
             if (prompt.contains("kind=IMPLEMENT") || prompt.contains("kind=REPAIR")) { version.set("version-" + changes.incrementAndGet()); }
+            completeModelResponse(acquire);
             return success(prompt.contains("kind=REVIEW") ? "{\"approved\":true,\"issues\":[]}" : "stage evidence");
         });
+    }
+
+    private static void completeModelResponse(BooleanSupplier acquire) {
+        if (acquire instanceof ModelCallObserver observer) observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"));
     }
 
     private Map<String, Object> task(int maximum, int reserve) {
@@ -171,10 +183,13 @@ class WorkbenchEngineTest {
     void activeRootFinishesUnknownWhilePersistedAnalysisStillNeedsReconciliation(String state) throws Exception {
         CountDownLatch entered = new CountDownLatch(1);
         doAnswer(invocation -> {
-            BooleanSupplier cancelled = invocation.getArgument(6); BooleanSupplier acquire = invocation.getArgument(8);
-            acquire.getAsBoolean(); entered.countDown();
-            while (!cancelled.getAsBoolean()) Thread.sleep(10);
-            return obj("status", "CANCELLED", "exitCode", -1, "output", "ordinary model fixture returned");
+            BooleanSupplier cancelled = invocation.getArgument(6); ModelCallObserver observer = invocation.getArgument(8);
+            try (var scope = observer.acquireApiRequest()) {
+                assertTrue(observer.begin(obj())); entered.countDown();
+                while (!cancelled.getAsBoolean()) Thread.sleep(10);
+                completeModelResponse(observer);
+                return obj("status", "CANCELLED", "exitCode", -1, "output", "ordinary model fixture returned");
+            }
         }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
         String taskId = str(task(16, 5), "id"); engine.action(taskId, "approve", obj()); assertTrue(entered.await(3, TimeUnit.SECONDS));
         Map<String, Object> original = store.get("task", taskId); String sessionId = persistedAnalysis(taskId, state);
@@ -186,11 +201,12 @@ class WorkbenchEngineTest {
         assertTrue(store.list("operation").stream().noneMatch(operation -> taskId.equals(str(operation, "taskId")) && Set.of("PREPARED", "DISPATCHED", "UNKNOWN").contains(str(operation, "state"))));
         assertEquals(409, assertThrows(ApiException.class, () -> engine.requireExecutionSettled(taskId)).status());
         engine.shutdown(); engine = null; store.close();
+        resources = new ResourceManager();
         store = new ExecutionStore(new ObjectMapper(), directory.resolve("data").toString());
         assertEquals("LANGUAGE_ANALYSIS", store.get("processSession", sessionId).get("type"));
         assertEquals(original.get("taskExecutionId"), store.get("processSession", sessionId).get("taskExecutionId"));
         catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
+        engine = new WorkbenchEngine(store, catalog, runtime, resources, new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
         assertTrue(engine.languageAnalysis().hasUnsettledTask(taskId));
         assertEquals(409, assertThrows(ApiException.class, () -> engine.requireExecutionSettled(taskId)).status());
         assertEquals("UNKNOWN", store.get("task", taskId).get("state"));
@@ -199,7 +215,7 @@ class WorkbenchEngineTest {
     @ParameterizedTest
     @ValueSource(strings = {"pause", "cancel"})
     void analysisAppearingAfterAStopReceiptIsRecheckedBeforeFinalWriteSettlement(String action) throws Exception {
-        engine.shutdown(); store.close(); AtomicBoolean inserted = new AtomicBoolean(); AtomicReference<String> leaseId = new AtomicReference<>();
+        engine.shutdown(); store.close(); resources = new ResourceManager(); AtomicBoolean inserted = new AtomicBoolean(); AtomicReference<String> leaseId = new AtomicReference<>();
         ObjectMapper mapper = new ObjectMapper();
         store = new ExecutionStore(mapper, directory.resolve("analysis-finally").toString()) {
             @Override public Map<String, Object> editTask(String id, java.util.function.Consumer<Map<String, Object>> edit, String type, String message) {
@@ -213,7 +229,7 @@ class WorkbenchEngineTest {
         catalog = new WorkbenchCatalog(store, runtime, new PlanValidator()); catalog.defaults();
         project = catalog.importProject(obj("name", "analysis final gate", "path", directory.resolve("source").toString()));
         route = catalog.saveRoute(obj("name", "local final gate", "engine", "API", "model", "fixture", "baseUrl", "http://127.0.0.1:18901/v1", "enabled", true));
-        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
+        engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
         CountDownLatch entered = new CountDownLatch(1);
         doAnswer(invocation -> {
             BooleanSupplier cancelled = invocation.getArgument(6); entered.countDown();
@@ -262,7 +278,7 @@ class WorkbenchEngineTest {
         doAnswer(invocation -> {
             ModelCallObserver observed = invocation.getArgument(8);
             if (!observed.begin(obj("inputBytes", 20, "inputDigest", "digest", "inputPreview", "x".repeat(5990) + secret))) return obj("status", "FAILED", "exitCode", -1);
-            observed.end(obj("state", "SUCCEEDED", "outputPreview", "x".repeat(5990) + secret, "outputTruncated", true, "providerRequestId", secret, "usage", obj("inputTokens", 0, "outputTokens", "UNKNOWN")));
+            observed.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", "x".repeat(5990) + secret, "outputTruncated", true, "providerRequestId", secret, "usage", obj("inputTokens", 0, "outputTokens", "UNKNOWN")));
             return success("{\"approved\":true,\"issues\":[]}");
         }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
         String taskId = str(task(16, 5), "id"); engine.action(taskId, "approve", obj());
@@ -275,9 +291,12 @@ class WorkbenchEngineTest {
         assertTrue(requests.stream().allMatch(request -> str(request, "inputPreview").length() == 6000 && !str(request, "inputPreview").contains("trace-secret")));
         assertTrue(requests.stream().allMatch(request -> !bool(request, "inputTruncated", true)));
         assertTrue(requests.stream().allMatch(request -> bool(request, "outputTruncated", false)));
-        String runId = str(store.queueAgentRun(taskId, obj("id", "restart", "role", "lead"), "workspace", "version", false), "id");
-        store.beginOperation(taskId, "restart", "MODEL", "workspace", runId);
-        String pending = store.beginModelRequest(taskId, runId, false, Map.of());
+        String pendingTaskId = str(task(16, 5, "recover pending model observation from an active root"), "id");
+        ApiModelRequestFixture.claim(store, pendingTaskId);
+        String runId = str(store.queueAgentRun(pendingTaskId, obj("id", "restart", "role", "lead"), "workspace", "version", false), "id");
+        store.beginOperation(pendingTaskId, "restart", "MODEL", "workspace", runId);
+        RequestObservation pendingObserver = new RequestObservation(store, catalog, pendingTaskId, runId, false, () -> false, new AtomicBoolean(), () -> {}, null, 0);
+        assertTrue(pendingObserver.begin(Map.of())); String pending = pendingObserver.activeModelRequestId();
         engine.recover();
         assertEquals("UNKNOWN", str(store.get("modelRequest", pending), "state"));
         assertEquals("SUCCEEDED", str(store.get("modelRequest", str(requests.getFirst(), "id")), "state"));
@@ -299,7 +318,6 @@ class WorkbenchEngineTest {
     void confirmedMcpActionFlowsFromTaskThroughEngineAndPersistsOnce(boolean loseResponse) throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         AtomicInteger externalCalls = new AtomicInteger();
-        ResourceManager resources = new ResourceManager();
         AtomicReference<Map<String, Integer>> externalResources = new AtomicReference<>();
         HttpServer mcpServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         mcpServer.createContext("/mcp", exchange -> {
@@ -336,7 +354,7 @@ class WorkbenchEngineTest {
             when(runtime.runWithMcp(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any(), anyList(), any())).thenAnswer(invocation -> {
                 ModelCallObserver observed = invocation.getArgument(8);
                 if (!observed.begin(obj("round", 1))) return obj("status", "FAILED", "exitCode", 1, "output", "budget stopped");
-                observed.end(obj("state", "SUCCEEDED", "finishReason", "tool_calls"));
+                observed.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "finishReason", "tool_calls"));
                 String originalRequest = observed.lastRequestId();
                 assertFalse(originalRequest.isBlank());
                 WorkspaceRuntime.FixedToolInvoker invoker = invocation.getArgument(10);
@@ -349,15 +367,17 @@ class WorkbenchEngineTest {
                 assertEquals("ACKNOWLEDGED", str(dispatched, "state"));
                 assertEquals(0, resources.activeModels());
                 assertTrue(observed.begin(obj("round", 2)));
-                observed.end(obj("state", "SUCCEEDED", "finishReason", "tool_calls"));
                 assertEquals(1, resources.activeModels(), "The next model request must reacquire capacity");
+                observed.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "finishReason", "tool_calls"));
+                assertEquals(0, resources.activeModels(), "A complete model response releases its original remote before tool execution");
                 var duplicate = invoker.invoke(str(bindings.getFirst(), "alias"), observed.lastRequestId(), "fixture-tool-2");
                 assertTrue(bool(duplicate, "deduplicated", false));
                 assertEquals(originalRequest, store.list("mcpOperation").getFirst().get("modelRequestId"));
                 assertEquals("fixture-tool-1", store.list("mcpOperation").getFirst().get("toolCallId"));
                 assertTrue(observed.begin(obj("round", 3)));
-                observed.end(obj("state", "SUCCEEDED", "finishReason", "stop"));
                 assertEquals(1, resources.activeModels());
+                observed.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "finishReason", "stop"));
+                assertEquals(0, resources.activeModels());
                 version.set("version-" + changes.incrementAndGet());
                 return success("implementation stage completed");
             });
@@ -382,7 +402,8 @@ class WorkbenchEngineTest {
                 assertThrows(ApiException.class, () -> engine.action(taskId, "accept", obj()));
                 engine.shutdown();
                 engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, manager, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
-                var reconciled = engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true, "note", "Fixture action observed once; transport stopped"));
+                var reconciled = engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true,
+                    "note", "Fixture action observed once; transport stopped", "modelRequestReconciliations", List.of()));
                 assertEquals("PAUSED", str(reconciled, "state"));
                 assertEquals("RECONCILED", str(store.list("mcpOperation").getFirst(), "state"));
                 engine.action(taskId, "resume", obj());
@@ -417,6 +438,7 @@ class WorkbenchEngineTest {
         AtomicInteger modelCalls = new AtomicInteger();
         doAnswer(invocation -> {
             BooleanSupplier acquire = invocation.getArgument(8); assertTrue(acquire.getAsBoolean()); modelCalls.incrementAndGet();
+            completeModelResponse(acquire);
             return invocation.<String>getArgument(3).contains("kind=IMPLEMENT")
                 ? obj("status", "WAITING_INPUT", "exitCode", -1, "output", "MCP definition changed; confirm authorization")
                 : success("analysis completed");
@@ -458,7 +480,9 @@ class WorkbenchEngineTest {
         Map<String, Object> reconciled = null;
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
         while (reconciled == null && System.nanoTime() < deadline) {
-            try { reconciled = engine.action(id, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true, "note", "operator verified process tree and filesystem")); }
+            try { reconciled = engine.action(id, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true,
+                "note", "operator verified process tree and filesystem", "modelRequestReconciliations",
+                ApiModelRequestFixture.reconciliations(engine.modelRequestLeaseDiagnostics(id, 200), "operator checked the exact original API requests"))); }
             catch (ApiException exception) {
                 if (exception.status() != 409 || !exception.getMessage().contains("停止或收尾中")) throw exception;
                 assertEquals("UNKNOWN", str(store.get("task", id), "state"));
@@ -478,17 +502,21 @@ class WorkbenchEngineTest {
     void cancellationPropagatesToRunningModelAndPreservesResults() throws Exception {
         CountDownLatch entered = new CountDownLatch(1);
         doAnswer(invocation -> {
-            BooleanSupplier cancelled = invocation.getArgument(6); BooleanSupplier acquire = invocation.getArgument(8);
-            acquire.getAsBoolean(); entered.countDown();
-            while (!cancelled.getAsBoolean()) { Thread.sleep(10); }
-            return obj("status", "CANCELLED", "exitCode", -1, "output", "stopped");
+            BooleanSupplier cancelled = invocation.getArgument(6); ModelCallObserver observer = invocation.getArgument(8);
+            try (var scope = observer.acquireApiRequest()) {
+                assertTrue(observer.begin(obj())); entered.countDown();
+                while (!cancelled.getAsBoolean()) { Thread.sleep(10); }
+                return obj("status", "UNKNOWN", "exitCode", -1, "output", "stopped waiting for the original model response");
+            }
         }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
         String id = str(task(16, 5), "id"); engine.action(id, "approve", obj()); assertTrue(entered.await(3, TimeUnit.SECONDS));
         engine.action(id, "cancel", obj());
-        var cancelled = await(id, Set.of("CANCELLED", "UNKNOWN")); assertEquals("CANCELLED", str(cancelled, "state"));
+        var cancelled = await(id, Set.of("CANCELLED", "UNKNOWN")); assertEquals("UNKNOWN", str(cancelled, "state"));
+        assertEquals("UNKNOWN", store.list("modelRequest").getFirst().get("state"));
+        assertEquals("UNKNOWN", store.list("modelRequestLease").getFirst().get("state"));
         assertEquals(1, num(map(cancelled, "budget"), "usedCalls", -1));
         assertTrue(objects(cancelled.get("evidence")).size() >= 2);
-        assertEquals("CANCELLED", str(store.list("agentRun").getFirst(), "state"));
+        assertEquals("UNKNOWN", str(store.list("agentRun").getFirst(), "state"));
         assertEquals(1, num(store.list("agentRun").getFirst(), "calls", 0));
     }
 
@@ -498,6 +526,7 @@ class WorkbenchEngineTest {
             BooleanSupplier acquire = invocation.getArgument(8); assertTrue(acquire.getAsBoolean());
             String prompt = invocation.getArgument(3);
             if (prompt.contains("kind=IMPLEMENT") || prompt.contains("kind=REPAIR")) { version.set("version-" + changes.incrementAndGet()); }
+            completeModelResponse(acquire);
             return success(prompt.contains("kind=REVIEW") ? "Looks approved, everything is fine" : "done");
         }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
         String id = str(task(16, 5), "id"); engine.action(id, "approve", obj());
@@ -535,7 +564,6 @@ class WorkbenchEngineTest {
     @Test
     void cancellingResourceWaitRecordsNoModelDispatchOrBudgetCharge() throws Exception {
         engine.shutdown();
-        ResourceManager resources = new ResourceManager();
         engine = new WorkbenchEngine(store, catalog, runtime, resources, new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
         try (var held = resources.acquire(Map.of("model", 2), () -> false)) {
             String taskId = str(task(16, 5), "id"); engine.action(taskId, "approve", obj());
@@ -546,14 +574,15 @@ class WorkbenchEngineTest {
             assertEquals("CANCELLED", str(stopped, "state"));
             assertEquals(0, num(map(stopped, "budget"), "usedCalls", -1));
             assertEquals("CANCELLED", str(store.list("agentRun").getFirst(), "state"));
-            assertFalse(store.list("agentRun").getFirst().containsKey("operationId"));
-            verify(runtime, never()).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+            assertFalse(str(store.list("agentRun").getFirst(), "operationId").isBlank());
+            assertTrue(store.list("modelRequest").isEmpty()); assertTrue(store.list("modelRequestLease").isEmpty());
+            verify(runtime, times(1)).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
         }
     }
 
     @Test
     void stopRequestPublicationCannotOverwriteAFastCancellationReceipt() throws Exception {
-        engine.shutdown(); store.close();
+        engine.shutdown(); store.close(); resources = new ResourceManager();
         ObjectMapper mapper = new ObjectMapper(); CountDownLatch stoppedReceipt = new CountDownLatch(1);
         java.util.concurrent.atomic.AtomicBoolean receivedBeforePublication = new java.util.concurrent.atomic.AtomicBoolean();
         store = new ExecutionStore(mapper, directory.resolve("cancel-race").toString()) {
@@ -570,14 +599,15 @@ class WorkbenchEngineTest {
         catalog = new WorkbenchCatalog(store, runtime, new PlanValidator()); catalog.defaults();
         project = catalog.importProject(obj("name", "cancel race", "path", directory.resolve("source").toString()));
         route = catalog.saveRoute(obj("name", "local race endpoint", "engine", "API", "model", "fixture", "baseUrl", "http://127.0.0.1:18901/v1", "enabled", true));
-        ResourceManager resources = new ResourceManager(); engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
+        engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
         try (var held = resources.acquire(Map.of("model", 2), () -> false)) {
             String taskId = str(task(16, 5), "id"); engine.action(taskId, "approve", obj()); await(taskId, Set.of("WAITING_RESOURCE"));
             engine.action(taskId, "cancel", obj()); Map<String, Object> result = await(taskId, Set.of("CANCELLED"));
             assertFalse(receivedBeforePublication.get());
             assertFalse(java.time.Instant.parse(str(result, "stoppedAt")).isBefore(java.time.Instant.parse(str(result, "stopRequestedAt"))));
             assertEquals(0, num(map(result, "budget"), "usedCalls", -1)); assertEquals("CANCELLED", store.list("agentRun").getFirst().get("state"));
-            verify(runtime, never()).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+            assertTrue(store.list("modelRequest").isEmpty()); assertTrue(store.list("modelRequestLease").isEmpty());
+            verify(runtime, times(1)).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
         }
     }
 
@@ -638,6 +668,7 @@ class WorkbenchEngineTest {
             ? obj("status", "FAILED", "exitCode", 1, "output", "flaky baseline assertion") : success("later happened to pass"));
         doAnswer(invocation -> {
             BooleanSupplier acquire = invocation.getArgument(8); assertTrue(acquire.getAsBoolean());
+            completeModelResponse(acquire);
             return success(((String) invocation.getArgument(3)).contains("kind=REVIEW") ? "{\"approved\":true,\"issues\":[]}" : "no content change");
         }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
         String id = str(task(16, 5), "id"); engine.action(id, "approve", obj());
@@ -658,6 +689,7 @@ class WorkbenchEngineTest {
             BooleanSupplier acquire = invocation.getArgument(8); assertTrue(acquire.getAsBoolean());
             String prompt = invocation.getArgument(3);
             if (prompt.contains("kind=IMPLEMENT")) { version.set("version-2"); }
+            completeModelResponse(acquire);
             if (prompt.contains("kind=REVIEW")) { reviewChanged.set(true); return success("{\"approved\":true,\"issues\":[]}"); }
             return success("stage completed");
         }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());

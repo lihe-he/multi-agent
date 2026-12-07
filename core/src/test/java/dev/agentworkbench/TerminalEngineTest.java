@@ -199,7 +199,9 @@ class TerminalEngineTest {
                 assertTrue(bool(session, "observedProcessesStopped", false), session.toString());
                 engine.processRecoveryAction(str(session, "id"), "reconcile", obj("processesStopped", true, "coverageChecked", true, "note", "original Worker, shell and unrecorded effects checked"));
             }
-            engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true, "note", "original manual file and source bytes checked"));
+            engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true,
+                "note", "original manual file and source bytes checked", "modelRequestReconciliations",
+                ApiModelRequestFixture.reconciliations(engine.modelRequestLeaseDiagnostics(taskId, 200), "original API requests checked with their task evidence")));
         }
 
         void reopen() throws Exception { closeCore(); loseControlReceipt = false; openCore(); engine.recover(); }

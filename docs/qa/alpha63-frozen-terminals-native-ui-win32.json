@@ -1,0 +1,443 @@
+{
+  "recordedAt": "2026-12-06T14:29:54.546Z",
+  "status": "passed",
+  "phase": "actual-repository-binding-authorization-revocation",
+  "packageDirectory": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\target\\agent-workbench-core-0.2.0-alpha.63.jar",
+  "buildDirectory": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\dist",
+  "jarSha256": "0e5b728691833fe90d9b8fcaf80abd5329f5abf03cfd9bb9592b6b4e83ef031d",
+  "jarUnchanged": true,
+  "sourcesUnchanged": true,
+  "assetsUnchanged": true,
+  "version": "0.2.0-alpha.63",
+  "schemaVersion": 19,
+  "terminalProtocolVersion": 1,
+  "browserChannel": "msedge",
+  "serverOwnedByRunner": true,
+  "modelTransport": "LOCAL_FIXTURE_CONNECTION_CLOSE_WITH_NO_APPLICATION_RETRY",
+  "runtimeConfiguration": {
+    "apiBaseUrl": "/service",
+    "sha256": "8f6079d7ac2b109c6481ae9f37c1193d66e4ef56e37277911f44a11ad2044f56",
+    "containsCredentials": false
+  },
+  "checks": [
+    {
+      "name": "Actual production Web authenticated by core Bearer header against the exact production Jar and its real independent Worker",
+      "at": "2026-12-06T14:27:13.958Z"
+    },
+    {
+      "name": "CLONE: actual browser transport loss preserves the original native process and drained cursor; recovery reads fresh metadata and output without control takeover or action replay",
+      "at": "2026-12-06T14:28:11.984Z"
+    },
+    {
+      "name": "CLONE: real native Unicode, actual shell dimensions, explicit control, leave/reopen/reload, original PID and two once-only manual commands matched the frozen Web; native focus reports were separately matched by exact bytes and digest",
+      "at": "2026-12-06T14:28:16.517Z"
+    },
+    {
+      "name": "Actual UI stop retained complete original terminal output ZIP, ended the original shell, preserved budget and reset current verification/review",
+      "at": "2026-12-06T14:28:32.587Z"
+    },
+    {
+      "name": "WORKTREE: actual browser transport loss preserves the original native process and drained cursor; recovery reads fresh metadata and output without control takeover or action replay",
+      "at": "2026-12-06T14:29:35.543Z"
+    },
+    {
+      "name": "WORKTREE: real native Unicode, actual shell dimensions, explicit control, leave/reopen/reload, original PID and two once-only manual commands matched the frozen Web; native focus reports were separately matched by exact bytes and digest",
+      "at": "2026-12-06T14:29:39.911Z"
+    },
+    {
+      "name": "Actual repository binding disable stopped the original native shell and fenced the UI; original task, terminal, root and unconfirmed output remained UNKNOWN, with no post-revocation native authorization or new model budget",
+      "at": "2026-12-06T14:29:48.618Z"
+    }
+  ],
+  "modelCalls": [
+    {
+      "ordinal": 1,
+      "kind": "INVESTIGATE",
+      "at": "2026-12-06T14:27:37.338Z"
+    },
+    {
+      "ordinal": 2,
+      "kind": "IMPLEMENT",
+      "at": "2026-12-06T14:27:42.306Z"
+    },
+    {
+      "ordinal": 3,
+      "kind": "REVIEW",
+      "at": "2026-12-06T14:27:54.392Z"
+    },
+    {
+      "ordinal": 4,
+      "kind": "INVESTIGATE",
+      "at": "2026-12-06T14:28:54.108Z"
+    },
+    {
+      "ordinal": 5,
+      "kind": "IMPLEMENT",
+      "at": "2026-12-06T14:29:01.206Z"
+    },
+    {
+      "ordinal": 6,
+      "kind": "REVIEW",
+      "at": "2026-12-06T14:29:15.193Z"
+    }
+  ],
+  "tasks": [
+    {
+      "taskId": "f2b7ea71-db8a-447a-abe5-86339ff87dcf",
+      "strategy": "CLONE"
+    },
+    {
+      "taskId": "a29e7732-99ef-4d20-994a-41272d96f2fd",
+      "strategy": "WORKTREE"
+    }
+  ],
+  "pageErrors": [],
+  "originalCore": {
+    "pid": 68876,
+    "processStartedAt": "2026-12-06T14:26:58.388Z"
+  },
+  "originalIdentities": [
+    {
+      "pid": 68876,
+      "processStartedAt": "2026-12-06T14:26:58.388Z"
+    },
+    {
+      "pid": 14832,
+      "processStartedAt": "2026-12-06T14:27:04.885Z"
+    },
+    {
+      "pid": 15716,
+      "processStartedAt": "2026-12-06T14:28:07.765Z"
+    },
+    {
+      "pid": 53176,
+      "processStartedAt": "2026-12-06T14:28:17.215Z"
+    },
+    {
+      "pid": 7876,
+      "processStartedAt": "2026-12-06T14:28:16.759Z"
+    },
+    {
+      "pid": 25696,
+      "processStartedAt": "2026-12-06T14:28:10.671Z"
+    },
+    {
+      "pid": 9200,
+      "processStartedAt": "2026-12-06T14:28:10.303Z"
+    },
+    {
+      "pid": 47040,
+      "processStartedAt": "2026-12-06T14:28:09.502Z"
+    },
+    {
+      "pid": 66820,
+      "processStartedAt": "2026-12-06T14:28:09.148Z"
+    },
+    {
+      "pid": 42988,
+      "processStartedAt": "2026-12-06T14:28:08.543Z"
+    },
+    {
+      "pid": 67068,
+      "processStartedAt": "2026-12-06T14:28:07.332Z"
+    },
+    {
+      "pid": 69208,
+      "processStartedAt": "2026-12-06T14:28:06.017Z"
+    },
+    {
+      "pid": 63816,
+      "processStartedAt": "2026-12-06T14:28:03.530Z"
+    },
+    {
+      "pid": 52500,
+      "processStartedAt": "2026-12-06T14:27:53.210Z"
+    },
+    {
+      "pid": 28080,
+      "processStartedAt": "2026-12-06T14:27:53.096Z"
+    },
+    {
+      "pid": 47200,
+      "processStartedAt": "2026-12-06T14:27:52.915Z"
+    },
+    {
+      "pid": 46272,
+      "processStartedAt": "2026-12-06T14:27:52.897Z"
+    },
+    {
+      "pid": 13292,
+      "processStartedAt": "2026-12-06T14:27:52.775Z"
+    },
+    {
+      "pid": 22148,
+      "processStartedAt": "2026-12-06T14:27:52.479Z"
+    },
+    {
+      "pid": 57516,
+      "processStartedAt": "2026-12-06T14:27:52.363Z"
+    },
+    {
+      "pid": 2456,
+      "processStartedAt": "2026-12-06T14:27:52.238Z"
+    },
+    {
+      "pid": 6772,
+      "processStartedAt": "2026-12-06T14:27:52.213Z"
+    },
+    {
+      "pid": 25052,
+      "processStartedAt": "2026-12-06T14:27:52.194Z"
+    },
+    {
+      "pid": 32160,
+      "processStartedAt": "2026-12-06T14:27:51.833Z"
+    },
+    {
+      "pid": 62168,
+      "processStartedAt": "2026-12-06T14:27:51.811Z"
+    },
+    {
+      "pid": 38932,
+      "processStartedAt": "2026-12-06T14:27:51.793Z"
+    },
+    {
+      "pid": 38248,
+      "processStartedAt": "2026-12-06T14:27:51.652Z"
+    },
+    {
+      "pid": 12376,
+      "processStartedAt": "2026-12-06T14:27:51.506Z"
+    },
+    {
+      "pid": 6632,
+      "processStartedAt": "2026-12-06T14:27:51.469Z"
+    },
+    {
+      "pid": 61856,
+      "processStartedAt": "2026-12-06T14:27:51.445Z"
+    },
+    {
+      "pid": 22744,
+      "processStartedAt": "2026-12-06T14:27:51.322Z"
+    },
+    {
+      "pid": 45752,
+      "processStartedAt": "2026-12-06T14:27:51.204Z"
+    },
+    {
+      "pid": 4052,
+      "processStartedAt": "2026-12-06T14:27:51.046Z"
+    },
+    {
+      "pid": 37588,
+      "processStartedAt": "2026-12-06T14:27:50.843Z"
+    },
+    {
+      "pid": 15988,
+      "processStartedAt": "2026-12-06T14:27:46.764Z"
+    },
+    {
+      "pid": 42620,
+      "processStartedAt": "2026-12-06T14:27:46.698Z"
+    },
+    {
+      "pid": 32000,
+      "processStartedAt": "2026-12-06T14:27:46.482Z"
+    },
+    {
+      "pid": 41424,
+      "processStartedAt": "2026-12-06T14:27:41.833Z"
+    },
+    {
+      "pid": 41716,
+      "processStartedAt": "2026-12-06T14:27:36.512Z"
+    },
+    {
+      "pid": 28728,
+      "processStartedAt": "2026-12-06T14:27:31.416Z"
+    },
+    {
+      "pid": 34064,
+      "processStartedAt": "2026-12-06T14:27:31.385Z"
+    },
+    {
+      "pid": 46208,
+      "processStartedAt": "2026-12-06T14:27:31.225Z"
+    },
+    {
+      "pid": 720,
+      "processStartedAt": "2026-12-06T14:27:27.537Z"
+    },
+    {
+      "pid": 51920,
+      "processStartedAt": "2026-12-06T14:27:27.393Z"
+    },
+    {
+      "pid": 63620,
+      "processStartedAt": "2026-12-06T14:27:27.279Z"
+    },
+    {
+      "pid": 25176,
+      "processStartedAt": "2026-12-06T14:27:27.140Z"
+    },
+    {
+      "pid": 34856,
+      "processStartedAt": "2026-12-06T14:27:26.998Z"
+    },
+    {
+      "pid": 48176,
+      "processStartedAt": "2026-12-06T14:27:26.882Z"
+    },
+    {
+      "pid": 50700,
+      "processStartedAt": "2026-12-06T14:27:26.767Z"
+    },
+    {
+      "pid": 57800,
+      "processStartedAt": "2026-12-06T14:27:26.680Z"
+    },
+    {
+      "pid": 45552,
+      "processStartedAt": "2026-12-06T14:27:25.609Z"
+    },
+    {
+      "pid": 68804,
+      "processStartedAt": "2026-12-06T14:27:25.502Z"
+    },
+    {
+      "pid": 14088,
+      "processStartedAt": "2026-12-06T14:27:25.361Z"
+    },
+    {
+      "pid": 3740,
+      "processStartedAt": "2026-12-06T14:27:25.250Z"
+    },
+    {
+      "pid": 67540,
+      "processStartedAt": "2026-12-06T14:27:25.133Z"
+    },
+    {
+      "pid": 36048,
+      "processStartedAt": "2026-12-06T14:27:24.972Z"
+    },
+    {
+      "pid": 68076,
+      "processStartedAt": "2026-12-06T14:27:24.843Z"
+    },
+    {
+      "pid": 19452,
+      "processStartedAt": "2026-12-06T14:27:24.730Z"
+    },
+    {
+      "pid": 50284,
+      "processStartedAt": "2026-12-06T14:27:24.543Z"
+    },
+    {
+      "pid": 40736,
+      "processStartedAt": "2026-12-06T14:27:24.411Z"
+    },
+    {
+      "pid": 16212,
+      "processStartedAt": "2026-12-06T14:27:24.315Z"
+    },
+    {
+      "pid": 9160,
+      "processStartedAt": "2026-12-06T14:27:24.293Z"
+    },
+    {
+      "pid": 62468,
+      "processStartedAt": "2026-12-06T14:27:24.168Z"
+    },
+    {
+      "pid": 41960,
+      "processStartedAt": "2026-12-06T14:27:23.775Z"
+    },
+    {
+      "pid": 44056,
+      "processStartedAt": "2026-12-06T14:27:23.745Z"
+    },
+    {
+      "pid": 15008,
+      "processStartedAt": "2026-12-06T14:27:23.721Z"
+    },
+    {
+      "pid": 60784,
+      "processStartedAt": "2026-12-06T14:27:23.593Z"
+    },
+    {
+      "pid": 43516,
+      "processStartedAt": "2026-12-06T14:27:23.461Z"
+    },
+    {
+      "pid": 19988,
+      "processStartedAt": "2026-12-06T14:27:23.440Z"
+    },
+    {
+      "pid": 46684,
+      "processStartedAt": "2026-12-06T14:27:23.421Z"
+    },
+    {
+      "pid": 62560,
+      "processStartedAt": "2026-12-06T14:27:23.300Z"
+    },
+    {
+      "pid": 39416,
+      "processStartedAt": "2026-12-06T14:27:23.140Z"
+    },
+    {
+      "pid": 52336,
+      "processStartedAt": "2026-12-06T14:27:23.022Z"
+    },
+    {
+      "pid": 56208,
+      "processStartedAt": "2026-12-06T14:27:22.907Z"
+    },
+    {
+      "pid": 44600,
+      "processStartedAt": "2026-12-06T14:27:22.789Z"
+    },
+    {
+      "pid": 65956,
+      "processStartedAt": "2026-12-06T14:27:22.686Z"
+    },
+    {
+      "pid": 64764,
+      "processStartedAt": "2026-12-06T14:27:22.539Z"
+    },
+    {
+      "pid": 59928,
+      "processStartedAt": "2026-12-06T14:27:22.429Z"
+    },
+    {
+      "pid": 31980,
+      "processStartedAt": "2026-12-06T14:27:22.325Z"
+    },
+    {
+      "pid": 54744,
+      "processStartedAt": "2026-12-06T14:27:22.206Z"
+    },
+    {
+      "pid": 50636,
+      "processStartedAt": "2026-12-06T14:27:22.096Z"
+    },
+    {
+      "pid": 68704,
+      "processStartedAt": "2026-12-06T14:27:21.948Z"
+    },
+    {
+      "pid": 35636,
+      "processStartedAt": "2026-12-06T14:27:21.723Z"
+    },
+    {
+      "pid": 10048,
+      "processStartedAt": "2026-12-06T14:29:28.224Z"
+    }
+  ],
+  "originalIdentitiesStopped": true,
+  "packaged": false,
+  "runtimeJava": "D:\\Projects\\多Agent研发工作台\\.runtime\\jdk-21.0.13+9\\bin\\java.exe",
+  "runtimeJavaSha256": "f8dc082a7dedbfd2924c3562405a5a1fd12efd2641808c92e2de819c76a58b7e",
+  "externalNodeAndJavaUnavailableOnPath": false,
+  "scope": "ACTUAL_PRODUCTION_MAIN_JAR_WEB_REAL_INDEPENDENT_WORKER_AND_NATIVE_SHELL; PACKAGED_JRE_AND_COMPLETE_HISTORICAL_PROCESS_TREE_ACCEPTANCE_SEPARATE"
+}

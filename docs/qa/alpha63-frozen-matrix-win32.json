@@ -1,0 +1,118 @@
+{
+  "version": "0.2.0-alpha.63",
+  "recordedAt": "2026-12-06",
+  "platform": "win32",
+  "scope": "frozen-source-mirror-iteration-matrix",
+  "jarSha256": "0e5b728691833fe90d9b8fcaf80abd5329f5abf03cfd9bb9592b6b4e83ef031d",
+  "sourceRoot": "D:\\Projects\\多Agent研发工作台",
+  "originalInputsUnchanged": true,
+  "mirrorInputsUnchanged": true,
+  "runnerInitialStatus": "failed",
+  "runnerInitialFailure": "dispatch-queue did not naturally finish with exit/close 0 and a matching passed report",
+  "finalCases": [
+    {
+      "checks": 41,
+      "evidence": "alpha63-frozen-protocol-win32.json",
+      "name": "protocol",
+      "status": "passed",
+      "firstAttempt": "passed"
+    },
+    {
+      "checks": 10,
+      "evidence": "alpha63-frozen-model-request-leases-win32.json",
+      "name": "model-request-leases",
+      "status": "passed",
+      "firstAttempt": "passed"
+    },
+    {
+      "checks": 6,
+      "evidence": "alpha63-frozen-resource-diagnostics-win32.json",
+      "name": "resource-diagnostics",
+      "status": "passed",
+      "firstAttempt": "passed"
+    },
+    {
+      "checks": 10,
+      "evidence": "alpha63-frozen-stage-resource-win32.json",
+      "name": "stage-resource",
+      "status": "passed",
+      "firstAttempt": "passed"
+    },
+    {
+      "checks": 11,
+      "evidence": "alpha63-frozen-process-recovery-win32.json",
+      "name": "process-recovery",
+      "status": "passed",
+      "firstAttempt": "passed"
+    },
+    {
+      "checks": 13,
+      "evidence": "alpha63-frozen-dispatch-queue-win32.json",
+      "name": "dispatch-queue",
+      "status": "passed-after-rerun",
+      "firstAttempt": "failed: runner did not finish with matching natural exit/close"
+    },
+    {
+      "checks": 15,
+      "evidence": "alpha63-frozen-workspace-selection-win32.json",
+      "name": "workspace-selection",
+      "status": "passed-after-rerun",
+      "firstAttempt": "timed out after 12 completed checks"
+    },
+    {
+      "checks": 22,
+      "evidence": "alpha63-frozen-workspace-writes-win32.json",
+      "name": "workspace-writes",
+      "status": "passed-after-rerun",
+      "firstAttempt": "failed: natural process exit did not match report"
+    },
+    {
+      "checks": 9,
+      "evidence": "alpha63-frozen-file-versions-win32.json",
+      "name": "file-versions",
+      "status": "passed",
+      "firstAttempt": "passed"
+    },
+    {
+      "checks": 14,
+      "evidence": "alpha63-frozen-diff-view-win32.json",
+      "name": "diff-view",
+      "status": "passed",
+      "firstAttempt": "passed"
+    },
+    {
+      "checks": 10,
+      "evidence": "alpha63-frozen-checkpoints-win32.json",
+      "name": "checkpoints",
+      "status": "failed",
+      "firstAttempt": "10 checks completed; WORKTREE undo confirmation button did not appear"
+    },
+    {
+      "checks": 2,
+      "evidence": "alpha63-frozen-terminals-http-win32.json",
+      "name": "terminals-http",
+      "status": "failed",
+      "firstAttempt": "WORKTREE task preparation exceeded the 45-second boundary"
+    },
+    {
+      "checks": 7,
+      "evidence": "alpha63-frozen-terminals-native-ui-win32.json",
+      "name": "terminals-native-ui",
+      "status": "passed",
+      "firstAttempt": "passed"
+    },
+    {
+      "checks": 9,
+      "evidence": "alpha63-frozen-external-waits-win32.json",
+      "name": "external-waits",
+      "status": "passed",
+      "firstAttempt": "passed"
+    }
+  ],
+  "limitations": [
+    "Results are bound to the frozen JAR above, not the current-source alpha.63 release JAR.",
+    "Original failed attempts and later reruns remain separate; no rerun overwrites a failure.",
+    "Checkpoint and terminal HTTP remain failed and are not counted as passed.",
+    "Matrix-level smoke does not replace current-source full-core verification or M0-M3 exit evidence."
+  ]
+}

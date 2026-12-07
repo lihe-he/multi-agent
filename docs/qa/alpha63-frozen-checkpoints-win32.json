@@ -1,0 +1,147 @@
+{
+  "platform": "win32",
+  "version": "0.2.0-alpha.63",
+  "status": "failed",
+  "phase": "WORKTREE actual full plan and checkpoint history",
+  "error": "expect(locator).toBeEnabled() failed\n\nLocator: getByRole('region', { name: '检查点与撤销', exact: true }).getByRole('button', { name: '确认撤销到此检查点', exact: true })\nExpected: enabled\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeEnabled\" getByRole('region', { name: '检查点与撤销', exact: true }).getByRole('button', { name: '确认撤销到此检查点', exact: true }) with timeout 5000ms\n  - waiting for getByRole('region', { name: '检查点与撤销', exact: true }).getByRole('button', { name: '确认撤销到此检查点', exact: true })\n",
+  "checks": [
+    {
+      "name": "Ordinary final Jar exposed checkpoint protocol 1 with original independent Worker and schema 19",
+      "status": "passed",
+      "at": "2026-12-06T14:14:42.916Z"
+    },
+    {
+      "name": "CLONE actual original Worker published five tool checkpoints bound to successful requests and unchanged cumulative budget",
+      "status": "passed",
+      "at": "2026-12-06T14:16:00.968Z"
+    },
+    {
+      "name": "CLONE real manual checkpoint, authentication and stable cursors preserved original archive boundaries",
+      "status": "passed",
+      "at": "2026-12-06T14:16:03.693Z"
+    },
+    {
+      "name": "CLONE production desktop and narrow Web displayed real affected files and preserved cancelled confirmation without a restore request",
+      "status": "passed",
+      "at": "2026-12-06T14:16:12.160Z"
+    },
+    {
+      "name": "CLONE actual stale confirmation returned 409 with zero new root operations and retained the affected user bytes",
+      "status": "passed",
+      "at": "2026-12-06T14:16:14.275Z"
+    },
+    {
+      "name": "CLONE original Worker restored exact file/index bytes, preserved unrelated edits and evidence, released the real root lock and exported deduplicated original references without model replay",
+      "status": "passed",
+      "at": "2026-12-06T14:16:37.114Z"
+    },
+    {
+      "name": "WORKTREE actual original Worker published five tool checkpoints bound to successful requests and unchanged cumulative budget",
+      "status": "passed",
+      "at": "2026-12-06T14:17:24.440Z"
+    },
+    {
+      "name": "WORKTREE real manual checkpoint, authentication and stable cursors preserved original archive boundaries",
+      "status": "passed",
+      "at": "2026-12-06T14:17:28.586Z"
+    },
+    {
+      "name": "WORKTREE production desktop and narrow Web displayed real affected files and preserved cancelled confirmation without a restore request",
+      "status": "passed",
+      "at": "2026-12-06T14:17:37.852Z"
+    },
+    {
+      "name": "WORKTREE actual stale confirmation returned 409 with zero new root operations and retained the affected user bytes",
+      "status": "passed",
+      "at": "2026-12-06T14:17:41.994Z"
+    }
+  ],
+  "completedAt": "2026-12-06T14:17:47.188Z",
+  "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\.runtime\\checkpoints-Cq9YUy",
+  "jarSha256": "0e5b728691833fe90d9b8fcaf80abd5329f5abf03cfd9bb9592b6b4e83ef031d",
+  "scriptSha256": "5745bf1e253d3458a00a72c27bf6a694946d28f13a140dfc5a159c5e192486e9",
+  "webFiles": [
+    {
+      "file": "web/dist/assets/TaskTerminals-BEqrQOqg.js",
+      "sha256": "aad973b3843001c5906bc57c2540cfb6f6543ed2e712fc197ca31875351b085a"
+    },
+    {
+      "file": "web/dist/assets/TaskTerminals-BbT8zRoT.css",
+      "sha256": "cbbcf611656957e8adacaefc7849df70e70db93aa2a6832b5ed771534dddabe5"
+    },
+    {
+      "file": "web/dist/assets/index-BnGk6jan.js",
+      "sha256": "e1add5b33afcf4a9872495a5a7239d0941b3f7a6f9f088edc8043c17b5c3ae43"
+    },
+    {
+      "file": "web/dist/assets/index-qGMFAikX.css",
+      "sha256": "92d06a57d6247d916a2b886d8f5e28b1039be2334ec20f4c68e5fd2331d3299c"
+    },
+    {
+      "file": "web/dist/index.html",
+      "sha256": "e2dab27781f0904e79e5327cb33c8d5b714c09a5eec31329be0125ded6754e69"
+    },
+    {
+      "file": "web/dist/theme-init.js",
+      "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70"
+    },
+    {
+      "file": "web/dist/third-party/SOURCE-OFFER.txt",
+      "sha256": "b13f9c5d6c9e4d9563c63354720973c23f351c89ab404cda0dabb502ce9a1d2d"
+    },
+    {
+      "file": "web/dist/third-party/THIRD-PARTY-NOTICES.txt",
+      "sha256": "179d93e97c4de96898d86cd089402ab6f0e3db9741e740d2f4155ae7d0735d5e"
+    },
+    {
+      "file": "web/dist/third-party/annotations-24.0.1/LICENSE.txt",
+      "sha256": "8c1e966c7855fb54027bcaf6ebe7a43abe4785791e8cf9148c363761d493d097"
+    },
+    {
+      "file": "web/dist/third-party/kotlin-stdlib-1.9.22/LICENSE.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "file": "web/dist/third-party/kotlin-stdlib-1.9.22/NOTICE.txt",
+      "sha256": "ea7099352103ade6a6918bc7efb00f8bcd43db0e76b2da2e83237c0bc0ff1b19"
+    },
+    {
+      "file": "web/dist/third-party/native/OpenConsole-LICENSE.txt",
+      "sha256": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b"
+    },
+    {
+      "file": "web/dist/third-party/native/winpty-LICENSE.txt",
+      "sha256": "c39e428064b4f3e4fe81a975bf0fd3b845922b431bc4d9a7ffc8bfb091981836"
+    },
+    {
+      "file": "web/dist/third-party/origins.json",
+      "sha256": "87e8268ebdc74cbcb31c437c8e08682daa5715e2d9eb9f7d47c5a62c335856e9"
+    },
+    {
+      "file": "web/dist/third-party/pty4j/LICENSE.txt",
+      "sha256": "3a4a6fe55f67f02b92be0ec9907e347de8ab5c8edf9214c5c8019e5820517884"
+    },
+    {
+      "file": "web/dist/third-party/pty4j/NOTICE.txt",
+      "sha256": "7f1b01b809cecc274e9a0aaeba288ccb36a18cb96a97b8cc1fde58c1e713e845"
+    },
+    {
+      "file": "web/dist/third-party/pty4j/pty4j-0.13.4-sources.jar",
+      "sha256": "0669c0c5b41abb1c71a42730f4002895929c162371651b6f29bffb04da38ce01"
+    },
+    {
+      "file": "web/dist/third-party/xterm-addon-fit/LICENSE.txt",
+      "sha256": "e256f01188af527e4d06d21d06fbf785ae9c50d4b328bf03cbe0ba7f0aa4228f"
+    },
+    {
+      "file": "web/dist/third-party/xterm/LICENSE.txt",
+      "sha256": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd"
+    },
+    {
+      "file": "web/dist/workbench-config.json",
+      "sha256": "433a3723b05792349f41b5bbec0c12b136b0904a481bd81e1717173ab4e45874"
+    }
+  ],
+  "modelErrors": [],
+  "pageErrors": []
+}

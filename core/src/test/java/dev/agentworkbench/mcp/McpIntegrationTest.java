@@ -368,7 +368,9 @@ class McpIntegrationTest {
             WorkbenchCatalog engineCatalog = new WorkbenchCatalog(store, engineRuntime, new PlanValidator());
             WorkbenchEngine engine = new WorkbenchEngine(store, engineCatalog, engineRuntime, resources, mapper, manager);
             try {
-                var reconciliation = obj("processesStopped", true, "sideEffectsChecked", true, "note", "User assertion cannot override a live local transport");
+                var reconciliation = obj("processesStopped", true, "sideEffectsChecked", true,
+                    "note", "User assertion cannot override a live local transport", "modelRequestReconciliations",
+                    List.of());
                 assertEquals(409, assertThrows(ApiException.class, () -> engine.action("retained", "reconcile", reconciliation)).status());
                 assertEquals("UNKNOWN", str(store.get("task", "retained"), "state"));
                 assertEquals("UNKNOWN", str(manager.operations(serverId).getFirst(), "state"));

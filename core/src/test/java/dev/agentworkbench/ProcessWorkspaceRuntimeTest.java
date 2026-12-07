@@ -14,6 +14,9 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.lang.reflect.InvocationTargetException;
+import java.util.LinkedHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +67,7 @@ class ProcessWorkspaceRuntimeTest {
         volatile Consumer<Map<String, Object>> beforeStageInput = ignored -> {};
         volatile Runnable beforeWorkerCheck = () -> {};
         volatile Runnable beforeModelAcquire = () -> {};
+        volatile Runnable afterModelAcquire = () -> {};
         volatile Runnable beforeToolAcquire = () -> {};
 
         Fixture() throws Exception { this(null); }
@@ -100,6 +104,14 @@ class ProcessWorkspaceRuntimeTest {
             String confirmedSource = catalog.nodes().sourcePath(store.get("task", "root"));
             selection = strategy == null ? Map.of() : runtime.selectWorkspace(confirmedSource, obj("strategy", strategy), false, 1);
             if (!selection.isEmpty()) store.editTask("root", task -> task.put("workspaceSelection", selection), null, "");
+            store.editTask("root", task -> {
+                task.put("state", "DRAFT"); map(task, "contract").put("confirmed", true);
+            }, null, "");
+            TaskDispatchQueue queue = new TaskDispatchQueue(store, new WorkspaceWriteLedger(store), worker::identity);
+            String actionId = str(queue.enqueue("root", "USER_APPROVAL", ignored -> { }), "id");
+            assertFalse(queue.claim(actionId, 1, ignored -> { }).isEmpty());
+            store.editTask("root", task -> task.put("state", "RUNNING"), null, "");
+            store.installModelRequestLeases(resources).recover();
             String preparation = str(store.beginOperation("root", "prepare", "WORKSPACE", confirmedSource), "id"); worker.dispatch(preparation, confirmedSource, obj());
             Map<String, Object> prepared = selection.isEmpty() ? runtime.prepare(confirmedSource, "root", false) : runtime.prepareSelected(confirmedSource, "root", false, selection); worker.finish(preparation, "ACKNOWLEDGED", prepared);
             store.editTask("root", task -> task.putAll(prepared), null, ""); workspace = str(prepared, "workspace");
@@ -142,6 +154,16 @@ class ProcessWorkspaceRuntimeTest {
             };
             var trace = new RequestObservation(store, catalog, "root", runId, false, cancelled::get, new AtomicBoolean(), () -> {}, tools, 0);
             ModelCallObserver observer = new ModelCallObserver() {
+                @Override public AutoCloseable acquireApiRequest() {
+                    beforeModelAcquire.run(); AutoCloseable scope = trace.acquireApiRequest();
+                    try { afterModelAcquire.run(); return scope; }
+                    catch (RuntimeException exception) {
+                        try { scope.close(); } catch (Exception suppressed) { exception.addSuppressed(suppressed); }
+                        throw exception;
+                    }
+                }
+                @Override public String activeModelRequestId() { return trace.activeModelRequestId(); }
+                @Override public String activeModelRequestLeaseId() { return trace.activeModelRequestLeaseId(); }
                 @Override public boolean begin(Map<String, Object> metadata) { return trace.begin(metadata); }
                 @Override public void end(Map<String, Object> observation) { trace.end(observation); afterObservation.accept(observation); }
                 @Override public AgentToolSession tools() { return tools; }
@@ -625,7 +647,11 @@ class ProcessWorkspaceRuntimeTest {
             String lossReason = str(fixture.store.list("worker").getFirst(), "reason");
             assertFalse(lossReason.contains("WORKER_REMOTE_ERROR_"), lossReason);
             assertEquals("UNKNOWN", fixture.store.get("task", "root").get("state")); assertEquals("UNKNOWN", fixture.store.list("modelRequest").getFirst().get("state"));
-            assertEquals(1, fixture.httpCalls.get()); assertEquals(1, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", 0)); assertEquals(0, fixture.resources.activeModels());
+            assertEquals(1, fixture.httpCalls.get()); assertEquals(1, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", 0)); assertEquals(1, fixture.resources.activeModels());
+            assertEquals(0, fixture.resources.snapshot().getOrDefault("process", 0));
+            Map<String, Object> reservation = fixture.store.list("modelRequestLease").getFirst();
+            assertEquals("UNKNOWN", reservation.get("state"));
+            assertEquals(reservation.get("id"), fixture.store.list("modelRequest").getFirst().get("modelRequestLeaseId"));
             assertEquals(1, fixture.store.workerLeases("", "root", "UNKNOWN").size()); assertEquals(1, fixture.store.list("worker").size());
             assertEquals(409, assertThrows(ApiException.class, () -> fixture.runtime.startWorker(fixture.store, fixture.catalog.nodes())).status());
             assertEquals(workerPid, ((Number) fixture.worker.identity().get("pid")).longValue()); assertTrue(Boolean.TRUE.equals(map(fixture.store.list("worker").getFirst(), "processStopFacts").get("treeStopped")));
@@ -651,6 +677,139 @@ class ProcessWorkspaceRuntimeTest {
             Map<String, Object> after = fixture.store.list("worker").getFirst(); assertEquals(before.get("lastHeartbeatSequence"), after.get("lastHeartbeatSequence")); assertEquals(before.get("heartbeatAt"), after.get("heartbeatAt"));
             assertEquals(before.get("expiresAt"), after.get("expiresAt")); assertEquals("CHILD_PIPE", after.get("heartbeatSource"));
         }
+    }
+
+
+    @Test
+    void lostAcquireReceiptClosesBothOriginalUnboundGrantsWithoutCreatingOrDebitingARequest() throws Exception {
+        try (var fixture = new Fixture()) {
+            fixture.afterModelAcquire = () -> {
+                assertEquals(1, fixture.resources.activeModels());
+                assertEquals(1, fixture.resources.snapshot().get("process"));
+                fixture.runtime.fence("FIXTURE_DROP_MODEL_ACQUIRE_RECEIPT");
+            };
+            assertThrows(RuntimeException.class, fixture::run);
+            assertTrue(fixture.resources.diagnostics().holders().isEmpty());
+            assertTrue(fixture.store.list("modelRequest").isEmpty()); assertTrue(fixture.store.list("modelRequestLease").isEmpty());
+            assertEquals(0, fixture.httpCalls.get()); assertEquals(0, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1));
+        }
+    }
+
+    @Test
+    void exactWorkerCallbackCannotReplaceOriginalTokenRequestOrLeaseAndDuplicateEndKeepsTheFirstReceipt() throws Exception {
+        try (var fixture = new Fixture()) {
+            fixture.response = (round, request) -> {
+                try { fixture.released.await(15, TimeUnit.SECONDS); }
+                catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
+                return obj("role", "assistant", "content", "late original response");
+            };
+            var result = fixture.threads.submit(fixture::run); assertTrue(fixture.entered.await(10, TimeUnit.SECONDS));
+            Object call = onlyInvocation(fixture.runtime);
+            Map<String, Object> request = fixture.store.list("modelRequest").getFirst();
+            String requestId = str(request, "id"), leaseId = str(request, "modelRequestLeaseId");
+            String token = (String) privateValue(call, "modelToken");
+            List<ResourceManager.LeaseSnapshot> held = fixture.resources.diagnostics().holders();
+            for (Map<String, Object> invalid : List.of(
+                    obj("token", "forged-token", "modelRequestId", requestId, "modelRequestLeaseId", leaseId),
+                    obj("token", token, "modelRequestId", "another-request", "modelRequestLeaseId", leaseId),
+                    obj("token", token, "modelRequestId", requestId, "modelRequestLeaseId", "another-lease"))) {
+                invalid.put("observation", obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"));
+                assertEquals(409, assertThrows(ApiException.class, () -> invokeOriginalCallback(fixture.runtime, call, "MODEL_END", invalid)).status());
+                assertEquals("DISPATCHING", fixture.store.get("modelRequest", requestId).get("state"));
+                assertEquals(held, fixture.resources.diagnostics().holders());
+            }
+            assertEquals(409, assertThrows(ApiException.class, () -> invokeOriginalCallback(fixture.runtime, call, "MODEL_ACQUIRE", Map.of())).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> invokeOriginalCallback(fixture.runtime, call, "MODEL_BEGIN", obj("token", token, "metadata", obj()))).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> invokeOriginalCallback(fixture.runtime, call, "RESOURCE_CLOSE", obj("token", "forged-token"))).status());
+            assertEquals(held, fixture.resources.diagnostics().holders());
+            Map<String, Object> original = obj("token", token, "modelRequestId", requestId, "modelRequestLeaseId", leaseId,
+                "observation", obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "WORKER_RECEIPT_MISSING"));
+            invokeOriginalCallback(fixture.runtime, call, "MODEL_END", original);
+            assertEquals("UNKNOWN", fixture.store.get("modelRequest", requestId).get("state"));
+            assertEquals("UNKNOWN", fixture.store.get("modelRequestLease", leaseId).get("state"));
+            assertEquals(held, fixture.resources.diagnostics().holders());
+            original.put("observation", obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"));
+            assertEquals(409, assertThrows(ApiException.class, () -> invokeOriginalCallback(fixture.runtime, call, "MODEL_END", original)).status());
+            invokeOriginalCallback(fixture.runtime, call, "RESOURCE_CLOSE", obj("token", token));
+            assertEquals(1, fixture.resources.activeModels()); assertEquals(0, fixture.resources.snapshot().getOrDefault("process", 0));
+            assertEquals(leaseId, fixture.resources.diagnostics().holders().getFirst().leaseId());
+            fixture.released.countDown();
+            try { result.get(10, TimeUnit.SECONDS); } catch (ExecutionException expectedLateCallbackRejection) { }
+            assertEquals("UNKNOWN", fixture.store.get("modelRequest", requestId).get("state"));
+            assertEquals(1, fixture.store.list("modelRequest").size()); assertEquals(1, fixture.httpCalls.get());
+            assertEquals(1, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1));
+        }
+    }
+
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void modelBeginNeedsTheSameOriginalAcquireTokenAndCannotReuseItAfterEnd() throws Exception {
+        try (var fixture = new Fixture()) {
+            String runId = fixture.beginRun();
+            Map<String, Object> claims = (Map<String, Object>) privateValue(fixture.runtime, "claims");
+            Object claim = claims.get(str(fixture.operation(runId), "id")); assertNotNull(claim);
+            Class<?> invocationType = Stream.of(ProcessWorkspaceRuntime.class.getDeclaredClasses()).filter(type -> "Invocation".equals(type.getSimpleName())).findFirst().orElseThrow();
+            var constructor = invocationType.getDeclaredConstructors()[0]; constructor.setAccessible(true);
+            RequestObservation observer = new RequestObservation(fixture.store, fixture.catalog, "root", runId, false,
+                () -> false, new AtomicBoolean(), () -> {}, null, 0);
+            String callId = id();
+            Object call = constructor.newInstance(fixture.runtime, callId, claim, 1L, "RUN", (BooleanSupplier) () -> false,
+                (Consumer<String>) ignored -> {}, observer, null, null);
+            Map<String, Object> invocations = (Map<String, Object>) privateValue(fixture.runtime, "invocations"); invocations.put(callId, call);
+            try {
+                assertEquals(409, assertThrows(ApiException.class, () -> invokeOriginalCallback(fixture.runtime, call, "MODEL_BEGIN", obj("metadata", obj()))).status());
+                String token = (String) invokeOriginalCallback(fixture.runtime, call, "MODEL_ACQUIRE", Map.of());
+                List<ResourceManager.LeaseSnapshot> originals = fixture.resources.diagnostics().holders();
+                assertEquals(409, assertThrows(ApiException.class, () -> invokeOriginalCallback(fixture.runtime, call, "MODEL_BEGIN", obj("token", "forged", "metadata", obj()))).status());
+                assertEquals(originals, fixture.resources.diagnostics().holders()); assertTrue(fixture.store.list("modelRequest").isEmpty());
+                assertEquals(0, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1));
+                Map<String, Object> ready = (Map<String, Object>) invokeOriginalCallback(fixture.runtime, call, "MODEL_BEGIN", obj("token", token, "metadata", obj()));
+                assertEquals("READY", ready.get("state")); assertEquals(observer.activeModelRequestId(), ready.get("modelRequestId"));
+                assertEquals(observer.activeModelRequestLeaseId(), ready.get("modelRequestLeaseId"));
+                invokeOriginalCallback(fixture.runtime, call, "MODEL_END", obj("token", token, "modelRequestId", ready.get("modelRequestId"),
+                    "modelRequestLeaseId", ready.get("modelRequestLeaseId"), "observation", obj("state", "FAILED", "httpStatus", 500, "remoteOutcome", "RESPONSE_RECEIVED")));
+                assertEquals(0, fixture.resources.activeModels()); assertEquals(1, fixture.resources.snapshot().get("process"));
+                assertEquals(409, assertThrows(ApiException.class, () -> invokeOriginalCallback(fixture.runtime, call, "MODEL_BEGIN", obj("token", token, "metadata", obj()))).status());
+                invokeOriginalCallback(fixture.runtime, call, "RESOURCE_CLOSE", obj("token", token));
+                assertTrue(fixture.resources.diagnostics().holders().isEmpty()); assertEquals(1, fixture.store.list("modelRequest").size());
+                assertEquals(1, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1));
+                assertEquals(0, fixture.httpCalls.get());
+            } finally { invocations.remove(callId, call); }
+        }
+    }
+
+    private static Object privateValue(Object target, String fieldName) throws Exception {
+        var field = target.getClass().getDeclaredField(fieldName); field.setAccessible(true); return field.get(target);
+    }
+
+    private static Object onlyInvocation(ProcessWorkspaceRuntime runtime) throws Exception {
+        Map<?, ?> invocations = (Map<?, ?>) privateValue(runtime, "invocations");
+        assertEquals(1, invocations.size()); return invocations.values().iterator().next();
+    }
+
+    /**
+     * 保留真实 Claim、PID、出生时间与调用序号，只改变本次回调待验证的模型身份。
+     */
+    @SuppressWarnings("unchecked")
+    private static Object invokeOriginalCallback(ProcessWorkspaceRuntime runtime, Object call, String action, Map<String, Object> arguments) throws Exception {
+        ReentrantLock callbackLock = (ReentrantLock) privateValue(call, "callbackLock");
+        callbackLock.lock();
+        try {
+            Map<String, Object> lease = (Map<String, Object>) privateValue(privateValue(call, "claim"), "lease");
+            Map<String, Object> message = new LinkedHashMap<>();
+            for (String field : List.of("workerId", "operationId", "operationKind", "taskId", "workspaceWriteLeaseId", "executorPid", "processStartedAt")) message.put(field, lease.get(field));
+            message.putAll(obj("callId", privateValue(call, "id"), "workerEpoch", lease.get("epoch"), "workerLeaseId", lease.get("id"),
+                "callSequence", privateValue(call, "sequence"), "callbackSequence", ((Number) privateValue(call, "callbacks")).longValue() + 1,
+                "action", action, "arguments", arguments));
+            var callback = ProcessWorkspaceRuntime.class.getDeclaredMethod("callback", String.class, Map.class); callback.setAccessible(true);
+            try { return callback.invoke(runtime, "CALLBACK", message); }
+            catch (InvocationTargetException failure) {
+                if (failure.getCause() instanceof Exception cause) throw cause;
+                if (failure.getCause() instanceof Error cause) throw cause;
+                throw new AssertionError(failure.getCause());
+            }
+        } finally { callbackLock.unlock(); }
     }
 
     /**

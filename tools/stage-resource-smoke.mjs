@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { modelRequestReconciliationBody, readModelRequestLeaseSnapshot } from './model-request-reconciliation-fixture.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -26,13 +27,13 @@ const scrub = value => JSON.parse(JSON.stringify(value).replaceAll(token, '[LOCA
 const save = (name, value) => writeFileSync(join(evidence, name), JSON.stringify(scrub(value), null, 2) + '\n', { flag: 'wx' });
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const pass = name => { checks.push({ name, status: 'passed', at: new Date().toISOString() }); console.log(`PASS ${name}`); };
-let phase = 'inputs', baseUrl, current, browser, page, failure, result, resource, resourceKey, project, route, actor, original, recoveryWait, unknownBefore, originalLease;
+let phase = 'inputs', baseUrl, current, browser, page, failure, result, resource, resourceKey, project, route, actor, original, recoveryWait, unknownBefore, originalLease, originalModelReservation;
 const inputs = { version, platform: process.platform, jar, jarSha256: hash(readFileSync(jar)), webDist,
   productionWeb: readdirSync(webDist, { recursive: true }).filter(file => statSync(join(webDist, file)).isFile()).sort().map(file => ({ file: file.replaceAll('\\', '/'), sha256: hash(readFileSync(join(webDist, file))) })),
-  sources: [fileURLToPath(import.meta.url), join(root, 'tools/java-runtime.mjs'), join(root, 'tools/team-smoke-fixture.mjs'), join(root, 'tools/ProcessRecoveryProbe.java')].map(path => ({ path, sha256: hash(readFileSync(path)) })),
+  sources: [fileURLToPath(import.meta.url), join(root, 'tools/java-runtime.mjs'), join(root, 'tools/team-smoke-fixture.mjs'), join(root, 'tools/ProcessRecoveryProbe.java'), join(root, 'tools/model-request-reconciliation-fixture.mjs')].map(path => ({ path, sha256: hash(readFileSync(path)) })),
   fixture: 'PRODUCTION_JAR_WORKER_HTTP_WORKFLOW_AND_PRODUCTION_WEB', databaseMutation: false, controlledEntryPoint: false,
   reservationScope: 'LOCAL_CORE_LOGICAL_RESERVATIONS', reservationLifetime: 'WORKFLOW_NODE_ATTEMPT',
-  recoveryClaim: 'ORIGINAL_DECLARED_RESERVATION_ONLY; model/route remote UNKNOWN occupancy restoration is not established',
+  recoveryClaim: 'ORIGINAL_DECLARED_AND_SINGLE_API_REMOTE_RESERVATION; DIFFERENT_ROUTE_GLOBAL_CAPACITY_IS_OUTSIDE_THIS_FIXTURE',
   limitations: ['No OS/database/port lock or external target authorization', 'No cross-core coordination or natural database/model deadlock proof', 'Provider socket closure does not prove remote billing cessation'],
   factsReadScope: 'RM_DIAGNOSTICS_ATOMIC; TASK_ENDPOINTS_SEQUENTIAL_NOT_ONE_SQLITE_SNAPSHOT', runtimeConfig: { apiBaseUrl: '/service' },
   browserVersion: modules('@playwright/test/package.json').version, schedulerParallelism: 2, schedulerMaxPoolSize: 2 };
@@ -65,7 +66,7 @@ async function facts(taskId) {
     actions: (await api(`/tasks/${taskId}/dispatch-actions?limit=100`)).actions,
     agentRuns: (await api(`/tasks/${taskId}/agent-runs?limit=100`)).runs,
     operations: await api(`/tasks/${taskId}/operations`), workerLeases: (await api(`/tasks/${taskId}/worker-leases?limit=100`)).leases,
-    requests: (await api(`/tasks/${taskId}/model-requests?limit=100`)).requests };
+    requests: (await api(`/tasks/${taskId}/model-requests?limit=100`)).requests, modelRequestLeases: await readModelRequestLeaseSnapshot(api, taskId) };
 }
 
 function remember(value) {
@@ -85,7 +86,7 @@ async function startCore() {
   for (const stream of [instance.core.stdout, instance.core.stderr]) stream.on('data', bytes => { instance.logs += bytes.toString('utf8'); });
   await until(`生产核心 ${instance.number} 启动`, () => { if (instance.error || instance.exit) throw new Error(instance.error || `Core ${instance.number} exited during startup`); const port = instance.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; instance.baseUrl = baseUrl; return true; } });
   instance.identity = probe('identity', { pid: instance.core.pid }); remember(instance.identity);
-  instance.health = await api('/health'); assert.equal(instance.health.version, version); assert.equal(instance.health.schemaVersion, 18); assert.equal(instance.health.corePid, instance.core.pid);
+  instance.health = await api('/health'); assert.equal(instance.health.version, version); assert.equal(instance.health.schemaVersion, 19); assert.equal(instance.health.corePid, instance.core.pid);
   instance.worker = await until('真实独立 Worker 心跳', async () => (await api('/workers')).find(worker => worker.state === 'RUNNING' && worker.corePid === instance.core.pid && worker.heartbeatSource === 'CHILD_PIPE'));
   assert.equal(instance.worker.deployment, 'LOCAL_PROCESS'); assert.notEqual(instance.worker.pid, instance.core.pid); remember(instance.worker);
   assert.deepEqual(probe('identity', instance.worker), { pid: instance.worker.pid, processStartedAt: instance.worker.processStartedAt });
@@ -204,6 +205,18 @@ function assertHttpSource(currentFacts, marker) {
   assert.equal(request.executorPid, current.worker.pid); assert.equal(workerLease.epoch, current.worker.epoch); assert.equal(request.workerEpoch, current.worker.epoch);
   return { call, request, operation, workerLease };
 }
+function assertModelReservation(currentFacts, state, snapshot, localHeld) {
+  assert.equal(currentFacts.modelRequestLeases.reservations.total, 1);
+  const reservation = currentFacts.modelRequestLeases.reservations.items[0];
+  assert.equal(reservation.id, originalModelReservation.id); assert.equal(reservation.modelRequestId, originalModelReservation.modelRequestId); assert.equal(reservation.state, state);
+  assert.deepEqual(reservation.remoteLease, originalModelReservation.remoteLease); assert.deepEqual(reservation.localProcessLease, originalModelReservation.localProcessLease);
+  assert.deepEqual(reservation.source, originalModelReservation.source);
+  assert.equal(currentFacts.requests.find(item => item.id === reservation.modelRequestId)?.modelRequestLeaseId, reservation.id);
+  assert.deepEqual(snapshot.holders.items.find(item => item.leaseId === reservation.id), reservation.remoteLease);
+  const local = snapshot.holders.items.find(item => item.leaseId === reservation.localProcessLease.leaseId);
+  if (localHeld) assert.deepEqual(local, reservation.localProcessLease); else assert.equal(local, undefined, 'Historical local process grants are not restored or retained after the original scope ends');
+  return reservation;
+}
 async function waitingFacts(task, holder) {
   return until('竞争节点整组等待原预约', async () => {
     const currentFacts = await facts(task.id), record = currentFacts.resourceLeases.find(value => value.nodeId === 'inspect'), snapshot = await api('/resources?limit=50');
@@ -234,7 +247,7 @@ async function finishTask(task) {
 async function exportTask(task, name) {
   const response = await fetch(`${baseUrl}/api/tasks/${task.id}/export`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) }); assert.equal(response.status, 200);
   const bytes = Buffer.from(await response.arrayBuffer()); writeFileSync(join(evidence, name), bytes, { flag: 'wx' });
-  return { file: name, bytes: bytes.length, sha256: hash(bytes), records: JSON.parse(zipEntry(bytes, 'workflow-resource-leases.json').toString('utf8')) };
+  return { file: name, bytes: bytes.length, sha256: hash(bytes), records: JSON.parse(zipEntry(bytes, 'workflow-resource-leases.json').toString('utf8')), modelRequestLeases: JSON.parse(zipEntry(bytes, 'model-request-leases.json').toString('utf8')) };
 }
 
 try {
@@ -290,21 +303,25 @@ try {
   phase = 'real HTTP disconnect creates UNKNOWN'; original = await createTask('UNKNOWN', selection); await api(`/tasks/${original.id}/approve`, {});
   const beforeDisconnect = await heldFacts(original, 'UNKNOWN'), heldRecord = beforeDisconnect.resourceLeases.find(value => value.nodeId === 'inspect');
   originalLease = clone(heldRecord.lease); const originalHttp = assertHttpSource(beforeDisconnect, 'UNKNOWN'); assertLeaseSource(heldRecord, 'HELD', beforeDisconnect, await api('/resources?limit=50'));
+  assert.equal(beforeDisconnect.modelRequestLeases.reservations.total, 1); originalModelReservation = clone(beforeDisconnect.modelRequestLeases.reservations.items[0]);
+  assert.equal(originalModelReservation.modelRequestId, originalHttp.request.id); assertModelReservation(beforeDisconnect, 'HELD', await api('/resources?limit=50'), true);
   save('unknown-original-dispatched-before-disconnect.json', { facts: beforeDisconnect, http: originalHttp, snapshot: await api('/resources?limit=50') });
   held.get('UNKNOWN').call.disconnectedAt = new Date().toISOString(); held.get('UNKNOWN').response.destroy();
-  unknownBefore = await until('原真实请求与节点 UNKNOWN', async () => { const value = await facts(original.id); return value.task.state === 'UNKNOWN' && value.resourceLeases[0]?.state === 'UNKNOWN' && value.requests.find(item => item.id === originalHttp.request.id)?.state === 'UNKNOWN' && value; });
+  unknownBefore = await until('原真实请求与节点 UNKNOWN', async () => { const value = await facts(original.id), modelReservation = value.modelRequestLeases.reservations.items.find(item => item.id === originalModelReservation.id); return value.task.state === 'UNKNOWN' && value.resourceLeases[0]?.state === 'UNKNOWN' && value.requests.find(item => item.id === originalHttp.request.id)?.state === 'UNKNOWN' && modelReservation?.state === 'UNKNOWN' && !(await api('/resources?limit=50')).holders.items.some(item => item.leaseId === originalModelReservation.localProcessLease.leaseId) && value; });
   assert.equal(unknownBefore.requests.length, 1); assert.equal(unknownBefore.task.budget.usedCalls, 1); assert.deepEqual(unknownBefore.resourceLeases[0].lease, originalLease);
   assertLeaseSource(unknownBefore.resourceLeases[0], 'UNKNOWN', unknownBefore, await api('/resources?limit=50'));
+  assertModelReservation(unknownBefore, 'UNKNOWN', await api('/resources?limit=50'), false);
   save('unknown-before-natural-core-stop.json', { facts: unknownBefore, snapshot: await api('/resources?limit=50'), originalHttp, originalCore: firstCore.identity, originalWorker: firstCore.worker });
   pass('A fully received original HTTP request became UNKNOWN after its response socket closed and retained its exact declared lease');
 
   phase = 'natural core shutdown and true restart'; await stopCore(firstCore); const secondCore = await startCore(); assert.notEqual(secondCore.identity.pid, firstCore.identity.pid);
   const afterRestart = await facts(original.id), restoredSnapshot = await api('/resources?limit=50');
   assert.equal(afterRestart.task.state, 'UNKNOWN'); assert.deepEqual(afterRestart.resourceLeases[0].lease, originalLease); assertLeaseSource(afterRestart.resourceLeases[0], 'UNKNOWN', afterRestart, restoredSnapshot);
+  assertModelReservation(afterRestart, 'UNKNOWN', restoredSnapshot, false); assert.deepEqual(afterRestart.modelRequestLeases.reservations.items, unknownBefore.modelRequestLeases.reservations.items);
   assert.deepEqual(afterRestart.task.budget, unknownBefore.task.budget); assert.deepEqual(afterRestart.requests.map(value => [value.id, value.state]), unknownBefore.requests.map(value => [value.id, value.state]));
   assert.equal(calls.filter(value => value.marker === 'UNKNOWN').length, 1); assert.equal(restoredSnapshot.used[resourceKey], 1);
   assert.notEqual(secondCore.worker.id, firstCore.worker.id); save('restarted-original-lease-restored.json', { facts: afterRestart, snapshot: restoredSnapshot, recovery: await api('/process-recovery'), oldWorker: firstCore.worker, newWorker: secondCore.worker });
-  pass('A new real core restored the original declared lease ID, request ID, owner, sequence and grant time without replay or budget refund');
+  pass('A new real core restored the original declared and remote model leases by exact identity, without the historical local process grant, replay or budget refund');
 
   phase = 'actual old process stop and historical coverage';
   const processChecks = [];
@@ -345,7 +362,8 @@ try {
     await page.setViewportSize({ width, height: 1000 }); const response = page.waitForResponse(value => new URL(value.url()).pathname === '/service/api/resources' && value.status() === 200);
     await panel.getByRole('button', { name: '刷新资源快照', exact: true }).click(); const snapshot = await (await response).json();
     assert.deepEqual(snapshot.holders.items.find(value => value.leaseId === originalLease.leaseId), originalLease); assert.equal(snapshot.waiters.items.find(value => value.requestId === restoredWait.waiter.requestId)?.owner.taskId, recoveryWait.id);
-    await expect(panel.getByRole('region', { name: '已持有租约', exact: true }).getByText(originalLease.owner.agentRunId, { exact: true })).toBeVisible();
+    const declaredCard = panel.getByRole('region', { name: '已持有租约', exact: true }).locator('.resource-records > li').filter({ has: page.getByText(originalLease.leaseId, { exact: true }) });
+    await expect(declaredCard).toHaveCount(1); await expect(declaredCard.getByText(originalLease.owner.agentRunId, { exact: true })).toBeVisible();
     await expect(panel.getByRole('region', { name: '待申请动作', exact: true }).getByText(restoredWait.waiter.owner.agentRunId, { exact: true })).toBeVisible();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const file = `restored-declaration-and-waiting-${width}.png`; await page.screenshot({ path: join(evidence, file), fullPage: true }); screenshots.push({ file, width, coreNumber: secondCore.number, sha256: hash(readFileSync(join(evidence, file))) }); save(`browser-restored-${width}.json`, snapshot);
@@ -355,11 +373,13 @@ try {
   pass('Final restarted production core and production Web showed the original restored holder and actual waiting task at 1440 and 430 pixels');
 
   phase = 'explicit original task reconciliation';
-  const reconciliation = { processesStopped: true, sideEffectsChecked: true, note: `Original Worker ${firstCore.worker.pid}@${firstCore.worker.processStartedAt} independently stopped; original core exited naturally; local HTTP service received original input ${originalHttp.call.inputDigest} then closed its response without sending output. Source and fixture external effects checked. Release only the original declared logical reservation; provider billing remains outside this evidence.` };
+  const reconciliation = await modelRequestReconciliationBody(api, original.id, { processesStopped: true, sideEffectsChecked: true, note: `Original Worker ${firstCore.worker.pid}@${firstCore.worker.processStartedAt} independently stopped; original core exited naturally; local HTTP service received original input ${originalHttp.call.inputDigest} then closed its response without sending output. Source and fixture external effects checked. Release this task's original declared reservation and explicitly listed original model reservation; preserve the UNKNOWN request and debited budget. Provider billing remains outside this evidence.` });
+  assert.equal(reconciliation.modelRequestReconciliations.length, 1); assert.equal(reconciliation.modelRequestReconciliations[0].modelRequestLeaseId, originalModelReservation.id);
   const reconciled = await api(`/tasks/${original.id}/reconcile`, reconciliation); assert.equal(reconciled.state, 'PAUSED');
   const originalReleased = await facts(original.id); assert.equal(originalReleased.resourceLeases[0].state, 'RELEASED'); assert.equal(originalReleased.resourceLeases[0].previousState, 'UNKNOWN'); assert.deepEqual(originalReleased.resourceLeases[0].lease, originalLease);
   assert.equal(originalReleased.resourceLeases[0].reconciliation.note, reconciliation.note); assert.deepEqual(originalReleased.task.budget, unknownBefore.task.budget);
   assert.deepEqual(originalReleased.requests.map(value => [value.id, value.state]), unknownBefore.requests.map(value => [value.id, value.state]));
+  assert.equal(originalReleased.modelRequestLeases.reservations.total, 0); assert.equal((await api('/resources?limit=50')).holders.items.some(item => item.leaseId === originalModelReservation.id), false);
   const nextHeld = await heldFacts(recoveryWait, 'RECOVERY_WAIT'), nextRecord = nextHeld.resourceLeases.find(value => value.nodeId === 'inspect'); assert.notEqual(nextRecord.lease.leaseId, originalLease.leaseId);
   assertLeaseSource(nextRecord, 'HELD', nextHeld, await api('/resources?limit=50')); assertHttpSource(nextHeld, 'RECOVERY_WAIT');
   await api(`/tasks/${original.id}/reconcile`, reconciliation, 409); assert.deepEqual((await facts(original.id)).resourceLeases[0], originalReleased.resourceLeases[0]);
@@ -368,6 +388,8 @@ try {
   phase = 'dependent node continuation and final original export'; gates.get('after-recovery').release(); const continued = await finishTask(recoveryWait);
   assert.ok(continued.facts.attempts.some(value => value.nodeId === 'followup' && value.state === 'SUCCEEDED')); assert.equal(calls.filter(value => value.marker === 'UNKNOWN').length, 1);
   const originalExport = await exportTask(original, 'original-unknown-task.zip'); assert.deepEqual(originalExport.records, originalReleased.resourceLeases);
+  const releasedModelReservation = originalExport.modelRequestLeases.find(item => item.id === originalModelReservation.id); assert.ok(releasedModelReservation); assert.equal(releasedModelReservation.state, 'RELEASED');
+  assert.deepEqual(releasedModelReservation.remoteLease, originalModelReservation.remoteLease); assert.deepEqual(releasedModelReservation.localProcessLease, originalModelReservation.localProcessLease);
   save('continued-and-original-export.json', { continued, originalExport, original: await facts(original.id), actualHttp: calls });
   assert.equal(git('rev-parse', 'HEAD').trim(), sourceBefore.head); assert.equal(hash(readFileSync(join(source, '.git/index'))), sourceBefore.indexSha256); assert.equal(hash(readFileSync(join(source, 'original.txt'))), sourceBefore.originalSha256); assert.equal(git('status', '--porcelain'), '');
   assert.deepEqual(modelErrors, []); assert.deepEqual(pageErrors, []);
@@ -376,7 +398,7 @@ try {
   result = { normalTaskId: normal.id, cancelledWaitingTaskId: cancelled.id, originalUnknownTaskId: original.id, admittedTaskId: recoveryWait.id,
     originalResourceLease: originalLease, originalModelRequestId: originalHttp.request.id, originalOperationId: originalHttp.operation.id,
     originalWorker: firstCore.worker, restartedWorker: secondCore.worker, originalBudget: unknownBefore.task.budget, screenshots, sourceBefore,
-    automaticReplay: false, remoteUnknownOccupancyRestorationVerified: false, originalSourceUnchanged: true, naturalCoreStops: true };
+    originalModelReservation, automaticReplay: false, remoteUnknownOccupancyRestorationVerified: true, remoteUnknownScope: 'ONE_ORIGINAL_WORKFLOW_API_REQUEST_SAME_DATA_DIR', originalSourceUnchanged: true, naturalCoreStops: true };
 } catch (error) {
   failure = error; const originalFacts = { at: new Date().toISOString(), phase, error: { name: error.name, message: error.message, stack: error.stack }, checks, actualHttp: calls, modelErrors, pageErrors };
   if (baseUrl && !current?.exit) {

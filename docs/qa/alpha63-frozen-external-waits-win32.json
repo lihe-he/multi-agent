@@ -1,0 +1,3640 @@
+{
+  "status": "passed",
+  "recordedAt": "2026-12-06T14:36:27.754Z",
+  "phase": "source, browser and final natural lifecycle verification",
+  "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\.runtime\\external-waits-hNLLK9",
+  "evidenceDirectory": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\.runtime\\external-waits-hNLLK9\\reports",
+  "outputManifest": "output-manifest.json",
+  "taskIds": {
+    "CANCEL_HOLDER": "8cf5bab0-e208-4818-b1dd-8ff14959849e",
+    "CANCEL_WAITER": "ec2a316f-3fb3-460d-80bb-7008993de33b",
+    "CONTINUE_HOLDER": "c7fb8adf-2355-4cba-ae29-bd76ab747394",
+    "CONTINUE_WAITER": "3404597b-da79-4151-8774-37515654ea69",
+    "UNKNOWN_HOLDER": "35df5e4d-e895-43ed-adf2-c269a64c8240",
+    "UNKNOWN_WAITER": "4bdbe2f3-a4b0-47ff-a2b3-f42535c39285",
+    "RESTART_BLOCKED": "4ba2b3d9-be5d-4bc1-9aa4-c69fed3327b1",
+    "AFTER_RECONCILE": "b32eb0cd-9d25-4d1e-a6f8-a588df7a0f4e"
+  },
+  "serverId": "96745733-7098-409e-8e44-1b5af5799d70",
+  "originalOperationId": "e65df0cda861fcb978ad86ee9f39207dc1665cbdb3950ea62bbda6930cff4b76",
+  "originalInvocationId": "948fe87a-b0ba-44c5-bdea-347d1a58cc0f",
+  "originalModelRequestId": "c7a8b4b5-bbd8-4517-94ab-5acbc18f746a",
+  "originalWorker": {
+    "id": "7c66e8ba-c8bb-4c1b-b264-f27c2f932c52",
+    "executionNodeId": "a74e350a-e0a5-499d-a9f4-af345737dbdd",
+    "epoch": 1,
+    "protocolVersion": 2,
+    "deployment": "LOCAL_PROCESS",
+    "pid": 64760,
+    "processStartedAt": "2026-12-06T14:32:09.362Z",
+    "startedAt": "2026-12-06T14:32:10.770686400Z",
+    "heartbeatAt": "2026-12-06T14:32:14.036189500Z",
+    "expiresAt": "2026-12-06T14:32:44.036189500Z",
+    "state": "RUNNING",
+    "platform": "Windows 11",
+    "architecture": "amd64",
+    "parentPid": 42792,
+    "corePid": 42792,
+    "coreStartedAt": "2026-12-06T14:32:03.123Z",
+    "processSessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+    "controlEnvironmentPresent": false,
+    "jvmOptionsEnvironmentPresent": false,
+    "controlPropertiesPresent": false,
+    "heartbeatSource": "CHILD_PIPE",
+    "lastHeartbeatSequence": 1,
+    "activeCalls": 0
+  },
+  "restartedWorker": {
+    "id": "08eb35fd-ffaa-4f03-981f-27343787e413",
+    "executionNodeId": "a74e350a-e0a5-499d-a9f4-af345737dbdd",
+    "epoch": 2,
+    "protocolVersion": 2,
+    "deployment": "LOCAL_PROCESS",
+    "pid": 15228,
+    "processStartedAt": "2026-12-06T14:35:04.223Z",
+    "startedAt": "2026-12-06T14:35:07.308810500Z",
+    "heartbeatAt": "2026-12-06T14:35:10.631747800Z",
+    "expiresAt": "2026-12-06T14:35:40.631747800Z",
+    "state": "RUNNING",
+    "platform": "Windows 11",
+    "architecture": "amd64",
+    "parentPid": 26200,
+    "corePid": 26200,
+    "coreStartedAt": "2026-12-06T14:34:59.470Z",
+    "processSessionId": "5097074e-b59f-469c-8f37-e0eeb3f566b4",
+    "controlEnvironmentPresent": false,
+    "jvmOptionsEnvironmentPresent": false,
+    "controlPropertiesPresent": false,
+    "heartbeatSource": "CHILD_PIPE",
+    "lastHeartbeatSequence": 1,
+    "activeCalls": 0
+  },
+  "originalBudget": {
+    "maxCalls": 16,
+    "reserveCalls": 4,
+    "usedCalls": 2,
+    "usedDevelopmentCalls": 2,
+    "usedReservedCalls": 0,
+    "developmentAvailable": 10,
+    "type": "REQUEST_COUNT",
+    "remainingCalls": 14
+  },
+  "originalMcpBudget": {
+    "maxCalls": 1,
+    "maxDurationMs": 60000,
+    "usedCalls": 1,
+    "committedDurationMs": 60000
+  },
+  "processEvidence": {
+    "recoveryBefore": {
+      "dispatchAllowed": true,
+      "pendingCount": 0,
+      "sessions": [],
+      "hasMore": false,
+      "coverage": "OBSERVED_ONLY",
+      "corePid": 26200,
+      "coreStartedAt": "2026-12-06T14:34:59.470Z"
+    },
+    "processChecks": [],
+    "workerProbe": {
+      "pid": 64760,
+      "originalStartedAt": "2026-12-06T14:32:09.362Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    "workerSession": {
+      "id": "105c347c-918f-4243-aaff-b414315e8e02",
+      "type": "WORKER",
+      "ownerCorePid": 42792,
+      "ownerCoreStartedAt": "2026-12-06T14:32:03.123Z",
+      "ownerCoreSessionId": "af120353-7ebd-465b-9bca-879e2480390f",
+      "state": "CLOSED",
+      "launchPhase": "PID_RECORDED",
+      "launchReceipt": "RECORDED",
+      "coverage": "OBSERVED_ONLY",
+      "createdAt": "2026-12-06T14:32:09.323375900Z",
+      "startRequestedAt": "2026-12-06T14:32:09.351580300Z",
+      "pid": 64760,
+      "processStartedAt": "2026-12-06T14:32:09.362Z",
+      "launchedAt": "2026-12-06T14:32:09.389628200Z",
+      "workerEpoch": 1,
+      "executionNodeId": "a74e350a-e0a5-499d-a9f4-af345737dbdd",
+      "workerId": "7c66e8ba-c8bb-4c1b-b264-f27c2f932c52",
+      "observedProcessesStopped": true,
+      "stopObservedAt": "2026-12-06T14:34:57.785089100Z",
+      "currentCoreSession": false,
+      "observedProcessCount": 222,
+      "unconfirmedProcessCount": 0,
+      "launchReceiptMissing": false,
+      "processes": [],
+      "recordedProcesses": [
+        {
+          "id": "072647cbde269020278e34ba258f22de10449bf93acf6ce84e370ab433f1a104",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 66880,
+          "processStartedAt": "2026-12-06T14:34:42.408Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 69520,
+          "observedFromStartedAt": "2026-12-06T14:34:42.343Z",
+          "recordedAt": "2026-12-06T14:34:42.497276900Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.421452600Z"
+        },
+        {
+          "id": "a5c6d233c8f1545bab2232e46893b603bf10c19da1e0297868ca17bf281ee423",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 69520,
+          "processStartedAt": "2026-12-06T14:34:42.343Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:42.410806700Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.421452600Z"
+        },
+        {
+          "id": "c864d15c83abfaf2701d0224dd1c08ab485ad7944e6a9338a31671cbd441800b",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 59608,
+          "processStartedAt": "2026-12-06T14:34:38.918Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:38.938625Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.421452600Z"
+        },
+        {
+          "id": "ac7f08d5d0aa6236e6883dec9e7b4da9c98b2a928cd21a925d2d93d2dfb7eefb",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 22888,
+          "processStartedAt": "2026-12-06T14:34:38.817Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:38.841057700Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.421452600Z"
+        },
+        {
+          "id": "0d557f5b2e67acbd1aec59c0908661d8712964b31a330e19fff00b91173ac575",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 30088,
+          "processStartedAt": "2026-12-06T14:34:38.715Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:38.735087900Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.421452600Z"
+        },
+        {
+          "id": "1981858da5b6b1b1d444632c7ca0ccb1903d3f3959a1d68af264aeec18aa9033",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 52484,
+          "processStartedAt": "2026-12-06T14:34:38.609Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:38.630216800Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.421452600Z"
+        },
+        {
+          "id": "4ea22cea944a8dcfa97d854489024fdd0194017e9a98b179660a7a550dbb4662",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 50252,
+          "processStartedAt": "2026-12-06T14:34:38.504Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:38.525023500Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.421452600Z"
+        },
+        {
+          "id": "a8ecd99230928cc03d9d3f18d6a9d41982f6a4eb4481fb684cfb61c2144ea87d",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 53080,
+          "processStartedAt": "2026-12-06T14:34:38.398Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:38.423428600Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "8584fc2f62c2f9622a203e59cc99228210d239d35d37a3fb65c1756f0b364353",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 19744,
+          "processStartedAt": "2026-12-06T14:34:38.289Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:38.306670400Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "7c06143c16df683d0c4a6853d301727ed5ea7260af62cc62296f65d6fbc656f4",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 34528,
+          "processStartedAt": "2026-12-06T14:34:38.164Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:38.184677Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "8c6c2a17f5aa0bb29ba37bf9399141820a0ff67bd141c45ece46b3dbe73c5afb",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 45660,
+          "processStartedAt": "2026-12-06T14:34:38.055Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:38.075370100Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "49f4cb46a37b8ee3ba64342d3b5e435133e5c6796ef69570d9909afac92db835",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 45512,
+          "processStartedAt": "2026-12-06T14:34:37.685Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 23284,
+          "observedFromStartedAt": "2026-12-06T14:34:37.625Z",
+          "recordedAt": "2026-12-06T14:34:37.753367100Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "dddb2b447ec54fa6c0a058c5176c17deb2acdf056df5ca0df4d0f9f08f3f4ede",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 60112,
+          "processStartedAt": "2026-12-06T14:34:37.643Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 23284,
+          "observedFromStartedAt": "2026-12-06T14:34:37.625Z",
+          "recordedAt": "2026-12-06T14:34:37.748379Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "bbfa9a962920347bf41c084698bb8696e133b2af43ddfeb7d81f404883cf7c25",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 23284,
+          "processStartedAt": "2026-12-06T14:34:37.625Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:37.644340500Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "0cb5c67f699c02e32deb2ab68d1689845d35267f479653e8b800470890093fac",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 45408,
+          "processStartedAt": "2026-12-06T14:34:37.504Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:37.522984300Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "810e8a907246b5e8c22ad3399f5c2e7e80a1b5a2e7def9fbb21a155eed321948",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 13144,
+          "processStartedAt": "2026-12-06T14:34:37.390Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:37.406355800Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "c1eb29a5b5cdb00a82ad4ca3ebad3c3a95ea7344b63fd815f89d7daa05b8ee61",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 16452,
+          "processStartedAt": "2026-12-06T14:34:37.282Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:37.304306700Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "0a29a89467c5f265838bd56759669a9429e3278416cc988373668fee3818bc97",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 30236,
+          "processStartedAt": "2026-12-06T14:34:37.150Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:37.170132600Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "6d80c85d41a37715f561eda2bcdd6750c7298f550cc79191e1e8426af8b98166",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 31228,
+          "processStartedAt": "2026-12-06T14:34:37.042Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:37.060238Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "a767706eebd524d27fec02f6de3fb7337ccdc5d6ff8ad13abab25c0e843583de",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 69584,
+          "processStartedAt": "2026-12-06T14:34:36.945Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:36.962976800Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "853222da8a4e45333e0616100521caa0fa527c5719045993738dca7f914bb728",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 39552,
+          "processStartedAt": "2026-12-06T14:34:36.834Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:36.857560800Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "ff58f097e8c0798146da2c795c4ff9e5199a72235177a2e5735bc36c87d29e4d",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 30788,
+          "processStartedAt": "2026-12-06T14:34:26.393Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 60608,
+          "observedFromStartedAt": "2026-12-06T14:34:26.374Z",
+          "recordedAt": "2026-12-06T14:34:26.471782600Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "5b3f9116fe2229377d2b081d68c31ff1fb9e88d7f0f7218fe474601513b1bf2b",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 60608,
+          "processStartedAt": "2026-12-06T14:34:26.374Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:26.392158400Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "dff8ccce413de04ae0b4db1ac673045963310e1237e81493c50ac052c8c60852",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 62628,
+          "processStartedAt": "2026-12-06T14:34:23.091Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 34624,
+          "observedFromStartedAt": "2026-12-06T14:34:23.083Z",
+          "recordedAt": "2026-12-06T14:34:23.122132900Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "1f8edba21bf1cddec7fcf30f4a1a84ef8ede2dedeb8676503da860b2940ad82b",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 34624,
+          "processStartedAt": "2026-12-06T14:34:23.083Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:23.089364200Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "7016bab0353af6ecd8bb18717311873744ef8f98d1329642c01ea64eb9cea1dd",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 26824,
+          "processStartedAt": "2026-12-06T14:34:22.968Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 38084,
+          "observedFromStartedAt": "2026-12-06T14:34:22.960Z",
+          "recordedAt": "2026-12-06T14:34:22.999063800Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "c863eed7576efa21d5fd023c0d5d25289a4998b3e2555ddda6044a331141aa23",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 38084,
+          "processStartedAt": "2026-12-06T14:34:22.960Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:22.966258100Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "9f56119f9ad3a4ad88821ca990bf5ede2725a9921328f0b2ca89965ed94ec139",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 46140,
+          "processStartedAt": "2026-12-06T14:34:22.865Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 13048,
+          "observedFromStartedAt": "2026-12-06T14:34:22.856Z",
+          "recordedAt": "2026-12-06T14:34:22.896765600Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "2dc16f37e7b541949f39764966195600fa617c1fa5a35a552855aa0d37fdd08d",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 13048,
+          "processStartedAt": "2026-12-06T14:34:22.856Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:22.862187900Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "5ef8bf0085d37f0349d2c4c0be06d7e72c1e118afa86179e672d8207fa03c717",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 25248,
+          "processStartedAt": "2026-12-06T14:34:22.759Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 55444,
+          "observedFromStartedAt": "2026-12-06T14:34:22.752Z",
+          "recordedAt": "2026-12-06T14:34:22.789205700Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "43afd015186ff94db5b6a835fdf675a1a4bbf85d91b9d2275a28c03c6da699e4",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 55444,
+          "processStartedAt": "2026-12-06T14:34:22.752Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:22.759014400Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "38d7cc026c6e2c0fc5227e45d915ac6da68951fefc9bdf5aa9b2021b25fb3fc8",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 19128,
+          "processStartedAt": "2026-12-06T14:34:22.650Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 54480,
+          "observedFromStartedAt": "2026-12-06T14:34:22.641Z",
+          "recordedAt": "2026-12-06T14:34:22.681906300Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "35733676ee2982349aa0bc481c1bc35f5c693d9e907a82df8994df10d14ce276",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 54480,
+          "processStartedAt": "2026-12-06T14:34:22.641Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:22.648624200Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "a01e95269fc8479dd68999e3ac2ddb605a9891eafefec33e88d830e78e9894b8",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 30196,
+          "processStartedAt": "2026-12-06T14:34:22.569Z",
+          "origin": "CORE_SNAPSHOT",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:22.599772500Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "0bbe92b77e24ce769a3150d2ed1340addd27cb82631e6b85f22921747b9997ce",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 56936,
+          "processStartedAt": "2026-12-06T14:34:22.537Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 29516,
+          "observedFromStartedAt": "2026-12-06T14:34:22.528Z",
+          "recordedAt": "2026-12-06T14:34:22.567484600Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.422455100Z"
+        },
+        {
+          "id": "d67a66e176c54cf44138301f28207301adbcccd97b44d27753bdf889bc335020",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 29516,
+          "processStartedAt": "2026-12-06T14:34:22.528Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:22.535125200Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "a910805a8c2367c895115635db704ef773cadd68adac2d9b9cbc68ddce5481af",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 22192,
+          "processStartedAt": "2026-12-06T14:34:22.420Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 45592,
+          "observedFromStartedAt": "2026-12-06T14:34:22.412Z",
+          "recordedAt": "2026-12-06T14:34:22.449686800Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "59e7ec67e50f882badafcfd5c2215cf6a78bf0615904380e49a0c16c014f0b77",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 45592,
+          "processStartedAt": "2026-12-06T14:34:22.412Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:22.418845900Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "314eb020a92205c7e24b4567f35099e75951b9ca752db0816f28de40aa775a28",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 19308,
+          "processStartedAt": "2026-12-06T14:34:22.288Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 39536,
+          "observedFromStartedAt": "2026-12-06T14:34:22.279Z",
+          "recordedAt": "2026-12-06T14:34:22.318654500Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "1698cc7d57206b9fc2f3895a9a0abf00edacca6b5be8c4ed4b3ffc6878b57246",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 39536,
+          "processStartedAt": "2026-12-06T14:34:22.279Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:22.285907900Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "9cd004ecd55134cc565a7edb07b15525eb04674c8c3aa2250d6bcda0835d47f9",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 35636,
+          "processStartedAt": "2026-12-06T14:34:22.147Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 20828,
+          "observedFromStartedAt": "2026-12-06T14:34:22.138Z",
+          "recordedAt": "2026-12-06T14:34:22.182401100Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "424774a21e874843cd44d0ce4db73b87173ad035692f8548c8a32cffb28dc669",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 20828,
+          "processStartedAt": "2026-12-06T14:34:22.138Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:22.144594200Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "24833276e1087eb9e51cd59c0388755f1234c2adac3c3c1cf4fcd3b6ff6e8b0d",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 3324,
+          "processStartedAt": "2026-12-06T14:34:22.066Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 54436,
+          "observedFromStartedAt": "2026-12-06T14:34:21.651Z",
+          "recordedAt": "2026-12-06T14:34:22.090866300Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "c5a90471e973f6ac7c0e2a5f51a72e1c88028fc3a55a65a9a4986029cfb9dcfa",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 8940,
+          "processStartedAt": "2026-12-06T14:34:21.879Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 54436,
+          "observedFromStartedAt": "2026-12-06T14:34:21.651Z",
+          "recordedAt": "2026-12-06T14:34:21.912016700Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "657eaee4e5bc5ba8718ca90216551cb6fff12c5df54f2b2d83dec4a23ae6f376",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 46892,
+          "processStartedAt": "2026-12-06T14:34:21.825Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 54436,
+          "observedFromStartedAt": "2026-12-06T14:34:21.651Z",
+          "recordedAt": "2026-12-06T14:34:21.908843300Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "09b1876e52d857df57485657f28d3f87e7daf03604ad1369b8052973c329ad86",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 38844,
+          "processStartedAt": "2026-12-06T14:34:21.768Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 54436,
+          "observedFromStartedAt": "2026-12-06T14:34:21.651Z",
+          "recordedAt": "2026-12-06T14:34:21.906844700Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "ad54d628f660dddb97a316639326c10923a2b3d0d8c713496516b0d1da792300",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 16648,
+          "processStartedAt": "2026-12-06T14:34:21.710Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 54436,
+          "observedFromStartedAt": "2026-12-06T14:34:21.651Z",
+          "recordedAt": "2026-12-06T14:34:21.903844200Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "43d97e4ab409016da6b312b2fb5426939e1bc86533b7e475adf1f505724714f9",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 37612,
+          "processStartedAt": "2026-12-06T14:34:21.664Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 54436,
+          "observedFromStartedAt": "2026-12-06T14:34:21.651Z",
+          "recordedAt": "2026-12-06T14:34:21.706606Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "58cc397ac2072bd747b1c6bf05ffed7ee003a6ba4d7f14ede591041f62a66619",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 54436,
+          "processStartedAt": "2026-12-06T14:34:21.651Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 64760,
+          "observedFromStartedAt": "2026-12-06T14:32:09.362Z",
+          "recordedAt": "2026-12-06T14:34:21.662162600Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        },
+        {
+          "id": "705a835e44660d5dda9418ae2441693e856213df69fa5ea0bc6dd5972eef997f",
+          "sessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+          "pid": 28532,
+          "processStartedAt": "2026-12-06T14:34:21.505Z",
+          "origin": "WORKER_PIPE",
+          "role": "DESCENDANT",
+          "observedFromPid": 47844,
+          "observedFromStartedAt": "2026-12-06T14:34:21.493Z",
+          "recordedAt": "2026-12-06T14:34:21.550452300Z",
+          "observation": "EXITED",
+          "observedAt": "2026-12-06T14:35:14.423455200Z"
+        }
+      ],
+      "processesTruncated": true
+    },
+    "recoveryAfter": {
+      "dispatchAllowed": true,
+      "pendingCount": 0,
+      "sessions": [],
+      "hasMore": false,
+      "coverage": "OBSERVED_ONLY",
+      "corePid": 26200,
+      "coreStartedAt": "2026-12-06T14:34:59.470Z"
+    },
+    "pendingSessionReconcileBranchExercised": false,
+    "independentScope": "OLD_CORE_OLD_WORKER_AND_RETURNED_RECORDED_IDENTITIES_ONLY; NOT_ALL_HISTORICAL_DESCENDANTS"
+  },
+  "screenshots": [
+    {
+      "file": "actual-holder-and-waiter-1440.png",
+      "width": 1440,
+      "coreNumber": 1,
+      "sha256": "0c0908fca60799abf33755b8a880bafb4e3b61fd22ce40be2e5be41d0499ee69"
+    },
+    {
+      "file": "actual-holder-and-waiter-430.png",
+      "width": 430,
+      "coreNumber": 1,
+      "sha256": "0f69e96e0ba81aa204bd8e26064f171349bb199d441a13b4a742f57d904c775f"
+    },
+    {
+      "file": "restarted-original-unknown-gate-and-writer-1440.png",
+      "width": 1440,
+      "coreNumber": 2,
+      "sha256": "4f6c73e4c4b608988fb8c06146501ab570a3dd313c7b0a7b13e3301693cc9eb1"
+    },
+    {
+      "file": "restarted-original-unknown-gate-and-writer-430.png",
+      "width": 430,
+      "coreNumber": 2,
+      "sha256": "8468e8c18ddfc64b9e0d510ecae640aa590ea0a5edfe023b0cce77a0bbc2506e"
+    }
+  ],
+  "sourceBefore": {
+    "head": "b1474b04081cf4f3c7f016db8e086c70f89bd72b",
+    "indexSha256": "9dd4ffc87ad3271f33b358261744eeff59b3a2b48184dddd5367165435a55801",
+    "originalSha256": "a737ddb5d6aff4e2a1ff99b69844bf2f2fd10a1ef1c294c68a0b6e96016be715"
+  },
+  "automaticReplay": false,
+  "volatileMcpWaitOrRemoteOccupancyRestorationVerified": false,
+  "originalSourceUnchanged": true,
+  "naturalCoreStops": true,
+  "inputs": {
+    "version": "0.2.0-alpha.63",
+    "platform": "win32",
+    "jar": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\target\\agent-workbench-core-0.2.0-alpha.63.jar",
+    "jarSha256": "0e5b728691833fe90d9b8fcaf80abd5329f5abf03cfd9bb9592b6b4e83ef031d",
+    "webDist": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\dist",
+    "jarBytes": 45293886,
+    "productionWeb": [
+      {
+        "file": "assets/TaskTerminals-BEqrQOqg.js",
+        "bytes": 360507,
+        "sha256": "aad973b3843001c5906bc57c2540cfb6f6543ed2e712fc197ca31875351b085a"
+      },
+      {
+        "file": "assets/TaskTerminals-BbT8zRoT.css",
+        "bytes": 8158,
+        "sha256": "cbbcf611656957e8adacaefc7849df70e70db93aa2a6832b5ed771534dddabe5"
+      },
+      {
+        "file": "assets/index-BnGk6jan.js",
+        "bytes": 701093,
+        "sha256": "e1add5b33afcf4a9872495a5a7239d0941b3f7a6f9f088edc8043c17b5c3ae43"
+      },
+      {
+        "file": "assets/index-qGMFAikX.css",
+        "bytes": 145616,
+        "sha256": "92d06a57d6247d916a2b886d8f5e28b1039be2334ec20f4c68e5fd2331d3299c"
+      },
+      {
+        "file": "index.html",
+        "bytes": 791,
+        "sha256": "e2dab27781f0904e79e5327cb33c8d5b714c09a5eec31329be0125ded6754e69"
+      },
+      {
+        "file": "theme-init.js",
+        "bytes": 3911,
+        "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70"
+      },
+      {
+        "file": "third-party/SOURCE-OFFER.txt",
+        "bytes": 1766,
+        "sha256": "b13f9c5d6c9e4d9563c63354720973c23f351c89ab404cda0dabb502ce9a1d2d"
+      },
+      {
+        "file": "third-party/THIRD-PARTY-NOTICES.txt",
+        "bytes": 467,
+        "sha256": "179d93e97c4de96898d86cd089402ab6f0e3db9741e740d2f4155ae7d0735d5e"
+      },
+      {
+        "file": "third-party/annotations-24.0.1/LICENSE.txt",
+        "bytes": 11352,
+        "sha256": "8c1e966c7855fb54027bcaf6ebe7a43abe4785791e8cf9148c363761d493d097"
+      },
+      {
+        "file": "third-party/kotlin-stdlib-1.9.22/LICENSE.txt",
+        "bytes": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "file": "third-party/kotlin-stdlib-1.9.22/NOTICE.txt",
+        "bytes": 482,
+        "sha256": "ea7099352103ade6a6918bc7efb00f8bcd43db0e76b2da2e83237c0bc0ff1b19"
+      },
+      {
+        "file": "third-party/native/OpenConsole-LICENSE.txt",
+        "bytes": 1116,
+        "sha256": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b"
+      },
+      {
+        "file": "third-party/native/winpty-LICENSE.txt",
+        "bytes": 1085,
+        "sha256": "c39e428064b4f3e4fe81a975bf0fd3b845922b431bc4d9a7ffc8bfb091981836"
+      },
+      {
+        "file": "third-party/origins.json",
+        "bytes": 5075,
+        "sha256": "87e8268ebdc74cbcb31c437c8e08682daa5715e2d9eb9f7d47c5a62c335856e9"
+      },
+      {
+        "file": "third-party/pty4j/LICENSE.txt",
+        "bytes": 11231,
+        "sha256": "3a4a6fe55f67f02b92be0ec9907e347de8ab5c8edf9214c5c8019e5820517884"
+      },
+      {
+        "file": "third-party/pty4j/NOTICE.txt",
+        "bytes": 421,
+        "sha256": "7f1b01b809cecc274e9a0aaeba288ccb36a18cb96a97b8cc1fde58c1e713e845"
+      },
+      {
+        "file": "third-party/pty4j/pty4j-0.13.4-sources.jar",
+        "bytes": 66477,
+        "sha256": "0669c0c5b41abb1c71a42730f4002895929c162371651b6f29bffb04da38ce01"
+      },
+      {
+        "file": "third-party/xterm-addon-fit/LICENSE.txt",
+        "bytes": 1103,
+        "sha256": "e256f01188af527e4d06d21d06fbf785ae9c50d4b328bf03cbe0ba7f0aa4228f"
+      },
+      {
+        "file": "third-party/xterm/LICENSE.txt",
+        "bytes": 1261,
+        "sha256": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd"
+      },
+      {
+        "file": "workbench-config.json",
+        "bytes": 26,
+        "sha256": "433a3723b05792349f41b5bbec0c12b136b0904a481bd81e1717173ab4e45874"
+      }
+    ],
+    "sources": [
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\external-waits-smoke.mjs",
+        "bytes": 71685,
+        "sha256": "7b4da3a76b7b5a3ecfc62cfe263008ed0f87e072a41feaf9c64cbecd34aeb13f"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\java-runtime.mjs",
+        "bytes": 1038,
+        "sha256": "2da702fe27c046c4af6776fd8db196bbe1be62b0fed35bfe790e24b4f386a282"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\team-smoke-fixture.mjs",
+        "bytes": 16334,
+        "sha256": "d25f4c0b05253f57b4b626432e8344e0a8297587f4f2e129c36315330ab97ab9"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\ProcessRecoveryProbe.java",
+        "bytes": 10213,
+        "sha256": "633c55a392cb4bda1bd1b3a1e4b6347eabbcd14b6507dd62f2ff67925b1b3268"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\model-request-reconciliation-fixture.mjs",
+        "bytes": 5472,
+        "sha256": "3fb53d5a72ec21e563ae49ae176e70d646184c4508114b7d3bcdf9fe91746196"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\package.json",
+        "bytes": 4339,
+        "sha256": "3b1f37bb12ee288fed2db627c3bd28be7caaec830d1978846461a846adb61757"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\pom.xml",
+        "bytes": 2996,
+        "sha256": "83dae1360562dd8eb650825150b9df04928da22bf3094442c82bcba8cb384cd8"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\package.json",
+        "bytes": 658,
+        "sha256": "78f218ad44332c572e661b3d8b024ce44f8378b71815af330409707302990dab"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\package-lock.json",
+        "bytes": 30564,
+        "sha256": "d96853a2dcff3f0310e1d32d0b8fcfd7b546febef78052224ff65359497a7e93"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\index.html",
+        "bytes": 685,
+        "sha256": "fc04605e3012a21e7caacfdd911d8cdc4a851de3b57ba38d32d5a69426bc2e73"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\vite.config.ts",
+        "bytes": 653,
+        "sha256": "87431b20dc47a8c84879cb1e0e2e983c8be637535030cde9c731d7e71a2c8585"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\tsconfig.json",
+        "bytes": 401,
+        "sha256": "17c8cd295e72131a9acbad4f2a39ecde43b93e8e7324ac8d759c93bbebb71857"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\AgentDefinitionMarkdown.java",
+        "bytes": 11589,
+        "sha256": "9bbdcf951d8c9bc7c92a7045c8aa8fc20e888f08f91856165eb7314ebb74ae34"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\AgentDefinitionTrials.java",
+        "bytes": 40175,
+        "sha256": "5f3ac97b17cb83c650933d304dd40ed3383491bcdcf4515c2de8ea8f54836bad"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\AgentPermissions.java",
+        "bytes": 5437,
+        "sha256": "689ad652b06e61cabce5449e59e050bf575fbac73e17998e38a77adc439dc0b8"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ApiErrors.java",
+        "bytes": 1727,
+        "sha256": "7145d3bb7ac039276895ff72edf7e69ced634f66b4776d93538e2cd8ec68a76e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ApiException.java",
+        "bytes": 321,
+        "sha256": "062ac9698433cd2629679d74b99f17445645f15f9881c704804608712cbb370c"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\BudgetPolicy.java",
+        "bytes": 1439,
+        "sha256": "3fa6bc1a2bae4a4f2b3738d982095e1f014fe2a05172257559403c6dca413629"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\CheckpointExportHistory.java",
+        "bytes": 8002,
+        "sha256": "09a91d077202e3e159a9c6e2fd1650caa6ac89e607115e54e122679232ce344c"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\CheckpointLedger.java",
+        "bytes": 20976,
+        "sha256": "ad7123c5b8b6ff0e5438ce781f5e21606ee8429c2e980b588c618c5b726fd8b8"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\CollaborationPolicy.java",
+        "bytes": 6772,
+        "sha256": "0ecffa3326248f85d1aea8ef211ba0bda416c5ac368bae14e68599bc5670d083"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\DailyScheduleTime.java",
+        "bytes": 1656,
+        "sha256": "4979cf1f5c52893f70975046de34f6161b8d1ba4d2632b42cce399277bc9b092"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ExecutionNodes.java",
+        "bytes": 11344,
+        "sha256": "22ea42117d12b5753f1549e4701ea9158763f3699eafdf3b54d3fd33afc0aaba"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ExecutionStore.java",
+        "bytes": 197354,
+        "sha256": "e22c6bca7e463aabfed7cbebf2244a8917a3005f53f1dc11346d2e07ec04fdd1"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ExecutionWorker.java",
+        "bytes": 747,
+        "sha256": "78d2e6747036e5063820920a2d12f9f97434f5969d6b83929f4735a794f897f5"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ExternalWaitDiagnostics.java",
+        "bytes": 2693,
+        "sha256": "65b8ff1277a97541300a39857be87d7769c7aeffec0deab040f97d519754a74e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\FileToolHistory.java",
+        "bytes": 14106,
+        "sha256": "7e1fca7fe0454d091a293643191f51c81123e15a116964926545f4a7a4f26a4c"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\Json.java",
+        "bytes": 2471,
+        "sha256": "0f1739eefb3977f8d463abd577f007f71bbf2f960bb596636a02040954ac0e62"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\LanguageAnalysisSupervisor.java",
+        "bytes": 42002,
+        "sha256": "25e2d0b289c68a04723653b4c94b91484161c4e456f0445db884302b720bf4fc"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\LocalAccessFilter.java",
+        "bytes": 5089,
+        "sha256": "6dea96f9f05f95d87291e3a09697acc00acc19b2d755efcce4563e2bbec5eb2b"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\LocalExecutionWorker.java",
+        "bytes": 16932,
+        "sha256": "346b954ca045782f72521ae806399354ceb269ab662522297d82bda6a83e3c02"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ManagedProcessLedger.java",
+        "bytes": 34256,
+        "sha256": "3a943079f6fc57f7d46e33b3f5d8b8c221310827e10e5f22362651c5eeb09f00"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ModelRequestLeases.java",
+        "bytes": 34230,
+        "sha256": "bd5d67620456d3631bfc6232cdf630656abd7fefdfdeccc20c0dea6354713f92"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\PersistentScheduleService.java",
+        "bytes": 31622,
+        "sha256": "62e24aa1b32a608c2cdc33b3fa7c412a100af9b43f7153f8d111aa333b9b66cb"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\PlanValidator.java",
+        "bytes": 4500,
+        "sha256": "60d9742b53b3d54f66adc641b94c40b655126b5703690f4e0aac119fbf80c091"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\PreviewCatalog.java",
+        "bytes": 12217,
+        "sha256": "3bdac663f906018412f9dfb5dbe6c13bad99716ae90ad47832aafb834bf90c0a"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\PreviewController.java",
+        "bytes": 1261,
+        "sha256": "53fb1ec80db788731c83bfced3cef70c2c2d7501b5c69a81e26d9c62f4e75828"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ProcessWorkspaceRuntime.java",
+        "bytes": 43871,
+        "sha256": "8bf0b389ff9e943085231b90e6e097658da069519d2576bedab979ec343a350e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ProjectDatabaseSources.java",
+        "bytes": 15832,
+        "sha256": "7a632e9a329663da9f045679fa0291833d41ba5d9bbe5eb701e2a207291dbdc7"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\PublicQueryService.java",
+        "bytes": 34751,
+        "sha256": "02d214687c9339da48caa96cb1add71eaaf7685ddb5be9d6508ed81450a68147"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\PublicSymbolCaptureAccess.java",
+        "bytes": 4191,
+        "sha256": "21bdc9cccfc10d43c82856202bb7c2c03485ccf09d53ac7c56ebaf36c6ab03d4"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\PublicSymbolLineage.java",
+        "bytes": 8591,
+        "sha256": "e0f382fba7233e23f4f80b4fa7be62528298c6966593008fb1b1879bd1a6c7a3"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\PublicSymbolQueries.java",
+        "bytes": 22114,
+        "sha256": "ca8d6dbeaed6d1f19d00caa848177ecbe4eb07aec4b484a698c9871f131cbe54"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\PublicSymbolRegistry.java",
+        "bytes": 16607,
+        "sha256": "bc1a4b20a5ee1d4219f6ead837d6c8db98047a92a252bd72116490d79c897c8b"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\PublicSymbolResultProof.java",
+        "bytes": 5962,
+        "sha256": "0182a7ceec6bb82a665723db64c50514a4b0dbf8d128ebd63a2e5ed3163ebb99"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\PublicSymbolVisibility.java",
+        "bytes": 10862,
+        "sha256": "62151835eb6138b16453eae97def86081fd064942525e68a352766f68231ccac"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\RequestObservation.java",
+        "bytes": 27054,
+        "sha256": "aa81c7e83e6ba5a9016cd1a6de312ebc5e6811efd2c103a78a5c1c35b693b987"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ResourceManager.java",
+        "bytes": 34641,
+        "sha256": "2bdd9410b3f60ce291bbe303970c31db44bcf87ef8f8e881b5b502beb65184d3"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\RetrievalDiagnosticsService.java",
+        "bytes": 29912,
+        "sha256": "b9675d201d58a1b6860ed5069aa2aa4fd37460c725ffc03dd58d88d512b8cf8e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\RetrievalLedger.java",
+        "bytes": 26880,
+        "sha256": "f5fc6f92c64d83271896d1247dcfcd37cadaf5833f0f5749269adcd0c79b7c62"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\RetrievalLedgerSchema.java",
+        "bytes": 11479,
+        "sha256": "3f8bfd2d8fc8c38665c3c7b91489c75c26151899fa448f8e4220f96f557dbf98"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\RetrievalPublication.java",
+        "bytes": 5624,
+        "sha256": "2c5bf03912b470f0d45b258e90d959bb5ca8e42e18305a3657625a68ac5d22d8"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\RetrievalQueryQueue.java",
+        "bytes": 9481,
+        "sha256": "508e77a727b7d47599cacfc226d1e181d51e0fc42558ee826059c40b44f06a06"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\RetrievalSourceBatch.java",
+        "bytes": 639,
+        "sha256": "c4025290593bdeb37dffb7ac3dbf35e9b028becc87f92510b56d64ac69a186ba"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\ScheduleController.java",
+        "bytes": 2124,
+        "sha256": "ed2eb076e0c3ed10ad1493b996207c06b73b0edfe7957a2abe490203f2daa6c6"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\SelectedRequestInput.java",
+        "bytes": 4615,
+        "sha256": "b666c5d09a3d49f1d46a66fc619997c207eec8b5215eb806969acb745aae3c0d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\SessionController.java",
+        "bytes": 3712,
+        "sha256": "36bb653f56502090837db1dc36a18b7883ef4673fa2f6aba961b3e522ff211f1"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\SourceAnalysisRequestBuilder.java",
+        "bytes": 5057,
+        "sha256": "f56cab512a0bc2c89e364d9d8b1d3109d4bee248bdc09e126ce64abe40271121"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\SourceAnalysisService.java",
+        "bytes": 25470,
+        "sha256": "53a6a4ab0e7c79dea55937a9a08e04958f132a48a71f1e479b98b036e8f772ce"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\SourceAuthorityResolver.java",
+        "bytes": 40543,
+        "sha256": "0d47ab4f94c996ad5ab592d5fbcd9a9c2fe34dc6373334918b2cda8d27d6b112"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\SourceRetrievalDiagnostics.java",
+        "bytes": 19386,
+        "sha256": "f4713f5a7e4225c4a00ed8ba885ebfa73b5fecfbb47271a9a30b59f3bdd4f16d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\SourceSnapshotCapture.java",
+        "bytes": 27394,
+        "sha256": "0e28f96815248e75b48fc38c9cb832e9cdfc16775821eb10a5f808dc0f8fe05a"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\SourceSnapshotMetadata.java",
+        "bytes": 21979,
+        "sha256": "25140902eab8694d239648cf120a38467d22311b04440666dc817e05f5d20e28"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\SourceSnapshotRegistry.java",
+        "bytes": 14251,
+        "sha256": "c506c60b18bb1c4eb34a9464977fc46f6a1781b3ae0f234a15b882f7d2ddce07"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\StageResourceCatalog.java",
+        "bytes": 17417,
+        "sha256": "b5645c709e700d461e7c719ccec7557d69f9b8b109e4271391681267414c5170"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\SymbolSelectionView.java",
+        "bytes": 14896,
+        "sha256": "74a51dd867b5fc2efd6a90b28b5e9fbee205a93b2825ab31b7aaf5719008d3b1"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\TaskDispatchQueue.java",
+        "bytes": 38166,
+        "sha256": "c3a5f0d2642a7498da9fc5d62dcc87645033c70f0a6f9317eada126695d62f95"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\TaskRetrievalSelections.java",
+        "bytes": 15527,
+        "sha256": "9d20719b5d4821139f1658fd209b269d87c080a88975d465edcdde8c4e6c0063"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\TeamCoordinator.java",
+        "bytes": 32893,
+        "sha256": "ea7f3cd1ff3bf914ee28b27450893c746b78c4c82ad230c0a37329a1ccc24003"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\TerminalController.java",
+        "bytes": 2984,
+        "sha256": "fde23aadcde4edd9a39a88cd9d306d4084539a6b5b977c5f94a12e7ed376d527"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\TerminalExportHistory.java",
+        "bytes": 8595,
+        "sha256": "b1be7fa4e85c2b55942b96c841352484d73a83c52affe5f5639ef68a9ca81c68"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\TerminalLedger.java",
+        "bytes": 33172,
+        "sha256": "fbec3fec075195ce217cd7e864c7ff4418942df987ec98a9f3714e44ab54d787"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\TerminalRequestBody.java",
+        "bytes": 2244,
+        "sha256": "ba46e74648fdcb70b4eb9d2037201eb9a620a9c8c9dbef79a49d16499ed0c4d4"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\TypeScriptAnalysisLauncher.java",
+        "bytes": 31080,
+        "sha256": "9b77e1875b62d20d4c411c2cae828747fddd3c2e4c420f6ee8208c72790fe4f9"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\TypeScriptAnalysisProtocolV2.java",
+        "bytes": 33440,
+        "sha256": "f0f8cc57ee87532a3dcb31961b99865e6881fe2d9a17bd88c0a8495aa6259901"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\UsageTrends.java",
+        "bytes": 9547,
+        "sha256": "3341a856d2e91d0c05fdc66a9e4be60d64f34371ec4c283e817d2d5dd9c191ed"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WindowsDescendantSnapshot.java",
+        "bytes": 3880,
+        "sha256": "04b4539a96052b87a201292a110f1ab10f06eb97ed6c3a62a0778e8344b64c93"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WindowsProcessSnapshot.java",
+        "bytes": 8785,
+        "sha256": "32cc5d92c6c78ce9e36075aa0f73a84a44d0ccc3bb08400a6706620fd61dfd98"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkbenchApplication.java",
+        "bytes": 1411,
+        "sha256": "f4b157fa0fe5ea34fc0bac8427e25d87951f1d306425070419442a1052bba961"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkbenchCatalog.java",
+        "bytes": 42102,
+        "sha256": "b8992e329a8b93894b45c7355fdaaf9db5a3bc60aed9f8abc90ab983d5f969e3"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkbenchController.java",
+        "bytes": 55037,
+        "sha256": "585e5c11f93a2d5e5a528c0404f4eac1040c49a41ef8d254e889e7a26fe8b62d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkbenchEngine.java",
+        "bytes": 135508,
+        "sha256": "ed48762ab4be3dc9b303204bd5fc30fce3850812ef5e8dbd1c0d3d1bafb8e28c"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkbenchVersion.java",
+        "bytes": 1231,
+        "sha256": "f85900539c811a04e9066d3b93822d4903359decc8a8a739dab5098e850d9c45"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkerLedger.java",
+        "bytes": 25386,
+        "sha256": "2b27088601c3636e12e0951ecdf622d7d54b38ce2099d857863bc8161304043e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkerProcess.java",
+        "bytes": 18654,
+        "sha256": "5ad48e073f8a963dbd93513eccfa6dc2677ddf61ccb231bdabb49526756154aa"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkerProcessMain.java",
+        "bytes": 37188,
+        "sha256": "616e22f945715fe78539760b1f7a3442b942000f1a8439223b3e078a09e746c9"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkerRpc.java",
+        "bytes": 10078,
+        "sha256": "08570f5e8a9f3174d4d355fa789293391082fdf273ad3334f9c45fd902bb8572"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkerWire.java",
+        "bytes": 2917,
+        "sha256": "1636b650f5487d491cadc33f1f6d4b146a8c9da807a5ad032d79c3d324344203"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkflowCatalog.java",
+        "bytes": 37154,
+        "sha256": "7f063874e6bb10ae73a08dcc737b67d64de9e48bb04d74ed4724dcc8222749a4"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkflowCoordinator.java",
+        "bytes": 40699,
+        "sha256": "2cc49da6b90c6ed83e7254c4fb5cf10eb1546ff0c7e352835de1e1233588ed35"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkflowDsl.java",
+        "bytes": 11516,
+        "sha256": "edf85b3e1e91a8bc61205c500e4c2be958bf64a24b6a985783167ad68d9ed433"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkflowLedger.java",
+        "bytes": 29698,
+        "sha256": "38890a52bb232cb5c0cef8683919297ebefcaf53ab50290c04ae21aa23e61d1e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkflowNodeStateMachine.java",
+        "bytes": 9737,
+        "sha256": "30e39d3c9dbc7774c48c07604f2727b8ca86068b42898ff9ea8a6f3c3314c8ab"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkflowProposals.java",
+        "bytes": 20901,
+        "sha256": "11e2a632bae957dfe949d4e9c750e3791870ef924a2796092b6ab3ec0fb03ebf"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkflowReflectionGate.java",
+        "bytes": 6436,
+        "sha256": "3cfd0cc4ca9d1606d2498773f4fcf2eb706318ed0e43463f5928172e42022945"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkflowResourceLeases.java",
+        "bytes": 22337,
+        "sha256": "bf3d13e950233318dc238b5aa03cd12aff851cd890861820fa1534bcb880c8a0"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkflowStageInputs.java",
+        "bytes": 15427,
+        "sha256": "da37a5458834de464c885334b64e65d9baaf9092f3cd2498108a0d3686b2fa02"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkflowTemplates.java",
+        "bytes": 5613,
+        "sha256": "23ab068b833e4f6a9459a82681556e10542f265d1e35da4a7fe84cd42c2b83cc"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\WorkspaceWriteLedger.java",
+        "bytes": 14119,
+        "sha256": "47d70681f08034c0d8b914db0fb823f387cbea0595e85d777f6b0d4796992ee4"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\mcp\\McpAccessRegistry.java",
+        "bytes": 3791,
+        "sha256": "f63dd07812eeb876359718af9efb835805f333c159a532a88510f5311a1947b8"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\mcp\\McpController.java",
+        "bytes": 13044,
+        "sha256": "aba9e3739c9b5861851ad83376f685a5382aa31e0ce57e935b07a1cd499c0826"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\mcp\\McpInvocationRegistry.java",
+        "bytes": 7297,
+        "sha256": "2ecd5a5100e8d35e9f39552436b3b8568fa48e52ebc5263079387739c043d407"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\mcp\\McpManager.java",
+        "bytes": 39562,
+        "sha256": "bac1d1d80fa75584ccdd58449ae33e4c0cb413ffb5270965a5fe6e0ac0bd481f"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\mcp\\McpTaskPolicy.java",
+        "bytes": 12333,
+        "sha256": "9e649ae1c9a378deb9ed90bc24dd0339245c0b447c30e0a17794056d8b409018"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\mcp\\McpTransport.java",
+        "bytes": 21064,
+        "sha256": "34b8ed96fad9293878c61546e87c7d540d16fedb8612dfde2af48638b4d2137e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\mcp\\StageInputMcpController.java",
+        "bytes": 6618,
+        "sha256": "7b29049d28c9abb46ff118715a406f274226a0fde32b0b3f0fb67db8e87a651e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\mcp\\StageInputMcpRegistry.java",
+        "bytes": 7533,
+        "sha256": "77ec4b8ddb793cb1faeb4bf0dd0dad27093421244770d83e96e967e4fa63ba0a"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\ConditionInput.java",
+        "bytes": 3223,
+        "sha256": "c7f540f025d30982c0dd17a818697e64cf9ce094e6da8d066cb62c7bca15fde3"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\FollowupOperation.java",
+        "bytes": 689,
+        "sha256": "3f5ee453c97ffb54377b3c13928dc102ec1529b26c9bd5610821ff04ddd314fa"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\FollowupRequest.java",
+        "bytes": 2979,
+        "sha256": "02fe0f18a9d4e8f531cf696368cb99543887facdc18ad90359ea9a6d6961b135"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\PublicQueryCondition.java",
+        "bytes": 420,
+        "sha256": "3fbcc29924f5b41bb82a2ed0929a50b8e09b76581da8adb35cdb1afd1fd1385b"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\PublicQueryConditions.java",
+        "bytes": 2278,
+        "sha256": "572a68623c320950833ba85231c65a27aace16d2ff1194b4c92206517c4da847"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\QueryAuthorities.java",
+        "bytes": 1706,
+        "sha256": "1e8d5986bcfc7b19ff14308ed0447bbaeca24a44fed822e95f206c4e46cd9e77"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\QueryAuthorityJson.java",
+        "bytes": 7653,
+        "sha256": "c4080e314786f974489364bc3d3ffa3034f8bd72c7a560953692b23cfa86e6b0"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\QueryAuthorityResolver.java",
+        "bytes": 17531,
+        "sha256": "6c1b5270755978b82db5bc8e09d76681d33652b845ffe7948a389765ec0a081b"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\QueryCapabilities.java",
+        "bytes": 2066,
+        "sha256": "af12c797823580dd02cc6210bd7c2602b7da02b6a852a4debd02be6d2c129752"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\QueryCondition.java",
+        "bytes": 6136,
+        "sha256": "1d040ac0202b60e4104b95067bbcabac21456ccd9609804ac68385732b663f05"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\QueryCoordinator.java",
+        "bytes": 11980,
+        "sha256": "253348e3d3e8ffaa5307cd9d850fac3a9cbb0c61e67ae972e0b3f05a63b3e615"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\QueryPathScope.java",
+        "bytes": 2218,
+        "sha256": "755b587382d560290f24da64a4f6c94dce73eb7462139feb6e3bf8acead97d54"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\QuerySubject.java",
+        "bytes": 8270,
+        "sha256": "92599ca59b3106f2bb4fdf8a91d627902fd824957bc904d27bfa6cfc39ee567f"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\SymbolFollowupCondition.java",
+        "bytes": 2948,
+        "sha256": "5cf34f04db091ebaa8206c5ed6540dcf8132b83b552437527897b24b209a723c"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\TaskQueryPolicy.java",
+        "bytes": 5536,
+        "sha256": "6e651b56a42d042af2abb30b628b29f0fd26ffc81d9e98fd74c9dccf168f2918"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\TaskQueryWorkspaceVerifier.java",
+        "bytes": 8906,
+        "sha256": "e301ab67ca30408509f30b218c4eee48dac41009357edc399004db59be35d39e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\publicsearch\\TextSnapshotCapture.java",
+        "bytes": 37787,
+        "sha256": "c7cb0dbc4c91967bc28ccfd35384197ef15a8381ddb7abd75dfc49d8d0e0e257"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\AgentToolSession.java",
+        "bytes": 987,
+        "sha256": "735adfebe11c188c763a4cbade68481cd12385a93002f77fd6d011662eab7a87"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\CheckpointRestoreRejected.java",
+        "bytes": 351,
+        "sha256": "ae36d6345f29bb2600e5f5c9cc47535f8c0d589062cd2779bb05dd6719be3434"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\ContextCompaction.java",
+        "bytes": 10205,
+        "sha256": "30bed059084e57cf70ee0a71c64fef0775229317c343718653d8f17bf23668ff"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\FileEditSession.java",
+        "bytes": 14484,
+        "sha256": "2e0c163777e8f35ebe5f33e8f70ae8922902706ee01bb1633f7091eabf231931"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\GitBlobBatch.java",
+        "bytes": 5093,
+        "sha256": "1987e99126e20238c1cde54b4214052dcdddb98592ee2bd0aaaf7e24d12ed0aa"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\GitDiffView.java",
+        "bytes": 25617,
+        "sha256": "4ae4f43b2a0ce32b8cfb5ca23126361ec23f0ac9d3aa916dcec6fc719a13e09a"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\GitWorkspaces.java",
+        "bytes": 19434,
+        "sha256": "e528cd0cd7cf80a319e03df29fccbf9385d19def19eadd3a1ea7b3fd17c936fb"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\LinuxBubblewrapSandboxPolicy.java",
+        "bytes": 17414,
+        "sha256": "39ddf8e0752b1fa4235c0f47c6f9a1e239cd8cb285b59fcdaf29b97c7e4fee96"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\LinuxSeccompFilter.java",
+        "bytes": 5452,
+        "sha256": "314f36c822be6b2da8820098575e7e7dec3eb1e3d7ae5083bbdd6a51efb72e24"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\ModelCallObserver.java",
+        "bytes": 2628,
+        "sha256": "f61cea86e85d115619e4021b069ac78ff91bb58c870a858fa5759e3458e79bfa"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\NativeCliReceipt.java",
+        "bytes": 20661,
+        "sha256": "a5b7d2599713a4deab30dc3d042d67d4fd2a7f01f62da73afc427d6416464b8c"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\NativePtyBundle.java",
+        "bytes": 11875,
+        "sha256": "78f8dc1c9110b9f01bbdb0d81ad10bfbcc2690663a6a2eae86494340ebcd750d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\NativePtySession.java",
+        "bytes": 29680,
+        "sha256": "2a88abbd9d908a58ccaeea36def7ce5604981f76676eb7862829b9a165e649d1"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\NativeSandboxPolicy.java",
+        "bytes": 3098,
+        "sha256": "096a52762c37420de6d80c5eb832231ea1fd898523f18fdce479a21afe645cdf"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\OwnedConPtyInput.java",
+        "bytes": 4660,
+        "sha256": "688e45ab9cde58ce5ed2e254c656678d08d78c9738e55d81c5f06ee0ca4e03ef"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\SourceCaptureFiles.java",
+        "bytes": 8327,
+        "sha256": "aeff6c004bb93ac4a348045cc5cdfbb7c87e046a749274d6ca7dccb02318309e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\SourceObjectStore.java",
+        "bytes": 23807,
+        "sha256": "0191ba734a56f987ff291ba60eb3dc2fa311a6dd9fc144015d43e023de7bf436"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\SourceToolMessage.java",
+        "bytes": 1556,
+        "sha256": "fab4ceda5870404ee958fbeeffa2bbff519309c75c7cd0a8ac1f924c66c7a8a8"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\SourceWorkspaceIdentity.java",
+        "bytes": 568,
+        "sha256": "a7d10ef6c441f1916c6c051d3823bd9adb407bfb9f3dc5dbad1916fe4547388d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\TerminalOutputArchive.java",
+        "bytes": 17743,
+        "sha256": "3cb4b79b622da1fb038743dd8e9e450647b872ddb795db77d0f8a65e4ed23a12"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\WorkspaceCheckpointArchive.java",
+        "bytes": 50350,
+        "sha256": "c126538e41f1effe0af6073a9eab397aeccd247a1e889e42d28a8f11102c4fbc"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\WorkspaceCheckpointOwnership.java",
+        "bytes": 7349,
+        "sha256": "6744090889e9d3f6e70bac38816771e9712f80aa067a10bbdbd3338756d5e448"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\WorkspaceContentSnapshot.java",
+        "bytes": 725,
+        "sha256": "99ecd6232333ed76d9d6ed6f7655b747f4a170585465744c22efde9276fafa79"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\WorkspaceFileIdentity.java",
+        "bytes": 4599,
+        "sha256": "363b6c0310d3a846c506208d12920340df9b0e0f907444d5f86862db9dafcad3"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\WorkspaceRuntime.java",
+        "bytes": 147801,
+        "sha256": "ba3438ad068eb32110a89c2e147151156e70feb340a2ff01963da2557b468b84"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\WorkspaceSelectionConflict.java",
+        "bytes": 375,
+        "sha256": "b2116022762bc850a02102b7cba3423caab945ea9d5bcb161cc0ccdbea461195"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\WorkspaceWriteGuard.java",
+        "bytes": 19338,
+        "sha256": "ecee6413ef6c85651054e22d36c9ca36151d39920f4840e5556fbaeae60e4360"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\application.properties",
+        "bytes": 437,
+        "sha256": "63c626160add9f4156c1c2c31ebbcfb3e2293a6a6cf5a954b541a89190626e39"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\symbols\\typescript-worker.cjs",
+        "bytes": 44386,
+        "sha256": "43e5f4584bdfdbf1adfb293aaa0b4d32aec1fada7b6d4ed02b6e1a50e9b0b195"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\terminal-native-inventory.json",
+        "bytes": 4724,
+        "sha256": "c68e89bbfbfc7f11397242a111dfd2a2ce322fdd20ae2669b6199e329773ecd9"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\SOURCE-OFFER.txt",
+        "bytes": 1766,
+        "sha256": "b13f9c5d6c9e4d9563c63354720973c23f351c89ab404cda0dabb502ce9a1d2d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\THIRD-PARTY-NOTICES.txt",
+        "bytes": 467,
+        "sha256": "179d93e97c4de96898d86cd089402ab6f0e3db9741e740d2f4155ae7d0735d5e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\annotations-24.0.1\\LICENSE.txt",
+        "bytes": 11352,
+        "sha256": "8c1e966c7855fb54027bcaf6ebe7a43abe4785791e8cf9148c363761d493d097"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\kotlin-stdlib-1.9.22\\LICENSE.txt",
+        "bytes": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\kotlin-stdlib-1.9.22\\NOTICE.txt",
+        "bytes": 482,
+        "sha256": "ea7099352103ade6a6918bc7efb00f8bcd43db0e76b2da2e83237c0bc0ff1b19"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\native\\OpenConsole-LICENSE.txt",
+        "bytes": 1116,
+        "sha256": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\native\\winpty-LICENSE.txt",
+        "bytes": 1085,
+        "sha256": "c39e428064b4f3e4fe81a975bf0fd3b845922b431bc4d9a7ffc8bfb091981836"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\origins.json",
+        "bytes": 5075,
+        "sha256": "87e8268ebdc74cbcb31c437c8e08682daa5715e2d9eb9f7d47c5a62c335856e9"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\pty4j\\LICENSE.txt",
+        "bytes": 11231,
+        "sha256": "3a4a6fe55f67f02b92be0ec9907e347de8ab5c8edf9214c5c8019e5820517884"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\pty4j\\NOTICE.txt",
+        "bytes": 421,
+        "sha256": "7f1b01b809cecc274e9a0aaeba288ccb36a18cb96a97b8cc1fde58c1e713e845"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\pty4j\\pty4j-0.13.4-sources.jar",
+        "bytes": 66477,
+        "sha256": "0669c0c5b41abb1c71a42730f4002895929c162371651b6f29bffb04da38ce01"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\xterm-addon-fit\\LICENSE.txt",
+        "bytes": 1103,
+        "sha256": "e256f01188af527e4d06d21d06fbf785ae9c50d4b328bf03cbe0ba7f0aa4228f"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\third-party\\xterm\\LICENSE.txt",
+        "bytes": 1261,
+        "sha256": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\src\\main\\resources\\workbench-build.properties",
+        "bytes": 26,
+        "sha256": "a05491a42096ba89d5c2c8427789ba36886319067180e433df3ad3fe569dd458"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\AgentDefinitionCandidateDialog.tsx",
+        "bytes": 27792,
+        "sha256": "9c403190155ab0d3b69ea0376ce1a06a6370e9242b63d0d3e2ca77eee28e20a7"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\AgentDefinitionCandidateList.tsx",
+        "bytes": 3220,
+        "sha256": "fb76357161695c07bc3b3f2ba3cf360534f8cb3022450fda2e328f739dc6a4d5"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\AgentDefinitionVersions.tsx",
+        "bytes": 14409,
+        "sha256": "3d75243496d01aa134467632d8ff444bcb97ec50f5eb263cf08376239c3f259d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\AgentDefinitions.tsx",
+        "bytes": 21089,
+        "sha256": "17ab58617bfd056d80b7b31bae609e19a82dff837dc28f89310b7fa0b1fcfbb5"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\AgentRuns.tsx",
+        "bytes": 4666,
+        "sha256": "5aaa3c0c4f136229eb8e2916f837fbd00070ff0164faa994267cf07951d53bf3"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\App.tsx",
+        "bytes": 44245,
+        "sha256": "dbd2f169e84bd9d7462540ee7e28e683d0b898378cff4f4de3b23052fb8df714"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\Appearance.tsx",
+        "bytes": 2474,
+        "sha256": "8aab4b980a71871b0a5a419af08dabeb7f9f6cd742d9a613da6c3b4ab2989cfd"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\Checkpoints.tsx",
+        "bytes": 13269,
+        "sha256": "a59bbbe00d69e582fa9d67c9a1781b4ab0ac81fa5ade0146d1889226a79ce625"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\DefinitionCandidateCreation.tsx",
+        "bytes": 6256,
+        "sha256": "df6915ee4742ef03025355887383008a6f6547a5dac9341fff08f90ca5d67360"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\DelegationContract.tsx",
+        "bytes": 1621,
+        "sha256": "33fb06c2e86c42bdfcefb76c300855162bdab7fef1b6d31ad8e4e2d3290735e5"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\DiffView.tsx",
+        "bytes": 12447,
+        "sha256": "c5c63b7450ae4af634996356605af7fcd4394f2de00c5d9c81096c21fedac67d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\ExecutionResources.tsx",
+        "bytes": 8172,
+        "sha256": "1d04e36f9f4ac321bcb623b5eda34b25a2b7a4e4b789261fa61719b275e46c0d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\ExternalWaitDiagnostics.tsx",
+        "bytes": 12186,
+        "sha256": "33277e7a48537940a24483b81aa6c56618e829e60723f39b382ee1d4a5a857f4"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\FileToolOperations.tsx",
+        "bytes": 10463,
+        "sha256": "b500d84c0c3ebb0c788836c2133ebb9f40e90df73006e70b145c456322890272"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\McpPanel.tsx",
+        "bytes": 9129,
+        "sha256": "094f658e7aa03bfc3dcfb77ebc551dd3f87782ecc6e3dc0b64e5191a3cd86610"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\McpProjectAccess.tsx",
+        "bytes": 6814,
+        "sha256": "0eedfa6a9753669e823de42e6023d7a518148e382bd18236c8ee91db7dc529a0"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\ModelRequestLeaseDiagnostics.tsx",
+        "bytes": 8203,
+        "sha256": "6fb228314025c617d25d22a92d0401dcc8ce2f590a7071da54ba3a66112eb39b"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\ModelRequests.tsx",
+        "bytes": 10471,
+        "sha256": "be2932667b8136dda1023c2972c942981a0aaae7b7dd67e5fc63709cb3622870"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\ProcessRecovery.tsx",
+        "bytes": 8878,
+        "sha256": "38497fefc7879ea44524d60e4f77398344b1758b04d9f683df474fdc8a17aab9"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\ProfileImport.tsx",
+        "bytes": 2715,
+        "sha256": "ba911330410870ce2e570ac520c53fba29145ebed3677eb3db7f2b6892a16f2a"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\ProjectQuery.tsx",
+        "bytes": 31003,
+        "sha256": "fd30d963e36b3a2b4080e5170eb3d392cc1ebc9e706a26d5776f7792c9cda8d5"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\ResourceDiagnostics.tsx",
+        "bytes": 13303,
+        "sha256": "4689cbbb1700e72c2f902584cf9fc495daa94a87b18ec49e7945f58e10c5dda4"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\RetrievalDiagnostics.tsx",
+        "bytes": 20451,
+        "sha256": "4639c0c99ab5690c22609c67e2ed9c9fffc480525db1b5dab1f39ac672791d75"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\RetrievalFeedback.tsx",
+        "bytes": 10402,
+        "sha256": "eefcfc1d5a7ce87f9ac68965d0f694fa8193be9266afa550409fe437978d8673"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\RetrievalSelection.tsx",
+        "bytes": 1875,
+        "sha256": "dd226d8b1d07c03b8d501ae6b172a3a80c3cae5bb85e2e7f2c59e201ed21fa63"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\ScheduleManager.tsx",
+        "bytes": 22939,
+        "sha256": "57bd39efd378aaae153c464761a9f9ebf1740ca6d83d4771b9ad45211c24b3dc"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\SessionWorkspace.tsx",
+        "bytes": 33561,
+        "sha256": "38da35ad6ffeab5f06c79d3891c66901282e1c792703eeb7ef0c93ab3a76fabd"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\SidebarLayout.tsx",
+        "bytes": 16925,
+        "sha256": "744d60fcc502b2fe1053ae0b175f224f74073d52d2e56ecf69c9d79c3d038d0e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\StageResourceDetails.tsx",
+        "bytes": 4464,
+        "sha256": "d33475426fb525e954f61c4bc883ef00f0cc777c50e53f70f5c7ed7b32dfa7e5"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\StageResourceRegistry.tsx",
+        "bytes": 13010,
+        "sha256": "599b8d04ee0e217514da26d8814c8d577a0e90e929e8beb6202de4e477ff725c"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\SymbolRelations.tsx",
+        "bytes": 12542,
+        "sha256": "afedf6ff9cb8f3ac7da2be2e994fb8782bbb95f28ab21a87d2db6ea5215eef9a"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\TaskDetail.tsx",
+        "bytes": 27692,
+        "sha256": "befae753e02bbadbdf9d58eaa3387e51f70ad263bb7a5dc53d685b9c62cf4a31"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\TaskExecutions.tsx",
+        "bytes": 5112,
+        "sha256": "fe75dbb4e66f56e8f177364b359f62ffaa05f1549b0be3855abe7499e81d1871"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\TaskReconciliationDialog.tsx",
+        "bytes": 12636,
+        "sha256": "39dd2c74023f6db123343f8060369ef11e177ac7988897d7d46ba451e43f130f"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\TaskTerminals.tsx",
+        "bytes": 25476,
+        "sha256": "e5668804ae5e2214829e89ffe50bdbf224a9f2444c7da04fcb04118033251187"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\TaskWorkflow.tsx",
+        "bytes": 23768,
+        "sha256": "759f27f6b7debb6923ba420edaafc0af21f213aa7444a31e66ce269f5cd7d1d0"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\TeamPanel.tsx",
+        "bytes": 11476,
+        "sha256": "c5d0eef183ba9b17f964e23b2e1725e10f1f5306f48f2ca24e31ff967b6871ec"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\UsageTrends.tsx",
+        "bytes": 20759,
+        "sha256": "b486a518527b0be9dbe0f01884982cf0458079599dc0a49853eec305a6b97806"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\WorkerActivity.tsx",
+        "bytes": 9378,
+        "sha256": "458e7cf944f750b9a9ffa8dd0416f32d83a9b7865fbf7512a34e3186f2528d2f"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\WorkflowLibrary.tsx",
+        "bytes": 20900,
+        "sha256": "277d80f84bb66b291de191216937113a9266412ff09cd42174228298db2a9e81"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\WorkflowPicker.tsx",
+        "bytes": 17346,
+        "sha256": "7f51ba84f30a6f51c1483b4796f814de4873f62d08184fa0aef45b6976d16b44"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\WorkspaceContract.tsx",
+        "bytes": 4061,
+        "sha256": "709025bdecec9847a61d1e685aba1a78af07e1b6f03c07fb74aa199dff588974"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\WorkspacePicker.tsx",
+        "bytes": 4817,
+        "sha256": "f199ef36e9cc33957ea66f7d5874c4f7ccf6fa5d0260008b7389f49894e6e483"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\WorkspaceWrites.tsx",
+        "bytes": 4822,
+        "sha256": "ad9bd8c6a851d3bfddbdf0c3092caa441cb43e0407b1adbcfa9dd6758e71b487"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\agent-definition-candidates.css",
+        "bytes": 2494,
+        "sha256": "28614b6b6ef051eaca1ddbec70c7a54ddb20bdefc073efe0e95b3727e133ae5c"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\agent-definition-candidates.ts",
+        "bytes": 18078,
+        "sha256": "49bdda1109b98c46b33dddd06a4c4806e46d7849e59aa836c05ba82ce94cc32d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\agent-definition-versions.css",
+        "bytes": 1742,
+        "sha256": "410c63418876b52f9e1f63908f34e409891a96e5dd7f01be8e5fb8bb10c4bac0"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\api.ts",
+        "bytes": 5840,
+        "sha256": "5a809f015ad0d682114b2b2d97aa9bb59caa4c4653f5e1bbe752bc0b6d62bd32"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\appearance.css",
+        "bytes": 3896,
+        "sha256": "80d77a7b30f327834af70d306b6d5c6206e5c2f067b2f466c4cae20d82a04f4d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\browser-storage.ts",
+        "bytes": 362,
+        "sha256": "78fbb382c3ff020e2425cf2f23c0967bc4f429290dc20591051244c65e74aa29"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\checkpoints.css",
+        "bytes": 3151,
+        "sha256": "ae4c97c346f376570fdcb7b9ae121b226e59fb8c3d0c7ab7a0d2623e81d56a1b"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\dialogs.tsx",
+        "bytes": 34175,
+        "sha256": "15720a8c47519155084bc2c12a82b83f16ce18c82304771f1d704f09888d1e6e"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\diff-view-contract.ts",
+        "bytes": 6771,
+        "sha256": "4425955716f96deac13d230011f509a94ef9632eaa7b26e6168afd5f18ccccc2"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\diff-view.css",
+        "bytes": 5194,
+        "sha256": "e3fe9aa27ea5f7fd76128efb90557c42175274cc9914e715eab20b98c69eceae"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\execution-source.ts",
+        "bytes": 215,
+        "sha256": "2e2ed802c3b8707a799bd4893e407844356b02daaf61d07d15c04dfe92fe1e38"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\external-waits.ts",
+        "bytes": 16705,
+        "sha256": "682a0ffe3f342b8bb797a95ec226cf617038c60bff29666d9bb00c853e2f30c7"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\file-tool-operations.css",
+        "bytes": 209,
+        "sha256": "2084ecb1f335852f46332b53fec02fb2d53a684e1e67a78be88beebf4f9ca143"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\layout.css",
+        "bytes": 3401,
+        "sha256": "652b463e9d010114b1971aa3d0be045e3bfe416458262ece3db7a7c067d75c08"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\main.tsx",
+        "bytes": 304,
+        "sha256": "4f1087039c384f2d116b1bfb42f0748ff0141d38228ac9609b7fe629dbd5936c"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\model-request-leases.ts",
+        "bytes": 13256,
+        "sha256": "3e2029417f14472aaa0cb649a1ce0009939525bc7be44b2a1ce8960599cd9df2"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\page-polling.ts",
+        "bytes": 2863,
+        "sha256": "67f2647aa41d3166b95a6c39cf138025fc6f652f58ad2a1721ee44257c37d9c3"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\process-recovery.css",
+        "bytes": 833,
+        "sha256": "99a6a4d4c2d78c10ffd42057ea540c90dfa1fb3551234808a4c1c6b3d152c5e4"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\project-query.css",
+        "bytes": 6911,
+        "sha256": "ab33ec099f787bdb710258bdc063a6e7c1d4e1d5f168e5ae1763f23f526bd5b0"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\readability.css",
+        "bytes": 6458,
+        "sha256": "9c20cee0e4837f1379d919e9af38a8cc205079eeb5fda6370434d3ba79351f19"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\resource-diagnostics.css",
+        "bytes": 5254,
+        "sha256": "3b725e737526e7acad0fb15e8741338fde2362a012666c8d71c130377e7f9bc0"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\resource-diagnostics.ts",
+        "bytes": 7411,
+        "sha256": "58b88f1e5042ea9bafaccc5f548eb53d9448d03451155dc693f5ba48d20e745a"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\retrieval-diagnostics.css",
+        "bytes": 2662,
+        "sha256": "b11a62a02b358e2d766a8e19180e82ad1f3ce9b2dd8bd41b7281b6f6ea71d67b"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\retrieval-feedback.css",
+        "bytes": 1327,
+        "sha256": "be640c94fbef22170cf1b57fffd8949c5d9f6dfccc3654ab1f651eda61a5c124"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\schedules.css",
+        "bytes": 8351,
+        "sha256": "d245ef2758b25b464479392e83debf0f33f17c3fcf3f64755aa2885e110475ae"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\sessions.css",
+        "bytes": 18531,
+        "sha256": "5fc534b07eae422e55b84fa7f939e7a4d7f19b30db73e3ad25b78ebb552cb340"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\stage-resources.css",
+        "bytes": 2132,
+        "sha256": "dd859c0526a7be02d3c855761b89bfae7bdac4bfb9c9a1484109758576b9ae25"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\stage-resources.ts",
+        "bytes": 10635,
+        "sha256": "4b2896ced9fadf923bed4031ffc79ce060811260d92399b1bc8a6a5219a3861d"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\styles.css",
+        "bytes": 58565,
+        "sha256": "4d6772ac8f172548eb7858a8ac5f18f73b5a84c926cc8493ed7db68cbe3850e7"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\task-detail.css",
+        "bytes": 127,
+        "sha256": "d4c9a364ffc9fabd0a9d6b573fa991b1a8764a674715c7408141a214613cf63c"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\task-dialog.css",
+        "bytes": 331,
+        "sha256": "3ef9d9547443394d62852edaffd855411e4b9c00108c72cf617538212de58e97"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\terminal-client.ts",
+        "bytes": 17023,
+        "sha256": "8c9fb8761df3c6a19ad59c82a59cf613abc4481afede17a5f38674aed4486981"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\terminals.css",
+        "bytes": 4784,
+        "sha256": "05e38a3814a7a01f97307ecaacc949737f51c04df555a82a0f8230cdde2df795"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\theme.ts",
+        "bytes": 1180,
+        "sha256": "8697ea0b7cf169c7faab94a1e7d5a5d18c225129d0a49998e427ce24189d7965"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\themes.css",
+        "bytes": 11669,
+        "sha256": "b497ab3098fa9ae93fd72e501394feb058b6783e31bdc6d0449a6801ffb981b2"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\types.ts",
+        "bytes": 26872,
+        "sha256": "512aeb53e1e51adcc3ba53b702578479d44447e0d1a89aa200d6f2e9ac4001b0"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\ui.tsx",
+        "bytes": 7808,
+        "sha256": "a7d58564719d054ccc38e473334706925fab2c6c2908ccd6b37209b04e0dfbcf"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\usage-trends.css",
+        "bytes": 11900,
+        "sha256": "e9116165bccfe5fd43789a8abbcc60e77d031dc915177948ecbce2632e5bd8be"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\usage-types.ts",
+        "bytes": 1189,
+        "sha256": "5526acade19eeb540b80250740b4e39aa0ab310e41774017488fd61210218cb6"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\workflow-types.ts",
+        "bytes": 4333,
+        "sha256": "9850b76bd3019f54118d6018225218718e227521af0c6b63336e5d81b1fe67e3"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\workflow.css",
+        "bytes": 2487,
+        "sha256": "29d50b5d52b4209bbfef8593f3e3a7d101eff7a8575824adce421351aadb1240"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\src\\workspace-writes.css",
+        "bytes": 514,
+        "sha256": "38c42c97a64169a500ff93bc314660f2a45db7b29020e901fb369862ad4e4938"
+      }
+    ],
+    "fixture": "PRODUCTION_JAR_WORKER_LOCAL_MODEL_HTTP_AND_MCP_HTTP_WITH_PRODUCTION_WEB",
+    "databaseMutation": false,
+    "controlledEntryPoint": false,
+    "snapshotScope": "SEGMENTED_LOCAL_MCP_AND_PERSISTED_GATE_OBSERVATIONS; NOT_ONE_SQLITE_RM_OS_ATOMIC_SNAPSHOT",
+    "processProbeScope": "CORE_WORKER_AND_RETURNED_RECORDED_PID_BIRTH_IDENTITIES; BOUNDED_SESSION_HISTORY_MAY_BE_TRUNCATED",
+    "apiBodyEvidence": "EXACT_HTTP_ENTITY_BYTES_HASHED_BEFORE_JSON_PARSING; SAVED_TEXT_AND_JSON_REDACT_SESSION_TOKENS; AUTHORIZATION_HEADERS_OMITTED",
+    "limitations": [
+      "No natural reverse-resource cycle or automatic external-cycle eviction proof",
+      "No cross-core coordination or restoration of old MCP ResourceManager occupancy; this MCP fixture has completed model responses and does not establish remote UNKNOWN model restoration",
+      "Local HTTP stop and socket closure do not prove remote side effects or billing have stopped",
+      "Structured PENDING admissionBlocks are outside this version"
+    ],
+    "runtimeConfig": {
+      "apiBaseUrl": "/service"
+    },
+    "browserVersion": "1.64.1",
+    "mcpFixedTimeoutMs": 60000,
+    "schedulerParallelism": 2,
+    "schedulerMaxPoolSize": 2
+  },
+  "jarUnchanged": true,
+  "webUnchanged": true,
+  "sourcesUnchanged": true,
+  "coreLifecycle": [
+    {
+      "number": 1,
+      "startedAt": "2026-12-06T14:32:03.120Z",
+      "forced": false,
+      "baseUrl": "http://127.0.0.1:53379",
+      "identity": {
+        "pid": 42792,
+        "processStartedAt": "2026-12-06T14:32:03.123Z"
+      },
+      "health": {
+        "status": "UP",
+        "version": "0.2.0-alpha.63",
+        "apiVersion": 1,
+        "schemaVersion": 19,
+        "workspaceSelectionVersion": 1,
+        "fileToolProtocolVersion": 2,
+        "diffViewProtocolVersion": 1,
+        "checkpointProtocolVersion": 1,
+        "terminalProtocolVersion": 1,
+        "terminalLimits": {
+          "activeSessions": 4,
+          "inputBytes": 16384,
+          "frameBytes": 65536,
+          "outputBytes": 67108864,
+          "actions": 32768,
+          "requestBytes": 32768
+        },
+        "corePid": 42792
+      },
+      "worker": {
+        "id": "7c66e8ba-c8bb-4c1b-b264-f27c2f932c52",
+        "executionNodeId": "a74e350a-e0a5-499d-a9f4-af345737dbdd",
+        "epoch": 1,
+        "protocolVersion": 2,
+        "deployment": "LOCAL_PROCESS",
+        "pid": 64760,
+        "processStartedAt": "2026-12-06T14:32:09.362Z",
+        "startedAt": "2026-12-06T14:32:10.770686400Z",
+        "heartbeatAt": "2026-12-06T14:32:14.036189500Z",
+        "expiresAt": "2026-12-06T14:32:44.036189500Z",
+        "state": "RUNNING",
+        "platform": "Windows 11",
+        "architecture": "amd64",
+        "parentPid": 42792,
+        "corePid": 42792,
+        "coreStartedAt": "2026-12-06T14:32:03.123Z",
+        "processSessionId": "105c347c-918f-4243-aaff-b414315e8e02",
+        "controlEnvironmentPresent": false,
+        "jvmOptionsEnvironmentPresent": false,
+        "controlPropertiesPresent": false,
+        "heartbeatSource": "CHILD_PIPE",
+        "lastHeartbeatSequence": 1,
+        "activeCalls": 0
+      },
+      "shutdownRequestedAt": "2026-12-06T14:34:56.825Z",
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T14:34:58.455Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T14:34:58.455Z"
+      }
+    },
+    {
+      "number": 2,
+      "startedAt": "2026-12-06T14:34:59.462Z",
+      "forced": false,
+      "baseUrl": "http://127.0.0.1:57383",
+      "identity": {
+        "pid": 26200,
+        "processStartedAt": "2026-12-06T14:34:59.470Z"
+      },
+      "health": {
+        "status": "UP",
+        "version": "0.2.0-alpha.63",
+        "apiVersion": 1,
+        "schemaVersion": 19,
+        "workspaceSelectionVersion": 1,
+        "fileToolProtocolVersion": 2,
+        "diffViewProtocolVersion": 1,
+        "checkpointProtocolVersion": 1,
+        "terminalProtocolVersion": 1,
+        "terminalLimits": {
+          "activeSessions": 4,
+          "inputBytes": 16384,
+          "frameBytes": 65536,
+          "outputBytes": 67108864,
+          "actions": 32768,
+          "requestBytes": 32768
+        },
+        "corePid": 26200
+      },
+      "worker": {
+        "id": "08eb35fd-ffaa-4f03-981f-27343787e413",
+        "executionNodeId": "a74e350a-e0a5-499d-a9f4-af345737dbdd",
+        "epoch": 2,
+        "protocolVersion": 2,
+        "deployment": "LOCAL_PROCESS",
+        "pid": 15228,
+        "processStartedAt": "2026-12-06T14:35:04.223Z",
+        "startedAt": "2026-12-06T14:35:07.308810500Z",
+        "heartbeatAt": "2026-12-06T14:35:10.631747800Z",
+        "expiresAt": "2026-12-06T14:35:40.631747800Z",
+        "state": "RUNNING",
+        "platform": "Windows 11",
+        "architecture": "amd64",
+        "parentPid": 26200,
+        "corePid": 26200,
+        "coreStartedAt": "2026-12-06T14:34:59.470Z",
+        "processSessionId": "5097074e-b59f-469c-8f37-e0eeb3f566b4",
+        "controlEnvironmentPresent": false,
+        "jvmOptionsEnvironmentPresent": false,
+        "controlPropertiesPresent": false,
+        "heartbeatSource": "CHILD_PIPE",
+        "lastHeartbeatSequence": 1,
+        "activeCalls": 0
+      },
+      "shutdownRequestedAt": "2026-12-06T14:36:19.369Z",
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T14:36:20.885Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T14:36:20.885Z"
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "pid": 42792,
+      "originalStartedAt": "2026-12-06T14:32:03.123Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 64760,
+      "originalStartedAt": "2026-12-06T14:32:09.362Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 26200,
+      "originalStartedAt": "2026-12-06T14:34:59.470Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 15228,
+      "originalStartedAt": "2026-12-06T14:35:04.223Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    }
+  ],
+  "checks": [
+    {
+      "name": "Authenticated read-only HTTP exposed exactly six independently sampled segments without claiming atomicity or OS probes",
+      "status": "passed",
+      "at": "2026-12-06T14:32:19.085Z"
+    },
+    {
+      "name": "Cancelling the actual service waiter preserved its MCP budget and sent no MCP HTTP while retaining the original holder, lease and observed transport session",
+      "status": "passed",
+      "at": "2026-12-06T14:33:03.503Z"
+    },
+    {
+      "name": "The identical actual waiter invocation obtained the service after the original response and completed exactly one business request",
+      "status": "passed",
+      "at": "2026-12-06T14:34:20.674Z"
+    },
+    {
+      "name": "Production Web displayed real holder and waiter sources at 1440 and 430 pixels; diagnostic GETs changed no operation, MCP budget or business HTTP",
+      "status": "passed",
+      "at": "2026-12-06T14:34:20.675Z"
+    },
+    {
+      "name": "The fully received business request became UNKNOWN after its response socket closed; the real successor sent no business action and retained zero MCP commitment",
+      "status": "passed",
+      "at": "2026-12-06T14:34:56.147Z"
+    },
+    {
+      "name": "A new production core on the identical DATA_DIR preserved the original UNKNOWN action, budgets and writer; old volatile locks and MCP capacity were not invented",
+      "status": "passed",
+      "at": "2026-12-06T14:35:14.452Z"
+    },
+    {
+      "name": "Original process probes and historical coverage remained separate from the persisted server gate and writer shown by production Web at both widths",
+      "status": "passed",
+      "at": "2026-12-06T14:35:38.146Z"
+    },
+    {
+      "name": "Only formal original-task reconciliation released its gate and writer; a new action then executed once without replaying the UNKNOWN action or refunding its budgets",
+      "status": "passed",
+      "at": "2026-12-06T14:36:18.471Z"
+    },
+    {
+      "name": "Original source HEAD, index and file bytes remained fixed; both real cores ended with natural exit and close evidence",
+      "status": "passed",
+      "at": "2026-12-06T14:36:22.986Z"
+    }
+  ],
+  "modelCalls": [
+    {
+      "number": 1,
+      "marker": "CANCEL_HOLDER",
+      "stage": "INVESTIGATE",
+      "receivedAt": "2026-12-06T14:32:36.605Z",
+      "inputBytes": 3936,
+      "inputDigest": "ffde5bd07efcf5ba40de506f2427fa6635bc52a66da52d0772376f95ef11891c",
+      "finishedAt": "2026-12-06T14:32:36.608Z",
+      "responseId": "external-waits-response-1"
+    },
+    {
+      "number": 2,
+      "marker": "CANCEL_HOLDER",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:32:42.291Z",
+      "inputBytes": 5579,
+      "inputDigest": "95ac3ee90ddbad602128c97f5a4c319356b1f48c0f2d34fa2e2fc5542dc85d67",
+      "toolCallId": "external-waits-cancel_holder",
+      "finishedAt": "2026-12-06T14:32:42.294Z",
+      "responseId": "external-waits-response-2"
+    },
+    {
+      "number": 3,
+      "marker": "CANCEL_WAITER",
+      "stage": "INVESTIGATE",
+      "receivedAt": "2026-12-06T14:32:55.499Z",
+      "inputBytes": 3936,
+      "inputDigest": "d4f898a715cf65d12d232a5082362c2fb43e482bcda1477f283918d932d55ff8",
+      "finishedAt": "2026-12-06T14:32:55.505Z",
+      "responseId": "external-waits-response-3"
+    },
+    {
+      "number": 4,
+      "marker": "CANCEL_WAITER",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:33:01.072Z",
+      "inputBytes": 5579,
+      "inputDigest": "2f10ab7acf6492eabaa3df3336b3754af57c9f3837c5d407392e90f935367573",
+      "toolCallId": "external-waits-cancel_waiter",
+      "finishedAt": "2026-12-06T14:33:01.076Z",
+      "responseId": "external-waits-response-4"
+    },
+    {
+      "number": 5,
+      "marker": "CANCEL_HOLDER",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:33:03.859Z",
+      "inputBytes": 6065,
+      "inputDigest": "977f8bae7cb39d5cc86cf618d518ebce12412a12616255a7d0debf844b93ae48",
+      "finishedAt": "2026-12-06T14:33:03.862Z",
+      "responseId": "external-waits-response-5"
+    },
+    {
+      "number": 6,
+      "marker": "CANCEL_HOLDER",
+      "stage": "REVIEW",
+      "receivedAt": "2026-12-06T14:33:15.022Z",
+      "inputBytes": 6159,
+      "inputDigest": "caf7d8b9bed5b41b7b7dadf8ed7582cec6ec37f26905e4373b7b0cfcf1e29cb3",
+      "finishedAt": "2026-12-06T14:33:15.025Z",
+      "responseId": "external-waits-response-6"
+    },
+    {
+      "number": 7,
+      "marker": "CONTINUE_HOLDER",
+      "stage": "INVESTIGATE",
+      "receivedAt": "2026-12-06T14:33:34.801Z",
+      "inputBytes": 3938,
+      "inputDigest": "b70ec5b41f83291620dbd4e1fa3f269a6954224c5f392919cf52b6ab831b641b",
+      "finishedAt": "2026-12-06T14:33:34.805Z",
+      "responseId": "external-waits-response-7"
+    },
+    {
+      "number": 8,
+      "marker": "CONTINUE_HOLDER",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:33:39.156Z",
+      "inputBytes": 5581,
+      "inputDigest": "eb4d9554df238c481bec7933db432bcddc385f25237f311864b9528a52c379dd",
+      "toolCallId": "external-waits-continue_holder",
+      "finishedAt": "2026-12-06T14:33:39.160Z",
+      "responseId": "external-waits-response-8"
+    },
+    {
+      "number": 9,
+      "marker": "CONTINUE_WAITER",
+      "stage": "INVESTIGATE",
+      "receivedAt": "2026-12-06T14:33:50.944Z",
+      "inputBytes": 3938,
+      "inputDigest": "7782fc17bf5915aabd1aa1443db0ced2630e9d85c84aee0280cfe7899c546c4b",
+      "finishedAt": "2026-12-06T14:33:50.949Z",
+      "responseId": "external-waits-response-9"
+    },
+    {
+      "number": 10,
+      "marker": "CONTINUE_WAITER",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:33:56.772Z",
+      "inputBytes": 5581,
+      "inputDigest": "287a51a2c910b12da4a63930d4616f7bd99f875ca205ebd06c79659d2d7cd954",
+      "toolCallId": "external-waits-continue_waiter",
+      "finishedAt": "2026-12-06T14:33:56.776Z",
+      "responseId": "external-waits-response-10"
+    },
+    {
+      "number": 11,
+      "marker": "CONTINUE_HOLDER",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:34:01.459Z",
+      "inputBytes": 6073,
+      "inputDigest": "dde9175a2961bf9c34e63fd5e21bc08ad118940acc60c7ea1dc1fe273ee14a02",
+      "finishedAt": "2026-12-06T14:34:01.463Z",
+      "responseId": "external-waits-response-11"
+    },
+    {
+      "number": 12,
+      "marker": "CONTINUE_WAITER",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:34:01.984Z",
+      "inputBytes": 6073,
+      "inputDigest": "ea753dd2574fe394932478b64f2568d6c2990fa588cd87e661be5310fa5af2de",
+      "finishedAt": "2026-12-06T14:34:01.988Z",
+      "responseId": "external-waits-response-12"
+    },
+    {
+      "number": 13,
+      "marker": "CONTINUE_HOLDER",
+      "stage": "REVIEW",
+      "receivedAt": "2026-12-06T14:34:14.034Z",
+      "inputBytes": 6161,
+      "inputDigest": "22dbbb73696e65b50c5df6426a9f4cfb43606bd7ca35c890b6e0535502131dbc",
+      "finishedAt": "2026-12-06T14:34:14.042Z",
+      "responseId": "external-waits-response-13"
+    },
+    {
+      "number": 14,
+      "marker": "CONTINUE_WAITER",
+      "stage": "REVIEW",
+      "receivedAt": "2026-12-06T14:34:14.823Z",
+      "inputBytes": 6161,
+      "inputDigest": "aad72244cdb023d495f04daa5471c529100a34e4617289a8d93ace3a2d12d951",
+      "finishedAt": "2026-12-06T14:34:14.827Z",
+      "responseId": "external-waits-response-14"
+    },
+    {
+      "number": 15,
+      "marker": "UNKNOWN_HOLDER",
+      "stage": "INVESTIGATE",
+      "receivedAt": "2026-12-06T14:34:31.525Z",
+      "inputBytes": 3937,
+      "inputDigest": "fabe4836296e8dccba4b473e8cd1001ac16dbaff909f621b8705e2269c9f8c55",
+      "finishedAt": "2026-12-06T14:34:31.528Z",
+      "responseId": "external-waits-response-15"
+    },
+    {
+      "number": 16,
+      "marker": "UNKNOWN_HOLDER",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:34:36.297Z",
+      "inputBytes": 5580,
+      "inputDigest": "988e846d9552efdef65f1e6f3a9d4d4a68571f5a7165b512a0a8414d9eabf6ad",
+      "toolCallId": "external-waits-unknown_holder",
+      "finishedAt": "2026-12-06T14:34:36.300Z",
+      "responseId": "external-waits-response-16"
+    },
+    {
+      "number": 17,
+      "marker": "UNKNOWN_WAITER",
+      "stage": "INVESTIGATE",
+      "receivedAt": "2026-12-06T14:34:48.391Z",
+      "inputBytes": 3937,
+      "inputDigest": "420202353361e72689d0dead9262b6ca7c48204f05f5cb2403e7763d215f62d4",
+      "finishedAt": "2026-12-06T14:34:48.395Z",
+      "responseId": "external-waits-response-17"
+    },
+    {
+      "number": 18,
+      "marker": "UNKNOWN_WAITER",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:34:53.777Z",
+      "inputBytes": 5580,
+      "inputDigest": "7806fa38864369754ef04d0f6e687c38a1575595af7c22b469b68d98778b1cb1",
+      "toolCallId": "external-waits-unknown_waiter",
+      "finishedAt": "2026-12-06T14:34:53.782Z",
+      "responseId": "external-waits-response-18"
+    },
+    {
+      "number": 19,
+      "marker": "RESTART_BLOCKED",
+      "stage": "INVESTIGATE",
+      "receivedAt": "2026-12-06T14:35:27.670Z",
+      "inputBytes": 3935,
+      "inputDigest": "40892c8bbc3e58463c20f1682c97070fa32e873c45a02e30238d1d7248b69958",
+      "finishedAt": "2026-12-06T14:35:27.673Z",
+      "responseId": "external-waits-response-19"
+    },
+    {
+      "number": 20,
+      "marker": "RESTART_BLOCKED",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:35:32.295Z",
+      "inputBytes": 5578,
+      "inputDigest": "f0be5ab4c7f50a238d55dda9b0183a3ec2f4ca71a2bcec062142319b148cd4b4",
+      "toolCallId": "external-waits-restart_blocked",
+      "finishedAt": "2026-12-06T14:35:32.299Z",
+      "responseId": "external-waits-response-20"
+    },
+    {
+      "number": 21,
+      "marker": "AFTER_RECONCILE",
+      "stage": "INVESTIGATE",
+      "receivedAt": "2026-12-06T14:35:49.752Z",
+      "inputBytes": 3938,
+      "inputDigest": "0416fd588ef6e8ad879de25f0b2d8c9a27224b2bd85d81b28b274c3575c00038",
+      "finishedAt": "2026-12-06T14:35:49.754Z",
+      "responseId": "external-waits-response-21"
+    },
+    {
+      "number": 22,
+      "marker": "AFTER_RECONCILE",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:35:54.166Z",
+      "inputBytes": 5581,
+      "inputDigest": "cf6a406910258d050dd271176609295dc1f4b699cda8502f054fe201a85f2f07",
+      "toolCallId": "external-waits-after_reconcile",
+      "finishedAt": "2026-12-06T14:35:54.170Z",
+      "responseId": "external-waits-response-22"
+    },
+    {
+      "number": 23,
+      "marker": "AFTER_RECONCILE",
+      "stage": "IMPLEMENT",
+      "receivedAt": "2026-12-06T14:35:55.005Z",
+      "inputBytes": 6073,
+      "inputDigest": "1440f604a2169fe5a3b386695b8746ecf50e3d3b3bda8b88842545f3022e7709",
+      "finishedAt": "2026-12-06T14:35:55.008Z",
+      "responseId": "external-waits-response-23"
+    },
+    {
+      "number": 24,
+      "marker": "AFTER_RECONCILE",
+      "stage": "REVIEW",
+      "receivedAt": "2026-12-06T14:36:08.421Z",
+      "inputBytes": 6158,
+      "inputDigest": "2b383176c4285b5322195f13e01f46fc02fcb4c4bee2263c1361bd7478bcea4c",
+      "finishedAt": "2026-12-06T14:36:08.425Z",
+      "responseId": "external-waits-response-24"
+    }
+  ],
+  "mcpWire": [
+    {
+      "number": 1,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:32:17.643Z",
+      "inputBytes": 173,
+      "inputDigest": "433d830925d77869bbb7b65434cb4ae5fa27780608aec7890dc42cd6b96161ba",
+      "sessionId": "",
+      "rpcId": 1,
+      "method": "initialize",
+      "initializedSessionId": "836614d1-35d5-4b1b-891d-8e5267949857",
+      "finishedAt": "2026-12-06T14:32:17.660Z",
+      "responseStatus": 200,
+      "responseBytes": 165,
+      "responseDigest": "bd8149969a802e8227e30c8c9fcff29ffd1fede2221eae49b3fb84942927dc77"
+    },
+    {
+      "number": 2,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:32:17.747Z",
+      "inputBytes": 66,
+      "inputDigest": "c01acc5d43647dfe74d55a6c24e26a748188851204d330e6d1f1d7e64b2ed999",
+      "sessionId": "836614d1-35d5-4b1b-891d-8e5267949857",
+      "method": "notifications/initialized",
+      "responseStatus": 202,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:32:17.752Z"
+    },
+    {
+      "number": 3,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:32:17.773Z",
+      "inputBytes": 58,
+      "inputDigest": "0f4c3a29ae49f3954c9a399461300966ae7654929e7a6213836b7dcc1598cceb",
+      "sessionId": "836614d1-35d5-4b1b-891d-8e5267949857",
+      "rpcId": 2,
+      "method": "tools/list",
+      "finishedAt": "2026-12-06T14:32:17.779Z",
+      "responseStatus": 200,
+      "responseBytes": 265,
+      "responseDigest": "9991f65ca7e0c59cc8c912c98eff5ebd7a7553b0be16bcde015b5bd36ea07b06"
+    },
+    {
+      "number": 4,
+      "httpMethod": "DELETE",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:32:17.821Z",
+      "inputBytes": 0,
+      "inputDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sessionId": "836614d1-35d5-4b1b-891d-8e5267949857",
+      "responseStatus": 204,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:32:17.826Z"
+    },
+    {
+      "number": 5,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:32:42.592Z",
+      "inputBytes": 173,
+      "inputDigest": "433d830925d77869bbb7b65434cb4ae5fa27780608aec7890dc42cd6b96161ba",
+      "sessionId": "",
+      "rpcId": 1,
+      "method": "initialize",
+      "initializedSessionId": "805abf32-1b71-4fe5-8cea-491f9adca1ec",
+      "finishedAt": "2026-12-06T14:32:42.596Z",
+      "responseStatus": 200,
+      "responseBytes": 165,
+      "responseDigest": "bd8149969a802e8227e30c8c9fcff29ffd1fede2221eae49b3fb84942927dc77"
+    },
+    {
+      "number": 6,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:32:42.618Z",
+      "inputBytes": 66,
+      "inputDigest": "c01acc5d43647dfe74d55a6c24e26a748188851204d330e6d1f1d7e64b2ed999",
+      "sessionId": "805abf32-1b71-4fe5-8cea-491f9adca1ec",
+      "method": "notifications/initialized",
+      "responseStatus": 202,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:32:42.622Z"
+    },
+    {
+      "number": 7,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:32:42.636Z",
+      "inputBytes": 58,
+      "inputDigest": "0f4c3a29ae49f3954c9a399461300966ae7654929e7a6213836b7dcc1598cceb",
+      "sessionId": "805abf32-1b71-4fe5-8cea-491f9adca1ec",
+      "rpcId": 2,
+      "method": "tools/list",
+      "finishedAt": "2026-12-06T14:32:42.640Z",
+      "responseStatus": 200,
+      "responseBytes": 265,
+      "responseDigest": "9991f65ca7e0c59cc8c912c98eff5ebd7a7553b0be16bcde015b5bd36ea07b06"
+    },
+    {
+      "number": 8,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:32:42.703Z",
+      "inputBytes": 123,
+      "inputDigest": "1813864f2361f64f4a84c0f59466008c0ef02e0ca333cdf85209d132358358ad",
+      "sessionId": "805abf32-1b71-4fe5-8cea-491f9adca1ec",
+      "rpcId": 3,
+      "method": "tools/call",
+      "marker": "CANCEL_HOLDER",
+      "heldAt": "2026-12-06T14:32:42.707Z",
+      "releasedAt": "2026-12-06T14:33:03.505Z",
+      "finishedAt": "2026-12-06T14:33:03.506Z",
+      "responseStatus": 200,
+      "responseBytes": 117,
+      "responseDigest": "3634493827a7f1627ad80da5ecb772f6b438c92c19a735798b6892bde491f3b5"
+    },
+    {
+      "number": 9,
+      "httpMethod": "DELETE",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:33:03.549Z",
+      "inputBytes": 0,
+      "inputDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sessionId": "805abf32-1b71-4fe5-8cea-491f9adca1ec",
+      "responseStatus": 204,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:33:03.551Z"
+    },
+    {
+      "number": 10,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:33:39.352Z",
+      "inputBytes": 173,
+      "inputDigest": "433d830925d77869bbb7b65434cb4ae5fa27780608aec7890dc42cd6b96161ba",
+      "sessionId": "",
+      "rpcId": 1,
+      "method": "initialize",
+      "initializedSessionId": "c6dc674f-b95c-4349-98f0-e57c131768ea",
+      "finishedAt": "2026-12-06T14:33:39.357Z",
+      "responseStatus": 200,
+      "responseBytes": 165,
+      "responseDigest": "bd8149969a802e8227e30c8c9fcff29ffd1fede2221eae49b3fb84942927dc77"
+    },
+    {
+      "number": 11,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:33:39.383Z",
+      "inputBytes": 66,
+      "inputDigest": "c01acc5d43647dfe74d55a6c24e26a748188851204d330e6d1f1d7e64b2ed999",
+      "sessionId": "c6dc674f-b95c-4349-98f0-e57c131768ea",
+      "method": "notifications/initialized",
+      "responseStatus": 202,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:33:39.386Z"
+    },
+    {
+      "number": 12,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:33:39.411Z",
+      "inputBytes": 58,
+      "inputDigest": "0f4c3a29ae49f3954c9a399461300966ae7654929e7a6213836b7dcc1598cceb",
+      "sessionId": "c6dc674f-b95c-4349-98f0-e57c131768ea",
+      "rpcId": 2,
+      "method": "tools/list",
+      "finishedAt": "2026-12-06T14:33:39.414Z",
+      "responseStatus": 200,
+      "responseBytes": 265,
+      "responseDigest": "9991f65ca7e0c59cc8c912c98eff5ebd7a7553b0be16bcde015b5bd36ea07b06"
+    },
+    {
+      "number": 13,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:33:39.450Z",
+      "inputBytes": 125,
+      "inputDigest": "90bc09252af2de91a313d2c30c349efb7ec392008104e0242d13c9326bbd0a7a",
+      "sessionId": "c6dc674f-b95c-4349-98f0-e57c131768ea",
+      "rpcId": 3,
+      "method": "tools/call",
+      "marker": "CONTINUE_HOLDER",
+      "heldAt": "2026-12-06T14:33:39.454Z",
+      "releasedAt": "2026-12-06T14:34:01.023Z",
+      "finishedAt": "2026-12-06T14:34:01.024Z",
+      "responseStatus": 200,
+      "responseBytes": 119,
+      "responseDigest": "8c09d1fbf1d7265d866d033982c09a1fa3347e581570f04d5e8b924a82a74990"
+    },
+    {
+      "number": 14,
+      "httpMethod": "DELETE",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:34:01.042Z",
+      "inputBytes": 0,
+      "inputDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sessionId": "c6dc674f-b95c-4349-98f0-e57c131768ea",
+      "responseStatus": 204,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:34:01.045Z"
+    },
+    {
+      "number": 15,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:34:01.140Z",
+      "inputBytes": 173,
+      "inputDigest": "433d830925d77869bbb7b65434cb4ae5fa27780608aec7890dc42cd6b96161ba",
+      "sessionId": "",
+      "rpcId": 1,
+      "method": "initialize",
+      "initializedSessionId": "f3fa5e4b-e11e-4756-95e6-f30076a2b0ba",
+      "finishedAt": "2026-12-06T14:34:01.145Z",
+      "responseStatus": 200,
+      "responseBytes": 165,
+      "responseDigest": "bd8149969a802e8227e30c8c9fcff29ffd1fede2221eae49b3fb84942927dc77"
+    },
+    {
+      "number": 16,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:34:01.174Z",
+      "inputBytes": 66,
+      "inputDigest": "c01acc5d43647dfe74d55a6c24e26a748188851204d330e6d1f1d7e64b2ed999",
+      "sessionId": "f3fa5e4b-e11e-4756-95e6-f30076a2b0ba",
+      "method": "notifications/initialized",
+      "responseStatus": 202,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:34:01.178Z"
+    },
+    {
+      "number": 17,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:34:01.204Z",
+      "inputBytes": 58,
+      "inputDigest": "0f4c3a29ae49f3954c9a399461300966ae7654929e7a6213836b7dcc1598cceb",
+      "sessionId": "f3fa5e4b-e11e-4756-95e6-f30076a2b0ba",
+      "rpcId": 2,
+      "method": "tools/list",
+      "finishedAt": "2026-12-06T14:34:01.210Z",
+      "responseStatus": 200,
+      "responseBytes": 265,
+      "responseDigest": "9991f65ca7e0c59cc8c912c98eff5ebd7a7553b0be16bcde015b5bd36ea07b06"
+    },
+    {
+      "number": 18,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:34:01.256Z",
+      "inputBytes": 125,
+      "inputDigest": "38b532d5fad2aeda563046ddc17af9291d1c38bdb0ca88d228fd4e5f1f7af0d9",
+      "sessionId": "f3fa5e4b-e11e-4756-95e6-f30076a2b0ba",
+      "rpcId": 3,
+      "method": "tools/call",
+      "marker": "CONTINUE_WAITER",
+      "heldAt": "2026-12-06T14:34:01.260Z",
+      "releasedAt": "2026-12-06T14:34:01.387Z",
+      "finishedAt": "2026-12-06T14:34:01.395Z",
+      "responseStatus": 200,
+      "responseBytes": 119,
+      "responseDigest": "3130aa5919c010c32da283ca037632d9d4b98265462d50dee5d437b7439b446c"
+    },
+    {
+      "number": 19,
+      "httpMethod": "DELETE",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:34:01.456Z",
+      "inputBytes": 0,
+      "inputDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sessionId": "f3fa5e4b-e11e-4756-95e6-f30076a2b0ba",
+      "responseStatus": 204,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:34:01.458Z"
+    },
+    {
+      "number": 20,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:34:36.440Z",
+      "inputBytes": 173,
+      "inputDigest": "433d830925d77869bbb7b65434cb4ae5fa27780608aec7890dc42cd6b96161ba",
+      "sessionId": "",
+      "rpcId": 1,
+      "method": "initialize",
+      "initializedSessionId": "59a9fadf-9ae1-4014-9ae3-e4f7f445363c",
+      "finishedAt": "2026-12-06T14:34:36.442Z",
+      "responseStatus": 200,
+      "responseBytes": 165,
+      "responseDigest": "bd8149969a802e8227e30c8c9fcff29ffd1fede2221eae49b3fb84942927dc77"
+    },
+    {
+      "number": 21,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:34:36.463Z",
+      "inputBytes": 66,
+      "inputDigest": "c01acc5d43647dfe74d55a6c24e26a748188851204d330e6d1f1d7e64b2ed999",
+      "sessionId": "59a9fadf-9ae1-4014-9ae3-e4f7f445363c",
+      "method": "notifications/initialized",
+      "responseStatus": 202,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:34:36.466Z"
+    },
+    {
+      "number": 22,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:34:36.474Z",
+      "inputBytes": 58,
+      "inputDigest": "0f4c3a29ae49f3954c9a399461300966ae7654929e7a6213836b7dcc1598cceb",
+      "sessionId": "59a9fadf-9ae1-4014-9ae3-e4f7f445363c",
+      "rpcId": 2,
+      "method": "tools/list",
+      "finishedAt": "2026-12-06T14:34:36.478Z",
+      "responseStatus": 200,
+      "responseBytes": 265,
+      "responseDigest": "9991f65ca7e0c59cc8c912c98eff5ebd7a7553b0be16bcde015b5bd36ea07b06"
+    },
+    {
+      "number": 23,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:34:36.513Z",
+      "inputBytes": 124,
+      "inputDigest": "fdf4c64811862ca3c2113c5103856e2e6e9b72a2d0c5441ed136be32fe49fbb0",
+      "sessionId": "59a9fadf-9ae1-4014-9ae3-e4f7f445363c",
+      "rpcId": 3,
+      "method": "tools/call",
+      "marker": "UNKNOWN_HOLDER",
+      "heldAt": "2026-12-06T14:34:36.516Z",
+      "releasedAt": "2026-12-06T14:34:54.167Z",
+      "disconnectedAt": "2026-12-06T14:34:54.168Z",
+      "responseBytes": 0
+    },
+    {
+      "number": 24,
+      "httpMethod": "DELETE",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:34:54.178Z",
+      "inputBytes": 0,
+      "inputDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sessionId": "59a9fadf-9ae1-4014-9ae3-e4f7f445363c",
+      "responseStatus": 204,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:34:54.181Z"
+    },
+    {
+      "number": 25,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:35:54.518Z",
+      "inputBytes": 173,
+      "inputDigest": "433d830925d77869bbb7b65434cb4ae5fa27780608aec7890dc42cd6b96161ba",
+      "sessionId": "",
+      "rpcId": 1,
+      "method": "initialize",
+      "initializedSessionId": "7a8df986-327f-4453-b917-177633a31019",
+      "finishedAt": "2026-12-06T14:35:54.522Z",
+      "responseStatus": 200,
+      "responseBytes": 165,
+      "responseDigest": "bd8149969a802e8227e30c8c9fcff29ffd1fede2221eae49b3fb84942927dc77"
+    },
+    {
+      "number": 26,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:35:54.593Z",
+      "inputBytes": 66,
+      "inputDigest": "c01acc5d43647dfe74d55a6c24e26a748188851204d330e6d1f1d7e64b2ed999",
+      "sessionId": "7a8df986-327f-4453-b917-177633a31019",
+      "method": "notifications/initialized",
+      "responseStatus": 202,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:35:54.595Z"
+    },
+    {
+      "number": 27,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:35:54.611Z",
+      "inputBytes": 58,
+      "inputDigest": "0f4c3a29ae49f3954c9a399461300966ae7654929e7a6213836b7dcc1598cceb",
+      "sessionId": "7a8df986-327f-4453-b917-177633a31019",
+      "rpcId": 2,
+      "method": "tools/list",
+      "finishedAt": "2026-12-06T14:35:54.617Z",
+      "responseStatus": 200,
+      "responseBytes": 265,
+      "responseDigest": "9991f65ca7e0c59cc8c912c98eff5ebd7a7553b0be16bcde015b5bd36ea07b06"
+    },
+    {
+      "number": 28,
+      "httpMethod": "POST",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:35:54.656Z",
+      "inputBytes": 125,
+      "inputDigest": "84e95e34f8705ecac9f0cd357274972d25ea6133ac0d09b396d6d2b9922039b4",
+      "sessionId": "7a8df986-327f-4453-b917-177633a31019",
+      "rpcId": 3,
+      "method": "tools/call",
+      "marker": "AFTER_RECONCILE",
+      "finishedAt": "2026-12-06T14:35:54.660Z",
+      "responseStatus": 200,
+      "responseBytes": 119,
+      "responseDigest": "366da72bcabf9bce2ea8c8d127181885d00768037c4f05b9376b9559f5c24a90"
+    },
+    {
+      "number": 29,
+      "httpMethod": "DELETE",
+      "httpVersion": "1.1",
+      "receivedAt": "2026-12-06T14:35:54.683Z",
+      "inputBytes": 0,
+      "inputDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sessionId": "7a8df986-327f-4453-b917-177633a31019",
+      "responseStatus": 204,
+      "responseBytes": 0,
+      "responseDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "finishedAt": "2026-12-06T14:35:54.685Z"
+    }
+  ],
+  "fixtureErrors": [],
+  "pageErrors": [],
+  "browserRequests": [
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": false
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/stage-resources",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": false
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/stage-resources",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    }
+  ],
+  "productionResponses": [
+    {
+      "path": "/",
+      "status": 200
+    },
+    {
+      "path": "/theme-init.js",
+      "status": 200
+    },
+    {
+      "path": "/assets/index-qGMFAikX.css",
+      "status": 200
+    },
+    {
+      "path": "/assets/index-BnGk6jan.js",
+      "status": 200
+    },
+    {
+      "path": "/workbench-config.json",
+      "status": 200
+    },
+    {
+      "path": "/",
+      "status": 200
+    },
+    {
+      "path": "/theme-init.js",
+      "status": 200
+    },
+    {
+      "path": "/assets/index-qGMFAikX.css",
+      "status": 200
+    },
+    {
+      "path": "/assets/index-BnGk6jan.js",
+      "status": 200
+    },
+    {
+      "path": "/workbench-config.json",
+      "status": 200
+    }
+  ],
+  "error": null
+}

@@ -1,0 +1,773 @@
+{
+  "status": "passed",
+  "recordedAt": "2026-12-06T08:53:47.951Z",
+  "phase": "dependent node continuation and final original export",
+  "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\.runtime\\stage-resource-y57NwM",
+  "evidenceDirectory": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\.runtime\\stage-resource-y57NwM\\reports",
+  "normalTaskId": "9cdcd1c2-c354-470b-9367-2c24488f6f43",
+  "cancelledWaitingTaskId": "7b6925cc-70e6-4518-a70d-881065c0aa11",
+  "originalUnknownTaskId": "ddecc4a2-cf34-4447-a8af-77c204ebc6d5",
+  "admittedTaskId": "c384ac42-7868-4c61-9da4-5f6f16559ea8",
+  "originalResourceLease": {
+    "leaseId": "lease-811b738a-c659-4892-9d43-32b74e03aed1",
+    "requestId": "request-33486587-52a7-4981-b911-efc0b0d911fa",
+    "owner": {
+      "ownerId": "agent:ddecc4a2-cf34-4447-a8af-77c204ebc6d5:864e3872-57cf-46a9-b80d-c76d3f2e2ccd",
+      "taskId": "ddecc4a2-cf34-4447-a8af-77c204ebc6d5",
+      "taskExecutionId": "735186fa-0d32-430a-8217-946859a19b3c",
+      "agentRunId": "864e3872-57cf-46a9-b80d-c76d3f2e2ccd",
+      "operationId": ""
+    },
+    "resources": {
+      "declared:fd7ffa0b-f71c-443c-b98b-ad2e1cc46cb5": 1
+    },
+    "sequence": 29,
+    "grantedAt": "2026-12-06T08:52:06.068848300Z"
+  },
+  "originalModelRequestId": "e819c92b-13c6-409a-bd3f-c556b0233ac6",
+  "originalOperationId": "39eeb2c9-8162-42d6-8dbd-1e8d712565a9",
+  "originalWorker": {
+    "id": "79d3e353-1dc4-47af-b556-a2eb04e28a39",
+    "executionNodeId": "3a34e0ec-25a4-4034-9a90-b3b5ef4fcfcf",
+    "epoch": 1,
+    "protocolVersion": 2,
+    "deployment": "LOCAL_PROCESS",
+    "pid": 44008,
+    "processStartedAt": "2026-12-06T08:50:59.450Z",
+    "startedAt": "2026-12-06T08:51:02.733810900Z",
+    "heartbeatAt": "2026-12-06T08:51:06.045875800Z",
+    "expiresAt": "2026-12-06T08:51:36.045875800Z",
+    "state": "RUNNING",
+    "platform": "Windows 11",
+    "architecture": "amd64",
+    "parentPid": 20032,
+    "corePid": 20032,
+    "coreStartedAt": "2026-12-06T08:50:54.410Z",
+    "processSessionId": "02c57dfa-2bf5-4550-970d-be3c9071a435",
+    "controlEnvironmentPresent": false,
+    "jvmOptionsEnvironmentPresent": false,
+    "controlPropertiesPresent": false,
+    "heartbeatSource": "CHILD_PIPE",
+    "lastHeartbeatSequence": 1,
+    "activeCalls": 0
+  },
+  "restartedWorker": {
+    "id": "3652661d-ee67-4096-b312-5bc92c1b8052",
+    "executionNodeId": "3a34e0ec-25a4-4034-9a90-b3b5ef4fcfcf",
+    "epoch": 2,
+    "protocolVersion": 2,
+    "deployment": "LOCAL_PROCESS",
+    "pid": 53924,
+    "processStartedAt": "2026-12-06T08:52:23.114Z",
+    "startedAt": "2026-12-06T08:52:26.610967400Z",
+    "heartbeatAt": "2026-12-06T08:52:29.961848500Z",
+    "expiresAt": "2026-12-06T08:52:59.961848500Z",
+    "state": "RUNNING",
+    "platform": "Windows 11",
+    "architecture": "amd64",
+    "parentPid": 42364,
+    "corePid": 42364,
+    "coreStartedAt": "2026-12-06T08:52:18.258Z",
+    "processSessionId": "da7af6ed-29cf-4040-a749-ac011b723d76",
+    "controlEnvironmentPresent": false,
+    "jvmOptionsEnvironmentPresent": false,
+    "controlPropertiesPresent": false,
+    "heartbeatSource": "CHILD_PIPE",
+    "lastHeartbeatSequence": 1,
+    "activeCalls": 0
+  },
+  "originalBudget": {
+    "maxCalls": 16,
+    "reserveCalls": 4,
+    "usedCalls": 1,
+    "usedDevelopmentCalls": 1,
+    "usedReservedCalls": 0,
+    "developmentAvailable": 11,
+    "type": "REQUEST_COUNT",
+    "remainingCalls": 15
+  },
+  "screenshots": [
+    {
+      "file": "restored-declaration-and-waiting-1440.png",
+      "width": 1440,
+      "coreNumber": 2,
+      "sha256": "bda0de6db583b7db229e195b48960bed960eca63bc885f14160bf5ae9a8c0dba"
+    },
+    {
+      "file": "restored-declaration-and-waiting-430.png",
+      "width": 430,
+      "coreNumber": 2,
+      "sha256": "fd2d4c6d24f39bf269d61e6bbde19cf7143f56b36a0bde1774c5bd131a6fa5d2"
+    }
+  ],
+  "sourceBefore": {
+    "head": "f1e0d43efdcdb1523d929058115e40fb20a629db",
+    "indexSha256": "515cc2bd37cd30ee1f2f895bef6422519d8330f6528a826cd28b30a5b3b03f97",
+    "originalSha256": "ba428432dd80e6b9a369f5c29f912563ca6708e9fc98467153052b26fb03f1d4"
+  },
+  "originalModelReservation": {
+    "id": "lease-633b7be3-dd57-48a9-b925-0ac80d971c11",
+    "schemaVersion": 1,
+    "version": 1,
+    "modelRequestId": "e819c92b-13c6-409a-bd3f-c556b0233ac6",
+    "taskId": "ddecc4a2-cf34-4447-a8af-77c204ebc6d5",
+    "rootTaskId": "ddecc4a2-cf34-4447-a8af-77c204ebc6d5",
+    "projectId": "90ee746f-8ba1-4f3f-a0d2-187d41f61c49",
+    "taskExecutionId": "735186fa-0d32-430a-8217-946859a19b3c",
+    "dispatchActionId": "f060724c-a78e-42c5-9dd2-bd39ba5dfae2",
+    "agentRunId": "864e3872-57cf-46a9-b80d-c76d3f2e2ccd",
+    "routeId": "d4cf08cb-7627-4245-81c6-eeff16d02004",
+    "routeVersion": 1,
+    "engine": "API",
+    "unit": "API_REQUEST",
+    "state": "HELD",
+    "createdAt": "2026-12-06T08:52:12.481766100Z",
+    "updatedAt": "2026-12-06T08:52:12.481766100Z",
+    "source": {
+      "operationId": "39eeb2c9-8162-42d6-8dbd-1e8d712565a9",
+      "workspaceWriteLeaseId": "7ceadc90-1d19-42bb-b549-6669c7bb8ca3",
+      "workerLeaseId": "51a2b056-c7f5-48cd-9c28-b401c87a4a6a",
+      "workerId": "79d3e353-1dc4-47af-b556-a2eb04e28a39",
+      "workerEpoch": 1,
+      "executorPid": 44008,
+      "processStartedAt": "2026-12-06T08:50:59.450Z",
+      "corePid": 20032,
+      "processSessionId": "02c57dfa-2bf5-4550-970d-be3c9071a435",
+      "executionNodeId": "3a34e0ec-25a4-4034-9a90-b3b5ef4fcfcf",
+      "repositoryBindingId": "cbbbe8ec-8c23-4c85-9b66-43e4053dd069",
+      "bindingVersion": 1,
+      "teamId": "a6809fda-f62f-47a2-b814-8f3a6467e1f9",
+      "definitionId": "agent-research",
+      "definitionVersion": 1,
+      "depth": 0,
+      "workflowRunId": "e63463a6-02d4-4de7-bc03-8fa8b4faeda8",
+      "workflowNodeId": "inspect",
+      "workflowNodeAttemptId": "fc881fd7-e181-42b5-9621-962b90bb8f46",
+      "operationKind": "operation",
+      "ownerCoreSessionId": "761d14cf-7c3e-432e-8465-0faa8ac7144e"
+    },
+    "remoteLease": {
+      "leaseId": "lease-633b7be3-dd57-48a9-b925-0ac80d971c11",
+      "requestId": "request-6b32c661-275e-4691-b88f-512586da47e5",
+      "owner": {
+        "ownerId": "agent:ddecc4a2-cf34-4447-a8af-77c204ebc6d5:864e3872-57cf-46a9-b80d-c76d3f2e2ccd",
+        "taskId": "ddecc4a2-cf34-4447-a8af-77c204ebc6d5",
+        "taskExecutionId": "735186fa-0d32-430a-8217-946859a19b3c",
+        "agentRunId": "864e3872-57cf-46a9-b80d-c76d3f2e2ccd",
+        "operationId": "39eeb2c9-8162-42d6-8dbd-1e8d712565a9"
+      },
+      "resources": {
+        "route:d4cf08cb-7627-4245-81c6-eeff16d02004": 1,
+        "model": 1
+      },
+      "sequence": 36,
+      "grantedAt": "2026-12-06T08:52:12.436482Z"
+    },
+    "localProcessLease": {
+      "leaseId": "lease-253d654e-b223-4202-aa9c-3231d47254d4",
+      "requestId": "request-6b32c661-275e-4691-b88f-512586da47e5",
+      "owner": {
+        "ownerId": "agent:ddecc4a2-cf34-4447-a8af-77c204ebc6d5:864e3872-57cf-46a9-b80d-c76d3f2e2ccd",
+        "taskId": "ddecc4a2-cf34-4447-a8af-77c204ebc6d5",
+        "taskExecutionId": "735186fa-0d32-430a-8217-946859a19b3c",
+        "agentRunId": "864e3872-57cf-46a9-b80d-c76d3f2e2ccd",
+        "operationId": "39eeb2c9-8162-42d6-8dbd-1e8d712565a9"
+      },
+      "resources": {
+        "process": 1
+      },
+      "sequence": 35,
+      "grantedAt": "2026-12-06T08:52:12.436482Z"
+    }
+  },
+  "automaticReplay": false,
+  "remoteUnknownOccupancyRestorationVerified": true,
+  "remoteUnknownScope": "ONE_ORIGINAL_WORKFLOW_API_REQUEST_SAME_DATA_DIR",
+  "originalSourceUnchanged": true,
+  "naturalCoreStops": true,
+  "inputs": {
+    "version": "0.2.0-alpha.63",
+    "platform": "win32",
+    "jar": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\core\\target\\agent-workbench-core-0.2.0-alpha.63.jar",
+    "jarSha256": "0e5b728691833fe90d9b8fcaf80abd5329f5abf03cfd9bb9592b6b4e83ef031d",
+    "webDist": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\web\\dist",
+    "productionWeb": [
+      {
+        "file": "assets/TaskTerminals-BEqrQOqg.js",
+        "sha256": "aad973b3843001c5906bc57c2540cfb6f6543ed2e712fc197ca31875351b085a"
+      },
+      {
+        "file": "assets/TaskTerminals-BbT8zRoT.css",
+        "sha256": "cbbcf611656957e8adacaefc7849df70e70db93aa2a6832b5ed771534dddabe5"
+      },
+      {
+        "file": "assets/index-BnGk6jan.js",
+        "sha256": "e1add5b33afcf4a9872495a5a7239d0941b3f7a6f9f088edc8043c17b5c3ae43"
+      },
+      {
+        "file": "assets/index-qGMFAikX.css",
+        "sha256": "92d06a57d6247d916a2b886d8f5e28b1039be2334ec20f4c68e5fd2331d3299c"
+      },
+      {
+        "file": "index.html",
+        "sha256": "e2dab27781f0904e79e5327cb33c8d5b714c09a5eec31329be0125ded6754e69"
+      },
+      {
+        "file": "theme-init.js",
+        "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70"
+      },
+      {
+        "file": "third-party/SOURCE-OFFER.txt",
+        "sha256": "b13f9c5d6c9e4d9563c63354720973c23f351c89ab404cda0dabb502ce9a1d2d"
+      },
+      {
+        "file": "third-party/THIRD-PARTY-NOTICES.txt",
+        "sha256": "179d93e97c4de96898d86cd089402ab6f0e3db9741e740d2f4155ae7d0735d5e"
+      },
+      {
+        "file": "third-party/annotations-24.0.1/LICENSE.txt",
+        "sha256": "8c1e966c7855fb54027bcaf6ebe7a43abe4785791e8cf9148c363761d493d097"
+      },
+      {
+        "file": "third-party/kotlin-stdlib-1.9.22/LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "file": "third-party/kotlin-stdlib-1.9.22/NOTICE.txt",
+        "sha256": "ea7099352103ade6a6918bc7efb00f8bcd43db0e76b2da2e83237c0bc0ff1b19"
+      },
+      {
+        "file": "third-party/native/OpenConsole-LICENSE.txt",
+        "sha256": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b"
+      },
+      {
+        "file": "third-party/native/winpty-LICENSE.txt",
+        "sha256": "c39e428064b4f3e4fe81a975bf0fd3b845922b431bc4d9a7ffc8bfb091981836"
+      },
+      {
+        "file": "third-party/origins.json",
+        "sha256": "87e8268ebdc74cbcb31c437c8e08682daa5715e2d9eb9f7d47c5a62c335856e9"
+      },
+      {
+        "file": "third-party/pty4j/LICENSE.txt",
+        "sha256": "3a4a6fe55f67f02b92be0ec9907e347de8ab5c8edf9214c5c8019e5820517884"
+      },
+      {
+        "file": "third-party/pty4j/NOTICE.txt",
+        "sha256": "7f1b01b809cecc274e9a0aaeba288ccb36a18cb96a97b8cc1fde58c1e713e845"
+      },
+      {
+        "file": "third-party/pty4j/pty4j-0.13.4-sources.jar",
+        "sha256": "0669c0c5b41abb1c71a42730f4002895929c162371651b6f29bffb04da38ce01"
+      },
+      {
+        "file": "third-party/xterm-addon-fit/LICENSE.txt",
+        "sha256": "e256f01188af527e4d06d21d06fbf785ae9c50d4b328bf03cbe0ba7f0aa4228f"
+      },
+      {
+        "file": "third-party/xterm/LICENSE.txt",
+        "sha256": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd"
+      },
+      {
+        "file": "workbench-config.json",
+        "sha256": "433a3723b05792349f41b5bbec0c12b136b0904a481bd81e1717173ab4e45874"
+      }
+    ],
+    "sources": [
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\stage-resource-smoke.mjs",
+        "sha256": "e2c43a7572d08d4885d096cba1d656c3e75fef56d63f33e17dab18b382068180"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\java-runtime.mjs",
+        "sha256": "2da702fe27c046c4af6776fd8db196bbe1be62b0fed35bfe790e24b4f386a282"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\team-smoke-fixture.mjs",
+        "sha256": "d25f4c0b05253f57b4b626432e8344e0a8297587f4f2e129c36315330ab97ab9"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\ProcessRecoveryProbe.java",
+        "sha256": "633c55a392cb4bda1bd1b3a1e4b6347eabbcd14b6507dd62f2ff67925b1b3268"
+      },
+      {
+        "path": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\tools\\model-request-reconciliation-fixture.mjs",
+        "sha256": "3fb53d5a72ec21e563ae49ae176e70d646184c4508114b7d3bcdf9fe91746196"
+      }
+    ],
+    "fixture": "PRODUCTION_JAR_WORKER_HTTP_WORKFLOW_AND_PRODUCTION_WEB",
+    "databaseMutation": false,
+    "controlledEntryPoint": false,
+    "reservationScope": "LOCAL_CORE_LOGICAL_RESERVATIONS",
+    "reservationLifetime": "WORKFLOW_NODE_ATTEMPT",
+    "recoveryClaim": "ORIGINAL_DECLARED_AND_SINGLE_API_REMOTE_RESERVATION; DIFFERENT_ROUTE_GLOBAL_CAPACITY_IS_OUTSIDE_THIS_FIXTURE",
+    "limitations": [
+      "No OS/database/port lock or external target authorization",
+      "No cross-core coordination or natural database/model deadlock proof",
+      "Provider socket closure does not prove remote billing cessation"
+    ],
+    "factsReadScope": "RM_DIAGNOSTICS_ATOMIC; TASK_ENDPOINTS_SEQUENTIAL_NOT_ONE_SQLITE_SNAPSHOT",
+    "runtimeConfig": {
+      "apiBaseUrl": "/service"
+    },
+    "browserVersion": "1.64.1",
+    "schedulerParallelism": 2,
+    "schedulerMaxPoolSize": 2
+  },
+  "jarUnchanged": true,
+  "webUnchanged": true,
+  "sourcesUnchanged": true,
+  "coreLifecycle": [
+    {
+      "number": 1,
+      "startedAt": "2026-12-06T08:50:54.406Z",
+      "forced": false,
+      "baseUrl": "http://127.0.0.1:56506",
+      "identity": {
+        "pid": 20032,
+        "processStartedAt": "2026-12-06T08:50:54.410Z"
+      },
+      "health": {
+        "status": "UP",
+        "version": "0.2.0-alpha.63",
+        "apiVersion": 1,
+        "schemaVersion": 19,
+        "workspaceSelectionVersion": 1,
+        "fileToolProtocolVersion": 2,
+        "diffViewProtocolVersion": 1,
+        "checkpointProtocolVersion": 1,
+        "terminalProtocolVersion": 1,
+        "terminalLimits": {
+          "activeSessions": 4,
+          "inputBytes": 16384,
+          "frameBytes": 65536,
+          "outputBytes": 67108864,
+          "actions": 32768,
+          "requestBytes": 32768
+        },
+        "corePid": 20032
+      },
+      "worker": {
+        "id": "79d3e353-1dc4-47af-b556-a2eb04e28a39",
+        "executionNodeId": "3a34e0ec-25a4-4034-9a90-b3b5ef4fcfcf",
+        "epoch": 1,
+        "protocolVersion": 2,
+        "deployment": "LOCAL_PROCESS",
+        "pid": 44008,
+        "processStartedAt": "2026-12-06T08:50:59.450Z",
+        "startedAt": "2026-12-06T08:51:02.733810900Z",
+        "heartbeatAt": "2026-12-06T08:51:06.045875800Z",
+        "expiresAt": "2026-12-06T08:51:36.045875800Z",
+        "state": "RUNNING",
+        "platform": "Windows 11",
+        "architecture": "amd64",
+        "parentPid": 20032,
+        "corePid": 20032,
+        "coreStartedAt": "2026-12-06T08:50:54.410Z",
+        "processSessionId": "02c57dfa-2bf5-4550-970d-be3c9071a435",
+        "controlEnvironmentPresent": false,
+        "jvmOptionsEnvironmentPresent": false,
+        "controlPropertiesPresent": false,
+        "heartbeatSource": "CHILD_PIPE",
+        "lastHeartbeatSequence": 1,
+        "activeCalls": 0
+      },
+      "shutdownRequestedAt": "2026-12-06T08:52:13.525Z",
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T08:52:15.367Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T08:52:15.367Z"
+      }
+    },
+    {
+      "number": 2,
+      "startedAt": "2026-12-06T08:52:18.255Z",
+      "forced": false,
+      "baseUrl": "http://127.0.0.1:49963",
+      "identity": {
+        "pid": 42364,
+        "processStartedAt": "2026-12-06T08:52:18.258Z"
+      },
+      "health": {
+        "status": "UP",
+        "version": "0.2.0-alpha.63",
+        "apiVersion": 1,
+        "schemaVersion": 19,
+        "workspaceSelectionVersion": 1,
+        "fileToolProtocolVersion": 2,
+        "diffViewProtocolVersion": 1,
+        "checkpointProtocolVersion": 1,
+        "terminalProtocolVersion": 1,
+        "terminalLimits": {
+          "activeSessions": 4,
+          "inputBytes": 16384,
+          "frameBytes": 65536,
+          "outputBytes": 67108864,
+          "actions": 32768,
+          "requestBytes": 32768
+        },
+        "corePid": 42364
+      },
+      "worker": {
+        "id": "3652661d-ee67-4096-b312-5bc92c1b8052",
+        "executionNodeId": "3a34e0ec-25a4-4034-9a90-b3b5ef4fcfcf",
+        "epoch": 2,
+        "protocolVersion": 2,
+        "deployment": "LOCAL_PROCESS",
+        "pid": 53924,
+        "processStartedAt": "2026-12-06T08:52:23.114Z",
+        "startedAt": "2026-12-06T08:52:26.610967400Z",
+        "heartbeatAt": "2026-12-06T08:52:29.961848500Z",
+        "expiresAt": "2026-12-06T08:52:59.961848500Z",
+        "state": "RUNNING",
+        "platform": "Windows 11",
+        "architecture": "amd64",
+        "parentPid": 42364,
+        "corePid": 42364,
+        "coreStartedAt": "2026-12-06T08:52:18.258Z",
+        "processSessionId": "da7af6ed-29cf-4040-a749-ac011b723d76",
+        "controlEnvironmentPresent": false,
+        "jvmOptionsEnvironmentPresent": false,
+        "controlPropertiesPresent": false,
+        "heartbeatSource": "CHILD_PIPE",
+        "lastHeartbeatSequence": 1,
+        "activeCalls": 0
+      },
+      "shutdownRequestedAt": "2026-12-06T08:53:33.272Z",
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T08:53:34.690Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T08:53:34.690Z"
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "pid": 20032,
+      "originalStartedAt": "2026-12-06T08:50:54.410Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 44008,
+      "originalStartedAt": "2026-12-06T08:50:59.450Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 42364,
+      "originalStartedAt": "2026-12-06T08:52:18.258Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 53924,
+      "originalStartedAt": "2026-12-06T08:52:23.114Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    }
+  ],
+  "checks": [
+    {
+      "name": "Explicit registry and immutable fixed Workflow bindings were previewed without leases, HTTP or budget",
+      "status": "passed",
+      "at": "2026-12-06T08:51:12.028Z"
+    },
+    {
+      "name": "Actual Workflow node held its declaration while another original node waited before its first operation",
+      "status": "passed",
+      "at": "2026-12-06T08:51:40.255Z"
+    },
+    {
+      "name": "Waiting cancellation persisted neverGranted with zero HTTP, zero budget and no new node operation while preserving the original holder",
+      "status": "passed",
+      "at": "2026-12-06T08:51:41.596Z"
+    },
+    {
+      "name": "Known node, Worker and root settlement released the original declaration",
+      "status": "passed",
+      "at": "2026-12-06T08:51:56.382Z"
+    },
+    {
+      "name": "A fully received original HTTP request became UNKNOWN after its response socket closed and retained its exact declared lease",
+      "status": "passed",
+      "at": "2026-12-06T08:52:13.525Z"
+    },
+    {
+      "name": "A new real core restored the original declared and remote model leases by exact identity, without the historical local process grant, replay or budget refund",
+      "status": "passed",
+      "at": "2026-12-06T08:52:36.317Z"
+    },
+    {
+      "name": "Actual original Worker stop and observed process coverage were checked separately from logical release and external effects",
+      "status": "passed",
+      "at": "2026-12-06T08:52:39.362Z"
+    },
+    {
+      "name": "Final restarted production core and production Web showed the original restored holder and actual waiting task at 1440 and 430 pixels",
+      "status": "passed",
+      "at": "2026-12-06T08:52:53.576Z"
+    },
+    {
+      "name": "Only explicit reconciliation of the original stopped task released its exact UNKNOWN reservation and admitted the waiting node without replay",
+      "status": "passed",
+      "at": "2026-12-06T08:53:00.088Z"
+    },
+    {
+      "name": "Dependent Workflow node advanced after the original release while UNKNOWN request identity, debited budget and export evidence remained intact",
+      "status": "passed",
+      "at": "2026-12-06T08:53:32.865Z"
+    }
+  ],
+  "actualHttp": [
+    {
+      "number": 1,
+      "marker": "NORMAL",
+      "stage": "INVESTIGATE",
+      "nodeId": "inspect",
+      "receivedAt": "2026-12-06T08:51:30.786Z",
+      "inputBytes": 4532,
+      "inputDigest": "397ef43bc554fc9c6c952ab1c4a766e36bcba3701fa9f64bafd36e7da19f73a0",
+      "heldAt": "2026-12-06T08:51:30.787Z",
+      "finishedAt": "2026-12-06T08:51:41.598Z",
+      "responseId": "stage-resource-response-1"
+    },
+    {
+      "number": 2,
+      "marker": "NORMAL",
+      "stage": "REVIEW",
+      "receivedAt": "2026-12-06T08:51:50.539Z",
+      "inputBytes": 6123,
+      "inputDigest": "3089f772e674987973eb93f3308290332f077497f42ff6f0b5159d2722b530e0",
+      "finishedAt": "2026-12-06T08:51:50.541Z",
+      "responseId": "stage-resource-response-2"
+    },
+    {
+      "number": 3,
+      "marker": "UNKNOWN",
+      "stage": "INVESTIGATE",
+      "nodeId": "inspect",
+      "receivedAt": "2026-12-06T08:52:12.493Z",
+      "inputBytes": 4536,
+      "inputDigest": "79fd82b461be2c8689e18bdedbc1e5fff34b6ccde80c1acf47465adbb8ca3f1b",
+      "heldAt": "2026-12-06T08:52:12.495Z",
+      "disconnectedAt": "2026-12-06T08:52:12.572Z"
+    },
+    {
+      "number": 4,
+      "marker": "RECOVERY_WAIT",
+      "stage": "INVESTIGATE",
+      "nodeId": "inspect",
+      "receivedAt": "2026-12-06T08:52:59.797Z",
+      "inputBytes": 4542,
+      "inputDigest": "f1f11f40d4272229e8cd3c0ad3b888503188ea44d95e912b062be50415edd7cf",
+      "heldAt": "2026-12-06T08:52:59.799Z",
+      "finishedAt": "2026-12-06T08:53:00.088Z",
+      "responseId": "stage-resource-response-4"
+    },
+    {
+      "number": 5,
+      "marker": "RECOVERY_WAIT",
+      "stage": "INVESTIGATE",
+      "nodeId": "followup",
+      "receivedAt": "2026-12-06T08:53:09.374Z",
+      "inputBytes": 4545,
+      "inputDigest": "5cb388eab1a47780ab1ef55588d0266d4a24acfceb8ede73fc6d380dd2045d40",
+      "finishedAt": "2026-12-06T08:53:09.376Z",
+      "responseId": "stage-resource-response-5"
+    },
+    {
+      "number": 6,
+      "marker": "RECOVERY_WAIT",
+      "stage": "REVIEW",
+      "receivedAt": "2026-12-06T08:53:21.645Z",
+      "inputBytes": 6133,
+      "inputDigest": "b4112feeba916e8314f9199e9b2e2572c6968d3d3aae39f17e1098367b02561b",
+      "finishedAt": "2026-12-06T08:53:21.648Z",
+      "responseId": "stage-resource-response-6"
+    }
+  ],
+  "modelErrors": [],
+  "pageErrors": [],
+  "browserRequests": [
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": false
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/stage-resources",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/external-waits?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/resources/model-request-leases?limit=50",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    },
+    {
+      "method": "GET",
+      "path": "/service/api/state",
+      "authorized": true
+    }
+  ],
+  "productionResponses": [
+    {
+      "path": "/",
+      "status": 200
+    },
+    {
+      "path": "/theme-init.js",
+      "status": 200
+    },
+    {
+      "path": "/assets/index-qGMFAikX.css",
+      "status": 200
+    },
+    {
+      "path": "/assets/index-BnGk6jan.js",
+      "status": 200
+    },
+    {
+      "path": "/workbench-config.json",
+      "status": 200
+    }
+  ],
+  "error": null
+}

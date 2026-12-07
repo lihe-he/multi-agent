@@ -75,7 +75,7 @@ class RequestObservationCompletionTest {
             assertEquals(409, assertThrows(ApiException.class, () -> fixture.observer.completionCheck("original")).status());
             assertTrue(fixture.observer.begin(Map.of()));
             assertEquals(409, assertThrows(ApiException.class, () -> fixture.observer.completionCheck("original")).status());
-            fixture.observer.end(obj("state", "FAILED"));
+            fixture.observer.end(obj("state", "FAILED", "remoteOutcome", "RESPONSE_RECEIVED"));
             assertEquals(0, fixture.checkerCalls.get());
             assertEquals(1, fixture.usedCalls());
         }
@@ -115,7 +115,7 @@ class RequestObservationCompletionTest {
         for (String malformed : List.of("{", "[]", "null", "{\"role\":\"assistant\",\"content\":\"original\"} trailing")) {
             try (Fixture fixture = new Fixture(true)) {
                 assertTrue(fixture.observer.begin(Map.of()));
-                fixture.observer.end(obj("state", "SUCCEEDED", "outputPreview", malformed));
+                fixture.observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", malformed));
                 assertEquals(409, assertThrows(ApiException.class, () -> fixture.observer.completionCheck("original")).status());
                 assertEquals(0, fixture.checkerCalls.get());
             }
@@ -126,7 +126,7 @@ class RequestObservationCompletionTest {
     void changedReceiptTaskRunKindOrTerminalStateCannotReuseTheInMemoryOutput() throws Exception {
         for (Map<String, Object> change : List.of(
                 obj("taskId", "foreign-task"), obj("agentRunId", "foreign-run"),
-                obj("requestKind", "CONTEXT_COMPACTION"), obj("state", "FAILED"))) {
+                obj("requestKind", "CONTEXT_COMPACTION"), obj("state", "FAILED", "remoteOutcome", "RESPONSE_RECEIVED"))) {
             try (Fixture fixture = new Fixture(true)) {
                 fixture.finish("SUCCEEDED", obj("role", "assistant", "content", "original"));
                 Map<String, Object> receipt = fixture.store.get("modelRequest", fixture.observer.lastRequestId());
@@ -166,7 +166,7 @@ class RequestObservationCompletionTest {
             assertEquals(409, assertThrows(ApiException.class, () -> another.completionCheck("original")).status());
             assertTrue(fixture.observer.begin(Map.of()));
             assertEquals(409, assertThrows(ApiException.class, () -> fixture.observer.completionCheck("original")).status());
-            fixture.observer.end(obj("state", "SUCCEEDED", "outputPreview", mapper.writeValueAsString(obj("role", "assistant", "content", "next"))));
+            fixture.observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", mapper.writeValueAsString(obj("role", "assistant", "content", "next"))));
             assertEquals(409, assertThrows(ApiException.class, () -> fixture.observer.completionCheck("original")).status());
             fixture.observer.end(Map.of());
             assertEquals(409, assertThrows(ApiException.class, () -> fixture.observer.completionCheck("next")).status());
@@ -183,7 +183,7 @@ class RequestObservationCompletionTest {
             assertTrue(fixture.observer.begin(obj("requestKind", "CONTEXT_COMPACTION", "contextCompaction", obj(
                 "trigger", "TURN_LIMIT", "turnStart", 1, "turnEnd", 1, "turnsSincePrevious", 1,
                 "sourceMessageCount", 2, "sourceDigest", "a".repeat(64), "sourceRequestIds", List.of(sourceId)))));
-            fixture.observer.end(obj("state", "SUCCEEDED", "outputPreview", mapper.writeValueAsString(obj("role", "assistant", "content", "summary"))));
+            fixture.observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", mapper.writeValueAsString(obj("role", "assistant", "content", "summary"))));
             String compactionId = fixture.observer.lastRequestId();
             assertEquals("CONTEXT_COMPACTION", str(fixture.store.get("modelRequest", compactionId), "requestKind"));
             assertEquals(409, assertThrows(ApiException.class, () -> fixture.observer.completionCheck("summary")).status());
@@ -240,6 +240,7 @@ class RequestObservationCompletionTest {
             store.createTask(obj("id", "task", "projectId", "project", "evidence", new ArrayList<>(),
                 "routeSnapshot", store.get("route", "route"), "budget", obj("maxCalls", 20, "reserveCalls", 1,
                     "usedCalls", 0, "usedDevelopmentCalls", 0, "usedReservedCalls", 0)));
+            ApiModelRequestFixture.claim(store, "task");
             runId = str(store.queueAgentRun("task", obj("id", "implement", "role", "developer"), "workspace", "version", false), "id");
             store.beginOperation("task", "implement", "MODEL", "workspace", runId);
             observer = withChecker ? anotherObserver() : new RequestObservation(store, catalog, "task", runId, false,
@@ -269,7 +270,7 @@ class RequestObservationCompletionTest {
 
         private void finish(String state, Map<String, Object> message) throws Exception {
             assertTrue(observer.begin(Map.of()));
-            observer.end(obj("state", state, "outputPreview", mapper.writeValueAsString(message)));
+            observer.end(obj("state", state, "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", mapper.writeValueAsString(message)));
         }
 
         private int usedCalls() {

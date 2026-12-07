@@ -35,6 +35,19 @@ p.resource-identifiers { display: block; font-family: Consolas, monospace; font-
 .resource-cycle-edges > li { padding: 10px 0; border-bottom: 1px solid var(--border); }
 .external-wait-diagnostics { min-width: 0; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
 .external-wait-diagnostics > h3 { color: var(--text); font-size: 13px; }
+.model-request-lease-diagnostics { min-width: 0; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+.model-request-lease-diagnostics > h3 { color: var(--text); font-size: 13px; }
+.model-request-lease-diagnostics > .resource-diagnostic-note { overflow-wrap: anywhere; }
+.model-request-reservation-facts { min-width: 0; }
+.model-request-reconciliation { min-width: 0; }
+.model-request-reconciliation > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.model-request-reconciliation > header h3 { font-size: 13px; color: var(--text); }
+.model-request-reconciliation > .form-note { margin: 10px 0; overflow-wrap: anywhere; }
+.model-request-reconciliation > .form-error { display: block; }
+.model-request-reconciliation .resource-records { margin-top: 14px; }
+.model-request-reconciliation .checkbox-card { margin-top: 14px; }
+.model-request-reconciliation .field { margin-top: 12px; }
+.model-request-reconciliation .checkbox-card span, .model-request-reconciliation .field { min-width: 0; overflow-wrap: anywhere; }
 .external-recorded-processes { list-style: none; margin: 0; padding: 0; }
 .external-recorded-processes > li + li { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
 @media (max-width: 700px) {

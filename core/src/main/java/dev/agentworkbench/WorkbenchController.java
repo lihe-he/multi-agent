@@ -125,6 +125,19 @@ public class WorkbenchController {
         return engine.externalResourceWaits(limit);
     }
 
+    /**
+     * 只读显示持久未决预约，历史本地授予不表示当前进程仍在运行。
+     */
+    @GetMapping("/resources/model-request-leases")
+    public Map<String, Object> modelRequestLeases(@RequestParam(defaultValue = "50") int limit) {
+        return engine.modelRequestLeaseDiagnostics("", limit);
+    }
+
+    @GetMapping("/tasks/{id}/model-request-leases")
+    public Map<String, Object> taskModelRequestLeases(@PathVariable String id, @RequestParam(defaultValue = "200") int limit) {
+        return engine.modelRequestLeaseDiagnostics(id, limit);
+    }
+
     @GetMapping("/stage-resources")
     public Map<String, Object> stageResources(@RequestParam(defaultValue = "") String projectId) {
         return catalog.workflows().stageResources().list(projectId);
@@ -692,6 +705,7 @@ public class WorkbenchController {
             putZip(zip, "dispatch-actions.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.taskDispatchRecords("dispatchAction", id)));
             putZip(zip, "workspace-write-leases.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.taskDispatchRecords("workspaceWriteLease", id)));
             putZip(zip, "model-requests.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("modelRequest").stream().filter(request -> id.equals(str(request, "taskId"))).toList()));
+            putZip(zip, "model-request-leases.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(store.list("modelRequestLease").stream().filter(lease -> id.equals(str(lease, "taskId"))).toList()));
             putZip(zip, "retrieval-diagnostics.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(retrievalSnapshot));
             List<Map<String, Object>> taskLeases = store.workerLeases("", id, "");
             putZip(zip, "worker-leases.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(taskLeases.stream().map(WorkerLedger::publicLease).toList()));

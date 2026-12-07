@@ -6,6 +6,10 @@ alpha.11 在 schema 5 保存原 Worker/MCP stdio 进程清单。重启同一目�
 
 alpha.12 使用 schema 6 保存独立根尝试与待派发动作。未领取的 PENDING 在重开后保留原编号，旧进程门禁及授权条件满足后由新核心领取一次；已领取后缺少根结束回执保持 UNKNOWN，人工核对后显式继续建立新尝试，预算不清零。普通浏览器可以查看与导出完整历史，接口兼容版本仍为 1，旧核心不能打开新库；见[根派发协议](./task-dispatch-contract.md)。
 
+alpha.63 使用 SQLite schema 19，公开 HTTP API 仍为 1，核心与同 Jar 启动的私有 WorkerWire 为 2；旧核心拒绝打开新库。旧库真正未决的 API 请求缺原 grant 时产生可见 legacy issue 并封闭新增准入，不补造租约；旧 UNKNOWN 已持久保存 remoteOutcome=RESPONSE_RECEIVED 时不触发这项缺 grant 门禁，DISPATCHING 不适用此例外。首版不支持任意旧未决库无障碍升级，兼容处置边界见[未决 API 模型请求预约协议](./model-request-leases-contract.md)。
+
+重开同一 DATA_DIR 只恢复原 API remote 的 model/route 容量与身份，local 进程授予仅保留历史，不能据此证明旧进程已停止。沿原任务 reconcile 逐项确认完整未决集合的 request、lease、version 和依据，并满足原进程、Worker、写入与效果核对门禁；本任务记录先持久化，再释放自身原 remote，其他任务不受此释放影响。原请求 UNKNOWN、累计预算与费用 UNKNOWN 保留，恢复与人工记录均不证明供应商已停止执行或计费。
+
 ## 单独构建和运行
 
 ```powershell

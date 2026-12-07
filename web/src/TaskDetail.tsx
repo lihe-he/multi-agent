@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Activity, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronDown, Circle, ClipboardCheck, Code2, Download, FileCode2, Fingerprint, Flag, FolderOpen, GitBranch, ListChecks, LockKeyhole, Pause, Play, RotateCcw, Search, ShieldCheck, Square, Terminal, TriangleAlert } from 'lucide-react';
-import { api, downloadTask } from './api';
+import { api, currentConnection, downloadTask } from './api';
 import { AgentRuns } from './AgentRuns';
 import { TaskExecutions } from './TaskExecutions';
 import { ModelRequests } from './ModelRequests';
+import { TaskReconciliationDialog } from './TaskReconciliationDialog';
 import { TeamPanel } from './TeamPanel';
 import { DelegationContract } from './DelegationContract';
 import { ExecutionContract, WorkerActivity } from './WorkerActivity';
@@ -21,7 +22,7 @@ import { Badge, Checklist, Empty, Field, formatTime, kindLabel, Modal, modeLabel
 type McpOperation = { actionKey?: string; state: string; error?: string; agentRunId?: string; modelRequestId?: string; toolCallId?: string; workspaceWriteLeaseId?: string };
 const TaskTerminals = lazy(() => import('./TaskTerminals').then(module => ({ default: module.TaskTerminals })));
 
-export function TaskDetail({ task: initial, project, routes, onBack, onAction, onNotice, backLabel = '全部任务' }: { task: Task; project?: Project; routes: Route[]; onBack: () => void; onAction: (id: string, action: string) => Promise<void>; onNotice: (message: string, error?: boolean) => void; backLabel?: string }) {
+export function TaskDetail({ task: initial, project, routes, connected, onBack, onAction, onNotice, backLabel = '全部任务' }: { task: Task; project?: Project; routes: Route[]; connected: boolean; onBack: () => void; onAction: (id: string, action: string) => Promise<void>; onNotice: (message: string, error?: boolean) => void; backLabel?: string }) {
   const [task, setTask] = useState(initial); const [tab, setTab] = useState('overview');
   const [events, setEvents] = useState<RunEvent[]>([]); const cursor = useRef(0);
   const [mcpOperations, setMcpOperations] = useState<McpOperation[]>([]);
@@ -130,7 +131,17 @@ export function TaskDetail({ task: initial, project, routes, onBack, onAction, o
     {tab === 'context' && <section>{!!task.retrievalSelection?.length && <section aria-label="用户选定的检索资料" className="task-retrieval-selection"><SectionHeading title="用户选定的检索资料" subtitle={`已固定 ${task.retrievalSelection.length} 项。是否进入具体请求，以模型请求记录为准。`} action={<button className="text-button" onClick={() => setTab('requests')}>查看模型请求<ArrowRight size={14} /></button>} /><RetrievalSelectionList items={task.retrievalSelection} /><button type="button" className="text-button" onClick={() => { setDiagnosticFocus(`query:${task.retrievalSelection![0].queryId}`); setTab('retrieval'); }}>查看检索诊断<ArrowRight size={14} /></button></section>}<SectionHeading title="本次执行使用的上下文" subtitle="查看选入的资料、来源与固定版本；项目之间保持知识隔离。" />{task.context?.length ? <div className="context-list">{task.context.map((entry, i) => <article className="card context-card" key={entry.id || i}><div className="inline-meta"><span className="chip">{entry.kind || '上下文'}</span><code>{shortHash(entry.version)}</code></div><p>{entry.content}</p><small>来源 · {entry.source || '核心记录'}</small></article>)}</div> : <section className="card"><Empty icon={<LayersIcon size={27} />} title="上下文清单待生成" description="任务启动时会固定完成约定、代码基线和有效记忆。" /></section>}</section>}
     {tab === 'events' && <section className="card events-card"><SectionHeading title="执行活动" subtitle="展示最近 500 条事件，完整历史保存在核心与交付包中。" action={<input className="small-search" value={eventFilter} onChange={e => setEventFilter(e.target.value)} placeholder="筛选记录…" />} />{events.length ? <div className="event-list">{events.filter(e => `${e.message} ${e.type}`.toLowerCase().includes(eventFilter.toLowerCase())).map(event => <div className="event-row" key={event.id}><time>{formatTime(event.createdAt)}</time><span className="event-type">{event.type}</span><pre>{event.message}</pre><small>#{event.id}</small></div>)}</div> : <Empty icon={<Activity size={28} />} title="等待第一条活动记录" description="所有执行状态变化和工具活动会按顺序保存在这里。" />}</section>}
     {editBudget && <BudgetDialog task={task} onClose={() => setEditBudget(false)} onSaved={async () => { setTask(await api<Task>(`/tasks/${task.id}`)); onNotice('预算已更新，根任务累计用量保留'); }} />}
-    {reconcile && <ReconcileDialog task={task} onClose={() => setReconcile(false)} onSaved={async () => { setTask(await api<Task>(`/tasks/${task.id}`)); onNotice('人工核对已记录，请检查状态后继续任务'); }} />}
+    {reconcile && <TaskReconciliationDialog task={task} connected={connected} onClose={() => setReconcile(false)} onSaved={async signal => {
+      const connection = currentConnection(), id = task.id;
+      try {
+        const detail = await api<Task>(`/tasks/${encodeURIComponent(id)}`, { signal });
+        if (signal.aborted || connection !== currentConnection()) return;
+        if (detail.id !== id) throw new Error('任务刷新响应与原任务不一致');
+        setTask(current => current.id === id ? detail : current); onNotice('人工核对已记录，请检查状态后继续任务');
+      } catch {
+        if (!signal.aborted && connection === currentConnection()) onNotice('人工核对已提交，但任务状态刷新失败。核对记录仍保留，请刷新任务状态后继续。', true);
+      }
+    }} />}
   </div>;
 }
 
@@ -152,10 +163,4 @@ function BudgetDialog({ task, onClose, onSaved }: { task: Task; onClose: () => v
   const [reserve, setReserve] = useState(task.budget?.reserveCalls || 6);
   const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
   return <Modal title="调整根任务预算" description={`此前已使用 ${task.budget?.usedCalls || 0} 次调用，累计计数不会重置。`} onClose={onClose}><form onSubmit={async e => { e.preventDefault(); setSaving(true); setError(''); try { if (reserve >= max) throw new Error('验证预留必须小于总预算'); await api(`/tasks/${task.id}/budget`, { method: 'POST', body: JSON.stringify({ maxCalls: max, reserveCalls: reserve }) }); await onSaved(); onClose(); } catch (e) { setError((e as Error).message); } finally { setSaving(false); } }}><div className="form-body"><Field label="总调用预算"><input type="number" min={Math.max(2, task.budget?.usedCalls || 0)} max={1000} value={max} onChange={e => setMax(Number(e.target.value))} /></Field><Field label="验证与审查预留"><input type="number" min={1} max={999} value={reserve} onChange={e => setReserve(Number(e.target.value))} /></Field>{error && <div className="form-error" role="alert">{error}</div>}</div><footer><button className="button secondary" type="button" onClick={onClose}>取消</button><SaveButton busy={saving}>更新预算</SaveButton></footer></form></Modal>;
-}
-
-function ReconcileDialog({ task, onClose, onSaved }: { task: Task; onClose: () => void; onSaved: () => Promise<void> }) {
-  const [stopped, setStopped] = useState(false); const [checked, setChecked] = useState(false); const [note, setNote] = useState('');
-  const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
-  return <Modal title="核对结果未知的操作" description="中断或丢失响应不能证明操作未执行。请核对实际现场后再记录。" onClose={onClose}><form onSubmit={async e => { e.preventDefault(); setSaving(true); setError(''); try { if (!stopped || !checked || !note.trim()) throw new Error('请完成两项现场核对并填写核对依据'); await api(`/tasks/${task.id}/reconcile`, { method: 'POST', body: JSON.stringify({ processesStopped: true, sideEffectsChecked: true, note }) }); await onSaved(); onClose(); } catch (e) { setError((e as Error).message); } finally { setSaving(false); } }}><div className="form-body"><div className="info-box"><TriangleAlert size={19} /><p>工作现场：{task.workspace || '请查看事件中的操作目标'}。不要仅凭界面没有进度认定进程已停止。</p></div><label className="checkbox-card"><input type="checkbox" required checked={stopped} onChange={e => setStopped(e.target.checked)} /><span><b>我已确认相关执行与子进程停止</b><small>旧执行不再写入本次任务现场。</small></span></label><label className="checkbox-card"><input type="checkbox" required checked={checked} onChange={e => setChecked(e.target.checked)} /><span><b>我已核对未确认操作的实际副作用</b><small>包括文件变更及可能已经发生的外部操作。</small></span></label><Field label="核对依据"><textarea required rows={4} value={note} onChange={e => setNote(e.target.value)} placeholder="记录检查了什么、实际结果，以及可以恢复的依据…" /></Field>{error && <div className="form-error" role="alert">{error}</div>}</div><footer><button type="button" className="button secondary" onClick={onClose}>取消</button><SaveButton busy={saving}>记录人工核对</SaveButton></footer></form></Modal>;
 }

@@ -42,10 +42,11 @@ class RequestObservationSummaryTest {
             catalog.saveRoute(route("route", credential));
             store.createTask(obj("id", "task", "projectId", "project", "evidence", new ArrayList<>(), "routeSnapshot", store.get("route", "route"),
                 "budget", obj("maxCalls", 20, "reserveCalls", 1, "usedCalls", 0, "usedDevelopmentCalls", 0, "usedReservedCalls", 0)));
+            ApiModelRequestFixture.claim(store, "task");
             runId = str(store.queueAgentRun("task", obj("id", "implement", "role", "developer"), "workspace", "version", false), "id");
             store.beginOperation("task", "implement", "MODEL", "workspace", runId);
             observer = anotherObserver();
-            assertTrue(observer.begin(Map.of())); observer.end(obj("state", "SUCCEEDED")); sourceId = observer.lastRequestId();
+            assertTrue(observer.begin(Map.of())); observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED")); sourceId = observer.lastRequestId();
             nextCompaction();
         }
 
@@ -56,7 +57,7 @@ class RequestObservationSummaryTest {
         void nextCompaction() {
             assertTrue(observer.begin(obj("requestKind", "CONTEXT_COMPACTION", "contextCompaction", obj("trigger", "TURN_LIMIT", "turnStart", 1,
                 "turnEnd", 1, "turnsSincePrevious", 1, "sourceMessageCount", 2, "sourceDigest", "a".repeat(64), "sourceRequestIds", List.of(sourceId)))));
-            observer.end(obj("state", "SUCCEEDED")); compactionId = observer.lastRequestId();
+            observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED")); compactionId = observer.lastRequestId();
         }
 
         Map<String, Object> prepared(String objective) throws Exception {
@@ -103,7 +104,7 @@ class RequestObservationSummaryTest {
                 assertNotEquals(stringDigest, persistedDigest, "Runtime hashes Jackson bytes, including its supplementary-character escaping");
             }
             ContextCompaction.verifyPreparedSummary(mapper, persistedSummary, Set.of(fixture.sourceId), persistedDigest);
-            assertTrue(fixture.observer.begin(Map.of())); fixture.observer.end(obj("state", "SUCCEEDED")); assertEquals(3, fixture.usedCalls());
+            assertTrue(fixture.observer.begin(Map.of())); fixture.observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED")); assertEquals(3, fixture.usedCalls());
         }
         try (var reopened = new ExecutionStore(mapper, directory.toString())) {
             var persisted = map(reopened.get("modelRequest", requestId), "contextCompaction");
@@ -139,7 +140,7 @@ class RequestObservationSummaryTest {
                 case "INVALID_STRUCTURE" -> details = details(fixture.observer.redactContextSummary("{\"objective\":\"partial\"}"));
                 case "INVALID_SOURCE" -> details = details(fixture.observer.redactContextSummary(mapper.writeValueAsString(summary("Preserve REDACTED", "foreign-request"))));
                 case "NEW_CREDENTIAL" -> fixture.catalog.saveRoute(route("second-route", "Preserve"));
-                case "AFTER_BEGIN" -> { assertTrue(fixture.observer.begin(Map.of())); fixture.observer.end(obj("state", "FAILED")); }
+                case "AFTER_BEGIN" -> { assertTrue(fixture.observer.begin(Map.of())); fixture.observer.end(obj("state", "FAILED", "remoteOutcome", "RESPONSE_RECEIVED")); }
                 case "AFTER_END" -> fixture.observer.end(Map.of());
                 case "REPREPARED" -> {
                     String replacement = mapper.writeValueAsString(summary("Different REDACTED", fixture.sourceId));

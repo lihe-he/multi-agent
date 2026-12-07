@@ -110,6 +110,10 @@ jobs:
         run: node tools/external-waits-smoke.mjs
         env:
           PLAYWRIGHT_CHANNEL: chromium
+      - name: Actual API model reservation UNKNOWN recovery and original task reconciliation
+        run: node tools/model-request-leases-smoke.mjs
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
       - name: Production theme initialization and storage fallback
         run: npm run test:themes:web
         env:
@@ -246,6 +250,7 @@ jobs:
             docs/qa/resource-diagnostics-*.json
             docs/qa/stage-resource-*.json
             docs/qa/external-waits-*.json
+            docs/qa/model-request-leases-*.json
             docs/qa/terminals-*.json
             docs/qa/bundled-workspace-writer-*.json
             docs/qa/themes-*.json
@@ -267,6 +272,11 @@ jobs:
             .runtime/external-waits-*/data/workbench.sqlite*
             .runtime/external-waits-*/data/workspaces/
             .runtime/external-waits-*/中文 空格 external waits project/
+            .runtime/model-request-leases-*/reports/
+            .runtime/model-request-leases-*/probe-classes/
+            .runtime/model-request-leases-*/data/workbench.sqlite*
+            .runtime/model-request-leases-*/data/workspaces/
+            .runtime/model-request-leases-*/中文 空格 model leases project/
             .runtime/page-recovery-*/
             .runtime/ci-*/
             .runtime/retrieval-quality-*/

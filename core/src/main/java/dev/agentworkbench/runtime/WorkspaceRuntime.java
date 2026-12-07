@@ -1153,7 +1153,7 @@ public class WorkspaceRuntime {
             Map<String, Object> requestAttributes, SelectionSize selectedSize) throws Exception {
         AutoCloseable lease;
         try {
-            lease = session == null ? () -> {} : session.acquireModel();
+            lease = acquireCall instanceof ModelCallObserver observer ? observer.acquireApiRequest() : session == null ? () -> {} : session.acquireModel();
         } catch (ApiException exception) {
             if (exception.status() < 400 || exception.status() >= 500) throw exception;
             throw new ModelCallFailure(result(-1, "模型资源申请被拒绝，尚未发送本次请求；请核对资源等待及权限后重新安排。", "WAITING_INPUT"));

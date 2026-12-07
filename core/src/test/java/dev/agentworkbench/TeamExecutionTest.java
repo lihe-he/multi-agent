@@ -629,12 +629,18 @@ class TeamExecutionTest {
         engine.action(taskId, "cancel", obj()); awaitTask(taskId, Set.of("UNKNOWN")); int before = calls.get(); Thread.sleep(250); assertEquals(before, calls.get());
         Map<String, Object> child = store.list("subtask").getFirst(); assertEquals("UNKNOWN", str(child, "state"));
         Map<String, Object> request = store.list("modelRequest").stream().filter(value -> str(child, "id").equals(str(value, "subtaskId"))).findFirst().orElseThrow();
-        assertEquals("UNKNOWN", str(request, "state")); assertEquals("UNKNOWN", str(request, "remoteOutcome")); assertEquals(0, resources.activeModels());
+        assertEquals("UNKNOWN", str(request, "state")); assertEquals("UNKNOWN", str(request, "remoteOutcome")); assertEquals(1, resources.activeModels());
+        assertEquals(0, resources.snapshot().getOrDefault("process", 0));
+        Map<String, Object> reservation = store.get("modelRequestLease", str(request, "modelRequestLeaseId"));
+        assertEquals("UNKNOWN", reservation.get("state"));
         assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "resume", obj())).status());
         engine.shutdown(); engine = null; store.close(); store = new ExecutionStore(mapper, directory.resolve("data").toString());
         runtime = new ProcessWorkspaceRuntime(mapper, directory.resolve("data").toString());
         catalog = new WorkbenchCatalog(store, runtime, new PlanValidator()); resources = new ResourceManager(); engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper); engine.recover();
         assertEquals("UNKNOWN", str(store.get("modelRequest", str(request, "id")), "state")); assertEquals("UNKNOWN", str(store.subtask(taskId, str(child, "id")), "state"));
+        assertEquals(1, resources.activeModels()); assertEquals(0, resources.snapshot().getOrDefault("process", 0));
+        assertEquals(reservation.get("id"), resources.diagnostics().holders().getFirst().leaseId());
+        assertEquals(map(reservation, "remoteLease"), map(store.get("modelRequestLease", str(reservation, "id")), "remoteLease"));
         assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "resume", obj())).status()); Thread.sleep(150); assertEquals(before, calls.get(), "reopening the store must not repeat the remote request");
     }
 
@@ -792,7 +798,14 @@ class TeamExecutionTest {
         Map<String, Object> update = new java.util.LinkedHashMap<>(store.get("agentDefinition", "agent-research")); update.put("expectedVersion", 1); update.put("enabled", false); catalog.saveAgentDefinition(update);
         awaitTask(taskId, Set.of("UNKNOWN")); int before = calls.get(); Thread.sleep(150); assertEquals(before, calls.get());
         Map<String, Object> child = store.list("subtask").getFirst(); assertEquals(1, num(child, "definitionVersion", 0)); assertEquals("UNKNOWN", str(child, "state")); assertEquals(2, num(store.get("agentDefinition", "agent-research"), "version", 0));
-        assertTrue(objects(map(store.get("task", taskId), "collaboration").get("definitions")).stream().anyMatch(definition -> "agent-research".equals(str(definition, "id")) && bool(definition, "enabled", false) && num(definition, "version", 0) == 1)); assertEquals(0, resources.activeModels());
+        assertTrue(objects(map(store.get("task", taskId), "collaboration").get("definitions")).stream().anyMatch(definition -> "agent-research".equals(str(definition, "id")) && bool(definition, "enabled", false) && num(definition, "version", 0) == 1));
+        Map<String, Object> request = store.list("modelRequest").stream().filter(value -> str(child, "agentRunId").equals(str(value, "agentRunId"))).findFirst().orElseThrow();
+        Map<String, Object> reservation = store.get("modelRequestLease", str(request, "modelRequestLeaseId"));
+        assertEquals("UNKNOWN", str(request, "state"));
+        assertEquals("UNKNOWN", str(reservation, "state"));
+        assertEquals(1, resources.activeModels());
+        assertEquals(0, resources.snapshot().getOrDefault("process", 0));
+        assertTrue(resources.diagnostics().holders().stream().anyMatch(holder -> str(reservation, "id").equals(holder.leaseId())));
     }
 
     @Test

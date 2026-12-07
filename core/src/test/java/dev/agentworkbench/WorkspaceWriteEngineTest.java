@@ -129,7 +129,9 @@ class WorkspaceWriteEngineTest {
                 assertTrue(bool(session, "observedProcessesStopped", false));
                 engine.processRecoveryAction(str(session, "id"), "reconcile", obj("processesStopped", true, "coverageChecked", true, "note", "original fixture JVM and unrecorded processes checked"));
             }
-            engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true, "note", "original source, READY owner and external effects checked"));
+            engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true,
+                "note", "original source, READY owner and external effects checked", "modelRequestReconciliations",
+                ApiModelRequestFixture.reconciliations(engine.modelRequestLeaseDiagnostics(taskId, 200), "original API requests checked with the workspace evidence")));
         }
 
         void settled() throws Exception { boundary(() -> "SUCCEEDED".equals(str(store.get("taskExecution", str(task(), "taskExecutionId")), "state"))); }

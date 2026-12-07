@@ -40,7 +40,7 @@ public class ExecutionStore implements AutoCloseable {
     /**
      * 结构化状态版本包含终端会话、原动作与字节游标索引。
      */
-    public static final int SCHEMA_VERSION = 18;
+    public static final int SCHEMA_VERSION = 19;
     private final Connection connection;
     private final ObjectMapper mapper;
     private final Path directory;
@@ -50,6 +50,7 @@ public class ExecutionStore implements AutoCloseable {
     private final FileChannel ownershipChannel;
     private final FileLock ownershipLock;
     private volatile boolean healthy = true;
+    private ModelRequestLeases modelReservations;
     /**
      * 持锁开库的本次身份，同一 JVM 重开数据目录也不能沿用旧核心会话。
      */
@@ -103,6 +104,8 @@ public class ExecutionStore implements AutoCloseable {
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_agent_run_task ON entities(json_extract(body,'$.taskId'),json_extract(body,'$.stage')) WHERE kind='agentRun'");
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_model_request_run ON entities(json_extract(body,'$.agentRunId'),json_extract(body,'$.state')) WHERE kind='modelRequest'");
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_model_request_task ON entities(json_extract(body,'$.taskId')) WHERE kind='modelRequest'");
+                statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_model_lease_request ON entities(json_extract(body,'$.modelRequestId')) WHERE kind='modelRequestLease'");
+                statement.execute("CREATE INDEX IF NOT EXISTS entities_model_lease_task_state ON entities(json_extract(body,'$.taskId'),json_extract(body,'$.state')) WHERE kind='modelRequestLease'");
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_model_request_project_created ON entities(json_extract(body,'$.projectId'),json_extract(body,'$.createdAt')) WHERE kind='modelRequest'");
                 statement.execute("CREATE INDEX IF NOT EXISTS entities_subtask_root ON entities(json_extract(body,'$.taskId'),json_extract(body,'$.parentRunId'),json_extract(body,'$.state')) WHERE kind='subtask'");
                 statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS entities_subtask_dispatch ON entities(json_extract(body,'$.parentRunId'),json_extract(body,'$.requestId'),json_extract(body,'$.toolCallId')) WHERE kind='subtask'");
@@ -176,6 +179,26 @@ public class ExecutionStore implements AutoCloseable {
     public Path directory() { return directory; }
     public boolean healthy() { return healthy; }
     String coreSessionId() { return coreSessionId; }
+
+    synchronized ModelRequestLeases installModelRequestLeases(ResourceManager resources) {
+        if (modelReservations == null) modelReservations = new ModelRequestLeases(this, resources);
+        else if (!modelReservations.uses(resources)) throw new ApiException(409, "数据目录已经绑定另一资源管理器");
+        return modelReservations;
+    }
+
+    synchronized ModelRequestLeases modelRequestLeases() {
+        if (modelReservations == null) {
+            modelReservations = new ModelRequestLeases(this, new ResourceManager());
+            modelReservations.recover();
+        }
+        return modelReservations;
+    }
+
+
+    private void recoverModelRequestsBeforeFinish() {
+        if (modelReservations != null) modelReservations.recover();
+        else if (!list("modelRequestLease").isEmpty()) modelRequestLeases();
+    }
 
     public synchronized List<Map<String, Object>> list(String kind) {
         try (var query = connection.prepareStatement("SELECT body FROM entities WHERE kind=? ORDER BY rowid DESC")) {
@@ -1466,6 +1489,7 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     public synchronized void finishAgentRun(String runId, String state, String reason) {
+        recoverModelRequestsBeforeFinish();
         if (!Set.of("SUCCEEDED", "FAILED", "UNKNOWN", "CANCELLED", "PAUSED", "WAITING_INPUT", "BUDGET_EXHAUSTED").contains(state)) throw new ApiException(400, "无效 Agent 结束状态");
         Map<String, Object> run = get("agentRun", runId);
         if (!Set.of("WAITING_RESOURCE", "WAITING_TOOL", "WAITING_CHILDREN", "WAITING_DEPENDENCY", "RUNNING").contains(str(run, "state"))) throw new ApiException(409, "已结束的 Agent 运行不可覆盖");
@@ -1491,6 +1515,7 @@ public class ExecutionStore implements AutoCloseable {
      * 节点完成边界与实际 AgentRun 同事务发布，崩溃不能留下可复用的半个节点。
      */
     synchronized void finishWorkflowAttempt(Map<String, Object> attempt, Map<String, Object> workflow, String state, String reason) {
+        recoverModelRequestsBeforeFinish();
         Map<String, Object> run = get("agentRun", str(attempt, "agentRunId")), current = get("workflowNodeAttempt", str(attempt, "id"));
         if (current.containsKey("endedAt") || !str(attempt, "workflowRunId").equals(str(workflow, "id"))
                 || !str(attempt, "id").equals(str(run, "workflowNodeAttemptId")) || !WorkflowLedger.LIVE.contains(str(run, "state"))
@@ -1515,16 +1540,30 @@ public class ExecutionStore implements AutoCloseable {
      * 请求身份、运行调用和根预算同事务保存；拒绝时不生成请求记录。
      */
     public synchronized String beginModelRequest(String taskId, String runId, boolean reserved, Map<String, Object> metadata) {
-        return beginModelRequest(taskId, runId, reserved, metadata, Map.of());
+        return beginModelRequest(taskId, runId, reserved, metadata, Map.of(), null);
     }
 
     synchronized String beginSelectedModelRequest(String taskId, String runId, boolean reserved, SelectedRequestInput prepared) {
-        return beginModelRequest(taskId, runId, reserved, prepared.metadata(), prepared.receipt());
+        return beginModelRequest(taskId, runId, reserved, prepared.metadata(), prepared.receipt(), null);
     }
 
-    private String beginModelRequest(String taskId, String runId, boolean reserved, Map<String, Object> metadata, Map<String, Object> retrievalContext) {
+
+    synchronized String beginModelRequest(String taskId, String runId, boolean reserved, Map<String, Object> metadata, ModelRequestLeases.GrantScope grant) {
+        return beginModelRequest(taskId, runId, reserved, metadata, Map.of(), grant);
+    }
+
+    synchronized String beginSelectedModelRequest(String taskId, String runId, boolean reserved, SelectedRequestInput prepared, ModelRequestLeases.GrantScope grant) {
+        return beginModelRequest(taskId, runId, reserved, prepared.metadata(), prepared.receipt(), grant);
+    }
+
+    private String beginModelRequest(String taskId, String runId, boolean reserved, Map<String, Object> metadata, Map<String, Object> retrievalContext, ModelRequestLeases.GrantScope grant) {
         Map<String, Object> task = get("task", taskId), run = get("agentRun", runId);
         if (!taskId.equals(str(run, "taskId")) || !"RUNNING".equals(str(run, "state"))) throw new ApiException(409, "Agent 运行不可继续调用");
+        if ("API_REQUEST".equals(str(run, "callUnit")) && modelReservations != null && grant == null) throw new ApiException(409, "API 请求缺少原模型容量授予");
+        if ("API_REQUEST".equals(str(run, "callUnit")) && grant != null) {
+            requireActiveTaskExecution(task, run);
+            if (!Set.of("RUNNING", "WAITING_RESOURCE").contains(str(task, "state"))) throw new ApiException(409, "原根任务已停止派发模型请求");
+        }
         if (!BudgetPolicy.acquire(map(task, "budget"), reserved)) return "";
         Map<String, Object> request = obj("id", id(), "schemaVersion", 1, "taskId", taskId, "rootTaskId", run.get("rootTaskId"),
             "projectId", run.get("projectId"), "sessionId", run.get("sessionId"), "agentRunId", runId, "stage", run.get("stage"),
@@ -1569,24 +1608,37 @@ public class ExecutionStore implements AutoCloseable {
         for (String key : List.of("round", "messageCount", "inputBytes", "inputDigest", "toolCount", "inputPreview", "inputTruncated", "toolRetrievalContext")) {
             if (metadata.containsKey(key)) request.put(key, metadata.get(key));
         }
+        Map<String, Object> reservation = grant == null ? null : modelRequestLeases().prepare(request, run, grant);
         run.put("calls", num(run, "calls", 0) + 1); task.put("updatedAt", now());
         transaction(() -> {
             write("task", task); write("agentRun", run); write("modelRequest", request);
+            if (reservation != null) {
+                write("modelRequestLease", reservation);
+                appendEvent(taskId, "MODEL_RESERVATION_HELD", "原请求及双授予与根预算同事务保存");
+            }
             appendEvent(taskId, "MODEL_REQUEST", str(run, "stage") + " · 请求 " + request.get("id") + "：已承诺根预算，准备派发");
         });
+        if (reservation != null) modelRequestLeases().committed(grant, reservation);
         return str(request, "id");
     }
 
     public synchronized void finishModelRequest(String requestId, Map<String, Object> observation) {
+        recoverModelRequestsBeforeFinish();
         Map<String, Object> request = get("modelRequest", requestId);
         if (!"DISPATCHING".equals(str(request, "state"))) throw new ApiException(409, "已结束的模型请求不可覆盖");
         if (!Set.of("SUCCEEDED", "FAILED", "CANCELLED", "UNKNOWN").contains(str(observation, "state"))) throw new ApiException(400, "无效模型请求状态");
         transaction(() -> endModelRequest(request, observation));
+        if (modelReservations != null) modelReservations.project(List.of(requestId));
     }
 
     private void endModelRequest(Map<String, Object> request, Map<String, Object> observation) throws Exception {
+        if (!str(request, "modelRequestLeaseId").isBlank() && modelReservations == null) throw new ApiException(503, "原模型预约尚未恢复，不能保存结束回执");
+        Map<String, Object> reservation = str(request, "modelRequestLeaseId").isBlank() ? null : modelReservations.ended(request, observation);
         for (String key : List.of("state", "httpStatus", "providerRequestId", "responseId", "responseModel", "finishReason", "outputPreview", "outputTruncated", "errorType", "errorChain", "reason", "usage", "remoteOutcome", "assistantMessageDigest", "toolCallSources")) {
             if (observation.containsKey(key)) request.put(key, observation.get(key));
+        }
+        if (reservation != null && !"RESPONSE_RECEIVED".equals(str(observation, "remoteOutcome"))) {
+            request.put("state", "UNKNOWN"); request.put("remoteOutcome", "UNKNOWN");
         }
         if (observation.containsKey("nativeReceipt")) request.put("nativeReceipt", NativeCliReceipt.metadata(observation.get("nativeReceipt")));
         Map<String, Object> compaction = map(request, "contextCompaction");
@@ -1598,7 +1650,27 @@ public class ExecutionStore implements AutoCloseable {
         request.put("endedAt", now());
         request.put("elapsedMs", Math.max(0, java.time.Duration.between(java.time.Instant.parse(str(request, "createdAt")), java.time.Instant.parse(str(request, "endedAt"))).toMillis()));
         write("modelRequest", request);
+        if (reservation != null) {
+            write("modelRequestLease", reservation);
+            appendEvent(str(request, "taskId"), "MODEL_RESERVATION_" + str(reservation, "state"), "原请求观测与远端容量事实同事务保存");
+        }
         appendEvent(str(request, "taskId"), "MODEL_RESPONSE", str(request, "stage") + " · 请求 " + request.get("id") + "：" + request.get("state"));
+    }
+
+    synchronized void recoverModelRequestReservations(List<Map<String, Object>> records) {
+        transaction(() -> {
+            for (Map<String, Object> record : records) {
+                if ("RELEASED".equals(str(record, "state"))) continue;
+                Map<String, Object> request = get("modelRequest", str(record, "modelRequestId"));
+                if ("DISPATCHING".equals(str(request, "state"))) {
+                    endModelRequest(request, obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "CORE_REOPENED", "reason", "核心重启，保留原预约且不重放"));
+                } else if ("HELD".equals(str(record, "state"))) {
+                    record.putAll(obj("state", "UNKNOWN", "version", num(record, "version", 0) + 1, "unknownAt", now(), "updatedAt", now()));
+                    write("modelRequestLease", record);
+                    appendEvent(str(record, "taskId"), "MODEL_RESERVATION_UNKNOWN", "恢复原请求的未决远端预约");
+                }
+            }
+        });
     }
 
     public synchronized void finishContextCompaction(String requestId, String state, Map<String, Object> details) {
@@ -1976,7 +2048,7 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     public synchronized boolean hasUnknownEffects(String taskId) {
-        try (var query = connection.prepareStatement("SELECT 1 FROM entities AS entity WHERE (entity.kind IN ('operation','mcpOperation','teamOperation','workflowResourceLease') OR (entity.kind IN ('terminalSession','terminalAction') AND json_extract(entity.body,'$.reconciliation') IS NULL) OR (entity.kind='workspaceWriteLease' AND json_extract(entity.body,'$.protectionReleased')=0)) AND json_extract(entity.body,'$.taskId')=? AND json_extract(entity.body,'$.state')='UNKNOWN' LIMIT 1")) {
+        try (var query = connection.prepareStatement("SELECT 1 FROM entities AS entity WHERE (entity.kind IN ('operation','mcpOperation','teamOperation','workflowResourceLease','modelRequestLease') OR (entity.kind IN ('terminalSession','terminalAction') AND json_extract(entity.body,'$.reconciliation') IS NULL) OR (entity.kind='workspaceWriteLease' AND json_extract(entity.body,'$.protectionReleased')=0)) AND json_extract(entity.body,'$.taskId')=? AND json_extract(entity.body,'$.state')='UNKNOWN' LIMIT 1")) {
             query.setString(1, taskId); try (var rows = query.executeQuery()) { return rows.next(); }
         } catch (SQLException exception) { throw failure(exception); }
     }

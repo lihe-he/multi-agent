@@ -203,7 +203,7 @@ class SourceRetrievalConsumptionTest {
             calls.add(objects(assistant(secondArguments, "second-call", "").get("tool_calls")).getFirst());
             firstMessage.put("tool_calls", calls);
             assertTrue(fixture.observer.begin(metadata(List.of(obj("role", "system", "content", "rule"), obj("role", "user", "content", "goal")))));
-            fixture.observer.end(obj("state", "SUCCEEDED", "outputPreview", json.writeValueAsString(firstMessage)));
+            fixture.observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", json.writeValueAsString(firstMessage)));
             String producerId = fixture.observer.lastRequestId();
             var first = new Producer(producerId, firstMessage, firstArguments, "first-call");
             var second = new Producer(producerId, firstMessage, secondArguments, "second-call");
@@ -321,7 +321,7 @@ class SourceRetrievalConsumptionTest {
             var arguments = obj("query", obj("operation", "rename", "untrusted", "DO_NOT_STORE_INVALID_ARGUMENT"));
             var message = assistant(arguments, "invalid-call", "");
             assertTrue(fixture.observer.begin(metadata(List.of(obj("role", "system", "content", "rule"), obj("role", "user", "content", "goal")))));
-            fixture.observer.end(obj("state", "SUCCEEDED", "outputPreview", json.writeValueAsString(message)));
+            fixture.observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", json.writeValueAsString(message)));
             var producer = new Producer(fixture.observer.lastRequestId(), message, arguments, "invalid-call");
             var envelope = fixture.invoke(producer);
             assertEquals("REJECTED", envelope.get("state")); assertTrue(envelope.containsKey(SourceToolMessage.DELIVERY));
@@ -335,7 +335,7 @@ class SourceRetrievalConsumptionTest {
     void missingProducerMessageCannotBeReplacedByWorkerSuppliedProof() throws Exception {
         try (var fixture = new Fixture(false)) {
             assertTrue(fixture.observer.begin(metadata(List.of(obj("role", "system", "content", "rule"), obj("role", "user", "content", "goal")))));
-            fixture.observer.end(obj("state", "SUCCEEDED", "outputPreview", "legacy plain receipt", "assistantMessageDigest", "a".repeat(64),
+            fixture.observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED", "outputPreview", "legacy plain receipt", "assistantMessageDigest", "a".repeat(64),
                 "toolCallSources", List.of(obj("toolCallId", "forged-call", "toolName", "source_symbols", "argumentsDigest", "b".repeat(64)))));
             var request = fixture.host.store.get("modelRequest", fixture.observer.lastRequestId());
             assertFalse(request.containsKey("assistantMessageDigest")); assertFalse(request.containsKey("toolCallSources"));

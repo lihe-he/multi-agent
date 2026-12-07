@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { modelRequestReconciliationBody, readModelRequestLeaseSnapshot } from './model-request-reconciliation-fixture.mjs';
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -14,6 +15,9 @@ copyFileSync('tools/terminal-http-smoke.mjs', join(directory, 'runner-source.mjs
 copyFileSync('tools/terminal-fixture.mjs', join(directory, 'artifact-fixture-source.mjs'));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex'), save = (name, data) => writeFileSync(join(directory, name), JSON.stringify(data, null, 2) + '\n');
 const inputs = freezeTerminalArtifacts(directory), corePackage = inputs.core;
+const reconciliationSource = readFileSync(join(root, 'tools/model-request-reconciliation-fixture.mjs'));
+copyFileSync(join(root, 'tools/model-request-reconciliation-fixture.mjs'), join(directory, 'model-request-reconciliation-source.mjs'));
+const reconciliationInput = { file: 'tools/model-request-reconciliation-fixture.mjs', bytes: reconciliationSource.length, sha256: hash(reconciliationSource) }; save('model-request-reconciliation-input.json', reconciliationInput);
 const jar = corePackage.jar, packageDirectory = corePackage.originalJar, windows = process.platform === 'win32';
 const { java, probeClasses } = inputs;
 const data = resolve(directory, 'data'), source = resolve(directory, '中文 source workspace'); mkdirSync(source);
@@ -64,7 +68,7 @@ async function startCore() {
   const instance = { child, number: cores.length + 1, logs: '' }; cores.push(instance); currentCore = instance;
   for (const stream of [child.stdout, child.stderr]) stream.on('data', bytes => { instance.logs += bytes.toString('utf8').replaceAll(coreToken, '[LOCAL_CORE_TOKEN_REDACTED]'); });
   await until('original independent core startup', () => { if (child.exitCode !== null || child.signalCode !== null) throw new Error('Original independent core exited during startup'); const port = instance.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; } });
-  instance.identity = identity(child.pid); const health = await api('/health'); assert.equal(health.version, corePackage.version); assert.equal(health.schemaVersion, 18); assert.equal(health.terminalProtocolVersion, 1); assert.equal(health.corePid, child.pid); instance.health = health;
+  instance.identity = identity(child.pid); const health = await api('/health'); assert.equal(health.version, corePackage.version); assert.equal(health.schemaVersion, 19); assert.equal(health.terminalProtocolVersion, 1); assert.equal(health.corePid, child.pid); instance.health = health;
   instance.workers = (await api('/workers')).filter(worker => worker.state === 'RUNNING'); instance.workers.forEach(remember); return instance;
 }
 async function settled(taskId) { return until('original root receipt settlement', async () => { const task = await api(`/tasks/${taskId}`), page = await api(`/tasks/${taskId}/task-executions?limit=1`); return ['PAUSED', 'AWAITING_ACCEPTANCE', 'UNKNOWN'].includes(task.state) && page.executions[0]?.endedAt ? task : null; }); }
@@ -74,7 +78,7 @@ async function output(terminalId, epoch, limit) { const all = []; let cursor = 0
 async function stopObserved(original, name) { const observations = []; await until(name, () => { const value = probe('inspect', original); observations.push({ at: new Date().toISOString(), ...value }); return value.originalStopped; }); save(`${name}.json`, observations); }
 try {
   phase = 'start-and-authenticate'; await startCore();
-  const unauthenticated = await fetch(`${baseUrl}/api/tasks/missing/terminals`, { method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: '{}' }); assert.equal(unauthenticated.status, 401); pass('Actual production Jar required the original core Bearer header and exposed schema 14');
+  const unauthenticated = await fetch(`${baseUrl}/api/tasks/missing/terminals`, { method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: '{}' }); assert.equal(unauthenticated.status, 401); pass('Actual production Jar required the original core Bearer header and exposed schema 19');
   const project = await api('/projects', { name: 'Original terminal HTTP source', path: source });
   const route = await api('/routes', { name: 'Only local terminal fixture model', engine: 'API', model: 'terminal-http-fixture', baseUrl: `http://127.0.0.1:${model.address().port}/v1`, apiKey: 'public-local-fixture-key', enabled: true });
   for (const strategy of ['CLONE', 'WORKTREE']) {
@@ -148,7 +152,10 @@ try {
   save('original-core-crash-recovered.json', { task: recoveredTask, terminal: recoveredTerminal, originalAction, unknownManifest, unknownSources, modelCalls: modelCalls.length });
   const sessions = await api('/process-recovery');
   for (const session of sessions.sessions) if (!session.reconciled) { assert.equal(session.observedProcessesStopped, true); await api(`/process-recovery/${session.id}/reconcile`, { processesStopped: true, coverageChecked: true, note: 'Original fixture Worker, shell, foreground child and source bytes independently checked.' }); }
-  await api(`/tasks/${taskId}/reconcile`, { processesStopped: true, sideEffectsChecked: true, note: 'Actual original crash-count effect and output gap checked; old terminal and action identities retained.' });
+  const modelLeaseSnapshot = await readModelRequestLeaseSnapshot(api, taskId); assert.equal(modelLeaseSnapshot.reservations.total, 0, 'All automatic model responses preceded the manually controlled terminal crash');
+  const reconciliation = await modelRequestReconciliationBody(api, taskId, { processesStopped: true, sideEffectsChecked: true, note: 'Actual original crash-count effect and output gap checked; old terminal and action identities retained.' });
+  save('terminal-model-request-reconciliation.json', { snapshot: modelLeaseSnapshot, request: reconciliation });
+  await api(`/tasks/${taskId}/reconcile`, reconciliation);
   recoveredTask = await api(`/tasks/${taskId}`); recoveredTerminal = await api(`/terminals/${terminal.id}`); assert.equal(recoveredTerminal.state, 'UNKNOWN'); assert.ok(recoveredTerminal.reconciliation); await api(`/tasks/${taskId}/export`, undefined, 409);
   assert.equal((await api(`/tasks/${taskId}/terminals`)).terminals.length, 2); assert.equal(readFileSync(join(beforeCrashTask.workspace, 'crash-count.txt'), 'utf8'), '1'); assert.equal(modelCalls.length, callsBeforeCrash); sourceUnchanged();
   pass('Actual original core PID was forcibly terminated; original Worker, shell and foreground child stopped; UNKNOWN, raw output gaps and one input effect survived restart and explicit reconciliation without replay');
@@ -172,11 +179,11 @@ finally {
     }
   } catch (failure) { cleanup.push({ independentStopAuditFailure: failure.message }); }
   save('original-process-stop-after-report.json', stops); model.closeAllConnections(); await new Promise(done => model.close(done));
-  const stopped = stops.length === identities.size && stops.every(value => value.originalStopped), sourcesUnchanged = corePackage.sources.every(file => hash(readFileSync(file.file)) === file.sha256), jarUnchanged = hash(readFileSync(jar)) === corePackage.jarSha256;
+  const stopped = stops.length === identities.size && stops.every(value => value.originalStopped), sourcesUnchanged = corePackage.sources.every(file => hash(readFileSync(file.file)) === file.sha256) && hash(readFileSync(join(root, reconciliationInput.file))) === reconciliationInput.sha256, jarUnchanged = hash(readFileSync(jar)) === corePackage.jarSha256;
   const files = [];
   function inventory(path, relative = '') { for (const entry of readdirSync(path, { withFileTypes: true })) { const name = relative ? `${relative}/${entry.name}` : entry.name, full = join(path, entry.name); if (entry.isDirectory()) inventory(full, name); else if (entry.isFile()) { const bytes = readFileSync(full); files.push({ file: name, bytes: bytes.length, sha256: hash(bytes) }); } else files.push({ file: name, unsupportedType: true }); } }
   save('requests.json', requests); inventory(directory); save('report.json', { recordedAt: new Date().toISOString(), status: finalStatus === 'passed' && stopped && sourcesUnchanged && jarUnchanged && cleanup.length === 0 ? 'passed' : 'failed', phase,
-    productionJar: packageDirectory, jarSha256: corePackage.jarSha256, version: corePackage.version, schemaVersion: 18, terminalProtocolVersion: 1, sourcesUnchanged, jarUnchanged, checks, modelCalls, tasks, archives,
+    productionJar: packageDirectory, jarSha256: corePackage.jarSha256, version: corePackage.version, schemaVersion: 19, terminalProtocolVersion: 1, sourcesUnchanged, jarUnchanged, reconciliationInput, checks, modelCalls, tasks, archives,
     cores: cores.map(core => ({ number: core.number, identity: core.identity, health: core.health, exitCode: core.child.exitCode, signalCode: core.child.signalCode })), originalIdentitiesStopped: stopped, originalIdentities: [...identities.values()], originalStops: stops, cleanup, error,
     fixtureFiles: files, originalFailuresAndUnknownsRetained: true, runtimeJava: java, runtimeJavaSha256: corePackage.javaSha256, modelTransport: 'LOCAL_CONNECTION_CLOSE_NO_APPLICATION_RETRY', scope: 'ACTUAL_PRODUCTION_MAIN_JAR_REAL_HTTP_WORKER_NATIVE_AND_FORCED_CORE_PID_CRASH; PRODUCT_UI_PACKAGED_JRE_AND_COMPLETE_HISTORICAL_PROCESS_TREE_ACCEPTANCE_SEPARATE' });
   const report = JSON.parse(readFileSync(join(directory, 'report.json'), 'utf8'));

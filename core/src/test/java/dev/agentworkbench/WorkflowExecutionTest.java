@@ -362,6 +362,7 @@ class WorkflowExecutionTest {
         assertTrue(held.await(90, TimeUnit.SECONDS), "The original node request must reach the HTTP fixture before the worker is stopped");
         Map<String, Object> attempt = store.list("workflowNodeAttempt").stream().filter(value -> "first".equals(str(value, "nodeId"))).findFirst().orElseThrow();
         Map<String, Object> request = store.list("modelRequest").stream().filter(value -> str(attempt, "agentRunId").equals(str(value, "agentRunId"))).findFirst().orElseThrow();
+        Map<String, Object> originalModelReservation = store.get("modelRequestLease", str(request, "modelRequestLeaseId"));
         Map<String, Object> originalWorkflow = store.get("workflowRun", str(attempt, "workflowRunId"));
         Map<String, Object> originalReservation = store.get("workflowResourceLease", str(attempt, "id"));
         assertEquals("HELD", originalReservation.get("state"));
@@ -406,12 +407,18 @@ class WorkflowExecutionTest {
         assertEquals(1, store.list("workflowNodeAttempt").size());
         assertEquals(1, store.list("modelRequest").stream().filter(value -> str(attempt, "agentRunId").equals(str(value, "agentRunId"))).count());
         assertEquals(1, firstCalls.get());
-        assertEquals(0, resources.activeModels());
+        assertEquals(1, resources.activeModels());
+        assertEquals(0, resources.snapshot().getOrDefault("process", 0));
+        Map<String, Object> recoveredModelReservation = store.get("modelRequestLease", str(recoveredRequest, "modelRequestLeaseId"));
+        assertEquals(originalModelReservation.get("id"), recoveredRequest.get("modelRequestLeaseId"));
+        assertEquals("UNKNOWN", recoveredModelReservation.get("state"));
+        assertEquals(map(originalModelReservation, "remoteLease"), map(recoveredModelReservation, "remoteLease"));
+        assertTrue(resources.diagnostics().holders().stream().anyMatch(holder -> str(originalModelReservation, "id").equals(holder.leaseId())));
         Map<String, Object> recoveredReservation = store.get("workflowResourceLease", str(attempt, "id"));
         assertEquals("UNKNOWN", recoveredReservation.get("state"));
         assertEquals(map(originalReservation, "lease"), map(recoveredReservation, "lease"));
         assertEquals(1, resources.snapshot().get(StageResourceCatalog.resourceKey(resourceId)));
-        assertEquals(map(originalReservation, "lease").get("leaseId"), resources.diagnostics().holders().getFirst().leaseId());
+        assertTrue(resources.diagnostics().holders().stream().anyMatch(holder -> map(originalReservation, "lease").get("leaseId").equals(holder.leaseId())));
         assertFalse(resources.admission().blocked());
         assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "resume", obj())).status());
         assertEquals("base\n", Files.readString(source.resolve("src/source.txt")));

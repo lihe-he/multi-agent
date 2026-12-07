@@ -23,7 +23,7 @@ final class WorkerLedger {
     WorkerLedger(ExecutionStore store, ExecutionNodes nodes) { this.store = store; this.nodes = nodes; }
 
     Map<String, Object> start(Instant time) {
-        return start(time, obj("deployment", "CORE_PROCESS", "pid", ProcessHandle.current().pid(), "processStartedAt", ProcessHandle.current().info().startInstant().map(Instant::toString).orElse(""), "protocolVersion", 1));
+        return start(time, obj("deployment", "CORE_PROCESS", "pid", ProcessHandle.current().pid(), "processStartedAt", ProcessHandle.current().info().startInstant().map(Instant::toString).orElse(""), "protocolVersion", WorkerWire.PROTOCOL_VERSION));
     }
 
     /**
@@ -33,12 +33,12 @@ final class WorkerLedger {
         synchronized (store) {
             Map<String, Object> node = nodes.localNode();
             if (!Set.of("CORE_PROCESS", "LOCAL_PROCESS").contains(str(process, "deployment")) || !(process.get("pid") instanceof Number actualPid)
-                    || actualPid.longValue() < 1 || str(process, "processStartedAt").isBlank() || num(process, "protocolVersion", -1) != 1) throw new ApiException(403, "Worker 缺少已核验的实际进程身份");
+                    || actualPid.longValue() < 1 || str(process, "processStartedAt").isBlank() || num(process, "protocolVersion", -1) != WorkerWire.PROTOCOL_VERSION) throw new ApiException(403, "Worker 缺少已核验的实际进程身份");
             long pid = actualPid.longValue(); String processStart = str(process, "processStartedAt");
             List<Map<String, Object>> oldWorkers = store.list("worker").stream().filter(worker -> str(node, "id").equals(str(worker, "executionNodeId")) && "RUNNING".equals(str(worker, "state"))).toList();
             if (oldWorkers.stream().anyMatch(worker -> ((Number) worker.get("pid")).longValue() == pid && processStart.equals(str(worker, "processStartedAt")))) throw new ApiException(409, "当前核心进程已有本机 Worker，请先确认旧执行停止");
             node.put("epoch", num(node, "epoch", 0) + 1);
-            Map<String, Object> worker = obj("id", id(), "executionNodeId", node.get("id"), "epoch", node.get("epoch"), "protocolVersion", 1,
+            Map<String, Object> worker = obj("id", id(), "executionNodeId", node.get("id"), "epoch", node.get("epoch"), "protocolVersion", WorkerWire.PROTOCOL_VERSION,
                 "deployment", process.get("deployment"), "pid", pid, "processStartedAt", processStart, "startedAt", time.toString(), "heartbeatAt", time.toString(),
                 "expiresAt", time.plusMillis(LEASE_MILLIS).toString(), "state", "RUNNING", "platform", System.getProperty("os.name"), "architecture", System.getProperty("os.arch"));
             for (String field : List.of("parentPid", "corePid", "coreStartedAt", "processSessionId", "controlEnvironmentPresent", "jvmOptionsEnvironmentPresent", "controlPropertiesPresent")) if (process.containsKey(field)) worker.put(field, process.get(field));

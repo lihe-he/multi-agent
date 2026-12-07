@@ -7,6 +7,9 @@ import { requireResourceDiagnostics, resourceDiagnosticLimit } from './resource-
 import { ExternalWaitDiagnostics } from './ExternalWaitDiagnostics';
 import type { ExternalWaitSnapshot } from './external-waits';
 import { requireExternalWaits } from './external-waits';
+import { ModelRequestLeaseDiagnostics } from './ModelRequestLeaseDiagnostics';
+import type { ModelRequestLeaseSnapshot } from './model-request-leases';
+import { requireModelRequestLeases } from './model-request-leases';
 import { formatTime } from './ui';
 import './resource-diagnostics.css';
 
@@ -40,22 +43,24 @@ export function ResourceDiagnostics({ connected }: { connected: boolean }) {
   const [snapshot, setSnapshot] = useState<ResourceDiagnosticSnapshot | null>(null);
   const [external, setExternal] = useState<ExternalWaitSnapshot | null>(null);
   const [externalBusy, setExternalBusy] = useState(false), [externalError, setExternalError] = useState('');
+  const [models, setModels] = useState<ModelRequestLeaseSnapshot | null>(null);
+  const [modelsBusy, setModelsBusy] = useState(false), [modelsError, setModelsError] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [refresh, setRefresh] = useState(0), [paused, setPaused] = useState(false);
-  const epoch = useRef(0), captured = useRef({ connection, at: '', external: null as ExternalWaitSnapshot | null });
+  const epoch = useRef(0), captured = useRef({ connection, at: '', external: null as ExternalWaitSnapshot | null, models: null as ModelRequestLeaseSnapshot | null });
   const manualRequired = useRef(!connected);
   useEffect(() => {
     const controller = new AbortController(), requestEpoch = ++epoch.current;
-    if (captured.current.connection !== connection) { captured.current = { connection, at: '', external: null }; manualRequired.current = true; }
+    if (captured.current.connection !== connection) { captured.current = { connection, at: '', external: null, models: null }; manualRequired.current = true; }
     const current = () => !controller.signal.aborted && requestEpoch === epoch.current && connection === currentConnection();
     const invalidate = () => {
-      ++epoch.current; controller.abort(); manualRequired.current = true; setSnapshot(null); setExternal(null);
-      setBusy(false); setExternalBusy(false); setPaused(true); setError(''); setExternalError('');
+      ++epoch.current; controller.abort(); manualRequired.current = true; setSnapshot(null); setExternal(null); setModels(null);
+      setBusy(false); setExternalBusy(false); setModelsBusy(false); setPaused(true); setError(''); setExternalError(''); setModelsError('');
     };
     window.addEventListener('pagehide', invalidate);
-    setSnapshot(null); setExternal(null); setError(''); setExternalError('');
+    setSnapshot(null); setExternal(null); setModels(null); setError(''); setExternalError(''); setModelsError('');
     if (!connected) manualRequired.current = true;
     if (connected && !manualRequired.current) {
-      setBusy(true); setExternalBusy(true); setPaused(false);
+      setBusy(true); setExternalBusy(true); setModelsBusy(true); setPaused(false);
       queueMicrotask(() => {
         if (!current()) return;
         const resourceRead = api<unknown>(`/resources?limit=${resourceDiagnosticLimit}`, { signal: controller.signal, cache: 'no-store' }).then(value => {
@@ -74,16 +79,25 @@ export function ResourceDiagnostics({ connected }: { connected: boolean }) {
         }).catch(failure => {
           if (current()) { setExternal(null); setExternalError(failure instanceof Error ? failure.message : '无法读取外部等待诊断。'); }
         }).finally(() => { if (current()) setExternalBusy(false); });
-        void Promise.allSettled([resourceRead, externalRead]);
+        const modelsRead = api<unknown>(`/resources/model-request-leases?limit=${resourceDiagnosticLimit}`, { signal: controller.signal, cache: 'no-store' }).then(value => {
+          if (!current()) return;
+          const next = requireModelRequestLeases(value, { previous: captured.current.models });
+          captured.current.models = next;
+          setModels(next);
+        }).catch(failure => {
+          if (current()) { setModels(null); setModelsError(failure instanceof Error ? failure.message : '无法读取未决模型调用。'); }
+        }).finally(() => { if (current()) setModelsBusy(false); });
+        void Promise.allSettled([resourceRead, externalRead, modelsRead]);
       });
-    } else { setBusy(false); setExternalBusy(false); }
+    } else { setBusy(false); setExternalBusy(false); setModelsBusy(false); }
     return () => { ++epoch.current; controller.abort(); window.removeEventListener('pagehide', invalidate); };
   }, [connected, connection, refresh]);
   const valid = connected && !paused && captured.current.connection === connection ? snapshot : null;
   const validExternal = connected && !paused && captured.current.connection === connection ? external : null;
+  const validModels = connected && !paused && captured.current.connection === connection ? models : null;
   return <section className="card compact full-width resource-diagnostics" aria-label="资源持有与等待">
     <header className="resource-diagnostic-heading"><div><h3>资源持有与等待</h3><p>本机资源容量、团队等待与外部保护分别采样。未确认的停止和外部效果，请沿原执行记录核对。</p></div>
-      <button type="button" className="button secondary small" disabled={!connected || busy || externalBusy} onClick={() => { manualRequired.current = false; setRefresh(value => value + 1); }}><RefreshCw size={14} />刷新资源快照</button>
+      <button type="button" className="button secondary small" disabled={!connected || busy || externalBusy || modelsBusy} onClick={() => { manualRequired.current = false; setRefresh(value => value + 1); }}><RefreshCw size={14} />刷新资源快照</button>
     </header>
     {!connected && <p role="status" className="resource-diagnostic-note">核心连接未确认，资源快照已清除。恢复后请刷新读取。</p>}
     {connected && paused && <p role="status" className="resource-diagnostic-note">页面已暂停，资源快照已清除。恢复后请刷新读取。</p>}
@@ -117,5 +131,6 @@ export function ResourceDiagnostics({ connected }: { connected: boolean }) {
       </ResourceSection>
     </>}
     <ExternalWaitDiagnostics snapshot={validExternal} busy={externalBusy} error={externalError} connected={connected} paused={paused} />
+    <ModelRequestLeaseDiagnostics snapshot={validModels} busy={modelsBusy} error={modelsError} connected={connected} paused={paused} />
   </section>;
 }

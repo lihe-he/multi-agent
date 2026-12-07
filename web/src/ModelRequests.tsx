@@ -61,6 +61,7 @@ export function ModelRequests({ taskId, runId = '', initialQuery = '', onDiagnos
         <dt>用量</dt><dd>输入 {token(request.usage?.inputTokens)} · 输出 {token(request.usage?.outputTokens)} · 缓存读取 {token(request.usage?.cachedInputTokens)} · 推理 {token(request.usage?.reasoningTokens)}<br />费用未知{request.unit === 'CLI_SESSION' && ' · CLI 内部模型请求数未知'}</dd>
         <dt>输入摘要</dt><dd>{request.inputBytes === undefined ? '运行器未提供' : `${request.inputBytes.toLocaleString()} 字节 · ${request.messageCount ?? '未知'} 条消息 · ${request.toolCount ?? '未知'} 项工具`}<br /><code>{request.inputDigest || '摘要未提供'}</code></dd>
         <dt>来源</dt><dd><code>RUN {request.agentRunId}</code><br /><code>REQ {request.id}</code></dd>
+        {request.modelRequestLeaseId && <><dt>原模型预约</dt><dd><code>{request.modelRequestLeaseId}</code><br />原租约的完整历史请查任务交付包；请求状态与费用事实独立保留。</dd></>}
         {request.taskExecutionId && <><dt>任务尝试</dt><dd><code>{request.taskExecutionId}</code><br />派发 <code>{request.dispatchActionId}</code></dd></>}
         {request.workspaceWriteLeaseId && <><dt>现场写入保护</dt><dd><code>{request.workspaceWriteLeaseId}</code></dd></>}
         {(request.providerRequestId || request.responseId) && <><dt>供应商</dt><dd>请求 {request.providerRequestId || '未提供'}<br />响应 {request.responseId || '未提供'}{request.responseModel && ` · ${request.responseModel}`}{request.finishReason && ` · ${request.finishReason}`}</dd></>}

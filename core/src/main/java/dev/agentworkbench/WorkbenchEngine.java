@@ -40,6 +40,7 @@ public class WorkbenchEngine {
     private final WorkbenchCatalog catalog;
     private final WorkspaceRuntime runtime;
     private final ResourceManager resources;
+    private final ModelRequestLeases modelRequestLeases;
     private final ObjectMapper mapper;
     private final McpManager mcp;
     private final TeamCoordinator teams;
@@ -82,6 +83,8 @@ public class WorkbenchEngine {
     WorkbenchEngine(ExecutionStore store, WorkbenchCatalog catalog, WorkspaceRuntime runtime, ResourceManager resources, ObjectMapper mapper, McpManager mcp, ExecutorService workers,
                     java.util.function.Function<LanguageAnalysisSupervisor, SourceAnalysisService> sourceFactory) {
         this.store = store; this.catalog = catalog; this.runtime = runtime; this.resources = resources; this.mapper = mapper; this.mcp = mcp;
+        this.modelRequestLeases = store.installModelRequestLeases(resources);
+        this.modelRequestLeases.recover();
         this.workers = workers; this.workspaceWrites = new WorkspaceWriteLedger(store);
         this.checkpoints = new CheckpointLedger(store, catalog, runtime);
         this.terminals = new TerminalLedger(store);
@@ -112,6 +115,7 @@ public class WorkbenchEngine {
     }
 
     Map<String, Object> workerIdentity() { return executionWorker.identity(); }
+    Map<String, Object> modelRequestLeaseDiagnostics(String taskId, int limit) { return modelRequestLeases.diagnostics(taskId, limit); }
     AgentDefinitionTrials agentDefinitionTrials() { return agentDefinitionTrials; }
 
     Map<String, Object> previewAgentDefinitionTrial(String taskId, Map<String, Object> body) {
@@ -189,6 +193,7 @@ public class WorkbenchEngine {
 
     @PostConstruct
     void recover() {
+        modelRequestLeases.recover();
         workspaceWrites.recover();
         dispatchQueue.recover();
         checkpoints.recover();
@@ -546,6 +551,7 @@ public class WorkbenchEngine {
         languageAnalysis.requireTaskStopped(taskId);
         executionWorker.requireStopped(taskId);
         if (mcp != null) mcp.requireTaskStopped(taskId);
+        List<Map<String, Object>> modelReconciliations = modelRequestLeases.validateReconciliations(taskId, body.get("modelRequestReconciliations"));
         for (Map<String, Object> lease : store.taskDispatchRecords("workspaceWriteLease", taskId)) if (!bool(lease, "protectionReleased", false)) {
             workspaceWrites.released(str(lease, "id"), runtime.releaseWorkspaceWrite(WorkspaceWriteLedger.identity(lease), str(body, "note")), str(body, "note"));
         }
@@ -565,6 +571,7 @@ public class WorkbenchEngine {
         for (Map<String, Object> operation : store.list("teamOperation")) if (taskId.equals(str(operation, "taskId")) && Set.of("PREPARED", "DISPATCHED", "UNKNOWN").contains(str(operation, "state"))) {
             operation.put("state", "RECONCILED"); operation.put("reconciliation", obj("actor", "USER", "note", str(body, "note"), "createdAt", now())); store.put("teamOperation", operation);
         }
+        modelRequestLeases.reconcile(taskId, modelReconciliations);
         executionWorker.reconcile(taskId, str(body, "note"));
         checkpoints.reconciled(taskId, str(body, "note"));
         workflows.resourceLeases().reconcile(taskId, str(body, "note"));
@@ -1309,7 +1316,7 @@ public class WorkbenchEngine {
         return trackedAgent(task, stage, copy, reviewVersion, true, control, runId -> {
             Map<String, Object> run = store.get("agentRun", runId);
             ResourceOwner owner = ResourceOwner.agent(taskId, str(run, "taskExecutionId"), runId, "");
-            try (var ignored = resources.acquire(owner, Map.of("model", 1, "process", 1, "route:" + str(task, "routeId"), 1), () -> cancelled(control))) {
+            try (AutoCloseable ignored = "API".equals(str(route, "engine")) ? () -> {} : resources.acquire(owner, Map.of("model", 1, "process", 1, "route:" + str(task, "routeId"), 1), () -> cancelled(control))) {
                 checkStopped(control);
                 Map<String, Object> operation = store.beginOperation(taskId, stageId, "REVIEW", copy, runId);
                 executionWorker.dispatch(str(operation, "id"), copy, obj("version", version));
@@ -1647,6 +1654,7 @@ public class WorkbenchEngine {
         }
 
         private void acquire() {
+            if ("API".equals(str(store.get("agentRun", runId), "engine"))) return;
             if (lease != null) { return; }
             checkStopped(control);
             store.editTask(taskId, task -> task.put("state", "WAITING_RESOURCE"), "RESOURCE_WAIT", "等待模型与路由容量");

@@ -198,7 +198,9 @@ class CheckpointEngineTest {
                 assertTrue(bool(session, "observedProcessesStopped", false), session.toString());
                 engine.processRecoveryAction(str(session, "id"), "reconcile", obj("processesStopped", true, "coverageChecked", true, "note", "original Worker and observed Git processes independently checked"));
             }
-            engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true, "note", "original journal, app, index and HEAD inspected"));
+            engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true,
+                "note", "original journal, app, index and HEAD inspected", "modelRequestReconciliations",
+                ApiModelRequestFixture.reconciliations(engine.modelRequestLeaseDiagnostics(taskId, 200), "original API requests checked with their task evidence")));
         }
 
         Map<String, byte[]> archive(String name) throws Exception {

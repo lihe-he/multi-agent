@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { modelRequestReconciliationBody, readModelRequestLeaseSnapshot } from './model-request-reconciliation-fixture.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -55,6 +56,7 @@ function compileFixture() {
   execFileSync(join(javaRoot, 'bin', windows ? 'jar.exe' : 'jar'), ['xf', jar], { cwd: boot, encoding: 'utf8', windowsHide: true, timeout: 30000 });
   const sources = ['WorkspaceWriteDatabaseFixture.java', 'WorkspaceWriteProbe.java', 'ProcessRecoveryProbe.java'].map(file => join(root, 'tools', file));
   execFileSync(join(javaRoot, 'bin', windows ? 'javac.exe' : 'javac'), ['-encoding', 'UTF-8', '-cp', classpath(), '-d', classes, ...sources], { encoding: 'utf8', windowsHide: true, timeout: 30000 });
+  sources.push(join(root, 'tools/model-request-reconciliation-fixture.mjs'));
   writeFileSync(join(evidence, 'workspace-write-smoke-source.mjs'), scriptSource); for (const file of sources) writeFileSync(join(evidence, file.split(/[\\/]/).at(-1)), readFileSync(file));
   const fixtureClasses = readdirSync(classes, { recursive: true }).filter(file => file.endsWith('.class')).map(file => ({ file: file.replaceAll('\\', '/'), sha256: digest(readFileSync(join(classes, file))) }));
   const productionClasses = ['WorkbenchEngine', 'WorkerProcessMain', 'WorkspaceWriteLedger', 'WindowsProcessSnapshot'].map(name => `dev/agentworkbench/${name}.class`).concat(['dev/agentworkbench/runtime/WorkspaceWriteGuard.class', 'dev/agentworkbench/runtime/WorkspaceFileIdentity.class']);
@@ -90,7 +92,7 @@ async function startCore() {
   for (const stream of [child.stdout, child.stderr]) stream.on('data', bytes => { core.logs += bytes.toString(); }); child.once('error', error => { core.error = error; });
   core.identity = processProbe(child.pid, '-', 'identity'); remember(core.identity);
   await until('原 Jar 核心启动', () => { if (core.error) throw core.error; if (ended(core)) throw new Error(`原核心 ${number} 提前退出`); const port = core.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; } });
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 18); assert.equal(health.corePid, child.pid);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 19); assert.equal(health.corePid, child.pid);
   core.worker = (await api('/workers')).find(worker => worker.state === 'RUNNING'); assert.ok(core.worker); assert.equal(core.worker.deployment, 'LOCAL_PROCESS'); assert.equal(core.worker.corePid, child.pid); assert.notEqual(core.worker.pid, child.pid);
   remember(core.worker); assert.equal(core.identity.processStartedAt, core.worker.coreStartedAt); save(`core-${number}-started.json`, { health, worker: core.worker, identity: core.identity }); return core;
 }
@@ -232,7 +234,11 @@ try {
     assert.equal(calls.filter(call => call.marker === marker).length, occurredCalls); await api(`/tasks/${task.id}/resume`, {}, 409);
     const oldZip = await archive(task.id, `${strategy}-${window}-unknown-original.zip`); assert.equal(oldZip['workspace-write-leases.json'][0].state, 'UNKNOWN'); assert.equal(oldZip['workspace-write-leases.json'][0].protectionReleased, false);
     pass(`${strategy} ${window}: restart kept the same UNKNOWN writer and root without automatic replay`);
-    await reconcileProcesses(`${strategy}-${window}`); await api(`/tasks/${task.id}/reconcile`, { processesStopped: true, sideEffectsChecked: true, note: `Dedicated actual Jar ${strategy} ${window} receipt fixture: original PID/birth and coverage independently checked; actual lock, READY owner, source and recorded model effects inspected.` });
+    await reconcileProcesses(`${strategy}-${window}`);
+    const modelLeaseSnapshot = await readModelRequestLeaseSnapshot(api, task.id); assert.equal(modelLeaseSnapshot.reservations.total, 0, 'The writer receipt fault has no unresolved model HTTP response');
+    const reconciliation = await modelRequestReconciliationBody(api, task.id, { processesStopped: true, sideEffectsChecked: true, note: `Dedicated actual Jar ${strategy} ${window} receipt fixture: original PID/birth and coverage independently checked; actual lock, READY owner, source and recorded model effects inspected.` });
+    save(`${strategy}-${window}-model-request-reconciliation.json`, { snapshot: modelLeaseSnapshot, request: reconciliation });
+    await api(`/tasks/${task.id}/reconcile`, reconciliation);
     const checked = await facts(task.id); assert.equal(checked.writes[0].state, 'UNKNOWN'); assert.equal(checked.writes[0].protectionReleased, true); assert.ok(checked.writes[0].reconciliation); const worktreeCount = (await options(project)).worktrees.length;
     await api(`/tasks/${task.id}/resume`, {}); const recovered = await succeeded(task.id); save(`${strategy}-${window}-recovered.json`, recovered);
     assert.equal(recovered.writes.length, 2); assert.notEqual(recovered.writes[0].id, write.id); assert.equal(recovered.writes[0].state, 'RELEASED'); assert.equal(recovered.writes[0].attempt, 2);
@@ -246,6 +252,7 @@ try {
     pass(`${strategy} ${window}: explicit reconciliation kept UNKNOWN history, reused the same READY owner and exported two attempts with unchanged original budget`);
   }
   phase = 'final artifact and process verification'; assert.deepEqual(modelErrors, []); assert.deepEqual(pageErrors, []); assert.equal(digest(readFileSync(jar)), jarSha256); assert.equal(digest(readFileSync(fileURLToPath(import.meta.url))), scriptSha256);
+  assert.deepEqual(readFileSync(join(root, 'tools/model-request-reconciliation-fixture.mjs')), readFileSync(join(evidence, 'model-request-reconciliation-fixture.mjs')));
   for (const entry of productionWebHashes) assert.equal(digest(readFileSync(join(root, entry.file))), entry.sha256); await stopCore(currentCore);
   const cleanup = stopOriginalIdentities('independent-original-process-stop'); save('independent-original-process-stop.json', cleanup); assert.ok(cleanup.every(value => value.originalStopped));
   pass('All original core, Worker and probe PID/birth identities stopped and the final Jar/Web bytes remained unchanged');

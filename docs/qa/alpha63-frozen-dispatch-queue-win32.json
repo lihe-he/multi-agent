@@ -1,0 +1,151 @@
+{
+  "recordedAt": "2026-12-06T10:42:19.413Z",
+  "version": "0.2.0-alpha.63",
+  "platform": "win32",
+  "status": "passed",
+  "jarSha256": "0e5b728691833fe90d9b8fcaf80abd5329f5abf03cfd9bb9592b6b4e83ef031d",
+  "fixture": "ACTUAL_JAR_WITH_EXTERNAL_CONTROLLED_EXECUTOR",
+  "browserModule": "@playwright/test from web/package.json",
+  "browserVersion": "1.64.1",
+  "checks": [
+    {
+      "name": "Exact final Jar supplied production classes and the original Worker executable",
+      "status": "passed",
+      "at": "2026-12-06T10:37:46.718Z"
+    },
+    {
+      "name": "Actual approval transaction failure rolled back confirmation and ran no Worker operation",
+      "status": "passed",
+      "at": "2026-12-06T10:38:18.761Z"
+    },
+    {
+      "name": "Unclaimed pause and cancellation withdrew original actions without task execution",
+      "status": "passed",
+      "at": "2026-12-06T10:38:33.546Z"
+    },
+    {
+      "name": "Core exited with the original PENDING action and unchanged budget durably saved",
+      "status": "passed",
+      "at": "2026-12-06T10:38:36.468Z"
+    },
+    {
+      "name": "Original unclaimed identity survived reopening and waited for old process coverage",
+      "status": "passed",
+      "at": "2026-12-06T10:38:46.343Z"
+    },
+    {
+      "name": "Production browser showed the real unclaimed identity on desktop and narrow screens",
+      "status": "passed",
+      "at": "2026-12-06T10:38:48.730Z"
+    },
+    {
+      "name": "New core executed the original pending action once with original root sources",
+      "status": "passed",
+      "at": "2026-12-06T10:39:27.160Z"
+    },
+    {
+      "name": "Full task ZIP kept execution completion separate from human acceptance",
+      "status": "passed",
+      "at": "2026-12-06T10:39:31.371Z"
+    },
+    {
+      "name": "Core exited after real claim and in-flight HTTP dispatch",
+      "status": "passed",
+      "at": "2026-12-06T10:39:49.705Z"
+    },
+    {
+      "name": "Claimed root stayed UNKNOWN with original request and budget, without replay",
+      "status": "passed",
+      "at": "2026-12-06T10:40:03.934Z"
+    },
+    {
+      "name": "Human reconciliation kept original UNKNOWN history and cumulative budget",
+      "status": "passed",
+      "at": "2026-12-06T10:40:04.853Z"
+    },
+    {
+      "name": "Explicit resume created a fresh attempt and exported both histories without budget reset",
+      "status": "passed",
+      "at": "2026-12-06T10:40:43.048Z"
+    },
+    {
+      "name": "All launched cores exited and original Worker identities independently confirmed stop",
+      "status": "passed",
+      "at": "2026-12-06T10:42:19.306Z"
+    }
+  ],
+  "schedulerParallelism": 2,
+  "schedulerMaxPoolSize": 2,
+  "originalProcessProbeCompiledOnce": true,
+  "pendingTaskId": "1bb98cf5-d2da-4d2e-9f43-6fa1f34f676f",
+  "originalPendingTaskExecutionId": "baf35aa9-20fa-4320-9c7e-f3fc8a05c848",
+  "originalPendingDispatchActionId": "59572365-aa24-4589-991f-d2e224fade45",
+  "pendingDispatchCount": 1,
+  "heldTaskId": "ddfca602-c119-4954-9038-2d009685cb7b",
+  "originalClaimedTaskExecutionId": "a58f34f0-ab89-40cc-b911-50a456951807",
+  "originalClaimedDispatchActionId": "2105b7b8-9ede-4550-ae45-afe615b320fb",
+  "originalModelRequestId": "9af660d8-9672-49a8-9811-9414dd714cf8",
+  "resumedTaskExecutionId": "46c53f20-c8fb-4dba-be42-1e3c0b472d47",
+  "originalBudget": 1,
+  "finalBudget": 4,
+  "automaticReplay": false,
+  "originalUnknownPreserved": true,
+  "corePids": [
+    52316,
+    61592,
+    50424,
+    58640
+  ],
+  "workerPids": [
+    14744,
+    52516,
+    49572,
+    18832
+  ],
+  "pageErrors": [],
+  "modelCalls": [
+    {
+      "number": 1,
+      "goal": "pending",
+      "stage": "INVESTIGATE",
+      "at": "2026-12-06T10:39:04.090Z"
+    },
+    {
+      "number": 2,
+      "goal": "pending",
+      "stage": "IMPLEMENT",
+      "at": "2026-12-06T10:39:08.814Z"
+    },
+    {
+      "number": 3,
+      "goal": "pending",
+      "stage": "REVIEW",
+      "at": "2026-12-06T10:39:20.124Z"
+    },
+    {
+      "number": 4,
+      "goal": "held",
+      "stage": "INVESTIGATE",
+      "at": "2026-12-06T10:39:43.505Z"
+    },
+    {
+      "number": 5,
+      "goal": "held",
+      "stage": "INVESTIGATE",
+      "at": "2026-12-06T10:40:10.876Z"
+    },
+    {
+      "number": 6,
+      "goal": "held",
+      "stage": "IMPLEMENT",
+      "at": "2026-12-06T10:40:15.888Z"
+    },
+    {
+      "number": 7,
+      "goal": "held",
+      "stage": "REVIEW",
+      "at": "2026-12-06T10:40:31.772Z"
+    }
+  ],
+  "evidenceDirectory": "D:\\Projects\\多Agent研发工作台\\.runtime\\v63-DHNdvh\\.runtime\\dispatch-queue-S3nWuz\\reports"
+}

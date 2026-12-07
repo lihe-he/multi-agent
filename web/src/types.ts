@@ -155,7 +155,7 @@ export interface TeamMessage { id: string; sequence: number; content: string; se
 export interface ModelRequest {
   id: string; taskId: string; agentRunId: string; stage: string; sequence: number; attempt: number;
   engine: string; model?: string; state: string; unit: string; createdAt: string; endedAt?: string; elapsedMs?: number;
-  requestKind?: string;
+  requestKind?: string; modelRequestLeaseId?: string;
   retrievalContext?: { schemaVersion: number; messageIndex: number; messageDigest: string; items: RetrievalSelectionItem[] };
   toolRetrievalContext?: { diagnosticId: string; producerModelRequestId: string; toolCallId: string; messageIndex: number; messageDigest: string; omitted: boolean }[];
   contextCompaction?: {

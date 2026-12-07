@@ -305,7 +305,7 @@ final class SourceAuthorityResolver {
         if (!Set.of("CORE_PROCESS", "LOCAL_PROCESS").contains(deployment)) throw denied("SOURCE Worker 部署无效");
         equal(text(execution, "deployment"), deployment);
         positive(execution, "protocolVersion"); equal(integer(execution, "protocolVersion"), 1L);
-        equal(integer(worker, "protocolVersion"), 1L); equal(integer(node, "protocolVersion"), 1L);
+        equal(integer(worker, "protocolVersion"), (long) WorkerWire.PROTOCOL_VERSION); equal(integer(node, "protocolVersion"), 1L);
         if ("CORE_PROCESS".equals(deployment)) {
             equal(positive(worker, "pid"), ProcessHandle.current().pid());
             equal(text(worker, "processStartedAt"), ProcessHandle.current().info().startInstant().map(Instant::toString).orElseThrow());

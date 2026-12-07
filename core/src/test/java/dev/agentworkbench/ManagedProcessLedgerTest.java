@@ -492,7 +492,9 @@ class ManagedProcessLedgerTest {
             reopened = store(data); var runtime = new ProcessWorkspaceRuntime(mapper, data.toString()); var catalog = new WorkbenchCatalog(reopened, runtime, new PlanValidator());
             engine = new WorkbenchEngine(reopened, catalog, runtime, new ResourceManager(), mapper); engine.recover();
             WorkbenchEngine active = engine;
-            Map<String, Object> taskConfirmation = obj("processesStopped", true, "sideEffectsChecked", true, "note", "This declaration must not bypass the original live process");
+            Map<String, Object> taskConfirmation = obj("processesStopped", true, "sideEffectsChecked", true,
+                "note", "This declaration must not bypass the original live process", "modelRequestReconciliations",
+                List.of());
             assertEquals(409, assertThrows(ApiException.class, () -> active.action("old-task", "reconcile", taskConfirmation)).status()); assertTrue(original.isAlive());
             assertEquals("UNKNOWN", reopened.get("task", "old-task").get("state")); assertEquals("UNKNOWN", reopened.get("workerLease", "old-lease").get("state"));
             String sessionId = "legacy-worker-original-worker"; active.processRecoveryAction(sessionId, "stop", obj());

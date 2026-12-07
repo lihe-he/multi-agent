@@ -1,6 +1,6 @@
 # 独立本机 Worker 进程约定
 
-适用版本：0.2.0-alpha.10 起；alpha.11 增加跨核心会话的进程核验，alpha.12 的 SQLite schema 为 6，新增[本机根持久队列](./task-dispatch-contract.md)。公开 API 与私有 Worker 帧协议仍为 1。独立本机执行已接入生产入口，远程配对、网络重连和远程队列继续实施。验收记录见[实施状态](./implementation-status.md)。
+适用版本：0.2.0-alpha.10 起；alpha.11 增加跨核心会话的进程核验，alpha.12 的 SQLite schema 为 6，新增[本机根持久队列](./task-dispatch-contract.md)。截至 alpha.62，公开 API 与私有 Worker 帧协议均为 1；alpha.63 的公开 API 仍为 1，私有 WorkerWire 为 2，SQLite schema 为 19。独立本机执行已接入生产入口，远程配对、网络重连和远程队列继续实施。验收记录见[实施状态](./implementation-status.md)。
 
 ## 执行边界
 
@@ -31,6 +31,8 @@ alpha.23 保留 VALIDATION、CANCELLED 和 API 小于 500 的原异常映射；�
 ## 模型与工具来源
 
 Worker 的 MODEL_BEGIN 回调在 HTTP 到达前由核心原子保存根预算和原 modelRequestId。MODEL_END 保存实际 HTTP/供应商/用量观测；只有核心保存真实成功回执后才返回原请求编号。子进程沿该编号调用团队或固定 MCP 工具，携带原 toolCallId，不能自行构造成功身份。
+
+alpha.63 的 MODEL_ACQUIRE 原子取得 remote（model/route）与 local（process）两份原授予，并将同 invocation 的 token 绑定原 Claim、epoch、PID/出生与回调顺序；普通及 selected 的 MODEL_BEGIN 携带该 token，READY 返回原 modelRequestId/modelRequestLeaseId，MODEL_END 精确核对 token/request/lease。完整 HTTP 回执（含 500、坏 JSON）先保存结果与 RELEASED 再关闭原 remote；缺失模型回执保持 UNKNOWN，该模型 grant 的 finally、RESOURCE_CLOSE 和自然关闭只收尾 local，不能以 Worker 停止释放远端预约。详见[未决 API 模型请求预约协议](./model-request-leases-contract.md)。
 
 所有新固定阶段在 AgentRun 中冻结根约定、阶段与角色的实际权限。普通固定阶段可使用其成功模型回执调用已授权 MCP，无需创建动态团队；共享团队工具仍要求所属团队。固定 MCP 同时核对写入/MCP 能力与原工具编号，独立提案和审查拒绝使用，历史缺失权限不会由实时配置补造授权。
 
