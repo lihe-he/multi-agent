@@ -31,13 +31,13 @@ test.afterEach(async ({ page }, testInfo) => {
     connectionBanner: banner, events: connectionDiagnostics.get(page) || [] }, null, 2), contentType: 'application/json' });
 });
 
-async function fixture(page: Page, capabilities = ['read', 'search', 'write'], withSamples = true) {
+async function fixture(page: Page, capabilities = ['read', 'search', 'write'], withSamples = true, protocolVersion: 1 | 2 = 1) {
   observeConnectionRequests(page);
   const project = { id: 'candidate-project', name: '候选试运行项目', path: 'fixture-only' };
   const route = { id: 'candidate-route', name: '已确认 API 路由', engine: 'API', model: 'candidate-model', version: 1, enabled: true };
-  const definitions: AgentDefinition[] = [{ id: 'candidate-auditor', version: 3, name: '候选核查员', role: 'reviewer', instructions: '核对真实文件和原始证据。<script>literal data</script>', capabilities, scope: ['src/**'], maxCalls: 5, enabled: true, projectId: project.id, routeId: route.id }];
+  const definitions: AgentDefinition[] = [{ id: 'candidate-auditor', version: 3, name: '候选核查员', role: 'reviewer', instructions: '核对真实文件和原始证据。<script>literal data</script>', capabilities, scope: [protocolVersion === 2 ? '**' : 'src/**'], maxCalls: 5, enabled: true, projectId: project.id, routeId: route.id }];
   const samples = withSamples ? [{ id: 'sample-task', title: '已准备的试运行样例', state: 'PLANNED', projectId: project.id, version: 'a'.repeat(64), routeName: route.name, budget: { maxCalls: 24, usedCalls: 5, reserveCalls: 4 } }] : [];
-  const protocol = createCandidateProtocol({ definitions: () => definitions, route, samples });
+  const protocol = createCandidateProtocol({ definitions: () => definitions, route, samples, protocolVersion });
   const errors: string[] = [], legacyPosts: unknown[] = [];
   const ui = { includeStateDraft: false, holdDisable: false, releaseDisable: null as (() => void) | null };
   page.on('pageerror', failure => errors.push(failure.message));
@@ -134,6 +134,42 @@ for (const width of [1440, 430]) {
     await approvePublish(dialog); await expect(dialog.getByRole('region', { name: '原发布记录' })).toContainText('已发布职责 v4');
     expect(state.protocol.trialPosts).toHaveLength(1); expect(state.protocol.trialPosts[0]).toMatchObject({ candidateId: candidate.id, confirmed: true, maxCalls: 2, permissions: ['read', 'search', 'write'], scope: ['src/**'] });
     expect(state.protocol.publicationPosts).toHaveLength(1); expect(state.definitions[0].version).toBe(4); expect(state.legacyPosts).toHaveLength(0); expect(state.errors).toEqual([]);
+  });
+}
+
+for (const width of [1440, 430]) {
+  test(`新版职责试运行须确认验证命令与完整范围 ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1100 });
+    const state = await fixture(page, ['read', 'verify', 'write'], true, 2);
+    const candidate = state.seedCandidate();
+    const dialog = await openCandidate(page, candidate.id);
+    const verify = dialog.getByRole('checkbox', { name: '验证命令（需完整读取与写入范围）', exact: true });
+    await expect(verify).toBeVisible();
+    await dialog.getByLabel('试运行样例', { exact: true }).selectOption('sample-task');
+    await verify.check();
+    await dialog.getByRole('button', { name: '核对试运行输入与权限' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('验证命令需要修改能力');
+    expect(state.protocol.trialPosts).toHaveLength(0);
+    await dialog.getByRole('checkbox', { name: '修改（仅独立副本内）', exact: true }).check();
+    await dialog.getByLabel('试运行文件范围', { exact: true }).fill('src/**');
+    await dialog.getByRole('button', { name: '核对试运行输入与权限' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('完整文件范围');
+    expect(state.protocol.trialPosts).toHaveLength(0);
+    await dialog.getByLabel('试运行文件范围', { exact: true }).fill('**');
+    await dialog.getByRole('button', { name: '核对试运行输入与权限' }).click();
+    const preview = dialog.getByRole('region', { name: '实际试运行预览' });
+    await expect(preview).toContainText('读取、验证命令、修改');
+    await expect(preview).toContainText('node verify.mjs');
+    state.protocol.control.coveredCapabilities = ['read', 'write'];
+    await dialog.getByRole('checkbox', { name: /^确认向上述路由发送样例/ }).check();
+    await dialog.getByRole('button', { name: '确认并开始真实试运行' }).click();
+    await expect(dialog.getByRole('region', { name: '原试运行结果' })).toContainText('已覆盖读取、修改');
+    await expect(dialog.getByRole('button', { name: '明确批准并发布职责' })).toHaveCount(0);
+    await expect(dialog.getByRole('region', { name: '原试运行结果' })).toContainText('未覆盖验证命令');
+    expect(state.protocol.trialPosts).toHaveLength(1);
+    expect(state.protocol.trialPosts[0]).toMatchObject({ permissions: ['read', 'verify', 'write'], scope: ['**'] });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(state.errors).toEqual([]);
   });
 }
 

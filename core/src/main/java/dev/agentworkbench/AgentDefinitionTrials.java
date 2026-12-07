@@ -23,9 +23,11 @@ import static dev.agentworkbench.Json.strings;
  */
 final class AgentDefinitionTrials {
     private static final Set<String> CONTENT_FIELDS = Set.of("name", "role", "instructions", "capabilities", "scope", "maxCalls", "projectId", "routeId", "enabled");
-    private static final Set<String> SUPPORTED = Set.of("read", "search", "write");
+    private static final Set<String> LEGACY_SUPPORTED = Set.of("read", "search", "write");
+    private static final Set<String> SUPPORTED = Set.of("read", "search", "write", "verify");
     private static final Set<String> SAMPLE_STATES = Set.of("PAUSED", "WAITING_INPUT", "FAILED", "AWAITING_ACCEPTANCE", "COMPLETED");
-    private static final String COVERAGE_NOTE = "只有原 Worker 的实际工具回执计入能力覆盖；命令、委派和 MCP 未覆盖，未覆盖能力不能发布。";
+    private static final String LEGACY_COVERAGE_NOTE = "只有原 Worker 的实际工具回执计入能力覆盖；命令、委派和 MCP 未覆盖，未覆盖能力不能发布。";
+    private static final String COVERAGE_NOTE = "只有原 Worker 的实际工具回执计入能力覆盖；命令须来自原完成约定白名单且完整成功，委派和 MCP 未覆盖。";
     private final ExecutionStore store;
     private final WorkbenchCatalog catalog;
     private final WorkspaceRuntime runtime;
@@ -83,7 +85,7 @@ final class AgentDefinitionTrials {
             if (base > 0) values.put("expectedVersion", base);
             Map<String, Object> normalized = content(catalog.prepareAgentDefinition(values));
             List<String> declared = strings(normalized.get("capabilities"));
-            Map<String, Object> candidate = obj("id", requestId, "requestId", requestId, "protocolVersion", 1, "definitionId", definitionId,
+            Map<String, Object> candidate = obj("id", requestId, "requestId", requestId, "protocolVersion", 2, "definitionId", definitionId,
                 "expectedBaseVersion", base, "source", source, "definition", normalized, "state", "DRAFT", "createdAt", now(),
                 "sequence", store.list("agentDefinitionCandidate").size() + 1, "requestFingerprint", fingerprint,
                 "declaredCapabilities", declared, "unsupportedCapabilities", declared.stream().filter(cap -> !SUPPORTED.contains(cap)).toList());
@@ -99,7 +101,7 @@ final class AgentDefinitionTrials {
         if (!candidateId.equals(str(candidate, "id")) || !str(candidate, "digest").equals(candidateDigest(candidate))) throw new ApiException(409, "职责候选内容或来源已损坏");
         List<String> declared = AgentPermissions.capabilities(map(candidate, "definition").get("capabilities"));
         if (!declared.equals(strings(candidate.get("declaredCapabilities")))
-                || !declared.stream().filter(capability -> !SUPPORTED.contains(capability)).toList().equals(strings(candidate.get("unsupportedCapabilities")))) throw new ApiException(409, "候选能力声明摘要与实际内容不一致");
+                || !declared.stream().filter(capability -> !supported(candidate).contains(capability)).toList().equals(strings(candidate.get("unsupportedCapabilities")))) throw new ApiException(409, "候选能力声明摘要与实际内容不一致");
         return candidate;
     }
 
@@ -133,7 +135,7 @@ final class AgentDefinitionTrials {
         requireDraft(candidate); requireBase(candidate); requireSample(task, candidate);
         int maxCalls = integer(body.get("maxCalls"), 1, num(map(candidate, "definition"), "maxCalls", 0));
         List<String> requested = AgentPermissions.capabilities(body.get("permissions"));
-        if (!SUPPORTED.containsAll(requested) || !requested.contains("read")) throw new ApiException(400, "试运行仅支持 read、search 和另行确认的本地 write");
+        if (!supported(candidate).containsAll(requested) || !requested.contains("read")) throw new ApiException(400, "试运行申请包含尚未支持的能力或缺少 read");
         if (!(body.get("scope") instanceof List<?>)) throw new ApiException(400, "试运行范围必须明确列出");
         List<String> scope = AgentPermissions.scope(body.get("scope"));
         List<String> declared = strings(map(candidate, "definition").get("capabilities"));
@@ -141,6 +143,13 @@ final class AgentDefinitionTrials {
         Map<String, Object> rootPermissions = obj("capabilities", map(task, "contract").get("permissions"),
             "readScopeLayers", List.of(List.of("**")), "writeScopeLayers", List.of(AgentPermissions.scope(map(task, "contract").get("scope"))));
         Map<String, Object> permissions = AgentPermissions.narrow(rootPermissions, map(candidate, "definition"), obj("capabilities", requested, "scope", scope));
+        if (requested.contains("verify")) {
+            if (!requested.contains("write") || !AgentPermissions.has(permissions, "verify")
+                    || !AgentPermissions.unrestricted(permissions, "read") || !AgentPermissions.unrestricted(permissions, "write")
+                    || strings(map(task, "contract").get("commands")).isEmpty()) {
+                throw new ApiException(403, "命令试运行需要原根 write、完整文件范围及已确认的验证命令");
+            }
+        }
         Map<String, Object> route = route(task, candidate), inputs = inputs(task), authorization = authorization(task, route);
         String version = runtime.fingerprint(str(task, "workspace"));
         if (!version.equals(str(task, "version"))) throw new ApiException(409, "样例现场已变化，请先核对实际版本");
@@ -149,7 +158,8 @@ final class AgentDefinitionTrials {
             "expectedBaseVersion", candidate.get("expectedBaseVersion"), "taskId", taskId, "inputs", inputs, "inputDigest", digest(inputs), "inputVersion", version,
             "authorizationDigest", digest(authorization), "route", route, "permissions", permissions, "maxCalls", maxCalls, "requestedScope", scope,
             "declaredCapabilities", candidate.get("declaredCapabilities"), "unsupportedCapabilities", candidate.get("unsupportedCapabilities"),
-            "coverageNote", COVERAGE_NOTE);
+            "coverageNote", coverageNote(candidate));
+        if (protocol(candidate) == 2) result.put("protocolVersion", 2);
         result.put("previewDigest", digest(result));
         result.put("budget", task.get("budget"));
         return result;
@@ -165,7 +175,7 @@ final class AgentDefinitionTrials {
         Map<String, Object> task = store.get("task", taskId);
         Map<String, Object> trial = new LinkedHashMap<>(preview);
         trial.remove("route"); trial.remove("budget"); trial.remove("coverageNote");
-        trial.putAll(obj("id", id(), "requestId", requestId(body), "protocolVersion", 1, "projectId", task.get("projectId"),
+        trial.putAll(obj("id", id(), "requestId", requestId(body), "protocolVersion", protocol(candidate(str(preview, "candidateId"))), "projectId", task.get("projectId"),
             "state", "QUEUED", "createdAt", now(), "requestFingerprint", digest(body), "routeSnapshot", preview.get("route"),
             "inputs", inputs(task), "authorization", authorization(task, map(preview, "route")), "budgetBefore", task.get("budget"), "coveredCapabilities", List.of()));
         return trial;
@@ -187,8 +197,10 @@ final class AgentDefinitionTrials {
         Map<String, Object> preview = obj("candidateId", trial.get("candidateId"), "candidateDigest", trial.get("candidateDigest"), "definitionId", trial.get("definitionId"),
             "expectedBaseVersion", trial.get("expectedBaseVersion"), "taskId", trial.get("taskId"), "inputs", trial.get("inputs"), "inputDigest", trial.get("inputDigest"), "inputVersion", trial.get("inputVersion"),
             "authorizationDigest", trial.get("authorizationDigest"), "route", trial.get("routeSnapshot"), "permissions", trial.get("permissions"), "maxCalls", trial.get("maxCalls"),
-            "requestedScope", trial.get("requestedScope"), "declaredCapabilities", trial.get("declaredCapabilities"), "unsupportedCapabilities", trial.get("unsupportedCapabilities"), "coverageNote", COVERAGE_NOTE);
+            "requestedScope", trial.get("requestedScope"), "declaredCapabilities", trial.get("declaredCapabilities"), "unsupportedCapabilities", trial.get("unsupportedCapabilities"), "coverageNote", coverageNote(candidate));
+        if (protocol(candidate) == 2) preview.put("protocolVersion", 2);
         if (!str(candidate, "digest").equals(str(trial, "candidateDigest")) || !str(candidate, "definitionId").equals(str(trial, "definitionId"))
+                || protocol(candidate) != protocol(trial)
                 || num(candidate, "expectedBaseVersion", -1) != num(trial, "expectedBaseVersion", -2) || !str(trial, "previewDigest").equals(digest(preview))
                 || !str(trial, "inputDigest").equals(digest(trial.get("inputs"))) || !str(trial, "inputDigest").equals(digest(inputs(task)))
                 || !str(trial, "authorizationDigest").equals(digest(trial.get("authorization"))) || !digest(route).equals(digest(trial.get("routeSnapshot")))
@@ -363,17 +375,58 @@ final class AgentDefinitionTrials {
             Map<String, Object> request = requests.stream().filter(value -> str(value, "id").equals(str(receipt, "modelRequestId"))).findFirst()
                 .orElseThrow(() -> new ApiException(409, "工具回执缺少原试运行请求"));
             String tool = str(receipt, "tool");
-            if (!"SUCCEEDED".equals(str(request, "state")) || !objects(request.get("toolCallSources")).stream().anyMatch(value -> str(receipt, "toolCallId").equals(str(value, "toolCallId"))
-                    && tool.equals(str(value, "toolName")))) throw new ApiException(409, "工具回执缺少成功模型的原工具身份");
+            if (!"SUCCEEDED".equals(str(request, "state"))) throw new ApiException(409, "工具回执缺少成功模型的原工具身份");
+            Map<String, Object> source = objects(request.get("toolCallSources")).stream()
+                .filter(value -> str(receipt, "toolCallId").equals(str(value, "toolCallId")) && tool.equals(str(value, "toolName")))
+                .findFirst().orElseThrow(() -> new ApiException(409, "工具回执缺少成功模型的原工具身份"));
+            boolean commandArgumentsMatch = !"run_command".equals(tool) || commandArgumentsMatch(source, receipt);
             String capability = switch (tool) {
                 case "read_file", "inspect_file", "list_files" -> "read";
                 case "search_files" -> "search";
                 case "write_file", "delete_file" -> "write";
+                case "run_command" -> protocol(trial) == 2 && commandArgumentsMatch && verifiedCommand(trial, receipt) ? "verify" : "";
                 default -> "";
             };
             if (!capability.isBlank() && AgentPermissions.has(map(trial, "permissions"), capability)) covered.add(capability);
         }
         return covered.stream().sorted().toList();
+    }
+
+    private boolean verifiedCommand(Map<String, Object> trial, Map<String, Object> receipt) {
+        Map<String, Object> command = map(receipt, "commandReceipt");
+        Object exitCode = command.get("exitCode");
+        return "SUCCEEDED".equals(command.get("status")) && exitCode instanceof Number number && number.intValue() == 0
+            && Boolean.TRUE.equals(command.get("outputComplete")) && Boolean.FALSE.equals(command.get("truncated"))
+            && Boolean.FALSE.equals(command.get("stdoutTruncated")) && Boolean.FALSE.equals(command.get("stderrTruncated"))
+            && command.get("command") instanceof String value
+            && strings(map(map(trial, "inputs"), "contract").get("commands")).contains(value);
+    }
+
+    private boolean commandArgumentsMatch(Map<String, Object> source, Map<String, Object> receipt) {
+        Object command = map(receipt, "commandReceipt").get("command");
+        if (!(command instanceof String)) return false;
+        try {
+            return str(source, "argumentsDigest").equals(SourceRetrievalDiagnostics.canonicalDigest(obj("command", command)));
+        } catch (RuntimeException malformedDigest) {
+            return false;
+        }
+    }
+
+    private static int protocol(Map<String, Object> record) {
+        Object value = record.get("protocolVersion");
+        if (value == null) return 1;
+        if (!(value instanceof Integer || value instanceof Long)) throw new ApiException(409, "职责试运行协议版本无效");
+        long version = ((Number) value).longValue();
+        if (version != 1 && version != 2) throw new ApiException(409, "职责试运行协议版本无效");
+        return (int) version;
+    }
+
+    private static Set<String> supported(Map<String, Object> candidate) {
+        return protocol(candidate) == 1 ? LEGACY_SUPPORTED : SUPPORTED;
+    }
+
+    private static String coverageNote(Map<String, Object> candidate) {
+        return protocol(candidate) == 1 ? LEGACY_COVERAGE_NOTE : COVERAGE_NOTE;
     }
 
     private List<Map<String, Object>> requests(Map<String, Object> trial) {
@@ -431,8 +484,10 @@ final class AgentDefinitionTrials {
 
     private static void requireDraft(Map<String, Object> candidate) { if (!"DRAFT".equals(str(candidate, "state"))) throw new ApiException(409, "职责候选已经发布"); }
     private String candidateDigest(Map<String, Object> candidate) {
-        return digest(obj("definitionId", candidate.get("definitionId"), "expectedBaseVersion", candidate.get("expectedBaseVersion"),
-            "source", candidate.get("source"), "sourceVersion", candidate.get("sourceVersion"), "definition", candidate.get("definition")));
+        Map<String, Object> content = obj("definitionId", candidate.get("definitionId"), "expectedBaseVersion", candidate.get("expectedBaseVersion"),
+            "source", candidate.get("source"), "sourceVersion", candidate.get("sourceVersion"), "definition", candidate.get("definition"));
+        if (protocol(candidate) == 2) content.put("protocolVersion", 2);
+        return digest(content);
     }
     private String digest(Object value) { return WorkflowDsl.digest(obj("value", value), mapper); }
     private static Map<String, Object> content(Map<String, Object> definition) {

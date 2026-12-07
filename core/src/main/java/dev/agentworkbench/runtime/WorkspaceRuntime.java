@@ -850,7 +850,9 @@ public class WorkspaceRuntime {
                 try { AgentPermissions.requireTool(initialSession.permissions(), name, object("path", "__definition_check__")); }
                 catch (IllegalArgumentException exception) {
                     String capability = switch (name) { case "list_files", "read_file", "inspect_file" -> "read"; case "search_files" -> "search"; case "write_file", "delete_file" -> "write"; case "run_command" -> "verify"; default -> ""; };
-                    return !AgentPermissions.has(initialSession.permissions(), capability) || name.equals("run_command");
+                    return !AgentPermissions.has(initialSession.permissions(), capability)
+                        || name.equals("run_command") && (!AgentPermissions.unrestricted(initialSession.permissions(), "read")
+                            || !AgentPermissions.unrestricted(initialSession.permissions(), "write"));
                 }
                 return false;
             });
@@ -1045,6 +1047,12 @@ public class WorkspaceRuntime {
                             receiptPhase = "TOOL_EXECUTION";
                             observation = invokeTool(root, name, args, readOnly, scope, route, cancelled, log, session, fileEdits, opId);
                             toolReturned = true;
+                            if ("run_command".equals(name) && observation instanceof Map<?, ?> command) {
+                                entry.put("commandReceipt", object("command", args.get("command"), "status", command.get("status"),
+                                    "exitCode", command.get("exitCode"), "outputComplete", command.get("outputComplete"),
+                                    "truncated", command.get("truncated"), "stdoutTruncated", command.get("stdoutTruncated"),
+                                    "stderrTruncated", command.get("stderrTruncated")));
+                            }
                             if (Set.of("read_file", "inspect_file", "write_file", "delete_file").contains(name) && observation instanceof Map<?, ?> fileReceipt) {
                                 Map<String, Object> savedReceipt = new LinkedHashMap<>();
                                 for (var field : fileReceipt.entrySet()) if (!"content".equals(field.getKey())) savedReceipt.put(field.getKey().toString(), field.getValue());
@@ -1052,6 +1060,9 @@ public class WorkspaceRuntime {
                             }
                         }
                         toolResult = json.writeValueAsString(observation);
+                        if ("run_command".equals(name) && toolResult.length() > MAX_OUTPUT && observation instanceof Map<?, ?> command) {
+                            toolResult = commandToolPreview(command);
+                        }
                         receiptPhase = "CONFIRM_METADATA";
                         if (observation instanceof Map<?, ?> observed && Set.of("UNKNOWN", "CANCELLED").contains(Objects.toString(observed.get("status"), ""))) {
                             String toolStatus = observed.get("status").toString();
@@ -1142,6 +1153,18 @@ public class WorkspaceRuntime {
     private static final class SelectionSize {
         private int addedMessageBytes;
         private final Map<Map<String, Object>, Map<String, Object>> sourceMessages = new IdentityHashMap<>();
+    }
+
+    /**
+     * 模型消息超限时保留进程状态和有界输出，独立标明投递预览是否截断。
+     */
+    private String commandToolPreview(Map<?, ?> command) throws IOException {
+        String output = Objects.toString(command.get("output"), "");
+        int end = output.offsetByCodePoints(0, Math.min(8_000, output.codePointCount(0, output.length())));
+        return json.writeValueAsString(object("status", command.get("status"), "exitCode", command.get("exitCode"),
+            "outputComplete", command.get("outputComplete"), "truncated", command.get("truncated"),
+            "stdoutTruncated", command.get("stdoutTruncated"), "stderrTruncated", command.get("stderrTruncated"),
+            "output", output.substring(0, end), "modelOutputTruncated", true));
     }
 
     /**

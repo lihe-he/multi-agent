@@ -16,13 +16,13 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const jarDigest = hash(readFileSync(jar));
 const driverSource = readFileSync(new URL(import.meta.url));
 writeFileSync(join(directory, 'driver-source.mjs'), driverSource, { flag: 'wx' });
-const token = randomUUID(), checks = [], lifecycles = [], calls = [], fixtureErrors = [];
+const token = randomUUID(), checks = [], lifecycles = [], calls = [], fixtureErrors = [], unapprovedCommandRejections = [];
 const pause = milliseconds => new Promise(done => setTimeout(done, milliseconds));
 const source = join(directory, '中文 candidate source');
 mkdirSync(join(source, 'src'), { recursive: true });
 writeFileSync(join(source, 'src/source.txt'), 'base\n');
 writeFileSync(join(source, 'outside.txt'), 'outside candidate scope\n');
-writeFileSync(join(source, 'verify.mjs'), "console.log('original sample verified');\n");
+writeFileSync(join(source, 'verify.mjs'), "import {existsSync} from 'node:fs'; import {readFileSync} from 'node:fs'; if (existsSync('fail-verify')) process.exit(1); if (readFileSync('src/source.txt', 'utf8').includes('TRUNCATED')) process.stdout.write('x'.repeat(600000)); else console.log('original sample verified');\n");
 const gitConfig = join(directory, 'empty-git-config'), hooks = join(directory, 'empty-hooks');
 writeFileSync(gitConfig, ''); mkdirSync(hooks);
 const gitIsolation = { configPath: gitConfig, hooksPath: hooks };
@@ -50,8 +50,27 @@ const model = createServer(async (incoming, response) => {
     let message = { role: 'assistant', content: stage === 'REVIEW' ? JSON.stringify({ approved: true, issues: [], summary: 'Original fixed sample review' }) : 'Original sample goal and completion agreement retained.' };
     if (stage === 'AGENT_DEFINITION_TRIAL') {
       assert.match(prompt, /Candidate original instructions/); assert.match(prompt, /Original sample goal/);
-      assert.ok(!names.some(name => name.startsWith('mcp_') || ['delegate_agent', 'wait_agent', 'adopt_agent_changes', 'send_team_message', 'list_team_agents', 'run_command'].includes(name)));
-      for (const result of results) assert.equal(JSON.parse(result.content).error, undefined, result.content);
+      assert.ok(!names.some(name => name.startsWith('mcp_') || ['delegate_agent', 'wait_agent', 'adopt_agent_changes', 'send_team_message', 'list_team_agents'].includes(name)));
+      if (!prompt.includes('TRIAL_VERIFY')) assert.ok(!names.includes('run_command'));
+      for (const result of results) {
+        const receipt = JSON.parse(result.content);
+        if (prompt.includes('TRIAL_VERIFY_UNAPPROVED') && receipt.error !== undefined) {
+          unapprovedCommandRejections.push(receipt);
+          continue;
+        }
+        assert.equal(receipt.error, undefined, result.content);
+        if (prompt.includes('TRIAL_VERIFY_TRUNCATED') && Object.hasOwn(receipt, 'exitCode')) {
+          assert.equal(receipt.status, 'SUCCEEDED');
+          assert.equal(receipt.exitCode, 0);
+          assert.equal(receipt.outputComplete, true);
+          assert.equal(receipt.truncated, true);
+          assert.equal(receipt.stdoutTruncated, true);
+          assert.equal(receipt.stderrTruncated, false);
+          assert.equal(receipt.modelOutputTruncated, true);
+          assert.match(receipt.output, /^x{1,8000}$/);
+          assert.equal(Object.hasOwn(receipt, 'stdout'), false);
+        }
+      }
       const tool = (name, args) => {
         assert.ok(names.includes(name), `${stage} did not receive ${name}`);
         return { role: 'assistant', content: null, tool_calls: [{ id: `candidate-tool-${number}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }] };
@@ -61,6 +80,17 @@ const model = createServer(async (incoming, response) => {
         else if (results.length === 1 && prompt.includes('TRIAL_WRITE')) {
           const read = JSON.parse(results[0].content); assert.match(read.readVersion, /^file-read-/);
           message = tool('write_file', { path: 'src/source.txt', content: 'isolated trial output\n', expectedVersion: read.readVersion });
+        } else if (results.length === 1 && prompt.includes('TRIAL_VERIFY') && !prompt.includes('TRIAL_VERIFY_UNAPPROVED')) {
+          const read = JSON.parse(results[0].content); assert.match(read.readVersion, /^file-read-/);
+          const path = prompt.includes('TRIAL_VERIFY_FAIL') ? 'fail-verify' : 'src/source.txt';
+          const content = prompt.includes('TRIAL_VERIFY_TRUNCATED') ? 'TRUNCATED\n' : 'verify fixture\n';
+          message = tool('write_file', { path, content, expectedVersion: path === 'fail-verify' ? 'ABSENT' : read.readVersion });
+        } else if (results.length === 1 && prompt.includes('TRIAL_VERIFY_UNAPPROVED')) {
+          message = tool('run_command', { command: 'node unapproved.mjs' });
+        } else if (results.length === 2 && prompt.includes('TRIAL_VERIFY_UNAPPROVED')) {
+          message = { role: 'assistant', content: 'The unapproved command was rejected; preserve the original candidate and report verification as uncovered.' };
+        } else if (results.length === 2 && prompt.includes('TRIAL_VERIFY')) {
+          message = tool('run_command', { command: 'node verify.mjs' });
         } else if (results.length === 1 && names.includes('search_files')) message = tool('search_files', { query: 'base' });
         else message = { role: 'assistant', content: 'Actual candidate trial evidence: inspected the fixed source and exercised the granted file tools.' };
       }
@@ -161,14 +191,14 @@ const definitionId = 'candidate-http-' + randomUUID();
 const markdown = '---\nschemaVersion: 1\nname: "HTTP 职责 😀"\nrole: researcher\ncapabilities: [read, search]\nscope: ["src/**"]\nmaxCalls: 4\nenabled: true\n---\n\nCandidate original instructions and completion agreement.\n';
 let project, route, sample, candidate, firstTrial, firstReceipt, firstPublication, latestDefinition, error, completed = false;
 const trialFacts = [];
-const selection = value => ({ candidateId: value.id, permissions: value.definition.capabilities.filter(cap => ['read', 'search', 'write'].includes(cap)), scope: ['src/**'], maxCalls: 4 });
+const selection = value => ({ candidateId: value.id, permissions: value.definition.capabilities.filter(cap => ['read', 'search', 'write', 'verify'].includes(cap)), scope: value.definition.scope, maxCalls: 4 });
 const publication = (value, trial) => ({ requestId: randomUUID(), trialId: trial.id, expectedCandidateDigest: value.digest, expectedBaseVersion: value.expectedBaseVersion, expectedSourceDigest: trial.sourceDigest });
-async function runTrial(value) {
-  const selected = selection(value), preview = await api(`/tasks/${sample.id}/agent-definition-trials/preview`, selected);
+async function runTrial(value, task = sample) {
+  const selected = selection(value), preview = await api(`/tasks/${task.id}/agent-definition-trials/preview`, selected);
   const body = { ...selected, requestId: randomUUID(), expectedPreviewDigest: preview.previewDigest, confirmed: true };
-  const queued = await api(`/tasks/${sample.id}/agent-definition-trials`, body);
-  const original = await api(`/tasks/${sample.id}/agent-definition-trials`, body); assert.equal(original.id, queued.id);
-  const found = await api(`/tasks/${sample.id}/agent-definition-trials?requestId=${body.requestId}`); assert.equal(found.trials.length, 1); assert.equal(found.trials[0].id, queued.id);
+  const queued = await api(`/tasks/${task.id}/agent-definition-trials`, body);
+  const original = await api(`/tasks/${task.id}/agent-definition-trials`, body); assert.equal(original.id, queued.id);
+  const found = await api(`/tasks/${task.id}/agent-definition-trials?requestId=${body.requestId}`); assert.equal(found.trials.length, 1); assert.equal(found.trials[0].id, queued.id);
   const trial = await waitTrial(queued.id); trialFacts.push({ candidate: value, preview, start: body, trial }); return trial;
 }
 try {
@@ -310,6 +340,49 @@ try {
     const after = await api(`/tasks/${sample.id}`), requests = (await api(`/tasks/${sample.id}/model-requests?limit=100`)).requests;
     assert.equal(after.budget.usedCalls, calls.length); assert.equal(requests.length, calls.length); assert.equal(after.budget.usedReservedCalls, sample.budget.usedReservedCalls);
     assert.deepEqual(after.plan, sample.plan); assert.deepEqual(after.contract, sample.contract); assert.equal(git('status', '--porcelain'), '');
+  });
+  await check('v2 verify trial enforces the original command allowlist and complete file scopes', async () => {
+    const verifyTask = await api('/tasks', { projectId: project.id, routeId: route.id, title: 'Candidate verify sample', goal: 'Original sample goal: run the explicitly approved verification command in an isolated candidate copy.', mode: 'LEAD',
+      contract: { scope: ['**'], commands: ['node verify.mjs'], permissions: ['read', 'write', 'verify'], acceptance: ['Preserve the original sample evidence and source.'] }, budget: { maxCalls: 80, reserveCalls: 8 },
+      locks: { engine: 'API', model: 'candidate-fixture', routeId: route.id } });
+    await api(`/tasks/${verifyTask.id}/approve`, {});
+    const readyVerifyTask = await waitTask(verifyTask.id);
+    const verifyId = `${definitionId}-verify`;
+    const verified = await api('/agent-definition-candidates', { ...createBody, requestId: randomUUID(), definitionId: verifyId,
+      definition: { ...createBody.definition, capabilities: ['read', 'write', 'verify'], scope: ['**'], instructions: createBody.definition.instructions + ' TRIAL_VERIFY' } });
+    assert.equal(verified.protocolVersion, 2);
+    const selected = selection(verified);
+    await api(`/tasks/${readyVerifyTask.id}/agent-definition-trials/preview`, { ...selected, permissions: ['read', 'verify'], scope: ['**'] }, 403);
+    await api(`/tasks/${readyVerifyTask.id}/agent-definition-trials/preview`, { ...selected, scope: ['src/**'] }, 403);
+    const trial = await runTrial(verified, readyVerifyTask);
+    assert.equal(trial.state, 'SUCCEEDED'); assert.equal(trial.publishable, true, trial.publishBlockedReason);
+    assert.deepEqual(trial.coveredCapabilities, ['read', 'verify', 'write']);
+    assert.equal(trial.protocolVersion, 2);
+    assert.equal(readFileSync(join(readyVerifyTask.workspace, 'src/source.txt'), 'utf8'), 'base\n');
+    assert.equal(readFileSync(join(source, 'src/source.txt'), 'utf8'), 'base\n');
+    const receipt = await api(`/agent-definition-candidates/${verified.id}/publish`, publication(verified, trial));
+    assert.equal(receipt.definition.version, 1); assert.equal(receipt.definition.trialId, trial.id);
+
+    const unapproved = await api('/agent-definition-candidates', { ...createBody, requestId: randomUUID(), definitionId: `${verifyId}-unapproved`,
+      definition: { ...createBody.definition, capabilities: ['read', 'write', 'verify'], scope: ['**'], instructions: createBody.definition.instructions + ' TRIAL_VERIFY_UNAPPROVED' } });
+    const rejectionCountBefore = unapprovedCommandRejections.length;
+    const rejected = await runTrial(unapproved, readyVerifyTask);
+    assert.equal(unapprovedCommandRejections.length, rejectionCountBefore + 1, 'the unapproved command must be rejected exactly once');
+    assert.ok(unapprovedCommandRejections.at(-1).error);
+    assert.equal(rejected.state, 'SUCCEEDED'); assert.equal(rejected.publishable, false); assert.ok(!rejected.coveredCapabilities.includes('verify'));
+    await api(`/agent-definition-candidates/${unapproved.id}/publish`, publication(unapproved, rejected), 409);
+
+    const failedCandidate = await api('/agent-definition-candidates', { ...createBody, requestId: randomUUID(), definitionId: `${verifyId}-failed`,
+      definition: { ...createBody.definition, capabilities: ['read', 'write', 'verify'], scope: ['**'], instructions: createBody.definition.instructions + ' TRIAL_VERIFY_FAIL' } });
+    const failed = await runTrial(failedCandidate, readyVerifyTask);
+    assert.equal(failed.state, 'SUCCEEDED'); assert.equal(failed.publishable, false); assert.ok(!failed.coveredCapabilities.includes('verify'));
+    await api(`/agent-definition-candidates/${failedCandidate.id}/publish`, publication(failedCandidate, failed), 409);
+
+    const truncatedCandidate = await api('/agent-definition-candidates', { ...createBody, requestId: randomUUID(), definitionId: `${verifyId}-truncated`,
+      definition: { ...createBody.definition, capabilities: ['read', 'write', 'verify'], scope: ['**'], instructions: createBody.definition.instructions + ' TRIAL_VERIFY_TRUNCATED' } });
+    const truncated = await runTrial(truncatedCandidate, readyVerifyTask);
+    assert.equal(truncated.state, 'SUCCEEDED'); assert.equal(truncated.publishable, false); assert.ok(!truncated.coveredCapabilities.includes('verify'));
+    await api(`/agent-definition-candidates/${truncatedCandidate.id}/publish`, publication(truncatedCandidate, truncated), 409);
   });
   const requestsBeforeRestart = calls.length;
   await stop(); await start();

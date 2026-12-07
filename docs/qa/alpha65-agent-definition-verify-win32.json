@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.65",
+  "recordedAt": "2026-12-07T08:27:43.7799691Z",
+  "platform": "win32",
+  "baseCommit": "21b9a12bc57df32b27c476888cc27342eaa66555",
+  "status": "LOCAL_AFFECTED_SCOPE_VERIFIED",
+  "java": {
+    "command": "npm run verify:core",
+    "affectedTestsPassed": 59.0,
+    "suites": [
+      {
+        "name": "dev.agentworkbench.AgentDefinitionCandidateRoutesTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.agentworkbench.AgentDefinitionMarkdownRouteTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.agentworkbench.AgentDefinitionMarkdownTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.agentworkbench.AgentDefinitionTrialsTest",
+        "tests": 19,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.agentworkbench.AgentDefinitionVersionsRouteTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.agentworkbench.AgentDefinitionVersionsTest",
+        "tests": 18,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "fullSuiteStatus": "PENDING_AT_RECORD_TIME",
+    "log": ".runtime/alpha65-final-core-verify-2.log",
+    "firstCleanAttempt": {
+      "status": "FAILED_BEFORE_TESTS",
+      "evidence": {
+        "path": ".runtime/alpha65-final-core-verify.log",
+        "bytes": 1819,
+        "sha256": "939c53971c490ff5fcb3e4e1eecbcbe6b471298adedd4075bbafb53e6b722ec5"
+      },
+      "finding": "Windows Maven clean could not remove a deeply nested generated Git object. The generated target directory was moved to the runtime evidence area before rerunning."
+    }
+  },
+  "realJar": {
+    "command": "mvn package -Dmaven.test.skip=true, followed by node tools/agent-definition-markdown-smoke.mjs",
+    "inputCount": 321,
+    "inputsMatchWorktree": true,
+    "inputManifest": {
+      "path": ".runtime/alpha65-isolated-smoke/inputs.json",
+      "bytes": 56664,
+      "sha256": "cbf6481a9c0653f235836bd40fe2db2f1e3d3ae8a591f64d8a6f8e7d3076a781"
+    },
+    "jar": {
+      "path": ".runtime/alpha65-isolated-smoke/core/target/agent-workbench-core-0.2.0-alpha.65.jar",
+      "bytes": 45297292,
+      "sha256": "4a2ab770b7526f8a9bdb5341c92953bffd68eb088dc2341386a88f16a41a1323"
+    },
+    "receipt": {
+      "path": ".runtime/alpha65-isolated-smoke/.runtime/agent-markdown-http-MSYbUS/receipt.json",
+      "bytes": 531418,
+      "sha256": "795995383935c2bc682be568dd24563ffa92e1f67c8a615448fcca5ab8e756d1"
+    },
+    "driverSha256": "37699a1a2a3d3916afd3c635fc75bbe4b808c8a008226858900a35cc2fe9bcd4",
+    "status": "passed",
+    "checksPassed": 21,
+    "checks": [
+      "candidate trial publication and history routes require local bearer",
+      "Markdown preview is read only and rejects malformed YAML and host data",
+      "all old direct publication entry points require candidate trial",
+      "create a real fixed API sample without running before approval",
+      "immutable candidate is recoverable by the same request ID and does not create a live version",
+      "DRAFT sample cannot authorize a trial or appear in ready samples",
+      "approve and settle the real sample with verification and review",
+      "trial preview binds input route permission scope and budget without model calls",
+      "real read search trial has one stable execution and confirmed Worker evidence",
+      "trial preserves original plan agreement outcome snapshots and verification reserve",
+      "same publication request commits exactly once and changed retry conflicts",
+      "portable Unicode Markdown export omits host route project and credentials",
+      "pure disable revokes immediately but cannot reenable or carry content edits",
+      "Markdown creates a candidate and reenable publishes only after a fresh trial",
+      "historical rollback also requires its own candidate trial and preserves current bindings",
+      "bounded history preserves every real version and rollback provenance",
+      "unsupported and unexercised capabilities cannot publish after a successful model result",
+      "real write trial changes its independent copy and keeps root and original source unchanged",
+      "candidate pagination is bounded and sample cumulative budget matches all actual requests",
+      "v2 verify trial enforces the original command allowlist and complete file scopes",
+      "restart preserves original publication receipt historical versions and never replays trials"
+    ],
+    "modelRequests": 37,
+    "naturalCoreExits": [
+      0,
+      0
+    ],
+    "noFixtureErrors": true,
+    "priorFailedAttempts": [
+      {
+        "receipt": {
+          "path": ".runtime/agent-markdown-http-K3bmYF/receipt.json",
+          "bytes": 299750,
+          "sha256": "979a1cfc2b5ea24810b3165a326f52902446014cd659b57d8b4c01fe936f49b4"
+        },
+        "passed": 19,
+        "checks": 20,
+        "finding": "Fixture task goal assertion did not match."
+      },
+      {
+        "receipt": {
+          "path": ".runtime/agent-markdown-http-CLhZua/receipt.json",
+          "bytes": 484778,
+          "sha256": "142fbfea6a3d1f814be3ba2e1779d4539c2020d53a27866d7dc2e57c9e663a41"
+        },
+        "passed": 19,
+        "checks": 20,
+        "finding": "Fixture reused a file version for a new path."
+      },
+      {
+        "receipt": {
+          "path": ".runtime/agent-markdown-http-rqY02x/receipt.json",
+          "bytes": 484981,
+          "sha256": "b0d181430e16b3dcb84c48534f19e1add41b282894aaf2843764678cc2cfab7d"
+        },
+        "passed": 19,
+        "checks": 20,
+        "finding": "Core cut serialized run_command JSON at the content limit, after a complete outer HTTP request reached the fixture."
+      }
+    ]
+  },
+  "productionWeb": {
+    "command": "node tools/web-ui-smoke.mjs agent-definition-candidates.spec.ts agent-definition-versions.spec.ts",
+    "receipt": {
+      "path": ".runtime/ui-production-lE9tnt/receipt.json",
+      "bytes": 29944,
+      "sha256": "7c0a4c6a58d0e0f316984200371d383cda92323c47a06d72427a445e93bccf1d"
+    },
+    "stats": {
+      "startTime": "2026-12-07T06:33:56.951Z",
+      "duration": 56979.358,
+      "expected": 48,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "selection": [
+      "agent-definition-candidates.spec.ts",
+      "agent-definition-versions.spec.ts"
+    ],
+    "sourcesMatchWorktree": true,
+    "buildSourcesUnchanged": true,
+    "assetsUnchanged": true,
+    "localProductionServerVerified": true
+  },
+  "review": {
+    "status": "NO_BLOCKING_FINDINGS",
+    "scope": "Command receipt isolation, source and argument binding, output limits, authorization, legacy protocol and coverage.",
+    "coverageLimit": "The real-JAR smoke exercises process output truncation. It does not separately exercise model preview truncation of a complete process result."
+  },
+  "remaining": [
+    "Exact commit three-platform CI",
+    "Full local core verification at record time",
+    "External provider quality and actual platform installation",
+    "Remaining T32 delegation and MCP capability trials and complete M0-M3 exit"
+  ]
+}

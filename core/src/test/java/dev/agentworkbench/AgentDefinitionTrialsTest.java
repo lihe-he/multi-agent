@@ -74,7 +74,7 @@ class AgentDefinitionTrialsTest {
         Files.createDirectories(source.resolve("src"));
         Files.writeString(source.resolve("src/source.txt"), "base\n");
         Files.writeString(source.resolve("outside.txt"), "private outside scope\n");
-        Files.writeString(source.resolve("verify.mjs"), "console.log('verified original sample');\n");
+        Files.writeString(source.resolve("verify.mjs"), "import {existsSync} from 'node:fs'; import {readFileSync} from 'node:fs'; if (existsSync('fail-verify')) process.exit(1); if (readFileSync('src/source.txt', 'utf8').includes('TRUNCATED')) process.stdout.write('x'.repeat(600000)); else console.log('verified original sample');\n");
         git("init", "--initial-branch=main"); git("config", "user.name", "Trial Fixture"); git("config", "user.email", "trial@example.invalid");
         git("config", "core.autocrlf", "false"); git("add", "."); git("commit", "-m", "original trial sample");
         store = new ExecutionStore(mapper, directory.resolve("data").toString());
@@ -104,7 +104,8 @@ class AgentDefinitionTrialsTest {
                 Map<String, Object> message = obj("role", "assistant", "content", prompt.contains("阶段 kind=REVIEW") ? "{\"approved\":true,\"issues\":[]}" : "Original sample evidence");
                 if (prompt.contains("阶段 kind=AGENT_DEFINITION_TRIAL")) {
                     List<String> names = objects(payload.get("tools")).stream().map(value -> str(map(value, "function"), "name")).toList();
-                    assertFalse(names.stream().anyMatch(name -> Set.of("delegate_agent", "wait_agent", "adopt_agent_changes", "send_team_message", "list_team_agents", "run_command").contains(name)));
+                    assertFalse(names.stream().anyMatch(name -> Set.of("delegate_agent", "wait_agent", "adopt_agent_changes", "send_team_message", "list_team_agents").contains(name)));
+                    assertEquals(behavior.get().startsWith("verify"), names.contains("run_command"));
                     assertTrue(prompt.contains("Candidate original instructions"));
                     assertTrue(prompt.contains("Original sample goal"));
                     if ("hold".equals(behavior.get())) {
@@ -117,6 +118,23 @@ class AgentDefinitionTrialsTest {
                         else if (results.size() == 1 && "write".equals(behavior.get())) {
                             Map<String, Object> read = mapper.readValue(str(results.getFirst(), "content"), new TypeReference<>() { });
                             message = tool("write_file", obj("path", "src/source.txt", "content", "trial-only\n", "expectedVersion", read.get("readVersion")), number);
+                        } else if (results.size() == 1 && behavior.get().startsWith("verify")) {
+                            if ("verify-failed".equals(behavior.get())) message = tool("write_file",
+                                obj("path", "fail-verify", "content", "marker\n", "expectedVersion", "ABSENT"), number);
+                            else if ("verify-truncated".equals(behavior.get())) {
+                                Map<String, Object> read = mapper.readValue(str(results.getFirst(), "content"), new TypeReference<>() { });
+                                message = tool("write_file", obj("path", "src/source.txt", "content", "TRUNCATED\n", "expectedVersion", read.get("readVersion")), number);
+                            }
+                            else {
+                                Map<String, Object> read = mapper.readValue(str(results.getFirst(), "content"), new TypeReference<>() { });
+                                message = tool("write_file", obj("path", "src/source.txt", "content", "trial-only\n",
+                                    "expectedVersion", read.get("readVersion")), number);
+                            }
+                        } else if (results.size() == 2 && behavior.get().startsWith("verify")) {
+                            Map<String, Object> arguments = obj("command",
+                                "verify-rejected".equals(behavior.get()) ? "node unapproved.mjs" : "node verify.mjs");
+                            if ("verify-extra-arguments".equals(behavior.get())) arguments.put("unexpected", true);
+                            message = tool("run_command", arguments, number);
                         } else if (results.size() == 1 && "outside".equals(behavior.get())) message = tool("read_file", obj("path", "outside.txt"), number);
                         else message = obj("role", "assistant", "content", "Actual trial evidence, candidate scope and fixed responsibilities retained");
                     }
@@ -133,7 +151,7 @@ class AgentDefinitionTrialsTest {
             "baseUrl", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1", "enabled", true));
         project = catalog.importProject(obj("name", "Trial project", "path", source.toString()));
         Map<String, Object> created = catalog.createTask(obj("projectId", project.get("id"), "routeId", route.get("id"), "title", "Trial sample", "goal", "Original sample goal", "mode", "LEAD",
-            "contract", obj("scope", List.of("src/**"), "commands", List.of("node verify.mjs"), "acceptance", List.of("Keep original sample evidence")), "budget", obj("maxCalls", 24, "reserveCalls", 4)));
+            "contract", obj("scope", List.of("**"), "commands", List.of("node verify.mjs"), "acceptance", List.of("Keep original sample evidence")), "budget", obj("maxCalls", 24, "reserveCalls", 4)));
         engine.action(str(created, "id"), "approve", obj());
         sample = settled(str(created, "id"), Set.of("AWAITING_ACCEPTANCE"));
     }
@@ -199,6 +217,106 @@ class AgentDefinitionTrialsTest {
         Map<String, Object> unsupportedTrial = run(unsupported, List.of("read"), 4);
         assertEquals(List.of("delegate"), unsupportedTrial.get("unsupportedCapabilities"));
         assertFalse(bool(unsupportedTrial, "publishable", true));
+    }
+
+    @Test
+    void confirmedCommandTrialPublishesOnlyFromItsOriginalSuccessfulToolReceipt() throws Exception {
+        behavior.set("verify");
+        Map<String, Object> candidate = unrestrictedCandidate("verified-candidate");
+        assertEquals(2, num(candidate, "protocolVersion", 0));
+        Map<String, Object> trial = run(candidate, List.of("read", "write", "verify"), 4);
+        assertEquals("SUCCEEDED", trial.get("state"), trial.toString());
+        assertTrue(bool(trial, "publishable", false), trial.toString());
+        assertEquals(List.of("read", "verify", "write"), trial.get("coveredCapabilities"));
+        assertEquals("base\n", Files.readString(Path.of(str(sample, "workspace")).resolve("src/source.txt")));
+        assertEquals("base\n", Files.readString(source.resolve("src/source.txt")));
+        Map<String, Object> journal = runtime.fileToolJournal(str(trial, "workspace"));
+        Map<String, Object> command = objects(journal.get("operations")).stream()
+            .filter(item -> "run_command".equals(str(item, "tool"))).findFirst().orElseThrow();
+        assertEquals("CONFIRMED", command.get("state"));
+        assertEquals(obj("command", "node verify.mjs", "status", "SUCCEEDED", "exitCode", 0, "outputComplete", true,
+            "truncated", false, "stdoutTruncated", false, "stderrTruncated", false),
+            command.get("commandReceipt"));
+        assertTrue(bool(trials.detail(str(trial, "id")), "publishable", false));
+        assertEquals(1, num(map(engine.publishAgentDefinitionCandidate(str(candidate, "id"), publication(candidate, trial)), "definition"), "version", 0));
+    }
+
+    @Test
+    void commandTrialRejectsNarrowScopesAndUnapprovedOrFailedCommands() throws Exception {
+        Map<String, Object> narrow = candidate("narrow-command", 0, List.of("read", "write", "verify"));
+        assertEquals(403, assertThrows(ApiException.class, () ->
+            engine.previewAgentDefinitionTrial(str(sample, "id"), selection(narrow, List.of("read", "write", "verify"), 4))).status());
+        assertEquals(List.of(), narrow.get("unsupportedCapabilities"));
+
+        for (String behaviorName : List.of("verify-rejected", "verify-failed", "verify-extra-arguments", "verify-truncated")) {
+            behavior.set(behaviorName);
+            Map<String, Object> candidate = unrestrictedCandidate(behaviorName);
+            Map<String, Object> trial = run(candidate, List.of("read", "write", "verify"), 4);
+            assertEquals("SUCCEEDED", trial.get("state"), trial.toString());
+            assertFalse(bool(trial, "publishable", true), trial.toString());
+            assertFalse(((List<?>) trial.get("coveredCapabilities")).contains("verify"));
+            assertEquals(409, assertThrows(ApiException.class, () ->
+                engine.publishAgentDefinitionCandidate(str(candidate, "id"), publication(candidate, trial))).status());
+            Map<String, Object> command = objects(runtime.fileToolJournal(str(trial, "workspace")).get("operations")).stream()
+                .filter(item -> "run_command".equals(str(item, "tool"))).findFirst().orElseThrow();
+            if ("verify-rejected".equals(behaviorName)) assertEquals("REJECTED", command.get("state"));
+            else if ("verify-failed".equals(behaviorName)) {
+                assertEquals("CONFIRMED", command.get("state"));
+                assertEquals(1, num(map(command, "commandReceipt"), "exitCode", -1));
+            } else if ("verify-truncated".equals(behaviorName)) {
+                assertEquals("CONFIRMED", command.get("state"));
+                assertEquals(0, num(map(command, "commandReceipt"), "exitCode", -1));
+                assertEquals(Boolean.TRUE, map(command, "commandReceipt").get("outputComplete"));
+                assertEquals(Boolean.TRUE, map(command, "commandReceipt").get("truncated"));
+                assertEquals(Boolean.TRUE, map(command, "commandReceipt").get("stdoutTruncated"));
+            } else {
+                assertEquals("CONFIRMED", command.get("state"));
+                assertEquals("node verify.mjs", map(command, "commandReceipt").get("command"));
+            }
+        }
+    }
+
+    @Test
+    void legacyCandidateAndTrialKeepTheirOriginalPreviewAndPublicationSemantics() throws Exception {
+        Map<String, Object> created = candidate("legacy-candidate", 0, List.of("read", "search"));
+        Map<String, Object> legacy = new LinkedHashMap<>(created);
+        legacy.remove("protocolVersion");
+        legacy.put("digest", legacyCandidateDigest(legacy));
+        store.put("agentDefinitionCandidate", legacy);
+        Map<String, Object> preview = engine.previewAgentDefinitionTrial(str(sample, "id"), selection(legacy, List.of("read", "search"), 4));
+        assertFalse(preview.containsKey("protocolVersion"));
+        assertTrue(str(preview, "coverageNote").contains("命令、委派和 MCP 未覆盖"));
+        Map<String, Object> trial = run(legacy, List.of("read", "search"), 4);
+        assertEquals(1, num(trial, "protocolVersion", 0));
+        assertTrue(bool(trial, "publishable", false), trial.toString());
+        assertEquals(1, num(map(engine.publishAgentDefinitionCandidate(str(legacy, "id"), publication(legacy, trial)), "definition"), "version", 0));
+    }
+
+    @Test
+    void candidateDigestProtectsProtocolVersionAndKeepsLegacyDigestReadable() {
+        Map<String, Object> current = candidate("protocol-integrity", 0, List.of("read", "search"));
+        Map<String, Object> changedProtocol = new LinkedHashMap<>(current);
+        changedProtocol.put("protocolVersion", 1);
+        store.put("agentDefinitionCandidate", changedProtocol);
+        assertEquals(409, assertThrows(ApiException.class, () -> trials.candidate(str(current, "id"))).status());
+
+        Map<String, Object> legacy = new LinkedHashMap<>(current);
+        legacy.remove("protocolVersion");
+        legacy.put("digest", legacyCandidateDigest(legacy));
+        store.put("agentDefinitionCandidate", legacy);
+        assertEquals(1, num(trials.candidate(str(legacy, "id")), "protocolVersion", 1));
+
+        Map<String, Object> legacyProtocolChanged = new LinkedHashMap<>(legacy);
+        legacyProtocolChanged.put("protocolVersion", 2);
+        store.put("agentDefinitionCandidate", legacyProtocolChanged);
+        assertEquals(409, assertThrows(ApiException.class, () -> trials.candidate(str(legacy, "id"))).status());
+
+        for (Object invalidVersion : List.of(2.5, 4294967297L, 4294967298L)) {
+            Map<String, Object> invalidProtocol = new LinkedHashMap<>(current);
+            invalidProtocol.put("protocolVersion", invalidVersion);
+            store.put("agentDefinitionCandidate", invalidProtocol);
+            assertEquals(409, assertThrows(ApiException.class, () -> trials.candidate(str(current, "id"))).status());
+        }
     }
 
     @Test
@@ -419,13 +537,22 @@ class AgentDefinitionTrialsTest {
     }
 
     private Map<String, Object> candidate(String definitionId, int base, List<String> capabilities) { return trials.create(candidateBody(definitionId, base, capabilities)); }
+    private Map<String, Object> unrestrictedCandidate(String definitionId) {
+        Map<String, Object> body = candidateBody(definitionId, 0, List.of("read", "write", "verify"));
+        map(body, "definition").put("scope", List.of("**"));
+        return trials.create(body);
+    }
     private Map<String, Object> candidateBody(String definitionId, int base, List<String> capabilities) {
         return obj("requestId", UUID.randomUUID().toString(), "definitionId", definitionId, "expectedBaseVersion", base, "source", "EDIT", "definition",
             obj("name", "Candidate auditor", "role", "researcher", "instructions", "Candidate original instructions and delivery conditions", "capabilities", capabilities,
                 "scope", List.of("src/**"), "maxCalls", 4, "projectId", project.get("id"), "routeId", "", "enabled", true));
     }
+    private String legacyCandidateDigest(Map<String, Object> candidate) {
+        return WorkflowDsl.digest(obj("value", obj("definitionId", candidate.get("definitionId"), "expectedBaseVersion", candidate.get("expectedBaseVersion"),
+            "source", candidate.get("source"), "sourceVersion", candidate.get("sourceVersion"), "definition", candidate.get("definition"))), mapper);
+    }
     private Map<String, Object> selection(Map<String, Object> candidate, List<String> permissions, int maxCalls) {
-        return obj("candidateId", candidate.get("id"), "permissions", permissions, "scope", List.of("src/**"), "maxCalls", maxCalls);
+        return obj("candidateId", candidate.get("id"), "permissions", permissions, "scope", map(candidate, "definition").get("scope"), "maxCalls", maxCalls);
     }
     private Map<String, Object> startBody(Map<String, Object> candidate, Map<String, Object> preview, List<String> permissions, int maxCalls) {
         Map<String, Object> body = selection(candidate, permissions, maxCalls);

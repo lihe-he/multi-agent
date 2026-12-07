@@ -932,12 +932,15 @@ public class WorkbenchEngine {
             store.agentRunWaiting(runId, "WAITING_RESOURCE");
             Map<String, Object> operation = store.beginOperation(taskId, "agent-definition-trial", "AGENT_DEFINITION_TRIAL_MODEL", workspace, runId);
             executionWorker.dispatch(str(operation, "id"), workspace, obj("agentDefinitionTrialId", trialId));
-            Map<String, Object> route = new LinkedHashMap<>(map(trial, "routeSnapshot")); route.put("allowedCommands", List.of());
+            Map<String, Object> route = new LinkedHashMap<>(map(trial, "routeSnapshot"));
+            boolean commandTrial = num(trial, "protocolVersion", 1) == 2 && AgentPermissions.has(map(trial, "permissions"), "verify");
+            route.put("allowedCommands", commandTrial ? map(map(trial, "inputs"), "contract").get("commands") : List.of());
             session = teams.session(taskId, runId, workspace, route, () -> cancelled(control), 900);
             TeamCoordinator.Session active = session;
             AtomicBoolean denied = new AtomicBoolean();
             RequestObservation observer = new RequestObservation(store, catalog, taskId, runId, false, active::stopped, denied, active::checkCurrent, active, num(trial, "maxCalls", 1));
-            String prompt = "阶段 kind=AGENT_DEFINITION_TRIAL。你正在独立副本执行职责候选试运行，不是原根计划，不能提交、推送、发布、调用命令、MCP、委派或团队消息。"
+            String prompt = "阶段 kind=AGENT_DEFINITION_TRIAL。你正在独立副本执行职责候选试运行，不是原根计划，不能提交、推送、发布、MCP、委派或团队消息。"
+                + (commandTrial ? "仅能执行原完成约定中明确批准的验证命令。" : "不能调用命令。")
                 + "\n完整候选职责与交付要求：" + mapper.writeValueAsString(candidate.get("definition"))
                 + "\n样例目标与原完成约定、规则来源：" + mapper.writeValueAsString(trial.get("inputs"))
                 + "\n实际授权与文件范围交集：" + mapper.writeValueAsString(trial.get("permissions"))

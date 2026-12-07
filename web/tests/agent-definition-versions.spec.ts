@@ -33,6 +33,7 @@ async function fixture(page: Page) {
     } });
   const writes = candidates.candidatePosts;
   page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/workbench-config.json', intercepted => intercepted.fulfill({ json: { apiBaseUrl: '' } }));
   await page.route('**/api/**', async intercepted => {
     const request = intercepted.request(), url = new URL(request.url()), path = url.pathname;
     const send = (json: unknown) => intercepted.fulfill({ json });

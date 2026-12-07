@@ -7,6 +7,7 @@ export type CandidateInput = { definitionId: string; expectedBaseVersion: number
 );
 export interface DefinitionCandidate {
   id: string; requestId: string; definitionId: string; expectedBaseVersion: number; source: 'EDIT' | 'MARKDOWN' | 'ROLLBACK'; sourceVersion?: number;
+  protocolVersion?: 1 | 2;
   definition: CandidateContent; digest: string; state: 'DRAFT' | 'PUBLISHED'; declaredCapabilities: string[]; unsupportedCapabilities: string[]; sequence: number; createdAt: string;
   publicationRequestId?: string; publicationReceipt?: { candidateId: string; trialId: string; definition: AgentDefinition };
 }
@@ -18,11 +19,13 @@ export type DefinitionTrialInputs = {
   version: string; baseline: string; workspace: string; context?: Record<string, unknown>[] | null; workspaceSelection?: Record<string, unknown> | null;
 };
 export interface DefinitionTrialPreview {
+  protocolVersion?: 1 | 2;
   candidateId: string; candidateDigest: string; definitionId: string; expectedBaseVersion: number; taskId: string;
   inputs: DefinitionTrialInputs; inputDigest: string; inputVersion: string; authorizationDigest: string; previewDigest: string; route: Route & { version: number };
   permissions: AgentPermission; maxCalls: number; declaredCapabilities: string[]; unsupportedCapabilities: string[]; budget: TrialBudget; coverageNote: string;
 }
 export interface DefinitionTrial {
+  protocolVersion?: 1 | 2;
   id: string; requestId: string; candidateId: string; candidateDigest: string; definitionId: string; expectedBaseVersion: number; taskId: string;
   state: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'UNKNOWN' | 'CANCELLED' | 'PAUSED' | 'BUDGET_EXHAUSTED' | 'WAITING_INPUT';
   maxCalls: number; permissions: AgentPermission; declaredCapabilities: string[]; coveredCapabilities: string[]; unsupportedCapabilities: string[];
@@ -41,7 +44,11 @@ const text = (value: unknown) => typeof value === 'string' && !!value.trim();
 const digest = (value: unknown) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const uuid = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 const sameValues = (left: string[], right: string[]) => left.length === right.length && left.every((item, index) => item === right[index]);
-const supportedCapabilities = new Set(['read', 'search', 'write']);
+const legacySupportedCapabilities = new Set(['read', 'search', 'write']);
+const currentSupportedCapabilities = new Set(['read', 'search', 'write', 'verify']);
+export const trialSupportedCapabilities = (candidate: DefinitionCandidate) => candidate.protocolVersion === 2 ? currentSupportedCapabilities : legacySupportedCapabilities;
+const trialProtocolMatches = (version: unknown, candidate: DefinitionCandidate) => candidate.protocolVersion === 2
+  ? version === 2 : version === undefined || version === 1;
 
 export function rejectedDefinitionRequest(failure: unknown) {
   return isRecord(failure) && typeof failure.status === 'number' && [400, 401, 403, 404, 409, 422].includes(failure.status);
@@ -67,12 +74,13 @@ export function sameCandidateContent(actual: CandidateContent, expected: Candida
 export function requireCandidate(value: unknown): DefinitionCandidate {
   if (!isRecord(value) || !uuid(value.id) || value.id !== value.requestId || !text(value.definitionId) || !integer(value.expectedBaseVersion)
       || !['EDIT', 'MARKDOWN', 'ROLLBACK'].includes(String(value.source)) || !['DRAFT', 'PUBLISHED'].includes(String(value.state))
-      || !digest(value.digest) || !integer(value.sequence, 1) || !text(value.createdAt) || !isTextList(value.declaredCapabilities) || !isTextList(value.unsupportedCapabilities)) {
+      || !digest(value.digest) || !integer(value.sequence, 1) || !text(value.createdAt) || !isTextList(value.declaredCapabilities) || !isTextList(value.unsupportedCapabilities)
+      || value.protocolVersion !== undefined && value.protocolVersion !== 1 && value.protocolVersion !== 2) {
     throw new Error('候选回执无效，请重新读取原记录。');
   }
   requireContent(value.definition);
   if (!sameValues(value.declaredCapabilities as string[], value.definition.capabilities)
-      || !sameValues(value.unsupportedCapabilities as string[], value.definition.capabilities.filter(capability => !supportedCapabilities.has(capability)))
+      || !sameValues(value.unsupportedCapabilities as string[], value.definition.capabilities.filter(capability => !trialSupportedCapabilities(value as unknown as DefinitionCandidate).has(capability)))
       || value.source === 'ROLLBACK' && (!integer(value.sourceVersion, 1) || (value.sourceVersion as number) >= (value.expectedBaseVersion as number))) {
     throw new Error('候选能力或历史来源与职责内容不一致。');
   }
@@ -131,8 +139,8 @@ function requirePermissions(value: unknown): asserts value is AgentPermission {
 }
 
 function requireTrialCapabilities(value: DefinitionTrialPreview | DefinitionTrial, candidate: DefinitionCandidate) {
-  if (!sameValues(value.declaredCapabilities, candidate.declaredCapabilities) || !sameValues(value.unsupportedCapabilities, candidate.unsupportedCapabilities)
-      || !value.permissions.capabilities.includes('read') || value.permissions.capabilities.some(capability => !supportedCapabilities.has(capability) || !candidate.declaredCapabilities.includes(capability))
+  if (!trialProtocolMatches(value.protocolVersion, candidate) || !sameValues(value.declaredCapabilities, candidate.declaredCapabilities) || !sameValues(value.unsupportedCapabilities, candidate.unsupportedCapabilities)
+      || !value.permissions.capabilities.includes('read') || value.permissions.capabilities.some(capability => !trialSupportedCapabilities(candidate).has(capability) || !candidate.declaredCapabilities.includes(capability))
       || value.maxCalls > candidate.definition.maxCalls) throw new Error('试运行能力或调用上限与原候选不一致。');
 }
 

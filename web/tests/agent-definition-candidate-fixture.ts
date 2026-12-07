@@ -6,7 +6,8 @@ import type { CandidateContent, DefinitionCandidate, DefinitionTrial, Definition
 export const candidateTime = '2026-12-05T01:00:00Z';
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
-const supported = new Set(['read', 'search', 'write']);
+const legacySupported = new Set(['read', 'search', 'write']);
+const currentSupported = new Set(['read', 'search', 'write', 'verify']);
 type FixtureRoute = { id: string; name: string; engine: string; model: string; version: number; enabled: boolean };
 type CandidateRequest = { requestId: string; definitionId: string; expectedBaseVersion: number; source: string; definition?: CandidateContent; markdown?: string; projectId?: string; routeId?: string; sourceVersion?: number };
 
@@ -19,6 +20,7 @@ export function candidateContent(definition: AgentDefinition): CandidateContent 
 export function createCandidateProtocol(options: {
   definitions: () => AgentDefinition[];
   route: FixtureRoute;
+  protocolVersion?: 1 | 2;
   samples?: TrialSample[];
   contentForRequest?: (body: CandidateRequest) => CandidateContent;
   beforeCreate?: () => void;
@@ -45,22 +47,24 @@ export function createCandidateProtocol(options: {
     if (!definition) throw new Error('The fixture requires concrete candidate content');
     const content = clone(definition); content.capabilities.sort();
     return { id: body.requestId, requestId: body.requestId, definitionId: body.definitionId, expectedBaseVersion: body.expectedBaseVersion,
+      ...(options.protocolVersion === 2 ? { protocolVersion: 2 as const } : {}),
       source: body.source as DefinitionCandidate['source'], ...(body.sourceVersion ? { sourceVersion: body.sourceVersion } : {}), definition: content,
       digest: digest({ definition: content, source: body.source, sourceVersion: body.sourceVersion, base: body.expectedBaseVersion }), state: 'DRAFT', sequence: candidates.size + 1,
-      declaredCapabilities: content.capabilities, unsupportedCapabilities: content.capabilities.filter(value => !supported.has(value)), createdAt: candidateTime };
+      declaredCapabilities: content.capabilities, unsupportedCapabilities: content.capabilities.filter(value => !(options.protocolVersion === 2 ? currentSupported : legacySupported).has(value)), createdAt: candidateTime };
   }
 
   function buildPreview(candidate: DefinitionCandidate, taskId: string, body: any): DefinitionTrialPreview {
     const inputs: DefinitionTrialPreview['inputs'] = { goal: '在独立副本核查原样例目标 <script>literal goal</script>',
-      contract: { id: 'sample-contract', version: 2, confirmed: true, scope: ['src/**'], acceptance: ['原样例文件与证据保持原值。'], commands: ['node verify.mjs'], permissions: ['read', 'search', 'write', 'verify'] },
+      contract: { id: 'sample-contract', version: 2, confirmed: true, scope: [options.protocolVersion === 2 ? '**' : 'src/**'], acceptance: ['原样例文件与证据保持原值。'], commands: ['node verify.mjs'], permissions: ['read', 'search', 'write', 'verify'] },
       context: [{ id: 'project-rules', kind: 'RULE', content: '保留项目注释 <script>literal rule</script>', source: 'AGENTS.md', version: 'rule-v1' }],
       baseline: 'c'.repeat(40), version: 'a'.repeat(64), workspace: 'fixture-isolated-source', workspaceSelection: null };
-    return { candidateId: candidate.id, candidateDigest: candidate.digest, definitionId: candidate.definitionId, expectedBaseVersion: candidate.expectedBaseVersion, taskId,
+    return { ...(options.protocolVersion === 2 ? { protocolVersion: 2 as const } : {}), candidateId: candidate.id, candidateDigest: candidate.digest, definitionId: candidate.definitionId, expectedBaseVersion: candidate.expectedBaseVersion, taskId,
       inputs, inputDigest: digest(inputs), inputVersion: inputs.version, authorizationDigest: digest(`authorization-${control.previewRevision}`),
       previewDigest: digest({ revision: control.previewRevision, inputs, body }), route: clone(options.route) as DefinitionTrialPreview['route'],
-      permissions: { capabilities: body.permissions, readScopeLayers: [['**'], candidate.definition.scope, body.scope], writeScopeLayers: [['src/**'], candidate.definition.scope, body.scope] },
+      permissions: { capabilities: body.permissions, readScopeLayers: [['**'], candidate.definition.scope, body.scope], writeScopeLayers: [[options.protocolVersion === 2 ? '**' : 'src/**'], candidate.definition.scope, body.scope] },
       maxCalls: body.maxCalls, declaredCapabilities: candidate.declaredCapabilities, unsupportedCapabilities: candidate.unsupportedCapabilities,
-      budget: { maxCalls: 24, usedCalls: 5, reserveCalls: 4, usedDevelopmentCalls: 3, usedReservedCalls: 2 }, coverageNote: '仅实际文件工具回执证明能力，验证命令、委派和 MCP 保持未覆盖。' };
+      budget: { maxCalls: 24, usedCalls: 5, reserveCalls: 4, usedDevelopmentCalls: 3, usedReservedCalls: 2 }, coverageNote: options.protocolVersion === 2
+        ? '仅完整成功的原工具与命令回执证明能力，委派和 MCP 保持未覆盖。' : '仅实际文件工具回执证明能力，验证命令、委派和 MCP 保持未覆盖。' };
   }
 
   function buildTrial(candidate: DefinitionCandidate, taskId: string, body: any): DefinitionTrial {
@@ -148,6 +152,10 @@ export function createCandidateProtocol(options: {
       }
       const body = request.postDataJSON(), candidate = candidates.get(body.candidateId);
       if (!candidate) return send({ message: '候选不存在' }, 404);
+      if (candidate.protocolVersion === 2 && body.permissions.includes('verify')
+          && (!body.permissions.includes('write') || candidate.definition.scope.join(',') !== '**' || body.scope.join(',') !== '**')) {
+        return send({ message: '验证命令需要修改能力与完整文件范围' }, 403);
+      }
       if (taskMatch[2]) {
         previewPosts.push(body);
         const preview = buildPreview(candidate, taskId, body), response: any = clone(preview);
