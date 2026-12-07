@@ -40,6 +40,7 @@ public class McpManager {
     private final TransportFactory transportFactory;
     private final ManagedProcessLedger processLedger;
     private final boolean trackNativeProcesses;
+    private final McpTransport.StopAdapter stopAdapter;
     private final Map<String, ManagedTransport> transports = new ConcurrentHashMap<>();
     private volatile boolean observing = true;
     private final Map<String, String> tokens = new ConcurrentHashMap<>();
@@ -49,15 +50,22 @@ public class McpManager {
     public McpManager(ExecutionStore store, ObjectMapper mapper, WorkbenchCatalog catalog) { this(store, mapper, catalog, new ResourceManager()); }
 
     @Autowired
-    public McpManager(ExecutionStore store, ObjectMapper mapper, WorkbenchCatalog catalog, ResourceManager resources) { this(store, mapper, catalog, resources, McpTransport::open, true); }
-
-    McpManager(ExecutionStore store, ObjectMapper mapper, WorkbenchCatalog catalog, ResourceManager resources, TransportFactory transportFactory) {
-        this(store, mapper, catalog, resources, transportFactory, false);
+    public McpManager(ExecutionStore store, ObjectMapper mapper, WorkbenchCatalog catalog, ResourceManager resources) {
+        this(store, mapper, catalog, resources, McpTransport::open, true, ManagedProcessLedger::stopObservedProcess);
     }
 
-    private McpManager(ExecutionStore store, ObjectMapper mapper, WorkbenchCatalog catalog, ResourceManager resources, TransportFactory transportFactory, boolean trackNativeProcesses) {
+    McpManager(ExecutionStore store, ObjectMapper mapper, WorkbenchCatalog catalog, ResourceManager resources, TransportFactory transportFactory) {
+        this(store, mapper, catalog, resources, transportFactory, false, ManagedProcessLedger::stopObservedProcess);
+    }
+
+    McpManager(ExecutionStore store, ObjectMapper mapper, WorkbenchCatalog catalog, ResourceManager resources, McpTransport.StopAdapter stopAdapter) {
+        this(store, mapper, catalog, resources, McpTransport::open, true, stopAdapter);
+    }
+
+    private McpManager(ExecutionStore store, ObjectMapper mapper, WorkbenchCatalog catalog, ResourceManager resources,
+                       TransportFactory transportFactory, boolean trackNativeProcesses, McpTransport.StopAdapter stopAdapter) {
         this.store = store; this.mapper = mapper; this.catalog = catalog; this.resources = resources; this.transportFactory = transportFactory;
-        this.processLedger = new ManagedProcessLedger(store); this.trackNativeProcesses = trackNativeProcesses;
+        this.processLedger = new ManagedProcessLedger(store); this.trackNativeProcesses = trackNativeProcesses; this.stopAdapter = stopAdapter;
     }
 
     @PostConstruct
@@ -360,7 +368,7 @@ public class McpManager {
                 if (operation != null) for (String field : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId")) if (operation.containsKey(field)) source.put(field, operation.get(field));
                 tracking = processLedger.begin("MCP_STDIO", source);
                 if (operation != null) { operation.put("processSessionId", tracking.id()); store.put("mcpOperation", operation); }
-                delegate = McpTransport.open(server, tokens.getOrDefault(str(server, "id"), ""), mapper, cancelled, timeout, tracking);
+                delegate = McpTransport.open(server, tokens.getOrDefault(str(server, "id"), ""), mapper, cancelled, timeout, tracking, stopAdapter);
             } else delegate = transportFactory.open(server, tokens.getOrDefault(str(server, "id"), ""), mapper, cancelled, timeout);
             var managed = new ManagedTransport(str(server, "id"), delegate, lease, operation, invocation);
             transports.put(str(server, "id"), managed);

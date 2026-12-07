@@ -1,0 +1,37 @@
+{
+  "version": "0.2.0-alpha.63",
+  "commit": "a44dd11edee2d3d8c00509d1e82d727d6dcccc70",
+  "workflow": "Verify platform",
+  "runId": 47732748929,
+  "runNumber": 122,
+  "attempt": 1,
+  "url": "https://github.com/lihe-he/multi-agent/actions/runs/47732748929",
+  "status": "completed",
+  "conclusion": "failure",
+  "jobs": [
+    {
+      "name": "verify (windows-latest)",
+      "status": "completed",
+      "conclusion": "failure",
+      "failedStep": "Core tests and package"
+    },
+    {
+      "name": "verify (macos-latest)",
+      "status": "completed",
+      "conclusion": "failure",
+      "failedStep": "Standalone browser and attached desktop lifecycle"
+    },
+    {
+      "name": "verify (ubuntu-latest)",
+      "status": "completed",
+      "conclusion": "failure",
+      "failedStep": "UI interaction tests"
+    }
+  ],
+  "failureLogs": {
+    "available": false,
+    "reason": "GitHub job-log download returned HTTP 403: Must have admin rights to Repository.",
+    "rootCause": "UNVERIFIED"
+  },
+  "scope": "This result is bound only to the alpha.63 commit above; no failure cause is inferred and no alpha.64 result is implied."
+}

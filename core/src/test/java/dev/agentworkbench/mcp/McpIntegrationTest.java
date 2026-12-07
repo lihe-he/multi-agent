@@ -25,11 +25,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ConcurrentHashMap;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -316,6 +318,156 @@ class McpIntegrationTest {
     @Test
     void unconfirmedStopBeforeDispatchAlsoBlocksReconciliationAndKeepsNotSentReceipt() throws Exception {
         assertUnconfirmedStop(true);
+    }
+
+    /**
+     * The injected adapter delays a real stop request; it does not represent an operating system refusing termination.
+     */
+    @Test
+    void delayedStopAdapterRetainsRealStdioIdentityAndCapacityUntilProcessReconciliation() throws Exception {
+        Path marker = directory.resolve("delayed-stop-process.json");
+        Path callLog = directory.resolve("delayed-stop-calls.jsonl");
+        Path script = directory.resolve("delayed-stop.mjs");
+        Files.writeString(script, """
+            import readline from 'node:readline';
+            import {appendFileSync, writeFileSync} from 'node:fs';
+            const io=readline.createInterface({input:process.stdin});
+            io.on('line',line=>{
+              const req=JSON.parse(line); if(req.id===undefined)return;
+              let result;
+              if(req.method==='initialize')result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'delayed-stop',version:'1'}};
+              else if(req.method==='tools/list')result={tools:[{name:'echo',inputSchema:{type:'object'}}]};
+              else if(req.method==='tools/call'){
+                appendFileSync(process.argv[3],JSON.stringify(req.params.arguments)+'\\n');
+                writeFileSync(process.argv[2],JSON.stringify({pid:process.pid}));
+                result={content:[{type:'text',text:'side effect recorded'}],isError:false};
+              }
+              process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:req.id,result})+'\\n');
+            });
+            setInterval(()=>{},1000);
+            """);
+
+        ResourceManager resources = new ResourceManager();
+        AtomicBoolean delayStops = new AtomicBoolean();
+        CountDownLatch stopRequested = new CountDownLatch(1);
+        CountDownLatch releaseStop = new CountDownLatch(1);
+        Set<String> delayedProcesses = ConcurrentHashMap.newKeySet();
+        manager.stopObservers();
+        manager = new McpManager(store, mapper, catalog, resources, (pid, startedAt) -> {
+            if (!delayStops.get()) {
+                ManagedProcessLedger.stopObservedProcess(pid, startedAt);
+                return;
+            }
+            String identity = pid + "@" + startedAt;
+            if (!delayedProcesses.add(identity)) return;
+            stopRequested.countDown();
+            Thread.ofVirtual().start(() -> {
+                try { releaseStop.await(10, TimeUnit.SECONDS); }
+                catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
+                ManagedProcessLedger.stopObservedProcess(pid, startedAt);
+            });
+        });
+
+        Map<String, Object> saved = manager.save(obj("name", "Delayed stop fixture", "transport", "STDIO", "command", "node",
+            "args", List.of(script.toString(), marker.toString(), callLog.toString()), "enabled", true,
+            "projectIds", List.of("p"), "allowedTools", List.of("echo")));
+        String serverId = str(saved, "id");
+        Map<String, Object> discovery = manager.probe(serverId);
+        assertTrue(bool(discovery, "available", false));
+        String alias = fixedTask("retained", saved, discovery);
+        delayStops.set(true);
+        ProcessHandle process = null;
+        String processStartedAt = "";
+        try {
+            Map<String, Object> outcome = manager.invokeFixedTool("retained", "IMPLEMENT", alias, () -> false);
+            assertEquals("UNKNOWN", str(outcome, "state"));
+            assertTrue(stopRequested.await(2, TimeUnit.SECONDS), "The real stdio process must reach the delayed stop adapter");
+            assertTrue(Files.exists(marker), "The tool must record its side effect before stop confirmation is delayed");
+            Map<String, Object> processMarker = mapper.readValue(Files.readString(marker), new TypeReference<>() { });
+            long pid = num(processMarker, "pid", 0);
+            process = ProcessHandle.of(pid).orElseThrow();
+            processStartedAt = process.info().startInstant().orElseThrow().toString();
+            assertTrue(process.isAlive(), "The adapter delays the actual stop request while the child remains alive");
+            assertEquals(1, Files.readAllLines(callLog).size());
+
+            Map<String, Object> operation = manager.operations(serverId).stream()
+                .filter(item -> "retained".equals(str(item, "taskId"))).findFirst().orElseThrow();
+            assertEquals("ACKNOWLEDGED", str(operation, "dispatchState"));
+            assertEquals("UNCONFIRMED", str(operation, "stopState"));
+            assertTrue(operation.containsKey("result"), "The received result remains available during cleanup uncertainty");
+            assertEquals("retained", str(operation, "taskId"));
+
+            Map<String, Object> processSession = manager.processSessions(serverId).stream()
+                .filter(item -> str(operation, "processSessionId").equals(str(item, "id"))).findFirst().orElseThrow();
+            assertEquals(pid, num(processSession, "pid", 0));
+            assertEquals(processStartedAt, str(processSession, "processStartedAt"));
+            assertEquals(str(operation, "id"), str(processSession, "operationId"));
+            assertEquals("retained", str(processSession, "taskId"));
+            assertEquals(str(saved, "identity"), str(processSession, "serverIdentity"));
+
+            Map<String, Object> diagnostics = manager.externalWaitSegments(50);
+            assertEquals(0, num(map(diagnostics, "serviceHolders"), "total", -1));
+            Map<String, Object> retained = objects(map(diagnostics, "retainedTransports").get("items")).stream()
+                .filter(item -> str(operation, "id").equals(str(item, "operationId"))).findFirst().orElseThrow();
+            assertEquals("retained", str(map(retained, "source"), "taskId"));
+            assertTrue(retained.get("owner").toString().contains("taskId=retained"));
+            assertEquals(str(saved, "identity"), str(retained, "serverIdentity"));
+            assertFalse(bool(retained, "stopConfirmed", true));
+            assertFalse(bool(retained, "capacityReleased", true));
+            assertEquals(1, resources.snapshot().get("process"));
+            assertEquals(1, resources.snapshot().get("tool"));
+            int processSessionCountBeforeBlockedCall = manager.processSessions(serverId).size();
+
+            assertEquals(409, assertThrows(ApiException.class, () -> manager.probe(serverId)).status(),
+                "The process-session gate must block a new probe");
+            assertEquals(409, assertThrows(ApiException.class, () -> manager.call(serverId,
+                obj("projectId", "p", "name", "echo", "requestId", "blocked-call", "definitionVersion", discovery.get("definitionVersion"), "arguments", obj()))).status());
+            assertEquals(processSessionCountBeforeBlockedCall, manager.processSessions(serverId).size(),
+                "Blocked calls must not launch another stdio process");
+            assertEquals(1, Files.readAllLines(callLog).size(), "The blocked call must not reach the service");
+
+            store.editTask("retained", task -> task.put("state", "UNKNOWN"), "TEST", "Unknown stop");
+            WorkspaceRuntime engineRuntime = mock(WorkspaceRuntime.class);
+            WorkbenchCatalog engineCatalog = new WorkbenchCatalog(store, engineRuntime, new PlanValidator());
+            WorkbenchEngine engine = new WorkbenchEngine(store, engineCatalog, engineRuntime, resources, mapper, manager);
+            try {
+                Map<String, Object> reconciliation = obj("processesStopped", true, "sideEffectsChecked", true,
+                    "note", "Check the original stdio process and its recorded side effect", "modelRequestReconciliations", List.of());
+                assertEquals(409, assertThrows(ApiException.class, () -> engine.action("retained", "reconcile", reconciliation)).status());
+                assertEquals(409, assertThrows(ApiException.class, () -> engine.processRecoveryAction(str(processSession, "id"), "reconcile",
+                    obj("processesStopped", true, "coverageChecked", true, "note", "The original process is still alive"))).status());
+
+                releaseStop.countDown();
+                assertTrue(process.onExit().get(5, TimeUnit.SECONDS) != null, "The delayed adapter must stop the original PID after release");
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (resources.snapshot().getOrDefault("process", 0) != 0 && System.nanoTime() < deadline) Thread.sleep(20);
+                assertEquals(0, resources.snapshot().getOrDefault("process", 0));
+                assertEquals(0, resources.snapshot().getOrDefault("tool", 0));
+                assertTrue(objects(map(manager.externalWaitSegments(50), "retainedTransports").get("items")).stream()
+                    .noneMatch(item -> str(operation, "id").equals(str(item, "operationId"))));
+
+                engine.processRecoveryAction(str(processSession, "id"), "reconcile",
+                    obj("processesStopped", true, "coverageChecked", true, "note", "Verified the original PID exited after the delayed stop request"));
+                assertEquals("PAUSED", str(engine.action("retained", "reconcile", reconciliation), "state"));
+                Map<String, Object> reconciled = manager.operations(serverId).stream()
+                    .filter(item -> str(operation, "id").equals(str(item, "id"))).findFirst().orElseThrow();
+                assertEquals("RECONCILED", str(reconciled, "state"));
+                assertEquals("CONFIRMED", str(reconciled, "stopState"));
+                assertTrue(reconciled.containsKey("result"));
+
+                delayStops.set(false);
+                String nextAlias = fixedTask("after-stop", saved, discovery);
+                assertEquals("ACKNOWLEDGED", str(manager.invokeFixedTool("after-stop", "IMPLEMENT", nextAlias, () -> false), "state"));
+                assertEquals(2, Files.readAllLines(callLog).size(), "The old action must not be replayed; only the new task adds a side effect");
+            } finally {
+                org.springframework.test.util.ReflectionTestUtils.invokeMethod(engine, "shutdown");
+            }
+        } finally {
+            releaseStop.countDown();
+            if (process != null && process.isAlive() && processStartedAt.equals(process.info().startInstant().map(Object::toString).orElse(""))) {
+                process.destroyForcibly();
+            }
+        }
     }
 
     @Test

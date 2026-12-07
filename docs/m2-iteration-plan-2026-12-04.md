@@ -20,6 +20,10 @@ alpha.62 已完成真实 MCP 服务持有/等待登记，以及保留传输、�
 
 alpha.63 已实现每个实际 API 请求的持久模型/路由容量预约、同 DATA_DIR 重启后原远端身份恢复、显式逐请求核对、只读全局预约诊断和任务核对界面。当前源码完整核心回归为 1,870 项，1,839 通过、31 条件跳过、零失败和错误；320 个构建输入与运行前清单一致。清洁 Maven 构建最终 JAR SHA-256 为 `1202e2cd1e1894175fd6aeeed2e5b1af4a398463d8cfbee7a2a4c47173c9eb4b`，已用此确切 JAR 重跑生产请求预约验收 10/10。生产 Web 完整 UI 为 526/526，零跳过、重试与 flaky。准确绑定见[alpha.63 当前核心回执](qa/alpha63-core-win32.json)、[alpha.63 最终 JAR 验收](qa/model-request-leases-win32.json)及本地完整 UI `receipt.json`。运行矩阵仍以旧冻结 JAR 执行，保留 checkpoint 与 terminal HTTP 两项失败以及其他场景的首次失败记录；不把它们归到当前 JAR。alpha.63 仍限单 DATA_DIR/排他 core lock；供应商状态、计费、跨核心协调和完整自然外部等待环未覆盖，不能据此宣布 T25/T26、M2 或 M0–M3 完成。
 
+alpha.63 准确提交的原 CI attempt 1 后续以三平台均失败终态结束：Windows `Core tests and package`、macOS `Standalone browser and attached desktop lifecycle`、Ubuntu `UI interaction tests`。GitHub 原始日志下载返回 403（需仓库管理员权限），故根因保持未证实。[alpha.63 原 CI 回执](qa/alpha63-ci-a44dd11.json)绑定于该提交，不以 alpha.64 的本机验证覆盖。
+
+alpha.64 沿任务 5 为真实 MCP stdio helper 增加可控停止请求延迟的集成验收。测试保存并比对 OS PID/出生时间、原 invocation/process-session/operation/任务/服务身份；原进程仍活着时，诊断保留原容量，probe/call 和任务/进程核对拒绝越门；真实进程退出后才释放容量并核对原操作，随后新任务可执行而旧副作用不重放。停止 adapter 仅在包级测试构造中注入，延迟后仍调用原 OS 停止实现，不等同于操作系统拒绝终止。当前源码清洁核心回归 1,871 项（1,840 通过、31 条件跳过、零失败和错误），最终 JAR stdio 崩溃/重启/核对验收 11/11，生产 Web 526/526 通过；完整范围见 [alpha.64 QA](qa/alpha64-mcp-stdio-win32.json)。完整 T25/T26 及里程碑仍未通过，三平台发布仍待验证。
+
 alpha.61 准确原 CI 已自然终态：Windows/Ubuntu 成功，macOS 完整核心零失败/错误但 Web 430 通过、1 失败。原附件已核验，直接失败链为配置正文读取超时、初始化未加载职责列表和历史按钮缺失；23 字节有效配置已完整返回，JavaScript 正文处理延迟的底层原因仍待证实。[原 CI 回执](qa/alpha61-ci-3eb6c00.json)保留失败及后续跳过，不因 alpha.62 本机成功而改写。
 
 ## 有序任务清单
@@ -30,7 +34,7 @@ alpha.61 准确原 CI 已自然终态：Windows/Ubuntu 成功，macOS 完整核�
 | 2 | Workflow 显式状态迁移、依赖就绪与事件唤醒 | alpha.57 已验证本机局部范围 | 已验拒绝回退/重复派发、恢复不重放 UNKNOWN、失败/取消收尾；轨迹仅覆盖本次协调执行，完整持久恢复及运行期等待环继续验收 |
 | 3 | 有界证据自检与重复回显审计 | alpha.57 已验证本机局部范围 | 已验只读核查、无团队写入工具、节点及根预算限制、99 轮压缩兼容、未决停止与原始输出保留；原始来源独立支持度仍未证明 |
 | 4 | 职责 Markdown 导入、预览与导出 | alpha.57 已验证本机局部范围 | 已验严格 YAML/类型/范围校验、版本冲突、无宿主绑定导出、预览不写、认证路由、实际 UI 动作及核心重启；三平台实际运行继续验收 |
-| 5 | T25 等待释放及 T26 运行期资源等待环 | alpha.60 已验真实租约/Team 依赖、双父/圆桌和循环拒绝；alpha.61 已验节点预约及原 UNKNOWN 恢复；alpha.62 已验实际 MCP 等待取消/继续及持久门禁/写保护只读来源；alpha.63 已验单核心 API 请求的远端 model/route 预约、UNKNOWN 重启保留与原任务核对；完整验收待完成 | 下一切片用真实 stdio helper 建立 OS PID/出生时间和原 invocation/process-session/租约链，并用测试注入的可控 stop adapter 稳定检验停止未确认时的只读诊断、容量保留、重派/核对门禁与退出后原任务收尾；报告须标明这是适配器故障场景，不等于操作系统拒绝终止。其后再补自然反向资源链路、完整外部等待图及跨核心远端 UNKNOWN 全局容量与恢复。原在途操作按原身份核对，不能由本地槽归零推定远端结束 |
+| 5 | T25 等待释放及 T26 运行期资源等待环 | alpha.60 已验真实租约/Team 依赖、双父/圆桌和循环拒绝；alpha.61 已验节点预约及原 UNKNOWN 恢复；alpha.62 已验实际 MCP 等待取消/继续及持久门禁/写保护只读来源；alpha.63 已验单核心 API 请求的远端 model/route 预约、UNKNOWN 重启保留与原任务核对；alpha.64 已验真实 stdio PID/出生时间、原 process-session 与 operation 身份、延迟停止期间容量/诊断/重派与双核对门禁，以及原进程退出后的任务核对和新任务；完整验收待完成 | 补自然反向资源链路、完整外部等待图及跨核心远端 UNKNOWN 全局容量与恢复。测试 adapter 延迟停止请求不证明操作系统拒绝终止；原在途操作按原身份核对，不能由本地槽归零推定远端结束 |
 | 6 | T32 职责模板修订、固定版本、试运行与回退 | alpha.59 已验证候选、read/search/write 实际试运行、原子发布和生产界面；其他能力待完成 | 更新时运行任务仍用固定版；候选与原输入、实际工具和完整 Worker 收尾绑定；原根开发预算与验证预留保持，回退创建可追溯修订；verify/delegate/mcp、外部质量与完整 T32 继续验收 |
 | 7 | T33 MCP 依赖降级与恢复 | 有基础拒绝与 UNKNOWN，完整依赖治理待完成 | 可选故障只影响依赖节点；必要门禁不跳过；存储或授权失败停止新增修改；恢复不重放未知副作用 |
 | 8 | Codex / Claude Code / API 的混合阶段 | 原生能力探针和私有输入桥已具备，真实混合待完成 | 实际 CLI 消费输入、固定路由/凭据隔离、沙箱与停止能力、跨引擎接续、失败返回位置 |

@@ -38,6 +38,11 @@ interface McpTransport extends AutoCloseable {
     default boolean definitionsChanged() { return false; }
     @Override void close();
 
+    @FunctionalInterface
+    interface StopAdapter {
+        void stop(long pid, String startedAt);
+    }
+
     static McpTransport open(Map<String, Object> server, String token, ObjectMapper mapper) throws Exception {
         return open(server, token, mapper, () -> false, Duration.ofSeconds(30));
     }
@@ -47,7 +52,12 @@ interface McpTransport extends AutoCloseable {
     }
 
     static McpTransport open(Map<String, Object> server, String token, ObjectMapper mapper, BooleanSupplier cancelled, Duration timeout, ManagedProcessLedger.Tracking tracking) throws Exception {
-        return "STDIO".equals(str(server, "transport")) ? new Stdio(server, mapper, cancelled, timeout, tracking) : new Http(server, token, mapper, cancelled, timeout);
+        return open(server, token, mapper, cancelled, timeout, tracking, ManagedProcessLedger::stopObservedProcess);
+    }
+
+    static McpTransport open(Map<String, Object> server, String token, ObjectMapper mapper, BooleanSupplier cancelled, Duration timeout,
+                             ManagedProcessLedger.Tracking tracking, StopAdapter stopAdapter) throws Exception {
+        return "STDIO".equals(str(server, "transport")) ? new Stdio(server, mapper, cancelled, timeout, tracking, stopAdapter) : new Http(server, token, mapper, cancelled, timeout);
     }
 
     abstract class Base implements McpTransport {
@@ -117,6 +127,7 @@ interface McpTransport extends AutoCloseable {
         private final ReentrantLock requests = new ReentrantLock();
         private final Map<String, CapturedProcess> descendants = new java.util.concurrent.ConcurrentHashMap<>();
         private final ManagedProcessLedger.Tracking tracking;
+        private final StopAdapter stopAdapter;
         private volatile boolean stopped;
         private volatile boolean closed;
 
@@ -125,8 +136,14 @@ interface McpTransport extends AutoCloseable {
         }
 
         Stdio(Map<String, Object> server, ObjectMapper mapper, BooleanSupplier cancelled, Duration timeout, ManagedProcessLedger.Tracking tracking) throws Exception {
+            this(server, mapper, cancelled, timeout, tracking, ManagedProcessLedger::stopObservedProcess);
+        }
+
+        Stdio(Map<String, Object> server, ObjectMapper mapper, BooleanSupplier cancelled, Duration timeout,
+              ManagedProcessLedger.Tracking tracking, StopAdapter stopAdapter) throws Exception {
             super(mapper, cancelled, timeout);
             this.tracking = tracking;
+            this.stopAdapter = stopAdapter;
             check();
             String command = str(server, "command");
             if (command.toLowerCase().matches(".*\\.(cmd|bat)$")) { throw new McpFailure("stdio 请配置可执行文件及参数，例如 node + server.js；不直接解释批处理脚本", false); }
@@ -207,14 +224,15 @@ interface McpTransport extends AutoCloseable {
                 if (closed) { return; } closed = true;
                 RuntimeException observationFailure = captureForStop();
                 long stopDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(1000);
-                descendants.values().stream().filter(child -> child.pid() != process.pid()).forEach(CapturedProcess::kill);
+                descendants.values().stream().filter(child -> child.pid() != process.pid())
+                    .forEach(child -> stopAdapter.stop(child.pid(), child.startedAt()));
                 long childDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(200);
                 while (childrenRunning() && System.nanoTime() < childDeadline) {
                     try { Thread.sleep(20); } catch (InterruptedException error) { Thread.currentThread().interrupt(); break; }
                 }
                 RuntimeException secondFailure = captureForStop();
                 if (observationFailure == null) observationFailure = secondFailure;
-                descendants.values().forEach(CapturedProcess::kill);
+                descendants.values().forEach(child -> stopAdapter.stop(child.pid(), child.startedAt()));
                 while (!processesStopped() && System.nanoTime() < stopDeadline) {
                     try { Thread.sleep(20); } catch (InterruptedException error) { Thread.currentThread().interrupt(); break; }
                 }
@@ -257,7 +275,6 @@ interface McpTransport extends AutoCloseable {
             }
             String key() { return pid + "@" + startedAt; }
             boolean running() { return !ManagedProcessLedger.observedProcessStopped(pid, startedAt); }
-            void kill() { ManagedProcessLedger.stopObservedProcess(pid, startedAt); }
         }
     }
 
