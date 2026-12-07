@@ -1,0 +1,32 @@
+{
+  "version": "0.2.0-alpha.65",
+  "commit": "cb0a56f2412c0cb4189a57c6d1859f210cdfab42",
+  "workflow": "Verify platform",
+  "runId": 47780756020,
+  "runNumber": 124,
+  "attempt": 1,
+  "url": "https://github.com/lihe-he/multi-agent/actions/runs/47780756020",
+  "status": "completed",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "id": 146498881754,
+      "name": "verify (ubuntu-latest)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 146498882199,
+      "name": "verify (macos-latest)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 146498882217,
+      "name": "verify (windows-latest)",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "scope": "This result is bound only to the alpha.65 commit cb0a56f2412c0cb4189a57c6d1859f210cdfab42; it does not imply CI completion for alpha.66."
+}

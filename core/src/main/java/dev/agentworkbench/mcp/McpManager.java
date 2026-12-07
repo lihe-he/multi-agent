@@ -1,5 +1,6 @@
 package dev.agentworkbench.mcp;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.ApiException;
 import dev.agentworkbench.ExecutionStore;
@@ -10,12 +11,13 @@ import dev.agentworkbench.ResourceManager;
 import dev.agentworkbench.ManagedProcessLedger;
 import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
+import java.net.ConnectException;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
+import java.net.http.HttpTimeoutException;
 import java.util.ArrayList;
-import java.util.HexFormat;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,7 @@ import static dev.agentworkbench.Json.*;
  */
 @Service
 public class McpManager {
+    private static final String SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE";
     private final ExecutionStore store;
     private final ObjectMapper mapper;
     private final WorkbenchCatalog catalog;
@@ -45,6 +48,7 @@ public class McpManager {
     private volatile boolean observing = true;
     private final Map<String, String> tokens = new ConcurrentHashMap<>();
     private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
+    private final Map<String, ReentrantLock> taskLocks = new ConcurrentHashMap<>();
     private final McpInvocationRegistry invocations = new McpInvocationRegistry();
 
     public McpManager(ExecutionStore store, ObjectMapper mapper, WorkbenchCatalog catalog) { this(store, mapper, catalog, new ResourceManager()); }
@@ -81,7 +85,7 @@ public class McpManager {
         processLedger.recoverMcp();
     }
 
-    @jakarta.annotation.PreDestroy
+    @PreDestroy
     void stopObservers() { observing = false; }
 
     public synchronized Map<String, Object> save(Map<String, Object> input) {
@@ -186,7 +190,7 @@ public class McpManager {
                 store.put("mcpOperation", operation);
                 operation.put("state", "DISPATCHED"); operation.put("dispatchState", "SENT"); store.put("mcpOperation", operation); sent = true;
                 Map<String, Object> result = transport.request("tools/call", obj("name", tool, "arguments", arguments));
-                Map<String, Object> safeResult = mapper.readValue(redact(mapper.writeValueAsString(result)), new com.fasterxml.jackson.core.type.TypeReference<>() { });
+                Map<String, Object> safeResult = mapper.readValue(redact(mapper.writeValueAsString(result)), new TypeReference<>() { });
                 operation.put("state", "ACKNOWLEDGED"); operation.put("dispatchState", "ACKNOWLEDGED"); operation.put("result", safeResult); operation.put("completedAt", now()); store.put("mcpOperation", operation);
                 store.event(taskId, "MCP_RESULT", serverId + "/" + tool + " 已收到服务回执；不把声明只读当作强隔离保证");
                 return obj("operationId", operationId, "state", "ACKNOWLEDGED", "result", safeResult, "definitionVersion", expectedVersion);
@@ -223,15 +227,25 @@ public class McpManager {
         String operationId = hash(obj("taskId", taskId, "actionKey", actionKey));
         Map<String, Object> invocationSource = new LinkedHashMap<>(ExternalWaitDiagnostics.source(task));
         invocationSource.putAll(source); invocationSource.put("taskId", taskId); invocationSource.put("projectId", task.get("projectId"));
-        try (var serviceLease = acquireServer(serverId, cancelled, "FIXED_TASK", str(binding, "identity"), num(binding, "configVersion", 0), invocationSource)) {
+        try (var taskLease = acquireTask(taskId, cancelled);
+             var serviceLease = acquireServer(serverId, cancelled, "FIXED_TASK", str(binding, "identity"), num(binding, "configVersion", 0), invocationSource)) {
             task = store.get("task", taskId);
             if (!source.isEmpty()) store.agentToolSource(taskId, str(source, "agentRunId"), str(source, "modelRequestId"), str(source, "toolCallId"));
             McpTaskPolicy.assertCurrent(store, task);
+            Map<String, Object> previousUnavailable = Map.of();
             Map<String, Object> existing = store.find("mcpOperation", operationId);
+            while (confirmedServiceUnavailable(existing)) {
+                previousUnavailable = existing;
+                operationId = hash(obj("previousOperationId", existing.get("id")));
+                existing = store.find("mcpOperation", operationId);
+            }
             if (existing != null) {
                 if ("ACKNOWLEDGED".equals(str(existing, "state"))) return obj("state", "ACKNOWLEDGED", "deduplicated", true, "result", existing.get("result"), "operationId", existing.get("id"), "sourceAgentRunId", existing.getOrDefault("agentRunId", ""), "sourceRequestId", existing.getOrDefault("modelRequestId", ""));
-                if ("RECONCILED".equals(str(existing, "state")) && "NOT_SENT".equals(str(existing, "dispatchState"))) return obj("state", "REJECTED", "error", existing.get("error"), "operationId", operationId);
+                if ("RECONCILED".equals(str(existing, "state")) && "NOT_SENT".equals(str(existing, "dispatchState"))) return fixedRejection(existing);
                 return obj("state", "UNKNOWN", "error", "此固定动作已有记录，不能自动重放；请先核对记录");
+            }
+            if (!previousUnavailable.isEmpty() && !mayRetryUnavailable(task, source, binding, previousUnavailable)) {
+                return fixedRejection(previousUnavailable);
             }
             requireServerResolved(serverId);
             Map<String, Object> server = store.get("mcpServer", serverId);
@@ -244,6 +258,7 @@ public class McpManager {
                 "state", "PREPARED", "dispatchState", "NOT_SENT", "stopState", "UNCONFIRMED", "canReconcile", false, "createdAt", now());
             operation.putAll(source);
             operation.put("configVersion", binding.get("configVersion"));
+            if (!previousUnavailable.isEmpty()) operation.put("previousOperationId", previousUnavailable.get("id"));
             store.beginMcpOperation(taskId, operation, authVersion, timeout);
             serviceLease.invocation.operationPersisted(operation);
             boolean sent = false;
@@ -258,7 +273,11 @@ public class McpManager {
                 if (!str(binding, "identity").equals(str(live, "identity")) || num(binding, "configVersion", -1) != num(live, "version", -2)) throw new ApiException(409, "MCP 服务配置变化，派发已阻止");
                 operation.put("state", "DISPATCHED"); operation.put("dispatchState", "SENT"); store.put("mcpOperation", operation); sent = true;
                 Map<String, Object> result = transport.request("tools/call", obj("name", binding.get("name"), "arguments", binding.get("fixedArguments")));
-                Map<String, Object> safeResult = mapper.readValue(redact(mapper.writeValueAsString(result)), new com.fasterxml.jackson.core.type.TypeReference<>() { });
+                if (!(result.get("content") instanceof List<?>)
+                        || result.containsKey("isError") && !(result.get("isError") instanceof Boolean)) {
+                    throw new IllegalArgumentException("固定 MCP 动作已派发，但返回的工具回执格式无效");
+                }
+                Map<String, Object> safeResult = mapper.readValue(redact(mapper.writeValueAsString(result)), new TypeReference<>() { });
                 operation.put("state", "ACKNOWLEDGED"); operation.put("dispatchState", "ACKNOWLEDGED"); operation.put("result", safeResult); operation.put("completedAt", now()); store.put("mcpOperation", operation);
                 store.event(taskId, "MCP_RESULT", serverId + "/" + binding.get("name") + " 已收到固定动作回执");
                 return obj("state", "ACKNOWLEDGED", "result", safeResult, "operationId", operationId);
@@ -270,12 +289,105 @@ public class McpManager {
             } catch (Exception exception) {
                 String message = redact(exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
                 if (sent || !localStopConfirmed(serverId)) return unknownMcp(taskId, operation, message);
-                operation.put("stopState", "CONFIRMED");
-                operation.put("state", "RECONCILED"); operation.put("dispatchState", "NOT_SENT"); operation.put("error", message); store.put("mcpOperation", operation);
-                return obj("state", "REJECTED", "error", message, "operationId", operationId);
+                operation.putAll(obj("stopState", "CONFIRMED", "state", "RECONCILED", "dispatchState", "NOT_SENT", "error", message, "completedAt", now()));
+                if (store.healthy() && workflowSource(source) && !cancelled.getAsBoolean()
+                        && (exception instanceof McpTransport.ServiceUnavailable || exception instanceof ConnectException || exception instanceof HttpTimeoutException)) {
+                    try {
+                        McpTaskPolicy.assertCurrent(store, store.get("task", taskId));
+                        operation.put("failureCode", SERVICE_UNAVAILABLE);
+                    } catch (ApiException authorizationFailure) {
+                        operation.put("error", redact(authorizationFailure.getMessage()));
+                    }
+                }
+                store.put("mcpOperation", operation);
+                return fixedRejection(operation);
             }
         } catch (CancellationException exception) {
             return obj("state", "CANCELLED", "error", "等待 MCP 服务期间停止，动作未登记或派发");
+        }
+    }
+
+    /**
+     * 仅原服务离线、动作未派发且本地已停止的回执可以用于分支降级。
+     */
+    public static boolean confirmedServiceUnavailable(Map<String, Object> operation) {
+        return operation != null && SERVICE_UNAVAILABLE.equals(str(operation, "failureCode"))
+            && "RECONCILED".equals(str(operation, "state")) && "NOT_SENT".equals(str(operation, "dispatchState"))
+            && "CONFIRMED".equals(str(operation, "stopState")) && !str(operation, "completedAt").isBlank();
+    }
+
+    /**
+     * 服务确认收到动作，但报告业务失败。
+     */
+    public static boolean acknowledgedBusinessError(Map<String, Object> operation) {
+        return acknowledgedToolResult(operation) && Boolean.TRUE.equals(map(operation, "result").get("isError"));
+    }
+
+    public static boolean acknowledgedToolResult(Map<String, Object> operation) {
+        return operation != null && "ACKNOWLEDGED".equals(str(operation, "state"))
+            && "ACKNOWLEDGED".equals(str(operation, "dispatchState")) && "CONFIRMED".equals(str(operation, "stopState"))
+            && map(operation, "result").get("content") instanceof List<?>
+            && (!map(operation, "result").containsKey("isError") || map(operation, "result").get("isError") instanceof Boolean);
+    }
+
+    private boolean mayRetryUnavailable(Map<String, Object> task, Map<String, Object> source, Map<String, Object> binding, Map<String, Object> previous) {
+        if (!workflowSource(source) || !str(source, "workflowNodeId").equals(str(previous, "workflowNodeId"))
+                || str(source, "taskExecutionId").equals(str(previous, "taskExecutionId"))
+                || !str(binding, "actionKey").equals(str(previous, "actionKey"))
+                || !str(task, "taskExecutionId").equals(str(source, "taskExecutionId"))
+                || !confirmedServiceUnavailable(previous)) return false;
+        Map<String, Object> execution = store.get("taskExecution", str(source, "taskExecutionId"));
+        if (str(source, "workflowRunId").equals(str(previous, "workflowRunId"))) {
+            return "USER_RESUME".equals(str(execution, "trigger"))
+                && str(binding, "identity").equals(str(previous, "identity"))
+                && str(binding, "definitionVersion").equals(str(previous, "definitionVersion"))
+                && num(binding, "configVersion", -1) == num(previous, "configVersion", -2)
+                && num(map(task, "mcpAuthorization"), "version", -1) == num(previous, "authorizationVersion", -2);
+        }
+        return Set.of("USER_APPROVAL", "USER_RESUME").contains(str(execution, "trigger"))
+            && str(task, "workflowRunId").equals(str(source, "workflowRunId"))
+            && str(task, "id").equals(str(previous, "taskId"))
+            && McpTaskPolicy.workflowLineage(store, str(task, "id"), str(source, "workflowRunId")).contains(str(previous, "workflowRunId"))
+            && num(map(task, "mcpAuthorization"), "version", -1) > num(previous, "authorizationVersion", -2);
+    }
+
+    private static boolean workflowSource(Map<String, Object> source) {
+        return !str(source, "workflowRunId").isBlank() && !str(source, "workflowNodeId").isBlank()
+            && !str(source, "workflowNodeAttemptId").isBlank() && !str(source, "taskExecutionId").isBlank();
+    }
+
+    private static Map<String, Object> fixedRejection(Map<String, Object> operation) {
+        Map<String, Object> result = obj("state", "REJECTED", "error", operation.get("error"), "operationId", operation.get("id"));
+        if (confirmedServiceUnavailable(operation)) result.put("failureCode", SERVICE_UNAVAILABLE);
+        return result;
+    }
+
+    /**
+     * 同一任务的固定动作依次登记，避免并行节点将正常争用误判为未决副作用。
+     */
+    private TaskLease acquireTask(String taskId, BooleanSupplier cancelled) {
+        ReentrantLock lock = taskLocks.computeIfAbsent(taskId, ignored -> new ReentrantLock(true));
+        try {
+            while (true) {
+                if (cancelled.getAsBoolean()) throw new CancellationException("MCP 任务等待已停止");
+                if (lock.tryLock(100, TimeUnit.MILLISECONDS)) {
+                    if (cancelled.getAsBoolean()) {
+                        lock.unlock();
+                        throw new CancellationException("MCP 任务等待已停止");
+                    }
+                    return new TaskLease(lock);
+                }
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new CancellationException("MCP 任务等待被中断");
+        }
+    }
+
+    private record TaskLease(ReentrantLock lock) implements AutoCloseable {
+        @Override
+        public void close() {
+            lock.unlock();
         }
     }
 
@@ -503,7 +615,7 @@ public class McpManager {
                 if (page == 19) { throw new ApiException(409, "MCP 工具分页未完成，不声明完整发现"); }
             }
         }
-        tools.sort(java.util.Comparator.comparing(item -> str(item, "name")));
+        tools.sort(Comparator.comparing(item -> str(item, "name")));
         if (tools.stream().map(item -> str(item, "name")).distinct().count() != tools.size()) { throw new ApiException(409, "同一服务返回重复工具名，拒绝模糊绑定"); }
         String definitionVersion = hash(obj("identity", server.get("identity"), "protocol", protocol, "serverInfo", initialized.get("serverInfo"), "tools", tools));
         List<Map<String, Object>> bound = tools.stream().map(tool -> { Map<String, Object> item = new LinkedHashMap<>(tool); item.put("binding", str(server, "id") + "/" + str(tool, "name") + "@" + definitionVersion); item.put("authorized", strings(server.get("allowedTools")).contains(str(tool, "name"))); return item; }).toList();

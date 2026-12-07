@@ -232,6 +232,17 @@ class WorkflowStageInputsTest {
     }
 
     @Test
+    void resumedWorkflowAllowsOriginalRunCreationSourceWhenAttemptMatchesActiveExecution() {
+        change("workflowRun", workflowId, "taskExecutionId", "created-execution");
+        change("workflowRun", workflowId, "dispatchActionId", "created-dispatch");
+        change("workflowRun", workflowId, "workspaceWriteLeaseId", "created-write-lease");
+        Map<String, Object> result = projection.read(lease);
+        assertEquals(workflowId, str(map(result, "identity"), "workflowRunId"));
+        change("workflowNodeAttempt", attemptId, "taskExecutionId", "created-execution");
+        rejected();
+    }
+
+    @Test
     void routeOrActorRevocationStopsFurtherReads() {
         change("route", "route", "enabled", false); rejected();
         change("route", "route", "enabled", true);

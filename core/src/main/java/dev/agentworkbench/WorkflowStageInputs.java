@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +44,7 @@ final class WorkflowStageInputs {
             same(lease, liveLease, EXECUTION_SOURCE); same(lease, liveLease, WORKFLOW_SOURCE);
             if (!Objects.equals(lease.get("epoch"), liveLease.get("epoch")) || num(lease, "epoch", -1) < 1 || !"ACTIVE".equals(str(liveLease, "state"))) throw invalid();
             try { if (!Instant.now().isBefore(Instant.parse(text(liveLease, "expiresAt")))) throw invalid(); }
-            catch (java.time.format.DateTimeParseException exception) { throw invalid(); }
+            catch (DateTimeParseException exception) { throw invalid(); }
 
             Map<String, Object> run = store.get("agentRun", text(lease, "agentRunId")), task = store.get("task", text(lease, "taskId"));
             Map<String, Object> attempt = store.get("workflowNodeAttempt", text(run, "workflowNodeAttemptId"));
@@ -59,7 +60,8 @@ final class WorkflowStageInputs {
             if (!text(task, "projectId").equals(text(run, "projectId")) || !text(attempt, "id").equals(text(run, "workflowNodeAttemptId"))
                     || !text(attempt, "nodeId").equals(text(run, "workflowNodeId")) || !text(workflow, "id").equals(text(run, "workflowRunId"))
                     || !text(attempt, "inputDigest").equals(text(workflow, "inputDigest"))) throw invalid();
-            for (Map<String, Object> source : List.of(lease, liveLease, run, attempt, workflow, operation)) {
+            // 流程代次保留创建来源。恢复时只有本次节点及其运行回执绑定当前根执行。
+            for (Map<String, Object> source : List.of(lease, liveLease, run, attempt, operation)) {
                 same(task, source, EXECUTION_SOURCE); store.requireActiveTaskExecution(task, source);
             }
             for (Map<String, Object> source : List.of(lease, operation)) same(run, source, WORKFLOW_SOURCE);

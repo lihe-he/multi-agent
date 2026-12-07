@@ -19,14 +19,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.DriverManager;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -219,7 +225,7 @@ class McpIntegrationTest {
             "enabled", true, "projectIds", List.of("p"), "allowedTools", List.of("echo")));
         String serverId = str(saved, "id"), alias = fixedTask("stdio-cancel", saved, manager.probe(serverId));
         AtomicBoolean cancelled = new AtomicBoolean();
-        List<Long> pids = new java.util.ArrayList<>();
+        List<Long> pids = new ArrayList<>();
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var invocation = executor.submit(() -> manager.invokeFixedTool("stdio-cancel", "IMPLEMENT", alias, cancelled::get));
             try {
@@ -248,7 +254,7 @@ class McpIntegrationTest {
         Path marker = directory.resolve("paused-stdin-pid"), script = directory.resolve("paused-stdin.mjs");
         Files.writeString(script, "import {writeFileSync} from 'node:fs'; writeFileSync(process.argv[2], String(process.pid)); process.stdin.pause(); setInterval(()=>{},1000);\n");
         AtomicBoolean cancelled = new AtomicBoolean();
-        McpTransport transport = McpTransport.open(obj("transport", "STDIO", "command", "node", "args", List.of(script.toString(), marker.toString())), "", mapper, cancelled::get, java.time.Duration.ofSeconds(10));
+        McpTransport transport = McpTransport.open(obj("transport", "STDIO", "command", "node", "args", List.of(script.toString(), marker.toString())), "", mapper, cancelled::get, Duration.ofSeconds(10));
         ProcessHandle child = null;
         String birth = "";
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -264,8 +270,8 @@ class McpIntegrationTest {
                 Thread.sleep(150);
                 assertFalse(invocation.isDone(), "the paused service cannot acknowledge the large request");
                 cancelled.set(true);
-                var failure = assertThrows(java.util.concurrent.ExecutionException.class, () -> invocation.get(3, TimeUnit.SECONDS));
-                assertInstanceOf(java.util.concurrent.CancellationException.class, failure.getCause());
+                var failure = assertThrows(ExecutionException.class, () -> invocation.get(3, TimeUnit.SECONDS));
+                assertInstanceOf(CancellationException.class, failure.getCause());
                 assertTrue(transport.stopConfirmed(), "cancellation must confirm the original local process exit");
                 assertFalse(child.isAlive());
             } finally {
@@ -286,7 +292,7 @@ class McpIntegrationTest {
         Path marker = directory.resolve("pre-dispatch-pid"), script = directory.resolve("pre-dispatch.mjs");
         Files.writeString(script, "import {writeFileSync} from 'node:fs'; writeFileSync(process.argv[2], String(process.pid)); process.stdin.pause(); setInterval(()=>{},1000);\n");
         AtomicBoolean cancelled = new AtomicBoolean();
-        McpTransport transport = McpTransport.open(obj("transport", "STDIO", "command", "node", "args", List.of(script.toString(), marker.toString())), "", mapper, cancelled::get, java.time.Duration.ofSeconds(10));
+        McpTransport transport = McpTransport.open(obj("transport", "STDIO", "command", "node", "args", List.of(script.toString(), marker.toString())), "", mapper, cancelled::get, Duration.ofSeconds(10));
         ProcessHandle child = null;
         String birth = "";
         try {
@@ -296,7 +302,7 @@ class McpIntegrationTest {
             child = ProcessHandle.of(Long.parseLong(Files.readString(marker))).orElseThrow();
             birth = child.info().startInstant().orElseThrow().toString();
             cancelled.set(true);
-            assertThrows(java.util.concurrent.CancellationException.class, () -> {
+            assertThrows(CancellationException.class, () -> {
                 if (notification) transport.notify("notifications/initialized", obj());
                 else transport.request("initialize", obj());
             });
@@ -460,7 +466,7 @@ class McpIntegrationTest {
                 assertEquals("ACKNOWLEDGED", str(manager.invokeFixedTool("after-stop", "IMPLEMENT", nextAlias, () -> false), "state"));
                 assertEquals(2, Files.readAllLines(callLog).size(), "The old action must not be replayed; only the new task adds a side effect");
             } finally {
-                org.springframework.test.util.ReflectionTestUtils.invokeMethod(engine, "shutdown");
+                ReflectionTestUtils.invokeMethod(engine, "shutdown");
             }
         } finally {
             releaseStop.countDown();
@@ -536,7 +542,7 @@ class McpIntegrationTest {
                 assertEquals("PAUSED", str(engine.action("retained", "reconcile", reconciliation), "state"));
                 assertEquals(definitionChanged ? "REJECTED" : "UNKNOWN", str(manager.invokeFixedTool("retained", "IMPLEMENT", alias, () -> false), "state"));
                 assertEquals(definitionChanged ? 0 : 1, calls.get(), "Reconciliation must not replay the old action");
-            } finally { org.springframework.test.util.ReflectionTestUtils.invokeMethod(engine, "shutdown"); }
+            } finally { ReflectionTestUtils.invokeMethod(engine, "shutdown"); }
         } finally { stopped.set(true); manager.requireTaskStopped("retained"); }
     }
 
@@ -604,21 +610,19 @@ class McpIntegrationTest {
             try {
                 var first = executor.submit(() -> manager.invokeFixedTool(taskId, "IMPLEMENT", alias, "original-actor", "original-request", "first-tool-call", () -> false));
                 assertTrue(callEntered.await(3, TimeUnit.SECONDS));
-                var second = executor.submit(() -> manager.invokeFixedTool(taskId, "IMPLEMENT", alias, "original-actor", "original-request", "second-tool-call", () -> false));
-                Map<String, Object> snapshot = awaitServiceWaiters(1);
+                CountDownLatch waiting = new CountDownLatch(1);
+                var second = executor.submit(() -> manager.invokeFixedTool(taskId, "IMPLEMENT", alias, "original-actor", "original-request", "second-tool-call", () -> {
+                    waiting.countDown(); return false;
+                }));
+                assertTrue(waiting.await(2, TimeUnit.SECONDS));
+                Map<String, Object> snapshot = manager.externalWaitSegments(50);
                 Map<String, Object> holder = objects(map(snapshot, "serviceHolders").get("items")).getFirst();
-                Map<String, Object> waiter = objects(map(snapshot, "serviceWaiters").get("items")).getFirst();
-                ResourceOwner heldOwner = (ResourceOwner) holder.get("owner"), waitingOwner = (ResourceOwner) waiter.get("owner");
-                assertNotEquals(heldOwner.ownerId(), waitingOwner.ownerId());
+                ResourceOwner heldOwner = (ResourceOwner) holder.get("owner");
                 assertEquals("mcp-invocation:" + str(holder, "invocationId"), heldOwner.ownerId());
-                assertEquals("original-actor", heldOwner.agentRunId()); assertEquals("original-actor", waitingOwner.agentRunId());
+                assertEquals("original-actor", heldOwner.agentRunId());
                 assertEquals("original-execution", heldOwner.taskExecutionId());
-                assertEquals("original-request", str(map(waiter, "source"), "modelRequestId"));
-                assertEquals("second-tool-call", str(map(waiter, "source"), "toolCallId"));
                 assertEquals("first-tool-call", str(map(holder, "source"), "toolCallId"));
-                assertEquals("original-worker", str(map(waiter, "source"), "workerId"));
-                assertEquals(3L, map(waiter, "source").get("definitionVersion")); assertEquals(4L, map(waiter, "source").get("bindingVersion"));
-                assertEquals(num(saved, "version", -1), num(waiter, "serverConfigVersion", -2));
+                assertEquals(0, num(map(snapshot, "serviceWaiters"), "total", -1), "A same-task call waits before claiming a service");
                 LeaseSnapshot heldLease = (LeaseSnapshot) holder.get("resourceLease");
                 assertEquals(heldOwner, heldLease.owner()); assertEquals(heldLease.leaseId(), resources.diagnostics().holders().getFirst().leaseId());
                 assertTrue(resources.diagnostics().rejectedCycles().isEmpty());
@@ -730,7 +734,7 @@ class McpIntegrationTest {
                 }));
                 assertTrue(waiting.await(2, TimeUnit.SECONDS)); releaseCall.countDown();
                 assertEquals("UNKNOWN", str(holder.get(3, TimeUnit.SECONDS), "state"));
-                var error = assertThrows(java.util.concurrent.ExecutionException.class, () -> waiter.get(3, TimeUnit.SECONDS));
+                var error = assertThrows(ExecutionException.class, () -> waiter.get(3, TimeUnit.SECONDS));
                 assertInstanceOf(ApiException.class, error.getCause()); assertEquals(409, ((ApiException) error.getCause()).status());
                 assertEquals(1, calls.get());
                 assertEquals(0, num(map(store.get("task", "queued-task"), "mcpBudget"), "usedCalls", -1));
@@ -819,13 +823,13 @@ class McpIntegrationTest {
             },20);
             """);
         var ledger = new ManagedProcessLedger(store); var tracking = spy(ledger.begin("MCP_STDIO", obj("serverId", "late-child")));
-        McpTransport transport = McpTransport.open(obj("transport", "STDIO", "command", "node", "args", List.of(script.toString(), pids.toString(), spawnSignal.toString())), "", mapper, () -> false, java.time.Duration.ofSeconds(10), tracking);
+        McpTransport transport = McpTransport.open(obj("transport", "STDIO", "command", "node", "args", List.of(script.toString(), pids.toString(), spawnSignal.toString())), "", mapper, () -> false, Duration.ofSeconds(10), tracking);
         ProcessHandle root = null, child = null; String rootBirth = "", childBirth = "";
         try {
             assertEquals("2025-06-18", transport.request("initialize", obj()).get("protocolVersion"));
             var originalObservations = store.list("processObservation");
             if (storageFault) {
-                try (var db = java.sql.DriverManager.getConnection("jdbc:sqlite:" + store.directory().resolve("workbench.sqlite")); var sql = db.createStatement()) {
+                try (var db = DriverManager.getConnection("jdbc:sqlite:" + store.directory().resolve("workbench.sqlite")); var sql = db.createStatement()) {
                     sql.execute("CREATE TRIGGER reject_late_child BEFORE INSERT ON entities WHEN new.kind='processObservation' AND json_extract(new.body,'$.role')='DESCENDANT' BEGIN SELECT RAISE(ABORT,'injected descendant persistence failure'); END");
                 }
             } else doThrow(new IllegalStateException("injected observation failure")).when(tracking).observed(anyMap(), eq("MCP_SNAPSHOT"));
@@ -893,7 +897,7 @@ class McpIntegrationTest {
         builder.environment().put("WORKBENCH_TOKEN", "must-not-leak-platform-token"); builder.environment().put("WORKBENCH_PORT", "18765"); builder.environment().put("WORKBENCH_DATA_DIR", "private-data-location"); builder.environment().put("WorkBench_MixedCase", "also-private");
         builder.redirectErrorStream(true); Process probe = builder.start();
         try {
-            assertTrue(probe.waitFor(15, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(probe.waitFor(15, TimeUnit.SECONDS));
             String output = new String(probe.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertEquals(0, probe.exitValue(), output); assertTrue(output.contains("\"leaked\":[]"), output);
             assertFalse(output.contains("must-not-leak-platform-token"));

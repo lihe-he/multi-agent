@@ -9,6 +9,7 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import static dev.agentworkbench.Json.*;
@@ -93,10 +94,29 @@ public final class McpTaskPolicy {
         }
     }
 
+    /**
+     * 只沿同一任务中依次建立的流程代次查找原操作。
+     */
+    public static List<String> workflowLineage(ExecutionStore store, String taskId, String runId) {
+        List<String> lineage = new ArrayList<>();
+        int nextGeneration = 1025;
+        String currentId = runId;
+        while (!currentId.isBlank()) {
+            Map<String, Object> run = store.find("workflowRun", currentId);
+            if (run == null) break;
+            int generation = num(run, "generation", 0);
+            if (generation < 1 || generation >= nextGeneration || !taskId.equals(str(run, "taskId"))) break;
+            lineage.add(currentId);
+            currentId = str(run, "previousRunId");
+            nextGeneration = generation;
+        }
+        return lineage;
+    }
+
     private static void rejectCredentials(Object value) {
         if (value instanceof Map<?, ?> values) {
             for (var entry : values.entrySet()) {
-                if (entry.getKey().toString().toLowerCase(java.util.Locale.ROOT).matches(".*(api.?key|token|password|secret|authorization|credential).*")) { throw new ApiException(400, "固定参数不能保存凭据，请使用服务独立会话凭据"); }
+                if (entry.getKey().toString().toLowerCase(Locale.ROOT).matches(".*(api.?key|token|password|secret|authorization|credential).*")) { throw new ApiException(400, "固定参数不能保存凭据，请使用服务独立会话凭据"); }
                 rejectCredentials(entry.getValue());
             }
         } else if (value instanceof List<?> values) { values.forEach(McpTaskPolicy::rejectCredentials); }

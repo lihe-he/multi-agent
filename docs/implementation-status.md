@@ -2,6 +2,19 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.2](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-12-07。
 
+## alpha.66 Workflow MCP 依赖降级与受控恢复
+
+沿 T33 为 Workflow 节点补齐固定 MCP 动作的分支降级、阻塞传播与受控恢复：
+
+- 确认未派发且本地传输已确认停止的服务离线（`state=RECONCILED`、`dispatchState=NOT_SENT`、`stopState=CONFIRMED`、`failureCode=SERVICE_UNAVAILABLE`）与已确认业务失败（`ACKNOWLEDGED` 且 `result.isError=true`）将当前节点置为 `WAITING_INPUT`，把下游依赖节点标记为 `BLOCKED`（不创建无效尝试），无关并行分支继续执行并保留证据，根整合与必要质量门禁保持等待。
+- 存储失效或任务 MCP 授权/定义失配时立即关闭协调门禁，停止新增派发；已派发中断、停止未确认或返回结构非法的动作进入 `UNKNOWN`，`resume`、`mcp-authorization`、`workflow-restart` 均返回 409 拒绝重放，人工 `reconcile` 后亦不自动重放已发出动作。
+- `WorkflowStageInputs` 保留 `workflowRun` 原始创建来源，同时对活动租约、`agentRun`、`workflowNodeAttempt` 和 `operation` 严格核验当前根执行，支持同代 `resume` 创建新节点尝试。确认未派发的离线动作可在服务恢复且版本一致时同代 `resume` 重试，也可在更新 `mcp-authorization` 并 `workflow-restart` 后的新代次（`approve` 或 `resume`）按 `previousOperationId` 链式重试；同代 `resume` 若跳过未解决的业务错误仍保持阻塞，修正参数或移除可选绑定并重开流程后按新授权执行且保留原操作历史。
+- 任务详情固定动作卡片区分展示“业务失败”“服务离线未发送”“未发送”和“已人工核对”状态徽章及原请求来源；文件冲突提示与 `mcpBusinessError` 同时发生时合并保留两类事实。接口约定见 [MCP 任务固定动作接口](mcp-task-contract.md)。
+
+Windows Java 21 七类受影响回归共 **78/78** 通过，零失败、错误和跳过；最终打包 JAR SHA-256 为 `4e9f9f8648eddb32a39a664b34d396e57d7ccf7f7cb66c0281b65f5f6312d36c`（45,308,666 字节）。同一最终 JAR 的进程恢复冒烟 **11/11**、原协议冒烟 **41/41**、生产 Web 定向（`workspace-writes.spec.ts`、`workflows.spec.ts`）**30/30** 通过。开发过程中首次同代 `resume` 输入投影失败及新增测试参数键名失败均原样保留在 [alpha.66 QA](qa/alpha66-mcp-workflow-recovery-win32.json)。
+
+alpha.65 准确提交 `cb0a56f2412c0cb4189a57c6d1859f210cdfab42` 的原 [CI Run 47780756020](https://github.com/lihe-he/multi-agent/actions/runs/47780756020) attempt 1 已三平台全部自然通过，详见 [alpha.65 原 CI 回执](qa/alpha65-ci-cb0a56f.json)。本轮增量不代表完整核心全量回归、alpha.66 三平台 CI、M2 或首发 M0–M3 全部退出；M0–M3 完整退出仍为 **0/4**。
+
 ## alpha.65 职责验证能力受控试运行
 
 新建职责候选采用 v2 试运行协议，增加 `verify` 能力。命令调用受原样例已确认完成约定中的命令白名单约束，并要求同时申请 `write` 和完整读取/写入范围。能力覆盖还须核对原模型成功请求里的工具名、调用编号和命令参数摘要，并验证原命令回执的成功状态、退出码 0 与完整输出；未授权、失败、参数不匹配或不完整回执不覆盖验证能力，无法因此发布。试运行仍在独立副本中，既有预算、固定输入和明确发布流程不变。

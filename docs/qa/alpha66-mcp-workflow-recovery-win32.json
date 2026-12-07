@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.66",
+  "recordedAt": "2026-12-07T13:36:00.000Z",
+  "platform": "win32",
+  "baseCommit": "cb0a56f2412c0cb4189a57c6d1859f210cdfab42",
+  "status": "LOCAL_AFFECTED_SCOPE_VERIFIED",
+  "java": {
+    "command": "mvn -B -ntp -f core/pom.xml \"-Dtest=WorkflowExecutionTest,McpIntegrationTest,WorkflowLedgerTest,WorkflowNodeStateMachineTest,WorkflowStageMcpExecutionTest,WorkflowStageInputsTest,WorkflowBudgetDrainTest\" verify",
+    "affectedTestsPassed": 78,
+    "suites": [
+      {
+        "name": "dev.agentworkbench.mcp.McpIntegrationTest",
+        "tests": 29,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.agentworkbench.WorkflowBudgetDrainTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.agentworkbench.WorkflowExecutionTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.agentworkbench.WorkflowLedgerTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.agentworkbench.WorkflowNodeStateMachineTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.agentworkbench.WorkflowStageInputsTest",
+        "tests": 17,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.agentworkbench.WorkflowStageMcpExecutionTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "fullSuiteStatus": "PENDING_AT_RECORD_TIME",
+    "log": {
+      "path": ".runtime/alpha66-final-targeted-verify-3.log",
+      "bytes": 69948,
+      "sha256": "e70bf808fc05d430a6f05648793d077652013bf5f99dcc236646b5438c90887e"
+    },
+    "priorFailedAttempts": [
+      {
+        "log": {
+          "path": ".runtime/alpha66-targeted.log",
+          "bytes": 88614,
+          "sha256": "250e9c15f51a0ef34a0b501ca16f80ca795c96dcc1e2f354e9a805b6db2395e8"
+        },
+        "passed": 59,
+        "total": 60,
+        "finding": "WorkflowStageInputs.read compared workflowRun original creation taskExecutionId against the resumed active execution, causing same-generation resume attempts to fail with 409 UNKNOWN."
+      },
+      {
+        "log": {
+          "path": ".runtime/alpha66-final-targeted-verify-2.log",
+          "bytes": 71915,
+          "sha256": "8a7bfdc66a4a0d49a9885aaaef4ac1abc14a63e47b0c90dfcf4ed426fc5fba8f"
+        },
+        "passed": 77,
+        "total": 78,
+        "finding": "Test fixture passed fixedArguments key 'value' instead of required schema key 'text' during mcp-authorization in mcpBusinessErrorBlocksNodeAndDependentsEvenWhenModelClaimsSuccess."
+      }
+    ]
+  },
+  "realJar": {
+    "jar": {
+      "path": "core/target/agent-workbench-core-0.2.0-alpha.66.jar",
+      "bytes": 45308666,
+      "sha256": "4e9f9f8648eddb32a39a664b34d396e57d7ccf7f7cb66c0281b65f5f6312d36c"
+    },
+    "processRecoverySmoke": {
+      "command": "node tools/process-recovery-smoke.mjs",
+      "status": "passed",
+      "checksPassed": 11,
+      "receipt": {
+        "path": "docs/qa/process-recovery-win32.json",
+        "bytes": 3387,
+        "sha256": "d564cadadc57c13c0794c64fef1f7c07ff3536e9c293ccd3682b31d67711cbf1"
+      }
+    },
+    "protocolSmoke": {
+      "command": "node tools/ci-smoke.mjs",
+      "status": "passed",
+      "checksPassed": 41,
+      "receipt": {
+        "path": ".runtime/ci-pJ6Alp/report.json",
+        "bytes": 55874,
+        "sha256": "29b40505cc533217011ca4f981f626776604580de9fcc1060736582d9fdc3049"
+      }
+    }
+  },
+  "productionWeb": {
+    "command": "npm run test:ui:production -- workspace-writes.spec.ts workflows.spec.ts",
+    "receipt": {
+      "path": ".runtime/ui-production-1msONl/receipt.json",
+      "bytes": 29917,
+      "sha256": "88bcb111582687eb5a8f9084824e85720374cacd680241f2ff10d021848b2c5d"
+    },
+    "stats": {
+      "startTime": "2026-12-07T13:34:41.786Z",
+      "duration": 32049.158,
+      "expected": 30,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "selection": [
+      "workspace-writes.spec.ts",
+      "workflows.spec.ts"
+    ],
+    "sourcesUnchanged": true,
+    "buildSourcesUnchanged": true,
+    "assetsUnchanged": true
+  },
+  "review": {
+    "status": "NO_BLOCKING_FINDINGS",
+    "scope": "T33 MCP workflow branch degradation, NOT_SENT same-generation and cross-generation retry lineage, BUSINESS_ERROR persistence and reauthorization recovery, UNKNOWN non-replay, WorkflowStageInputs resume isolation, UI badges, Javadoc and import rules.",
+    "coverageLimit": "Cross-generation workflow version switching where the prior node drops MCP capability while another node in the task still retains the same actionKey is not separately exercised; full core suite, exact-commit three-platform CI, and external MCP provider side effects remain pending."
+  },
+  "remaining": [
+    "Exact commit three-platform CI for alpha.66",
+    "Full local core verification and full 527-test production UI run at record time",
+    "Cross-generation workflow version switch where a prior MCP node becomes read-only while another node retains the same actionKey",
+    "Remaining M2-M4 roadmap items (T25/T26 natural reverse wait cycles, T32 delegate/mcp trials, hybrid native CLI stages, M3/M4)"
+  ]
+}

@@ -87,3 +87,29 @@ test('同一根写入编号贯穿模型请求、Agent 运行与 MCP 来源', asy
   await page.getByRole('button', { name: 'Agent 运行', exact: true }).click(); await expect(page.getByRole('region', { name: 'Agent 运行记录' }).getByText(source, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '模型请求', exact: true }).click(); await expect(page.getByRole('region', { name: '模型请求追踪' }).getByText(source, { exact: true })).toBeVisible(); expect(fixture.errors).toEqual([]);
 });
+
+test('MCP 业务错误显示为失败并保留原执行来源', async ({ page }) => {
+  const fixture = await writeFixture(page);
+  fixture.task.mcpAuthorization = {
+    version: 1,
+    bindings: [
+      { actionKey: 'failed-action', serverName: '业务服务', name: 'fixture-tool', fixedArguments: {} },
+      { actionKey: 'offline-action', serverName: '离线服务', name: 'offline-tool', fixedArguments: {} },
+    ],
+  };
+  await page.route('**/api/tasks/workspace-task/mcp-operations', route => route.fulfill({
+    json: [
+      { actionKey: 'failed-action', state: 'ACKNOWLEDGED', result: { isError: true, content: [{ text: '业务拒绝' }] }, agentRunId: 'failed-run', modelRequestId: 'failed-request', toolCallId: 'failed-call' },
+      { actionKey: 'offline-action', state: 'RECONCILED', dispatchState: 'NOT_SENT', failureCode: 'SERVICE_UNAVAILABLE', error: '连接被拒绝，动作未派发', agentRunId: 'offline-run', modelRequestId: 'offline-request', toolCallId: 'offline-call' },
+    ],
+  }));
+  await openWorkspaceTask(page);
+  const card = page.locator('.evidence-card').filter({ hasText: '业务服务 / fixture-tool' });
+  await expect(card.getByText('业务失败', { exact: true })).toBeVisible();
+  await expect(card).toContainText('依赖节点等待处理');
+  await expect(card.locator('.mcp-source')).toContainText('failed-request');
+  const offlineCard = page.locator('.evidence-card').filter({ hasText: '离线服务 / offline-tool' });
+  await expect(offlineCard.getByText('服务离线未发送', { exact: true })).toBeVisible();
+  await expect(offlineCard).not.toContainText('RECONCILED');
+  expect(fixture.errors).toEqual([]);
+});

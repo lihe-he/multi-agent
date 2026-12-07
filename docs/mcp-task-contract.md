@@ -1,6 +1,6 @@
 # MCP 任务固定动作接口
 
-当前 `0.2.0-alpha.3` 状态：固定动作现已接入任务创建、Web 确认表单、API 模型工具回路、任务操作查询、未知结果核对及版本化重新授权。服务端自动回归覆盖模型工具循环、无参数别名、原子预算登记和重复动作去重；真实外部 MCP 服务的副作用及长期运行仍需单独验收。
+当前 `0.2.0-alpha.66` 状态：固定动作已接入任务创建、Web 确认表单、API 模型工具回路、Workflow 分支降级与恢复、任务操作查询、未知结果核对及版本化重新授权。服务端自动回归覆盖模型工具循环、无参数别名、原子预算登记、重复动作去重、确认未发送（`NOT_SENT`）的分支隔离与重试，以及业务错误阻塞；真实外部 MCP 服务的副作用及长期运行仍需单独验收。
 
 本轮仅支持 API 运行器在 IMPLEMENT / REPAIR 阶段选择用户预先确认的**固定参数动作**。模型看到无参数工具别名，不能修改参数或服务目标。分析、圆桌、验证和独立审查阶段不开放外部 MCP；服务的 readOnlyHint 不产生权限。不支持通用动态参数、自动重试、原生 CLI MCP 注入或将原仓库 RPC 当作审查副本事实。旧任务和未选择动作的任务默认无 MCP 权限。
 
@@ -42,7 +42,9 @@ Task 增加 `mcpAuthorization:{version,mode:'FIXED_ARGUMENTS',projectId,bindings
 - `dispatchState`: NOT_SENT / SENT / ACKNOWLEDGED / UNKNOWN。
 - `stopState`: CONFIRMED / UNCONFIRMED（本地进程/传输停止状态；不代表外部副作用撤销）。
 - `localStoppedAt`: 当前核心实际观察到本地传输停止的时间；人工核对仅记录自己的核对时间，不伪造这项观察证据。
-- ACKNOWLEDGED 的 `result.isError=true` 仍是业务失败，不能显示“工具成功”。
+- ACKNOWLEDGED 的 `result.isError=true` 为业务失败，界面展示“业务失败”徽章，不能显示“工具成功”；在 Workflow 中该节点保持 `WAITING_INPUT`，下游依赖节点标记 `BLOCKED`，即使同代恢复时模型跳过 MCP 声称成功也不会放行。
+- Workflow 节点调用固定动作时，若连接在派发前确认离线且本地传输已确认停止（`state=RECONCILED`、`dispatchState=NOT_SENT`、`stopState=CONFIRMED`、`failureCode=SERVICE_UNAVAILABLE`），仅阻塞该节点及其下游依赖（`BLOCKED`），无关并行分支继续完成并保留证据；界面展示“服务离线未发送”徽章。
+- 确认未派发的 `SERVICE_UNAVAILABLE` 动作可在服务恢复且配置/定义/授权版本一致时通过同代 `resume` 重试，也可在更新 `mcp-authorization` 并执行 `workflow-restart` 后的新代次（`approve` 或 `resume`）按 `previousOperationId` 链式重试；移除可选绑定或修正参数生成新 `actionKey` 并重开流程后，新代次按新授权执行并完整保留旧操作记录。
 - UNKNOWN 保留完整记录；任务进入 UNKNOWN，禁止继续模型或新工具。更换模型调用编号、恢复任务、重启核心都不能绕过。
 - 配置/定义/授权变化、预算不足等派发前阻塞进入 WAITING_INPUT，`task.error` 给出原因，不自动扩大授权。
 

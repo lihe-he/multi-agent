@@ -1,7 +1,10 @@
 package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.mcp.McpManager;
+import dev.agentworkbench.mcp.McpTaskPolicy;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +108,8 @@ final class WorkflowLedger {
                 "reserved", false, "calls", 0, "callUnit", "API_REQUEST", "usage", obj("cost", "UNKNOWN"));
             ExecutionStore.copyTaskExecutionSource(attempt, task); ExecutionStore.copyTaskExecutionSource(agent, task);
             state.putAll(obj("state", "WAITING_RESOURCE", "attempt", number, "attemptId", attemptId, "agentRunId", agentId));
+            state.remove("reason");
+            state.remove("blockedByNodeIds");
             workflow.put("updatedAt", now()); workflow.put("nodeSequence", sequence);
             store.commitRecords(Map.of("workflowRun", List.of(workflow), "workflowNodeAttempt", List.of(attempt), "agentRun", List.of(agent)),
                 str(task, "id"), "WORKFLOW_NODE_QUEUED", str(node, "title") + " · 第 " + number + " 次，来源为已确认流程版本");
@@ -148,13 +153,138 @@ final class WorkflowLedger {
                     && str(attempt, "workflowRunId").equals(str(evidence, "workflowRunId"))) {
                 attempt.putAll(obj("evidenceId", evidence.get("id"), "resultVersion", agent.get("resultVersion")));
             }
+            Map<String, Object> nodeState = map(map(workflow, "nodes"), str(attempt, "nodeId"));
+            Map<String, Object> dependency = evidence == null ? Map.of() : map(evidence, "mcpDependency");
+            if ("WAITING_INPUT".equals(state) && !dependency.isEmpty()) {
+                Map<String, Object> operation = store.find("mcpOperation", str(dependency, "operationId"));
+                if (!dependency.equals(mcpDependency(attempt, operation))) {
+                    throw new ApiException(409, "节点的 MCP 依赖缺少原操作回执");
+                }
+                attempt.put("mcpDependency", dependency);
+                nodeState.put("mcpDependency", dependency);
+            }
+            if ("WAITING_INPUT".equals(state) && evidence != null && bool(evidence, "mcpBusinessError", false)) {
+                attempt.put("mcpBusinessError", true);
+                nodeState.put("mcpBusinessError", true);
+            }
             if ("SUCCEEDED".equals(state)) {
+                if (!unresolvedMcpDependency(attempt).isEmpty()) throw new ApiException(409, "节点仍有未解决的固定 MCP 动作");
                 proof(attempt, false);
                 attempt.putAll(obj("evidenceId", agent.get("evidenceId"), "resultVersion", agent.get("resultVersion"), "proofDigest", proofDigest(attempt)));
+                nodeState.remove("mcpDependency");
+                nodeState.remove("mcpBusinessError");
+                for (Object value : map(workflow, "nodes").values()) {
+                    Map<String, Object> dependent = map(value);
+                    List<String> blockers = strings(dependent.get("blockedByNodeIds"));
+                    if (!blockers.contains(str(attempt, "nodeId"))) continue;
+                    List<String> remaining = blockers.stream().filter(blocker -> !blocker.equals(str(attempt, "nodeId"))).toList();
+                    if (remaining.isEmpty()) {
+                        dependent.put("state", "PENDING");
+                        dependent.remove("blockedByNodeIds");
+                        dependent.remove("reason");
+                    } else {
+                        dependent.putAll(obj("blockedByNodeIds", remaining, "reason", "等待 MCP 依赖节点：" + String.join("、", remaining)));
+                    }
+                }
             }
             attempt.putAll(obj("state", state, "reason", reason, "endedAt", now()));
-            map(map(workflow, "nodes"), str(attempt, "nodeId")).putAll(obj("state", state, "reason", reason)); workflow.put("updatedAt", now());
+            nodeState.putAll(obj("state", state, "reason", reason)); workflow.put("updatedAt", now());
             store.finishWorkflowAttempt(attempt, workflow, state, reason);
+        }
+    }
+
+    Map<String, Object> mcpDependency(Map<String, Object> attempt, Map<String, Object> operation) {
+        String taskId = str(attempt, "taskId");
+        if ((!McpManager.confirmedServiceUnavailable(operation) && !McpManager.acknowledgedBusinessError(operation))
+                || !taskId.equals(str(operation, "taskId"))
+                || !McpTaskPolicy.workflowLineage(store, taskId, str(attempt, "workflowRunId")).contains(str(operation, "workflowRunId"))
+                || !str(attempt, "workflowRunId").equals(str(operation, "workflowRunId"))
+                && !authorizedActionKeys(taskId).contains(str(operation, "actionKey"))) {
+            return Map.of();
+        }
+        return obj("operationId", operation.get("id"), "serverId", operation.get("serverId"), "serverName", operation.get("serverName"),
+            "tool", operation.get("tool"), "sourceNodeId", operation.get("workflowNodeId"),
+            "kind", McpManager.acknowledgedBusinessError(operation) ? "BUSINESS_ERROR" : "SERVICE_UNAVAILABLE");
+    }
+
+    private Set<String> authorizedActionKeys(String taskId) {
+        Map<String, Object> task = store.find("task", taskId);
+        if (task == null) return Set.of();
+        Set<String> keys = new HashSet<>();
+        for (Map<String, Object> binding : objects(map(task, "mcpAuthorization").get("bindings"))) {
+            String actionKey = str(binding, "actionKey");
+            if (!actionKey.isBlank()) keys.add(actionKey);
+        }
+        return keys;
+    }
+
+    /**
+     * 依据原操作和后继回执判定阻塞。已派发的失败动作不自动重试。
+     */
+    Map<String, Object> unresolvedMcpDependency(Map<String, Object> attempt) {
+        String taskId = str(attempt, "taskId"), nodeId = str(attempt, "nodeId");
+        Set<String> lineage = new HashSet<>(McpTaskPolicy.workflowLineage(store, taskId, str(attempt, "workflowRunId")));
+        Map<String, Map<String, Object>> operations = new LinkedHashMap<>();
+        for (Map<String, Object> operation : store.list("mcpOperation")) {
+            if (taskId.equals(str(operation, "taskId")) && lineage.contains(str(operation, "workflowRunId"))) {
+                operations.put(str(operation, "id"), operation);
+            }
+        }
+        if (operations.isEmpty()) return Map.of();
+        Set<String> observedOperations = new HashSet<>();
+        for (Map<String, Object> prior : store.list("workflowNodeAttempt")) {
+            if (taskId.equals(str(prior, "taskId")) && nodeId.equals(str(prior, "nodeId")) && lineage.contains(str(prior, "workflowRunId"))) {
+                observedOperations.add(str(map(prior, "mcpDependency"), "operationId"));
+            }
+        }
+        Set<String> recoveredOperations = new HashSet<>();
+        for (Map<String, Object> receipt : operations.values()) {
+            if (!McpManager.acknowledgedToolResult(receipt) || McpManager.acknowledgedBusinessError(receipt)) continue;
+            String previousId = str(receipt, "previousOperationId");
+            while (!previousId.isBlank()) {
+                Map<String, Object> previous = operations.get(previousId);
+                if (!McpManager.confirmedServiceUnavailable(previous)
+                        || !str(receipt, "actionKey").equals(str(previous, "actionKey"))
+                        || !str(receipt, "workflowNodeId").equals(str(previous, "workflowNodeId"))
+                        || !recoveredOperations.add(previousId)) break;
+                previousId = str(previous, "previousOperationId");
+            }
+        }
+        for (Map<String, Object> operation : operations.values()) {
+            String operationId = str(operation, "id");
+            if (!recoveredOperations.contains(operationId)
+                    && (nodeId.equals(str(operation, "workflowNodeId")) || observedOperations.contains(operationId))) {
+                Map<String, Object> dependency = mcpDependency(attempt, operation);
+                if (!dependency.isEmpty()) return dependency;
+            }
+        }
+        return Map.of();
+    }
+
+    /**
+     * 依赖节点保留阻塞来源，不创建实际执行尝试。
+     */
+    void blockDependents(String runId, String blocker, List<String> dependents) {
+        if (dependents.isEmpty()) return;
+        synchronized (store) {
+            Map<String, Object> workflow = current(runId), nodes = map(workflow, "nodes");
+            Map<String, Object> source = map(nodes, blocker);
+            if (!"WAITING_INPUT".equals(str(source, "state"))
+                    || map(source, "mcpDependency").isEmpty() && !bool(source, "mcpBusinessError", false)) {
+                throw new ApiException(409, "流程依赖缺少有效的 MCP 阻塞回执");
+            }
+            for (String nodeId : dependents) {
+                Map<String, Object> node = map(nodes, nodeId);
+                if (!Set.of("PENDING", "BLOCKED", "WAITING_INPUT", "FAILED", "CANCELLED", "PAUSED", "BUDGET_EXHAUSTED").contains(str(node, "state"))) {
+                    throw new ApiException(409, "节点已有活动执行或完成证据，不能登记依赖阻塞：" + nodeId);
+                }
+                List<String> blockers = new ArrayList<>(strings(node.get("blockedByNodeIds")));
+                if (!blockers.contains(blocker)) blockers.add(blocker);
+                node.putAll(obj("state", "BLOCKED", "blockedByNodeIds", blockers, "reason", "等待 MCP 依赖节点：" + String.join("、", blockers)));
+            }
+            workflow.put("updatedAt", now());
+            store.commitRecords(Map.of("workflowRun", List.of(workflow)), str(workflow, "taskId"),
+                "WORKFLOW_DEPENDENCY_BLOCKED", "节点 " + blocker + " 的 MCP 固定动作未成功；后继节点等待原成果");
         }
     }
 
@@ -220,6 +350,7 @@ final class WorkflowLedger {
 
     void requireInput(Map<String, Object> task, Map<String, Object> workflow) {
         if (!str(workflow, "inputDigest").equals(inputDigest(task))) throw new ApiException(409, "流程目标、上下文或执行授权变化，请明确重新开始流程");
+        McpTaskPolicy.assertCurrent(store, task);
     }
 
     List<Map<String, Object>> runs(String taskId) {

@@ -9,22 +9,71 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.io.*;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.InterruptedIOException;
+import java.io.OutputStream;
+import java.io.Reader;
 import java.net.URI;
-import java.net.http.*;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.ByteBuffer;
-import java.nio.file.*;
+import java.nio.channels.FileChannel;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileStore;
+import java.nio.file.FileSystems;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
-import java.util.*;
-import java.util.concurrent.*;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import static dev.agentworkbench.Json.bool;
 import static dev.agentworkbench.Json.map;
 
 /**
@@ -102,7 +151,7 @@ public class WorkspaceRuntime {
         return object("path", root.toString(), "branch", git(root, "branch", "--show-current").strip(),
                 "head", git(root, "rev-parse", "HEAD").strip(), "dirty", !git(root, "status", "--porcelain=v1", "-uall").isBlank(),
                 "fileCount", files.size(), "modules", modules, "files", files.subList(0, Math.min(files.size(), 2000)),
-                "indexedAt", java.time.Instant.now().toString(), "coverage", files.size() >= 100_000 ? "文件数达到索引上限" : "关键词索引；排除依赖目录、符号链接和敏感文件");
+                "indexedAt", Instant.now().toString(), "coverage", files.size() >= 100_000 ? "文件数达到索引上限" : "关键词索引；排除依赖目录、符号链接和敏感文件");
     }
 
     /**
@@ -148,7 +197,7 @@ public class WorkspaceRuntime {
         Path root = Path.of(workspace).toAbsolutePath().normalize();
         String[] values = git(root, "rev-parse", "--git-dir", "--git-common-dir", "--show-toplevel", "--is-bare-repository")
             .replace("\r\n", "\n").split("\n", -1);
-        if (values.length != 5 || !values[4].isEmpty() || java.util.Arrays.stream(values).anyMatch(value -> value.contains("\r")))
+        if (values.length != 5 || !values[4].isEmpty() || Arrays.stream(values).anyMatch(value -> value.contains("\r")))
             throw new IllegalArgumentException("查询 Git 身份回执不完整");
         try {
             return object("gitDirectory", root.resolve(values[0]).normalize().toRealPath().toString(),
@@ -522,7 +571,7 @@ public class WorkspaceRuntime {
         } catch (NoSuchFileException exception) {
             ApiException changed = new ApiException(409, "文件在差异读取期间被移除，请刷新后查看。"); changed.initCause(exception); throw changed;
         } catch (IOException exception) { throw new IllegalStateException("文件无法完整读取，不能生成差异预览。", exception); }
-        catch (java.security.NoSuchAlgorithmException exception) { throw new IllegalStateException(exception); }
+        catch (NoSuchAlgorithmException exception) { throw new IllegalStateException(exception); }
     }
 
     /**
@@ -858,11 +907,12 @@ public class WorkspaceRuntime {
             });
             definitions.addAll(session.definitions());
         }
-        Set<String> sessionAliases = session == null ? Set.of() : session.definitions().stream().map(tool -> Objects.toString(((Map<?, ?>) tool.get("function")).get("name"), "")).collect(java.util.stream.Collectors.toSet());
+        Set<String> sessionAliases = session == null ? Set.of() : session.definitions().stream().map(tool -> Objects.toString(((Map<?, ?>) tool.get("function")).get("name"), "")).collect(Collectors.toSet());
         Map<String, Map<String, Object>> mcpByAlias = new HashMap<>();
         for (Map<String, Object> binding : mcpBindings) mcpByAlias.put(str(binding, "alias", ""), binding);
         int requestRound = 0, responseTurns = 0, turnsSinceCompaction = 0;
         boolean continuedForCheck = false;
+        boolean mcpBusinessError = false;
         SelectionSize selectedSize = new SelectionSize();
         LinkedHashSet<String> sourceRequestIds = new LinkedHashSet<>();
         try {
@@ -939,8 +989,14 @@ public class WorkspaceRuntime {
                 List<Map<String, Object>> toolCalls = (List<Map<String, Object>>) message.getOrDefault("tool_calls", List.of());
                 messages.add(message);
                 if (toolCalls.isEmpty()) {
-                    if (fileEdits.hasConflicts()) return result(-1, "文件版本冲突尚未重新读取处理：" + String.join("、", fileEdits.conflicts()), "WAITING_INPUT");
                     String answer = Objects.toString(message.get("content"), "");
+                    if (mcpBusinessError) {
+                        if (fileEdits.hasConflicts()) answer = "文件版本冲突尚未重新读取处理：" + String.join("、", fileEdits.conflicts()) + "\n" + answer;
+                        Map<String, Object> blocked = result(-1, "MCP 动作返回业务错误；保留模型回复并等待用户处理。\n" + answer, "WAITING_INPUT");
+                        blocked.put("mcpBusinessError", true);
+                        return blocked;
+                    }
+                    if (fileEdits.hasConflicts()) return result(-1, "文件版本冲突尚未重新读取处理：" + String.join("、", fileEdits.conflicts()), "WAITING_INPUT");
                     Map<String, Object> decision = acquireCall instanceof ModelCallObserver observer && observer.hasCompletionCheck()
                         ? observer.completionCheck(answer) : Map.of();
                     if (!decision.isEmpty()) {
@@ -970,6 +1026,11 @@ public class WorkspaceRuntime {
                 if (toolCalls.size() > 16) return result(-1, "单轮工具数量超限", "FAILED");
                 int toolOrdinal = 0;
                 for (Map<String, Object> call : toolCalls) {
+                    if (mcpBusinessError) {
+                        Map<String, Object> blocked = result(-1, "MCP 动作返回业务错误；停止本轮剩余工具调用。", "WAITING_INPUT");
+                        blocked.put("mcpBusinessError", true);
+                        return blocked;
+                    }
                     toolOrdinal++;
                     if (cancelled.getAsBoolean()) return result(-1, "取消后不再执行新工具", "CANCELLED");
                     Map<String, Object> function = (Map<String, Object>) call.get("function");
@@ -1000,6 +1061,7 @@ public class WorkspaceRuntime {
                         if (!args.isEmpty()) return result(-1, "固定 MCP 工具不接受模型提供的参数", "FAILED");
                         Map<String, Object> observation = mcpInvoker.invoke(name, acquireCall instanceof ModelCallObserver observer ? observer.lastRequestId() : "", Objects.toString(call.get("id"), ""));
                         toolResult = json.writeValueAsString(observation);
+                        mcpBusinessError = bool(map(observation, "result"), "isError", false);
                         String state = Objects.toString(observation.get("state"), "");
                         if ("REJECTED".equals(state)) {
                             return result(-1, "固定 MCP 动作被阻止，需要确认授权或预算：" + Objects.toString(observation.get("error"), "原因未提供"), "WAITING_INPUT");
@@ -1020,7 +1082,7 @@ public class WorkspaceRuntime {
                         Path ledger = root.getParent().resolve("operations");
                         Files.createDirectories(ledger);
                         operation = ledger.resolve(opId + ".json");
-                        entry = object("id", opId, "tool", name, "path", args.get("path"), "state", "PREPARED", "createdAt", java.time.Instant.now().toString(),
+                        entry = object("id", opId, "tool", name, "path", args.get("path"), "state", "PREPARED", "createdAt", Instant.now().toString(),
                             "toolProtocolVersion", 2, "modelRequestId", acquireCall instanceof ModelCallObserver observer ? observer.lastRequestId() : "", "toolCallId", Objects.toString(call.get("id"), ""),
                             "toolOrdinal", toolOrdinal, "argumentDigest", FileEditSession.argumentDigest(Objects.toString(function.get("arguments"), "{}")));
                         if (Set.of("write_file", "delete_file").contains(name)) entry.put("expectedReadVersion", FileEditSession.requestedVersion(args.get("expectedVersion")));
@@ -1031,12 +1093,12 @@ public class WorkspaceRuntime {
                         try {
                             toolLease = session == null ? () -> {} : session.acquireTool();
                         } catch (CancellationException exception) {
-                            entry.putAll(object("state", "CANCELLED", "reason", "RESOURCE_WAIT_CANCELLED", "completedAt", java.time.Instant.now().toString()));
+                            entry.putAll(object("state", "CANCELLED", "reason", "RESOURCE_WAIT_CANCELLED", "completedAt", Instant.now().toString()));
                             writeMetadataAtomic(operation, json.writeValueAsBytes(entry));
                             return result(-1, "工具等待已取消，尚未执行本次工具。", "CANCELLED");
                         } catch (ApiException exception) {
                             if (exception.status() < 400 || exception.status() >= 500) throw exception;
-                            entry.putAll(object("state", "REJECTED", "reason", "RESOURCE_ADMISSION_REJECTED", "completedAt", java.time.Instant.now().toString()));
+                            entry.putAll(object("state", "REJECTED", "reason", "RESOURCE_ADMISSION_REJECTED", "completedAt", Instant.now().toString()));
                             writeMetadataAtomic(operation, json.writeValueAsBytes(entry));
                             return result(-1, "工具资源申请被拒绝，尚未执行本次工具；请核对资源等待及权限后重新安排。", "WAITING_INPUT");
                         }
@@ -1066,11 +1128,11 @@ public class WorkspaceRuntime {
                         receiptPhase = "CONFIRM_METADATA";
                         if (observation instanceof Map<?, ?> observed && Set.of("UNKNOWN", "CANCELLED").contains(Objects.toString(observed.get("status"), ""))) {
                             String toolStatus = observed.get("status").toString();
-                            entry.put("state", toolStatus); entry.put("completedAt", java.time.Instant.now().toString());
+                            entry.put("state", toolStatus); entry.put("completedAt", Instant.now().toString());
                             writeMetadataAtomic(operation, json.writeValueAsBytes(entry));
                             return result(-1, "工具 " + name + " 返回 " + toolStatus + "；停止后续模型请求，保留操作账本供核对。\n" + toolResult, toolStatus);
                         }
-                        entry.put("state", "CONFIRMED"); entry.put("completedAt", java.time.Instant.now().toString());
+                        entry.put("state", "CONFIRMED"); entry.put("completedAt", Instant.now().toString());
                         writeMetadataAtomic(operation, json.writeValueAsBytes(entry));
                     } catch (IllegalArgumentException e) {
                         if (toolReturned && operation != null && entry != null) {
@@ -1477,7 +1539,7 @@ public class WorkspaceRuntime {
             try (InputStream stream = Files.newInputStream(file)) { byte[] bytes = new byte[8192]; int count; while ((count = stream.read(bytes)) != -1) digest.update(bytes, 0, count); }
             boolean executable = WINDOWS ? "100755".equals(modes.get(name)) : Files.isExecutable(file);
             return HexFormat.of().formatHex(digest.digest()) + ":" + modes.getOrDefault(name, "100644") + ":" + executable;
-        } catch (java.security.NoSuchAlgorithmException exception) { throw new IllegalStateException(exception); }
+        } catch (NoSuchAlgorithmException exception) { throw new IllegalStateException(exception); }
     }
 
     public List<String> delegationChanges(String baseline, String working, Map<String, Object> permissions) {
@@ -1635,7 +1697,7 @@ public class WorkspaceRuntime {
         return files(root, limit, name -> true);
     }
 
-    private List<String> files(Path root, int limit, java.util.function.Predicate<String> allowed) {
+    private List<String> files(Path root, int limit, Predicate<String> allowed) {
         List<String> result = new ArrayList<>();
         try {
             Files.walkFileTree(root, new SimpleFileVisitor<>() {
@@ -1987,7 +2049,7 @@ public class WorkspaceRuntime {
         Path tmp = target.resolveSibling(target.getFileName() + ".tmp-" + UUID.randomUUID());
         try {
             Files.write(tmp, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
-            if (metadata) try (var channel = java.nio.channels.FileChannel.open(tmp, StandardOpenOption.WRITE)) { channel.force(true); }
+            if (metadata) try (var channel = FileChannel.open(tmp, StandardOpenOption.WRITE)) { channel.force(true); }
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
             int attempt = 0;
             while (true) {
@@ -2001,7 +2063,7 @@ public class WorkspaceRuntime {
                     try { TimeUnit.NANOSECONDS.sleep(Math.min(remaining, TimeUnit.MILLISECONDS.toNanos(Math.min(100, 25L * ++attempt)))); }
                     catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
-                        java.io.InterruptedIOException failed = new java.io.InterruptedIOException("元数据替换等待被中断，原操作不重放");
+                        InterruptedIOException failed = new InterruptedIOException("元数据替换等待被中断，原操作不重放");
                         failed.initCause(interrupted); throw failed;
                     }
                 }

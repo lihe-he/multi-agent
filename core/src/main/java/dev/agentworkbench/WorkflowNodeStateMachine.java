@@ -31,6 +31,7 @@ final class WorkflowNodeStateMachine {
         PAUSED,
         BUDGET_EXHAUSTED,
         WAITING_INPUT,
+        BLOCKED,
         UNKNOWN;
 
         boolean terminal() {
@@ -40,6 +41,7 @@ final class WorkflowNodeStateMachine {
                 || this == PAUSED
                 || this == BUDGET_EXHAUSTED
                 || this == WAITING_INPUT
+                || this == BLOCKED
                 || this == UNKNOWN;
         }
 
@@ -49,7 +51,7 @@ final class WorkflowNodeStateMachine {
     }
 
     private static final Map<Phase, Set<Phase>> ALLOWED_TRANSITIONS = Map.of(
-        Phase.PENDING, Set.of(Phase.READY, Phase.CANCELLED, Phase.PAUSED, Phase.WAITING_INPUT, Phase.UNKNOWN),
+        Phase.PENDING, Set.of(Phase.READY, Phase.CANCELLED, Phase.PAUSED, Phase.WAITING_INPUT, Phase.BLOCKED, Phase.UNKNOWN),
         Phase.READY, Set.of(Phase.QUEUED, Phase.CANCELLED, Phase.PAUSED, Phase.BUDGET_EXHAUSTED, Phase.WAITING_INPUT, Phase.UNKNOWN),
         Phase.QUEUED, Set.of(Phase.RUNNING, Phase.SUCCEEDED, Phase.FAILED, Phase.CANCELLED, Phase.PAUSED, Phase.BUDGET_EXHAUSTED, Phase.WAITING_INPUT, Phase.UNKNOWN),
         Phase.RUNNING, Set.of(Phase.REFLECTING, Phase.SUCCEEDED, Phase.FAILED, Phase.CANCELLED, Phase.PAUSED, Phase.BUDGET_EXHAUSTED, Phase.WAITING_INPUT, Phase.UNKNOWN),
@@ -78,7 +80,7 @@ final class WorkflowNodeStateMachine {
                 : String.valueOf(state.get("state"));
             Phase initial = switch (persisted) {
                 case "SUCCEEDED" -> Phase.SUCCEEDED;
-                case "PENDING", "FAILED", "PAUSED", "CANCELLED", "BUDGET_EXHAUSTED", "WAITING_INPUT" -> Phase.PENDING;
+                case "PENDING", "FAILED", "PAUSED", "CANCELLED", "BUDGET_EXHAUSTED", "WAITING_INPUT", "BLOCKED" -> Phase.PENDING;
                 default -> Phase.UNKNOWN;
             };
             phases.put(nodeId, initial);

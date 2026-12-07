@@ -9,6 +9,7 @@ const labels: Record<string, string> = {
   AWAITING_ACCEPTANCE: '待验收', COMPLETED: '已完成', SUCCEEDED: '已通过', PASSED: '已通过',
   PENDING: '尚未执行', ACTIVE: '有效', DISABLED: '已停用', NEEDS_REVIEW: '待核验',
   APPROVED: '审查通过', REJECTED: '需要修复', BLOCKED: '受阻', VERIFIED: '已验证',
+  MCP_BUSINESS_ERROR: '业务失败', MCP_SERVICE_UNAVAILABLE: '服务离线未发送', MCP_NOT_SENT: '未发送',
   WAITING_TOOL: '等待工具', BUDGET_EXHAUSTED: '预算不足', NOT_RUN: '尚未执行', CHANGES_REQUESTED: '需要修复', UNVERIFIED: '未验证',
   WAITING_CHILDREN: '等待副任务', WAITING_DEPENDENCY: '等待前置副任务',
   NEEDS_ATTENTION: '需要处理', TRIGGERED: '已触发', MISSED: '已错过', SKIPPED_DST_GAP: '夏令时跳过',
@@ -26,8 +27,8 @@ export const lines = (text: string) => text.split('\n').map(s => s.trim()).filte
 
 export function Badge({ state, children }: { state?: string; children?: ReactNode }) {
   const tone = ['COMPLETED', 'SUCCEEDED', 'PASSED', 'APPROVED', 'ACTIVE', 'VERIFIED'].includes(state || '') ? 'success'
-    : ['FAILED', 'REJECTED', 'UNKNOWN', 'CHANGES_REQUESTED'].includes(state || '') ? 'danger'
-    : ['WAITING_INPUT', 'WAITING_RESOURCE', 'WAITING_CHILDREN', 'WAITING_DEPENDENCY', 'AWAITING_ACCEPTANCE', 'NEEDS_REVIEW', 'NEEDS_ATTENTION', 'BLOCKED', 'DRAFT'].includes(state || '') ? 'warning'
+    : ['FAILED', 'REJECTED', 'UNKNOWN', 'CHANGES_REQUESTED', 'MCP_BUSINESS_ERROR'].includes(state || '') ? 'danger'
+    : ['WAITING_INPUT', 'WAITING_RESOURCE', 'WAITING_CHILDREN', 'WAITING_DEPENDENCY', 'AWAITING_ACCEPTANCE', 'NEEDS_REVIEW', 'NEEDS_ATTENTION', 'BLOCKED', 'DRAFT', 'MCP_SERVICE_UNAVAILABLE'].includes(state || '') ? 'warning'
     : ['RUNNING', 'DISPATCHING', 'QUEUED', 'PAUSING', 'CANCELLING'].includes(state || '') ? 'live' : 'muted';
   return <span className={`badge ${tone}`}><span className="badge-dot" />{children || statusLabel(state)}</span>;
 }

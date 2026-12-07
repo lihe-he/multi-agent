@@ -2,12 +2,19 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import dev.agentworkbench.mcp.McpManager;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
+import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,7 +76,7 @@ class WorkflowExecutionTest {
         server.createContext("/", exchange -> {
             try {
                 byte[] bytes = exchange.getRequestBody().readAllBytes(); Map<String, Object> payload = mapper.readValue(bytes, new TypeReference<>() {});
-                String digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+                String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
                 Map<String, Object> request = store.list("modelRequest").stream().filter(value -> digest.equals(str(value, "inputDigest")) && "DISPATCHING".equals(str(value, "state"))).findFirst().orElseThrow();
                 assertEquals("LOCAL_PROCESS", engine.workerIdentity().get("deployment"));
                 assertNotEquals(ProcessHandle.current().pid(), ((Number) engine.workerIdentity().get("pid")).longValue());
@@ -116,9 +124,24 @@ class WorkflowExecutionTest {
             "maxCalls", 4, "timeoutSeconds", 60, "acceptance", List.of("Actual versioned output is retained"), "termination", "Completion, root cancellation or deadline");
     }
 
+    private Map<String, Object> mcpNode(String id) {
+        Map<String, Object> result = node(id, "agent-developer", List.of(), true);
+        result.put("scope", List.of("**"));
+        result.put("permissions", List.of("read", "search", "write", "mcp"));
+        return result;
+    }
+
     private Map<String, Object> task(String goal, List<Map<String, Object>> nodes) {
+        return task(goal, nodes, List.of());
+    }
+
+    private Map<String, Object> task(String goal, List<Map<String, Object>> nodes, List<Map<String, Object>> mcpSelections) {
+        return task(goal, nodes, mcpSelections, 2);
+    }
+
+    private Map<String, Object> task(String goal, List<Map<String, Object>> nodes, List<Map<String, Object>> mcpSelections, int maxParallel) {
         Map<String, Object> published = catalog.workflows().save(obj("name", goal, "projectId", project.get("id"), "dsl",
-            obj("dslVersion", 1, "inputs", List.of("goal", "contract", "context", "baseline"), "maxParallel", 2, "nodes", nodes)));
+            obj("dslVersion", 1, "inputs", List.of("goal", "contract", "context", "baseline"), "maxParallel", maxParallel, "nodes", nodes)));
         Map<String, Object> version = map(published, "version");
         Map<String, Object> allowedRouteVersions = obj();
         for (Map<String, Object> node : nodes) {
@@ -127,11 +150,17 @@ class WorkflowExecutionTest {
                 allowedRouteVersions.put(routeId, store.get("route", routeId).get("version"));
             }
         }
-        return catalog.createTask(obj("projectId", project.get("id"), "routeId", rootRoute.get("id"), "title", goal, "goal", goal, "mode", "LEAD",
-            "contract", obj("scope", List.of("src/**"), "commands", List.of("node verify.mjs"), "acceptance", List.of("Source is correct and the workflow evidence is complete")),
+        Map<String, Object> input = obj("projectId", project.get("id"), "routeId", rootRoute.get("id"), "title", goal, "goal", goal, "mode", "LEAD",
+            "contract", obj("scope", mcpSelections.isEmpty() ? List.of("src/**") : List.of("**"),
+                "commands", List.of("node verify.mjs"), "acceptance", List.of("Source is correct and the workflow evidence is complete")),
             "budget", obj("maxCalls", 24, "reserveCalls", 4), "collaboration", obj("enabled", false), "workflow",
             obj("definitionId", version.get("definitionId"), "version", version.get("version"), "digest", version.get("digest"),
-                "rootRouteVersion", rootRoute.get("version"), "allowedRouteVersions", allowedRouteVersions)));
+                "rootRouteVersion", rootRoute.get("version"), "allowedRouteVersions", allowedRouteVersions));
+        if (!mcpSelections.isEmpty()) {
+            input.put("mcpBindings", mcpSelections);
+            input.put("mcpBudget", obj("maxCalls", 4, "maxDurationMs", 120000));
+        }
+        return catalog.createTask(input);
     }
 
     private Map<String, Object> awaitTask(String taskId, Set<String> states) throws Exception {
@@ -169,6 +198,433 @@ class WorkflowExecutionTest {
         catalog.workflows().stageResources().create(obj("id", resourceId, "name", name, "description", "One local logical lane",
             "capacity", 1, "projectIds", List.of(project.get("id"))));
         return resourceId;
+    }
+
+    private McpManager enableMcp() {
+        engine.shutdown();
+        runtime = new ProcessWorkspaceRuntime(mapper, directory.resolve("data").toString());
+        catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+        McpManager manager = new McpManager(store, mapper, catalog, resources);
+        engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, manager);
+        return manager;
+    }
+
+    private final class McpEndpoint {
+        private final String name;
+        private final AtomicInteger externalCalls = new AtomicInteger();
+        private final AtomicBoolean offline = new AtomicBoolean();
+        private final AtomicBoolean disconnect = new AtomicBoolean();
+        private final AtomicBoolean businessError = new AtomicBoolean();
+        private final CountDownLatch firstCallEntered = new CountDownLatch(1);
+        private final CountDownLatch releaseFirstCall;
+
+        McpEndpoint(String name, boolean holdFirstCall) {
+            this.name = name;
+            this.releaseFirstCall = new CountDownLatch(holdFirstCall ? 1 : 0);
+        }
+
+        Map<String, Object> register(McpManager manager) {
+            String path = "/mcp-" + name;
+            server.createContext(path, this::exchange);
+            Map<String, Object> saved = manager.save(obj("name", name, "transport", "HTTP",
+                "url", "http://127.0.0.1:" + server.getAddress().getPort() + path,
+                "projectIds", List.of(project.get("id")), "allowedTools", List.of("echo")));
+            Map<String, Object> discovery = manager.probe(str(saved, "id"));
+            assertTrue(bool(discovery, "available", false));
+            return obj("serverId", saved.get("id"), "name", "echo", "configVersion", saved.get("version"),
+                "definitionVersion", discovery.get("definitionVersion"), "fixedArguments", obj("text", name), "timeoutMs", 30000);
+        }
+
+        private void exchange(HttpExchange exchange) throws IOException {
+            try {
+                if ("DELETE".equals(exchange.getRequestMethod())) {
+                    exchange.sendResponseHeaders(204, -1);
+                    return;
+                }
+                Map<String, Object> request = mapper.readValue(exchange.getRequestBody(), new TypeReference<>() {});
+                String method = str(request, "method");
+                if (method.startsWith("notifications/")) {
+                    exchange.sendResponseHeaders(202, -1);
+                    return;
+                }
+                Map<String, Object> response;
+                if ("initialize".equals(method)) {
+                    if (offline.get()) {
+                        exchange.sendResponseHeaders(503, -1);
+                        return;
+                    }
+                    exchange.getResponseHeaders().set("Mcp-Session-Id", name);
+                    response = obj("protocolVersion", "2025-06-18", "capabilities", obj("tools", obj()),
+                        "serverInfo", obj("name", "workflow fixture", "version", "1"));
+                } else if ("tools/list".equals(method)) {
+                    response = obj("tools", List.of(obj("name", "echo",
+                        "inputSchema", obj("type", "object", "properties", obj("text", obj("type", "string")),
+                            "required", List.of("text"), "additionalProperties", false))));
+                } else {
+                    assertEquals("tools/call", method);
+                    if (externalCalls.incrementAndGet() == 1) {
+                        firstCallEntered.countDown();
+                        assertTrue(releaseFirstCall.await(25, TimeUnit.SECONDS), "The first MCP call must be released");
+                    }
+                    if (disconnect.get()) return;
+                    response = obj("content", List.of(obj("type", "text",
+                        "text", mapper.writeValueAsString(map(map(request, "params"), "arguments")))), "isError", businessError.get());
+                }
+                byte[] bytes = mapper.writeValueAsBytes(obj("jsonrpc", "2.0", "id", request.get("id"), "result", response));
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            } catch (Throwable error) {
+                errors.add(error.toString());
+                try { exchange.sendResponseHeaders(500, -1); }
+                catch (Exception ignored) { }
+            } finally {
+                exchange.close();
+            }
+        }
+    }
+
+    @Test
+    void parallelNodesWaitForDistinctFixedMcpActionsWithoutClosingWorkflow() throws Exception {
+        parallelFixedMcpActions(false);
+    }
+
+    @Test
+    void unknownFirstFixedMcpActionPreventsAnotherNodeFromDispatching() throws Exception {
+        parallelFixedMcpActions(true);
+    }
+
+    private void parallelFixedMcpActions(boolean disconnect) throws Exception {
+        McpManager manager = enableMcp();
+        McpEndpoint first = new McpEndpoint("first-server", true);
+        McpEndpoint second = new McpEndpoint("second-server", false);
+        first.disconnect.set(disconnect);
+        Map<String, Object> created = task("PARALLEL_FIXED_MCP", List.of(mcpNode("first"), mcpNode("second")),
+            List.of(first.register(manager), second.register(manager)));
+        String taskId = str(created, "id");
+        List<Map<String, Object>> bindings = objects(map(created, "mcpAuthorization").get("bindings"));
+        String firstAlias = str(bindings.getFirst(), "alias");
+        String secondAlias = str(bindings.getLast(), "alias");
+        try {
+            fixture.set((prompt, results, names) -> {
+                boolean secondNode = node(prompt, "second");
+                if (!secondNode && !node(prompt, "first")) return ordinary(prompt);
+                String alias = secondNode ? secondAlias : firstAlias;
+                assertTrue(names.contains(alias), names.toString());
+                if (results.isEmpty()) {
+                    if (secondNode) assertTrue(first.firstCallEntered.await(75, TimeUnit.SECONDS));
+                    return call(alias, obj());
+                }
+                assertEquals("ACKNOWLEDGED", str(result(results, 0), "state"));
+                return answer("Original fixed MCP receipt for " + alias);
+            });
+            engine.action(taskId, "approve", obj());
+            awaitWorkflowModelDispatch(taskId, "first");
+            assertTrue(first.firstCallEntered.await(75, TimeUnit.SECONDS), () -> "First MCP request missing: " + errors
+                + " / " + store.list("workflowNodeAttempt"));
+            awaitMcpToolSource("second", secondAlias);
+            Map<String, Object> dispatched = store.list("mcpOperation").getFirst();
+            assertEquals("DISPATCHED", str(dispatched, "state"));
+            assertEquals("first", str(dispatched, "workflowNodeId"));
+            assertEquals(1, store.list("mcpOperation").size(), "The second fixed action must wait before registration");
+            assertEquals(0, second.externalCalls.get());
+            assertEquals("RUNNING", str(store.get("task", taskId), "state"));
+            first.releaseFirstCall.countDown();
+            if (disconnect) {
+                Map<String, Object> unknown = awaitTask(taskId, Set.of("UNKNOWN"));
+                assertEquals(1, num(map(unknown, "mcpBudget"), "usedCalls", -1));
+                assertEquals(1, store.list("mcpOperation").size());
+                assertEquals("UNKNOWN", str(store.get("mcpOperation", str(dispatched, "id")), "dispatchState"));
+                assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "resume", obj())).status());
+                assertEquals(409, assertThrows(ApiException.class, () -> reauthorizeMcp(taskId)).status());
+                assertEquals(409, assertThrows(ApiException.class, () -> restartMcpWorkflow(taskId)).status());
+                assertEquals(1, store.list("mcpOperation").size());
+                assertEquals(1, first.externalCalls.get());
+                assertEquals(0, second.externalCalls.get());
+                assertTrue(errors.isEmpty(), errors.toString());
+                return;
+            }
+            Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"));
+            assertEquals(1, first.externalCalls.get());
+            assertEquals(1, second.externalCalls.get());
+            assertEquals(2, num(map(finished, "mcpBudget"), "usedCalls", -1));
+            List<Map<String, Object>> operations = store.list("mcpOperation");
+            assertEquals(2, operations.size());
+            assertEquals(2, operations.stream().map(operation -> str(operation, "serverId")).distinct().count());
+            assertTrue(operations.stream().allMatch(operation ->
+                "ACKNOWLEDGED".equals(str(operation, "state")) && "CONFIRMED".equals(str(operation, "stopState"))));
+            assertEquals("SUCCEEDED", str(store.get("workflowRun", str(finished, "workflowRunId")), "state"));
+            assertTrue(store.list("workflowNodeAttempt").stream().allMatch(attempt -> "SUCCEEDED".equals(str(attempt, "state"))));
+            assertTrue(errors.isEmpty(), errors.toString());
+        } finally {
+            first.releaseFirstCall.countDown();
+        }
+    }
+
+    private void awaitMcpToolSource(String nodeId, String alias) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        while (System.nanoTime() < deadline) {
+            if (store.list("modelRequest").stream().anyMatch(request -> nodeId.equals(str(request, "workflowNodeId"))
+                    && "SUCCEEDED".equals(str(request, "state")) && objects(request.get("toolCallSources")).stream()
+                    .anyMatch(call -> alias.equals(str(call, "toolName"))))) return;
+            Thread.sleep(20);
+        }
+        fail("Missing original MCP tool call from " + nodeId + " / " + errors);
+    }
+
+    private void awaitWorkflowModelDispatch(String taskId, String nodeId) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
+        while (System.nanoTime() < deadline) {
+            Map<String, Object> attempt = store.list("workflowNodeAttempt").stream()
+                .filter(value -> taskId.equals(str(value, "taskId")) && nodeId.equals(str(value, "nodeId")))
+                .findFirst().orElse(null);
+            if (attempt != null && store.list("operation").stream().anyMatch(operation -> str(attempt, "id").equals(str(operation, "workflowNodeAttemptId"))
+                    && "WORKFLOW_MODEL".equals(str(operation, "kind")) && "DISPATCHED".equals(str(operation, "state")))) return;
+            Thread.sleep(25);
+        }
+        fail("Workflow model dispatch did not start for " + nodeId + " / attempts=" + store.list("workflowNodeAttempt"));
+    }
+
+    @Test
+    void mcpBusinessErrorBlocksNodeAndDependentsEvenWhenModelClaimsSuccess() throws Exception {
+        McpManager manager = enableMcp();
+        McpEndpoint endpoint = new McpEndpoint("business-error", false);
+        endpoint.businessError.set(true);
+        Map<String, Object> selected = endpoint.register(manager);
+        Map<String, Object> created = task("MCP_BUSINESS_ERROR", List.of(
+            mcpNode("source"), node("dependent", "left-actor", List.of("source"), false), node("independent", "left-actor", List.of(), false)),
+            List.of(selected), 1);
+        String taskId = str(created, "id");
+        String alias = str(objects(map(created, "mcpAuthorization").get("bindings")).getFirst(), "alias");
+        AtomicBoolean modelSawBusinessError = new AtomicBoolean();
+        fixture.set((prompt, results, names) -> {
+            if (!node(prompt, "source")) return ordinary(prompt);
+            assertTrue(names.contains(alias));
+            if (results.isEmpty()) return call(alias, obj());
+            Map<String, Object> tool = result(results, 0);
+            assertTrue(bool(map(tool, "result"), "isError", false), tool.toString());
+            modelSawBusinessError.set(true);
+            return answer("The tool failed, but I claim the node succeeded.");
+        });
+
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> waiting = awaitTask(taskId, Set.of("WAITING_INPUT"));
+        Map<String, Object> workflow = store.get("workflowRun", str(waiting, "workflowRunId"));
+        Map<String, Object> sourceState = map(map(workflow, "nodes"), "source");
+        assertTrue(modelSawBusinessError.get());
+        assertEquals("WAITING_INPUT", str(sourceState, "state"));
+        assertTrue(bool(sourceState, "mcpBusinessError", false));
+        assertEquals("BLOCKED", str(map(map(workflow, "nodes"), "dependent"), "state"));
+        assertEquals("SUCCEEDED", str(map(map(workflow, "nodes"), "independent"), "state"));
+        assertEquals(0, store.list("workflowNodeAttempt").stream().filter(attempt -> "dependent".equals(str(attempt, "nodeId"))).count());
+        Map<String, Object> operation = store.list("mcpOperation").getFirst();
+        assertEquals("ACKNOWLEDGED", str(operation, "state"));
+        assertTrue(bool(map(operation, "result"), "isError", false));
+        String operationId = str(operation, "id");
+        AtomicBoolean modelSawOriginalDependency = new AtomicBoolean();
+        fixture.set((prompt, results, names) -> {
+            if (!node(prompt, "source")) return ordinary(prompt);
+            modelSawOriginalDependency.set(prompt.contains(operationId));
+            return answer("I claim the node succeeded without calling MCP again.");
+        });
+        engine.action(taskId, "resume", obj());
+        Map<String, Object> resumed = awaitTask(taskId, Set.of("WAITING_INPUT"));
+        assertEquals(str(workflow, "id"), str(resumed, "workflowRunId"));
+        assertTrue(modelSawOriginalDependency.get());
+        Map<String, Object> resumedNodes = map(store.get("workflowRun", str(workflow, "id")), "nodes");
+        assertEquals(operationId, str(map(map(resumedNodes, "source"), "mcpDependency"), "operationId"));
+        assertEquals("WAITING_INPUT", str(map(resumedNodes, "source"), "state"));
+        assertEquals("BLOCKED", str(map(resumedNodes, "dependent"), "state"));
+        assertEquals("SUCCEEDED", str(map(resumedNodes, "independent"), "state"));
+        assertEquals(1, store.list("mcpOperation").size());
+        assertEquals(1, endpoint.externalCalls.get());
+
+        endpoint.businessError.set(false);
+        Map<String, Object> corrected = new LinkedHashMap<>(selected);
+        corrected.put("fixedArguments", obj("text", "corrected-business-error"));
+        engine.action(taskId, "mcp-authorization", obj("expectedVersion", map(store.get("task", taskId), "mcpAuthorization").get("version"),
+            "mcpBindings", List.of(corrected), "mcpBudget", obj("maxCalls", 4, "maxDurationMs", 120000)));
+        restartMcpWorkflow(taskId);
+        String correctedAlias = str(objects(map(store.get("task", taskId), "mcpAuthorization").get("bindings")).getFirst(), "alias");
+        fixture.set((prompt, results, names) -> {
+            if (!node(prompt, "source")) return ordinary(prompt);
+            assertTrue(names.contains(correctedAlias));
+            if (results.isEmpty()) return call(correctedAlias, obj());
+            Map<String, Object> tool = result(results, 0);
+            assertEquals("ACKNOWLEDGED", str(tool, "state"));
+            assertFalse(bool(map(tool, "result"), "isError", false));
+            return answer("Completed node with corrected MCP binding.");
+        });
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> settled = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        assertEquals(2, endpoint.externalCalls.get());
+        assertEquals(2, store.list("mcpOperation").size());
+        assertTrue(McpManager.acknowledgedBusinessError(store.get("mcpOperation", operationId)));
+        assertEquals("SUCCEEDED", str(map(map(store.get("workflowRun", str(settled, "workflowRunId")), "nodes"), "source"), "state"));
+        assertEquals("SUCCEEDED", str(map(map(store.get("workflowRun", str(settled, "workflowRunId")), "nodes"), "dependent"), "state"));
+        assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    @Test
+    void reauthorizedExplicitWorkflowRestartRetriesOnlyConfirmedNotSentMcpAction() throws Exception {
+        McpManager manager = enableMcp();
+        McpEndpoint endpoint = new McpEndpoint("recoverable", false);
+        Map<String, Object> selected = endpoint.register(manager);
+        endpoint.offline.set(true);
+        Map<String, Object> created = task("MCP_RESTART_RECOVERY", List.of(
+            mcpNode("source"), node("dependent", "left-actor", List.of("source"), false), node("independent", "left-actor", List.of(), false)),
+            List.of(selected), 1);
+        String taskId = str(created, "id");
+        String alias = str(objects(map(created, "mcpAuthorization").get("bindings")).getFirst(), "alias");
+        AtomicBoolean skipOriginalAction = new AtomicBoolean();
+        fixture.set((prompt, results, names) -> {
+            if (!node(prompt, "source")) return ordinary(prompt);
+            assertTrue(names.contains(alias));
+            if (skipOriginalAction.get()) return answer("I claim recovery without calling MCP.");
+            if (results.isEmpty()) return call(alias, obj());
+            Map<String, Object> tool = result(results, 0);
+            assertEquals("ACKNOWLEDGED", str(tool, "state"));
+            assertFalse(bool(map(tool, "result"), "isError", false));
+            return answer("Recovered fixed MCP action and completed the node.");
+        });
+
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> waiting = awaitTask(taskId, Set.of("WAITING_INPUT"));
+        String previousRunId = str(waiting, "workflowRunId");
+        Map<String, Object> previousRun = store.get("workflowRun", previousRunId);
+        Map<String, Object> previousOperation = store.list("mcpOperation").getFirst();
+        Map<String, Object> previousOperationSnapshot = new LinkedHashMap<>(previousOperation);
+        assertTrue(McpManager.confirmedServiceUnavailable(previousOperation));
+        assertEquals("BLOCKED", str(map(map(previousRun, "nodes"), "dependent"), "state"));
+        assertEquals("SUCCEEDED", str(map(map(previousRun, "nodes"), "independent"), "state"));
+
+        endpoint.offline.set(false);
+        skipOriginalAction.set(true);
+        reauthorizeMcp(taskId);
+        restartMcpWorkflow(taskId);
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> stillWaiting = awaitTask(taskId, Set.of("WAITING_INPUT"));
+        String intermediateRunId = str(stillWaiting, "workflowRunId");
+        Map<String, Object> intermediate = store.get("workflowRun", intermediateRunId);
+        assertEquals(previousRunId, str(intermediate, "previousRunId"));
+        Map<String, Object> intermediateNodes = map(intermediate, "nodes");
+        assertEquals(str(previousOperation, "id"), str(map(map(intermediateNodes, "source"), "mcpDependency"), "operationId"));
+        assertEquals("BLOCKED", str(map(intermediateNodes, "dependent"), "state"));
+        assertEquals("SUCCEEDED", str(map(intermediateNodes, "independent"), "state"));
+        assertEquals(1, store.list("mcpOperation").size());
+        assertEquals(0, endpoint.externalCalls.get());
+
+        skipOriginalAction.set(false);
+        reauthorizeMcp(taskId);
+        restartMcpWorkflow(taskId);
+        engine.action(taskId, "approve", obj());
+
+        Map<String, Object> completed = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        String currentRunId = str(completed, "workflowRunId");
+        Map<String, Object> currentRun = store.get("workflowRun", currentRunId);
+        List<Map<String, Object>> operations = store.list("mcpOperation").stream()
+            .filter(operation -> taskId.equals(str(operation, "taskId")) && str(previousOperation, "actionKey").equals(str(operation, "actionKey")))
+            .toList();
+        assertNotEquals(previousRunId, currentRunId);
+        assertEquals(intermediateRunId, str(currentRun, "previousRunId"));
+        assertTrue(num(currentRun, "generation", 0) > num(previousRun, "generation", 0));
+        Map<String, Object> currentExecution = store.get("taskExecution", str(currentRun, "taskExecutionId"));
+        assertEquals("USER_APPROVAL", str(currentExecution, "trigger"));
+        assertEquals(previousOperationSnapshot, store.get("mcpOperation", str(previousOperation, "id")));
+        assertEquals(2, operations.size());
+        Map<String, Object> retried = operations.stream().filter(operation -> currentRunId.equals(str(operation, "workflowRunId"))).findFirst().orElseThrow();
+        assertEquals(previousOperation.get("id"), retried.get("previousOperationId"));
+        assertEquals(num(map(completed, "mcpAuthorization"), "version", -1), num(retried, "authorizationVersion", -2));
+        assertEquals("ACKNOWLEDGED", str(retried, "state"));
+        assertEquals(1, endpoint.externalCalls.get());
+        assertEquals("SUCCEEDED", str(map(map(currentRun, "nodes"), "source"), "state"));
+        assertEquals("SUCCEEDED", str(map(map(currentRun, "nodes"), "dependent"), "state"));
+        assertEquals("SUCCEEDED", str(map(map(currentRun, "nodes"), "independent"), "state"));
+        assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    @Test
+    void workflowRestartResumeAndOptionalBindingRemovalRecoverUnavailableMcp() throws Exception {
+        McpManager manager = enableMcp();
+        McpEndpoint endpoint = new McpEndpoint("optional-or-resumed", false);
+        Map<String, Object> selected = endpoint.register(manager);
+        endpoint.offline.set(true);
+        Map<String, Object> created = task("MCP_RESTART_RESUME", List.of(
+            mcpNode("source"), node("dependent", "left-actor", List.of("source"), false)),
+            List.of(selected), 1);
+        String taskId = str(created, "id");
+        String alias = str(objects(map(created, "mcpAuthorization").get("bindings")).getFirst(), "alias");
+        AtomicBoolean skipAction = new AtomicBoolean();
+        fixture.set((prompt, results, names) -> {
+            if (!node(prompt, "source")) return ordinary(prompt);
+            if (skipAction.get() || !names.contains(alias)) return answer("Completed source node under current authorization.");
+            if (results.isEmpty()) return call(alias, obj());
+            Map<String, Object> tool = result(results, 0);
+            assertEquals("ACKNOWLEDGED", str(tool, "state"));
+            return answer("Completed source node after cross-generation resume.");
+        });
+
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> firstWaiting = awaitTask(taskId, Set.of("WAITING_INPUT"));
+        String firstRunId = str(firstWaiting, "workflowRunId");
+        Map<String, Object> firstOp = store.list("mcpOperation").stream()
+            .filter(op -> taskId.equals(str(op, "taskId"))).findFirst().orElseThrow();
+        assertTrue(McpManager.confirmedServiceUnavailable(firstOp));
+
+        endpoint.offline.set(false);
+        skipAction.set(true);
+        reauthorizeMcp(taskId);
+        restartMcpWorkflow(taskId);
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> secondWaiting = awaitTask(taskId, Set.of("WAITING_INPUT"));
+        String secondRunId = str(secondWaiting, "workflowRunId");
+        assertNotEquals(firstRunId, secondRunId);
+        assertEquals(0, endpoint.externalCalls.get());
+
+        skipAction.set(false);
+        engine.action(taskId, "resume", obj());
+        Map<String, Object> resumedCompleted = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        assertEquals(secondRunId, str(resumedCompleted, "workflowRunId"));
+        assertEquals(1, endpoint.externalCalls.get());
+
+        endpoint.offline.set(true);
+        Map<String, Object> optionalTask = task("MCP_OPTIONAL_REMOVAL", List.of(
+            mcpNode("source"), node("dependent", "left-actor", List.of("source"), false)),
+            List.of(selected), 1);
+        String optionalTaskId = str(optionalTask, "id");
+        engine.action(optionalTaskId, "approve", obj());
+        awaitTask(optionalTaskId, Set.of("WAITING_INPUT"));
+        Map<String, Object> auth = map(store.get("task", optionalTaskId), "mcpAuthorization");
+        engine.action(optionalTaskId, "mcp-authorization", obj("expectedVersion", auth.get("version"),
+            "mcpBindings", List.of(), "mcpBudget", obj("maxCalls", 4, "maxDurationMs", 120000)));
+        restartMcpWorkflow(optionalTaskId);
+        engine.action(optionalTaskId, "approve", obj());
+        Map<String, Object> removedCompleted = awaitTask(optionalTaskId, Set.of("AWAITING_ACCEPTANCE"));
+        assertEquals("SUCCEEDED", str(map(map(store.get("workflowRun", str(removedCompleted, "workflowRunId")), "nodes"), "source"), "state"));
+        assertEquals("SUCCEEDED", str(map(map(store.get("workflowRun", str(removedCompleted, "workflowRunId")), "nodes"), "dependent"), "state"));
+        assertEquals(1, endpoint.externalCalls.get());
+        assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    private void reauthorizeMcp(String taskId) {
+        Map<String, Object> authorization = map(store.get("task", taskId), "mcpAuthorization");
+        engine.action(taskId, "mcp-authorization", obj("expectedVersion", authorization.get("version"),
+            "mcpBindings", authorization.get("bindings"), "mcpBudget", obj("maxCalls", 4, "maxDurationMs", 120000)));
+    }
+
+    private void restartMcpWorkflow(String taskId) {
+        Map<String, Object> task = store.get("task", taskId), snapshot = map(task, "workflow");
+        Map<String, Object> routeVersions = new LinkedHashMap<>();
+        for (Map<String, Object> binding : objects(snapshot.get("bindings"))) {
+            Map<String, Object> route = map(binding, "routeSnapshot");
+            if (!str(route, "id").equals(str(task, "routeId"))) routeVersions.put(str(route, "id"), route.get("version"));
+        }
+        Map<String, Object> selection = obj("definitionId", snapshot.get("definitionId"), "version", snapshot.get("version"),
+            "digest", snapshot.get("digest"), "rootRouteVersion", num(map(task, "routeSnapshot"), "version", 1),
+            "allowedRouteVersions", routeVersions);
+        engine.action(taskId, "workflow-restart", obj("selection", selection, "expectedSnapshotDigest", snapshot.get("snapshotDigest"),
+            "expectedRunId", task.get("workflowRunId"), "expectedVersion", runtime.fingerprint(str(task, "workspace")),
+            "note", "核对 MCP 原动作和当前授权后重开"));
     }
 
     @Test
@@ -294,7 +750,7 @@ class WorkflowExecutionTest {
 
         List<Map<String, Object>> alternateRequests = observed.stream().filter(request -> otherRoute.get("id").equals(request.get("routeId"))).toList();
         assertEquals(2, alternateRequests.size());
-        assertEquals(Set.of("limited", "explicit"), alternateRequests.stream().map(request -> str(request, "nodeId")).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(Set.of("limited", "explicit"), alternateRequests.stream().map(request -> str(request, "nodeId")).collect(Collectors.toSet()));
         assertTrue(alternateRequests.stream().allMatch(request -> "/alternate/v1/chat/completions".equals(str(request, "httpPath"))));
         List<Map<String, Object>> attempts = store.list("workflowNodeAttempt");
         Map<String, Object> sourceAttempt = attempts.stream().filter(attempt -> "ancestor".equals(str(attempt, "nodeId"))).findFirst().orElseThrow();
@@ -540,7 +996,7 @@ class WorkflowExecutionTest {
         assertEquals("VALIDATED", proposal.get("state"));
         assertEquals("```json\r\n" + originalModelOutput + "\r\n```", str(store.get("evidence", str(proposal, "evidenceId")), "output"));
         engine.action(taskId, "generate-workflow", request); assertEquals(1, store.list("workflowGeneration").size());
-        Map<String, Object> conflicting = new java.util.LinkedHashMap<>(request); conflicting.put("maxCalls", 2);
+        Map<String, Object> conflicting = new LinkedHashMap<>(request); conflicting.put("maxCalls", 2);
         assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "generate-workflow", conflicting)).status());
         assertEquals(409, assertThrows(ApiException.class, () -> engine.publishWorkflowProposal(taskId, str(proposal, "id"), obj("name", "Edited", "expectedSourceDigest", "wrong"))).status());
         Map<String, Object> edited = obj("dslVersion", 1, "inputs", dsl.get("inputs"), "maxParallel", 1, "nodes", dsl.get("nodes"));
@@ -560,6 +1016,6 @@ class WorkflowExecutionTest {
     private static void git(Path directory, String... arguments) throws Exception {
         List<String> command = new ArrayList<>(List.of("git")); command.addAll(List.of(arguments));
         Process child = new ProcessBuilder(command).directory(directory.toFile()).redirectErrorStream(true).start();
-        String output = new String(child.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); assertEquals(0, child.waitFor(), output);
+        String output = new String(child.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertEquals(0, child.waitFor(), output);
     }
 }

@@ -7,6 +7,7 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -16,7 +17,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -71,7 +75,7 @@ interface McpTransport extends AutoCloseable {
 
         void check() {
             if (cancelled.getAsBoolean()) { throw new CancellationException("MCP 执行已请求停止"); }
-            if (System.nanoTime() >= deadline) { throw new McpFailure("MCP 总期限已耗尽", true); }
+            if (System.nanoTime() >= deadline) { throw new ServiceUnavailable("MCP 总期限已耗尽"); }
         }
 
         <T> T await(Future<T> future) throws Exception {
@@ -123,9 +127,9 @@ interface McpTransport extends AutoCloseable {
         /**
          * Java 21 原生进程管道会阻塞载体，每个受容量限制的传输只使用一条管道读写线程。
          */
-        private final java.util.concurrent.ExecutorService reader = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon(true).name("workbench-mcp-stdout-", 0).factory());
+        private final ExecutorService reader = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon(true).name("workbench-mcp-stdout-", 0).factory());
         private final ReentrantLock requests = new ReentrantLock();
-        private final Map<String, CapturedProcess> descendants = new java.util.concurrent.ConcurrentHashMap<>();
+        private final Map<String, CapturedProcess> descendants = new ConcurrentHashMap<>();
         private final ManagedProcessLedger.Tracking tracking;
         private final StopAdapter stopAdapter;
         private volatile boolean stopped;
@@ -149,7 +153,7 @@ interface McpTransport extends AutoCloseable {
             if (command.toLowerCase().matches(".*\\.(cmd|bat)$")) { throw new McpFailure("stdio 请配置可执行文件及参数，例如 node + server.js；不直接解释批处理脚本", false); }
             List<String> args = new ArrayList<>(); args.add(command); args.addAll(strings(server.get("args")));
             ProcessBuilder builder = new ProcessBuilder(args);
-            builder.environment().keySet().removeIf(name -> name.toUpperCase(java.util.Locale.ROOT).startsWith("WORKBENCH_") || name.toUpperCase(java.util.Locale.ROOT).matches(".*(API_KEY|TOKEN|PASSWORD|SECRET).*"));
+            builder.environment().keySet().removeIf(name -> name.toUpperCase(Locale.ROOT).startsWith("WORKBENCH_") || name.toUpperCase(Locale.ROOT).matches(".*(API_KEY|TOKEN|PASSWORD|SECRET).*"));
             if (tracking != null) tracking.starting();
             process = builder.start();
             CapturedProcess root = CapturedProcess.capture(process.toHandle()); startedAt = root.startedAt(); descendants.put(root.key(), root);
@@ -157,7 +161,7 @@ interface McpTransport extends AutoCloseable {
             output = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
             try {
                 if (tracking != null) tracking.launched(process.toHandle());
-                Thread.ofPlatform().daemon(true).name("workbench-mcp-stderr-" + process.pid()).start(() -> { try (InputStream stream = process.getErrorStream()) { stream.transferTo(java.io.OutputStream.nullOutputStream()); } catch (Exception ignored) { } });
+                Thread.ofPlatform().daemon(true).name("workbench-mcp-stderr-" + process.pid()).start(() -> { try (InputStream stream = process.getErrorStream()) { stream.transferTo(OutputStream.nullOutputStream()); } catch (Exception ignored) { } });
             } catch (Exception exception) {
                 try { close(); } catch (RuntimeException cleanup) { exception.addSuppressed(cleanup); }
                 throw new LaunchFailure(this, exception);
@@ -176,7 +180,7 @@ interface McpTransport extends AutoCloseable {
                     int messages = 0;
                     while (messages++ < 1000) {
                         String line = boundedLine(output);
-                        if (line == null) { throw new McpFailure("MCP 子进程在返回结果前退出", true); }
+                        if (line == null) { throw new ServiceUnavailable("MCP 子进程在返回结果前退出"); }
                         Map<String, Object> response = decode(line);
                         observe(response);
                         if (String.valueOf(request.get("id")).equals(String.valueOf(response.get("id"))) && !response.containsKey("method")) { return unwrap(response); }
@@ -303,6 +307,7 @@ interface McpTransport extends AutoCloseable {
             response.headers().firstValue("Mcp-Session-Id").ifPresent(value -> session = value);
             var reader = Executors.newVirtualThreadPerTaskExecutor();
             try (InputStream body = response.body()) {
+                if (serviceUnavailableStatus(response.statusCode())) throw new ServiceUnavailable("MCP HTTP 状态 " + response.statusCode());
                 if (response.statusCode() != 200) { throw new McpFailure("MCP HTTP 状态 " + response.statusCode() + "；未自动重放", response.statusCode() >= 500 || response.statusCode() == 404); }
                 var future = reader.submit(() -> {
                     String type = response.headers().firstValue("Content-Type").orElse("");
@@ -339,7 +344,12 @@ interface McpTransport extends AutoCloseable {
         public void notify(String method, Map<String, Object> params) throws Exception {
             check();
             HttpResponse<Void> response = await(client.sendAsync(builder().POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(message(method, params, true)), StandardCharsets.UTF_8)).build(), HttpResponse.BodyHandlers.discarding()));
+            if (serviceUnavailableStatus(response.statusCode())) throw new ServiceUnavailable("MCP HTTP 状态 " + response.statusCode());
             if (response.statusCode() < 200 || response.statusCode() >= 300) { throw new McpFailure("MCP 通知被拒绝：HTTP " + response.statusCode(), false); }
+        }
+
+        private static boolean serviceUnavailableStatus(int status) {
+            return status >= 500 && status <= 599;
         }
 
         private HttpRequest.Builder builder() {
@@ -359,6 +369,10 @@ interface McpTransport extends AutoCloseable {
     final class RpcFailure extends RuntimeException {
         final Map<String, Object> error;
         RpcFailure(Map<String, Object> error) { super("MCP 服务已返回错误回执：" + error.get("code")); this.error = error; }
+    }
+
+    final class ServiceUnavailable extends RuntimeException {
+        ServiceUnavailable(String message) { super(message); }
     }
 
     final class McpFailure extends RuntimeException {
