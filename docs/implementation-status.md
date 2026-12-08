@@ -2,7 +2,9 @@
 
 产品基线：[多 Agent 智能研发工作台计划书 1.2](./多Agent智能研发工作台计划书.md)。本文记录实现和证据，不改变计划中的验收标准。更新日期：2026-12-08。
 
-## alpha.67 单层受控委派试运行（本机验收完成，等待提交与 CI）
+## alpha.67 单层受控委派试运行（准确提交三平台 CI 通过）
+
+alpha.67 已提交并推送至 `main`，准确提交为 `458d7452fdd861a58b3fb1732fabacf62f7c847c`；[GitHub Actions Run 48048731568](https://github.com/lihe-he/multi-agent/actions/runs/48048731568) attempt 1 的 Windows、macOS、Ubuntu 均已成功。完整的本机、CI 与升级记录见 [alpha.67 QA](qa/alpha67-agent-definition-delegate-win32.json)。
 
 沿 T32 为新职责候选增加 v3 协议。已有协作授权的样例允许父候选单层委派固定 API 副定义，显式等待原子任务，并在已有写入权限时采纳到父试运行副本。子运行再次收窄权限并移除 delegate/mcp，共享消息和收件箱保持隔离；原完成约定、固定快照、原根现场、累计预算及验证预留保持。delegate 覆盖要求成功直接子任务与父成功模型请求的原等待回执，write 还须有实际写入账本和已确认采纳。
 
@@ -10,7 +12,11 @@
 
 原生命令 stdout/stderr 使用独立命名守护平台线程读取，避免阻塞管道读占用虚拟线程载体。
 
-候选生产 Web 定向 **63/63** 和完整 **556/556** 均通过，零失败、跳过、重试或 flaky，源码、构建输入和产物摘要保持一致；完整回归及定向回归分别见 QA 回执。完整回归首轮的一项断言错误已定位为测试把成功子任务当作失败子任务检查，修正测试索引后全量通过，首轮报告保留。后端职责集成类最新全类 **26/26** 通过，日志位于 `.runtime/alpha67-agent-trials-class-01.log`；版本校验和 `git diff --check` 通过。完整核心 `clean verify` 已完成：**1,889** 项测试，**1,858** 通过、**31** 条件跳过、零失败和错误，Maven `BUILD SUCCESS`；日志位于 `.runtime/alpha67-verify-core-01.log`。同一 JAR 的职责 Markdown HTTP **24/24**、原协议 **41/41** 和核心自然退出 **0** 通过，JAR SHA-256 为 `83e93af51923cdcb4180039980179144089fd2711b0791560c74a987139fd65a`（45,326,032 字节）。候选生产 Web 与真实 JAR 回执见 [alpha.67 QA](qa/alpha67-agent-definition-delegate-win32.json)。此前后端间歇失败及跨类回归的 1 项超时仍保留在原日志，具体触发原因尚未证实。MCP 职责试运行、完整 T32、外部质量、真实 alpha.66 持久数据库升级核对和三平台 CI 仍待验收；提交前工作树状态记录在 QA 回执中。
+候选生产 Web 定向 **63/63** 和完整 **556/556** 均通过，零失败、跳过、重试或 flaky，源码、构建输入和产物摘要保持一致；完整回归及定向回归分别见 QA 回执。完整回归首轮的一项断言错误已定位为测试把成功子任务当作失败子任务检查，修正测试索引后全量通过，首轮报告保留。后端职责集成类最新全类 **26/26** 通过，日志位于 `.runtime/alpha67-agent-trials-class-01.log`；版本校验和 `git diff --check` 通过。完整核心 `clean verify` 已完成：**1,889** 项测试，**1,858** 通过、**31** 条件跳过、零失败和错误，Maven `BUILD SUCCESS`；日志位于 `.runtime/alpha67-verify-core-01.log`。同一 JAR 的职责 Markdown HTTP **24/24**、原协议 **41/41** 和核心自然退出 **0** 通过，JAR SHA-256 为 `83e93af51923cdcb4180039980179144089fd2711b0791560c74a987139fd65a`（45,326,032 字节）。此前后端间歇失败及跨类回归的 1 项超时仍保留在原日志，具体触发原因尚未证实。
+
+精确 alpha.66 提交 `2e54e049d9672afbb427f7d08211714ed81d5386` 的生产 JAR 在隔离 `DATA_DIR` 创建项目、会话、消息和知识记录后自然退出；alpha.67 使用同一目录读回原记录、写入新消息和知识，再重启读回两版记录。三次核心启动均自然退出码 0，SQLite `user_version` 全程为 19；数据库摘要、记录编号、JAR 摘要、HTTP 实体与生命周期见 [升级 QA](qa/alpha67-agent-definition-delegate-win32.json) 和 `.runtime/alpha66-to-alpha67-upgrade-20261208-r4/`。本机 alpha.66 完整 `package` 首次等待 `AgentDefinitionTrialsTest` 超过 15 分钟后中断；随后从精确提交清洁编译并以 `-DskipTests` 成功打包用于升级运行。完整 alpha.66 测试证据仍以其准确提交的[三平台成功 CI](qa/alpha66-ci-2e54e04.json)为准。此次升级验证仅覆盖实际创建的 alpha.66 记录，不能代表所有旧 schema、损坏库或历史用户库。
+
+alpha.67 准确提交的三平台 CI 已通过；单层受控 delegate 已随本版交付。MCP 职责试运行、完整 T32、外部业务质量仍待验收；M0–M3 完整退出仍为 **0/4**。
 
 alpha.66 准确提交 `2e54e049d9672afbb427f7d08211714ed81d5386` 的原 [CI Run 47833282388](https://github.com/lihe-he/multi-agent/actions/runs/47833282388) attempt 1 已自然三平台成功，详见 [alpha.66 原 CI 回执](qa/alpha66-ci-2e54e04.json)。结果仅归于该提交。完整 T32、T25/T26、真实混合 CLI、外部业务质量、长期运行与三端实际发行仍待完成；M0–M3 完整退出仍为 **0/4**。
 

@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "version": "0.2.0-alpha.67",
-  "recordedAt": "2026-12-08T09:54:56.9348249Z",
+  "recordedAt": "2026-12-08T12:41:57Z",
   "platform": "win32",
-  "status": "LOCAL_ACCEPTANCE_PENDING_COMMIT_AND_CI",
+  "status": "LOCAL_ACCEPTANCE_AND_THREE_PLATFORM_CI_SUCCESS",
   "baseCommit": "2e54e049d9672afbb427f7d08211714ed81d5386",
   "sourceState": {
-    "worktree": "uncommitted alpha.67 changes on main",
+    "worktree": "implementation commit 458d7452fdd861a58b3fb1732fabacf62f7c847c and its CI and upgrade results were verified; documentation and QA receipt follow-up is committed and pushed to main separately",
     "versionCheck": {
       "command": "npm run verify:version",
       "status": "passed"
@@ -14,7 +14,8 @@
     "diffCheck": {
       "command": "git diff --check",
       "status": "passed"
-    }
+    },
+    "commit": "458d7452fdd861a58b3fb1732fabacf62f7c847c"
   },
   "java": {
     "command": "npm run verify:core",
@@ -156,14 +157,157 @@
   },
   "review": {
     "status": "NO_EXPLICIT_BLOCKING_FINDING_REPORTED",
-    "coverageLimit": "Independent review did not replace full T32 acceptance; MCP trials, external provider quality, and three-platform CI remain outside this receipt."
+    "coverageLimit": "Independent review did not replace full T32 acceptance; MCP trials and external provider quality remain outside this receipt. Three-platform CI is separately verified and linked below."
   },
   "releaseGate": {
-    "commit": "pending",
-    "alpha67Ci": "not run; alpha.66 CI receipt must not be attributed to alpha.67",
+    "commit": "458d7452fdd861a58b3fb1732fabacf62f7c847c",
+    "alpha67Ci": "passed on exact commit; Run 48048731568 attempt 1, all three platforms; https://github.com/lihe-he/multi-agent/actions/runs/48048731568",
     "mcpTrials": "pending",
     "fullT32": "pending",
-    "alpha66DatabaseCompatibility": "schema version remains 19 and no database schema migration was added; a real alpha.66 database upgrade check is still pending",
+    "alpha66DatabaseCompatibility": "passed for captured alpha.66 records and alpha.67 write/restart; both schema versions are 19 and the documented compatibility scope is limited",
     "milestones": "M0-M3 complete exit remains 0/4"
+  },
+  "submission": {
+    "branch": "main",
+    "commit": "458d7452fdd861a58b3fb1732fabacf62f7c847c",
+    "pushed": true,
+    "message": "feat: add controlled delegation trials to agent definitions",
+    "ciRun": {
+      "runId": 48048731568,
+      "runNumber": 126,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/48048731568",
+      "jobs": {
+        "ubuntu-latest": "success",
+        "macos-latest": "success",
+        "windows-latest": "success"
+      },
+      "headSha": "458d7452fdd861a58b3fb1732fabacf62f7c847c",
+      "completedAt": "2026-12-08T12:39:15Z"
+    }
+  },
+  "databaseUpgrade": {
+    "status": "PASS_FOR_CAPTURED_ALPHA66_RECORDS",
+    "protocol": "Run alpha.66 production JAR, create records through authenticated API, stop naturally, run alpha.67 on the same DATA_DIR, verify original records, write new records, stop and restart alpha.67, verify again.",
+    "alpha66": {
+      "commit": "2e54e049d9672afbb427f7d08211714ed81d5386",
+      "version": "0.2.0-alpha.66",
+      "sourceWorktree": "C:/Users/Zeng qi he/.codex/worktrees/alpha66-upgrade/multi-agent",
+      "buildCommand": "mvn -B -ntp clean -DskipTests package",
+      "buildResult": "BUILD SUCCESS; tests skipped for this local packaging step",
+      "jar": {
+        "path": "core/target/agent-workbench-core-0.2.0-alpha.66.jar",
+        "bytes": 45308669,
+        "sha256": "2219488860c470372ba25f0dced8b6d07aac6a81d5e8788f703e2b86d01471f4"
+      },
+      "schemaVersion": 19,
+      "pid": 33940,
+      "naturalExitCode": 0
+    },
+    "alpha67": {
+      "commit": "458d7452fdd861a58b3fb1732fabacf62f7c847c",
+      "version": "0.2.0-alpha.67",
+      "jar": {
+        "path": "core/target/agent-workbench-core-0.2.0-alpha.67.jar",
+        "bytes": 45326032,
+        "sha256": "83e93af51923cdcb4180039980179144089fd2711b0791560c74a987139fd65a"
+      },
+      "schemaVersion": 19,
+      "pids": [
+        26100,
+        54664
+      ],
+      "naturalExitCodes": [
+        0,
+        0
+      ]
+    },
+    "dataDirectory": ".runtime/alpha66-to-alpha67-upgrade-20261208-r4/data",
+    "records": {
+      "projectId": "84d47fb4-baba-42a1-9ffd-9a63dc743e61",
+      "sessionId": "8bfd3a82-f72b-4ccc-83dd-75ae1e91b4d9",
+      "alpha66NoteId": "914c9ba4-3198-4f7a-9872-eb22d00e359e",
+      "alpha66MemoryId": "1d020de2-3158-4c1b-b638-82f2440bb0c4",
+      "alpha67NoteId": "e8e99569-a939-420d-bb39-4560a3fcaa3b",
+      "alpha67MemoryId": "b1611c66-d69d-48dd-9f2e-9c391f7c0a76",
+      "verifiedAfterAlpha66Restart": true,
+      "verifiedAfterAlpha67WriteAndRestart": true
+    },
+    "databaseSnapshots": {
+      "afterAlpha66": {
+        "userVersion": 19,
+        "project": 1,
+        "session": 1,
+        "memory": 1,
+        "sessionMessages": 1,
+        "databaseBytes": 491520,
+        "sha256": "1a054bd20a47437cce9a5c71eee5a230d83fe886c8bf79c4a5080ece9999c9c2"
+      },
+      "afterAlpha67Write": {
+        "userVersion": 19,
+        "project": 1,
+        "session": 1,
+        "memory": 2,
+        "sessionMessages": 2,
+        "databaseBytes": 495616,
+        "sha256": "bc7548fc20fb155cbc8f0e68a951773ab57aba222b4b3fc45e038168dc304f82"
+      },
+      "afterAlpha67Restart": {
+        "userVersion": 19,
+        "project": 1,
+        "session": 1,
+        "memory": 2,
+        "sessionMessages": 2,
+        "databaseBytes": 499712,
+        "sha256": "247c1aa66ca9ff7b9c11432c9ab40c9ddb06a788b433d9aa87fd525316169df2"
+      }
+    },
+    "harnessAttempts": [
+      {
+        "attempt": "alpha66-to-alpha67-upgrade-20261208",
+        "result": "HARNESS_ASSERTION_FAILURE",
+        "finding": "The session updatedAt correctly advanced after adding a note; the assertion incorrectly compared the unchanged creation response."
+      },
+      {
+        "attempt": "alpha66-to-alpha67-upgrade-20261208-r2",
+        "result": "HARNESS_ASSERTION_FAILURE",
+        "finding": "The messages endpoint adds a sequence cursor; the assertion incorrectly compared the full creation response."
+      },
+      {
+        "attempt": "alpha66-to-alpha67-upgrade-20261208-r3",
+        "result": "HARNESS_FILE_NAMING_FAILURE",
+        "finding": "The driver reused one per-version log filename on the second alpha.67 boot; unique boot log names were added."
+      },
+      {
+        "attempt": "alpha66-to-alpha67-upgrade-20261208-r4",
+        "result": "PASS",
+        "finding": "Corrected identity/content and session timestamp checks; all three core lifecycles exited naturally."
+      }
+    ],
+    "previousCommitTestEvidence": {
+      "commit": "2e54e049d9672afbb427f7d08211714ed81d5386",
+      "ciRun": "https://github.com/lihe-he/multi-agent/actions/runs/47833282388",
+      "conclusion": "success",
+      "localFullTestAttempt": "Interrupted after more than 15 minutes while AgentDefinitionTrialsTest remained inside settled(); this packaging attempt was not counted as a completed test run."
+    },
+    "evidence": {
+      "receipt": ".runtime/alpha66-to-alpha67-upgrade-20261208-r4/receipt.json",
+      "apiEvents": ".runtime/alpha66-to-alpha67-upgrade-20261208-r4/http-events.json",
+      "coreLogs": [
+        ".runtime/alpha66-to-alpha67-upgrade-20261208-r4/0.2.0-alpha.66-boot-1.log",
+        ".runtime/alpha66-to-alpha67-upgrade-20261208-r4/0.2.0-alpha.67-boot-2.log",
+        ".runtime/alpha66-to-alpha67-upgrade-20261208-r4/0.2.0-alpha.67-boot-3.log"
+      ],
+      "databaseSnapshots": [
+        ".runtime/alpha66-to-alpha67-upgrade-20261208-r4/alpha66-database-summary.json",
+        ".runtime/alpha66-to-alpha67-upgrade-20261208-r4/alpha67-database-summary.json",
+        ".runtime/alpha66-to-alpha67-upgrade-20261208-r4/alpha67-restart-database-summary.json"
+      ]
+    },
+    "limitations": [
+      "Both versions use schema 19. This result covers the actual alpha.66 project, session, note and memory records created here, plus alpha.67 write and restart. It does not prove every older schema, damaged database, or historical user database."
+    ]
   }
 }
