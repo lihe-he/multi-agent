@@ -18,6 +18,8 @@ alpha.67 已提交并推送至 `main`，准确提交为 `458d7452fdd861a58b3fb17
 
 alpha.67 准确提交的三平台 CI 已通过；单层受控 delegate 已随本版交付。MCP 职责试运行、完整 T32、外部业务质量仍待验收；M0–M3 完整退出仍为 **0/4**。
 
+随后用 alpha.67 生产 JAR（SHA-256 `83e93af51923cdcb4180039980179144089fd2711b0791560c74a987139fd65a`）重跑模型请求租约专项验收，**10/10** 项通过。覆盖整组容量等待与取消、UNKNOWN 占用、同 `DATA_DIR` 重启恢复原租约、逐请求原身份核对，以及两个核心自然退出；两个核心均 exit/close 0，未强制停止。产品代码绑定于 `458d7452fdd861a58b3fb1732fabacf62f7c847c`；烟测记录中的 `sourceBefore.head` 是临时样例项目提交，不是产品提交。准确范围及原始回执摘要见[alpha.67 模型租约 QA](qa/alpha67-model-request-leases-win32.json)。本次仅证明一个 `DATA_DIR` 与本地 HTTP 模型夹具；不证明外部供应商状态、跨核心容量协调、完整自然等待环、T25/T26 或里程碑退出。
+
 alpha.66 准确提交 `2e54e049d9672afbb427f7d08211714ed81d5386` 的原 [CI Run 47833282388](https://github.com/lihe-he/multi-agent/actions/runs/47833282388) attempt 1 已自然三平台成功，详见 [alpha.66 原 CI 回执](qa/alpha66-ci-2e54e04.json)。结果仅归于该提交。完整 T32、T25/T26、真实混合 CLI、外部业务质量、长期运行与三端实际发行仍待完成；M0–M3 完整退出仍为 **0/4**。
 
 ## alpha.66 Workflow MCP 依赖降级与受控恢复

@@ -1,0 +1,63 @@
+{
+  "status": "passed",
+  "recordedAt": "2026-12-08T13:14:18.937Z",
+  "product": {
+    "repository": "https://github.com/lihe-he/multi-agent",
+    "codeCommit": "458d7452fdd861a58b3fb1732fabacf62f7c847c",
+    "version": "0.2.0-alpha.67",
+    "jar": "core/target/agent-workbench-core-0.2.0-alpha.67.jar",
+    "jarBytes": 45326032,
+    "jarSha256": "83e93af51923cdcb4180039980179144089fd2711b0791560c74a987139fd65a"
+  },
+  "verification": {
+    "script": "tools/model-request-leases-smoke.mjs",
+    "scriptSha256": "8d967a5c0d727f7ac82335863da114e4eaa9e4895c998fcde6a12f80ab76ad2e",
+    "fixture": "PRODUCTION_JAR_WORKER_LOCAL_MODEL_HTTP_AND_PRODUCTION_WEB",
+    "passed": 10,
+    "failed": 0,
+    "checks": [
+      "Production Jar and original independent Worker served authenticated bounded persisted reservation diagnostics",
+      "A fully received request with no response retained its original remote lease and budget; another route completed and released all three normal request pairs",
+      "The same route waited as one full aggregate without partial grants or model budget; cancellation removed only its own request",
+      "Two original UNKNOWN requests occupied the global model limit; a free third route still waited atomically and cancelled without HTTP or budget",
+      "The production resource page read both immutable request and paired grant sources at 1440 and 430 pixels with no release controls",
+      "The identical DATA_DIR restored exact remote identities and original UNKNOWN facts after natural shutdown, without local process leases or old HTTP replay",
+      "Missing, duplicate, cross-task, stale-version and mismatched request confirmations were rejected before changing original effects, writers, requests or remote capacity",
+      "The actual production task dialog loaded and explicitly confirmed its exact original request, lease and version; only that task released while the other UNKNOWN remained held",
+      "A new task used the explicitly released capacity once; ZIP retained original paired grants and released history, with original UNKNOWN, budget and unknown cost unchanged",
+      "Original source HEAD, index and file bytes stayed fixed; both production cores ended with natural exit and close evidence"
+    ],
+    "coreLifecycles": [
+      {
+        "number": 1,
+        "forced": false,
+        "exitCode": 0,
+        "closeCode": 0
+      },
+      {
+        "number": 2,
+        "forced": false,
+        "exitCode": 0,
+        "closeCode": 0
+      }
+    ],
+    "runtimeDirectory": ".runtime/model-request-leases-oppVRI",
+    "runtimeReceiptSha256": "981002fe9571e37f2b605c5987d1ecb69c4b583174103b6a9d63dddc1367bcfb",
+    "outputManifest": ".runtime/model-request-leases-oppVRI/reports/output-manifest.json",
+    "outputManifestSha256": "46250fb1337389075f50c1677e8c7736ecf17a5a293a46767da1d0eca399be66"
+  },
+  "provenance": {
+    "sampleProjectCommitInRawReceipt": "cf5e317e020cd56209e38fcafcc237f128aa6bcc",
+    "sampleProjectCommitIsProductCommit": false,
+    "jarUnchangedDuringRun": true,
+    "productionWebUnchangedDuringRun": true,
+    "sourceInputsUnchangedDuringRun": true,
+    "originalSourceHeadIndexAndFileUnchanged": true
+  },
+  "scopeLimitations": [
+    "This fixture uses one DATA_DIR and does not verify capacity coordination between separate cores or DATA_DIR values.",
+    "The local HTTP model fixture does not establish external provider execution, billing, or remote completion state.",
+    "This run does not establish a natural reverse-resource wait cycle or the complete T26 external wait graph.",
+    "This evidence does not complete T25/T26, M2, or the M0-M3 milestone exits."
+  ]
+}
