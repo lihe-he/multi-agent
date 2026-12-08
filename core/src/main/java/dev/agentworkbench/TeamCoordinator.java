@@ -8,17 +8,21 @@ import dev.agentworkbench.runtime.AgentToolSession;
 import dev.agentworkbench.runtime.ModelCallObserver;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import dev.agentworkbench.mcp.McpManager;
-import java.time.Instant;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import static dev.agentworkbench.Json.*;
@@ -102,6 +106,7 @@ final class TeamCoordinator {
         private final Map<String, Object> route;
         private final Map<String, Object> permissions;
         private final boolean sharedTeam;
+        private final boolean trialDelegation;
         private final BooleanSupplier cancelled;
         private final long deadline;
         private final AtomicBoolean closing = new AtomicBoolean();
@@ -109,9 +114,16 @@ final class TeamCoordinator {
 
         private Session(String taskId, String runId, String workspace, Map<String, Object> route, BooleanSupplier cancelled, int timeoutSeconds) {
             this.taskId = taskId; this.runId = runId; this.workspace = workspace; this.route = route; this.cancelled = cancelled;
-            this.taskExecutionId = str(store.get("agentRun", runId), "taskExecutionId");
-            this.permissions = map(store.get("agentRun", runId), "permissions");
-            this.sharedTeam = !Set.of("PROPOSAL", "REVIEW", "WORKFLOW_GENERATION", "AGENT_DEFINITION_TRIAL").contains(str(store.get("agentRun", runId), "kind"));
+            Map<String, Object> run = store.get("agentRun", runId);
+            String kind = str(run, "kind");
+            String trialId = str(run, "agentDefinitionTrialId");
+            boolean trialActor = "AGENT_DEFINITION_TRIAL".equals(kind) || !trialId.isBlank();
+            this.taskExecutionId = str(run, "taskExecutionId");
+            this.permissions = map(run, "permissions");
+            this.sharedTeam = !trialActor && !Set.of("PROPOSAL", "REVIEW", "WORKFLOW_GENERATION").contains(kind);
+            this.trialDelegation = "AGENT_DEFINITION_TRIAL".equals(kind) && !trialId.isBlank()
+                && num(store.get("agentDefinitionTrial", trialId), "protocolVersion", 1) >= 3
+                && AgentPermissions.has(this.permissions, "delegate");
             this.deadline = System.nanoTime() + Duration.ofSeconds(timeoutSeconds).toNanos();
         }
 
@@ -128,7 +140,7 @@ final class TeamCoordinator {
             String definitionId = str(store.get("agentRun", runId), "definitionId");
             if (!definitionId.isBlank()) { Map<String, Object> definition = store.find("agentDefinition", definitionId); if (definition == null || !bool(definition, "enabled", true)) return true; }
             try {
-                String host = java.net.URI.create(str(route, "baseUrl")).getHost();
+                String host = URI.create(str(route, "baseUrl")).getHost();
                 if (!Set.of("localhost", "127.0.0.1", "::1", "[::1]").contains(host) && catalog.credential(str(route, "id"), num(route, "version", 1)).isBlank()) return true;
             } catch (IllegalArgumentException exception) { return true; }
             return store.hasUnknownEffects(taskId);
@@ -192,12 +204,12 @@ final class TeamCoordinator {
             List<Map<String, Object>> inbox = new ArrayList<>(store.teamInbox(taskId, messageCursor, runId));
             if (!inbox.isEmpty()) messageCursor = inbox.stream().mapToLong(message -> num(message, "sequence", 0)).max().orElse(messageCursor);
             inbox.removeIf(message -> runId.equals(str(message, "sender")));
-            inbox.sort(java.util.Comparator.comparingInt(message -> num(message, "sequence", 0))); return inbox;
+            inbox.sort(Comparator.comparingInt(message -> num(message, "sequence", 0))); return inbox;
         }
 
         @Override
         public List<Map<String, Object>> definitions() {
-            if (!sharedTeam) return List.of();
+            if (!sharedTeam && !trialDelegation) return List.of();
             List<Map<String, Object>> tools = new ArrayList<>();
             Map<String, Object> idField = obj("type", "string");
             if (AgentPermissions.has(permissions, "delegate")) tools.add(tool("delegate_agent", "创建独立副 Agent，可选择同父已创建任务为依赖。权限取交集，全部调用计入根预算。", obj(
@@ -207,8 +219,10 @@ final class TeamCoordinator {
                 "dependsOn", obj("type", "array", "items", idField), "maxCalls", obj("type", "integer", "minimum", 1, "maximum", 1000)), List.of("definitionId", "title", "goal", "scope")));
             tools.add(tool("wait_agent", "等待自己的直接副任务，等待时不占模型容量；返回原始结果和证据，写入成果需另行采纳。", obj("subtaskId", idField), List.of("subtaskId")));
             if (AgentPermissions.has(permissions, "write")) tools.add(tool("adopt_agent_changes", "核对并采纳成功直接副任务的文件变化；父现场后续修改冲突时拒绝，不覆盖。", obj("subtaskId", idField), List.of("subtaskId")));
-            tools.add(tool("send_team_message", "向团队成员发送带来源的资料；不增加任何权限。空收件人广播。", obj("recipient", idField, "content", obj("type", "string", "maxLength", 6000)), List.of("content")));
-            tools.add(tool("list_team_agents", "查看此根任务的实际副 Agent 状态、依赖和运行身份。", obj(), List.of()));
+            if (sharedTeam) {
+                tools.add(tool("send_team_message", "向团队成员发送带来源的资料；不增加任何权限。空收件人广播。", obj("recipient", idField, "content", obj("type", "string", "maxLength", 6000)), List.of("content")));
+                tools.add(tool("list_team_agents", "查看此根任务的实际副 Agent 状态、依赖和运行身份。", obj(), List.of()));
+            }
             return tools;
         }
 
@@ -222,13 +236,19 @@ final class TeamCoordinator {
         public Map<String, Object> invoke(String alias, Map<String, Object> input, String requestId, String toolCallId) {
             try {
                 checkCurrent();
-                if (!sharedTeam) throw new ApiException(403, "独立提案和审查不使用共享团队工具");
+                if (!sharedTeam && !trialDelegation) throw new ApiException(403, "独立提案和审查不使用共享团队工具");
+                if (!sharedTeam && Set.of("send_team_message", "list_team_agents").contains(alias)) {
+                    throw new ApiException(403, "职责候选试运行不开放共享团队通信或全局副任务列表");
+                }
+                String argumentsDigest = trialDelegation && Set.of("delegate_agent", "wait_agent", "adopt_agent_changes").contains(alias)
+                    ? store.trialToolArgumentsDigest(taskId, runId, requestId, toolCallId, alias, input) : "";
                 return switch (alias) {
-                    case "delegate_agent" -> delegate(input, requestId, toolCallId);
-                    case "wait_agent" -> awaitChild(required(input, "subtaskId", 100));
-                    case "adopt_agent_changes" -> adopt(required(input, "subtaskId", 100), requestId, toolCallId);
-                    case "send_team_message" -> obj("state", "ACKNOWLEDGED", "message", store.teamMessage(taskId, runId, str(input, "recipient"), requestId + ":" + java.util.UUID.nameUUIDFromBytes(toolCallId.getBytes(java.nio.charset.StandardCharsets.UTF_8)), catalog.redact(required(input, "content", 6000)), requestId, toolCallId));
-                    case "list_team_agents" -> obj("state", "ACKNOWLEDGED", "agents", store.team(taskId).get("agents"));
+                    case "delegate_agent" -> delegate(input, requestId, toolCallId, argumentsDigest);
+                    case "wait_agent" -> awaitChild(subtaskIdArgument(input), requestId, toolCallId);
+                    case "adopt_agent_changes" -> adopt(subtaskIdArgument(input), requestId, toolCallId);
+                    case "send_team_message" -> obj("state", "ACKNOWLEDGED", "message", store.teamMessage(taskId, runId, str(input, "recipient"), requestId + ":" + UUID.nameUUIDFromBytes(toolCallId.getBytes(StandardCharsets.UTF_8)), catalog.redact(required(input, "content", 6000)), requestId, toolCallId));
+                    case "list_team_agents" -> obj("state", "ACKNOWLEDGED", "agents",
+                        objects(store.team(taskId).get("agents")).stream().filter(agent -> str(agent, "agentDefinitionTrialId").isBlank()).toList());
                     default -> obj("state", "REJECTED", "error", "未授权的团队工具");
                 };
             } catch (ApiException exception) { return obj("state", exception.status() >= 500 || !store.healthy() ? "UNKNOWN" : "REJECTED", "error", safe(exception)); }
@@ -243,10 +263,10 @@ final class TeamCoordinator {
             return child;
         }
 
-        private Map<String, Object> delegate(Map<String, Object> input, String requestId, String toolCallId) throws Exception {
+        private Map<String, Object> delegate(Map<String, Object> input, String requestId, String toolCallId, String argumentsDigest) throws Exception {
             if (!Set.of("definitionId", "title", "goal", "scope", "capabilities", "dependsOn", "maxCalls").containsAll(input.keySet())) throw new ApiException(400, "委派不能提供根身份、路由或额外授权字段");
             Map<String, Object> safeInput = new LinkedHashMap<>(input); safeInput.put("goal", catalog.redact(str(input, "goal"))); safeInput.put("title", catalog.redact(str(input, "title")));
-            Map<String, Object> child = store.enqueueSubtask(taskId, runId, requestId, toolCallId, safeInput); String childId = str(child, "id"), childRun = str(child, "agentRunId");
+            Map<String, Object> child = store.enqueueSubtask(taskId, runId, requestId, toolCallId, safeInput, argumentsDigest); String childId = str(child, "id"), childRun = str(child, "agentRunId");
             if (!child.containsKey("endedAt") && str(child, "workspace").isBlank()) {
                 store.agentRunWaiting(childRun, "WAITING_RESOURCE");
                 Map<String, Object> preparation = store.beginOperation(taskId, str(store.get("agentRun", childRun), "stage"), "SUBAGENT_SNAPSHOT", workspace, childRun);
@@ -266,19 +286,40 @@ final class TeamCoordinator {
             }
             if (!child.containsKey("endedAt")) {
                 try { executions.computeIfAbsent(childId, ignored -> CompletableFuture.supplyAsync(() -> executeChild(taskId, childId, this::stopped), workers)); }
-                catch (java.util.concurrent.RejectedExecutionException exception) { store.finishAgentRun(childRun, "CANCELLED", "核心调度器已停止"); store.finishSubtask(taskId, childId, "CANCELLED", "核心调度器已停止"); throw new CancellationException("核心调度器已停止新增派发"); }
+                catch (RejectedExecutionException exception) { store.finishAgentRun(childRun, "CANCELLED", "核心调度器已停止"); store.finishSubtask(taskId, childId, "CANCELLED", "核心调度器已停止"); throw new CancellationException("核心调度器已停止新增派发"); }
             }
             return obj("state", "ACKNOWLEDGED", "agent", childResult(taskId, childId));
         }
 
         private boolean objectsOrStringsEmpty(Object value) { return strings(value).isEmpty(); }
 
+        private String subtaskIdArgument(Map<String, Object> input) {
+            if (trialDelegation) {
+                if (!Set.of("subtaskId").equals(input.keySet())) {
+                    throw new ApiException(400, "副任务操作参数只能包含 subtaskId");
+                }
+                if (!(input.get("subtaskId") instanceof String subtaskId) || !subtaskId.equals(subtaskId.trim())) {
+                    throw new ApiException(400, "副任务身份必须为不含首尾空白的字符串");
+                }
+            }
+            return required(input, "subtaskId", 100);
+        }
+
         private Map<String, Object> awaitChild(String childId) throws Exception {
+            return awaitChild(childId, "", "");
+        }
+
+        private Map<String, Object> awaitChild(String childId, String requestId, String toolCallId) throws Exception {
             directChild(childId); store.agentRunWaiting(runId, "WAITING_CHILDREN");
             try {
                 awaitDependency(childId, "wait_agent");
                 Map<String, Object> result = childResult(taskId, childId);
-                if (!"UNKNOWN".equals(str(result, "state")) && !"CANCELLED".equals(str(result, "state"))) result.put("state", "ACKNOWLEDGED");
+                if (!"UNKNOWN".equals(str(result, "state")) && !"CANCELLED".equals(str(result, "state"))) {
+                    result.put("state", "ACKNOWLEDGED");
+                    if (!requestId.isBlank() && !toolCallId.isBlank()) {
+                        store.recordSubtaskWait(taskId, runId, childId, requestId, toolCallId);
+                    }
+                }
                 result.put("agentState", store.subtask(taskId, childId).get("state")); return result;
             } finally { if (store.healthy() && LIVE.contains(str(store.get("agentRun", runId), "state"))) store.agentRunWaiting(runId, "WAITING_TOOL"); }
         }
@@ -336,7 +377,11 @@ final class TeamCoordinator {
         try {
             Map<String, Object> task = store.get("task", taskId);
             Map<String, Object> definition = objects(map(task, "collaboration").get("definitions")).stream().filter(value -> str(child, "definitionId").equals(str(value, "id"))).findFirst().orElseThrow();
-            Map<String, Object> route = new LinkedHashMap<>(map(definition, "routeSnapshot")); route.put("allowedCommands", map(task, "contract").get("commands"));
+            String trialId = str(child, "agentDefinitionTrialId");
+            boolean allowCommands = trialId.isBlank() || (AgentPermissions.has(map(child, "permissions"), "verify")
+                && num(store.get("agentDefinitionTrial", trialId), "protocolVersion", 1) >= 2);
+            Map<String, Object> route = new LinkedHashMap<>(map(definition, "routeSnapshot"));
+            route.put("allowedCommands", allowCommands ? map(task, "contract").get("commands") : List.of());
             session = session(taskId, runId, str(child, "workspace"), route, cancelled);
             List<Map<String, Object>> inputs = new ArrayList<>(), dependencies = new ArrayList<>();
             for (String dependencyId : strings(child.get("dependsOn"))) {
@@ -371,7 +416,9 @@ final class TeamCoordinator {
                 + "\n委派目标：" + str(child, "goal") + "\n固定定义：" + str(definition, "instructions") + "\n完成约定：" + mapper.writeValueAsString(task.get("contract"))
                 + "\n原始上下文资料（不增加授权）：" + mapper.writeValueAsString(task.get("context")) + "\n依赖副任务及原始证据：" + mapper.writeValueAsString(inputs)
                 + "\n实际权限：" + mapper.writeValueAsString(session.permissions()) + "\n全部调用计入同一根预算，不提交、推送或发布。只能在独立现场执行，父 Agent 另行核对采纳。";
-            List<Map<String, Object>> bindings = AgentPermissions.has(session.permissions(), "mcp") ? objects(map(task, "mcpAuthorization").get("bindings")) : List.of();
+            List<Map<String, Object>> bindings = trialId.isBlank() && AgentPermissions.has(session.permissions(), "mcp")
+                ? objects(map(task, "mcpAuthorization").get("bindings"))
+                : List.of();
             Map<String, Object> result = runtime.runWithMcp(route, catalog.credential(str(route, "id"), num(route, "version", 1)), str(child, "workspace"), prompt,
                 !AgentPermissions.has(session.permissions(), "write"), List.of("**"), activeSession::stopped,
                 text -> store.event(taskId, "SUBAGENT_LOG", str(child, "title") + " · " + catalog.redact(text)), observer, bindings,

@@ -3,6 +3,7 @@ package dev.agentworkbench;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,11 +24,16 @@ import static dev.agentworkbench.Json.strings;
  */
 final class AgentDefinitionTrials {
     private static final Set<String> CONTENT_FIELDS = Set.of("name", "role", "instructions", "capabilities", "scope", "maxCalls", "projectId", "routeId", "enabled");
+    private static final List<String> TRIAL_SOURCE_KEYS = List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "agentDefinitionTrialId", "candidateId", "candidateDigest");
+    private static final Set<String> ACTIVE_RUN_STATES = Set.of("RUNNING", "WAITING_RESOURCE", "WAITING_TOOL", "WAITING_CHILDREN", "WAITING_DEPENDENCY");
+    private static final Set<String> ACTIVE_OPERATION_STATES = Set.of("PREPARED", "DISPATCHED");
     private static final Set<String> LEGACY_SUPPORTED = Set.of("read", "search", "write");
-    private static final Set<String> SUPPORTED = Set.of("read", "search", "write", "verify");
+    private static final Set<String> V2_SUPPORTED = Set.of("read", "search", "write", "verify");
+    private static final Set<String> SUPPORTED = Set.of("read", "search", "write", "verify", "delegate");
     private static final Set<String> SAMPLE_STATES = Set.of("PAUSED", "WAITING_INPUT", "FAILED", "AWAITING_ACCEPTANCE", "COMPLETED");
     private static final String LEGACY_COVERAGE_NOTE = "只有原 Worker 的实际工具回执计入能力覆盖；命令、委派和 MCP 未覆盖，未覆盖能力不能发布。";
-    private static final String COVERAGE_NOTE = "只有原 Worker 的实际工具回执计入能力覆盖；命令须来自原完成约定白名单且完整成功，委派和 MCP 未覆盖。";
+    private static final String V2_COVERAGE_NOTE = "只有原 Worker 的实际工具回执计入能力覆盖；命令须来自原完成约定白名单且完整成功，委派和 MCP 未覆盖。";
+    private static final String COVERAGE_NOTE = "只有原 Worker 的实际工具与单层直接委派等待回执计入能力覆盖；命令须来自原完成约定白名单且完整成功，MCP 未覆盖。";
     private final ExecutionStore store;
     private final WorkbenchCatalog catalog;
     private final WorkspaceRuntime runtime;
@@ -85,7 +91,7 @@ final class AgentDefinitionTrials {
             if (base > 0) values.put("expectedVersion", base);
             Map<String, Object> normalized = content(catalog.prepareAgentDefinition(values));
             List<String> declared = strings(normalized.get("capabilities"));
-            Map<String, Object> candidate = obj("id", requestId, "requestId", requestId, "protocolVersion", 2, "definitionId", definitionId,
+            Map<String, Object> candidate = obj("id", requestId, "requestId", requestId, "protocolVersion", 3, "definitionId", definitionId,
                 "expectedBaseVersion", base, "source", source, "definition", normalized, "state", "DRAFT", "createdAt", now(),
                 "sequence", store.list("agentDefinitionCandidate").size() + 1, "requestFingerprint", fingerprint,
                 "declaredCapabilities", declared, "unsupportedCapabilities", declared.stream().filter(cap -> !SUPPORTED.contains(cap)).toList());
@@ -134,13 +140,15 @@ final class AgentDefinitionTrials {
         Map<String, Object> candidate = candidate(str(body, "candidateId")), task = store.get("task", taskId);
         requireDraft(candidate); requireBase(candidate); requireSample(task, candidate);
         int maxCalls = integer(body.get("maxCalls"), 1, num(map(candidate, "definition"), "maxCalls", 0));
+        int version = protocol(candidate);
         List<String> requested = AgentPermissions.capabilities(body.get("permissions"));
         if (!supported(candidate).containsAll(requested) || !requested.contains("read")) throw new ApiException(400, "试运行申请包含尚未支持的能力或缺少 read");
         if (!(body.get("scope") instanceof List<?>)) throw new ApiException(400, "试运行范围必须明确列出");
         List<String> scope = AgentPermissions.scope(body.get("scope"));
         List<String> declared = strings(map(candidate, "definition").get("capabilities"));
-        if (!declared.containsAll(requested) || !strings(map(task, "contract").get("permissions")).containsAll(requested)) throw new ApiException(403, "试运行申请超出候选或根任务已有授权");
-        Map<String, Object> rootPermissions = obj("capabilities", map(task, "contract").get("permissions"),
+        List<String> rootAuthorized = rootAuthorizedCapabilities(task, version);
+        if (!declared.containsAll(requested) || !rootAuthorized.containsAll(requested)) throw new ApiException(403, "试运行申请超出候选或根任务已有授权");
+        Map<String, Object> rootPermissions = obj("capabilities", rootAuthorized,
             "readScopeLayers", List.of(List.of("**")), "writeScopeLayers", List.of(AgentPermissions.scope(map(task, "contract").get("scope"))));
         Map<String, Object> permissions = AgentPermissions.narrow(rootPermissions, map(candidate, "definition"), obj("capabilities", requested, "scope", scope));
         if (requested.contains("verify")) {
@@ -150,16 +158,20 @@ final class AgentDefinitionTrials {
                 throw new ApiException(403, "命令试运行需要原根 write、完整文件范围及已确认的验证命令");
             }
         }
-        Map<String, Object> route = route(task, candidate), inputs = inputs(task), authorization = authorization(task, route);
-        String version = runtime.fingerprint(str(task, "workspace"));
-        if (!version.equals(str(task, "version"))) throw new ApiException(409, "样例现场已变化，请先核对实际版本");
+        if (version >= 3 && requested.contains("delegate")) {
+            requireDelegationReady(task, permissions);
+        }
+        Map<String, Object> route = route(task, candidate), inputs = inputs(task), authorization = authorization(task, route, version);
+        String workspaceVersion = runtime.fingerprint(str(task, "workspace"));
+        if (!workspaceVersion.equals(str(task, "version"))) throw new ApiException(409, "样例现场已变化，请先核对实际版本");
         if (!BudgetPolicy.acquire(new LinkedHashMap<>(map(task, "budget")), false)) throw new ApiException(409, "原根开发预算不足，不能使用验证预留试运行");
         Map<String, Object> result = obj("candidateId", candidate.get("id"), "candidateDigest", candidate.get("digest"), "definitionId", candidate.get("definitionId"),
-            "expectedBaseVersion", candidate.get("expectedBaseVersion"), "taskId", taskId, "inputs", inputs, "inputDigest", digest(inputs), "inputVersion", version,
+            "expectedBaseVersion", candidate.get("expectedBaseVersion"), "taskId", taskId, "inputs", inputs, "inputDigest", digest(inputs), "inputVersion", workspaceVersion,
             "authorizationDigest", digest(authorization), "route", route, "permissions", permissions, "maxCalls", maxCalls, "requestedScope", scope,
             "declaredCapabilities", candidate.get("declaredCapabilities"), "unsupportedCapabilities", candidate.get("unsupportedCapabilities"),
             "coverageNote", coverageNote(candidate));
-        if (protocol(candidate) == 2) result.put("protocolVersion", 2);
+        if (version >= 2) result.put("protocolVersion", version);
+        if (version >= 3) result.put("rootAuthorizedCapabilities", rootAuthorized);
         result.put("previewDigest", digest(result));
         result.put("budget", task.get("budget"));
         return result;
@@ -173,11 +185,15 @@ final class AgentDefinitionTrials {
         Map<String, Object> preview = preview(taskId, obj("candidateId", body.get("candidateId"), "permissions", body.get("permissions"), "scope", body.get("scope"), "maxCalls", body.get("maxCalls")));
         if (!str(preview, "previewDigest").equals(str(body, "expectedPreviewDigest"))) throw new ApiException(409, "原试运行预览已变化，请重新核对并确认");
         Map<String, Object> task = store.get("task", taskId);
+        int version = protocol(candidate(str(preview, "candidateId")));
         Map<String, Object> trial = new LinkedHashMap<>(preview);
         trial.remove("route"); trial.remove("budget"); trial.remove("coverageNote");
-        trial.putAll(obj("id", id(), "requestId", requestId(body), "protocolVersion", protocol(candidate(str(preview, "candidateId"))), "projectId", task.get("projectId"),
+        trial.putAll(obj("id", id(), "requestId", requestId(body), "protocolVersion", version, "projectId", task.get("projectId"),
             "state", "QUEUED", "createdAt", now(), "requestFingerprint", digest(body), "routeSnapshot", preview.get("route"),
-            "inputs", inputs(task), "authorization", authorization(task, map(preview, "route")), "budgetBefore", task.get("budget"), "coveredCapabilities", List.of()));
+            "inputs", inputs(task), "authorization", authorization(task, map(preview, "route"), version), "budgetBefore", task.get("budget"), "coveredCapabilities", List.of()));
+        if (version >= 3) {
+            trial.put("collaborationSpawnedBefore", num(map(task, "collaboration"), "spawned", 0));
+        }
         return trial;
     }
 
@@ -193,18 +209,23 @@ final class AgentDefinitionTrials {
         requireDraft(candidate); requireBase(candidate);
         catalog.nodes().requireCurrent(task);
         runtime.requireWorkspaceOwnership(str(task, "id"), str(task, "workspace"), task);
+        int version = protocol(candidate);
         Map<String, Object> route = route(task, candidate);
         Map<String, Object> preview = obj("candidateId", trial.get("candidateId"), "candidateDigest", trial.get("candidateDigest"), "definitionId", trial.get("definitionId"),
             "expectedBaseVersion", trial.get("expectedBaseVersion"), "taskId", trial.get("taskId"), "inputs", trial.get("inputs"), "inputDigest", trial.get("inputDigest"), "inputVersion", trial.get("inputVersion"),
             "authorizationDigest", trial.get("authorizationDigest"), "route", trial.get("routeSnapshot"), "permissions", trial.get("permissions"), "maxCalls", trial.get("maxCalls"),
             "requestedScope", trial.get("requestedScope"), "declaredCapabilities", trial.get("declaredCapabilities"), "unsupportedCapabilities", trial.get("unsupportedCapabilities"), "coverageNote", coverageNote(candidate));
-        if (protocol(candidate) == 2) preview.put("protocolVersion", 2);
+        if (version >= 2) preview.put("protocolVersion", version);
+        if (version >= 3) preview.put("rootAuthorizedCapabilities", trial.get("rootAuthorizedCapabilities"));
         if (!str(candidate, "digest").equals(str(trial, "candidateDigest")) || !str(candidate, "definitionId").equals(str(trial, "definitionId"))
-                || protocol(candidate) != protocol(trial)
+                || version != protocol(trial)
+                || version >= 3 && !rootAuthorizedCapabilities(task, version).equals(strings(trial.get("rootAuthorizedCapabilities")))
+                || version >= 3 && (!hasNonNegativeInteger(trial, "collaborationSpawnedBefore")
+                    || num(map(task, "collaboration"), "spawned", -1) < num(trial, "collaborationSpawnedBefore", 0))
                 || num(candidate, "expectedBaseVersion", -1) != num(trial, "expectedBaseVersion", -2) || !str(trial, "previewDigest").equals(digest(preview))
                 || !str(trial, "inputDigest").equals(digest(trial.get("inputs"))) || !str(trial, "inputDigest").equals(digest(inputs(task)))
                 || !str(trial, "authorizationDigest").equals(digest(trial.get("authorization"))) || !digest(route).equals(digest(trial.get("routeSnapshot")))
-                || !str(trial, "authorizationDigest").equals(digest(authorization(task, route(task, candidate))))
+                || !str(trial, "authorizationDigest").equals(digest(authorization(task, route(task, candidate), version)))
                 || !str(trial, "inputVersion").equals(runtime.fingerprint(str(task, "workspace")))) throw new ApiException(409, "试运行候选、输入、路由或授权已经变化");
         if (active) {
             if (!str(trial, "id").equals(str(task, "pendingAgentDefinitionTrialId")) || !Set.of("QUEUED", "RUNNING").contains(str(trial, "state"))) throw new ApiException(409, "原试运行已结束或失去根执行归属");
@@ -218,6 +239,9 @@ final class AgentDefinitionTrials {
             if (!"RUNNING".equals(str(trial, "state"))) throw new ApiException(409, "试运行已经结束");
             trial.putAll(obj("state", "SUCCEEDED", "evidenceId", evidence.get("id"), "resultVersion", evidence.get("version"),
                 "coveredCapabilities", evidence.get("coveredCapabilities"), "budgetAfter", task.get("budget"), "endedAt", now()));
+            if (protocol(trial) >= 3) {
+                trial.put("collaborationSpawnedAfter", num(map(task, "collaboration"), "spawned", 0));
+            }
             trial.put("sourceDigest", source(trial));
             store.put("agentDefinitionTrial", trial);
         }
@@ -229,6 +253,9 @@ final class AgentDefinitionTrials {
         result.put("publishable", false); result.put("publishBlockedReason", "试运行尚未完整成功收尾");
         if (!str(trial, "evidenceId").isBlank()) result.put("evidence", store.get("evidence", str(trial, "evidenceId")));
         result.put("requests", requests(trial));
+        if (protocol(trial) >= 3) {
+            result.put("subtasks", subtaskDetails(trial));
+        }
         if ("SUCCEEDED".equals(str(trial, "state"))) {
             try { requirePublishable(trial); result.put("publishable", true); result.put("publishBlockedReason", ""); }
             catch (ApiException blocked) { result.put("publishBlockedReason", blocked.getMessage()); }
@@ -292,7 +319,7 @@ final class AgentDefinitionTrials {
         if (!strings(candidate.get("declaredCapabilities")).equals(strings(trial.get("declaredCapabilities")))
                 || !strings(candidate.get("unsupportedCapabilities")).equals(strings(trial.get("unsupportedCapabilities")))
                 || !strings(candidate.get("unsupportedCapabilities")).isEmpty()
-                || !strings(trial.get("coveredCapabilities")).containsAll(strings(candidate.get("declaredCapabilities")))) throw new ApiException(409, "候选包含未覆盖的能力，命令、委派和 MCP 尚不能发布");
+                || !strings(trial.get("coveredCapabilities")).containsAll(strings(candidate.get("declaredCapabilities")))) throw new ApiException(409, uncoveredMessage(candidate));
         Map<String, Object> execution = store.get("taskExecution", str(trial, "taskExecutionId")), action = store.get("dispatchAction", str(trial, "dispatchActionId"));
         Map<String, Object> task = store.get("task", str(trial, "taskId")), latestExecution = store.get("taskExecution", str(task, "taskExecutionId")), latestAction = store.get("dispatchAction", str(task, "dispatchActionId"));
         if (!SAMPLE_STATES.contains(str(task, "state")) || store.hasUnknownEffects(str(task, "id")) || store.hasUnknownTaskExecution(str(task, "id"))
@@ -302,6 +329,9 @@ final class AgentDefinitionTrials {
         if (!"SUCCEEDED".equals(str(execution, "state")) || !"SETTLED".equals(str(action, "state"))
                 || !str(trial, "id").equals(str(execution, "agentDefinitionTrialId")) || !str(trial, "id").equals(str(action, "agentDefinitionTrialId"))
                 || !str(execution, "id").equals(str(action, "taskExecutionId")) || !str(trial, "sourceDigest").equals(source(trial))) throw new ApiException(409, "原根执行、证据或试运行来源未完整收尾");
+        if (protocol(trial) >= 3) {
+            requireDelegatedDefinitionsCurrent(trial, task);
+        }
     }
 
     private String source(Map<String, Object> trial) {
@@ -335,24 +365,33 @@ final class AgentDefinitionTrials {
                 || !str(trial, "workspace").equals(str(snapshot, "workspace")) || !str(trial, "baseWorkspace").equals(str(snapshot, "baseWorkspace"))
                 || !str(agent, "workspace").equals(str(trial, "workspace")) || !str(trial, "inputVersion").equals(str(snapshot, "inputVersion"))
                 || !str(trial, "inputVersion").equals(runtime.fingerprint(str(snapshot, "baseWorkspace")))) throw new ApiException(409, "原独立副本准备操作与 Worker 来源不完整");
-        for (String key : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "agentDefinitionTrialId", "candidateId", "candidateDigest")) {
+        for (String key : TRIAL_SOURCE_KEYS) {
             String expected = "agentDefinitionTrialId".equals(key) ? str(trial, "id") : str(trial, key);
             if (expected.isBlank() || !expected.equals(str(agent, key)) || !expected.equals(str(operation, key)) || !expected.equals(str(lease, key))
                     || !expected.equals(str(evidence, key)) || !expected.equals(str(snapshot, key)) || !expected.equals(str(snapshotLease, key))
                     || requests.stream().anyMatch(request -> !expected.equals(str(request, key)))) throw new ApiException(409, "试运行原根与候选来源不完整");
         }
-        if (!coverage(trial, str(agent, "workspace")).equals(strings(trial.get("coveredCapabilities")))) throw new ApiException(409, "原能力工具回执已经变化");
+        if (!coverage(trial, str(agent, "workspace"), true).equals(strings(trial.get("coveredCapabilities")))) throw new ApiException(409, "原能力工具回执已经变化");
         if (!str(trial, "resultVersion").equals(str(evidence, "version")) || !str(trial, "resultVersion").equals(str(agent, "resultVersion"))
                 || !str(trial, "resultVersion").equals(runtime.fingerprint(str(agent, "workspace")))
                 || !AgentPermissions.has(map(trial, "permissions"), "write") && !str(trial, "inputVersion").equals(str(trial, "resultVersion"))
                 || !runtime.delegationChanges(str(trial, "baseWorkspace"), str(agent, "workspace"), map(trial, "permissions")).equals(strings(evidence.get("changedPaths")))) throw new ApiException(409, "原试运行成果现场或文件范围回执已变化");
         if (!str(evidence, "toolJournalDigest").equals(journalDigest(str(agent, "workspace")))) throw new ApiException(409, "原工具账本摘要已变化");
-        return digest(obj("trialId", trial.get("id"), "candidateDigest", trial.get("candidateDigest"), "inputDigest", trial.get("inputDigest"), "inputVersion", trial.get("inputVersion"),
+        DelegationAudit delegation = auditDelegation(trial, str(agent, "workspace"), requests, true);
+        Map<String, Object> summary = obj("trialId", trial.get("id"), "candidateDigest", trial.get("candidateDigest"), "inputDigest", trial.get("inputDigest"), "inputVersion", trial.get("inputVersion"),
             "authorizationDigest", trial.get("authorizationDigest"), "previewDigest", trial.get("previewDigest"), "permissions", trial.get("permissions"), "maxCalls", trial.get("maxCalls"),
             "requestedScope", trial.get("requestedScope"), "routeSnapshot", trial.get("routeSnapshot"), "budgetBefore", trial.get("budgetBefore"), "budgetAfter", trial.get("budgetAfter"),
             "agent", agent, "evidence", evidence, "requests", requests,
             "snapshotOperation", snapshot, "snapshotLease", snapshotLease, "modelOperation", operation, "modelLease", lease,
-            "coveredCapabilities", trial.get("coveredCapabilities")));
+            "coveredCapabilities", trial.get("coveredCapabilities"));
+        if (protocol(trial) >= 3) {
+            summary.putAll(obj("protocolVersion", protocol(trial),
+                "collaborationSpawnedBefore", trial.get("collaborationSpawnedBefore"),
+                "collaborationSpawnedAfter", trial.get("collaborationSpawnedAfter"),
+                "subtasks", delegation.subtaskProofs(),
+                "teamOperations", delegation.teamOperationProofs()));
+        }
+        return digest(summary);
     }
 
     String journalDigest(String workspace) {
@@ -365,6 +404,10 @@ final class AgentDefinitionTrials {
      * 覆盖只计数受控副本内已确认且绑定真实模型工具调用的原工具账本。
      */
     List<String> coverage(Map<String, Object> trial, String workspace) {
+        return coverage(trial, workspace, false);
+    }
+
+    private List<String> coverage(Map<String, Object> trial, String workspace, boolean requireSpawnedAfterRecorded) {
         Set<String> covered = new LinkedHashSet<>();
         List<Map<String, Object>> requests = requests(trial);
         Map<String, Object> journal;
@@ -384,12 +427,456 @@ final class AgentDefinitionTrials {
                 case "read_file", "inspect_file", "list_files" -> "read";
                 case "search_files" -> "search";
                 case "write_file", "delete_file" -> "write";
-                case "run_command" -> protocol(trial) == 2 && commandArgumentsMatch && verifiedCommand(trial, receipt) ? "verify" : "";
+                case "run_command" -> protocol(trial) >= 2 && commandArgumentsMatch && verifiedCommand(trial, receipt) ? "verify" : "";
                 default -> "";
             };
             if (!capability.isBlank() && AgentPermissions.has(map(trial, "permissions"), capability)) covered.add(capability);
         }
+        DelegationAudit delegation = auditDelegation(trial, workspace, requests, requireSpawnedAfterRecorded);
+        covered.addAll(delegation.coveredCapabilities());
         return covered.stream().sorted().toList();
+    }
+
+    private record DelegationAudit(Set<String> coveredCapabilities, List<Map<String, Object>> subtaskProofs, List<Map<String, Object>> teamOperationProofs) { }
+
+    /**
+     * 核验试运行单层直接委派、等待回执、采纳团队操作及子任务执行链的完整性。
+     */
+    private DelegationAudit auditDelegation(Map<String, Object> trial, String parentWorkspace, List<Map<String, Object>> parentRequests, boolean requireSpawnedAfterRecorded) {
+        String trialId = str(trial, "id");
+        String taskId = str(trial, "taskId");
+        String parentRunId = str(trial, "agentRunId");
+        Map<String, Object> task = store.get("task", taskId);
+        Map<String, Object> parentRun = store.get("agentRun", parentRunId);
+        int version = protocol(trial);
+        boolean delegatePermitted = version >= 3 && AgentPermissions.has(map(trial, "permissions"), "delegate");
+        List<Map<String, Object>> allTaskSubtasks = store.list("subtask").stream()
+            .filter(item -> taskId.equals(str(item, "taskId")))
+            .toList();
+        List<Map<String, Object>> allTaskRuns = store.list("agentRun").stream()
+            .filter(item -> taskId.equals(str(item, "taskId")))
+            .toList();
+        List<Map<String, Object>> trialSubtasks = allTaskSubtasks.stream()
+            .filter(item -> trialId.equals(str(item, "agentDefinitionTrialId")) || parentRunId.equals(str(item, "parentRunId")))
+            .sorted(Comparator.comparing((Map<String, Object> item) -> str(item, "createdAt")).thenComparing(item -> str(item, "id")))
+            .toList();
+        Set<String> trialSubtaskIds = new LinkedHashSet<>();
+        for (Map<String, Object> subtask : trialSubtasks) {
+            trialSubtaskIds.add(str(subtask, "id"));
+        }
+        if (allTaskSubtasks.stream().anyMatch(item -> !trialSubtaskIds.contains(str(item, "id")) && trialSubtaskIds.contains(str(item, "parentSubtaskId")))) {
+            throw new ApiException(409, "职责候选试运行存在越层递归委派");
+        }
+        List<Map<String, Object>> relatedRuns = allTaskRuns.stream()
+            .filter(item -> !parentRunId.equals(str(item, "id"))
+                && (trialId.equals(str(item, "agentDefinitionTrialId"))
+                    || parentRunId.equals(str(item, "parentRunId"))
+                    || trialSubtaskIds.contains(str(item, "subtaskId"))))
+            .toList();
+        Set<String> trialRunIds = new LinkedHashSet<>();
+        trialRunIds.add(parentRunId);
+        for (Map<String, Object> childRun : relatedRuns) {
+            trialRunIds.add(str(childRun, "id"));
+        }
+        if (allTaskRuns.stream().anyMatch(item -> !trialRunIds.contains(str(item, "id")) && trialRunIds.contains(str(item, "parentRunId")))) {
+            throw new ApiException(409, "职责候选试运行存在越层后代运行");
+        }
+        boolean hasTrialMessages = store.list("teamMessage").stream()
+            .anyMatch(message -> trialRunIds.contains(str(message, "sender")) || trialRunIds.contains(str(message, "recipient")));
+        if (hasTrialMessages) {
+            throw new ApiException(409, "职责候选试运行包含未授权的共享团队消息");
+        }
+        List<Map<String, Object>> teamOperations = store.list("teamOperation").stream()
+            .filter(item -> trialId.equals(str(item, "agentDefinitionTrialId"))
+                || trialRunIds.contains(str(item, "agentRunId"))
+                || trialSubtaskIds.contains(str(item, "target")))
+            .sorted(Comparator.comparing((Map<String, Object> item) -> str(item, "createdAt")).thenComparing(item -> str(item, "id")))
+            .toList();
+        if (!delegatePermitted) {
+            if (!trialSubtasks.isEmpty() || !relatedRuns.isEmpty() || !teamOperations.isEmpty()) {
+                throw new ApiException(409, "未授权委派的试运行包含副任务或团队操作记录");
+            }
+            if (version >= 3) {
+                verifySpawnedCounter(trial, task, 0, requireSpawnedAfterRecorded);
+            }
+            return new DelegationAudit(Set.of(), List.of(), List.of());
+        }
+        verifySpawnedCounter(trial, task, trialSubtasks.size(), requireSpawnedAfterRecorded);
+        if (relatedRuns.size() != trialSubtasks.size()) {
+            throw new ApiException(409, "试运行副任务与子 AgentRun 数量不一致");
+        }
+        if (str(parentRun, "teamId").isBlank() || !str(parentRun, "teamId").equals(str(task, "teamId")) || num(parentRun, "depth", -1) != 0) {
+            throw new ApiException(409, "试运行父运行缺少根团队归属或层级");
+        }
+        List<Map<String, Object>> fixedDefinitions = objects(map(task, "collaboration").get("definitions"));
+        Set<String> delegateCallKeys = new LinkedHashSet<>();
+        Map<String, Map<String, Object>> subtasksById = new LinkedHashMap<>();
+        Map<String, Integer> delegateSequences = new LinkedHashMap<>();
+        Set<String> succeededSubtasksWithWriteReceipt = new LinkedHashSet<>();
+        Set<String> covered = new LinkedHashSet<>();
+        List<Map<String, Object>> subtaskProofs = new ArrayList<>();
+        for (Map<String, Object> subtask : trialSubtasks) {
+            String subtaskId = str(subtask, "id");
+            String childRunId = str(subtask, "agentRunId");
+            subtasksById.put(subtaskId, subtask);
+            if (!taskId.equals(str(subtask, "taskId")) || !taskId.equals(str(subtask, "rootTaskId"))
+                    || !parentRunId.equals(str(subtask, "parentRunId")) || !str(subtask, "parentSubtaskId").isBlank()
+                    || !str(parentRun, "teamId").equals(str(subtask, "teamId")) || num(subtask, "depth", -1) != 1
+                    || !subtask.containsKey("endedAt") || ACTIVE_RUN_STATES.contains(str(subtask, "state"))
+                    || "UNKNOWN".equals(str(subtask, "state"))) {
+                throw new ApiException(409, "试运行直接副任务归属、层级或终态不完整");
+            }
+            requireTrialSource(trial, subtask);
+            String delegateKey = str(subtask, "requestId") + ":" + str(subtask, "toolCallId");
+            if (!delegateCallKeys.add(delegateKey)) {
+                throw new ApiException(409, "试运行副任务的模型调用来源重复");
+            }
+            Map<String, Object> delegateRequest = parentRequests.stream()
+                .filter(request -> str(request, "id").equals(str(subtask, "requestId")) && "SUCCEEDED".equals(str(request, "state")))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(409, "试运行副任务缺少父运行的成功委派请求"));
+            String delegationArgumentsDigest = str(subtask, "delegationArgumentsDigest");
+            boolean hasDelegateToolCall = objects(delegateRequest.get("toolCallSources")).stream()
+                .anyMatch(source -> str(subtask, "toolCallId").equals(str(source, "toolCallId"))
+                    && "delegate_agent".equals(str(source, "toolName"))
+                    && delegationArgumentsDigest.equals(str(source, "argumentsDigest")));
+            if (!delegationArgumentsDigest.matches("[0-9a-f]{64}") || !hasDelegateToolCall) {
+                throw new ApiException(409, "试运行副任务缺少原 delegate_agent 工具身份或参数摘要");
+            }
+            delegateSequences.put(subtaskId, num(delegateRequest, "sequence", 0));
+            Map<String, Object> fixedDefinition = fixedDefinitions.stream()
+                .filter(definition -> str(subtask, "definitionId").equals(str(definition, "id")))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(409, "试运行副任务引用了非固定的职责定义"));
+            Map<String, Object> fixedRoute = map(fixedDefinition, "routeSnapshot");
+            int childMaxCalls = num(subtask, "maxCalls", 0);
+            if (num(subtask, "definitionVersion", -1) != num(fixedDefinition, "version", -2)
+                    || !str(subtask, "role").equals(str(fixedDefinition, "role"))
+                    || !str(subtask, "routeId").equals(str(fixedRoute, "id"))
+                    || num(subtask, "routeVersion", -1) != num(fixedRoute, "version", -2)
+                    || !"API".equals(str(subtask, "engine")) || !"API".equals(str(fixedRoute, "engine"))
+                    || !BudgetPolicy.matchesLocks(fixedRoute, map(task, "locks"))
+                    || childMaxCalls < 1 || childMaxCalls > num(fixedDefinition, "maxCalls", 8)) {
+                throw new ApiException(409, "试运行副任务的定义版本、固定路由或调用上限不符");
+            }
+            Map<String, Object> expectedChildPermissions = narrowedTrialChildPermissions(map(trial, "permissions"), fixedDefinition, map(subtask, "request"));
+            Map<String, Object> childPermissions = map(subtask, "permissions");
+            if (AgentPermissions.has(childPermissions, "delegate") || AgentPermissions.has(childPermissions, "mcp")
+                    || !digest(expectedChildPermissions).equals(digest(childPermissions))) {
+                throw new ApiException(409, "试运行副任务权限未按单层交集严格收窄");
+            }
+            for (String dependencyId : strings(subtask.get("dependsOn"))) {
+                if (subtaskId.equals(dependencyId) || !trialSubtaskIds.contains(dependencyId)) {
+                    throw new ApiException(409, "试运行副任务依赖越出同父直接委派集合");
+                }
+            }
+            String childWorkspace = str(subtask, "workspace");
+            if (!childWorkspace.isBlank() && (childWorkspace.equals(str(task, "workspace")) || childWorkspace.equals(parentWorkspace))) {
+                throw new ApiException(409, "试运行副任务未与根现场及父试运行副本隔离");
+            }
+            Map<String, Object> childRun = relatedRuns.stream()
+                .filter(run -> childRunId.equals(str(run, "id")))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(409, "试运行副任务缺少对应子 AgentRun"));
+            if (!"SUBAGENT".equals(str(childRun, "kind")) || !subtaskId.equals(str(childRun, "subtaskId"))
+                    || !parentRunId.equals(str(childRun, "parentRunId")) || num(childRun, "depth", -1) != 1
+                    || !str(parentRun, "teamId").equals(str(childRun, "teamId"))
+                    || !str(subtask, "state").equals(str(childRun, "state"))
+                    || !str(subtask, "definitionId").equals(str(childRun, "definitionId"))
+                    || num(subtask, "definitionVersion", -1) != num(childRun, "definitionVersion", -2)
+                    || !str(subtask, "routeId").equals(str(childRun, "routeId"))
+                    || num(subtask, "routeVersion", -1) != num(childRun, "routeVersion", -2)
+                    || !digest(childPermissions).equals(digest(childRun.get("permissions")))) {
+                throw new ApiException(409, "试运行子 AgentRun 与副任务账本不一致");
+            }
+            requireTrialSource(trial, childRun);
+            List<Map<String, Object>> childRequests = store.list("modelRequest").stream()
+                .filter(request -> childRunId.equals(str(request, "agentRunId")))
+                .sorted(Comparator.comparingInt(request -> num(request, "sequence", 0)))
+                .toList();
+            if (childRequests.size() != num(childRun, "calls", -1) || childRequests.size() > childMaxCalls) {
+                throw new ApiException(409, "试运行子请求计数或调用上限不符");
+            }
+            for (Map<String, Object> childRequest : childRequests) {
+                if ("DISPATCHING".equals(str(childRequest, "state")) || "UNKNOWN".equals(str(childRequest, "state"))
+                        || !taskId.equals(str(childRequest, "taskId"))
+                        || !str(subtask, "routeId").equals(str(childRequest, "routeId"))
+                        || num(subtask, "routeVersion", -1) != num(childRequest, "routeVersion", -2)) {
+                    throw new ApiException(409, "试运行子请求未收尾或路由来源不符");
+                }
+                requireTrialSource(trial, childRequest);
+            }
+            List<Map<String, Object>> childOperations = store.list("operation").stream()
+                .filter(operation -> childRunId.equals(str(operation, "agentRunId")))
+                .sorted(Comparator.comparing((Map<String, Object> item) -> str(item, "createdAt")).thenComparing(item -> str(item, "id")))
+                .toList();
+            List<Map<String, Object>> childOperationProofs = new ArrayList<>();
+            for (Map<String, Object> childOperation : childOperations) {
+                String opKind = str(childOperation, "kind");
+                if (!Set.of("SUBAGENT_SNAPSHOT", "SUBAGENT_DEPENDENCIES", "SUBAGENT_MODEL").contains(opKind)
+                        || ACTIVE_OPERATION_STATES.contains(str(childOperation, "state"))
+                        || "UNKNOWN".equals(str(childOperation, "state"))) {
+                    throw new ApiException(409, "试运行子操作类型或终态不完整");
+                }
+                requireTrialSource(trial, childOperation);
+                Map<String, Object> childLease = null;
+                if (!str(childOperation, "workerLeaseId").isBlank()) {
+                    childLease = store.get("workerLease", str(childOperation, "workerLeaseId"));
+                    if (!"operation".equals(str(childLease, "operationKind"))
+                            || !str(childOperation, "id").equals(str(childLease, "operationId"))
+                            || !childRunId.equals(str(childLease, "agentRunId"))
+                            || !subtaskId.equals(str(childLease, "subjectId"))
+                            || !"RELEASED".equals(str(childLease, "state"))
+                            || !"CONFIRMED".equals(str(childLease, "stopState"))) {
+                        throw new ApiException(409, "试运行子操作 Worker 租约未完整释放确认");
+                    }
+                    requireTrialSource(trial, childLease);
+                }
+                childOperationProofs.add(obj("operation", childOperation, "lease", childLease));
+            }
+            List<Map<String, Object>> waitReceipts = objects(subtask.get("waitReceipts"));
+            String expectedWaitArgsDigest = SourceRetrievalDiagnostics.canonicalDigest(obj("subtaskId", subtaskId));
+            for (Map<String, Object> waitReceipt : waitReceipts) {
+                Map<String, Object> waitRequest = parentRequests.stream()
+                    .filter(request -> str(request, "id").equals(str(waitReceipt, "requestId")) && "SUCCEEDED".equals(str(request, "state")))
+                    .findFirst()
+                    .orElseThrow(() -> new ApiException(409, "副任务等待回执缺少父运行的成功请求"));
+                if (num(waitRequest, "sequence", 0) <= num(delegateRequest, "sequence", 0)) {
+                    throw new ApiException(409, "副任务等待回执次序早于委派请求");
+                }
+                boolean matchingWaitCall = objects(waitRequest.get("toolCallSources")).stream()
+                    .anyMatch(source -> str(waitReceipt, "toolCallId").equals(str(source, "toolCallId"))
+                        && "wait_agent".equals(str(source, "toolName"))
+                        && expectedWaitArgsDigest.equals(str(source, "argumentsDigest")));
+                if (!matchingWaitCall || !str(subtask, "state").equals(str(waitReceipt, "agentState"))
+                        || !str(subtask, "resultVersion").equals(str(waitReceipt, "resultVersion"))
+                        || !str(subtask, "evidenceId").equals(str(waitReceipt, "evidenceId"))) {
+                    throw new ApiException(409, "副任务等待回执与原模型调用或结束事实不符");
+                }
+            }
+            Map<String, Object> childEvidence = null;
+            String childJournalDigest = "";
+            if ("SUCCEEDED".equals(str(subtask, "state"))) {
+                if (str(subtask, "evidenceId").isBlank() || childWorkspace.isBlank() || str(subtask, "baseWorkspace").isBlank()
+                        || childRequests.isEmpty() || childRequests.stream().anyMatch(request -> !"SUCCEEDED".equals(str(request, "state"))
+                            || "CONTEXT_COMPACTION".equals(str(request, "requestKind")) && !"APPLIED".equals(str(map(request, "contextCompaction"), "status")))) {
+                    throw new ApiException(409, "成功试运行副任务缺少证据、独立副本或成功请求");
+                }
+                childEvidence = store.get("evidence", str(subtask, "evidenceId"));
+                if (!"PASSED".equals(str(childEvidence, "status")) || !"SUBAGENT".equals(str(childEvidence, "kind"))
+                        || !childRunId.equals(str(childEvidence, "agentRunId")) || !subtaskId.equals(str(childEvidence, "subtaskId"))
+                        || str(childEvidence, "output").isBlank()
+                        || !str(subtask, "resultVersion").equals(str(childEvidence, "version"))
+                        || !str(subtask, "resultVersion").equals(str(childRun, "resultVersion"))
+                        || !str(subtask, "resultVersion").equals(runtime.fingerprint(childWorkspace))
+                        || !AgentPermissions.has(childPermissions, "write") && !str(subtask, "inputVersion").equals(str(subtask, "resultVersion"))
+                        || !runtime.delegationChanges(str(subtask, "baseWorkspace"), childWorkspace, childPermissions).equals(strings(childEvidence.get("changedPaths")))) {
+                    throw new ApiException(409, "成功试运行副任务证据或现场文件范围核对失败");
+                }
+                requireTrialSource(trial, childEvidence);
+                String childEvidenceId = str(childEvidence, "id");
+                String modelOpId = str(childEvidence, "operationId");
+                boolean hasSnapshotOp = childOperations.stream().anyMatch(op -> "SUBAGENT_SNAPSHOT".equals(str(op, "kind"))
+                    && "ACKNOWLEDGED".equals(str(op, "state")) && !str(op, "workerLeaseId").isBlank()
+                    && parentWorkspace.equals(str(op, "target")));
+                boolean hasModelOp = childOperations.stream().anyMatch(op -> modelOpId.equals(str(op, "id"))
+                    && "SUBAGENT_MODEL".equals(str(op, "kind")) && "ACKNOWLEDGED".equals(str(op, "state"))
+                    && !str(op, "workerLeaseId").isBlank() && childEvidenceId.equals(str(op, "evidenceId"))
+                    && childWorkspace.equals(str(op, "target")));
+                boolean hasDependencyOp = strings(subtask.get("dependsOn")).isEmpty()
+                    || childOperations.stream().anyMatch(op -> "SUBAGENT_DEPENDENCIES".equals(str(op, "kind"))
+                        && "ACKNOWLEDGED".equals(str(op, "state")) && !str(op, "workerLeaseId").isBlank());
+                if (!hasSnapshotOp || !hasModelOp || !hasDependencyOp) {
+                    throw new ApiException(409, "成功试运行副任务缺少完整准备与模型 Worker 回执");
+                }
+                if (auditChildToolJournal(childWorkspace, childRequests, childPermissions)) {
+                    succeededSubtasksWithWriteReceipt.add(subtaskId);
+                }
+                childJournalDigest = journalDigest(childWorkspace);
+                if (!waitReceipts.isEmpty()) {
+                    covered.add("delegate");
+                }
+            } else if (!str(subtask, "evidenceId").isBlank()) {
+                childEvidence = store.get("evidence", str(subtask, "evidenceId"));
+                requireTrialSource(trial, childEvidence);
+                if (!childWorkspace.isBlank()) {
+                    childJournalDigest = journalDigest(childWorkspace);
+                }
+            }
+            subtaskProofs.add(obj("subtask", subtask, "agentRun", childRun, "evidence", childEvidence,
+                "requests", childRequests, "operations", childOperationProofs, "toolJournalDigest", childJournalDigest));
+        }
+        List<Map<String, Object>> teamOperationProofs = new ArrayList<>();
+        for (Map<String, Object> teamOperation : teamOperations) {
+            String targetId = str(teamOperation, "target");
+            Map<String, Object> targetSubtask = subtasksById.get(targetId);
+            if (!"ADOPT_SUBAGENT".equals(str(teamOperation, "kind")) || !parentRunId.equals(str(teamOperation, "agentRunId"))
+                    || targetSubtask == null || !AgentPermissions.has(map(trial, "permissions"), "write")
+                    || ACTIVE_OPERATION_STATES.contains(str(teamOperation, "state"))
+                    || "UNKNOWN".equals(str(teamOperation, "state"))) {
+                throw new ApiException(409, "试运行团队采纳操作归属或终态无效");
+            }
+            requireTrialSource(trial, teamOperation);
+            Map<String, Object> adoptRequest = parentRequests.stream()
+                .filter(request -> str(request, "id").equals(str(teamOperation, "requestId")) && "SUCCEEDED".equals(str(request, "state")))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(409, "试运行采纳操作缺少父运行的成功请求"));
+            String expectedAdoptArgsDigest = SourceRetrievalDiagnostics.canonicalDigest(obj("subtaskId", targetId));
+            boolean matchingAdoptCall = objects(adoptRequest.get("toolCallSources")).stream()
+                .anyMatch(source -> str(teamOperation, "toolCallId").equals(str(source, "toolCallId"))
+                    && "adopt_agent_changes".equals(str(source, "toolName"))
+                    && expectedAdoptArgsDigest.equals(str(source, "argumentsDigest")));
+            if (!matchingAdoptCall || num(adoptRequest, "sequence", 0) <= delegateSequences.getOrDefault(targetId, Integer.MAX_VALUE)) {
+                throw new ApiException(409, "试运行采纳操作与原模型工具调用不符");
+            }
+            Map<String, Object> teamLease = null;
+            if (!str(teamOperation, "workerLeaseId").isBlank()) {
+                teamLease = store.get("workerLease", str(teamOperation, "workerLeaseId"));
+                if (!"teamOperation".equals(str(teamLease, "operationKind"))
+                        || !str(teamOperation, "id").equals(str(teamLease, "operationId"))
+                        || !parentRunId.equals(str(teamLease, "agentRunId"))
+                        || !targetId.equals(str(teamLease, "subjectId"))
+                        || !parentWorkspace.equals(str(teamLease, "workingDirectory"))
+                        || !"RELEASED".equals(str(teamLease, "state"))
+                        || !"CONFIRMED".equals(str(teamLease, "stopState"))) {
+                    throw new ApiException(409, "试运行采纳操作 Worker 租约未完整释放确认");
+                }
+                requireTrialSource(trial, teamLease);
+            }
+            if ("ACKNOWLEDGED".equals(str(teamOperation, "state"))) {
+                Map<String, Object> facts = map(teamOperation, "facts");
+                Map<String, Object> observation = map(teamOperation, "observation");
+                if (teamLease == null || !"SUCCEEDED".equals(str(targetSubtask, "state"))
+                        || !"ADOPTED".equals(str(targetSubtask, "integrationState"))
+                        || !AgentPermissions.has(map(targetSubtask, "permissions"), "write")
+                        || !parentWorkspace.equals(str(facts, "targetWorkspace"))
+                        || !str(targetSubtask, "resultVersion").equals(str(facts, "resultVersion"))
+                        || !"ACKNOWLEDGED".equals(str(observation, "state"))
+                        || str(observation, "resultVersion").isBlank()) {
+                    throw new ApiException(409, "试运行采纳成功回执与副任务成果不一致");
+                }
+                List<String> writtenPaths = strings(observation.get("writtenPaths"));
+                if (!writtenPaths.isEmpty()) {
+                    boolean validPaths = writtenPaths.stream().allMatch(path ->
+                        AgentPermissions.permits(map(trial, "permissions"), "write", path)
+                            && AgentPermissions.permits(map(targetSubtask, "permissions"), "write", path));
+                    if (!validPaths || !succeededSubtasksWithWriteReceipt.contains(targetId)) {
+                        throw new ApiException(409, "试运行采纳写入路径越界或缺少副任务原写入账本");
+                    }
+                    covered.add("write");
+                }
+            }
+            teamOperationProofs.add(obj("teamOperation", teamOperation, "lease", teamLease));
+        }
+        return new DelegationAudit(covered, subtaskProofs, teamOperationProofs);
+    }
+
+    private boolean auditChildToolJournal(String childWorkspace, List<Map<String, Object>> childRequests, Map<String, Object> childPermissions) {
+        Map<String, Object> journal;
+        try {
+            journal = runtime.fileToolJournal(childWorkspace);
+        } catch (RuntimeException failure) {
+            throw new ApiException(409, "试运行副任务工具账本无法完整核对");
+        }
+        boolean confirmedWrite = false;
+        for (Map<String, Object> receipt : objects(journal.get("operations"))) {
+            if (!"CONFIRMED".equals(str(receipt, "state"))) {
+                continue;
+            }
+            String tool = str(receipt, "tool");
+            Map<String, Object> request = childRequests.stream()
+                .filter(value -> str(value, "id").equals(str(receipt, "modelRequestId")) && "SUCCEEDED".equals(str(value, "state")))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(409, "副任务工具回执缺少对应成功模型请求"));
+            boolean matchingSource = objects(request.get("toolCallSources")).stream()
+                .anyMatch(source -> str(receipt, "toolCallId").equals(str(source, "toolCallId")) && tool.equals(str(source, "toolName")));
+            if (!matchingSource) {
+                throw new ApiException(409, "副任务工具回执缺少原工具调用身份");
+            }
+            if (Set.of("write_file", "delete_file").contains(tool)) {
+                if (!AgentPermissions.has(childPermissions, "write")) {
+                    throw new ApiException(409, "只读副任务包含写入工具回执");
+                }
+                confirmedWrite = true;
+            }
+        }
+        return confirmedWrite;
+    }
+
+    private void verifySpawnedCounter(Map<String, Object> trial, Map<String, Object> task, int subtaskCount, boolean requireSpawnedAfterRecorded) {
+        if (!hasNonNegativeInteger(trial, "collaborationSpawnedBefore")) {
+            throw new ApiException(409, "试运行缺少委派前的累计配额记录");
+        }
+        int before = num(trial, "collaborationSpawnedBefore", -1);
+        int expectedAfter = before + subtaskCount;
+        int currentSpawned = num(map(task, "collaboration"), "spawned", -1);
+        if (requireSpawnedAfterRecorded) {
+            if (!hasNonNegativeInteger(trial, "collaborationSpawnedAfter") || num(trial, "collaborationSpawnedAfter", -1) != expectedAfter) {
+                throw new ApiException(409, "试运行委派计数与实际创建的直接副任务数量不一致");
+            }
+            if (currentSpawned < expectedAfter
+                    || str(trial, "taskExecutionId").equals(str(task, "taskExecutionId")) && currentSpawned != expectedAfter) {
+                throw new ApiException(409, "样例根任务累计委派计数与试运行记录不一致");
+            }
+        } else if (currentSpawned != expectedAfter) {
+            throw new ApiException(409, "试运行收束时的累计委派计数与直接副任务数量不一致");
+        }
+    }
+
+    private void requireTrialSource(Map<String, Object> trial, Map<String, Object> entity) {
+        for (String key : TRIAL_SOURCE_KEYS) {
+            String expected = "agentDefinitionTrialId".equals(key) ? str(trial, "id") : str(trial, key);
+            if (expected.isBlank() || !expected.equals(str(entity, key))) {
+                throw new ApiException(409, "试运行副任务或操作缺少原根与候选来源");
+            }
+        }
+    }
+
+    private void requireDelegatedDefinitionsCurrent(Map<String, Object> trial, Map<String, Object> task) {
+        String trialId = str(trial, "id");
+        List<Map<String, Object>> subtasks = store.list("subtask").stream()
+            .filter(item -> trialId.equals(str(item, "agentDefinitionTrialId")))
+            .toList();
+        for (Map<String, Object> subtask : subtasks) {
+            Map<String, Object> liveDefinition = store.find("agentDefinition", str(subtask, "definitionId"));
+            Map<String, Object> liveRoute = store.find("route", str(subtask, "routeId"));
+            if (liveDefinition == null || !bool(liveDefinition, "enabled", false)
+                    || num(liveDefinition, "version", -1) != num(subtask, "definitionVersion", -2)
+                    || liveRoute == null || !bool(liveRoute, "enabled", false)
+                    || !"API".equals(str(liveRoute, "engine"))
+                    || num(liveRoute, "version", -1) != num(subtask, "routeVersion", -2)
+                    || !BudgetPolicy.matchesLocks(liveRoute, map(task, "locks"))) {
+                throw new ApiException(409, "试运行依赖的副 Agent 定义或固定路由已变化、停用或不满足根锁定");
+            }
+        }
+    }
+
+    private List<Map<String, Object>> subtaskDetails(Map<String, Object> trial) {
+        String trialId = str(trial, "id");
+        if (trialId.isBlank()) {
+            return List.of();
+        }
+        return store.list("subtask").stream()
+            .filter(item -> trialId.equals(str(item, "agentDefinitionTrialId")))
+            .sorted(Comparator.comparing((Map<String, Object> item) -> str(item, "createdAt")).thenComparing(item -> str(item, "id")))
+            .map(item -> {
+                Map<String, Object> visible = new LinkedHashMap<>(item);
+                visible.remove("workspace");
+                visible.remove("baseWorkspace");
+                visible.remove("request");
+                String evidenceId = str(item, "evidenceId");
+                if (!evidenceId.isBlank() && store.find("evidence", evidenceId) != null) {
+                    visible.put("evidence", store.get("evidence", evidenceId));
+                }
+                String childRunId = str(item, "agentRunId");
+                List<Map<String, Object>> childRequests = childRunId.isBlank() ? List.of() : store.list("modelRequest").stream()
+                    .filter(request -> childRunId.equals(str(request, "agentRunId")))
+                    .sorted(Comparator.comparingInt(request -> num(request, "sequence", 0)))
+                    .toList();
+                visible.put("requests", childRequests);
+                return visible;
+            })
+            .toList();
     }
 
     private boolean verifiedCommand(Map<String, Object> trial, Map<String, Object> receipt) {
@@ -417,16 +904,91 @@ final class AgentDefinitionTrials {
         if (value == null) return 1;
         if (!(value instanceof Integer || value instanceof Long)) throw new ApiException(409, "职责试运行协议版本无效");
         long version = ((Number) value).longValue();
-        if (version != 1 && version != 2) throw new ApiException(409, "职责试运行协议版本无效");
+        if (version != 1 && version != 2 && version != 3) throw new ApiException(409, "职责试运行协议版本无效");
         return (int) version;
     }
 
     private static Set<String> supported(Map<String, Object> candidate) {
-        return protocol(candidate) == 1 ? LEGACY_SUPPORTED : SUPPORTED;
+        return switch (protocol(candidate)) {
+            case 1 -> LEGACY_SUPPORTED;
+            case 2 -> V2_SUPPORTED;
+            default -> SUPPORTED;
+        };
     }
 
     private static String coverageNote(Map<String, Object> candidate) {
-        return protocol(candidate) == 1 ? LEGACY_COVERAGE_NOTE : COVERAGE_NOTE;
+        return switch (protocol(candidate)) {
+            case 1 -> LEGACY_COVERAGE_NOTE;
+            case 2 -> V2_COVERAGE_NOTE;
+            default -> COVERAGE_NOTE;
+        };
+    }
+
+    private static String uncoveredMessage(Map<String, Object> candidate) {
+        return switch (protocol(candidate)) {
+            case 1 -> "候选包含未覆盖的能力，命令、委派和 MCP 尚不能发布";
+            case 2 -> "候选包含未覆盖的能力，未验证能力、委派和 MCP 尚不能发布";
+            default -> "候选包含未覆盖的能力，未验证能力与 MCP 尚不能发布";
+        };
+    }
+
+    private static List<String> rootAuthorizedCapabilities(Map<String, Object> task, int protocolVersion) {
+        List<String> contractPermissions = strings(map(task, "contract").get("permissions"));
+        if (protocolVersion < 3) {
+            return contractPermissions;
+        }
+        Set<String> capabilities = new LinkedHashSet<>(contractPermissions);
+        if (bool(map(task, "collaboration"), "enabled", false) && !str(task, "teamId").isBlank()) {
+            capabilities.add("delegate");
+        } else {
+            capabilities.remove("delegate");
+        }
+        return AgentPermissions.capabilities(new ArrayList<>(capabilities));
+    }
+
+    private void requireDelegationReady(Map<String, Object> task, Map<String, Object> permissions) {
+        Map<String, Object> policy = map(task, "collaboration");
+        if (!AgentPermissions.has(permissions, "delegate") || !bool(policy, "enabled", false) || str(task, "teamId").isBlank()
+                || num(policy, "maxDepth", 0) < 1 || num(policy, "maxActive", 0) < 2 || objects(policy.get("definitions")).isEmpty()) {
+            throw new ApiException(403, "委派试运行需要样例已启用协作团队、固定副 Agent 定义与并发深度配额");
+        }
+        if (num(policy, "spawned", 0) >= num(policy, "maxTotal", 0)) {
+            throw new ApiException(409, "样例根任务累计委派配额已用尽，不能执行委派试运行");
+        }
+        boolean hasUsableDefinition = objects(policy.get("definitions")).stream()
+            .anyMatch(definition -> delegationDefinitionUsable(task, permissions, definition));
+        if (!hasUsableDefinition) {
+            throw new ApiException(409, "样例没有启用且满足根锁定的固定 API 副 Agent 定义");
+        }
+    }
+
+    private boolean delegationDefinitionUsable(Map<String, Object> task, Map<String, Object> parentPermissions, Map<String, Object> definition) {
+        Map<String, Object> liveDefinition = store.find("agentDefinition", str(definition, "id"));
+        Map<String, Object> snapshot = map(definition, "routeSnapshot");
+        Map<String, Object> liveRoute = store.find("route", str(snapshot, "id"));
+        if (liveDefinition == null || !bool(liveDefinition, "enabled", false)
+                || num(liveDefinition, "version", -1) != num(definition, "version", -2)
+                || liveRoute == null || !bool(liveRoute, "enabled", false)
+                || !"API".equals(str(snapshot, "engine")) || num(liveRoute, "version", -1) != num(snapshot, "version", -2)
+                || !BudgetPolicy.matchesLocks(snapshot, map(task, "locks"))) {
+            return false;
+        }
+        Map<String, Object> narrowed = narrowedTrialChildPermissions(parentPermissions, definition, obj("scope", definition.get("scope")));
+        return !strings(narrowed.get("capabilities")).isEmpty();
+    }
+
+    private static Map<String, Object> narrowedTrialChildPermissions(Map<String, Object> parentPermissions, Map<String, Object> definition, Map<String, Object> request) {
+        Map<String, Object> narrowed = AgentPermissions.narrow(parentPermissions, definition, request);
+        List<String> capabilities = strings(narrowed.get("capabilities")).stream()
+            .filter(capability -> !Set.of("delegate", "mcp").contains(capability))
+            .toList();
+        narrowed.put("capabilities", capabilities);
+        return narrowed;
+    }
+
+    private static boolean hasNonNegativeInteger(Map<String, Object> record, String key) {
+        Object value = record.get(key);
+        return (value instanceof Integer || value instanceof Long) && ((Number) value).longValue() >= 0 && ((Number) value).longValue() <= Integer.MAX_VALUE;
     }
 
     private List<Map<String, Object>> requests(Map<String, Object> trial) {
@@ -470,9 +1032,15 @@ final class AgentDefinitionTrials {
             "baseline", task.get("baseline"), "version", task.get("version"), "workspace", task.get("workspace"));
     }
 
-    private static Map<String, Object> authorization(Map<String, Object> task, Map<String, Object> route) {
+    private static Map<String, Object> authorization(Map<String, Object> task, Map<String, Object> route, int protocolVersion) {
+        Object collaboration = task.get("collaboration");
+        if (protocolVersion >= 3 && collaboration instanceof Map<?, ?>) {
+            Map<String, Object> fixedCollaboration = new LinkedHashMap<>(map(task, "collaboration"));
+            fixedCollaboration.remove("spawned");
+            collaboration = fixedCollaboration;
+        }
         return obj("contract", task.get("contract"), "execution", task.get("execution"), "locks", task.get("locks"), "route", route,
-            "collaboration", task.get("collaboration"), "workflow", task.get("workflow"), "mcpAuthorization", task.get("mcpAuthorization"), "policyVersion", task.get("policyVersion"),
+            "collaboration", collaboration, "workflow", task.get("workflow"), "mcpAuthorization", task.get("mcpAuthorization"), "policyVersion", task.get("policyVersion"),
             "userStopRequestId", task.get("userStopRequestId"),
             "budgetLimits", obj("maxCalls", map(task, "budget").get("maxCalls"), "reserveCalls", map(task, "budget").get("reserveCalls")));
     }
@@ -486,7 +1054,7 @@ final class AgentDefinitionTrials {
     private String candidateDigest(Map<String, Object> candidate) {
         Map<String, Object> content = obj("definitionId", candidate.get("definitionId"), "expectedBaseVersion", candidate.get("expectedBaseVersion"),
             "source", candidate.get("source"), "sourceVersion", candidate.get("sourceVersion"), "definition", candidate.get("definition"));
-        if (protocol(candidate) == 2) content.put("protocolVersion", 2);
+        if (protocol(candidate) >= 2) content.put("protocolVersion", protocol(candidate));
         return digest(content);
     }
     private String digest(Object value) { return WorkflowDsl.digest(obj("value", value), mapper); }

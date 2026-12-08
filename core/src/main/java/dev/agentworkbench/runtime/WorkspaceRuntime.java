@@ -1875,7 +1875,8 @@ public class WorkspaceRuntime {
                 receiptFile = receipts.resolve(process.pid() + ".json");
                 writeMetadataAtomic(receiptFile, json.writeValueAsBytes(object("pid", process.pid(), "workspace", cwd.toString(), "startedAt", process.info().startInstant().map(Object::toString).orElse(""), "state", "RUNNING")));
             }
-            Thread reader = Thread.ofVirtual().start(() -> {
+            // 原生管道的阻塞读取使用平台线程，避免并发命令耗尽虚拟线程载体。
+            Thread reader = Thread.ofPlatform().daemon(true).name("workspace-stdout-" + active.pid()).start(() -> {
                 if (binaryOutput != null) {
                     try (InputStream stream = active.getInputStream()) {
                         byte[] buffer = new byte[4096]; int count;
@@ -1899,7 +1900,7 @@ public class WorkspaceRuntime {
                     }
                 } catch (IOException exception) { streamFailure.compareAndSet(null, exception); }
             });
-            Thread errorReader = Thread.ofVirtual().start(() -> {
+            Thread errorReader = Thread.ofPlatform().daemon(true).name("workspace-stderr-" + active.pid()).start(() -> {
                 try (Reader stream = new InputStreamReader(active.getErrorStream(), StandardCharsets.UTF_8)) {
                     char[] buffer = new char[4096]; int count;
                     while ((count = stream.read(buffer)) != -1) {

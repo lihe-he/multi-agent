@@ -933,27 +933,33 @@ public class WorkbenchEngine {
             Map<String, Object> operation = store.beginOperation(taskId, "agent-definition-trial", "AGENT_DEFINITION_TRIAL_MODEL", workspace, runId);
             executionWorker.dispatch(str(operation, "id"), workspace, obj("agentDefinitionTrialId", trialId));
             Map<String, Object> route = new LinkedHashMap<>(map(trial, "routeSnapshot"));
-            boolean commandTrial = num(trial, "protocolVersion", 1) == 2 && AgentPermissions.has(map(trial, "permissions"), "verify");
+            int protocolVersion = num(trial, "protocolVersion", 1);
+            boolean commandTrial = protocolVersion >= 2 && AgentPermissions.has(map(trial, "permissions"), "verify");
+            boolean delegateTrial = protocolVersion >= 3 && AgentPermissions.has(map(trial, "permissions"), "delegate");
             route.put("allowedCommands", commandTrial ? map(map(trial, "inputs"), "contract").get("commands") : List.of());
             session = teams.session(taskId, runId, workspace, route, () -> cancelled(control), 900);
             TeamCoordinator.Session active = session;
             AtomicBoolean denied = new AtomicBoolean();
             RequestObservation observer = new RequestObservation(store, catalog, taskId, runId, false, active::stopped, denied, active::checkCurrent, active, num(trial, "maxCalls", 1));
-            String prompt = "阶段 kind=AGENT_DEFINITION_TRIAL。你正在独立副本执行职责候选试运行，不是原根计划，不能提交、推送、发布、MCP、委派或团队消息。"
+            String prompt = "阶段 kind=AGENT_DEFINITION_TRIAL。你正在独立副本执行职责候选试运行，不是原根计划，不能提交、推送、发布、MCP 或团队消息。"
+                + (delegateTrial ? "仅允许单层受控委派、等待直接副任务并在具备写入权限时采纳副本内成果，禁止递归委派。" : "不能委派副任务。")
                 + (commandTrial ? "仅能执行原完成约定中明确批准的验证命令。" : "不能调用命令。")
                 + "\n完整候选职责与交付要求：" + mapper.writeValueAsString(candidate.get("definition"))
                 + "\n样例目标与原完成约定、规则来源：" + mapper.writeValueAsString(trial.get("inputs"))
                 + "\n实际授权与文件范围交集：" + mapper.writeValueAsString(trial.get("permissions"))
+                + (delegateTrial ? "\n原授权固定副 Agent 定义摘要：" + mapper.writeValueAsString(objects(map(map(trial, "authorization"), "collaboration").get("definitions")).stream()
+                    .map(definition -> obj("id", definition.get("id"), "name", definition.get("name"), "capabilities", definition.get("capabilities"), "scope", definition.get("scope"), "maxCalls", definition.get("maxCalls"))).toList()) : "")
                 + "\n请用实际工具核对所声明且获授权的能力，最终返回原始依据与适用性限制；没有使用的能力保持未验证。";
             Map<String, Object> result = runtime.runWithMcp(route, catalog.credential(str(route, "id"), num(route, "version", 1)), workspace, prompt,
                 !AgentPermissions.has(map(trial, "permissions"), "write"), List.of("**"), active::stopped,
                 text -> log(taskId, "agent-definition-trial", text), observer, List.of(), alias -> obj("state", "REJECTED", "error", "试运行未提供外部 MCP"));
+            result = settleTrialChildren(session, result, control, denied.get());
             String version = runtime.fingerprint(workspace);
             Map<String, Object> evidence = evidence("agent-definition-trial", "AGENT_DEFINITION_TRIAL", version, "", result);
             evidence.putAll(obj("inputVersion", before, "candidateDigest", candidate.get("digest"), "changedPaths", List.of(), "coveredCapabilities", List.of()));
             if (!before.equals(runtime.fingerprint(rootWorkspace)) || !AgentPermissions.has(map(trial, "permissions"), "write") && !before.equals(version)) {
                 evidence.put("status", "UNKNOWN");
-            } else {
+            } else if (!"UNKNOWN".equals(str(evidence, "status"))) {
                 try {
                     evidence.put("changedPaths", runtime.delegationChanges(str(copy, "baseWorkspace"), workspace, map(trial, "permissions")));
                     evidence.put("coveredCapabilities", agentDefinitionTrials.coverage(trial, workspace));
@@ -976,12 +982,61 @@ public class WorkbenchEngine {
                 if (!Set.of("SUCCEEDED", "FAILED", "UNKNOWN", "CANCELLED", "PAUSED", "BUDGET_EXHAUSTED").contains(str(currentRun, "state"))) store.finishAgentRun(runId, state, safeMessage(failure));
                 Map<String, Object> failedTrial = store.get("agentDefinitionTrial", trialId);
                 failedTrial.putAll(obj("state", state, "reason", safeMessage(failure), "endedAt", now(), "budgetAfter", store.get("task", taskId).get("budget")));
+                if (num(failedTrial, "protocolVersion", 1) >= 3) {
+                    failedTrial.put("collaborationSpawnedAfter", num(map(store.get("task", taskId), "collaboration"), "spawned", 0));
+                }
                 store.put("agentDefinitionTrial", failedTrial);
             }
             throw failure;
         } finally {
             if (session != null) { session.stopChildren(); session.requireStoppedChildren(); }
             executionWorker.settleRun(runId);
+        }
+    }
+
+    /**
+     * 汇总试运行结果前先收束全部直接副任务，避免未收尾子运行干扰覆盖核验或租约释放。
+     */
+    private Map<String, Object> settleTrialChildren(TeamCoordinator.Session session, Map<String, Object> result, Control control, boolean budgetDenied) {
+        if ("SUCCEEDED".equals(str(result, "status")) && !budgetDenied && !cancelled(control)) {
+            try {
+                session.settle();
+                return result;
+            } catch (CancellationException stoppedWhileWaiting) {
+                session.stopChildren();
+                try {
+                    session.requireStoppedChildren();
+                    Map<String, Object> updated = new LinkedHashMap<>(result);
+                    updated.put("status", session.hasUnknownChildren() ? "UNKNOWN" : "CANCELLED");
+                    return updated;
+                } catch (Exception stopFailure) {
+                    Map<String, Object> updated = new LinkedHashMap<>(result);
+                    updated.put("status", "UNKNOWN");
+                    return updated;
+                }
+            } catch (Exception childUnknown) {
+                session.stopChildren();
+                try {
+                    session.requireStoppedChildren();
+                } catch (Exception ignored) { }
+                Map<String, Object> updated = new LinkedHashMap<>(result);
+                updated.put("status", "UNKNOWN");
+                return updated;
+            }
+        }
+        session.stopChildren();
+        try {
+            session.requireStoppedChildren();
+            if (session.hasUnknownChildren()) {
+                Map<String, Object> updated = new LinkedHashMap<>(result);
+                updated.put("status", "UNKNOWN");
+                return updated;
+            }
+            return result;
+        } catch (Exception stopFailure) {
+            Map<String, Object> updated = new LinkedHashMap<>(result);
+            updated.put("status", "UNKNOWN");
+            return updated;
         }
     }
 

@@ -1,5 +1,13 @@
 # 版本记录
 
+## 0.2.0-alpha.67 开发候选：单层受控委派试运行（本机验收完成）
+
+新职责候选使用 v3 协议，增加固定 API 副 Agent 的单层委派、显式等待和按写入权限采纳。父子均使用独立副本，子任务移除 delegate/mcp，能力交集与原根开发预算继续约束全部调用。发布核验真实子成果、父等待/采纳来源、固定定义和路由版本、累计委派变化及 Worker 完整收尾；v1/v2 历史协议保持。
+
+原生命令 stdout/stderr 使用独立命名守护平台线程读取，避免阻塞管道读占用虚拟线程载体。
+
+候选生产 Web 完整回归 **556/556** 与定向回归 **63/63**、后端职责集成类 **26/26** 通过，零失败、跳过、重试或 flaky；全量首轮的一项测试断言错误经修正后通过重跑，首轮报告保留。完整核心 `clean verify` 已完成，**1,889** 项中 1,858 通过、31 条件跳过、零失败和错误，Maven 构建成功。同一 JAR 的职责 Markdown HTTP **24/24**、原协议 **41/41** 通过，JAR SHA-256 为 `83e93af51923cdcb4180039980179144089fd2711b0791560c74a987139fd65a`。此前 Java 全类间歇失败及超时原样保留，触发原因尚未证实。alpha.67 尚未提交，准确提交的三平台 CI、MCP 职责试运行、完整 T32、外部质量和真实 alpha.66 持久数据库升级仍待完成。准确日志和范围见 [alpha.67 QA](docs/qa/alpha67-agent-definition-delegate-win32.json) 与[实施记录](docs/implementation-status.md)。alpha.66 准确提交的原三平台 CI 已自然成功，见 [alpha.66 CI 回执](docs/qa/alpha66-ci-2e54e04.json)，不归于当前开发候选。
+
 ## 0.2.0-alpha.66 开发候选：Workflow MCP 依赖降级与受控恢复
 
 Workflow 节点的固定 MCP 动作在派发前确认离线（`NOT_SENT` + `SERVICE_UNAVAILABLE`）或收到业务失败回执（`ACKNOWLEDGED` + `isError=true`）时，仅阻塞当前节点（`WAITING_INPUT`）及下游依赖（`BLOCKED`），无关并行分支继续完成并保留证据，根整合与必要验证门禁不跳过。已派发未确认或回执格式非法的动作保持 `UNKNOWN`，阻止 `resume`、`mcp-authorization`、`workflow-restart` 及人工核对后的自动重放。

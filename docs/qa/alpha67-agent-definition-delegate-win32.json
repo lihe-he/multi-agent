@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.67",
+  "recordedAt": "2026-12-08T09:54:56.9348249Z",
+  "platform": "win32",
+  "status": "LOCAL_ACCEPTANCE_PENDING_COMMIT_AND_CI",
+  "baseCommit": "2e54e049d9672afbb427f7d08211714ed81d5386",
+  "sourceState": {
+    "worktree": "uncommitted alpha.67 changes on main",
+    "versionCheck": {
+      "command": "npm run verify:version",
+      "status": "passed"
+    },
+    "diffCheck": {
+      "command": "git diff --check",
+      "status": "passed"
+    }
+  },
+  "java": {
+    "command": "npm run verify:core",
+    "status": "passed",
+    "tests": {
+      "run": 1889,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 31
+    },
+    "build": "Maven clean verify; BUILD SUCCESS",
+    "log": {
+      "path": ".runtime/alpha67-verify-core-01.log",
+      "bytes": 136919,
+      "sha256": "08c7c060212e6c0c71cee93b8994631bd3d23fcf6e10a48d97c1b9e2dccb65fb"
+    }
+  },
+  "agentDefinitionTrials": {
+    "command": "mvn -f core/pom.xml -Dtest=AgentDefinitionTrialsTest test",
+    "status": "passed",
+    "tests": {
+      "run": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "log": {
+      "path": ".runtime/alpha67-agent-trials-class-01.log",
+      "bytes": 2461,
+      "sha256": "4f9fcdc6988c97e42c51eac8f8ba4ec777d99d8d669ed0d72330ef3af7af4fa6"
+    }
+  },
+  "realJar": {
+    "jar": {
+      "path": "core/target/agent-workbench-core-0.2.0-alpha.67.jar",
+      "bytes": 45326032,
+      "sha256": "83e93af51923cdcb4180039980179144089fd2711b0791560c74a987139fd65a"
+    },
+    "markdownHttp": {
+      "command": "node tools/agent-definition-markdown-smoke.mjs",
+      "status": "passed",
+      "checksPassed": 24,
+      "checksTotal": 24,
+      "receipt": {
+        "path": ".runtime/agent-markdown-http-4V6YnF/receipt.json",
+        "bytes": 854111,
+        "sha256": "02cc7b01b62f7090a2ee258e3531a89975acf9ba0772c4bac9c31cf6ff81669d"
+      },
+      "naturalLifecycleExitClose": [
+        "0/0",
+        "0/0"
+      ],
+      "scope": "Local deterministic HTTP with real JAR workers, SQLite and Git; not external-provider or business-quality acceptance"
+    },
+    "protocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "status": "passed",
+      "checksPassed": 41,
+      "checksTotal": 41,
+      "report": {
+        "path": ".runtime/ci-rpH2yH/report.json",
+        "bytes": 55866,
+        "sha256": "89be63e796ceb0db2b82ab4266c55869464b8be018478028d1440a2e20886421"
+      },
+      "lifecycle": {
+        "path": ".runtime/ci-rpH2yH/lifecycle.json",
+        "bytes": 411,
+        "sha256": "3509c54c2ebfa91cb2cf7ffb8eaaa792038c2cd7aed5067266fe47d6ea9d5a23"
+      },
+      "coreExitCode": 0,
+      "scope": "Local deterministic model protocol fixture; not external provider, CLI or cross-platform certification"
+    }
+  },
+  "productionWeb": {
+    "command": "npm run test:ui:production -- agent-definition-candidates.spec.ts",
+    "status": "passed",
+    "checks": {
+      "expected": 63,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "selection": [
+      "agent-definition-candidates.spec.ts"
+    ],
+    "receipt": {
+      "path": ".runtime/ui-production-9m2N4O/receipt.json",
+      "bytes": 29904,
+      "sha256": "edef37358c2e99937f0f757bdf58ba530c1a8e1a2fbb3d752bca2d9eb31b9b7c"
+    },
+    "sourceAndBuildUnchanged": true,
+    "scope": "Selected actual production web browser protocol fixtures; not full Web regression"
+  },
+  "fullProductionWebRegression": {
+    "command": "npm run test:ui:production",
+    "status": "passed",
+    "tests": {
+      "expected": 556,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "receipt": {
+      "path": ".runtime/ui-production-esPRjs/receipt.json",
+      "bytes": 29920,
+      "sha256": "09b77e1d3ef6054c1185f95f0a6b76154dafd78e2fd581c04f22adfc28a144e8"
+    },
+    "sourcesUnchanged": true,
+    "buildSourcesUnchanged": true,
+    "assetsUnchanged": true,
+    "historicalImagesPreserved": 46,
+    "priorFailedAttempt": {
+      "status": "FAILED",
+      "expected": 555,
+      "unexpected": 1,
+      "receipt": {
+        "path": ".runtime/ui-production-bE9R5x/receipt.json",
+        "bytes": 29920,
+        "sha256": "9a34d12ad28581d119efccb4f258fa9c91366d8244ba9471b766d02f9cc3c6e6"
+      },
+      "finding": "The test asserted that subtasks[0] had no evidence although subtasks[0] was the successful child; the failed sibling is subtasks[1]. The assertion was corrected to check the failed sibling."
+    }
+  },
+  "historicalAttempts": {
+    "preserved": true,
+    "note": "Earlier alpha.67 intermittent failures and one timeout remain in raw evidence; their exact trigger/root cause is not confirmed and they are not counted as current passes.",
+    "evidence": [
+      {
+        "path": ".runtime/alpha67-java-trials-01/TEST-dev.agentworkbench.AgentDefinitionTrialsTest.xml",
+        "bytes": 392402,
+        "sha256": "f16285cf72131ffdadc02b390fc53ec16627dd3276dfcf57ce8e794a85f3bafc"
+      },
+      {
+        "path": ".runtime/alpha67-java-baseline-01/TEST-dev.agentworkbench.AgentDefinitionTrialsTest.xml",
+        "bytes": 27794,
+        "sha256": "711097c152e2b154525ac513934297c1eb17fee6e615461263e9e326b9ab4a43"
+      }
+    ]
+  },
+  "review": {
+    "status": "NO_EXPLICIT_BLOCKING_FINDING_REPORTED",
+    "coverageLimit": "Independent review did not replace full T32 acceptance; MCP trials, external provider quality, and three-platform CI remain outside this receipt."
+  },
+  "releaseGate": {
+    "commit": "pending",
+    "alpha67Ci": "not run; alpha.66 CI receipt must not be attributed to alpha.67",
+    "mcpTrials": "pending",
+    "fullT32": "pending",
+    "alpha66DatabaseCompatibility": "schema version remains 19 and no database schema migration was added; a real alpha.66 database upgrade check is still pending",
+    "milestones": "M0-M3 complete exit remains 0/4"
+  }
+}

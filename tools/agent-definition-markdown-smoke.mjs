@@ -48,9 +48,33 @@ const model = createServer(async (incoming, response) => {
     const number = calls.length + 1;
     calls.push({ number, stage, names, resultCount: results.length, at: new Date().toISOString() });
     let message = { role: 'assistant', content: stage === 'REVIEW' ? JSON.stringify({ approved: true, issues: [], summary: 'Original fixed sample review' }) : 'Original sample goal and completion agreement retained.' };
+    if (stage === 'SUBAGENT') {
+      assert.ok(!names.some(name => name.startsWith('mcp_') || ['delegate_agent', 'wait_agent', 'adopt_agent_changes', 'send_team_message', 'list_team_agents'].includes(name)));
+      assert.ok(!names.includes('run_command'));
+      for (const result of results) assert.equal(JSON.parse(result.content).error, undefined, result.content);
+      const childTool = (name, args) => {
+        assert.ok(names.includes(name), `${stage} did not receive ${name}`);
+        return { role: 'assistant', content: null, tool_calls: [{ id: `candidate-child-tool-${number}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }] };
+      };
+      if (results.length === 0) message = childTool('read_file', { path: 'src/source.txt' });
+      else if (results.length === 1 && prompt.includes('TRIAL_DELEGATE_RESEARCH')) message = childTool('search_files', { query: 'base' });
+      else if (results.length === 1 && prompt.includes('TRIAL_DELEGATE_WRITE')) {
+        const read = JSON.parse(results[0].content); assert.match(read.readVersion, /^file-read-/);
+        message = childTool('write_file', { path: 'src/source.txt', content: 'delegated trial output\n', expectedVersion: read.readVersion });
+      } else message = { role: 'assistant', content: 'Subagent retained bounded evidence in its isolated workspace.' };
+    }
     if (stage === 'AGENT_DEFINITION_TRIAL') {
       assert.match(prompt, /Candidate original instructions/); assert.match(prompt, /Original sample goal/);
-      assert.ok(!names.some(name => name.startsWith('mcp_') || ['delegate_agent', 'wait_agent', 'adopt_agent_changes', 'send_team_message', 'list_team_agents'].includes(name)));
+      const delegatedTrial = prompt.includes('仅允许单层受控委派');
+      assert.ok(!names.some(name => name.startsWith('mcp_')));
+      if (delegatedTrial) {
+        assert.ok(names.includes('delegate_agent') && names.includes('wait_agent'));
+        if (prompt.includes('TRIAL_DELEGATE_WRITE')) assert.ok(names.includes('adopt_agent_changes'));
+        else assert.ok(!names.includes('adopt_agent_changes'));
+        assert.ok(!names.includes('send_team_message') && !names.includes('list_team_agents'));
+      } else {
+        assert.ok(!names.some(name => name.startsWith('mcp_') || ['delegate_agent', 'wait_agent', 'adopt_agent_changes', 'send_team_message', 'list_team_agents'].includes(name)));
+      }
       if (!prompt.includes('TRIAL_VERIFY')) assert.ok(!names.includes('run_command'));
       for (const result of results) {
         const receipt = JSON.parse(result.content);
@@ -75,7 +99,36 @@ const model = createServer(async (incoming, response) => {
         assert.ok(names.includes(name), `${stage} did not receive ${name}`);
         return { role: 'assistant', content: null, tool_calls: [{ id: `candidate-tool-${number}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }] };
       };
-      if (!prompt.includes('TRIAL_NO_TOOLS')) {
+      if (delegatedTrial) {
+        const writeDelegation = prompt.includes('TRIAL_DELEGATE_WRITE');
+        const childResult = index => {
+          const parsed = JSON.parse(results[index].content);
+          return parsed.agent?.subtaskId || parsed.subtaskId;
+        };
+        if (writeDelegation) {
+          if (results.length === 0) message = tool('read_file', { path: 'src/source.txt' });
+          else if (results.length === 1) message = tool('delegate_agent', { definitionId: 'agent-developer', title: 'Trial write child', goal: 'TRIAL_DELEGATE_WRITE', scope: ['src/**'] });
+          else if (results.length === 2) message = tool('wait_agent', { subtaskId: childResult(1) });
+          else if (results.length === 3) message = tool('adopt_agent_changes', { subtaskId: childResult(1) });
+          else message = { role: 'assistant', content: 'Parent confirmed the adopted child result and retained the original completion agreement.' };
+        } else if (results.length === 0) {
+          message = tool('delegate_agent', { definitionId: 'agent-research', title: 'Trial research child', goal: prompt.includes('TRIAL_DELEGATE_NOWAIT') ? 'TRIAL_DELEGATE_NOWAIT' : 'TRIAL_DELEGATE_RESEARCH', scope: ['src/**'] });
+        } else if (results.length === 1 && !prompt.includes('TRIAL_DELEGATE_NOWAIT')) {
+          message = tool('wait_agent', { subtaskId: childResult(0) });
+        } else if (results.length === 2 && !prompt.includes('TRIAL_DELEGATE_NOWAIT')) {
+          message = tool('read_file', { path: 'src/source.txt' });
+        } else if (results.length === 3 && !prompt.includes('TRIAL_DELEGATE_NOWAIT')) {
+          message = tool('search_files', { query: 'base' });
+        } else if (results.length === 4 && !prompt.includes('TRIAL_DELEGATE_NOWAIT')) {
+          message = { role: 'assistant', content: 'Parent inspected the original files and the completed direct child receipt.' };
+        } else if (results.length === 1 && prompt.includes('TRIAL_DELEGATE_NOWAIT')) {
+          message = tool('read_file', { path: 'src/source.txt' });
+        } else if (results.length === 2 && prompt.includes('TRIAL_DELEGATE_NOWAIT')) {
+          message = tool('search_files', { query: 'base' });
+        } else {
+          message = { role: 'assistant', content: 'Parent intentionally omitted wait_agent; child completion is retained only as evidence and delegate remains uncovered.' };
+        }
+      } else if (!prompt.includes('TRIAL_NO_TOOLS')) {
         if (results.length === 0) message = tool('read_file', { path: 'src/source.txt' });
         else if (results.length === 1 && prompt.includes('TRIAL_WRITE')) {
           const read = JSON.parse(results[0].content); assert.match(read.readVersion, /^file-read-/);
@@ -190,8 +243,9 @@ async function waitTrial(trialId) {
 const definitionId = 'candidate-http-' + randomUUID();
 const markdown = '---\nschemaVersion: 1\nname: "HTTP 职责 😀"\nrole: researcher\ncapabilities: [read, search]\nscope: ["src/**"]\nmaxCalls: 4\nenabled: true\n---\n\nCandidate original instructions and completion agreement.\n';
 let project, route, sample, candidate, firstTrial, firstReceipt, firstPublication, latestDefinition, error, completed = false;
-const trialFacts = [];
-const selection = value => ({ candidateId: value.id, permissions: value.definition.capabilities.filter(cap => ['read', 'search', 'write', 'verify'].includes(cap)), scope: value.definition.scope, maxCalls: 4 });
+const trialFacts = [], delegatedPublications = [];
+const selection = value => ({ candidateId: value.id, permissions: value.definition.capabilities.filter(cap => ['read', 'search', 'write', 'verify', 'delegate'].includes(cap)), scope: value.definition.scope,
+  maxCalls: Math.min(value.definition.maxCalls, value.definition.capabilities.includes('delegate') ? 5 : 4) });
 const publication = (value, trial) => ({ requestId: randomUUID(), trialId: trial.id, expectedCandidateDigest: value.digest, expectedBaseVersion: value.expectedBaseVersion, expectedSourceDigest: trial.sourceDigest });
 async function runTrial(value, task = sample) {
   const selected = selection(value), preview = await api(`/tasks/${task.id}/agent-definition-trials/preview`, selected);
@@ -317,10 +371,10 @@ try {
     await api(`/agent-definitions/${definitionId}/versions/999`, undefined, 404); await api(`/agent-definitions/${definitionId}/versions?limit=0`, undefined, 400);
   });
   await check('unsupported and unexercised capabilities cannot publish after a successful model result', async () => {
-    for (const [suffix, capabilities, marker] of [['unsupported', ['read', 'search', 'delegate'], ''], ['unexercised', ['read', 'search'], ' TRIAL_NO_TOOLS']]) {
+    for (const [suffix, capabilities, marker] of [['unsupported', ['read', 'search', 'mcp'], ''], ['unexercised', ['read', 'search'], ' TRIAL_NO_TOOLS']]) {
       const value = await api('/agent-definition-candidates', { ...createBody, requestId: randomUUID(), definitionId: `${definitionId}-${suffix}`, definition: { ...createBody.definition, capabilities, instructions: createBody.definition.instructions + marker } });
       const trial = await runTrial(value); assert.equal(trial.state, 'SUCCEEDED'); assert.equal(trial.publishable, false);
-      if (suffix === 'unsupported') assert.deepEqual(trial.unsupportedCapabilities, ['delegate']); else assert.deepEqual(trial.coveredCapabilities, []);
+      if (suffix === 'unsupported') assert.deepEqual(trial.unsupportedCapabilities, ['mcp']); else assert.deepEqual(trial.coveredCapabilities, []);
       await api(`/agent-definition-candidates/${value.id}/publish`, publication(value, trial), 409);
     }
   });
@@ -341,7 +395,7 @@ try {
     assert.equal(after.budget.usedCalls, calls.length); assert.equal(requests.length, calls.length); assert.equal(after.budget.usedReservedCalls, sample.budget.usedReservedCalls);
     assert.deepEqual(after.plan, sample.plan); assert.deepEqual(after.contract, sample.contract); assert.equal(git('status', '--porcelain'), '');
   });
-  await check('v2 verify trial enforces the original command allowlist and complete file scopes', async () => {
+  await check('v3 verify trial enforces the original command allowlist and complete file scopes', async () => {
     const verifyTask = await api('/tasks', { projectId: project.id, routeId: route.id, title: 'Candidate verify sample', goal: 'Original sample goal: run the explicitly approved verification command in an isolated candidate copy.', mode: 'LEAD',
       contract: { scope: ['**'], commands: ['node verify.mjs'], permissions: ['read', 'write', 'verify'], acceptance: ['Preserve the original sample evidence and source.'] }, budget: { maxCalls: 80, reserveCalls: 8 },
       locks: { engine: 'API', model: 'candidate-fixture', routeId: route.id } });
@@ -350,14 +404,14 @@ try {
     const verifyId = `${definitionId}-verify`;
     const verified = await api('/agent-definition-candidates', { ...createBody, requestId: randomUUID(), definitionId: verifyId,
       definition: { ...createBody.definition, capabilities: ['read', 'write', 'verify'], scope: ['**'], instructions: createBody.definition.instructions + ' TRIAL_VERIFY' } });
-    assert.equal(verified.protocolVersion, 2);
+    assert.equal(verified.protocolVersion, 3);
     const selected = selection(verified);
     await api(`/tasks/${readyVerifyTask.id}/agent-definition-trials/preview`, { ...selected, permissions: ['read', 'verify'], scope: ['**'] }, 403);
     await api(`/tasks/${readyVerifyTask.id}/agent-definition-trials/preview`, { ...selected, scope: ['src/**'] }, 403);
     const trial = await runTrial(verified, readyVerifyTask);
     assert.equal(trial.state, 'SUCCEEDED'); assert.equal(trial.publishable, true, trial.publishBlockedReason);
     assert.deepEqual(trial.coveredCapabilities, ['read', 'verify', 'write']);
-    assert.equal(trial.protocolVersion, 2);
+    assert.equal(trial.protocolVersion, 3);
     assert.equal(readFileSync(join(readyVerifyTask.workspace, 'src/source.txt'), 'utf8'), 'base\n');
     assert.equal(readFileSync(join(source, 'src/source.txt'), 'utf8'), 'base\n');
     const receipt = await api(`/agent-definition-candidates/${verified.id}/publish`, publication(verified, trial));
@@ -384,6 +438,80 @@ try {
     assert.equal(truncated.state, 'SUCCEEDED'); assert.equal(truncated.publishable, false); assert.ok(!truncated.coveredCapabilities.includes('verify'));
     await api(`/agent-definition-candidates/${truncatedCandidate.id}/publish`, publication(truncatedCandidate, truncated), 409);
   });
+  await check('v3 read delegation proves a single direct child, wait receipt and parent read/search coverage', async () => {
+    const definitions = (await api('/state')).agentDefinitions;
+    const versions = Object.fromEntries(['agent-research', 'agent-developer'].map(id => [id, definitions.find(value => value.id === id)?.version]));
+    assert.equal(versions['agent-research'], 1); assert.equal(versions['agent-developer'], 1);
+    const delegatedTask = await api('/tasks', { projectId: project.id, routeId: route.id, title: 'Candidate delegation read sample', goal: 'Original sample goal TRIAL_DELEGATE_SAMPLE_READ: inspect the unchanged source with a bounded direct child.', mode: 'LEAD',
+      contract: { scope: ['src/**'], commands: ['node verify.mjs'], acceptance: ['Preserve the original sample evidence and source.'] }, budget: { maxCalls: 120, reserveCalls: 10 },
+      locks: { engine: 'API', model: 'candidate-fixture', routeId: route.id }, collaboration: { enabled: true, definitionIds: ['agent-research', 'agent-developer'], definitionVersions: versions, maxActive: 3, maxDepth: 1, maxTotal: 3 } });
+    await api(`/tasks/${delegatedTask.id}/approve`, {}); const settled = await waitTask(delegatedTask.id);
+    assert.equal(settled.contract.confirmed, true); assert.ok(settled.workspace); assert.equal(readFileSync(join(settled.workspace, 'src/source.txt'), 'utf8'), 'base\n');
+    const value = await api('/agent-definition-candidates', { requestId: randomUUID(), definitionId: 'agent-research', expectedBaseVersion: versions['agent-research'], source: 'EDIT', definition: { ...createBody.definition,
+      name: 'Delegated research revision', maxCalls: 5, capabilities: ['read', 'search', 'delegate'], instructions: `${createBody.definition.instructions} TRIAL_DELEGATE_RESEARCH` } });
+    assert.equal(value.protocolVersion, 3); const trial = await runTrial(value, settled);
+    assert.equal(trial.state, 'SUCCEEDED'); assert.equal(trial.publishable, true, trial.publishBlockedReason);
+    assert.deepEqual(trial.coveredCapabilities, ['delegate', 'read', 'search']); assert.equal(trial.protocolVersion, 3);
+    assert.ok(trial.rootAuthorizedCapabilities.includes('delegate')); assert.ok(!settled.contract.permissions.includes('delegate'));
+    assert.equal(trial.subtasks.length, 1); const child = trial.subtasks[0];
+    assert.equal(child.definitionId, 'agent-research'); assert.equal(child.depth, 1); assert.equal(child.state, 'SUCCEEDED'); assert.equal(child.integrationState, 'NOT_ADOPTED');
+    assert.equal(child.waitReceipts.length, 1); assert.equal(child.waitReceipts[0].agentState, 'SUCCEEDED'); assert.equal(child.requests.every(request => request.state === 'SUCCEEDED'), true);
+    assert.ok(!child.permissions.capabilities.includes('delegate')); assert.ok(!child.permissions.capabilities.includes('mcp'));
+    assert.equal(trial.collaborationSpawnedBefore, settled.collaboration.spawned); assert.equal(trial.collaborationSpawnedAfter, trial.collaborationSpawnedBefore + 1);
+    const after = await api(`/tasks/${settled.id}`);
+    for (const key of ['plan', 'contract', 'profileSnapshot', 'review', 'verification', 'state', 'outcome']) assert.deepEqual(after[key], settled[key], key);
+    assert.equal(after.budget.usedDevelopmentCalls, settled.budget.usedDevelopmentCalls + trial.requests.length + child.requests.length);
+    assert.equal(after.budget.usedReservedCalls, settled.budget.usedReservedCalls);
+    assert.equal(readFileSync(join(settled.workspace, 'src/source.txt'), 'utf8'), 'base\n'); assert.equal(readFileSync(join(source, 'src/source.txt'), 'utf8'), 'base\n');
+    const body = publication(value, trial), receipt = await api(`/agent-definition-candidates/${value.id}/publish`, body); assert.equal(receipt.definition.version, 2);
+    delegatedPublications.push({ candidateId: value.id, body, receipt });
+    assert.equal((await api(`/tasks/${settled.id}`)).collaboration.definitions.find(definition => definition.id === 'agent-research').version, 1);
+  });
+  await check('v3 write delegation adopts an isolated child result and publishes only after parent acknowledgement', async () => {
+    const definitions = (await api('/state')).agentDefinitions;
+    const versions = Object.fromEntries(['agent-research', 'agent-developer'].map(id => [id, definitions.find(value => value.id === id)?.version]));
+    const delegatedTask = await api('/tasks', { projectId: project.id, routeId: route.id, title: 'Candidate delegation write sample', goal: 'Original sample goal TRIAL_DELEGATE_SAMPLE_WRITE: inspect and adopt a bounded child change.', mode: 'LEAD',
+      contract: { scope: ['src/**'], commands: ['node verify.mjs'], acceptance: ['Preserve the original sample evidence and source.'] }, budget: { maxCalls: 120, reserveCalls: 10 },
+      locks: { engine: 'API', model: 'candidate-fixture', routeId: route.id }, collaboration: { enabled: true, definitionIds: ['agent-research', 'agent-developer'], definitionVersions: versions, maxActive: 3, maxDepth: 1, maxTotal: 2 } });
+    await api(`/tasks/${delegatedTask.id}/approve`, {}); const settled = await waitTask(delegatedTask.id);
+    const value = await api('/agent-definition-candidates', { requestId: randomUUID(), definitionId: `${definitionId}-delegate-write`, expectedBaseVersion: 0, source: 'EDIT', definition: { ...createBody.definition,
+      name: 'Delegated write candidate', maxCalls: 5, capabilities: ['read', 'write', 'delegate'], instructions: `${createBody.definition.instructions} TRIAL_DELEGATE_WRITE` } });
+    const trial = await runTrial(value, settled); assert.equal(trial.state, 'SUCCEEDED'); assert.equal(trial.publishable, true, trial.publishBlockedReason);
+    assert.deepEqual(trial.coveredCapabilities, ['delegate', 'read', 'write']); assert.equal(trial.evidence.changedPaths.includes('src/source.txt'), true);
+    assert.equal(trial.subtasks.length, 1); const child = trial.subtasks[0]; assert.equal(child.definitionId, 'agent-developer'); assert.equal(child.state, 'SUCCEEDED');
+    assert.equal(child.integrationState, 'ADOPTED'); assert.equal(child.waitReceipts.length, 1); assert.equal(child.integrations.length, 1);
+    const leases = (await api(`/tasks/${settled.id}/worker-leases?limit=100`)).leases.filter(lease => lease.agentDefinitionTrialId === trial.id);
+    const integrationLease = leases.find(lease => lease.operationKind === 'teamOperation' && lease.operationId === child.integrations[0].operationId);
+    assert.ok(integrationLease); assert.equal(integrationLease.state, 'RELEASED'); assert.equal(integrationLease.stopState, 'CONFIRMED');
+    assert.deepEqual(trial.evidence.changedPaths, ['src/source.txt']);
+    const parent = (await api(`/tasks/${settled.id}/agent-runs?limit=100`)).runs.find(run => run.id === trial.agentRunId); assert.ok(parent);
+    assert.equal(readFileSync(join(parent.workspace, 'src/source.txt'), 'utf8'), 'delegated trial output\n');
+    assert.equal((await api(`/tasks/${settled.id}/model-requests?limit=100`)).requests.filter(request => request.agentDefinitionTrialId === trial.id && request.agentRunId === trial.agentRunId)
+      .flatMap(request => request.toolCallSources || []).some(tool => tool.toolName === 'write_file'), false);
+    assert.equal(readFileSync(join(settled.workspace, 'src/source.txt'), 'utf8'), 'base\n'); assert.equal(readFileSync(join(source, 'src/source.txt'), 'utf8'), 'base\n');
+    const body = publication(value, trial), receipt = await api(`/agent-definition-candidates/${value.id}/publish`, body); assert.equal(receipt.definition.version, 1);
+    delegatedPublications.push({ candidateId: value.id, body, receipt });
+  });
+  await check('v3 delegation rejects disabled collaboration and exhausted quota, and missing wait leaves delegate uncovered', async () => {
+    const disabled = await api('/agent-definition-candidates', { requestId: randomUUID(), definitionId: `${definitionId}-delegate-disabled`, expectedBaseVersion: 0, source: 'EDIT', definition: { ...createBody.definition,
+      name: 'Disabled delegation candidate', capabilities: ['read', 'delegate'], instructions: `${createBody.definition.instructions} TRIAL_DELEGATE_RESEARCH` } });
+    await api(`/tasks/${sample.id}/agent-definition-trials/preview`, selection(disabled), 403);
+    const definitions = (await api('/state')).agentDefinitions;
+    const versions = Object.fromEntries(['agent-research', 'agent-developer'].map(id => [id, definitions.find(value => value.id === id)?.version]));
+    const delegatedTask = await api('/tasks', { projectId: project.id, routeId: route.id, title: 'Candidate delegation quota sample', goal: 'Original sample goal TRIAL_DELEGATE_SAMPLE_QUOTA: preserve a bounded child run.', mode: 'LEAD',
+      contract: { scope: ['src/**'], commands: ['node verify.mjs'], acceptance: ['Preserve the original sample evidence and source.'] }, budget: { maxCalls: 120, reserveCalls: 10 },
+      locks: { engine: 'API', model: 'candidate-fixture', routeId: route.id }, collaboration: { enabled: true, definitionIds: ['agent-research', 'agent-developer'], definitionVersions: versions, maxActive: 3, maxDepth: 1, maxTotal: 1 } });
+    await api(`/tasks/${delegatedTask.id}/approve`, {}); const settled = await waitTask(delegatedTask.id);
+    const nowait = await api('/agent-definition-candidates', { requestId: randomUUID(), definitionId: `${definitionId}-delegate-nowait`, expectedBaseVersion: 0, source: 'EDIT', definition: { ...createBody.definition,
+      name: 'No wait delegation candidate', maxCalls: 5, capabilities: ['read', 'search', 'delegate'], instructions: `${createBody.definition.instructions} TRIAL_DELEGATE_NOWAIT` } });
+    const trial = await runTrial(nowait, settled); assert.equal(trial.state, 'SUCCEEDED'); assert.equal(trial.publishable, false); assert.ok(!trial.coveredCapabilities.includes('delegate'));
+    assert.deepEqual(trial.coveredCapabilities, ['read', 'search']); assert.equal(trial.subtasks.length, 1); assert.equal(trial.subtasks[0].state, 'SUCCEEDED');
+    assert.deepEqual(trial.subtasks[0].waitReceipts || [], []); assert.equal(trial.collaborationSpawnedAfter, 1);
+    await api(`/agent-definition-candidates/${nowait.id}/publish`, publication(nowait, trial), 409);
+    const exhausted = await api('/agent-definition-candidates', { requestId: randomUUID(), definitionId: `${definitionId}-delegate-exhausted`, expectedBaseVersion: 0, source: 'EDIT', definition: { ...createBody.definition,
+      name: 'Exhausted delegation candidate', capabilities: ['read', 'delegate'], instructions: `${createBody.definition.instructions} TRIAL_DELEGATE_RESEARCH` } });
+    await api(`/tasks/${settled.id}/agent-definition-trials/preview`, selection(exhausted), 409);
+  });
   const requestsBeforeRestart = calls.length;
   await stop(); await start();
   await check('restart preserves original publication receipt historical versions and never replays trials', async () => {
@@ -391,6 +519,13 @@ try {
     const current = (await api('/state')).agentDefinitions.find(value => value.id === definitionId); assert.equal(current.version, 4); assert.equal(current.sourceVersion, 1);
     assert.deepEqual((await api(`/agent-definitions/${definitionId}/versions?limit=15`)).versions.map(value => value.version), [4, 3, 2, 1]);
     const recovered = await api(`/tasks/${sample.id}/agent-definition-trials?requestId=${trialFacts[0].start.requestId}`); assert.equal(recovered.trials.length, 1); assert.equal(recovered.trials[0].id, firstTrial.id);
+    for (const published of delegatedPublications) {
+      assert.deepEqual(await api(`/agent-definition-candidates/${published.candidateId}/publish`, published.body), published.receipt);
+    }
+    for (const fact of trialFacts.filter(value => value.trial.subtasks?.length)) {
+      const restored = await api(`/agent-definition-trials/${fact.trial.id}`);
+      assert.deepEqual(restored.subtasks, fact.trial.subtasks); assert.equal(restored.sourceDigest, fact.trial.sourceDigest);
+    }
     assert.equal(calls.length, requestsBeforeRestart); assert.deepEqual(fixtureErrors, []);
   });
   completed = true;

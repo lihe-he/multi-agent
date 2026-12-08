@@ -88,7 +88,21 @@ alpha.59 的 ROLLBACK 候选只接受共同身份字段及 sourceVersion，宿�
 | `POST /api/agent-definition-trials/{id}/cancel` | 空对象请求；只停止该试运行所属的原根尝试 |
 | `POST /api/agent-definition-candidates/{id}/publish` | 只接受 requestId、trialId、expectedCandidateDigest、expectedBaseVersion、expectedSourceDigest |
 
-试运行使用独立 Git 副本和明确的候选身份，不冒用未发布的正式职责版本；关闭共享团队工具、收件箱、委派和 MCP。实际能力、读取与写入范围按原根授权、候选和本次请求逐层求交。首版支持实际 read/search/write；verify、delegate、mcp 保留为未覆盖，含这些能力的候选不能发布。工具出现在模型清单或模型自报成功不能证明覆盖，只有绑定成功模型请求和工具调用身份的原 Worker 文件账本计数。
+试运行使用独立 Git 副本和明确的候选身份，不冒用未发布的正式职责版本；共享团队消息、收件箱和外部 MCP 始终关闭。实际能力、读取与写入范围按原根授权、候选和本次请求逐层求交。协议按候选创建时的版本固定，不在读取历史时升级：
+
+| 候选协议 | 支持的试运行能力 | 额外约束 |
+| --- | --- | --- |
+| v1（alpha.59） | read、search、write | 缺少协议字段的历史候选继续使用原摘要、预览及覆盖语义 |
+| v2（alpha.65） | v1 加 verify | 命令来自原完成约定白名单，同时申请 write 并具备完整读写范围；原成功工具参数摘要、退出码 0 和完整输出回执一致 |
+| v3（alpha.67） | v2 加 delegate | 样例已有协作授权与可用固定 API 副定义，仅开放单层直接委派、等待及按权限采纳；mcp 仍未覆盖 |
+
+工具出现在模型清单或模型自报成功不能证明覆盖。读取、检索、直接写入和命令核对原 Worker 工具账本；委派和子任务写入另须满足下述父子来源、等待与采纳约束。候选声明中仍有未覆盖能力时不能发布。
+
+v3 预览的 `rootAuthorizedCapabilities` 保留原完成约定中的非 delegate 能力，仅根据已有 `collaboration.enabled` 与团队归属决定能否增加 delegate，不改写 `inputs.contract.permissions`。预览及创建副任务前检查固定定义和路由仍启用、版本一致、符合根硬锁定及原根累计配额；没有协作授权返回 403，固定定义过期或配额用尽返回 409。父试运行只获得本次申请交集，子任务再次按父能力、固定副定义和委派参数求交，并移除 delegate 与 mcp。
+
+`delegate_agent`、`wait_agent`、`adopt_agent_changes` 的原工具编号、工具名和参数摘要必须属于父运行成功模型请求；wait/adopt 只接受规范的 `subtaskId`。子任务使用独立工作副本，原根现场保持原输入；父任务只有另行获得 write 授权才可采纳子成果，采纳仅写入父试运行副本。单层委派覆盖要求至少一个成功直接副任务，以及父成功请求明确等待该副任务的持久回执；引擎自动收束未等待的子任务不算覆盖。write 可来自父实际写入，或有原成功子写入账本的已确认采纳。发布核验全部直接子任务、请求、操作和 Worker 租约已收尾，UNKNOWN 或来源不一致继续阻止发布。
+
+v3 详情增加 `subtasks`，包含子执行、原请求、原证据、等待和采纳事实，不增加 `teamOperations` 字段。子证据沿用既有证据结构，可能不含 `taskId`，其 AgentRun、根尝试、派发、试运行与候选摘要仍须一致。授权摘要排除持续增长的 `collaboration.spawned`；`collaborationSpawnedBefore/After` 单独保存本次累计变化，并与实际创建数量一致。后续合法委派不会仅因累计计数增长废止旧成功试运行；输入、授权、定义版本、停止决定和来源变化仍会使发布失效。
 
 每次普通或压缩请求继续从原根累计开发预算承诺，失败不退款，不使用验证预留。试运行不自动新建样例、翻转原 confirmed 或重置预算。原计划、完成约定、团队及 Workflow 快照、验证和审查结论保持；试运行成功不替样例补造任务验收。取消、暂停、授权撤回、在途 UNKNOWN 与失败根收尾阻止发布；试运行已标记成功但根仍在收尾时，cancelable 仍可为 true。
 

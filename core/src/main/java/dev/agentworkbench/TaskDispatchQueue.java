@@ -335,6 +335,9 @@ final class TaskDispatchQueue {
                 || !str(execution, "dispatchActionId").equals(str(trial, "dispatchActionId"))) throw new ApiException(409, "原试运行根执行来源不完整");
         if (Set.of("QUEUED", "RUNNING").contains(str(trial, "state")) || "UNKNOWN".equals(state) || Set.of("CANCELLED", "PAUSED").contains(str(task, "state"))) {
             trial.putAll(obj("state", state, "reason", reason, "endedAt", now(), "budgetAfter", task.get("budget")));
+            if (num(trial, "protocolVersion", 1) >= 3) {
+                trial.put("collaborationSpawnedAfter", num(map(task, "collaboration"), "spawned", 0));
+            }
         }
         records.put("agentDefinitionTrial", List.of(trial));
         if (!str(trial, "id").equals(str(task, "pendingAgentDefinitionTrialId"))) return;

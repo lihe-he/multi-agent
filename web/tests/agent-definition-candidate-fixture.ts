@@ -7,7 +7,8 @@ export const candidateTime = '2026-12-05T01:00:00Z';
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const legacySupported = new Set(['read', 'search', 'write']);
-const currentSupported = new Set(['read', 'search', 'write', 'verify']);
+const v2Supported = new Set(['read', 'search', 'write', 'verify']);
+const currentSupported = new Set(['read', 'search', 'write', 'verify', 'delegate']);
 type FixtureRoute = { id: string; name: string; engine: string; model: string; version: number; enabled: boolean };
 type CandidateRequest = { requestId: string; definitionId: string; expectedBaseVersion: number; source: string; definition?: CandidateContent; markdown?: string; projectId?: string; routeId?: string; sourceVersion?: number };
 
@@ -20,7 +21,8 @@ export function candidateContent(definition: AgentDefinition): CandidateContent 
 export function createCandidateProtocol(options: {
   definitions: () => AgentDefinition[];
   route: FixtureRoute;
-  protocolVersion?: 1 | 2;
+  protocolVersion?: 1 | 2 | 3;
+  collaborationEnabled?: boolean;
   samples?: TrialSample[];
   contentForRequest?: (body: CandidateRequest) => CandidateContent;
   beforeCreate?: () => void;
@@ -33,10 +35,11 @@ export function createCandidateProtocol(options: {
     loseCreateOnce: false, holdCreate: false, releaseCreate: null as (() => void) | null, conflictCreateOnce: false,
     invalidCandidate: '' as '' | 'id' | 'base' | 'partial' | 'capabilities' | 'content', invalidPage: false, failCandidateReadOnce: false,
     holdPreview: false, releasePreview: null as (() => void) | null, previewFinished: 0, previewRevision: 1,
-    invalidPreview: '' as '' | 'inputs' | 'version' | 'contract' | 'context' | 'permissions',
+    invalidPreview: '' as '' | 'inputs' | 'version' | 'contract' | 'context' | 'permissions' | 'root-authorization',
     loseStartOnce: false, holdStart: false, releaseStart: null as (() => void) | null, conflictStartOnce: false,
     trialState: 'SUCCEEDED' as DefinitionTrial['state'], coveredCapabilities: null as string[] | null, cancelable: false,
-    publicationBlocked: '', invalidTrial: '' as '' | 'source' | 'evidence' | 'requests' | 'cancelable',
+    publicationBlocked: '', includeFailedSibling: false,
+    invalidTrial: '' as '' | 'source' | 'evidence' | 'requests' | 'cancelable' | 'child-parent' | 'child-request-task' | 'child-request-trial' | 'child-request-candidate' | 'child-evidence-task' | 'child-evidence-trial' | 'child-evidence-candidate' | 'child-evidence-candidate-id' | 'root-authorization' | 'wait-version' | 'wait-tool' | 'wait-order' | 'missing-wait' | 'spawned-count' | 'sibling-active' | 'sibling-unknown' | 'sibling-unfinished' | 'sibling-request-active' | 'sibling-request-unknown',
     losePublicationOnce: false, holdPublication: false, releasePublication: null as (() => void) | null, conflictPublicationOnce: false,
     invalidPublication: '' as '' | 'id' | 'version' | 'partial' | 'content',
   };
@@ -47,10 +50,10 @@ export function createCandidateProtocol(options: {
     if (!definition) throw new Error('The fixture requires concrete candidate content');
     const content = clone(definition); content.capabilities.sort();
     return { id: body.requestId, requestId: body.requestId, definitionId: body.definitionId, expectedBaseVersion: body.expectedBaseVersion,
-      ...(options.protocolVersion === 2 ? { protocolVersion: 2 as const } : {}),
+      ...(options.protocolVersion === 2 ? { protocolVersion: 2 as const } : options.protocolVersion === 3 ? { protocolVersion: 3 as const } : {}),
       source: body.source as DefinitionCandidate['source'], ...(body.sourceVersion ? { sourceVersion: body.sourceVersion } : {}), definition: content,
       digest: digest({ definition: content, source: body.source, sourceVersion: body.sourceVersion, base: body.expectedBaseVersion }), state: 'DRAFT', sequence: candidates.size + 1,
-      declaredCapabilities: content.capabilities, unsupportedCapabilities: content.capabilities.filter(value => !(options.protocolVersion === 2 ? currentSupported : legacySupported).has(value)), createdAt: candidateTime };
+      declaredCapabilities: content.capabilities, unsupportedCapabilities: content.capabilities.filter(value => !(options.protocolVersion === 3 ? currentSupported : options.protocolVersion === 2 ? v2Supported : legacySupported).has(value)), createdAt: candidateTime };
   }
 
   function buildPreview(candidate: DefinitionCandidate, taskId: string, body: any): DefinitionTrialPreview {
@@ -58,12 +61,13 @@ export function createCandidateProtocol(options: {
       contract: { id: 'sample-contract', version: 2, confirmed: true, scope: [options.protocolVersion === 2 ? '**' : 'src/**'], acceptance: ['原样例文件与证据保持原值。'], commands: ['node verify.mjs'], permissions: ['read', 'search', 'write', 'verify'] },
       context: [{ id: 'project-rules', kind: 'RULE', content: '保留项目注释 <script>literal rule</script>', source: 'AGENTS.md', version: 'rule-v1' }],
       baseline: 'c'.repeat(40), version: 'a'.repeat(64), workspace: 'fixture-isolated-source', workspaceSelection: null };
-    return { ...(options.protocolVersion === 2 ? { protocolVersion: 2 as const } : {}), candidateId: candidate.id, candidateDigest: candidate.digest, definitionId: candidate.definitionId, expectedBaseVersion: candidate.expectedBaseVersion, taskId,
+    return { ...(options.protocolVersion === 2 ? { protocolVersion: 2 as const } : options.protocolVersion === 3 ? { protocolVersion: 3 as const, rootAuthorizedCapabilities: ['read', 'search', 'write', 'verify', 'delegate'] } : {}), candidateId: candidate.id, candidateDigest: candidate.digest, definitionId: candidate.definitionId, expectedBaseVersion: candidate.expectedBaseVersion, taskId,
       inputs, inputDigest: digest(inputs), inputVersion: inputs.version, authorizationDigest: digest(`authorization-${control.previewRevision}`),
       previewDigest: digest({ revision: control.previewRevision, inputs, body }), route: clone(options.route) as DefinitionTrialPreview['route'],
       permissions: { capabilities: body.permissions, readScopeLayers: [['**'], candidate.definition.scope, body.scope], writeScopeLayers: [[options.protocolVersion === 2 ? '**' : 'src/**'], candidate.definition.scope, body.scope] },
       maxCalls: body.maxCalls, declaredCapabilities: candidate.declaredCapabilities, unsupportedCapabilities: candidate.unsupportedCapabilities,
-      budget: { maxCalls: 24, usedCalls: 5, reserveCalls: 4, usedDevelopmentCalls: 3, usedReservedCalls: 2 }, coverageNote: options.protocolVersion === 2
+      budget: { maxCalls: 24, usedCalls: 5, reserveCalls: 4, usedDevelopmentCalls: 3, usedReservedCalls: 2 }, coverageNote: options.protocolVersion === 3
+        ? '仅完整成功的原工具与单层直接委派等待回执证明能力，MCP 保持未覆盖。' : options.protocolVersion === 2
         ? '仅完整成功的原工具与命令回执证明能力，委派和 MCP 保持未覆盖。' : '仅实际文件工具回执证明能力，验证命令、委派和 MCP 保持未覆盖。' };
   }
 
@@ -73,15 +77,58 @@ export function createCandidateProtocol(options: {
     const covered = control.coveredCapabilities || [...body.permissions].sort();
     const publishable = successful && !control.cancelable && !control.publicationBlocked && !candidate.unsupportedCapabilities.length && candidate.declaredCapabilities.every(value => covered.includes(value));
     const evidenceId = `evidence-${id}`, agentRunId = `run-${id}`;
-    return { ...preview, id, requestId: body.requestId, state: control.trialState, createdAt: candidateTime,
+    const parentRunId = `run-${id}`;
+    const childEvidenceId = `subtask-evidence-${id}`;
+    const childRequestId = `subtask-request-${id}`;
+    const delegatedWrite = body.permissions.includes('write');
+    const childCapabilities = body.permissions.filter((capability: string) => ['read', 'search', 'write'].includes(capability));
+    const child: any = {
+      id: `subtask-${id}`, taskId, agentRunId: `subtask-run-${id}`, parentRunId, agentDefinitionTrialId: id,
+      candidateId: candidate.id, candidateDigest: candidate.digest, requestId: `parent-request-${id}`, toolCallId: `delegate-tool-${id}`,
+      title: delegatedWrite ? '独立实现副任务' : '只读调查副任务', goal: '核查委派范围中的固定资料', definitionId: delegatedWrite ? 'agent-developer' : 'agent-research', definitionVersion: 1,
+      role: delegatedWrite ? 'developer' : 'researcher', depth: 1, state: 'SUCCEEDED', routeId: 'subtask-route', routeVersion: 1, engine: 'API', model: 'candidate-model', maxCalls: 3,
+      permissions: { capabilities: childCapabilities, readScopeLayers: [['**'], ['src/**']], writeScopeLayers: delegatedWrite ? [['src/**']] : [] },
+      dependsOn: [], inputVersion: 'b'.repeat(64), resultVersion: 'c'.repeat(64), evidenceId: childEvidenceId,
+      integrationState: delegatedWrite ? 'ADOPTED' : 'NOT_ADOPTED', createdAt: candidateTime, endedAt: candidateTime,
+      evidence: { id: childEvidenceId, status: 'PASSED', kind: 'SUBAGENT', taskId, agentRunId: `subtask-run-${id}`, subtaskId: `subtask-${id}`, agentDefinitionTrialId: id, candidateId: candidate.id, candidateDigest: candidate.digest,
+        inputVersion: 'b'.repeat(64), output: delegatedWrite ? '副任务原始写入证据' : '副任务原始调查证据', changedPaths: delegatedWrite ? ['src/output.txt'] : [], version: 'c'.repeat(64), workerId: 'fixture-child-worker', workerLeaseId: 'fixture-child-lease', operationId: 'fixture-child-operation' },
+      requests: [{ id: childRequestId, state: 'SUCCEEDED', createdAt: candidateTime, endedAt: candidateTime, taskId,
+        agentRunId: `subtask-run-${id}`, agentDefinitionTrialId: id, candidateId: candidate.id, candidateDigest: candidate.digest,
+        usage: { inputTokens: 8, outputTokens: 4 } }],
+      waitReceipts: [{ requestId: `request-${id}`, toolCallId: `wait-tool-${id}`, agentState: 'SUCCEEDED', resultVersion: 'c'.repeat(64), evidenceId: childEvidenceId, createdAt: candidateTime }],
+    };
+    const trial: DefinitionTrial = { ...preview, id, requestId: body.requestId, state: control.trialState, createdAt: candidateTime,
       routeSnapshot: preview.route, budgetBefore: preview.budget, budgetAfter: { ...preview.budget, usedCalls: 8 }, taskExecutionId: `execution-${id}`, dispatchActionId: `dispatch-${id}`,
       coveredCapabilities: successful ? covered : [], cancelable: control.cancelable || !ended, publishable: !!publishable,
       publishBlockedReason: publishable ? '' : control.publicationBlocked || '试运行能力或根执行尚未完整收尾',
       ...(ended ? { endedAt: candidateTime } : {}),
       ...(successful ? { sourceDigest: digest(`source-${id}`), agentRunId, evidenceId,
-        evidence: { id: evidenceId, agentRunId, agentDefinitionTrialId: id, candidateDigest: candidate.digest, inputVersion: preview.inputVersion, output: '原始试运行证据 <script>literal data</script>', changedPaths: body.permissions.includes('write') ? ['src/output.txt'] : [], version: 'b'.repeat(64), workerId: 'fixture-worker', workerLeaseId: 'fixture-lease', operationId: 'fixture-operation' },
+        evidence: { id: evidenceId, status: 'PASSED', kind: 'AGENT_DEFINITION_TRIAL', taskId, agentRunId, agentDefinitionTrialId: id, candidateId: candidate.id, candidateDigest: candidate.digest, inputVersion: preview.inputVersion, output: '原始试运行证据 <script>literal data</script>', changedPaths: body.permissions.includes('write') ? ['src/output.txt'] : [], version: 'b'.repeat(64), workerId: 'fixture-worker', workerLeaseId: 'fixture-lease', operationId: 'fixture-operation' },
         requests: [{ id: `request-${id}`, state: 'SUCCEEDED', createdAt: candidateTime, endedAt: candidateTime, taskId, agentRunId, agentDefinitionTrialId: id, candidateId: candidate.id, candidateDigest: candidate.digest, usage: { inputTokens: 12, outputTokens: 6 } }] } : {}),
     };
+    if (options.protocolVersion === 3) trial.subtasks = [];
+    if (options.protocolVersion === 3 && body.permissions.includes('delegate') && successful) {
+      trial.subtasks = [child];
+      trial.collaborationSpawnedBefore = 0;
+      trial.collaborationSpawnedAfter = 1;
+      const requestSource = { state: 'SUCCEEDED', createdAt: candidateTime, endedAt: candidateTime, taskId, agentRunId,
+        agentDefinitionTrialId: id, candidateId: candidate.id, candidateDigest: candidate.digest, usage: { inputTokens: 12, outputTokens: 6 } };
+      trial.requests = [
+        { ...requestSource, id: `parent-request-${id}`, sequence: 1, toolCallSources: [{ toolCallId: `delegate-tool-${id}`, toolName: 'delegate_agent' }] },
+        { ...requestSource, id: `request-${id}`, sequence: 2, toolCallSources: [{ toolCallId: `wait-tool-${id}`, toolName: 'wait_agent' }] },
+      ];
+      if (control.includeFailedSibling) {
+        const failedChildRunId = `failed-subtask-run-${id}`;
+        const failedChild = { ...clone(child), id: `failed-subtask-${id}`, agentRunId: failedChildRunId, toolCallId: `failed-delegate-tool-${id}`,
+          title: '已收尾失败副任务', state: 'FAILED', reason: '副任务模型请求失败', evidenceId: '', resultVersion: '',
+          integrationState: 'NOT_ADOPTED', waitReceipts: [], requests: [{ ...clone(child.requests[0]), id: `failed-subtask-request-${id}`, agentRunId: failedChildRunId, state: 'FAILED' }] };
+        delete failedChild.evidence;
+        trial.subtasks.push(failedChild);
+        trial.collaborationSpawnedAfter = 2;
+        (trial.requests[0].toolCallSources as Record<string, unknown>[]).push({ toolCallId: failedChild.toolCallId, toolName: 'delegate_agent' });
+      }
+    }
+    return trial;
   }
 
   function visibleTrial(trial: DefinitionTrial) {
@@ -90,6 +137,26 @@ export function createCandidateProtocol(options: {
     if (control.invalidTrial === 'evidence') value.evidence = { ...value.evidence, output: { invalid: true } } as unknown as DefinitionTrial['evidence'];
     if (control.invalidTrial === 'requests' && value.requests?.[0]) value.requests[0].candidateId = 'different-candidate';
     if (control.invalidTrial === 'cancelable') value.cancelable = 'true' as unknown as boolean;
+    if (control.invalidTrial === 'child-parent' && value.subtasks?.[0]) value.subtasks[0].parentRunId = 'different-parent';
+    if (control.invalidTrial === 'child-request-task' && value.subtasks?.[0]?.requests?.[0]) value.subtasks[0].requests[0].taskId = 'different-task';
+    if (control.invalidTrial === 'child-request-trial' && value.subtasks?.[0]?.requests?.[0]) value.subtasks[0].requests[0].agentDefinitionTrialId = 'different-trial';
+    if (control.invalidTrial === 'child-request-candidate' && value.subtasks?.[0]?.requests?.[0]) value.subtasks[0].requests[0].candidateId = 'different-candidate';
+    if (control.invalidTrial === 'child-evidence-task' && value.subtasks?.[0]?.evidence) value.subtasks[0].evidence.taskId = 'different-task';
+    if (control.invalidTrial === 'child-evidence-trial' && value.subtasks?.[0]?.evidence) value.subtasks[0].evidence.agentDefinitionTrialId = 'different-trial';
+    if (control.invalidTrial === 'child-evidence-candidate' && value.subtasks?.[0]?.evidence) value.subtasks[0].evidence.candidateDigest = 'f'.repeat(64);
+    if (control.invalidTrial === 'child-evidence-candidate-id' && value.subtasks?.[0]?.evidence) value.subtasks[0].evidence.candidateId = 'different-candidate';
+    if (control.invalidTrial === 'root-authorization' && value.rootAuthorizedCapabilities) value.rootAuthorizedCapabilities = [...value.rootAuthorizedCapabilities, 'mcp'];
+    if (control.invalidTrial === 'wait-version' && value.subtasks?.[0]?.waitReceipts?.[0]) value.subtasks[0].waitReceipts[0].resultVersion = 'd'.repeat(64);
+    if (control.invalidTrial === 'wait-tool' && value.subtasks?.[0]?.waitReceipts?.[0]) value.subtasks[0].waitReceipts[0].toolCallId = value.subtasks[0].toolCallId;
+    if (control.invalidTrial === 'wait-order' && value.requests?.[1]) value.requests[1].sequence = 1;
+    if (control.invalidTrial === 'missing-wait' && value.subtasks?.[0]) value.subtasks[0].waitReceipts = [];
+    if (control.invalidTrial === 'spawned-count') value.collaborationSpawnedAfter = 2;
+    const sibling = value.subtasks?.[1];
+    if (sibling && control.invalidTrial === 'sibling-active') sibling.state = 'RUNNING';
+    if (sibling && control.invalidTrial === 'sibling-unknown') sibling.state = 'UNKNOWN';
+    if (sibling && control.invalidTrial === 'sibling-unfinished') delete sibling.endedAt;
+    if (sibling?.requests?.[0] && control.invalidTrial === 'sibling-request-active') sibling.requests[0].state = 'DISPATCHING';
+    if (sibling?.requests?.[0] && control.invalidTrial === 'sibling-request-unknown') sibling.requests[0].state = 'UNKNOWN';
     return value;
   }
 
@@ -152,6 +219,9 @@ export function createCandidateProtocol(options: {
       }
       const body = request.postDataJSON(), candidate = candidates.get(body.candidateId);
       if (!candidate) return send({ message: '候选不存在' }, 404);
+      if (candidate.protocolVersion === 3 && body.permissions.includes('delegate') && options.collaborationEnabled === false) {
+        return send({ message: '样例未启用协作团队，不能执行委派试运行' }, 403);
+      }
       if (candidate.protocolVersion === 2 && body.permissions.includes('verify')
           && (!body.permissions.includes('write') || candidate.definition.scope.join(',') !== '**' || body.scope.join(',') !== '**')) {
         return send({ message: '验证命令需要修改能力与完整文件范围' }, 403);
@@ -164,6 +234,7 @@ export function createCandidateProtocol(options: {
         if (control.invalidPreview === 'contract') response.inputs.contract.confirmed = false;
         if (control.invalidPreview === 'context') response.inputs.context[0].content = { invalid: true };
         if (control.invalidPreview === 'permissions') response.inputs.contract.permissions = ['verify'];
+        if (control.invalidPreview === 'root-authorization') response.rootAuthorizedCapabilities = response.rootAuthorizedCapabilities.filter((capability: string) => capability !== 'verify');
         if (control.holdPreview) { control.holdPreview = false; await new Promise<void>(resolve => { control.releasePreview = resolve; }); }
         try { await send(response); } catch { /* A refreshed dialog can abort this preview. */ }
         control.previewFinished++; return true;

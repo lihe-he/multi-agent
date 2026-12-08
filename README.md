@@ -4,13 +4,15 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前开发候选版本为 **0.2.0-alpha.66**。alpha.66 推进 Workflow 固定 MCP 依赖降级与受控恢复：确认未发送的服务离线与已确认业务失败只阻塞当前节点及下游依赖，无关并行分支继续完成并保留证据；未发送离线动作可在服务恢复后同代继续或重新授权重开流程重试，未知副作用严格禁止自动重放，界面区分展示业务失败与服务离线未发送状态，详见 [MCP 任务固定动作接口](./docs/mcp-task-contract.md)与 [alpha.66 QA](./docs/qa/alpha66-mcp-workflow-recovery-win32.json)。“资源与设置 → 资源与运行状态 → 外部等待与保护”显示实际 MCP 服务持有者、等待者、保留传输，以及原 MCP 门禁、进程恢复候选、写入保护和持久模型请求预约。API 请求保留原模型与路由容量；响应完整时按原事务释放，结果 UNKNOWN 时跨核心重启保留原远端预约，人工核对只释放本机原预约而不改写请求、预算或费用事实。alpha.65 为新职责候选提供 v2 验证试运行（原提交三平台 CI 已通过，见 [alpha.65 CI 回执](./docs/qa/alpha65-ci-cb0a56f.json)）。完整边界及尚未完成的里程碑验收见[后续实施计划](./docs/m2-iteration-plan-2026-12-04.md)、[外部等待与保护协议](./docs/external-waits-contract.md)和[模型请求预约协议](./docs/model-request-leases-contract.md)。
+当前已提交版本为 **0.2.0-alpha.66**，原提交三平台 CI 已全部通过，见 [alpha.66 CI 回执](./docs/qa/alpha66-ci-2e54e04.json)。工作区的 **0.2.0-alpha.67** 已完成本机职责候选 v3 单层受控委派验收：固定 API 副定义、显式等待、按权限采纳及父子来源核验已接入；完整核心 `clean verify` 为 **1,889** 项（1,858 通过、31 条件跳过、零失败和错误），同一 JAR 的职责 Markdown HTTP **24/24**、原协议 **41/41** 通过，完整生产 Web **556/556** 和候选定向 **63/63** 通过。alpha.67 仍未提交；准确提交的三平台 CI、MCP 职责试运行、完整 T32、外部质量和真实 alpha.66 持久数据库升级仍待验收。完整 Web 首轮的一项错误测试断言已修正，首轮与通过重跑均留在 QA 回执；此前 Java 间歇失败与超时也原样保留。准确结果和后续任务见 [alpha.67 QA](./docs/qa/alpha67-agent-definition-delegate-win32.json)、[实施记录](./docs/implementation-status.md)与[后续实施计划](./docs/m2-iteration-plan-2026-12-04.md)。
+
+alpha.66 的 Workflow 固定 MCP 依赖降级与受控恢复区分确认未发送的服务离线、已确认业务失败与 UNKNOWN；仅阻塞依赖分支，必要门禁保持，未发送离线动作可按原身份恢复，未知副作用禁止自动重放，详见 [MCP 任务固定动作接口](./docs/mcp-task-contract.md)与 [alpha.66 QA](./docs/qa/alpha66-mcp-workflow-recovery-win32.json)。“资源与设置 → 资源与运行状态 → 外部等待与保护”显示实际 MCP 服务持有者、等待者、保留传输，以及原 MCP 门禁、进程恢复候选、写入保护和持久模型请求预约。API 请求保留原模型与路由容量；响应完整时按原事务释放，结果 UNKNOWN 时跨核心重启保留原远端预约，人工核对只释放本机原预约而不改写请求、预算或费用事实。相关边界见[外部等待与保护协议](./docs/external-waits-contract.md)和[模型请求预约协议](./docs/model-request-leases-contract.md)。
 
 同一设置页可以登记适用于明确项目的 Workflow 逻辑容量，并在流程节点的 `resources` 中引用稳定编号。任务固定资源版本；实际节点在首次 Worker 动作前申请整组预约，完整收尾后释放。等待时取消不发送该节点的模型请求或扣减预算；UNKNOWN 保留原预约，核心重启后恢复原租约身份，核对原任务、进程和外部效果后才显式释放。容量、项目范围及完整边界见[节点资源预约协议](./docs/stage-resource-contract.md)。
 
 同一设置页可以读取实际持有租约、待申请动作、Team 依赖、资源不足与最近的循环拒绝，并核对原任务和 AgentRun。容量感知检测只拒绝最新尚未派发的闭环等待，原租约与写入保护由原执行收尾。快照通过手动刷新更新，断连和连接切换清除旧数据；恢复校验失败会显示新资源准入已封闭。范围见[资源诊断约定](./docs/resource-diagnostics-contract.md)。完整 T25、T26 仍须完成自然反向资源链、外部保护等待图及远端 UNKNOWN 的全局占用验收。
 
-职责编辑、Markdown 导入与历史恢复先建立不可变候选，选取已确认且完整收尾的样例，核对权限、范围、路由和调用上限后，在独立 Git 副本真实试运行，再明确发布正式版本。首版以实际工具回执核对 read/search/write；命令、委派、MCP 等未覆盖能力会阻止发布。试运行沿用样例原根累计开发预算，保留验证预留；旧任务与 Workflow 继续使用原固定职责快照。纯停用仍可即时撤权，回执未确认时先沿稳定编号读取原事实。版本浏览、完整预览和 `.md` 导出继续保留，范围与入口见[职责协议](./docs/team-contract.md)。
+职责编辑、Markdown 导入与历史恢复先建立不可变候选，选取已确认且完整收尾的样例，核对权限、范围、路由和调用上限后，在独立 Git 副本真实试运行，再明确发布正式版本。v1 核对 read/search/write，alpha.65 的 v2 增加原完成约定白名单约束的 verify；alpha.67 的 v3 正在验证单层 delegate，mcp 仍未覆盖。声明能力缺少实际成功回执就无法发布。试运行沿用样例原根累计开发预算，保留验证预留；旧任务与 Workflow 继续使用原固定职责快照。纯停用仍可即时撤权，回执未确认时先沿稳定编号读取原事实。版本浏览、完整预览和 `.md` 导出继续保留，范围与入口见[职责协议](./docs/team-contract.md)。
 
 Workflow 的只读 `REFLECT` 和有界证据核查沿用原预算，进入核查后撤销原阶段输入桥；不同提案文本不被解释为独立证据。具体边界见[流程协议](./docs/workflow-contract.md)。alpha.62 的九类核心定向共 109 项（108 通过、1 条件跳过），完整生产 Web 451/451、真实 MCP HTTP/Worker/重启及生产浏览器 9/9 项检查、同最终 JAR 原协议 41/41 通过。原两项页面选择器失败及精确修正分别保留，准确范围见[本版验收记录](./docs/qa/alpha62-external-waits-win32.json)。alpha.61 的[节点资源验收](./docs/qa/alpha61-stage-resources-win32.json)继续按原范围保留，完整 T25/T26 和首发里程碑仍未完成。
 

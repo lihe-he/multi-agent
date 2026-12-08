@@ -31,13 +31,13 @@ test.afterEach(async ({ page }, testInfo) => {
     connectionBanner: banner, events: connectionDiagnostics.get(page) || [] }, null, 2), contentType: 'application/json' });
 });
 
-async function fixture(page: Page, capabilities = ['read', 'search', 'write'], withSamples = true, protocolVersion: 1 | 2 = 1) {
+async function fixture(page: Page, capabilities = ['read', 'search', 'write'], withSamples = true, protocolVersion: 1 | 2 | 3 = 1, collaborationEnabled = true) {
   observeConnectionRequests(page);
   const project = { id: 'candidate-project', name: '候选试运行项目', path: 'fixture-only' };
   const route = { id: 'candidate-route', name: '已确认 API 路由', engine: 'API', model: 'candidate-model', version: 1, enabled: true };
   const definitions: AgentDefinition[] = [{ id: 'candidate-auditor', version: 3, name: '候选核查员', role: 'reviewer', instructions: '核对真实文件和原始证据。<script>literal data</script>', capabilities, scope: [protocolVersion === 2 ? '**' : 'src/**'], maxCalls: 5, enabled: true, projectId: project.id, routeId: route.id }];
   const samples = withSamples ? [{ id: 'sample-task', title: '已准备的试运行样例', state: 'PLANNED', projectId: project.id, version: 'a'.repeat(64), routeName: route.name, budget: { maxCalls: 24, usedCalls: 5, reserveCalls: 4 } }] : [];
-  const protocol = createCandidateProtocol({ definitions: () => definitions, route, samples, protocolVersion });
+  const protocol = createCandidateProtocol({ definitions: () => definitions, route, samples, protocolVersion, collaborationEnabled });
   const errors: string[] = [], legacyPosts: unknown[] = [];
   const ui = { includeStateDraft: false, holdDisable: false, releaseDisable: null as (() => void) | null };
   page.on('pageerror', failure => errors.push(failure.message));
@@ -80,7 +80,7 @@ async function openCandidate(page: Page, id: string) {
 async function previewTrial(dialog: Locator, allCapabilities = true) {
   await dialog.getByLabel('试运行样例', { exact: true }).selectOption('sample-task');
   if (allCapabilities) {
-    for (const label of ['检索', '修改（仅独立副本内）']) {
+    for (const label of ['检索', '修改（仅独立副本内）', '继续委派（单层直接副任务）']) {
       const checkbox = dialog.getByRole('checkbox', { name: label, exact: true });
       if (await checkbox.count()) await checkbox.check();
     }
@@ -173,6 +173,94 @@ for (const width of [1440, 430]) {
   });
 }
 
+for (const width of [1440, 430]) {
+  test(`v3 职责试运行展示根授权、单层副任务等待回执并允许发布 ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 1100 });
+    const state = await fixture(page, ['read', 'search', 'delegate'], true, 3);
+    const candidate = state.seedCandidate(), dialog = await openCandidate(page, candidate.id);
+    await expect(dialog.getByRole('region', { name: '不可变职责候选' })).toContainText('继续委派');
+    await previewTrial(dialog);
+    const preview = dialog.getByRole('region', { name: '实际试运行预览' });
+    await expect(preview).toContainText('继续委派');
+    await expect(preview).toContainText('读取、检索、修改、验证命令、继续委派');
+    await dialog.getByRole('checkbox', { name: /^确认向上述路由发送样例/ }).check();
+    await dialog.getByRole('button', { name: '确认并开始真实试运行' }).click();
+    const result = dialog.getByRole('region', { name: '原试运行结果' });
+    await expect(result).toContainText('样例累计委派');
+    await expect(result).toContainText('单层委派直接副任务（1 项）');
+    await expect(result).toContainText('只读调查副任务');
+    await expect(result).toContainText('等待回执：1 条');
+    await expect(result).toContainText('模型请求：1 条');
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`candidate-delegate-${width}.png`) });
+    await expect(dialog.getByRole('button', { name: '明确批准并发布职责' })).toBeVisible();
+    await approvePublish(dialog);
+    await expect(dialog.getByRole('region', { name: '原发布记录' })).toContainText('已发布职责 v4');
+    expect(state.protocol.trialPosts).toHaveLength(1);
+    expect(state.protocol.trialPosts[0]).toMatchObject({ permissions: ['read', 'search', 'delegate'], scope: ['src/**'] });
+    expect(state.protocol.publicationPosts).toHaveLength(1);
+    expect(state.errors).toEqual([]);
+  });
+}
+
+test('v3 写入委派展示试运行副本内采纳与变化文件', async ({ page }) => {
+  const state = await fixture(page, ['read', 'write', 'delegate'], true, 3);
+  const candidate = state.seedCandidate(), dialog = await openCandidate(page, candidate.id);
+  await startTrial(dialog);
+  const result = dialog.getByRole('region', { name: '原试运行结果' });
+  await expect(result).toContainText('独立实现副任务');
+  await expect(result).toContainText('已采纳至试运行副本');
+  await expect(result).toContainText('src/output.txt');
+  await expect(result).toContainText('副任务原始写入证据');
+  await expect(dialog.getByRole('button', { name: '明确批准并发布职责' })).toBeVisible();
+  expect(state.protocol.publicationPosts).toHaveLength(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('v3 已收尾失败副任务保留历史，成功等待的另一副任务仍可证明委派', async ({ page }) => {
+  const state = await fixture(page, ['read', 'search', 'delegate'], true, 3);
+  state.protocol.control.includeFailedSibling = true;
+  const candidate = state.seedCandidate(); let dialog = await openCandidate(page, candidate.id);
+  await startTrial(dialog);
+  const trial = [...state.protocol.trials.values()][0];
+  expect(trial.subtasks?.[1].evidence).toBeUndefined();
+  expect(trial.subtasks?.[1].requests?.[0].state).toBe('FAILED');
+  await expect(dialog.getByRole('region', { name: '原试运行结果' })).toContainText('单层委派直接副任务（2 项）');
+  await expect(dialog.getByRole('region', { name: '原试运行结果' })).toContainText('已收尾失败副任务');
+  await expect(dialog.getByRole('button', { name: '明确批准并发布职责' })).toBeVisible();
+  dialog = await openCandidate(page, candidate.id);
+  await expect(dialog.getByRole('region', { name: '原试运行结果' })).toContainText('已收尾失败副任务');
+  await expect(dialog.getByRole('button', { name: '明确批准并发布职责' })).toBeVisible();
+  expect(state.protocol.publicationPosts).toHaveLength(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('v3 的 MCP 声明保持未支持，成功委派回执也不提供发布入口', async ({ page }) => {
+  const state = await fixture(page, ['read', 'delegate', 'mcp'], true, 3);
+  const candidate = state.seedCandidate(), dialog = await openCandidate(page, candidate.id);
+  await startTrial(dialog);
+  await expect(dialog.getByRole('region', { name: '不可变职责候选' })).toContainText('尚未覆盖：已确认的 MCP');
+  await expect(dialog.getByRole('region', { name: '原试运行结果' })).toContainText('单层委派直接副任务（1 项）');
+  await expect(dialog.getByRole('button', { name: '明确批准并发布职责' })).toHaveCount(0);
+  expect(state.protocol.publicationPosts).toHaveLength(0);
+});
+
+test('v3 未启用协作样例申请委派时服务端返回 403 且不显示预览', async ({ page }) => {
+  const state = await fixture(page, ['read', 'search', 'delegate'], true, 3, false);
+  const candidate = state.seedCandidate(), dialog = await openCandidate(page, candidate.id);
+  await dialog.getByLabel('试运行样例', { exact: true }).selectOption('sample-task');
+  await dialog.getByRole('checkbox', { name: '检索', exact: true }).check();
+  await dialog.getByRole('checkbox', { name: '继续委派（单层直接副任务）', exact: true }).check();
+  await dialog.getByLabel('试运行文件范围', { exact: true }).fill('src/**');
+  await dialog.getByLabel('本次最多调用', { exact: true }).fill('3');
+  await dialog.getByRole('button', { name: '核对试运行输入与权限' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('样例未启用协作团队');
+  await expect(dialog.getByRole('region', { name: '实际试运行预览' })).toHaveCount(0);
+  expect(state.protocol.previewPosts).toHaveLength(0);
+  expect(state.protocol.trialPosts).toHaveLength(0);
+  expect(state.errors).toEqual([]);
+});
+
 test('无服务端样例时禁止试运行，不把状态列表中的草稿当作样例', async ({ page }) => {
   const state = await fixture(page, ['read'], false); state.ui.includeStateDraft = true;
   const candidate = state.seedCandidate(), dialog = await openCandidate(page, candidate.id);
@@ -191,6 +279,24 @@ for (const invalid of ['inputs', 'version', 'contract', 'context', 'permissions'
     state.protocol.control.invalidPreview = ''; await previewTrial(dialog);
     await expect(dialog.getByRole('region', { name: '样例目标与原完成约定' })).toContainText('node verify.mjs');
     await expect(dialog.getByRole('checkbox', { name: /^确认向上述路由发送样例/ })).not.toBeChecked(); expect(state.protocol.trialPosts).toHaveLength(0); expect(state.errors).toEqual([]);
+  });
+}
+
+for (const invalid of ['permissions', 'root-authorization'] as const) {
+  test(`v3 预览拒绝与原完成约定不一致的${invalid}授权`, async ({ page }) => {
+    const state = await fixture(page, ['read', 'search', 'delegate'], true, 3);
+    const candidate = state.seedCandidate(), dialog = await openCandidate(page, candidate.id);
+    state.protocol.control.invalidPreview = invalid;
+    await dialog.getByLabel('试运行样例', { exact: true }).selectOption('sample-task');
+    await dialog.getByRole('button', { name: '核对试运行输入与权限' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('根授权能力与样例原完成约定不一致');
+    await expect(dialog.getByRole('region', { name: '实际试运行预览' })).toHaveCount(0);
+    await expect(dialog.getByRole('checkbox', { name: /^确认向上述路由发送样例/ })).toHaveCount(0);
+    state.protocol.control.invalidPreview = '';
+    await previewTrial(dialog);
+    await expect(dialog.getByRole('checkbox', { name: /^确认向上述路由发送样例/ })).not.toBeChecked();
+    expect(state.protocol.trialPosts).toHaveLength(0);
+    expect(state.errors).toEqual([]);
   });
 }
 
@@ -299,6 +405,24 @@ for (const invalid of ['source', 'evidence', 'requests', 'cancelable'] as const)
     state.protocol.control.invalidTrial = ''; await dialog.getByRole('button', { name: '重新读取原记录' }).click();
     await expect(dialog.getByRole('region', { name: '原试运行结果' })).toBeVisible(); await expect(dialog.getByRole('checkbox', { name: /^已核对原结果、变化文件和能力覆盖/ })).not.toBeChecked();
     expect(state.protocol.publicationPosts).toHaveLength(0); expect(state.errors).toEqual([]);
+  });
+}
+
+for (const invalid of ['child-parent', 'child-request-task', 'child-request-trial', 'child-request-candidate', 'child-evidence-task', 'child-evidence-trial', 'child-evidence-candidate', 'child-evidence-candidate-id', 'root-authorization', 'wait-version', 'wait-tool', 'wait-order', 'missing-wait', 'spawned-count', 'sibling-active', 'sibling-unknown', 'sibling-unfinished', 'sibling-request-active', 'sibling-request-unknown'] as const) {
+  test(`v3 委派试运行拒绝损坏的${invalid}副任务回执，恢复后可重新读取`, async ({ page }) => {
+    const state = await fixture(page, ['read', 'search', 'delegate'], true, 3);
+    state.protocol.control.includeFailedSibling = invalid.startsWith('sibling-');
+    const candidate = state.seedCandidate(), dialog = await openCandidate(page, candidate.id);
+    state.protocol.control.invalidTrial = invalid;
+    await startTrial(dialog);
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '明确批准并发布职责' })).toHaveCount(0);
+    state.protocol.control.invalidTrial = '';
+    await dialog.getByRole('button', { name: '重新读取原记录' }).click();
+    await expect(dialog.getByRole('region', { name: '原试运行结果' })).toBeVisible();
+    await expect(dialog.getByRole('checkbox', { name: /^已核对原结果、变化文件和能力覆盖/ })).not.toBeChecked();
+    expect(state.protocol.publicationPosts).toHaveLength(0);
+    expect(state.errors).toEqual([]);
   });
 }
 

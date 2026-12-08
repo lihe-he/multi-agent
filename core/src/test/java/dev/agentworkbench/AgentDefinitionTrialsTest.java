@@ -102,9 +102,14 @@ class AgentDefinitionTrialsTest {
                 List<Map<String, Object>> results = messages.stream().filter(value -> "tool".equals(str(value, "role"))).toList();
                 int number = calls.incrementAndGet();
                 Map<String, Object> message = obj("role", "assistant", "content", prompt.contains("阶段 kind=REVIEW") ? "{\"approved\":true,\"issues\":[]}" : "Original sample evidence");
+                List<String> names = objects(payload.get("tools")).stream().map(value -> str(map(value, "function"), "name")).toList();
                 if (prompt.contains("阶段 kind=AGENT_DEFINITION_TRIAL")) {
-                    List<String> names = objects(payload.get("tools")).stream().map(value -> str(map(value, "function"), "name")).toList();
-                    assertFalse(names.stream().anyMatch(name -> Set.of("delegate_agent", "wait_agent", "adopt_agent_changes", "send_team_message", "list_team_agents").contains(name)));
+                    boolean delegating = behavior.get().startsWith("delegate");
+                    assertEquals(delegating, names.contains("delegate_agent"));
+                    assertEquals(delegating, names.contains("wait_agent"));
+                    assertEquals("delegate-write".equals(behavior.get()), names.contains("adopt_agent_changes"));
+                    assertFalse(names.contains("send_team_message"));
+                    assertFalse(names.contains("list_team_agents"));
                     assertEquals(behavior.get().startsWith("verify"), names.contains("run_command"));
                     assertTrue(prompt.contains("Candidate original instructions"));
                     assertTrue(prompt.contains("Original sample goal"));
@@ -112,7 +117,9 @@ class AgentDefinitionTrialsTest {
                         trialHttpEntered.countDown();
                         assertTrue(releaseTrialHttp.await(30, TimeUnit.SECONDS));
                     }
-                    if (!"no-tools".equals(behavior.get()) && !"hold".equals(behavior.get())) {
+                    if (delegating) {
+                        message = delegationResponse(results, number);
+                    } else if (!"no-tools".equals(behavior.get()) && !"hold".equals(behavior.get())) {
                         if (results.isEmpty()) message = tool("read_file", obj("path", "src/source.txt"), number);
                         else if (results.size() == 1 && "read-search".equals(behavior.get())) message = tool("search_files", obj("query", "base"), number);
                         else if (results.size() == 1 && "write".equals(behavior.get())) {
@@ -137,6 +144,25 @@ class AgentDefinitionTrialsTest {
                             message = tool("run_command", arguments, number);
                         } else if (results.size() == 1 && "outside".equals(behavior.get())) message = tool("read_file", obj("path", "outside.txt"), number);
                         else message = obj("role", "assistant", "content", "Actual trial evidence, candidate scope and fixed responsibilities retained");
+                    }
+                } else if (prompt.contains("阶段 kind=SUBAGENT")) {
+                    assertFalse(names.stream().anyMatch(name -> Set.of("delegate_agent", "wait_agent", "adopt_agent_changes", "send_team_message", "list_team_agents").contains(name)));
+                    assertFalse(names.stream().anyMatch(name -> name.startsWith("mcp_") || "run_command".equals(name)));
+                    if ("delegate-child-failed".equals(behavior.get())) {
+                        byte[] response = mapper.writeValueAsBytes(obj("error", obj("message", "Deliberate child request rejection")));
+                        exchange.sendResponseHeaders(400, response.length);
+                        exchange.getResponseBody().write(response);
+                        return;
+                    }
+                    if (results.isEmpty()) {
+                        message = tool("read_file", obj("path", "src/source.txt"), number);
+                    } else if (results.size() == 1 && "delegate-write".equals(behavior.get())) {
+                        Map<String, Object> read = mapper.readValue(str(results.getFirst(), "content"), new TypeReference<>() { });
+                        message = tool("write_file", obj("path", "src/source.txt", "content", "child-only\n", "expectedVersion", read.get("readVersion")), number);
+                    } else if (results.size() == 1) {
+                        message = tool("search_files", obj("query", "base"), number);
+                    } else {
+                        message = obj("role", "assistant", "content", "Original bounded child evidence");
                     }
                 }
                 byte[] response = mapper.writeValueAsBytes(obj("id", "trial-response-" + number, "model", "fixture", "choices", List.of(obj("message", message,
@@ -213,17 +239,22 @@ class AgentDefinitionTrialsTest {
         Map<String, Object> untestedTrial = run(untested, List.of("read", "write"), 4);
         assertEquals("SUCCEEDED", untestedTrial.get("state")); assertFalse(bool(untestedTrial, "publishable", true));
         assertEquals(409, assertThrows(ApiException.class, () -> engine.publishAgentDefinitionCandidate(str(untested, "id"), publication(untested, untestedTrial))).status());
-        Map<String, Object> unsupported = candidate("unsupported-delegate", 0, List.of("read", "delegate"));
+        Map<String, Object> unsupported = candidate("unsupported-mcp", 0, List.of("read", "mcp"));
         Map<String, Object> unsupportedTrial = run(unsupported, List.of("read"), 4);
-        assertEquals(List.of("delegate"), unsupportedTrial.get("unsupportedCapabilities"));
+        assertEquals(List.of("mcp"), unsupportedTrial.get("unsupportedCapabilities"));
         assertFalse(bool(unsupportedTrial, "publishable", true));
+        Map<String, Object> uncovered = candidate("unrequested-delegate", 0, List.of("read", "delegate"));
+        Map<String, Object> uncoveredTrial = run(uncovered, List.of("read"), 4);
+        assertEquals(List.of(), uncoveredTrial.get("unsupportedCapabilities"));
+        assertFalse(bool(uncoveredTrial, "publishable", true));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.publishAgentDefinitionCandidate(str(uncovered, "id"), publication(uncovered, uncoveredTrial))).status());
     }
 
     @Test
     void confirmedCommandTrialPublishesOnlyFromItsOriginalSuccessfulToolReceipt() throws Exception {
         behavior.set("verify");
         Map<String, Object> candidate = unrestrictedCandidate("verified-candidate");
-        assertEquals(2, num(candidate, "protocolVersion", 0));
+        assertEquals(3, num(candidate, "protocolVersion", 0));
         Map<String, Object> trial = run(candidate, List.of("read", "write", "verify"), 4);
         assertEquals("SUCCEEDED", trial.get("state"), trial.toString());
         assertTrue(bool(trial, "publishable", false), trial.toString());
@@ -290,6 +321,196 @@ class AgentDefinitionTrialsTest {
         assertEquals(1, num(trial, "protocolVersion", 0));
         assertTrue(bool(trial, "publishable", false), trial.toString());
         assertEquals(1, num(map(engine.publishAgentDefinitionCandidate(str(legacy, "id"), publication(legacy, trial)), "definition"), "version", 0));
+    }
+
+    @Test
+    void versionTwoCandidateRetainsItsCommandProtocolAndOriginalPublicationSemantics() throws Exception {
+        behavior.set("verify");
+        Map<String, Object> legacy = new LinkedHashMap<>(unrestrictedCandidate("version-two-candidate"));
+        legacy.put("protocolVersion", 2);
+        Map<String, Object> digestContent = obj("definitionId", legacy.get("definitionId"), "expectedBaseVersion", legacy.get("expectedBaseVersion"),
+            "source", legacy.get("source"), "sourceVersion", legacy.get("sourceVersion"), "definition", legacy.get("definition"), "protocolVersion", 2);
+        legacy.put("digest", WorkflowDsl.digest(obj("value", digestContent), mapper));
+        store.put("agentDefinitionCandidate", legacy);
+        Map<String, Object> preview = engine.previewAgentDefinitionTrial(str(sample, "id"), selection(legacy, List.of("read", "write", "verify"), 4));
+        assertEquals(2, num(preview, "protocolVersion", 0));
+        assertFalse(preview.containsKey("rootAuthorizedCapabilities"));
+        assertTrue(str(preview, "coverageNote").contains("委派和 MCP 未覆盖"));
+        Map<String, Object> trial = run(legacy, List.of("read", "write", "verify"), 4);
+        assertTrue(bool(trial, "publishable", false), trial.toString());
+        assertEquals(2, num(trial, "protocolVersion", 0));
+        assertFalse(trial.containsKey("collaborationSpawnedBefore"));
+        assertEquals(1, num(map(engine.publishAgentDefinitionCandidate(str(legacy, "id"), publication(legacy, trial)), "definition"), "version", 0));
+    }
+
+    @Test
+    void singleLevelResearchTrialPublishesBuiltinRevisionWithOriginalSampleAndBudget() throws Exception {
+        collaborationSample(8);
+        behavior.set("delegate-read");
+        Map<String, Object> candidate = delegationCandidate("agent-research", 1, List.of("read", "search", "delegate"));
+        Map<String, Object> preview = engine.previewAgentDefinitionTrial(str(sample, "id"), selection(candidate, List.of("read", "search", "delegate"), 5));
+        assertEquals(3, num(preview, "protocolVersion", 0));
+        assertTrue(((List<?>) preview.get("rootAuthorizedCapabilities")).contains("delegate"));
+        assertEquals(sample.get("contract"), map(preview, "inputs").get("contract"));
+        Map<String, Object> trial = run(candidate, List.of("read", "search", "delegate"), 5);
+        assertTrue(bool(trial, "publishable", false), trial.toString());
+        assertEquals(List.of("delegate", "read", "search"), trial.get("coveredCapabilities"));
+        assertEquals(0, num(trial, "collaborationSpawnedBefore", -1));
+        assertEquals(1, num(trial, "collaborationSpawnedAfter", -1));
+        Map<String, Object> child = objects(trial.get("subtasks")).getFirst();
+        assertEquals("SUCCEEDED", child.get("state"));
+        assertEquals(1, num(child, "depth", 0));
+        assertEquals(List.of("read", "search"), map(child, "permissions").get("capabilities"));
+        assertEquals(1, objects(child.get("waitReceipts")).size());
+        assertTrue(objects(child.get("requests")).stream().allMatch(request -> trial.get("id").equals(request.get("agentDefinitionTrialId"))));
+        Map<String, Object> delegateRequest = objects(trial.get("requests")).stream()
+            .filter(request -> str(child, "requestId").equals(str(request, "id"))).findFirst().orElseThrow();
+        Map<String, Object> delegateSource = objects(delegateRequest.get("toolCallSources")).stream()
+            .filter(source -> str(child, "toolCallId").equals(str(source, "toolCallId"))).findFirst().orElseThrow();
+        assertEquals(str(delegateSource, "argumentsDigest"), str(child, "delegationArgumentsDigest"));
+        Map<String, Object> childEvidence = map(child, "evidence");
+        assertEquals(str(child, "agentRunId"), str(childEvidence, "agentRunId"));
+        assertEquals(str(child, "id"), str(childEvidence, "subtaskId"));
+        assertEquals(trial.get("id"), childEvidence.get("agentDefinitionTrialId"));
+        assertEquals("SUBAGENT", childEvidence.get("kind"));
+        Map<String, Object> after = store.get("task", str(sample, "id"));
+        for (String key : List.of("plan", "contract", "profileSnapshot", "review", "verification", "state", "outcome")) {
+            assertEquals(sample.get(key), after.get(key), key);
+        }
+        assertEquals(map(sample, "collaboration").get("definitions"), map(after, "collaboration").get("definitions"));
+        assertEquals(num(map(sample, "budget"), "usedDevelopmentCalls", 0) + 8, num(map(after, "budget"), "usedDevelopmentCalls", 0));
+        assertEquals(map(sample, "budget").get("usedReservedCalls"), map(after, "budget").get("usedReservedCalls"));
+        Map<String, Object> receipt = engine.publishAgentDefinitionCandidate(str(candidate, "id"), publication(candidate, trial));
+        assertEquals(2, num(map(receipt, "definition"), "version", 0));
+        assertTrue(objects(map(after, "collaboration").get("definitions")).stream()
+            .anyMatch(definition -> "agent-research".equals(str(definition, "id")) && num(definition, "version", 0) == 1));
+        assertEquals("base\n", Files.readString(Path.of(str(sample, "workspace")).resolve("src/source.txt")));
+        assertEquals("base\n", Files.readString(source.resolve("src/source.txt")));
+    }
+
+    @Test
+    void childWriteRequiresParentAdoptionAndStaysInsideTheTrialCopy() throws Exception {
+        collaborationSample(8);
+        behavior.set("delegate-write");
+        Map<String, Object> candidate = delegationCandidate("delegating-writer", 0, List.of("read", "write", "delegate"));
+        Map<String, Object> trial = run(candidate, List.of("read", "write", "delegate"), 5);
+        assertTrue(bool(trial, "publishable", false), trial.toString());
+        assertEquals(List.of("delegate", "read", "write"), trial.get("coveredCapabilities"));
+        Map<String, Object> child = objects(trial.get("subtasks")).getFirst();
+        assertEquals("ADOPTED", child.get("integrationState"));
+        assertFalse(((List<?>) map(child, "permissions").get("capabilities")).contains("delegate"));
+        assertFalse(((List<?>) map(child, "permissions").get("capabilities")).contains("mcp"));
+        assertEquals(List.of("src/source.txt"), map(trial, "evidence").get("changedPaths"));
+        assertEquals("child-only\n", Files.readString(Path.of(str(trial, "workspace")).resolve("src/source.txt")));
+        assertEquals("base\n", Files.readString(Path.of(str(sample, "workspace")).resolve("src/source.txt")));
+        assertEquals("base\n", Files.readString(source.resolve("src/source.txt")));
+        assertFalse(objects(runtime.fileToolJournal(str(trial, "workspace")).get("operations")).stream()
+            .anyMatch(operation -> Set.of("write_file", "delete_file").contains(str(operation, "tool"))));
+        Map<String, Object> adoption = store.list("teamOperation").stream()
+            .filter(operation -> trial.get("id").equals(operation.get("agentDefinitionTrialId"))).findFirst().orElseThrow();
+        assertEquals("ACKNOWLEDGED", adoption.get("state"));
+        assertEquals(List.of("src/source.txt"), map(adoption, "observation").get("writtenPaths"));
+        assertEquals(1, num(map(engine.publishAgentDefinitionCandidate(str(candidate, "id"), publication(candidate, trial)), "definition"), "version", 0));
+    }
+
+    @Test
+    void delegationNeedsTeamQuotaAndAnActualSuccessfulParentWait() throws Exception {
+        Map<String, Object> candidate = delegationCandidate("delegation-guards", 0, List.of("read", "search", "delegate"));
+        assertEquals(403, assertThrows(ApiException.class, () -> engine.previewAgentDefinitionTrial(str(sample, "id"),
+            selection(candidate, List.of("read", "search", "delegate"), 5))).status());
+        collaborationSample(2);
+        for (String mode : List.of("delegate-no-wait", "delegate-child-failed")) {
+            behavior.set(mode);
+            Map<String, Object> trial = run(candidate, List.of("read", "search", "delegate"), 5);
+            assertEquals("SUCCEEDED", trial.get("state"), trial.toString());
+            assertFalse(bool(trial, "publishable", true), trial.toString());
+            assertFalse(((List<?>) trial.get("coveredCapabilities")).contains("delegate"));
+            Map<String, Object> child = objects(trial.get("subtasks")).getFirst();
+            if ("delegate-no-wait".equals(mode)) {
+                assertEquals("SUCCEEDED", child.get("state"));
+                assertTrue(objects(child.get("waitReceipts")).isEmpty());
+            } else {
+                assertEquals("FAILED", child.get("state"), child.toString());
+            }
+            assertEquals(409, assertThrows(ApiException.class, () -> engine.publishAgentDefinitionCandidate(str(candidate, "id"), publication(candidate, trial))).status());
+        }
+        assertEquals(2, num(map(store.get("task", str(sample, "id")), "collaboration"), "spawned", 0));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.previewAgentDefinitionTrial(str(sample, "id"),
+            selection(candidate, List.of("read", "search", "delegate"), 5))).status());
+    }
+
+    @Test
+    void staleFixedChildDefinitionIsRejectedBeforeSpendingTrialCalls() {
+        collaborationSample(8, List.of("agent-reviewer"));
+        Map<String, Object> candidate = delegationCandidate("stale-child-definition", 0, List.of("read", "search", "delegate"));
+        Map<String, Object> revised = new LinkedHashMap<>(store.get("agentDefinition", "agent-reviewer"));
+        revised.put("expectedVersion", revised.get("version"));
+        revised.put("instructions", "Updated live reviewer instructions");
+        catalog.saveAgentDefinition(revised);
+        int callsBefore = calls.get();
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.previewAgentDefinitionTrial(str(sample, "id"),
+            selection(candidate, List.of("read", "search", "delegate"), 5))).status());
+        assertEquals(callsBefore, calls.get());
+        assertTrue(store.list("agentDefinitionTrial").isEmpty());
+    }
+
+    @Test
+    void laterDelegationKeepsEarlierSuccessfulReadAndDelegationReceiptsPublishable() throws Exception {
+        collaborationSample(8);
+        Map<String, Object> first = candidate("first-reader", 0, List.of("read", "search"));
+        Map<String, Object> firstTrial = run(first, List.of("read", "search"), 4);
+        behavior.set("delegate-read");
+        Map<String, Object> second = delegationCandidate("second-delegator", 0, List.of("read", "search", "delegate"));
+        Map<String, Object> secondTrial = run(second, List.of("read", "search", "delegate"), 5);
+        Map<String, Object> third = delegationCandidate("third-delegator", 0, List.of("read", "search", "delegate"));
+        Map<String, Object> thirdTrial = run(third, List.of("read", "search", "delegate"), 5);
+        assertTrue(bool(thirdTrial, "publishable", false), thirdTrial.toString());
+        assertTrue(bool(trials.detail(str(firstTrial, "id")), "publishable", false));
+        assertTrue(bool(trials.detail(str(secondTrial, "id")), "publishable", false));
+        assertEquals(1, num(map(engine.publishAgentDefinitionCandidate(str(first, "id"), publication(first, firstTrial)), "definition"), "version", 0));
+        assertEquals(1, num(map(engine.publishAgentDefinitionCandidate(str(second, "id"), publication(second, secondTrial)), "definition"), "version", 0));
+    }
+
+    @Test
+    void changedChildWaitJournalCounterOrLiveDefinitionRevokesDelegationPublication() throws Exception {
+        collaborationSample(8);
+        behavior.set("delegate-read");
+        Map<String, Object> candidate = delegationCandidate("delegation-proof", 0, List.of("read", "search", "delegate"));
+        Map<String, Object> trial = run(candidate, List.of("read", "search", "delegate"), 5);
+        assertTrue(bool(trial, "publishable", false), trial.toString());
+        Map<String, Object> publish = publication(candidate, trial);
+        Map<String, Object> child = store.get("subtask", str(objects(trial.get("subtasks")).getFirst(), "id"));
+        Map<String, Object> wait = new LinkedHashMap<>(objects(child.get("waitReceipts")).getFirst());
+        wait.put("toolCallId", "another-tool-call");
+        Map<String, Object> changed = new LinkedHashMap<>(child);
+        changed.put("waitReceipts", List.of(wait));
+        store.put("subtask", changed);
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.publishAgentDefinitionCandidate(str(candidate, "id"), publish)).status());
+        store.put("subtask", child);
+        Map<String, Object> storedTrial = store.get("agentDefinitionTrial", str(trial, "id"));
+        changed = new LinkedHashMap<>(storedTrial);
+        changed.put("collaborationSpawnedAfter", 2);
+        store.put("agentDefinitionTrial", changed);
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.publishAgentDefinitionCandidate(str(candidate, "id"), publish)).status());
+        store.put("agentDefinitionTrial", storedTrial);
+        Path journalDirectory = Path.of(str(child, "workspace")).getParent().resolve("operations");
+        Path receiptFile;
+        try (var files = Files.list(journalDirectory)) {
+            receiptFile = files.filter(file -> file.getFileName().toString().endsWith(".json")).findFirst().orElseThrow();
+        }
+        String original = Files.readString(receiptFile);
+        Map<String, Object> receipt = mapper.readValue(original, new TypeReference<>() { });
+        receipt.put("unexpectedMutation", true);
+        Files.writeString(receiptFile, mapper.writeValueAsString(receipt));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.publishAgentDefinitionCandidate(str(candidate, "id"), publish)).status());
+        Files.writeString(receiptFile, original);
+        assertTrue(bool(trials.detail(str(trial, "id")), "publishable", false));
+        Map<String, Object> disabled = new LinkedHashMap<>(store.get("agentDefinition", str(child, "definitionId")));
+        disabled.put("expectedVersion", disabled.get("version"));
+        disabled.put("enabled", false);
+        catalog.saveAgentDefinition(disabled);
+        assertFalse(bool(trials.detail(str(trial, "id")), "publishable", true));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.publishAgentDefinitionCandidate(str(candidate, "id"), publish)).status());
     }
 
     @Test
@@ -534,6 +755,51 @@ class AgentDefinitionTrialsTest {
         start.await();
         try { engine.publishAgentDefinitionCandidate(str(candidate, "id"), body); return 200; }
         catch (ApiException conflict) { return conflict.status(); }
+    }
+
+    private void collaborationSample(int maxTotal) {
+        collaborationSample(maxTotal, List.of("agent-research", "agent-developer", "agent-reviewer"));
+    }
+
+    private void collaborationSample(int maxTotal, List<String> definitionIds) {
+        Map<String, Object> created = catalog.createTask(obj("projectId", project.get("id"), "routeId", route.get("id"),
+            "title", "Delegation trial sample", "goal", "Original sample goal with a confirmed collaboration team", "mode", "LEAD",
+            "contract", obj("scope", List.of("**"), "commands", List.of("node verify.mjs"), "acceptance", List.of("Keep original sample evidence")),
+            "budget", obj("maxCalls", 96, "reserveCalls", 8), "locks", obj("engine", "API", "model", "fixture", "routeId", route.get("id")),
+            "collaboration", obj("enabled", true, "maxTotal", maxTotal, "definitionIds", definitionIds)));
+        engine.action(str(created, "id"), "approve", obj());
+        sample = settled(str(created, "id"), Set.of("AWAITING_ACCEPTANCE"));
+    }
+
+    private Map<String, Object> delegationCandidate(String definitionId, int base, List<String> capabilities) {
+        Map<String, Object> body = candidateBody(definitionId, base, capabilities);
+        map(body, "definition").put("maxCalls", 5);
+        return trials.create(body);
+    }
+
+    private Map<String, Object> delegationResponse(List<Map<String, Object>> results, int number) throws Exception {
+        boolean writing = "delegate-write".equals(behavior.get());
+        int delegateIndex = writing ? 1 : 2;
+        if (results.isEmpty()) {
+            return tool("read_file", obj("path", "src/source.txt"), number);
+        }
+        if (!writing && results.size() == 1) {
+            return tool("search_files", obj("query", "base"), number);
+        }
+        if (results.size() == delegateIndex) {
+            return tool("delegate_agent", obj("definitionId", writing ? "agent-developer" : "agent-reviewer", "title", "Bounded candidate child",
+                "goal", "Inspect original source in the delegated copy", "scope", List.of("src/**"), "maxCalls", 3), number);
+        }
+        if (results.size() == delegateIndex + 1 && !"delegate-no-wait".equals(behavior.get())) {
+            Map<String, Object> delegated = mapper.readValue(str(results.get(delegateIndex), "content"), new TypeReference<>() { });
+            assertFalse(delegated.containsKey("error"), delegated.toString());
+            return tool("wait_agent", obj("subtaskId", map(delegated, "agent").get("subtaskId")), number);
+        }
+        if (writing && results.size() == delegateIndex + 2) {
+            Map<String, Object> delegated = mapper.readValue(str(results.get(delegateIndex), "content"), new TypeReference<>() { });
+            return tool("adopt_agent_changes", obj("subtaskId", map(delegated, "agent").get("subtaskId")), number);
+        }
+        return obj("role", "assistant", "content", "Actual trial evidence with bounded original child result");
     }
 
     private Map<String, Object> candidate(String definitionId, int base, List<String> capabilities) { return trials.create(candidateBody(definitionId, base, capabilities)); }

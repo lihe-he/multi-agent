@@ -22,7 +22,12 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -812,6 +817,48 @@ class RuntimeIntegrationTest {
         assertNotEquals(withNewFile, runtime.fingerprint(workspace));
         assertThrows(IllegalStateException.class, () -> runtime.reviewCopy(workspace, "stale", withNewFile));
         assertEquals("hello\n", Files.readString(source.resolve("src/greeting.txt")));
+    }
+
+    @Test
+    void concurrentVirtualCallsKeepGitVersionsAndBothProcessStreamsComplete() throws Exception {
+        Path source = repository();
+        WorkspaceRuntime runtime = runtime();
+        String expectedVersion = runtime.fingerprint(source.toString());
+        String expectedOutput = "o".repeat(98_304), expectedError = "e".repeat(98_304);
+        String command = System.getProperty("os.name", "").startsWith("Windows")
+            ? "[Console]::Out.Write('o' * 98304); [Console]::Error.Write('e' * 98304)"
+            : "node -e \"process.stdout.write('o'.repeat(98304)); process.stderr.write('e'.repeat(98304));\"";
+        CountDownLatch ready = new CountDownLatch(2), start = new CountDownLatch(1);
+        AtomicBoolean cancelled = new AtomicBoolean();
+        Callable<Void> inspect = () -> {
+            assertTrue(Thread.currentThread().isVirtual());
+            ready.countDown();
+            assertTrue(start.await(5, TimeUnit.SECONDS));
+            for (int round = 0; round < 3; round++) {
+                assertEquals(expectedVersion, runtime.fingerprint(source.toString()));
+            }
+            Map<String, Object> result = runtime.verify(source.toString(), command, cancelled::get, ignored -> {});
+            assertEquals("SUCCEEDED", result.get("status"));
+            assertEquals(0, result.get("exitCode"));
+            assertEquals(Boolean.TRUE, result.get("outputComplete"));
+            assertEquals(Boolean.FALSE, result.get("truncated"));
+            assertEquals(expectedOutput, result.get("stdout"));
+            assertEquals(expectedOutput + "\n" + expectedError, result.get("output"));
+            assertEquals(expectedVersion, runtime.fingerprint(source.toString()));
+            return null;
+        };
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var operations = List.of(executor.submit(inspect), executor.submit(inspect));
+            try {
+                assertTrue(ready.await(5, TimeUnit.SECONDS));
+                start.countDown();
+                for (var operation : operations) operation.get(30, TimeUnit.SECONDS);
+            } finally {
+                cancelled.set(true);
+                start.countDown();
+                operations.forEach(operation -> operation.cancel(true));
+            }
+        }
     }
 
     @Test

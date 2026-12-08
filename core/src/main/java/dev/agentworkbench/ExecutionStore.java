@@ -1977,6 +1977,10 @@ public class ExecutionStore implements AutoCloseable {
     synchronized Map<String, Object> queueAgentDefinitionTrialRun(Map<String, Object> trial, Map<String, Object> candidate) {
         Map<String, Object> task = get("task", str(trial, "taskId")), route = map(trial, "routeSnapshot");
         String trialId = str(trial, "id");
+        boolean delegateTrial = num(trial, "protocolVersion", 1) >= 3 && AgentPermissions.has(map(trial, "permissions"), "delegate");
+        if (delegateTrial && (!bool(map(task, "collaboration"), "enabled", false) || str(task, "teamId").isBlank())) {
+            throw new ApiException(403, "样例未启用协作团队，不能执行委派试运行");
+        }
         Map<String, Object> run = obj("id", id(), "schemaVersion", 1, "taskId", task.get("id"), "rootTaskId", task.get("id"),
             "projectId", task.get("projectId"), "sessionId", task.getOrDefault("sessionId", ""), "stage", "agent-definition-trial", "kind", "AGENT_DEFINITION_TRIAL",
             "title", map(candidate, "definition").get("name"), "role", map(candidate, "definition").get("role"), "attempt", 1,
@@ -1986,6 +1990,10 @@ public class ExecutionStore implements AutoCloseable {
             "provider", route.get("provider"), "reserved", false, "calls", 0, "callUnit", "API_REQUEST", "usage", obj("cost", "UNKNOWN"),
             "permissions", trial.get("permissions"), "agentDefinitionTrialId", trialId, "candidateId", candidate.get("id"),
             "candidateDigest", candidate.get("digest"), "expectedBaseVersion", candidate.get("expectedBaseVersion"));
+        if (delegateTrial) {
+            run.put("teamId", task.get("teamId"));
+            run.put("depth", 0);
+        }
         copyTaskExecutionSource(run, task);
         trial.putAll(obj("state", "RUNNING", "agentRunId", run.get("id"), "startedAt", now()));
         copyTaskExecutionSource(trial, task);
@@ -2034,6 +2042,35 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     /**
+     * 试运行团队动作须在执行前绑定原模型工具名称、身份和未脱敏参数摘要。
+     */
+    synchronized String trialToolArgumentsDigest(String taskId, String runId, String requestId, String toolCallId, String toolName, Map<String, Object> arguments) {
+        Map<String, Object> run = teamRequest(taskId, runId, requestId);
+        String trialId = str(run, "agentDefinitionTrialId");
+        if (!"AGENT_DEFINITION_TRIAL".equals(str(run, "kind")) || trialId.isBlank()) {
+            throw new ApiException(403, "试运行团队动作缺少父运行来源");
+        }
+        Map<String, Object> trial = get("agentDefinitionTrial", trialId);
+        if (num(trial, "protocolVersion", 1) < 3 || !"RUNNING".equals(str(trial, "state"))
+                || !taskId.equals(str(trial, "taskId")) || !runId.equals(str(trial, "agentRunId"))) {
+            throw new ApiException(409, "试运行团队动作的原授权已失效");
+        }
+        String argumentsDigest = SourceRetrievalDiagnostics.canonicalDigest(arguments);
+        requireToolArgumentsSource(get("modelRequest", requestId), toolCallId, toolName, argumentsDigest);
+        return argumentsDigest;
+    }
+
+    private void requireToolArgumentsSource(Map<String, Object> request, String toolCallId, String toolName, String argumentsDigest) {
+        List<Map<String, Object>> sources = objects(request.get("toolCallSources")).stream()
+            .filter(source -> toolCallId.equals(str(source, "toolCallId"))).toList();
+        if (toolCallId.isBlank() || toolCallId.length() > 200 || !argumentsDigest.matches("[0-9a-f]{64}")
+                || sources.size() != 1 || !toolName.equals(str(sources.getFirst(), "toolName"))
+                || !argumentsDigest.equals(str(sources.getFirst(), "argumentsDigest"))) {
+            throw new ApiException(403, "试运行团队动作与原模型工具调用参数不符");
+        }
+    }
+
+    /**
      * 固定 MCP 动作的执行来源只由真实模型回执派生，不能用消息或参数伪造。
      */
     public synchronized Map<String, Object> agentToolSource(String taskId, String runId, String requestId, String toolCallId) {
@@ -2057,13 +2094,30 @@ public class ExecutionStore implements AutoCloseable {
      * 副任务和排队运行同事务建立，数量限制按根累计，不随结束、重建或递归清零。
      */
     public synchronized Map<String, Object> enqueueSubtask(String taskId, String parentRunId, String requestId, String toolCallId, Map<String, Object> input) {
+        return enqueueSubtask(taskId, parentRunId, requestId, toolCallId, input, "");
+    }
+
+    synchronized Map<String, Object> enqueueSubtask(String taskId, String parentRunId, String requestId, String toolCallId, Map<String, Object> input, String delegationArgumentsDigest) {
         Map<String, Object> parent = teamRequest(taskId, parentRunId, requestId), task = get("task", taskId), policy = map(task, "collaboration");
         if (!bool(policy, "enabled", false) || !AgentPermissions.has(map(parent, "permissions"), "delegate")) throw new ApiException(403, "当前阶段没有委派权限");
         if (!Set.of("RUNNING", "WAITING_RESOURCE").contains(str(task, "state"))) throw new ApiException(409, "根任务已停止新增委派");
         if (toolCallId.isBlank() || toolCallId.length() > 200) throw new ApiException(400, "工具调用身份无效");
+        String trialId = str(parent, "agentDefinitionTrialId");
+        if (!trialId.isBlank()) {
+            if (!"AGENT_DEFINITION_TRIAL".equals(str(parent, "kind")) || num(parent, "depth", -1) != 0) {
+                throw new ApiException(403, "职责候选试运行只允许单层受控委派");
+            }
+            Map<String, Object> trial = get("agentDefinitionTrial", trialId);
+            if (!taskId.equals(str(trial, "taskId")) || !"RUNNING".equals(str(trial, "state"))
+                    || num(trial, "protocolVersion", 1) < 3 || !parentRunId.equals(str(trial, "agentRunId"))
+                    || !AgentPermissions.has(map(trial, "permissions"), "delegate")) {
+                throw new ApiException(403, "原职责试运行未持有有效委派授权");
+            }
+            requireToolArgumentsSource(get("modelRequest", requestId), toolCallId, "delegate_agent", delegationArgumentsDigest);
+        }
         for (Map<String, Object> old : list("subtask")) {
             if (parentRunId.equals(str(old, "parentRunId")) && requestId.equals(str(old, "requestId")) && toolCallId.equals(str(old, "toolCallId"))) {
-                if (!map(old, "request").equals(input)) throw new ApiException(409, "同一委派身份的参数不能改变");
+                if (!map(old, "request").equals(input) || !trialId.isBlank() && !delegationArgumentsDigest.equals(str(old, "delegationArgumentsDigest"))) throw new ApiException(409, "同一委派身份的参数不能改变");
                 return old;
             }
         }
@@ -2077,10 +2131,24 @@ public class ExecutionStore implements AutoCloseable {
         Map<String, Object> definition = objects(policy.get("definitions")).stream().filter(value -> str(input, "definitionId").equals(str(value, "id"))).findFirst().orElseThrow(() -> new ApiException(404, "Agent 定义不在任务固定版本中"));
         Map<String, Object> liveDefinition = find("agentDefinition", str(definition, "id")), liveRoute = find("route", str(map(definition, "routeSnapshot"), "id"));
         if (liveDefinition == null || !bool(liveDefinition, "enabled", false) || liveRoute == null || !bool(liveRoute, "enabled", false)) throw new ApiException(409, "副 Agent 定义或路由已停用");
+        if (!trialId.isBlank()) {
+            Map<String, Object> snapshot = map(definition, "routeSnapshot");
+            if (num(liveDefinition, "version", -1) != num(definition, "version", -2)
+                    || !"API".equals(str(snapshot, "engine")) || num(liveRoute, "version", -1) != num(snapshot, "version", -2)
+                    || !BudgetPolicy.matchesLocks(snapshot, map(task, "locks"))) {
+                throw new ApiException(409, "副 Agent 固定定义或路由已变化或不满足根锁定");
+            }
+        }
         if (!(input.get("scope") instanceof List<?>)) throw new ApiException(400, "委派需要明确文件范围清单");
         if (input.containsKey("dependsOn") && (!(input.get("dependsOn") instanceof List<?> values) || values.stream().anyMatch(value -> !(value instanceof String dependency) || dependency.isBlank() || dependency.length() > 100))) throw new ApiException(400, "依赖需要副任务身份清单");
         if (input.containsKey("maxCalls") && (!(input.get("maxCalls") instanceof Number number) || number.doubleValue() != number.intValue())) throw new ApiException(400, "副任务调用上限必须为整数");
         Map<String, Object> permissions = AgentPermissions.narrow(map(parent, "permissions"), definition, input);
+        if (!trialId.isBlank()) {
+            List<String> narrowedCapabilities = strings(permissions.get("capabilities")).stream()
+                .filter(capability -> !Set.of("delegate", "mcp").contains(capability))
+                .toList();
+            permissions.put("capabilities", narrowedCapabilities);
+        }
         if (strings(permissions.get("capabilities")).isEmpty()) throw new ApiException(403, "副 Agent 没有可用的实际能力交集");
         List<String> dependencies = strings(input.get("dependsOn")).stream().distinct().toList();
         if (dependencies.size() > 12) throw new ApiException(400, "依赖最多 12 项");
@@ -2097,6 +2165,7 @@ public class ExecutionStore implements AutoCloseable {
             "title", required(input, "title", 180), "goal", required(input, "goal", 12000), "definitionId", definition.get("id"), "definitionVersion", definition.get("version"), "role", definition.get("role"),
             "permissions", permissions, "depth", depth, "dependsOn", dependencies, "state", state, "createdAt", now(), "maxCalls", maxCalls, "request", input,
             "routeId", route.get("id"), "routeVersion", route.getOrDefault("version", 1), "engine", route.get("engine"), "model", route.get("model"), "integrationState", "NOT_ADOPTED");
+        if (!trialId.isBlank()) child.put("delegationArgumentsDigest", delegationArgumentsDigest);
         Map<String, Object> run = obj("id", runId, "schemaVersion", 1, "taskId", taskId, "rootTaskId", taskId, "subtaskId", subtaskId, "teamId", parent.get("teamId"), "parentRunId", parentRunId,
             "projectId", task.get("projectId"), "sessionId", task.get("sessionId"), "stage", "subagent-" + subtaskId, "kind", "SUBAGENT", "title", child.get("title"), "role", definition.get("role"),
             "attempt", 1, "depth", depth, "state", state, "createdAt", now(), "permissions", permissions, "readOnly", !AgentPermissions.has(permissions, "write"), "scope", AgentPermissions.layers(permissions, "write"),
@@ -2131,6 +2200,33 @@ public class ExecutionStore implements AutoCloseable {
         if (!Set.of("SUCCEEDED", "FAILED", "UNKNOWN", "CANCELLED", "PAUSED", "WAITING_INPUT", "BUDGET_EXHAUSTED").contains(state) || !state.equals(str(run, "state"))) throw new ApiException(409, "副任务必须使用实际 AgentRun 的结束事实");
         child.putAll(obj("state", state, "reason", reason, "endedAt", now(), "evidenceId", run.getOrDefault("evidenceId", ""), "resultVersion", run.getOrDefault("resultVersion", "")));
         transaction(() -> { write("subtask", child); appendEvent(taskId, "SUBAGENT_FINISHED", str(child, "title") + "：" + state); });
+    }
+
+    /**
+     * 保存父模型等待直接副任务的完成回执，同一工具调用重复记录保持幂等。
+     */
+    public synchronized Map<String, Object> recordSubtaskWait(String taskId, String parentRunId, String subtaskId, String requestId, String toolCallId) {
+        teamRequest(taskId, parentRunId, requestId);
+        if (toolCallId.isBlank() || toolCallId.length() > 200) {
+            throw new ApiException(400, "工具调用身份无效");
+        }
+        Map<String, Object> child = subtask(taskId, subtaskId);
+        if (!parentRunId.equals(str(child, "parentRunId")) || !child.containsKey("endedAt")) {
+            throw new ApiException(409, "只能登记已结束直接副任务的等待回执");
+        }
+        List<Map<String, Object>> receipts = new ArrayList<>(objects(child.get("waitReceipts")));
+        for (Map<String, Object> existing : receipts) {
+            if (requestId.equals(str(existing, "requestId")) && toolCallId.equals(str(existing, "toolCallId"))) {
+                return existing;
+            }
+        }
+        Map<String, Object> receipt = obj("requestId", requestId, "toolCallId", toolCallId,
+            "agentState", child.get("state"), "resultVersion", child.getOrDefault("resultVersion", ""),
+            "evidenceId", child.getOrDefault("evidenceId", ""), "createdAt", now());
+        receipts.add(receipt);
+        child.put("waitReceipts", receipts);
+        transaction(() -> write("subtask", child));
+        return receipt;
     }
 
     public synchronized Map<String, Object> team(String taskId) {
@@ -2194,12 +2290,18 @@ public class ExecutionStore implements AutoCloseable {
     public synchronized Map<String, Object> teamMessage(String taskId, String sender, String recipient, String key, String content, String requestId, String toolCallId) {
         Map<String, Object> task = get("task", taskId), team = get("team", str(task, "teamId"));
         if (!sender.equals("USER")) {
-            teamRequest(taskId, sender, requestId);
+            Map<String, Object> senderRun = teamRequest(taskId, sender, requestId);
+            if (!str(senderRun, "agentDefinitionTrialId").isBlank()) {
+                throw new ApiException(403, "职责候选试运行不发送共享团队消息");
+            }
             if (toolCallId.isBlank() || toolCallId.length() > 200) throw new ApiException(400, "团队消息缺少原工具调用身份");
         }
         if (!recipient.isBlank()) {
             Map<String, Object> target = get("agentRun", recipient);
             if (!str(team, "id").equals(str(target, "teamId"))) throw new ApiException(404, "收件人不属于此团队");
+            if (!str(target, "agentDefinitionTrialId").isBlank()) {
+                throw new ApiException(403, "职责候选试运行不接收共享团队消息");
+            }
         }
         if (key.isBlank() || key.length() > 200 || content.isBlank() || content.length() > 6000) throw new ApiException(400, "团队消息编号或正文无效");
         for (Map<String, Object> old : list("teamMessage")) if (str(team, "id").equals(str(old, "teamId")) && sender.equals(str(old, "sender")) && key.equals(str(old, "key"))) {
@@ -2232,7 +2334,7 @@ public class ExecutionStore implements AutoCloseable {
     public synchronized List<Map<String, Object>> teamInbox(String taskId, long after, String reader) {
         Map<String, Object> task = get("task", taskId), run = get("agentRun", reader);
         if (after < 0 || !str(task, "teamId").equals(str(run, "teamId")) || str(run, "teamId").isBlank()) throw new ApiException(404, "收件箱不属于此团队");
-        if (Set.of("PROPOSAL", "REVIEW").contains(str(run, "kind"))) return List.of();
+        if (Set.of("PROPOSAL", "REVIEW").contains(str(run, "kind")) || !str(run, "agentDefinitionTrialId").isBlank()) return List.of();
         return list("teamMessage").stream().filter(message -> str(task, "teamId").equals(str(message, "teamId")) && num(message, "sequence", 0) > after)
             .filter(message -> workflowMessageVisible(run, message))
             .filter(message -> str(message, "recipient").isBlank() || reader.equals(str(message, "recipient")) || reader.equals(str(message, "sender")))
