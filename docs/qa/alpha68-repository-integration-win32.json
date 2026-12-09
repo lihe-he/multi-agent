@@ -3,11 +3,11 @@
   "version": "0.2.0-alpha.68",
   "recordedAt": "2026-12-09T13:00:00+08:00",
   "platform": "win32",
-  "status": "LOCAL_ACCEPTANCE_PASSED_CI_PENDING",
+  "status": "LOCAL_ACCEPTANCE_PASSED_CI_FAILURE_AND_CANCELLATION",
   "sourceState": {
     "baseCommit": "6328160584a14cdcd50d577203aecfb7af690de1",
     "branch": "main",
-    "submission": "alpha.68 changes are locally accepted; commit, push, and exact-commit three-platform CI are pending",
+    "submission": "Committed and pushed main b6175ebf97ed44ff76394785197df0fc7a3e1aff; exact CI terminal: Ubuntu failure, macOS success, Windows cancelled",
     "versionCheck": {
       "command": "node tools/verify-version.mjs",
       "status": "passed"
@@ -130,9 +130,17 @@
     }
   ],
   "releaseGate": {
-    "commit": "pending",
-    "push": "pending",
-    "exactCommitThreePlatformCi": "pending",
+    "commit": "b6175ebf97ed44ff76394785197df0fc7a3e1aff",
+    "push": "pushed to origin/main; exact commit is visible in the original CI run",
+    "exactCommitThreePlatformCi": "terminal: macOS success, Ubuntu failure, Windows cancelled; see exactCommitCi and docs/qa/alpha68-ci-b6175eb.json",
     "milestones": "M0-M3 complete exit remains 0/4."
+  },
+  "exactCommitCi": {
+    "commit": "b6175ebf97ed44ff76394785197df0fc7a3e1aff",
+    "receipt": "docs/qa/alpha68-ci-b6175eb.json",
+    "ubuntu": "failure",
+    "macos": "success",
+    "windows": "cancelled",
+    "rootCauses": "not confirmed"
   }
 }

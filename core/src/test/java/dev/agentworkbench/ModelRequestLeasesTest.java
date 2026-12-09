@@ -467,7 +467,7 @@ class ModelRequestLeasesTest {
             assertEquals(original, store.get("modelRequest", "original-complete")); assertTrue(store.list("modelRequestLease").isEmpty());
             ResourceManager resources = new ResourceManager(); store.installModelRequestLeases(resources).recover(); assertFalse(resources.admission().blocked());
             try (var database = DriverManager.getConnection("jdbc:sqlite:" + data.resolve("workbench.sqlite")); var sql = database.createStatement()) {
-                try (var version = sql.executeQuery("PRAGMA user_version")) { assertTrue(version.next()); assertEquals(19, version.getInt(1)); }
+                try (var version = sql.executeQuery("PRAGMA user_version")) { assertTrue(version.next()); assertEquals(ExecutionStore.SCHEMA_VERSION, version.getInt(1)); }
                 try (var indexes = sql.executeQuery("SELECT count(*) FROM sqlite_master AS schema_index WHERE schema_index.type='index' AND schema_index.name IN ('entities_model_lease_request','entities_model_lease_task_state')")) {
                     assertTrue(indexes.next()); assertEquals(2, indexes.getInt(1));
                 }

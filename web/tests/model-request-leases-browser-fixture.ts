@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { emptyExternalWaits } from './external-waits-fixture';
 import { originalModelRequestLeases } from './model-request-leases-fixture';
+import { emptySharedModelCapacity } from './shared-model-capacity-fixture';
 
 export async function modelRequestLeasesBrowserFixture(page: Page) {
   const project = { id: 'model-project', name: '原模型预约项目', path: 'D:/Projects/model-fixture' };
@@ -37,6 +38,7 @@ export async function modelRequestLeasesBrowserFixture(page: Page) {
     if (path === '/api/resources') return route.fulfill({ json: { protocolVersion: 1, scope: 'LOCAL_LEASES_AND_TEAM_DEPENDENCIES', capturedAt: '2026-12-05T12:00:00Z', capacities: { model: 2, tool: 2, process: 4 }, used: {},
       holders: { total: 0, items: [] }, waiters: { total: 0, items: [] }, dependencyWaits: { total: 0, items: [] }, blocked: { total: 0, items: [] }, rejectedCycles: { total: 0, items: [] } } });
     if (path === '/api/resources/external-waits') return route.fulfill({ json: emptyExternalWaits() });
+    if (path === '/api/resources/shared-model-capacity') return route.fulfill({ json: emptySharedModelCapacity() });
     if (path === '/api/stage-resources') return route.fulfill({ json: { protocolVersion: 1, scope: 'LOCAL_CORE_LOGICAL_RESERVATIONS', definitions: [] } });
     if (path === '/api/tasks/model-task') return route.fulfill({ status: control.taskDetailStatus, json: control.taskDetailStatus === 200 ? task : { message: '任务状态当前不可读' } });
     if (path === '/api/tasks/model-task/model-requests') return route.fulfill({ json: { requests: [{ id: 'original-model-request-0', modelRequestLeaseId: 'original-remote-lease-0', taskId: task.id, agentRunId: 'original-run-0', stage: 'IMPLEMENT', sequence: 1, attempt: 1, engine: 'API', state: 'UNKNOWN', unit: 'API_REQUEST', createdAt: '2026-12-05T10:00:00Z', remoteOutcome: 'UNKNOWN' }], cursor: 1, hasMore: false } });

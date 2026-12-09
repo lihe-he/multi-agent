@@ -11,7 +11,7 @@ const fixtureRoot = join(dir, 'fixtures'); mkdirSync(fixtureRoot);
 for (const file of ['ci-smoke.mjs', 'smoke-test.mjs', 'team-smoke-fixture.mjs', 'selection-smoke-fixture.mjs']) copyFileSync(join('tools', file), join(dir, file));
 const port = await new Promise(resolvePort => { const server = net.createServer(); server.listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolvePort(port)); }); });
 const token = randomBytes(32).toString('hex');
-const env = { ...process.env, WORKBENCH_PORT: String(port), WORKBENCH_URL: `http://127.0.0.1:${port}`, WORKBENCH_TOKEN: token, WORKBENCH_DATA_DIR: dir, WORKBENCH_SMOKE_ROOT: fixtureRoot,
+const env = { ...process.env, WORKBENCH_PORT: String(port), WORKBENCH_URL: `http://127.0.0.1:${port}`, WORKBENCH_TOKEN: token, WORKBENCH_DATA_DIR: dir, WORKBENCH_SHARED_CAPACITY_DIR: join(dir, 'shared-model-capacity'), WORKBENCH_SMOKE_ROOT: fixtureRoot,
   WORKBENCH_REPORT_PATH: process.env.WORKBENCH_PRESERVE_QA === '1' ? join(dir, 'report.json') : resolve(`docs/qa/smoke-${process.platform}.json`) };
 const java = join(javaHome(resolve('.')), 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
 const version = JSON.parse(readFileSync(resolve('package.json'), 'utf8')).version;

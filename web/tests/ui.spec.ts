@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { emptyModelRequestLeases } from './model-request-leases-fixture';
+import { emptySharedModelCapacity } from './shared-model-capacity-fixture';
 
 test('运行时配置切换同源 API 前缀，凭据不进入公开配置', async ({ page }) => {
   const requests: { url: string; authorization?: string }[] = [];
@@ -47,6 +48,7 @@ async function fixture(page: Page, taskState = '') {
     if (path.endsWith('/agent-runs')) return route.fulfill({ json: { runs: [], cursor: 0, hasMore: false } });
     if (path.endsWith('/model-requests')) return route.fulfill({ json: { requests: [], cursor: 0, hasMore: false } });
     if (path.endsWith('/model-request-leases')) return route.fulfill({ json: emptyModelRequestLeases(path === '/resources/model-request-leases' ? '' : 'task-fixture') });
+    if (path === '/resources/shared-model-capacity') return route.fulfill({ json: emptySharedModelCapacity() });
     if (path === '/state') return route.fulfill({ json: { projects: [project], tasks: taskState ? [task] : [], routes: [runner], memories: [], profiles: [], system: { modelCapacity: 2, activeModels: 0, version: 'ui-test', storageHealthy: true } } });
     if (path === '/mcp/task-tools') return route.fulfill({ json: { tools: [{ serverId: 'mcp-fixture', serverName: '测试服务', name: 'write_note', description: '写入笔记', configVersion: 3, definitionVersion: 'fixture-def', inputSchema: { type: 'object' }, available: true }] } });
     if (path.endsWith('/mcp-operations')) return route.fulfill({ json: [] });

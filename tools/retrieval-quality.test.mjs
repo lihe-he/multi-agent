@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { resolve } from 'node:path';
 import { scoreQualityCase, sha256, summarizeQuality } from './retrieval-quality-metrics.mjs';
 import { retrievalChildEnvironment } from './retrieval-quality-environment.mjs';
 
@@ -84,12 +85,14 @@ test('isolated core environment removes inherited Spring overrides, analyzer set
   const parent = { PATH: 'runtime-path', SystemRoot: 'windows', HOME: 'user-home',
     SPRING_APPLICATION_JSON: '{"workbench":{"data-dir":"unrelated-data"}}', spring_config_additional_location: 'unrelated-config',
     SERVER_PORT: '9999', LOGGING_CONFIG: 'unrelated-logging', MANAGEMENT_SERVER_PORT: '8888',
-    WORKBENCH_DATA_DIR: 'unrelated-data', WORKBENCH_ANALYSIS_TYPESCRIPT_NODE: 'unrelated-node', WORKBENCH_TOKEN: 'inherited-token',
+    WORKBENCH_DATA_DIR: 'unrelated-data', WORKBENCH_SHARED_CAPACITY_DIR: 'user-shared-capacity', WORKBENCH_ANALYSIS_TYPESCRIPT_NODE: 'unrelated-node', WORKBENCH_TOKEN: 'inherited-token',
     JAVA_TOOL_OPTIONS: '-Dworkbench.data-dir=unrelated-data', _JAVA_OPTIONS: '-agentlib:unknown', JDK_JAVA_OPTIONS: 'unknown', CLASSPATH: 'unknown', NODE_OPTIONS: '--require=unknown',
     OPENAI_API_KEY: 'secret', GITHUB_TOKEN: 'secret', npm_config_password: 'secret', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: 'unknown' };
-  const expected = { PATH: parent.PATH, SystemRoot: parent.SystemRoot, HOME: parent.HOME, WORKBENCH_PORT: '1234', WORKBENCH_DATA_DIR: 'isolated-data', WORKBENCH_TOKEN: 'local-token' };
+  const expected = { PATH: parent.PATH, SystemRoot: parent.SystemRoot, HOME: parent.HOME, WORKBENCH_PORT: '1234', WORKBENCH_DATA_DIR: 'isolated-data', WORKBENCH_TOKEN: 'local-token',
+    WORKBENCH_SHARED_CAPACITY_DIR: resolve('isolated-data', 'shared-model-capacity') };
   assert.deepEqual(retrievalChildEnvironment(parent, 'isolated-data', 1234, 'local-token'), expected);
   assert.equal(parent.WORKBENCH_DATA_DIR, 'unrelated-data', 'Parent environment must remain untouched');
+  assert.equal(parent.WORKBENCH_SHARED_CAPACITY_DIR, 'user-shared-capacity', 'User shared capacity must remain untouched');
 });
 
 test('core and fixture Git receive only current-run configuration pins, including XDG attributes override', () => {

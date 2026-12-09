@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { emptyModelRequestLeases } from './model-request-leases-fixture';
+import { emptySharedModelCapacity } from './shared-model-capacity-fixture';
 
 for (const width of [986, 1280]) for (const projectCount of [0, 8]) {
   test(`较矮窗口中设置入口可鼠标点击和键盘访问，${width}px/${projectCount} 个项目`, async ({ page }) => {
@@ -12,6 +13,7 @@ for (const width of [986, 1280]) for (const projectCount of [0, 8]) {
       projects, tasks: [], routes: [], profiles: [], memories: [], system: { storageHealthy: true },
     } }));
     await page.route('**/api/resources/model-request-leases?*', route => route.fulfill({ json: emptyModelRequestLeases() }));
+    await page.route('**/api/resources/shared-model-capacity?*', route => route.fulfill({ json: emptySharedModelCapacity() }));
     await page.goto('/');
     await page.getByRole('button', { name: '本地核心已连接', exact: true }).waitFor();
     const settings = page.getByRole('button', { name: '资源与设置', exact: true });

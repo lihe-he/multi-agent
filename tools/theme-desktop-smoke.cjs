@@ -22,6 +22,7 @@ const layoutChecks = process.env.WORKBENCH_TEST_LAYOUT === '1' ? require('./layo
   const probeFixture = { compiledOnce: true, sourceSha256: hash(readFileSync(source)), classes: readdirSync(classes).filter(file => file.endsWith('.class')).map(file => ({ file, sha256: hash(readFileSync(path.join(classes, file))) })) };
   const probe = (pid, birth, mode = 'inspect') => JSON.parse(execFileSync(java, ['-Dfile.encoding=UTF-8', '-cp', classes, 'ProcessRecoveryProbe', mode, String(pid), birth], { windowsHide: true, encoding: 'utf8', timeout: 30000 }));
   const env = { ...process.env, WORKBENCH_USER_DATA: path.join(directory, 'user-data'), WORKBENCH_JAVA_HOME: home,
+    WORKBENCH_SHARED_CAPACITY_DIR: path.join(directory, 'shared-model-capacity'),
     WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '',
     JAVA_TOOL_OPTIONS: '-Dfile.encoding=UTF-8 -Djdk.virtualThreadScheduler.parallelism=2 -Djdk.virtualThreadScheduler.maxPoolSize=2' };
   if (process.env.WORKBENCH_EXPECT_PACKAGED === '1') env.JAVA_HOME = env.WORKBENCH_JAVA_HOME = path.join(directory, 'intentionally-missing-java');

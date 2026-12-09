@@ -33,6 +33,7 @@ final class ModelRequestLeases {
     private static final Set<String> NUMBER_FIELDS = Set.of("workerEpoch", "executorPid", "corePid", "bindingVersion", "definitionVersion", "depth", "expectedBaseVersion");
     private final ExecutionStore store;
     private final ResourceManager resources;
+    private final SharedModelCapacityLedger sharedCapacity;
     private final Map<String, Lease> held = new ConcurrentHashMap<>();
     private final List<Map<String, Object>> issues = new ArrayList<>();
     private final Set<String> verifiedRecords = ConcurrentHashMap.newKeySet();
@@ -43,6 +44,7 @@ final class ModelRequestLeases {
     ModelRequestLeases(ExecutionStore store, ResourceManager resources) {
         this.store = store;
         this.resources = resources;
+        this.sharedCapacity = store.sharedModelCapacity();
     }
 
     boolean uses(ResourceManager manager) { return resources == manager; }
@@ -53,6 +55,8 @@ final class ModelRequestLeases {
     GrantScope acquire(String taskId, String runId, BooleanSupplier cancelled) {
         ResourceOwner owner;
         String routeId;
+        String capacityKey;
+        int routeVersion;
         boolean rootWaiting;
         synchronized (store) {
             requireReady();
@@ -63,13 +67,21 @@ final class ModelRequestLeases {
             }
             store.requireActiveTaskExecution(task, run);
             routeId = str(run, "routeId");
+            capacityKey = str(run, "modelCapacityKey");
+            routeVersion = num(run, "routeVersion", 0);
             owner = ResourceOwner.agent(taskId, str(run, "taskExecutionId"), runId, str(run, "operationId"));
             rootWaiting = originalRootModel(task, run) && "RUNNING".equals(str(task, "state"));
             store.agentRunWaiting(runId, "WAITING_RESOURCE");
             if (rootWaiting) store.editTask(taskId, value -> value.put("state", "WAITING_RESOURCE"), "RESOURCE_WAIT", "等待原 API 请求的模型与路由容量");
         }
-        ModelRequestGrant grant = resources.acquireModelRequest(owner, routeId, cancelled);
-        GrantScope scope = new GrantScope(grant);
+        SharedPreparation shared = sharedCapacity == null ? null : new SharedPreparation(capacityKey, routeId, routeVersion);
+        ModelRequestGrant grant;
+        try { grant = resources.acquireModelRequest(owner, routeId, cancelled, shared); }
+        catch (ApiException exception) {
+            if (sharedCapacity != null && exception.status() >= 500) block("SHARED_MODEL_PREPARATION_FAILED", Map.of());
+            throw exception;
+        }
+        GrantScope scope = new GrantScope(grant, shared);
         try {
             if (cancelled.getAsBoolean()) throw new ApiException(409, "原 API 执行已停止");
             synchronized (store) {
@@ -119,6 +131,7 @@ final class ModelRequestLeases {
             "agentRunId", request.get("agentRunId"), "routeId", request.get("routeId"), "routeVersion", request.get("routeVersion"),
             "engine", "API", "unit", "API_REQUEST", "state", "HELD", "createdAt", timestamp, "updatedAt", timestamp,
             "source", source, "remoteLease", serialized(remote), "localProcessLease", serialized(local));
+        if (scope.shared != null) record.put("sharedCapacity", scope.shared.reference);
         request.put("modelRequestLeaseId", record.get("id"));
         validate(record, request);
         return record;
@@ -134,6 +147,7 @@ final class ModelRequestLeases {
         try {
             Lease previous = held.putIfAbsent(scope.reservationId, scope.grant.remoteLease());
             if (previous != null && previous != scope.grant.remoteLease()) throw new IllegalStateException("duplicate model reservation handle");
+            if (sharedCapacity != null) sharedCapacity.bind(store.sharedDataIdentity(), store.coreSessionId(), record);
         } catch (RuntimeException exception) {
             block("MODEL_RESERVATION_PROJECTION_FAILED", record);
             throw new ApiException(503, "原模型预约已经提交，实际容量投影未完成，停止新准入");
@@ -162,9 +176,15 @@ final class ModelRequestLeases {
             String leaseId = str(request, "modelRequestLeaseId");
             if (leaseId.isBlank()) continue;
             Map<String, Object> record = store.get("modelRequestLease", leaseId);
-            if (!"RELEASED".equals(str(record, "state"))) continue;
+            if (!Set.of("RELEASED", "UNKNOWN").contains(str(record, "state"))) continue;
             Lease lease = requireHandle(record);
-            try { lease.close(); held.remove(leaseId, lease); }
+            try {
+                if (record.containsKey("sharedCapacity")) {
+                    if (sharedCapacity == null) throw new ApiException(503, "原请求需要共享模型账本");
+                    sharedCapacity.project(store.sharedDataIdentity(), record);
+                }
+                if ("RELEASED".equals(str(record, "state"))) { lease.close(); held.remove(leaseId, lease); }
+            }
             catch (RuntimeException exception) { block("MODEL_RESERVATION_RELEASE_FAILED", record); throw new ApiException(503, "原释放事实已保存，容量投影失败，停止新准入"); }
         }
     }
@@ -205,9 +225,14 @@ final class ModelRequestLeases {
                     }
                 }
                 boolean legacyBlocked = !issues.isEmpty();
+                if (sharedCapacity == null && records.stream().anyMatch(record -> record.containsKey("sharedCapacity"))) {
+                    throw new ApiException(503, "原模型预约需要共享账本，不能退回目录内准入");
+                }
+                if (sharedCapacity != null) sharedCapacity.recover(store.sharedDataIdentity(), store.coreSessionId(), records);
                 Map<String, Lease> restored = resources.restoreModelRequestLeases(snapshots);
                 held.putAll(restored);
                 store.recoverModelRequestReservations(records);
+                if (sharedCapacity != null) sharedCapacity.recover(store.sharedDataIdentity(), store.coreSessionId(), store.list("modelRequestLease"));
                 recovered = true;
                 failure = "";
                 if (legacyBlocked) block("LEGACY_MODEL_GRANT_MISSING", Map.of());
@@ -271,7 +296,12 @@ final class ModelRequestLeases {
         synchronized (store) {
             if (!taskId.isBlank()) store.get("task", taskId);
             String capturedAt = now();
-            List<Map<String, Object>> records = unresolved(taskId).stream().filter(record -> verifiedRecords.contains(str(record, "id"))).toList();
+            List<Map<String, Object>> records = unresolved(taskId).stream().filter(record -> verifiedRecords.contains(str(record, "id")))
+                .map(record -> {
+                    Map<String, Object> visible = new LinkedHashMap<>(record);
+                    visible.remove("sharedCapacity");
+                    return visible;
+                }).toList();
             List<Map<String, Object>> visibleIssues = issues.stream().filter(issue -> taskId.isBlank() || taskId.equals(str(issue, "taskId"))).toList();
             var admission = resources.admission();
             return obj("protocolVersion", 1, "scope", "PERSISTED_API_MODEL_RESERVATIONS", "capturedAt", capturedAt,
@@ -303,6 +333,17 @@ final class ModelRequestLeases {
             throw new ApiException(409, "原模型预约协议或反向引用不完整");
         }
         Map<String, Object> run = store.get("agentRun", str(record, "agentRunId"));
+        if (record.containsKey("sharedCapacity")) {
+            Map<String, Object> shared = map(record, "sharedCapacity");
+            if (!shared.keySet().equals(Set.of("ledgerId", "capacityKey", "dataIdentity", "ownerCoreSessionId"))
+                    || shared.values().stream().anyMatch(value -> !(value instanceof String text) || text.isBlank())
+                    || !str(run, "modelCapacityKey").equals(str(shared, "capacityKey"))
+                    || !str(map(record, "source"), "ownerCoreSessionId").equals(str(shared, "ownerCoreSessionId"))) {
+                throw new ApiException(409, "共享容量预约与原运行的固定来源不一致");
+            }
+        } else if (sharedCapacity != null && !"RELEASED".equals(str(record, "state"))) {
+            throw new ApiException(503, "历史未决模型预约缺少共享来源，需先在原版本完成核对");
+        }
         for (String field : List.of("taskId", "rootTaskId", "projectId", "taskExecutionId", "dispatchActionId", "agentRunId", "routeId", "engine", "unit")) {
             if (!(record.get(field) instanceof String) || str(record, field).isBlank() || !str(record, field).equals(str(request, field))) throw new ApiException(409, "原请求与预约来源不一致");
         }
@@ -391,9 +432,11 @@ final class ModelRequestLeases {
     }
 
     private void block(String code, Map<String, Object> source) {
-        failure = "原模型预约恢复或容量投影不完整，停止新增派发";
-        if (issues.stream().noneMatch(value -> code.equals(str(value, "code")))) issues.add(issue(code, source, failure));
-        resources.blockAdmission(failure);
+        synchronized (store) {
+            failure = "原模型预约恢复或容量投影不完整，停止新增派发";
+            if (issues.stream().noneMatch(value -> code.equals(str(value, "code")))) issues.add(issue(code, source, failure));
+            resources.blockAdmission(failure);
+        }
     }
 
     private Map<String, Object> issue(String code, Map<String, Object> source, String reason) {
@@ -438,18 +481,57 @@ final class ModelRequestLeases {
     final class GrantScope implements AutoCloseable {
         private final ModelRequestLeases manager = ModelRequestLeases.this;
         private final ModelRequestGrant grant;
+        private final SharedPreparation shared;
         private boolean bound;
         private boolean closed;
         private String reservationId;
 
-        private GrantScope(ModelRequestGrant grant) { this.grant = grant; }
+        private GrantScope(ModelRequestGrant grant, SharedPreparation shared) { this.grant = grant; this.shared = shared; }
 
         @Override
         public synchronized void close() {
             if (closed) return;
             closed = true;
             try { grant.localProcessLease().close(); }
-            finally { if (!bound) grant.remoteLease().close(); }
+            finally {
+                if (!bound) {
+                    try { if (shared != null) shared.abort(grant.remoteLease().snapshot()); }
+                    catch (RuntimeException exception) { block("SHARED_MODEL_ABORT_FAILED", Map.of()); throw exception; }
+                    finally { grant.remoteLease().close(); }
+                }
+            }
+        }
+    }
+
+    private final class SharedPreparation implements ResourceManager.ModelReservation {
+        private final String dataIdentity;
+        private final String capacityKey;
+        private final String routeId;
+        private final int routeVersion;
+        private Map<String, Object> reference;
+        private boolean attempted;
+
+        private SharedPreparation(String capacityKey, String routeId, int routeVersion) {
+            this.dataIdentity = store.sharedDataIdentity();
+            this.capacityKey = capacityKey;
+            this.routeId = routeId;
+            this.routeVersion = routeVersion;
+        }
+
+        @Override
+        public boolean tryPrepare(LeaseSnapshot remote) {
+            attempted = true;
+            reference = sharedCapacity.tryPrepare(dataIdentity, store.coreSessionId(), capacityKey, remote, routeId, routeVersion);
+            attempted = reference != null;
+            return reference != null;
+        }
+
+        @Override
+        public void abort(LeaseSnapshot remote) {
+            if (!attempted) return;
+            sharedCapacity.abort(dataIdentity, store.coreSessionId(), remote.leaseId(), remote);
+            attempted = false;
+            reference = null;
         }
     }
 }

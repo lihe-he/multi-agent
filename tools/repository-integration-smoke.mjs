@@ -108,7 +108,7 @@ async function startCore() {
   const number = cores.length + 1, args = ['-Dfile.encoding=UTF-8', `-Djdk.net.unixdomain.tmpdir=${nioDirectory}`,
     '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', '-jar', jar];
   const child = spawn(java, args, { cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env,
-    WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: data, LOGGING_LEVEL_ROOT: 'INFO' } });
+    WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: data, WORKBENCH_SHARED_CAPACITY_DIR: join(data, 'shared-model-capacity'), LOGGING_LEVEL_ROOT: 'INFO' } });
   const core = { number, child, logs: '', error: null }; cores.push(core); currentCore = core;
   for (const stream of [child.stdout, child.stderr]) stream.on('data', bytes => core.logs += bytes.toString()); child.once('error', error => core.error = error);
   core.identity = probe('identity', child.pid, '-'); remember(core.identity);
@@ -116,7 +116,7 @@ async function startCore() {
     if (core.error) throw core.error; if (child.exitCode !== null || child.signalCode !== null) throw new Error('Original core exited during startup');
     const port = core.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; core.baseUrl = baseUrl; return true; }
   });
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.apiVersion, 1); assert.equal(health.schemaVersion, 19);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.apiVersion, 1); assert.equal(health.schemaVersion, 20);
   assert.equal(health.integrationQueueProtocolVersion, 1); assert.equal(health.checkpointProtocolVersion, 1); assert.equal(health.fileToolProtocolVersion, 2); assert.equal(health.corePid, child.pid);
   const running = (await api('/workers')).filter(value => value.state === 'RUNNING'); assert.equal(running.length, 1); core.worker = running[0]; remember(core.worker);
   assert.equal(core.worker.deployment, 'LOCAL_PROCESS'); assert.equal(core.worker.corePid, child.pid); assert.equal(core.worker.parentPid, child.pid); assert.notEqual(core.worker.pid, child.pid);

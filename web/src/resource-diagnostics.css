@@ -38,6 +38,10 @@ p.resource-identifiers { display: block; font-family: Consolas, monospace; font-
 .model-request-lease-diagnostics { min-width: 0; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
 .model-request-lease-diagnostics > h3 { color: var(--text); font-size: 13px; }
 .model-request-lease-diagnostics > .resource-diagnostic-note { overflow-wrap: anywhere; }
+.shared-model-capacity-diagnostics { min-width: 0; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+.shared-model-capacity-diagnostics > h3 { color: var(--text); font-size: 13px; }
+.shared-model-capacity-diagnostics > .resource-diagnostic-note, .shared-model-capacity-diagnostics > details { overflow-wrap: anywhere; }
+.shared-model-capacity-diagnostics > details > summary { color: var(--text-secondary); cursor: pointer; font-size: 10px; }
 .model-request-reservation-facts { min-width: 0; }
 .model-request-reconciliation { min-width: 0; }
 .model-request-reconciliation > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }

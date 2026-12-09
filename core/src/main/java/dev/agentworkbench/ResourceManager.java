@@ -67,6 +67,13 @@ public class ResourceManager {
      * 模型与本地执行容量全量准入一次，远端预约和本地作用域分别归还。
      */
     public ModelRequestGrant acquireModelRequest(ResourceOwner owner, String routeId, BooleanSupplier cancelled) {
+        return acquireModelRequest(owner, routeId, cancelled, null);
+    }
+
+    /**
+     * 本核心授予与共享预约使用同一原租约；共享容量不足时先归还本地授予再等待。
+     */
+    ModelRequestGrant acquireModelRequest(ResourceOwner owner, String routeId, BooleanSupplier cancelled, ModelReservation preparation) {
         Objects.requireNonNull(owner, "模型申请缺少执行主体");
         Objects.requireNonNull(cancelled, "模型申请缺少停止检查");
         String routeResource = "route:" + modelRouteId(routeId);
@@ -74,13 +81,32 @@ public class ResourceManager {
         try {
             ResourceRequest request = registerRequest(owner, Map.of("model", 1, "process", 1, routeResource, 1));
             try {
-                awaitAvailable(request, cancelled);
-                Instant grantedAt = Instant.now();
-                Lease local = new Lease(new LeaseSnapshot(id("lease"), request.requestId(), owner, Map.of("process", 1), ++sequence, grantedAt));
-                Lease remote = new Lease(new LeaseSnapshot(id("lease"), request.requestId(), owner, Map.of("model", 1, routeResource, 1), ++sequence, grantedAt));
-                ModelRequestGrant grant = new ModelRequestGrant(remote, local);
-                registerGranted(request, List.of(remote, local));
-                return grant;
+                while (true) {
+                    awaitAvailable(request, cancelled);
+                    Instant grantedAt = Instant.now();
+                    Lease local = new Lease(new LeaseSnapshot(id("lease"), request.requestId(), owner, Map.of("process", 1), ++sequence, grantedAt));
+                    Lease remote = new Lease(new LeaseSnapshot(id("lease"), request.requestId(), owner, Map.of("model", 1, routeResource, 1), ++sequence, grantedAt));
+                    ModelRequestGrant grant = new ModelRequestGrant(remote, local);
+                    registerGranted(request, List.of(remote, local));
+                    requests.remove(request.requestId());
+                    boolean prepared = false;
+                    try {
+                        prepared = preparation == null || prepareModelOutsideLock(preparation, remote.snapshot(), cancelled);
+                        if (prepared) return grant;
+                    } finally {
+                        if (!prepared) {
+                            local.close();
+                            remote.close();
+                        }
+                    }
+                    requests.put(request.requestId(), request);
+                    try {
+                        changed.await(100, TimeUnit.MILLISECONDS);
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new CancellationException("共享模型容量等待已中断");
+                    }
+                }
             } finally {
                 requests.remove(request.requestId());
                 changed.signalAll();
@@ -88,6 +114,31 @@ public class ResourceManager {
         } finally {
             reservations.unlock();
         }
+    }
+
+    private boolean prepareModelOutsideLock(ModelReservation preparation, LeaseSnapshot remote, BooleanSupplier cancelled) {
+        reservations.unlock();
+        try {
+            boolean prepared = preparation.tryPrepare(remote);
+            if (prepared && !cancelled.getAsBoolean() && !Thread.currentThread().isInterrupted()) return true;
+            preparation.abort(remote);
+            if (prepared) throw new CancellationException("原模型请求在绑定前已停止");
+            return false;
+        } catch (RuntimeException exception) {
+            try { preparation.abort(remote); }
+            catch (RuntimeException abortFailure) {
+                blockAdmission("共享模型预约未确认归还，停止新增准入");
+                exception.addSuppressed(abortFailure);
+            }
+            throw exception;
+        } finally {
+            reservations.lock();
+        }
+    }
+
+    interface ModelReservation {
+        boolean tryPrepare(LeaseSnapshot remote);
+        void abort(LeaseSnapshot remote);
     }
 
     private ResourceRequest registerRequest(ResourceOwner owner, Map<String, Integer> requested) {

@@ -5,6 +5,7 @@ import type { StageResourceBinding, StageResourceDefinition, WorkflowResourceLea
 import type { WorkflowAttempt, WorkflowDsl, WorkflowReadiness, WorkflowVersion } from '../src/workflow-types';
 import { emptyExternalWaits } from './external-waits-fixture';
 import { emptyModelRequestLeases } from './model-request-leases-fixture';
+import { emptySharedModelCapacity } from './shared-model-capacity-fixture';
 
 const createdAt = '2026-12-05T06:00:00Z';
 const scope = 'LOCAL_CORE_LOGICAL_RESERVATIONS' as const;
@@ -85,6 +86,7 @@ async function fixture(page: Page, withResource = true) {
     }
     if (path === '/api/resources/external-waits') return send(emptyExternalWaits());
     if (path === '/api/resources/model-request-leases') return send(emptyModelRequestLeases());
+    if (path === '/api/resources/shared-model-capacity') return send(emptySharedModelCapacity());
     if (path === '/api/resources') return send({ protocolVersion: 1, scope: 'LOCAL_LEASES_AND_TEAM_DEPENDENCIES', capturedAt: createdAt, capacities: { model: 2, tool: 2, process: 4 }, used: {},
       holders: { total: 0, items: [] }, waiters: { total: 0, items: [] }, dependencyWaits: { total: 0, items: [] }, blocked: { total: 0, items: [] }, rejectedCycles: { total: 0, items: [] },
       ...(control.diagnosticsAdmission !== undefined ? { admission: control.diagnosticsAdmission } : {}) });

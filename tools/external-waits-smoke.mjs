@@ -89,14 +89,14 @@ async function startCore() {
   const instance = { number: cores.length + 1, logs: '', startedAt: new Date().toISOString(), forced: false };
   cores.push(instance); current = instance;
   instance.core = spawn(java, ['-Dfile.encoding=UTF-8', '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', `-Djdk.net.unixdomain.tmpdir=${windows ? directory : '.'}`, '-jar', jar], {
-    cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: join(directory, 'data'), LOGGING_LEVEL_ROOT: 'INFO' } });
+    cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: join(directory, 'data'), WORKBENCH_SHARED_CAPACITY_DIR: join(directory, 'data', 'shared-model-capacity'), LOGGING_LEVEL_ROOT: 'INFO' } });
   instance.core.once('error', error => { instance.error = error.message; });
   instance.core.once('exit', (code, signal) => { instance.exit = { code, signal, at: new Date().toISOString() }; });
   instance.core.once('close', (code, signal) => { instance.close = { code, signal, at: new Date().toISOString() }; });
   for (const stream of [instance.core.stdout, instance.core.stderr]) stream.on('data', bytes => { instance.logs += bytes.toString('utf8'); });
   await until(`生产核心 ${instance.number} 启动`, () => { if (instance.error || instance.exit) throw new Error(instance.error || `Core ${instance.number} exited during startup`); const port = instance.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; instance.baseUrl = baseUrl; return true; } });
   instance.identity = probe('identity', { pid: instance.core.pid }); remember(instance.identity);
-  instance.health = await api('/health'); assert.equal(instance.health.version, version); assert.equal(instance.health.schemaVersion, 19); assert.equal(instance.health.corePid, instance.core.pid);
+  instance.health = await api('/health'); assert.equal(instance.health.version, version); assert.equal(instance.health.schemaVersion, 20); assert.equal(instance.health.corePid, instance.core.pid);
   instance.worker = await until('真实独立 Worker 心跳', async () => (await api('/workers')).find(worker => worker.state === 'RUNNING' && worker.corePid === instance.core.pid && worker.heartbeatSource === 'CHILD_PIPE'));
   assert.equal(instance.worker.deployment, 'LOCAL_PROCESS'); assert.notEqual(instance.worker.pid, instance.core.pid); remember(instance.worker);
   assert.deepEqual(probe('identity', instance.worker), { pid: instance.worker.pid, processStartedAt: instance.worker.processStartedAt });

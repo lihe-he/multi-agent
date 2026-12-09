@@ -23,6 +23,8 @@ const webDist = resolve(root, process.env.WORKBENCH_STANDALONE_WEB_DIST || 'web/
 if (!existsSync(jar) || !existsSync(join(webDist, 'workbench-config.json'))) throw new Error('请先构建核心和 Web。');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const jarSha256 = sha256(readFileSync(jar)), driverSource = readFileSync(new URL(import.meta.url));
+const themeInitSource = readFileSync(join(webDist, 'theme-init.js'));
+const expectedThemeInit = { bytes: themeInitSource.length, sha256: sha256(themeInitSource) };
 writeFileSync(join(dir, 'driver-source.mjs'), driverSource, { flag: 'wx' });
 const teamFixtureSource = readFileSync(new URL('./team-smoke-fixture.mjs', import.meta.url));
 writeFileSync(join(dir, 'team-fixture-source.mjs'), teamFixtureSource, { flag: 'wx' });
@@ -31,7 +33,7 @@ const lifecycle = { startedAt: new Date().toISOString(), forced: false };
 let logs = '';
 const core = spawn(java, ['-Dfile.encoding=UTF-8', '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', '-jar', jar], {
   cwd: dir, windowsHide: true,
-  env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: join(dir, 'data'), LOGGING_LEVEL_ROOT: 'INFO' },
+  env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: join(dir, 'data'), WORKBENCH_SHARED_CAPACITY_DIR: join(dir, 'data', 'shared-model-capacity'), LOGGING_LEVEL_ROOT: 'INFO' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let processError;
@@ -42,7 +44,7 @@ core.once('close', (code, signal) => { lifecycle.close = { code, signal, at: new
 core.stdout.on('data', chunk => { logs = (logs + chunk).slice(-20000); appendFileSync(coreLog, chunk); });
 core.stderr.on('data', chunk => { logs = (logs + chunk).slice(-20000); appendFileSync(coreLog, chunk); });
 let baseUrl, browser, desktop;
-let report, failure;
+let report, failure, themeInitDelivery;
 const pendingModelResponses = [];
 let releasePendingWriter, confirmParentWait, parentWaitObserved = false;
 const pendingWriterGate = new Promise(done => { releasePendingWriter = done; });
@@ -114,7 +116,7 @@ const web = createServer(async (request, response) => {
       response.end(JSON.stringify({ apiBaseUrl: '/service' }));
       return;
     }
-    if (!/^\/(?:index\.html|assets\/[a-zA-Z0-9_.-]+)?$/.test(route)) { response.writeHead(404); response.end(); return; }
+    if (!/^\/(?:index\.html|theme-init\.js|assets\/[a-zA-Z0-9_.-]+)?$/.test(route)) { response.writeHead(404); response.end(); return; }
     const file = join(webDist, route === '/' ? 'index.html' : route);
     const extension = file.slice(file.lastIndexOf('.'));
     response.writeHead(200, { 'Content-Type': contentTypes[extension] || 'application/octet-stream' });
@@ -150,7 +152,17 @@ try {
   });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(webUrl);
+  const [themeInitResponse] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/theme-init.js'),
+    page.goto(webUrl),
+  ]);
+  const themeInitBody = await themeInitResponse.body();
+  themeInitDelivery = { path: '/theme-init.js', status: themeInitResponse.status(), contentType: themeInitResponse.headers()['content-type'],
+    bytes: themeInitBody.length, sha256: sha256(themeInitBody), expected: expectedThemeInit, source: 'PRODUCTION_INDEX_BROWSER_RESPONSE' };
+  assert.equal(themeInitDelivery.status, 200);
+  assert.equal(themeInitDelivery.contentType, 'text/javascript');
+  assert.equal(themeInitDelivery.bytes, expectedThemeInit.bytes);
+  assert.equal(themeInitDelivery.sha256, expectedThemeInit.sha256);
   await page.getByRole('button', { name: '连接设置', exact: true }).click();
   assert.equal(await page.getByLabel('本机核心地址', { exact: true }).inputValue(), '/service');
   await page.getByLabel('访问令牌', { exact: true }).fill(token);
@@ -399,7 +411,7 @@ const jarUnchanged = sha256(readFileSync(jar)) === jarSha256;
 const passed = Boolean(report) && !failure && jarUnchanged && !lifecycle.forced && !lifecycle.stopUnconfirmed
   && lifecycle.exit?.code === 0 && lifecycle.close?.code === 0;
 const receipt = { ...report, status: passed ? 'passed' : 'failed', version, directory: dir, jarSha256, jarUnchanged,
-  driverSha256: sha256(driverSource), teamFixtureSha256: sha256(teamFixtureSource), lifecycle, routeTrialCalls, modelErrors,
+  driverSha256: sha256(driverSource), teamFixtureSha256: sha256(teamFixtureSource), themeInitDelivery, lifecycle, routeTrialCalls, modelErrors,
   error: failure ? { name: failure.name, message: failure.message, stack: failure.stack } : null };
 writeFileSync(join(dir, 'receipt.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
 if (passed && process.env.WORKBENCH_PRESERVE_QA !== '1') {

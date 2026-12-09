@@ -114,6 +114,8 @@ jobs:
         run: node tools/model-request-leases-smoke.mjs
         env:
           PLAYWRIGHT_CHANNEL: chromium
+      - name: Actual same-host shared model capacity across three cores
+        run: node tools/shared-model-capacity-smoke.mjs
       - name: Production theme initialization and storage fallback
         run: npm run test:themes:web
         env:
@@ -251,6 +253,7 @@ jobs:
             docs/qa/stage-resource-*.json
             docs/qa/external-waits-*.json
             docs/qa/model-request-leases-*.json
+            docs/qa/alpha69-shared-model-capacity-*.json
             docs/qa/terminals-*.json
             docs/qa/bundled-workspace-writer-*.json
             docs/qa/themes-*.json
@@ -277,6 +280,7 @@ jobs:
             .runtime/model-request-leases-*/data/workbench.sqlite*
             .runtime/model-request-leases-*/data/workspaces/
             .runtime/model-request-leases-*/中文 空格 model leases project/
+            .runtime/shared-model-capacity-*/
             .runtime/page-recovery-*/
             .runtime/ci-*/
             .runtime/retrieval-quality-*/

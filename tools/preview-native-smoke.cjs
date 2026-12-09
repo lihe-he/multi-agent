@@ -83,6 +83,7 @@ const path = require('node:path');
   }
   let electron, page, connection, status = 'failed', failure, project, firstSession, secondSession;
   const env = { ...process.env, WORKBENCH_JAVA_HOME: home, ...launchEnvironment, WORKBENCH_USER_DATA: path.join(directory, 'user-data'),
+    WORKBENCH_SHARED_CAPACITY_DIR: path.join(directory, 'shared-model-capacity'),
     WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', JAVA_TOOL_OPTIONS: '-Dfile.encoding=UTF-8 -Djdk.virtualThreadScheduler.parallelism=2 -Djdk.virtualThreadScheduler.maxPoolSize=2' };
   delete env.ELECTRON_RUN_AS_NODE;
   async function api(endpoint, body) {

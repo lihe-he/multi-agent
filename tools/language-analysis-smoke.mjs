@@ -134,6 +134,7 @@ try {
   Object.assign(env, {
     TEMP: temporary,
     TMP: temporary,
+    WORKBENCH_SHARED_CAPACITY_DIR: join(operation, 'shared-model-capacity'),
     WORKBENCH_ANALYSIS_TYPESCRIPT_NODE: node,
     WORKBENCH_ANALYSIS_TYPESCRIPT_NODE_SHA256: nodeSha256,
     WORKBENCH_ANALYSIS_TYPESCRIPT_WORKER: worker,

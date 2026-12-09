@@ -1,0 +1,552 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-09T13:05:49.381372+00:00",
+  "version": "0.2.0-alpha.69",
+  "platform": "win32",
+  "status": "LOCAL_ACCEPTANCE_PASSED; EXACT_COMMIT_CI_REQUIRES_SEPARATE_EVIDENCE",
+  "repository": {
+    "branch": "main",
+    "baseCommitAtLocalVerification": "b6175ebf97ed44ff76394785197df0fc7a3e1aff",
+    "binding": "Uncommitted alpha.69 source hashes; baseCommit is alpha.68 and does not identify alpha.69 product bytes"
+  },
+  "scope": "Same-host API capacity shared by independent DATA_DIRs using the same physical shared directory",
+  "productionJar": {
+    "path": "core/target/agent-workbench-core-0.2.0-alpha.69.jar",
+    "bytes": 45390258,
+    "sha256": "6c51444a6a53fc6622c016a91d8c6b72525221c2e79e66b38ac23255916c3445"
+  },
+  "completeCore": {
+    "qa": {
+      "path": "docs/qa/alpha69-core-win32.json",
+      "bytes": 302280,
+      "sha256": "6c60dc7f0394f6e58eb87dab759286675fda479d76e8fcbacbad07bee773e4aa"
+    },
+    "total": 1993,
+    "passed": 1960,
+    "skipped": 33,
+    "failures": 0,
+    "errors": 0,
+    "sourceInputsMatchedAtAggregation": 330,
+    "sourceFileSetUnchanged": true,
+    "applicationEntriesMatchingCompiledOutput": 456
+  },
+  "productionWeb": {
+    "qa": {
+      "path": "docs/qa/alpha69-web-win32.json",
+      "bytes": 74587,
+      "sha256": "6c14df09906c0da399bfcc06d51a89b5b02c56a73e29e0c7d84d7c7a28fed342"
+    },
+    "completePassed": 651,
+    "focusedPassed": 175,
+    "uniqueUnion": 651,
+    "focusedIsStrictSubset": true,
+    "currentSourceHashesMatched": 153,
+    "currentAssetHashesMatched": 20,
+    "independentBuildReceipt": null,
+    "staticRequests": {
+      "http200": 2597,
+      "apiHttp404": 15
+    }
+  },
+  "finalJarScenarios": [
+    {
+      "id": "shared-model-capacity",
+      "status": "passed",
+      "checks": 8,
+      "receipt": {
+        "original": {
+          "path": ".runtime/shared-model-capacity-C8aaLw/reports/receipt.json",
+          "bytes": 71792,
+          "sha256": "d527bacd558ae01ae9c204d6da2415d333b0ee794cbfa1f19cf4367854ec1d61"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/shared-model-capacity-C8aaLw/reports/receipt.json",
+          "bytes": 71792,
+          "sha256": "d527bacd558ae01ae9c204d6da2415d333b0ee794cbfa1f19cf4367854ec1d61"
+        },
+        "byteIdentical": true
+      },
+      "inputs": {
+        "original": {
+          "path": ".runtime/shared-model-capacity-C8aaLw/reports/inputs.json",
+          "bytes": 42098,
+          "sha256": "ee1f463c4ae909968125545c00a1fbbe500626217f12e51e837e6aa77db1b3a5"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/shared-model-capacity-C8aaLw/reports/inputs.json",
+          "bytes": 42098,
+          "sha256": "ee1f463c4ae909968125545c00a1fbbe500626217f12e51e837e6aa77db1b3a5"
+        },
+        "byteIdentical": true
+      },
+      "currentSourceHashesMatched": 166,
+      "currentProductionWebHashesMatched": 0,
+      "jarSha256": "6c51444a6a53fc6622c016a91d8c6b72525221c2e79e66b38ac23255916c3445",
+      "lifecycle": {
+        "cores": 4,
+        "naturalExitAndCloseZero": true,
+        "observedCleanupIdentities": 8,
+        "forcedStops": 0
+      },
+      "originalOutputManifest": {
+        "path": ".runtime/shared-model-capacity-C8aaLw/reports/output-manifest.json",
+        "bytes": 6654,
+        "sha256": "789ba584ea85290657a22e5d2d58180c31bbcd11f30b42a4f1d425758d6661f0"
+      },
+      "preservedReports": {
+        "directory": ".runtime/shared-model-capacity-C8aaLw/reports",
+        "files": 41,
+        "allCopiesByteIdentical": true
+      }
+    },
+    {
+      "id": "model-request-leases",
+      "status": "passed",
+      "checks": 10,
+      "receipt": {
+        "original": {
+          "path": ".runtime/model-request-leases-HxhQ7d/reports/receipt.json",
+          "bytes": 129625,
+          "sha256": "0c7cc16e10acfb8add411ca9021fb45e4b7553844812db88158e0490f1ce5033"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/model-request-leases-HxhQ7d/reports/receipt.json",
+          "bytes": 129625,
+          "sha256": "0c7cc16e10acfb8add411ca9021fb45e4b7553844812db88158e0490f1ce5033"
+        },
+        "byteIdentical": true
+      },
+      "inputs": {
+        "original": {
+          "path": ".runtime/model-request-leases-HxhQ7d/reports/inputs.json",
+          "bytes": 64203,
+          "sha256": "c16d7ef99a5a08c116c9da37b7f1246543461b2146c7b6ed67ee3af5cba43bac"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/model-request-leases-HxhQ7d/reports/inputs.json",
+          "bytes": 64203,
+          "sha256": "c16d7ef99a5a08c116c9da37b7f1246543461b2146c7b6ed67ee3af5cba43bac"
+        },
+        "byteIdentical": true
+      },
+      "currentSourceHashesMatched": 261,
+      "currentProductionWebHashesMatched": 20,
+      "jarSha256": "6c51444a6a53fc6622c016a91d8c6b72525221c2e79e66b38ac23255916c3445",
+      "lifecycle": {
+        "cores": 2,
+        "naturalExitAndCloseZero": true,
+        "observedCleanupIdentities": 4,
+        "forcedStops": 0
+      },
+      "originalOutputManifest": {
+        "path": ".runtime/model-request-leases-HxhQ7d/reports/output-manifest.json",
+        "bytes": 8159,
+        "sha256": "fe43fb803b288a7ece3fa493074adaf8915e9595d4feecee06599f0802f5c73e"
+      },
+      "preservedReports": {
+        "directory": ".runtime/model-request-leases-HxhQ7d/reports",
+        "files": 50,
+        "allCopiesByteIdentical": true
+      }
+    },
+    {
+      "id": "stage-resource",
+      "status": "passed",
+      "checks": 10,
+      "receipt": {
+        "original": {
+          "path": ".runtime/stage-resource-bWL40J/reports/receipt.json",
+          "bytes": 26312,
+          "sha256": "80714309f9b7dfcfb2829ae2b9a829b6c87d0efe157b52af9305557a93cb56c2"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/stage-resource-bWL40J/reports/receipt.json",
+          "bytes": 26312,
+          "sha256": "80714309f9b7dfcfb2829ae2b9a829b6c87d0efe157b52af9305557a93cb56c2"
+        },
+        "byteIdentical": true
+      },
+      "inputs": {
+        "original": {
+          "path": ".runtime/stage-resource-bWL40J/reports/inputs.json",
+          "bytes": 5025,
+          "sha256": "9e81694da936780230f6be11e6ed4b68e2ca419a9752f5295dfb491c66ad6d46"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/stage-resource-bWL40J/reports/inputs.json",
+          "bytes": 5025,
+          "sha256": "9e81694da936780230f6be11e6ed4b68e2ca419a9752f5295dfb491c66ad6d46"
+        },
+        "byteIdentical": true
+      },
+      "currentSourceHashesMatched": 5,
+      "currentProductionWebHashesMatched": 20,
+      "jarSha256": "6c51444a6a53fc6622c016a91d8c6b72525221c2e79e66b38ac23255916c3445",
+      "lifecycle": {
+        "cores": 2,
+        "naturalExitAndCloseZero": true,
+        "observedCleanupIdentities": 4,
+        "forcedStops": 0
+      },
+      "originalOutputManifest": null,
+      "preservedReports": {
+        "directory": ".runtime/stage-resource-bWL40J/reports",
+        "files": 43,
+        "allCopiesByteIdentical": true
+      }
+    }
+  ],
+  "originalProtocol": {
+    "status": "passed",
+    "checks": 41,
+    "files": [
+      {
+        "original": {
+          "path": ".runtime/ci-CXGIM8/report.json",
+          "bytes": 56818,
+          "sha256": "50aaf6077539fca780b330be024c186787fe5c9e81ceeb6d7892cbd77aacfa0b"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/ci-CXGIM8/report.json",
+          "bytes": 56818,
+          "sha256": "50aaf6077539fca780b330be024c186787fe5c9e81ceeb6d7892cbd77aacfa0b"
+        },
+        "byteIdentical": true
+      },
+      {
+        "original": {
+          "path": ".runtime/ci-CXGIM8/lifecycle.json",
+          "bytes": 411,
+          "sha256": "2ff8c05158d801398f277218244669145b5ce7054e184c1ab9faf0beebfc5a8c"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/ci-CXGIM8/lifecycle.json",
+          "bytes": 411,
+          "sha256": "2ff8c05158d801398f277218244669145b5ce7054e184c1ab9faf0beebfc5a8c"
+        },
+        "byteIdentical": true
+      },
+      {
+        "original": {
+          "path": ".runtime/ci-CXGIM8/core.log",
+          "bytes": 1065,
+          "sha256": "e1dda7d73d293c171091dc26c30a97c773365eee284bb09565a1dbbceeefd7e2"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/ci-CXGIM8/core.log",
+          "bytes": 1065,
+          "sha256": "e1dda7d73d293c171091dc26c30a97c773365eee284bb09565a1dbbceeefd7e2"
+        },
+        "byteIdentical": true
+      },
+      {
+        "original": {
+          "path": ".runtime/ci-CXGIM8/ci-smoke.mjs",
+          "bytes": 3824,
+          "sha256": "8d9f4dfb4cc3f2f4c421217480aa84f6024da56a26d68b6f2676260ac34174b9"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/ci-CXGIM8/ci-smoke.mjs",
+          "bytes": 3824,
+          "sha256": "8d9f4dfb4cc3f2f4c421217480aa84f6024da56a26d68b6f2676260ac34174b9"
+        },
+        "byteIdentical": true
+      },
+      {
+        "original": {
+          "path": ".runtime/ci-CXGIM8/smoke-test.mjs",
+          "bytes": 61083,
+          "sha256": "40fc92689d951c15237530c3214639eed5eebd582558cbe00b37c536293667cb"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/ci-CXGIM8/smoke-test.mjs",
+          "bytes": 61083,
+          "sha256": "40fc92689d951c15237530c3214639eed5eebd582558cbe00b37c536293667cb"
+        },
+        "byteIdentical": true
+      },
+      {
+        "original": {
+          "path": ".runtime/ci-CXGIM8/selection-smoke-fixture.mjs",
+          "bytes": 6404,
+          "sha256": "a6740a71f384fa2ec5dc59a14406d350010efec5db9e21db06407028900cea45"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/ci-CXGIM8/selection-smoke-fixture.mjs",
+          "bytes": 6404,
+          "sha256": "a6740a71f384fa2ec5dc59a14406d350010efec5db9e21db06407028900cea45"
+        },
+        "byteIdentical": true
+      },
+      {
+        "original": {
+          "path": ".runtime/ci-CXGIM8/team-smoke-fixture.mjs",
+          "bytes": 16334,
+          "sha256": "d25f4c0b05253f57b4b626432e8344e0a8297587f4f2e129c36315330ab97ab9"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/ci-CXGIM8/team-smoke-fixture.mjs",
+          "bytes": 16334,
+          "sha256": "d25f4c0b05253f57b4b626432e8344e0a8297587f4f2e129c36315330ab97ab9"
+        },
+        "byteIdentical": true
+      }
+    ],
+    "corePid": 32644,
+    "exitCode": 0,
+    "lifecycleScope": "OBSERVED_CORE_EXIT_ONLY; COMPLETE_ORIGINAL_PROCESS_TREE_REQUIRES_SEPARATE_RECOVERY_ACCEPTANCE",
+    "jarBinding": "Operator launched this version-derived wrapper after the final clean build; protocol receipt does not independently store a JAR hash. Adjacent final-JAR fixtures and current artifact have the recorded productionJar hash."
+  },
+  "standaloneBrowserAndAttachedDesktop": {
+    "status": "passed",
+    "receipt": {
+      "path": ".runtime/standalone-V1f0Xm/receipt.json",
+      "bytes": 5761,
+      "sha256": "83cfde77105d3e77c27d0deb037839b9ad51696b571c11c028ccd5a04b6f5146"
+    },
+    "preserved": {
+      "directory": ".runtime/standalone-V1f0Xm",
+      "files": 499,
+      "allCopiesByteIdentical": true
+    },
+    "jarSha256": "6c51444a6a53fc6622c016a91d8c6b72525221c2e79e66b38ac23255916c3445",
+    "coreExitCode": 0,
+    "forced": false,
+    "teamRootCalls": 19,
+    "teamChildren": 2,
+    "workerReceipts": 13,
+    "mcpCalls": 1,
+    "explicitRouteTrialModelCalls": 6,
+    "themeInitDelivery": {
+      "path": "/theme-init.js",
+      "status": 200,
+      "contentType": "text/javascript",
+      "bytes": 3911,
+      "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70",
+      "expected": {
+        "bytes": 3911,
+        "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70"
+      },
+      "source": "PRODUCTION_INDEX_BROWSER_RESPONSE"
+    },
+    "checksCount": null,
+    "countingRule": "Scenario receipt, not a numerical test suite"
+  },
+  "independentReview": {
+    "coreAndWebFormalQa": "PASS; independently reviewed with preserved manifest hashes",
+    "sharedRuntime": {
+      "path": ".runtime/alpha69-shared-independent-review-final.json",
+      "bytes": 6477,
+      "sha256": "eada849f8109552197dbe98a414e7b4471af2941308f434de2a710d98432a572"
+    },
+    "initialAuditOutput": {
+      "path": ".runtime/alpha69-shared-independent-review-initial-failed.raw",
+      "bytes": 2178,
+      "sha256": "973e7ac86b7f7c20c7cdd124940403165044e5f1cc684e3e9c9a569663af169e"
+    },
+    "initialAuditBoundary": "Original failed audit output preserved; see final independent review for field-by-field resolution"
+  },
+  "preservedEarlierAttempts": {
+    "cleanAttempt1": {
+      "status": "FAILED_DURING_CLEAN_BEFORE_TESTS",
+      "finishedAt": "2026-12-09T17:16:36+08:00",
+      "exitCode": 1,
+      "exitCodeEvidence": "Original log explicitly records powershell.exe exit code 1.",
+      "testPhaseStarted": false,
+      "failure": "maven-clean-plugin could not delete a pre-existing Git object under core/target/terminal-native-evidence-.../original-fixture/.../.git/objects.",
+      "originalErrorLine": "[ERROR] Failed to execute goal org.apache.maven.plugins:maven-clean-plugin:3.4.1:clean (default-clean) on project agent-workbench-core: Failed to clean project: Failed to delete D:\\Projects\\��Agent�з�����̨\\core\\target\\terminal-native-evidence-d047bbd5-ce15-427b-ba4d-aa10b348c31b\\original-fixture\\terminal-engine-0a5d4f79-2ffd-4d7f-b5e4-f0b4db89aa3e\\data\\workspaces\\4977fef1-4ca0-460a-87ce-254e10d7c13c\\work\\.git\\objects\\0e\\0838b82d9e1ea2a881cf6cbe43edce7190bef1 -> [Help 1]",
+      "priorFixturePreservedAt": ".runtime/alpha69-stale-target-preserved",
+      "priorFixturePreservedDirectoryExists": true,
+      "log": {
+        "original": {
+          "path": ".runtime/alpha69-core-clean-verify-01.log",
+          "bytes": 1726,
+          "sha256": "14f0e86b7f902565ebf8df314b0014d6832829d84fedeae64bcddf1bb98203ab"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-core-final-evidence/logs/alpha69-core-clean-verify-01.log",
+          "bytes": 1726,
+          "sha256": "14f0e86b7f902565ebf8df314b0014d6832829d84fedeae64bcddf1bb98203ab"
+        },
+        "byteIdentical": true
+      },
+      "underlyingFileDeletionCause": "NOT_ESTABLISHED_BY_THIS_RECEIPT"
+    },
+    "focusedRuns": [
+      {
+        "id": "alpha69-capacity-core-01",
+        "status": "PASSED",
+        "finishedAt": "2026-12-09T16:05:53+08:00",
+        "summary": {
+          "tests": 97,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "log": {
+          "original": {
+            "path": ".runtime/alpha69-capacity-core-01.log",
+            "bytes": 7097,
+            "sha256": "426d6cac57a22a052dcd29e85362b00ff86c2a2d9e540017b989edd8b6dcb5ac"
+          },
+          "copy": {
+            "path": ".runtime/alpha69-core-final-evidence/logs/alpha69-capacity-core-01.log",
+            "bytes": 7097,
+            "sha256": "426d6cac57a22a052dcd29e85362b00ff86c2a2d9e540017b989edd8b6dcb5ac"
+          },
+          "byteIdentical": true
+        }
+      },
+      {
+        "id": "alpha69-capacity-core-02",
+        "status": "FAILED_WITH_ONE_TEST_ERROR",
+        "finishedAt": "2026-12-09T16:30:58+08:00",
+        "summary": {
+          "tests": 109,
+          "failures": 0,
+          "errors": 1,
+          "skipped": 0
+        },
+        "log": {
+          "original": {
+            "path": ".runtime/alpha69-capacity-core-02.log",
+            "bytes": 9879,
+            "sha256": "9ae9b028d5dfd0644a78409dee5ea98445752e268c1834b57f515b0079a19dee"
+          },
+          "copy": {
+            "path": ".runtime/alpha69-core-final-evidence/logs/alpha69-capacity-core-02.log",
+            "bytes": 9879,
+            "sha256": "9ae9b028d5dfd0644a78409dee5ea98445752e268c1834b57f515b0079a19dee"
+          },
+          "byteIdentical": true
+        },
+        "error": {
+          "test": "dev.agentworkbench.SharedModelCapacityLedgerTest.markerCannotBlessAReplacedDatabaseWhoseMetadataPinsTheOriginalPhysicalIdentity",
+          "location": "core/src/test/java/dev/agentworkbench/SharedModelCapacityLedgerTest.java:278",
+          "observed": "ApiException from SharedModelCapacityLedger.physicalFileIdentity; one error, zero assertion failures",
+          "repairBoundary": "The current test resolves the database path with toRealPath() before calling physicalFileIdentity; the original failing log remains preserved. The passing rerun does not rewrite the failing attempt."
+        }
+      },
+      {
+        "id": "alpha69-capacity-core-03",
+        "status": "PASSED",
+        "finishedAt": "2026-12-09T17:12:48+08:00",
+        "summary": {
+          "tests": 109,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "log": {
+          "original": {
+            "path": ".runtime/alpha69-capacity-core-03.log",
+            "bytes": 7343,
+            "sha256": "71b9d26485c9ad95f899bdba562f96c71f03cedd8155031fed5a85ad0eb4faa7"
+          },
+          "copy": {
+            "path": ".runtime/alpha69-core-final-evidence/logs/alpha69-capacity-core-03.log",
+            "bytes": 7343,
+            "sha256": "71b9d26485c9ad95f899bdba562f96c71f03cedd8155031fed5a85ad0eb4faa7"
+          },
+          "byteIdentical": true
+        }
+      }
+    ],
+    "countingRule": "The final 1993-test total comes only from clean attempt 2. Earlier focused runs are historical evidence and are not added to it."
+  },
+  "logs": [
+    {
+      "original": {
+        "path": ".runtime/alpha69-final-jar-protocol-01.log",
+        "bytes": 3196,
+        "sha256": "4502b6ec7558d58145788644f7fdb27f5239fe2b0031b42bf16f91cf3aff3f71"
+      },
+      "copy": {
+        "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/alpha69-final-jar-protocol-01.log",
+        "bytes": 3196,
+        "sha256": "4502b6ec7558d58145788644f7fdb27f5239fe2b0031b42bf16f91cf3aff3f71"
+      },
+      "byteIdentical": true
+    },
+    {
+      "original": {
+        "path": ".runtime/alpha69-final-jar-shared-capacity-01.log",
+        "bytes": 3679,
+        "sha256": "a3df81ba5f9fe26df7974ae0d0f04d42c851adaf1e740c3acd2bee232ae70303"
+      },
+      "copy": {
+        "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/alpha69-final-jar-shared-capacity-01.log",
+        "bytes": 3679,
+        "sha256": "a3df81ba5f9fe26df7974ae0d0f04d42c851adaf1e740c3acd2bee232ae70303"
+      },
+      "byteIdentical": true
+    },
+    {
+      "original": {
+        "path": ".runtime/alpha69-final-jar-model-leases-01.log",
+        "bytes": 4255,
+        "sha256": "40f7902237202629f368276cff9496a1460d2c003d0b1a316c34b2159ba69211"
+      },
+      "copy": {
+        "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/alpha69-final-jar-model-leases-01.log",
+        "bytes": 4255,
+        "sha256": "40f7902237202629f368276cff9496a1460d2c003d0b1a316c34b2159ba69211"
+      },
+      "byteIdentical": true
+    },
+    {
+      "original": {
+        "path": ".runtime/alpha69-final-jar-standalone-01.log",
+        "bytes": 5955,
+        "sha256": "37190b2ae0b592a0ac137c9ed608c375012a811d090d1130968757ef39ddea19"
+      },
+      "copy": {
+        "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/alpha69-final-jar-standalone-01.log",
+        "bytes": 5955,
+        "sha256": "37190b2ae0b592a0ac137c9ed608c375012a811d090d1130968757ef39ddea19"
+      },
+      "byteIdentical": true
+    },
+    {
+      "original": {
+        "path": ".runtime/alpha69-final-jar-stage-resource-01.log",
+        "bytes": 3811,
+        "sha256": "3c3d77c436a0e3d8da872f2346cc6b543223be3b3add8918888269970b7fb298"
+      },
+      "copy": {
+        "path": ".runtime/alpha69-release-final-evidence/originals/.runtime/alpha69-final-jar-stage-resource-01.log",
+        "bytes": 3811,
+        "sha256": "3c3d77c436a0e3d8da872f2346cc6b543223be3b3add8918888269970b7fb298"
+      },
+      "byteIdentical": true
+    }
+  ],
+  "evidence": {
+    "directory": ".runtime/alpha69-release-final-evidence",
+    "manifest": {
+      "path": ".runtime/alpha69-release-final-evidence/file-manifest.json",
+      "bytes": 196835,
+      "sha256": "fecc7c3a461b6c3e8b91bb0dd3de6ec19d44b03e5c6573a22e5619a56d6d0994"
+    },
+    "payloadFiles": 651
+  },
+  "limitations": [
+    "Local deterministic HTTP fixtures do not establish external provider execution, billing finality or business quality.",
+    "Capacity is shared only for cores using one physical same-host directory; cross-host and other OS-user discovery are outside this increment.",
+    "Original protocol lifecycle covers observed core exit only; no complete historical process-tree claim is made.",
+    "Web runs have buildReceiptPath=null. Input/output consistency is verified, but a missing independent build receipt is not reconstructed.",
+    "Complete Web static-server evidence includes 15 API 404 responses; all tests passed and static HTTP 200 bodies match the frozen assets.",
+    "Full-page screenshots include viewport/fixed-navigation/toast behavior; 1440/430px protocol checks are not all-theme usability acceptance.",
+    "Exact initialization kill-window and individual browser fetch-rejection/30-second timeout injection were not separately exercised.",
+    "Schema 20 rejects old unresolved remote records without shared provenance; the old compatible version must reconcile originals first.",
+    "Exact-commit three-platform CI, actual installers, real mixed CLI, natural reverse resource rings and complete external wait graphs remain separate gates."
+  ],
+  "releaseGate": {
+    "localAcceptance": "passed",
+    "commit": "pending at receipt creation",
+    "push": "pending at receipt creation",
+    "exactCommitThreePlatformCi": "pending",
+    "fullT25T26": "not completed",
+    "fullM0M3Exit": "0/4; not completed"
+  }
+}

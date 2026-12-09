@@ -87,12 +87,12 @@ function writeProbe(mode, lease, name) {
 function databaseFault(mode, taskId) { return execFileSync(java, ['-Dfile.encoding=UTF-8', '-cp', classpath(), 'dev.agentworkbench.WorkspaceWriteDatabaseFixture', data, mode, taskId], { encoding: 'utf8', windowsHide: true, timeout: 15000 }); }
 async function startCore() {
   const number = cores.length + 1, child = spawn(java, ['-Dfile.encoding=UTF-8', `-Djdk.net.unixdomain.tmpdir=${nioDirectory}`, '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', '-jar', jar],
-    { cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: data, LOGGING_LEVEL_ROOT: 'INFO' } });
+    { cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: data, WORKBENCH_SHARED_CAPACITY_DIR: join(data, 'shared-model-capacity'), LOGGING_LEVEL_ROOT: 'INFO' } });
   const core = { number, child, logs: '', error: null }; cores.push(core); currentCore = core;
   for (const stream of [child.stdout, child.stderr]) stream.on('data', bytes => { core.logs += bytes.toString(); }); child.once('error', error => { core.error = error; });
   core.identity = processProbe(child.pid, '-', 'identity'); remember(core.identity);
   await until('原 Jar 核心启动', () => { if (core.error) throw core.error; if (ended(core)) throw new Error(`原核心 ${number} 提前退出`); const port = core.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; } });
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 19); assert.equal(health.corePid, child.pid);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 20); assert.equal(health.corePid, child.pid);
   core.worker = (await api('/workers')).find(worker => worker.state === 'RUNNING'); assert.ok(core.worker); assert.equal(core.worker.deployment, 'LOCAL_PROCESS'); assert.equal(core.worker.corePid, child.pid); assert.notEqual(core.worker.pid, child.pid);
   remember(core.worker); assert.equal(core.identity.processStartedAt, core.worker.coreStartedAt); save(`core-${number}-started.json`, { health, worker: core.worker, identity: core.identity }); return core;
 }

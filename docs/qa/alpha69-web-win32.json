@@ -1,0 +1,1648 @@
+{
+  "capturedAt": "2026-12-09T12:40:10.347820+00:00",
+  "version": "0.2.0-alpha.69",
+  "platform": "win32 / Windows 11 x64",
+  "status": "CURRENT_ALPHA69_WEB_EVIDENCE_VERIFIED",
+  "runs": [
+    {
+      "id": "ui-production-nsrYOa",
+      "status": "PASSED",
+      "version": "0.2.0-alpha.69",
+      "baseCommit": "b6175ebf97ed44ff76394785197df0fc7a3e1aff",
+      "scope": "COMPLETE_ACTUAL_PRODUCTION_WEB_UI_CORPUS_WITH_BROWSER_PROTOCOL_FIXTURES; REAL_NATIVE_AND_RELEASE_ACCEPTANCE_SEPARATE",
+      "startedAt": "2026-12-09T10:06:45.794Z",
+      "recordedAt": "2026-12-09T10:16:44.334Z",
+      "exitCode": 0,
+      "signal": null,
+      "selection": [],
+      "stats": {
+        "startTime": "2026-12-09T10:06:46.379Z",
+        "duration": 597263.549,
+        "expected": 651,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "specFiles": 36,
+      "uniqueSpecAndTestCount": 651,
+      "passed": 651,
+      "retryAttempts": 0,
+      "byFile": {
+        "agent-definition-candidates.spec.ts": 63,
+        "agent-definition-versions.spec.ts": 12,
+        "agent-markdown.spec.ts": 9,
+        "checkpoints.spec.ts": 34,
+        "connection-recovery.spec.ts": 8,
+        "diff-view.spec.ts": 33,
+        "dispatch.spec.ts": 5,
+        "external-waits.spec.ts": 20,
+        "file-tool-operations.spec.ts": 10,
+        "layout-resize.spec.ts": 23,
+        "model-request-leases-protocol.spec.ts": 51,
+        "model-request-leases.spec.ts": 9,
+        "page-recovery.spec.ts": 7,
+        "process-recovery.spec.ts": 6,
+        "project-query.spec.ts": 27,
+        "repository-integration-queue.spec.ts": 59,
+        "resource-diagnostics.spec.ts": 15,
+        "retrieval-diagnostics.spec.ts": 8,
+        "routes.spec.ts": 1,
+        "schedules.spec.ts": 8,
+        "session-preview.spec.ts": 4,
+        "sessions.spec.ts": 8,
+        "shared-model-capacity-protocol.spec.ts": 26,
+        "shared-model-capacity.spec.ts": 10,
+        "sidebar.spec.ts": 4,
+        "stage-resources.spec.ts": 29,
+        "task-model-request-reconciliation.spec.ts": 15,
+        "team.spec.ts": 8,
+        "terminals.spec.ts": 40,
+        "themes.spec.ts": 23,
+        "ui.spec.ts": 13,
+        "usage-trends.spec.ts": 11,
+        "worker.spec.ts": 8,
+        "workflows.spec.ts": 22,
+        "workspace-writes.spec.ts": 8,
+        "workspaces.spec.ts": 14
+      },
+      "testDetails": {
+        "path": ".runtime/alpha69-web-final-evidence/verification/ui-production-nsrYOa-tests.json",
+        "bytes": 285829,
+        "sha256": "2d07924698e1efccbb8e6f081cf610f7e52e937dcf382d895a8d6f9741ac4680"
+      },
+      "inputEvidence": {
+        "path": ".runtime/alpha69-web-final-evidence/verification/ui-production-nsrYOa-sources.json",
+        "bytes": 98835,
+        "sha256": "01fec25868fc0e26fb6545ccb2ae260c2b2b71f447fd20ba386e9e282682291e"
+      },
+      "outputEvidence": {
+        "path": ".runtime/alpha69-web-final-evidence/verification/ui-production-nsrYOa-outputs.json",
+        "bytes": 13253,
+        "sha256": "e50e523ee8dc2b5fde5cfbb2a6c3568148c0056e0ec00006fd8a3050b8ffcfe0"
+      },
+      "staticRequests": {
+        "requests": 2612,
+        "byStatus": {
+          "200": 2597,
+          "404": 15
+        },
+        "notFoundByPath": {
+          "/api/mcp/task-tools": 2,
+          "/api/resources": 4,
+          "/api/resources/external-waits": 4,
+          "/api/stage-resources": 4,
+          "/api/tasks/task-fixture": 1
+        },
+        "all200ResponsesMatchFrozenAssets": true,
+        "allWithinReceiptTimeWindow": true,
+        "evidence": {
+          "path": ".runtime/ui-production-nsrYOa/static-requests.json",
+          "bytes": 469763,
+          "sha256": "a592e324915037a6a203e5d5737d4c9b499a61ddca5904491eb1c99133846003"
+        }
+      },
+      "dependencies": [
+        {
+          "name": "@xterm/xterm",
+          "version": "6.0.0",
+          "gitHead": null,
+          "fileCount": 161,
+          "inventorySha256": "b02e4e6b6e66113697717845de739a2b32f58e90112674c723a39f8829205e3e",
+          "totalBytes": 5921599,
+          "currentFilesMatched": 161,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-nsrYOa/@xterm-xterm-inventory.json",
+            "bytes": 25483,
+            "sha256": "fcfb2d88debbb8049c641a6c94b737cee155c4a798c37ee931abb11521903fca"
+          }
+        },
+        {
+          "name": "@xterm/addon-fit",
+          "version": "0.11.0",
+          "gitHead": null,
+          "fileCount": 9,
+          "inventorySha256": "0074bd01025b43d3b4cefa199dd705e6e7bb4bcef170109c94275106445f90ab",
+          "totalBytes": 20727,
+          "currentFilesMatched": 9,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-nsrYOa/@xterm-addon-fit-inventory.json",
+            "bytes": 1265,
+            "sha256": "b11e6f714652fcc655e204cd92bc415a4c476fcd0de5777337ac8854b4cec21a"
+          }
+        },
+        {
+          "name": "@playwright/test",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 11,
+          "inventorySha256": "840d2a43004ab3762124c70c03db8dd9498b22dc3be5144201f1ac6a45fad4f5",
+          "totalBytes": 28542,
+          "currentFilesMatched": 11,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-nsrYOa/@playwright-test-inventory.json",
+            "bytes": 1474,
+            "sha256": "4b06f94fe6211b8fdfea1b04a1c62ccc099df492d286a3b91c5d013cfc6199f8"
+          }
+        },
+        {
+          "name": "playwright",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 60,
+          "inventorySha256": "f9df4a1fc2ec7f90de82ef13ca600c177984be32063fd0afff049323210725ca",
+          "totalBytes": 5033957,
+          "currentFilesMatched": 60,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-nsrYOa/playwright-inventory.json",
+            "bytes": 8940,
+            "sha256": "baa8435d534bc3838c938ee70aa31d85448687cbe5b4f0bb0d0e249110ce9e6e"
+          }
+        },
+        {
+          "name": "playwright-core",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 115,
+          "inventorySha256": "24cb64cab593f99adb60132496dd0afe95f7c0041d2189a9fac93f9c56d26a92",
+          "totalBytes": 13656167,
+          "currentFilesMatched": 115,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-nsrYOa/playwright-core-inventory.json",
+            "bytes": 18589,
+            "sha256": "f7741baed35c17e3d2386c6c53914bcc7db35a9e25b414374f6d580059f59f02"
+          }
+        },
+        {
+          "name": "react",
+          "version": "19.0.0",
+          "gitHead": null,
+          "fileCount": 27,
+          "inventorySha256": "f7bed334341de5c11db63754fbd2b3a0ce66083d1d37102cf1bbabf77ad2ddae",
+          "totalBytes": 237477,
+          "currentFilesMatched": 27,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-nsrYOa/react-inventory.json",
+            "bytes": 4203,
+            "sha256": "8a863b23c13fd05fe159ce7a4c166dff582be2311a4b869d5da0b16b72462d92"
+          }
+        },
+        {
+          "name": "react-dom",
+          "version": "19.0.0",
+          "gitHead": null,
+          "fileCount": 43,
+          "inventorySha256": "7fb85dbfddd8d44da3f2438bfb4e98308e7f0584be327b0b18d44ce002ff358b",
+          "totalBytes": 6370687,
+          "currentFilesMatched": 43,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-nsrYOa/react-dom-inventory.json",
+            "bytes": 6568,
+            "sha256": "982a7b6537bf9b02c5b187920d471c4ef219c24d9450c15a27d91fd8c7b417d2"
+          }
+        }
+      ],
+      "runner": {
+        "frozen": {
+          "path": ".runtime/ui-production-nsrYOa/runner-source.mjs",
+          "bytes": 10100,
+          "sha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9"
+        },
+        "current": {
+          "path": "tools/web-ui-smoke.mjs",
+          "bytes": 10100,
+          "sha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9"
+        },
+        "recordedSha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9",
+        "matched": true
+      },
+      "browser": {
+        "channel": "msedge",
+        "headless": true,
+        "workers": 2,
+        "retries": 0,
+        "playwrightVersion": "1.64.1",
+        "serverOwnedByRunner": true,
+        "serverProofVerified": true,
+        "auditRestartedServer": false
+      },
+      "attachments": {
+        "count": 99,
+        "files": [
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 89,
+            "inlineSha256": "cd3d9a76c07de8fc2b79274d39db6086382993f27971e056ef4e6f03b67a1696",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-pure-white-1440px/attachments/checkpoints-png-4eda9e7d0d898db8cb94128be364b1690b9faaf6.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-pure-white-1440px/attachments/checkpoints-png-4eda9e7d0d898db8cb94128be364b1690b9faaf6.png",
+              "bytes": 140201,
+              "sha256": "69e57ce6038c334c8532bbc026b073ad4ca17e1d93b5901fcfcbc0205267f8d9"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 88,
+            "inlineSha256": "7740f052aeeb6a3b94c0caa0dfbae8b59bd474ce57590306666575c5ba463a9d",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-pure-white-430px/attachments/checkpoints-png-b1405bbbc630789010966b3fd8ec600f10d0d415.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-pure-white-430px/attachments/checkpoints-png-b1405bbbc630789010966b3fd8ec600f10d0d415.png",
+              "bytes": 77630,
+              "sha256": "e38e2fad0f640227e911a7448dcbb0c91e31f7d7db18c6a86975d572dbffa709"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 88,
+            "inlineSha256": "6c62116a5e1ec81bd891ecf325aa031c397a925a94c34b7e186905c5899abeb8",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-paper-ink-1440px/attachments/checkpoints-png-a85ac5a8e02a09a475179131350220bd26230a15.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-paper-ink-1440px/attachments/checkpoints-png-a85ac5a8e02a09a475179131350220bd26230a15.png",
+              "bytes": 140055,
+              "sha256": "b5a50cc1f6fa6ae0ac3bad0aef6351ded057706c2664bbfcd53f303e1a203fa5"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 87,
+            "inlineSha256": "3a943b687b3f041f06151c8deb5b3d38ebc6cfb807c1eae68f9c50bef4a50770",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-paper-ink-430px/attachments/checkpoints-png-ce2ea7b88aafb9489250c1ff1c83ad39a0f5f2d6.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-paper-ink-430px/attachments/checkpoints-png-ce2ea7b88aafb9489250c1ff1c83ad39a0f5f2d6.png",
+              "bytes": 78105,
+              "sha256": "13e7e3b849bf39d48be8ecf906baaadde4982a668d9bcf62bfefdefb1f763245"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 91,
+            "inlineSha256": "4f5e9e2c0ff360eeeac07b58328a6fa0fafc30af69bccdbd037f23b4965b7a09",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-classic-warm-1440px/attachments/checkpoints-png-24afab0d0c496ad83d4a22ed99327f7f3c7042b6.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-classic-warm-1440px/attachments/checkpoints-png-24afab0d0c496ad83d4a22ed99327f7f3c7042b6.png",
+              "bytes": 140385,
+              "sha256": "1bfb4c2e8d4ab6df5df621600048f329ef0b5edbd558e6056af790ca40555d14"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 90,
+            "inlineSha256": "c5f6d2c2bc1913d6a2550ab228cc1e311a393608c5eb9be21b45e4ae51199f5a",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-classic-warm-430px/attachments/checkpoints-png-89abd54a99e3a54f03405d6c558982988b9b0723.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-classic-warm-430px/attachments/checkpoints-png-89abd54a99e3a54f03405d6c558982988b9b0723.png",
+              "bytes": 78822,
+              "sha256": "212a38f604c3554644e5fe83a3c050a30edac062064ca6ace2dd3ee17eb86831"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 86,
+            "inlineSha256": "264b89af6d764e409f0f50042ebd1ae4ac62d282075dfb675bb43a808fd62725",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-celadon-1440px/attachments/checkpoints-png-7f7ff83300b810c336fb7c02e83198148ba48039.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-celadon-1440px/attachments/checkpoints-png-7f7ff83300b810c336fb7c02e83198148ba48039.png",
+              "bytes": 140149,
+              "sha256": "e04286382b685226d5620abaca64b013ff406784f0ad294ef118434577b8a737"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 85,
+            "inlineSha256": "cdb1414bb15fff6982c4f39d3dd9d668f60ae3854039ef83c04f412b8880d5c5",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-celadon-430px/attachments/checkpoints-png-e21963a618f7776b5a400c6769d2e51931ef3d94.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-celadon-430px/attachments/checkpoints-png-e21963a618f7776b5a400c6769d2e51931ef3d94.png",
+              "bytes": 78438,
+              "sha256": "d1cce93cca00b48cd413aa5bbe3d7b4d38c8c51338d1935e687a4bbea65ff5ca"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 88,
+            "inlineSha256": "14685ec68788a5c123c73ae630200cda1a0636fc4d0ab5665be561ae836932f7",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-ink-night-1440px/attachments/checkpoints-png-a598fdcbb37c5d127b508e1229bc42cf09dae5ec.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-ink-night-1440px/attachments/checkpoints-png-a598fdcbb37c5d127b508e1229bc42cf09dae5ec.png",
+              "bytes": 139149,
+              "sha256": "e9ab46172dedf25930bf5f4edb99a4e941d010f947615120acb8856ee9eb31b2"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 87,
+            "inlineSha256": "d98ec7e9c4d9f62dea548820e6289fd8a14ac485ede1a8032fe95948db50e336",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-ink-night-430px/attachments/checkpoints-png-bb07392a9396a49b2512807cb2c0371690fc464f.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-ink-night-430px/attachments/checkpoints-png-bb07392a9396a49b2512807cb2c0371690fc464f.png",
+              "bytes": 77674,
+              "sha256": "81b8d1d265365e95128e64f63c952bc6b6dc9f45d28633ffd7fda12bddf0805a"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 93,
+            "inlineSha256": "21f1e03aa0fc0690bfcf9c126d156458e1d6243ade5921b294968634581e7316",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-ink-night-blue-1440px/attachments/checkpoints-png-40a80ea10c6e18c5e1e1f330a2392baf717ed9c9.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-ink-night-blue-1440px/attachments/checkpoints-png-40a80ea10c6e18c5e1e1f330a2392baf717ed9c9.png",
+              "bytes": 140049,
+              "sha256": "055a63e958c6984fea37e5ba1db8c7539bd15cc9022d037a98514aa78c06bf6b"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "checkpoint-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 92,
+            "inlineSha256": "041f48c7dde032cb53af780a3f06206963a4a738a1fc37f9c05f4fb7e213fbc6",
+            "jsonParsed": true
+          },
+          {
+            "name": "checkpoints.png",
+            "contentType": "image/png",
+            "path": "test-results/checkpoints-检查点实际文字对比度、键盘与布局-ink-night-blue-430px/attachments/checkpoints-png-5bcbd8fe24a97a5355583086fc9007b7139bcffd.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/checkpoints-检查点实际文字对比度、键盘与布局-ink-night-blue-430px/attachments/checkpoints-png-5bcbd8fe24a97a5355583086fc9007b7139bcffd.png",
+              "bytes": 78683,
+              "sha256": "42194dbfb53d9b6583742e3bd8c57495c8039d650f118792f5493046af13bcfb"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "runtime-config-page-resume-timeline",
+            "contentType": "application/json",
+            "inlineBytes": 633,
+            "inlineSha256": "b58ef577e67b1b69ff02f15aee9aa6d73b4e3c517602ca8c588f25bb84deb945",
+            "jsonParsed": true
+          },
+          {
+            "name": "runtime-config-200-body-timeout-timeline",
+            "contentType": "application/json",
+            "inlineBytes": 784,
+            "inlineSha256": "e3d7267518dc24a9e11e29a06195ea4b61f8df9caea30bc474b55a5ca985bfad",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 141,
+            "inlineSha256": "efd062ef4c5decc2fadab523ce6660827a4960c4b6851120bbf29cf4665e6bba",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-pure-white-1440px/attachments/diff-view-png-452f35b385657528b1e7a03e708bebe3b764f761.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-pure-white-1440px/attachments/diff-view-png-452f35b385657528b1e7a03e708bebe3b764f761.png",
+              "bytes": 105764,
+              "sha256": "2d5a9dea3460d4174b5bbcad322c2a104aa52a4fee0da8bb25379d7b0200161e"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 139,
+            "inlineSha256": "47e23fb89bd538415b9e1d84c2f567957b1b8fb5a992cdaad2af20b97aa4a92d",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-pure-white-430px/attachments/diff-view-png-9f01d723e4e88f93d05ca9a35b1e31c0d6b16310.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-pure-white-430px/attachments/diff-view-png-9f01d723e4e88f93d05ca9a35b1e31c0d6b16310.png",
+              "bytes": 48340,
+              "sha256": "904f6e5464e1c77b4cc9e6cf118fff152716aed8c4b5f6057af662b78e31a86a"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 140,
+            "inlineSha256": "269e7933638af0b08161e530c8d9cb11eb631ed96bea2e0eefee0ece936e3b5f",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-paper-ink-1440px/attachments/diff-view-png-e53fd5d5c3b29be806ff515b3610e360f2759d71.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-paper-ink-1440px/attachments/diff-view-png-e53fd5d5c3b29be806ff515b3610e360f2759d71.png",
+              "bytes": 105430,
+              "sha256": "e284228d41ea206b9fada0e08121bbbb2523d5a846bb828cfc4610077886c49b"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 138,
+            "inlineSha256": "564ef404f67da9e95d054745a639ea617d98cea6febf96fff97afe8170656991",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-paper-ink-430px/attachments/diff-view-png-0d983dca106bf4308fd4943e48dc727a8255fb5a.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-paper-ink-430px/attachments/diff-view-png-0d983dca106bf4308fd4943e48dc727a8255fb5a.png",
+              "bytes": 48453,
+              "sha256": "557dae3f84070441693bb276aad92797d962eb327b5ebb6a9ee9e0b8f1aaf01d"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 143,
+            "inlineSha256": "8b7975174776755cbae683262d2ff2529c2b709d0a444e8e56c8d5166dc12ef4",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-classic-warm-1440px/attachments/diff-view-png-37c66253b85ce36159d157653f1bd7b5ea295cb5.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-classic-warm-1440px/attachments/diff-view-png-37c66253b85ce36159d157653f1bd7b5ea295cb5.png",
+              "bytes": 105763,
+              "sha256": "345bf7a4606fe931bf5268bf7600b5cfcf5ff809859ce8c08cf3bc978b4dd1ea"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 141,
+            "inlineSha256": "6be5815083d4bb0392b5c09f3c9b720f4b5618a6aac76851e0e3289ddb0b9b79",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-classic-warm-430px/attachments/diff-view-png-447242fd5e538352753720f1176929ff7275d914.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-classic-warm-430px/attachments/diff-view-png-447242fd5e538352753720f1176929ff7275d914.png",
+              "bytes": 48435,
+              "sha256": "a3596e3305b31017cb65cfcee404dde38460254c80388394bda31b69f4b0a413"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 138,
+            "inlineSha256": "cb7efeffe7a11e8797243ce51826334a4d1adbf8ba9bb0a35586b76ed03ad522",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-celadon-1440px/attachments/diff-view-png-ebe810f3cfd480b9b7de4b703acab2099e25d354.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-celadon-1440px/attachments/diff-view-png-ebe810f3cfd480b9b7de4b703acab2099e25d354.png",
+              "bytes": 105571,
+              "sha256": "0d78f4b1f4692a07f061f6c2308df7fbfabef751c0538aad0fbffd293306ad14"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 136,
+            "inlineSha256": "1235b4448cdbb0151104ec5f317e68e2aaaec7b7825d07e0563110db71a9e6d9",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-celadon-430px/attachments/diff-view-png-b2bada8eefe476912a0f7c95ae3314dc1eebb354.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-celadon-430px/attachments/diff-view-png-b2bada8eefe476912a0f7c95ae3314dc1eebb354.png",
+              "bytes": 48092,
+              "sha256": "9a3995aa245c4bca775bde222a0aa5cffeed1aa8da55892d13a2012e25a4b040"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 140,
+            "inlineSha256": "4bf8df4881757edb49e726f7d1c205d71cb685de70c81c47bba9adc1397574a7",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-ink-night-1440px/attachments/diff-view-png-dfdf0ce91e6eda8343f42d331e37dba7b9944b4a.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-ink-night-1440px/attachments/diff-view-png-dfdf0ce91e6eda8343f42d331e37dba7b9944b4a.png",
+              "bytes": 105931,
+              "sha256": "cb060d98b0b49baf245222f90d7739951e48a1985371c1a55ce7b38c99fcdca7"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 138,
+            "inlineSha256": "29ef8737b58bab2c9ef9e7eb1c86ef6d98c835109aee0623a0668f5d2b1703ed",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-ink-night-430px/attachments/diff-view-png-59dbaf7ffded0ef1230f63acee9a642fc45cac86.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-ink-night-430px/attachments/diff-view-png-59dbaf7ffded0ef1230f63acee9a642fc45cac86.png",
+              "bytes": 48318,
+              "sha256": "df37be8289a381ceed3484e992b4b7b598028ff79798c5fd9c22db986174c549"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 145,
+            "inlineSha256": "8e356f5b729da4753c773fa948cfcedc8e832f906859083a915e6419e486a213",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-ink-night-blue-1440px/attachments/diff-view-png-e38ccdfeb1837929e0201fc44fbe5591a300b828.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-ink-night-blue-1440px/attachments/diff-view-png-e38ccdfeb1837929e0201fc44fbe5591a300b828.png",
+              "bytes": 106043,
+              "sha256": "583a46f7f9153ab7bc687f83dfd807d1b72a49bd927a19bc05007c660a6f3cbf"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "diff-theme-measurements.json",
+            "contentType": "application/json",
+            "inlineBytes": 143,
+            "inlineSha256": "7cbaef4eb912a1e6e6b23a32469fbe12c18b93b6844cb269f79f48b6f1d505cd",
+            "jsonParsed": true
+          },
+          {
+            "name": "diff-view.png",
+            "contentType": "image/png",
+            "path": "test-results/diff-view-逐文件差异实际文字对比度与布局-ink-night-blue-430px/attachments/diff-view-png-e10e6b9072cccb78764edb41e63f98a64445e01d.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/diff-view-逐文件差异实际文字对比度与布局-ink-night-blue-430px/attachments/diff-view-png-e10e6b9072cccb78764edb41e63f98a64445e01d.png",
+              "bytes": 48623,
+              "sha256": "f62e029ff187bf1ece03734cabae90168393b196c099a119bc5fde086dd4be28"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-reserved-layout-width",
+            "contentType": "application/json",
+            "inlineBytes": 57,
+            "inlineSha256": "20cfaed7955e9a26db35f866b1d06d76f062dca16f2d623e2f7659668d032b1c",
+            "jsonParsed": true
+          },
+          {
+            "name": "actual-separator-focus",
+            "contentType": "application/json",
+            "inlineBytes": 312,
+            "inlineSha256": "b5ba4680ec4e562435408005a3226453389dbfe5fac7e232e6b2085457b6887c",
+            "jsonParsed": true
+          },
+          {
+            "name": "actual-separator-focus",
+            "contentType": "application/json",
+            "inlineBytes": 311,
+            "inlineSha256": "877986d0e3435e0ca60762a53332a44eb409133796e2d18c49a51a1e1b1d62f0",
+            "jsonParsed": true
+          },
+          {
+            "name": "actual-separator-focus",
+            "contentType": "application/json",
+            "inlineBytes": 310,
+            "inlineSha256": "b26b37918a7ad6ae1c74409438a7f6bab305dfade680282998c8ffeabfd0c3a5",
+            "jsonParsed": true
+          },
+          {
+            "name": "actual-separator-focus",
+            "contentType": "application/json",
+            "inlineBytes": 309,
+            "inlineSha256": "aa29ca3981c84d3caf53ca7018fa36f84d542f92de0ffa70ce8a04e72530afd3",
+            "jsonParsed": true
+          },
+          {
+            "name": "actual-separator-focus",
+            "contentType": "application/json",
+            "inlineBytes": 304,
+            "inlineSha256": "9d2003b8e8b5e114a461b583fb91a5402ab78c508f81eb934a6d9de38cb558bf",
+            "jsonParsed": true
+          },
+          {
+            "name": "actual-separator-focus",
+            "contentType": "application/json",
+            "inlineBytes": 303,
+            "inlineSha256": "f7185765411c8caf0d24de3aa2e9ffa4de884566fc8381df38a68b414dd66fe4",
+            "jsonParsed": true
+          },
+          {
+            "name": "actual-layout-tab-focus",
+            "contentType": "application/json",
+            "inlineBytes": 411,
+            "inlineSha256": "e20516dda9f30051d8e9a32910f57af588c080d49fc5e31871cfd26acaf84ce6",
+            "jsonParsed": true
+          },
+          {
+            "name": "actual-layout-tab-focus",
+            "contentType": "application/json",
+            "inlineBytes": 411,
+            "inlineSha256": "e20516dda9f30051d8e9a32910f57af588c080d49fc5e31871cfd26acaf84ce6",
+            "jsonParsed": true
+          },
+          {
+            "name": "actual-layout-tab-focus",
+            "contentType": "application/json",
+            "inlineBytes": 413,
+            "inlineSha256": "48df42187c0665b12aa72434c54583cac6ad55ab275f4f1f1abea954110c2dc3",
+            "jsonParsed": true
+          },
+          {
+            "name": "actual-layout-tab-focus",
+            "contentType": "application/json",
+            "inlineBytes": 413,
+            "inlineSha256": "48df42187c0665b12aa72434c54583cac6ad55ab275f4f1f1abea954110c2dc3",
+            "jsonParsed": true
+          },
+          {
+            "name": "accepted-frame-timeout-observations.json",
+            "contentType": "application/json",
+            "inlineBytes": 835,
+            "inlineSha256": "01eeb07f4f441c8fdc517738b73746be9f2fd73ca385f6c8644f64e7ecbe4ea5",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 812,
+            "inlineSha256": "9fe316cb36667f155341941d31f0b12e5a400ebdc7a3e46ad0fbef4ad38f5575",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 867,
+            "inlineSha256": "456f45c1334d0e2112a9bb6310ba15848080ac288b81fd5807dc16d35455bc7b",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 814,
+            "inlineSha256": "6b422b342d68e838a7edeff5a2b87956ea2dd757a78d4d5a9f63d8e4741e6fe4",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 869,
+            "inlineSha256": "8c1f22e69feeda93466fdafab5341dc42adcd4ec6c49afd57ebd3cca0558cdba",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 817,
+            "inlineSha256": "2721e83df48a925f64d69f298704b0ed93715a68cde33a98d1f6adf9e790e3d4",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 872,
+            "inlineSha256": "4ecf8d3e09694cf90ba19744effe39692196122e7827d776ebb6289a8f22dfa3",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 809,
+            "inlineSha256": "ac10bc088a0273dab5f763923f660ad9a4103dd492ca4cc9f80c2c44ef1788c0",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 864,
+            "inlineSha256": "e544fbd3162d6ce7ebb310a99783fdfdbf2712be60a32ccc534c0571205f7269",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 813,
+            "inlineSha256": "fdec5a69db75243299503a8be53ecfb819e6c3089dbd476fcb51de8b7f496c2a",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 868,
+            "inlineSha256": "5affa8878af66f1d5a92ae74c8c53af4f1789d1e34cec13fef46bbe2e562b926",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 818,
+            "inlineSha256": "44fc03ce2757a1734157401fa79e568f83b7287963b5f5f7fb6c7c0c69d450ed",
+            "jsonParsed": true
+          },
+          {
+            "name": "terminal-layout-measurement",
+            "contentType": "application/json",
+            "inlineBytes": 873,
+            "inlineSha256": "e60c08d20348c3f1b9368b542042e052eabd9549f16126c10aa30cc6d94dbd7f",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-纯白-1440px/attachments/appearance-ce4975a064ae654eb4bafe4d7b999a6b356cac8e.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-纯白-1440px/attachments/appearance-ce4975a064ae654eb4bafe4d7b999a6b356cac8e.png",
+              "bytes": 113264,
+              "sha256": "3e0331746077ddcbb4ee3fc696e8f745c5b40aa18e5fb2713b49476ff64f1121"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2859,
+            "inlineSha256": "31eb5e412296ab41daf41ecb57b8585181b5728802e340b1bba6c2ab6ff5ef54",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-纯白-430px/attachments/appearance-428fde1dcc4d790023f90277d938bb7136fe3229.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-纯白-430px/attachments/appearance-428fde1dcc4d790023f90277d938bb7136fe3229.png",
+              "bytes": 79061,
+              "sha256": "4022a585a1eea439fb454343131f6bd5075089fa485a39f01ed1bb12071652c6"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2857,
+            "inlineSha256": "bdcd7e13a16fd3b43ee27fd0bbc102fc34c1db0fafe3c3e686ab27c4bc58a9d3",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-纸墨-1440px/attachments/appearance-9ed9185625a6a14577135b62a031f242b923f4c7.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-纸墨-1440px/attachments/appearance-9ed9185625a6a14577135b62a031f242b923f4c7.png",
+              "bytes": 113287,
+              "sha256": "7de05703e6055fa77e66d591e537473384e792900d2d2af0810b472079b32372"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2858,
+            "inlineSha256": "9471c90153dea1f7cc85596abe064736512658d2ecb1f64294f89437f78899c3",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-纸墨-430px/attachments/appearance-7dcafffda9b4e5e6988dd8c7751ad8cd6a744ca4.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-纸墨-430px/attachments/appearance-7dcafffda9b4e5e6988dd8c7751ad8cd6a744ca4.png",
+              "bytes": 79504,
+              "sha256": "2d4f1820b42a51f5032e70c78588d551cb42ab9efccdf7157372ad412da6d7f8"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2856,
+            "inlineSha256": "9ffdfa721f6aadcaf15c2d682a0cdd11b24bf3c56c2e3ac6cac098f5500bf5f9",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-经典暖色-1440px/attachments/appearance-40068b9192ca6e67646a820640d0de1dad633be5.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-经典暖色-1440px/attachments/appearance-40068b9192ca6e67646a820640d0de1dad633be5.png",
+              "bytes": 113639,
+              "sha256": "133d6c30a88e657a5296aff9ef6a90d3b46087b6ee0e7b9470402349d038df61"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2863,
+            "inlineSha256": "44466bc4bf3675e73b6604cd75b32b5056f2ab38a1c3c6fee351502211880366",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-经典暖色-430px/attachments/appearance-e5a3abab8f9e4bdce2fae38fe841a86f10b0cc9e.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-经典暖色-430px/attachments/appearance-e5a3abab8f9e4bdce2fae38fe841a86f10b0cc9e.png",
+              "bytes": 79795,
+              "sha256": "c284da292c71af58f61184208d672e83a7ed53a58fc77cccceddb16669d4541a"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2861,
+            "inlineSha256": "f18958aaef68e8f442c44575eea7721992b325012497367edce8d0226339b6bb",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-青瓷-1440px/attachments/appearance-414ecbaabaeadc424e402826bd100d7e30c5a534.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-青瓷-1440px/attachments/appearance-414ecbaabaeadc424e402826bd100d7e30c5a534.png",
+              "bytes": 112865,
+              "sha256": "71f7f7e33edf52f5d661cb3d7f42036c160ebf22b09db82d3dec35018cbb47f9"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2860,
+            "inlineSha256": "6528082d01e357a0313251874a011587a9ffa53bff19481395a0ce1cc7018704",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-青瓷-430px/attachments/appearance-96f0b9411c81bd21173ff9eb0a0501a26d2055ad.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-青瓷-430px/attachments/appearance-96f0b9411c81bd21173ff9eb0a0501a26d2055ad.png",
+              "bytes": 78895,
+              "sha256": "fe5170aaa4bb83f11e5daa89d0e873ff02abd88a3f10b6d170664d9863c8da32"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2858,
+            "inlineSha256": "0a66bbdbccae1ec10c92cb25096a3f678252eb845d7f16e589ac3c9355aa32a6",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-墨夜-1440px/attachments/appearance-08c2f5f8450ad9515aabd59b0fb107f50ff563de.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-墨夜-1440px/attachments/appearance-08c2f5f8450ad9515aabd59b0fb107f50ff563de.png",
+              "bytes": 112614,
+              "sha256": "3e22099bee3116b0cb6c05fa9e94f8b0389d7507ee320cb3adf8351f57facea3"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2858,
+            "inlineSha256": "8eae0976cb97779c00947563bac79c1bf6b1710fd89c5ecc9ca65df2e3cf5516",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-墨夜-430px/attachments/appearance-78ec107b6cca1089740d2890b583f9685c83277d.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-墨夜-430px/attachments/appearance-78ec107b6cca1089740d2890b583f9685c83277d.png",
+              "bytes": 78932,
+              "sha256": "7ec807a861f63b0e7db7eb429dc019ccb2cc14c9dd9c21412fcc900473303713"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2856,
+            "inlineSha256": "5d565999bdf47c4b51c24dc0b034d101ee6ec9ac2185c77b22214c31447df984",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-墨夜蓝-1440px/attachments/appearance-f691c9235f6a880d498fa7520bded06bab0aaae7.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-墨夜蓝-1440px/attachments/appearance-f691c9235f6a880d498fa7520bded06bab0aaae7.png",
+              "bytes": 113066,
+              "sha256": "fee9e5cc567eebb79e748b257f5c5d9f77aee1b1ff44daa52872f3dc6fd3008f"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2861,
+            "inlineSha256": "d36e4cfc2acd2d3106bd7a87885bb351a484b06f7cd291c248dba3acef69f73a",
+            "jsonParsed": true
+          },
+          {
+            "name": "appearance",
+            "contentType": "image/png",
+            "path": "test-results/themes-六主题覆盖实际页面与文字对比度-墨夜蓝-430px/attachments/appearance-8f13f4e4ac12d722bd1fe5ff19d3d360ce8a57db.png",
+            "file": {
+              "path": ".runtime/ui-production-nsrYOa/test-results/themes-六主题覆盖实际页面与文字对比度-墨夜蓝-430px/attachments/appearance-8f13f4e4ac12d722bd1fe5ff19d3d360ce8a57db.png",
+              "bytes": 79763,
+              "sha256": "82a7aabf506970c7b49394e457e447b84cf098141ec24381a80f9a8e371091d9"
+            },
+            "pngSignatureValid": true
+          },
+          {
+            "name": "actual-theme-view-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 2859,
+            "inlineSha256": "7bcb71eb009637c02fcc35a1947f52491c2da3f2b2640ec832d68d089d8179ae",
+            "jsonParsed": true
+          },
+          {
+            "name": "actual-sidebar-focus-contrast",
+            "contentType": "application/json",
+            "inlineBytes": 1446,
+            "inlineSha256": "cbdb9e1623f6fef62e34b4b297021fb3677e4a472a1b95ad8f87ef2a9d06b84e",
+            "jsonParsed": true
+          }
+        ]
+      },
+      "historicalImages": {
+        "path": ".runtime/alpha69-web-final-evidence/verification/ui-production-nsrYOa-historical-images.json",
+        "bytes": 39120,
+        "sha256": "e99c15b99f74a31eb1b0eb91504fecf95e9df9ca5d3fdf13b40fd685e4e40558"
+      },
+      "originalCopies": {
+        "path": ".runtime/alpha69-web-final-evidence/verification/ui-production-nsrYOa-original-copies.json",
+        "bytes": 241929,
+        "sha256": "507b0a6facc1b3774d783abb0f3580e92693923501e153d6e76e8ce5f317a84a"
+      },
+      "externalLog": {
+        "original": {
+          "path": ".runtime/alpha69-web-full-production-01.log",
+          "bytes": 83644,
+          "sha256": "829d0b68e9ea750d6545eb0e6cb4627f7141878b65c4b9983413f3bf490425df"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-web-final-evidence/logs/alpha69-web-full-production-01.log",
+          "bytes": 83644,
+          "sha256": "829d0b68e9ea750d6545eb0e6cb4627f7141878b65c4b9983413f3bf490425df"
+        },
+        "byteIdentical": true
+      },
+      "receipt": {
+        "original": {
+          "path": ".runtime/ui-production-nsrYOa/receipt.json",
+          "bytes": 31330,
+          "sha256": "e463abd3f2fe2dfb8f8e68ecfc622ce1eb712836bd65a2dd11e880ad456a08ee"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-web-final-evidence/receipts/ui-production-nsrYOa.json",
+          "bytes": 31330,
+          "sha256": "e463abd3f2fe2dfb8f8e68ecfc622ce1eb712836bd65a2dd11e880ad456a08ee"
+        },
+        "byteIdentical": true
+      },
+      "report": {
+        "original": {
+          "path": ".runtime/ui-production-nsrYOa/report.json",
+          "bytes": 31330,
+          "sha256": "e463abd3f2fe2dfb8f8e68ecfc622ce1eb712836bd65a2dd11e880ad456a08ee"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-web-final-evidence/receipts/ui-production-nsrYOa-report.json",
+          "bytes": 31330,
+          "sha256": "e463abd3f2fe2dfb8f8e68ecfc622ce1eb712836bd65a2dd11e880ad456a08ee"
+        },
+        "byteIdentical": true
+      },
+      "commandLog": {
+        "original": {
+          "path": ".runtime/ui-production-nsrYOa/command.log",
+          "bytes": 82649,
+          "sha256": "d6ff39608b9889aa7a1577da5564ce92c634fd85303ed2b0050a1f99b4283059"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-web-final-evidence/logs/ui-production-nsrYOa-command.log",
+          "bytes": 82649,
+          "sha256": "d6ff39608b9889aa7a1577da5564ce92c634fd85303ed2b0050a1f99b4283059"
+        },
+        "byteIdentical": true
+      },
+      "playwrightReport": {
+        "original": {
+          "path": ".runtime/ui-production-nsrYOa/playwright.json",
+          "bytes": 804928,
+          "sha256": "3e22fe7b48cdb954fe05ee43b104ecfbaeb19a1699690a145a42befd07a61a5b"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-web-final-evidence/reports/ui-production-nsrYOa-playwright.json",
+          "bytes": 804928,
+          "sha256": "3e22fe7b48cdb954fe05ee43b104ecfbaeb19a1699690a145a42befd07a61a5b"
+        },
+        "byteIdentical": true
+      }
+    },
+    {
+      "id": "ui-production-CbzKJD",
+      "status": "PASSED",
+      "version": "0.2.0-alpha.69",
+      "baseCommit": "b6175ebf97ed44ff76394785197df0fc7a3e1aff",
+      "scope": "SELECTED_ACTUAL_PRODUCTION_WEB_BROWSER_PROTOCOL_FIXTURES",
+      "startedAt": "2026-12-09T09:04:43.718Z",
+      "recordedAt": "2026-12-09T09:06:07.716Z",
+      "exitCode": 0,
+      "signal": null,
+      "selection": [
+        "shared-model-capacity",
+        "resource-diagnostics",
+        "external-waits",
+        "model-request-leases",
+        "task-model-request-reconciliation",
+        "stage-resources"
+      ],
+      "stats": {
+        "startTime": "2026-12-09T09:04:44.298Z",
+        "duration": 83025.39,
+        "expected": 175,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "specFiles": 8,
+      "uniqueSpecAndTestCount": 175,
+      "passed": 175,
+      "retryAttempts": 0,
+      "byFile": {
+        "external-waits.spec.ts": 20,
+        "model-request-leases-protocol.spec.ts": 51,
+        "model-request-leases.spec.ts": 9,
+        "resource-diagnostics.spec.ts": 15,
+        "shared-model-capacity-protocol.spec.ts": 26,
+        "shared-model-capacity.spec.ts": 10,
+        "stage-resources.spec.ts": 29,
+        "task-model-request-reconciliation.spec.ts": 15
+      },
+      "testDetails": {
+        "path": ".runtime/alpha69-web-final-evidence/verification/ui-production-CbzKJD-tests.json",
+        "bytes": 76707,
+        "sha256": "1c9e48364c1d691687795141555344d3b1c197e4210fdd96c96cfb86423f05b5"
+      },
+      "inputEvidence": {
+        "path": ".runtime/alpha69-web-final-evidence/verification/ui-production-CbzKJD-sources.json",
+        "bytes": 98835,
+        "sha256": "a9e31ffbafec0204a6b2bd69bc98b2ce33e8dbfbea9a450854e2b87ad280284a"
+      },
+      "outputEvidence": {
+        "path": ".runtime/alpha69-web-final-evidence/verification/ui-production-CbzKJD-outputs.json",
+        "bytes": 13253,
+        "sha256": "e44ec320026cefa5ff7bdba9d61975977a571ca60df6868c6c7d12fa5d0d6413"
+      },
+      "staticRequests": {
+        "requests": 392,
+        "byStatus": {
+          "200": 392
+        },
+        "notFoundByPath": {},
+        "all200ResponsesMatchFrozenAssets": true,
+        "allWithinReceiptTimeWindow": true,
+        "evidence": {
+          "path": ".runtime/ui-production-CbzKJD/static-requests.json",
+          "bytes": 70367,
+          "sha256": "62cfa7e47c0022ec4c80f62e840b951d57b2bd0db941f2ab2a5393fb9ba18fd6"
+        }
+      },
+      "dependencies": [
+        {
+          "name": "@xterm/xterm",
+          "version": "6.0.0",
+          "gitHead": null,
+          "fileCount": 161,
+          "inventorySha256": "b02e4e6b6e66113697717845de739a2b32f58e90112674c723a39f8829205e3e",
+          "totalBytes": 5921599,
+          "currentFilesMatched": 161,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-CbzKJD/@xterm-xterm-inventory.json",
+            "bytes": 25483,
+            "sha256": "fcfb2d88debbb8049c641a6c94b737cee155c4a798c37ee931abb11521903fca"
+          }
+        },
+        {
+          "name": "@xterm/addon-fit",
+          "version": "0.11.0",
+          "gitHead": null,
+          "fileCount": 9,
+          "inventorySha256": "0074bd01025b43d3b4cefa199dd705e6e7bb4bcef170109c94275106445f90ab",
+          "totalBytes": 20727,
+          "currentFilesMatched": 9,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-CbzKJD/@xterm-addon-fit-inventory.json",
+            "bytes": 1265,
+            "sha256": "b11e6f714652fcc655e204cd92bc415a4c476fcd0de5777337ac8854b4cec21a"
+          }
+        },
+        {
+          "name": "@playwright/test",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 11,
+          "inventorySha256": "840d2a43004ab3762124c70c03db8dd9498b22dc3be5144201f1ac6a45fad4f5",
+          "totalBytes": 28542,
+          "currentFilesMatched": 11,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-CbzKJD/@playwright-test-inventory.json",
+            "bytes": 1474,
+            "sha256": "4b06f94fe6211b8fdfea1b04a1c62ccc099df492d286a3b91c5d013cfc6199f8"
+          }
+        },
+        {
+          "name": "playwright",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 60,
+          "inventorySha256": "f9df4a1fc2ec7f90de82ef13ca600c177984be32063fd0afff049323210725ca",
+          "totalBytes": 5033957,
+          "currentFilesMatched": 60,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-CbzKJD/playwright-inventory.json",
+            "bytes": 8940,
+            "sha256": "baa8435d534bc3838c938ee70aa31d85448687cbe5b4f0bb0d0e249110ce9e6e"
+          }
+        },
+        {
+          "name": "playwright-core",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 115,
+          "inventorySha256": "24cb64cab593f99adb60132496dd0afe95f7c0041d2189a9fac93f9c56d26a92",
+          "totalBytes": 13656167,
+          "currentFilesMatched": 115,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-CbzKJD/playwright-core-inventory.json",
+            "bytes": 18589,
+            "sha256": "f7741baed35c17e3d2386c6c53914bcc7db35a9e25b414374f6d580059f59f02"
+          }
+        },
+        {
+          "name": "react",
+          "version": "19.0.0",
+          "gitHead": null,
+          "fileCount": 27,
+          "inventorySha256": "f7bed334341de5c11db63754fbd2b3a0ce66083d1d37102cf1bbabf77ad2ddae",
+          "totalBytes": 237477,
+          "currentFilesMatched": 27,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-CbzKJD/react-inventory.json",
+            "bytes": 4203,
+            "sha256": "8a863b23c13fd05fe159ce7a4c166dff582be2311a4b869d5da0b16b72462d92"
+          }
+        },
+        {
+          "name": "react-dom",
+          "version": "19.0.0",
+          "gitHead": null,
+          "fileCount": 43,
+          "inventorySha256": "7fb85dbfddd8d44da3f2438bfb4e98308e7f0584be327b0b18d44ce002ff358b",
+          "totalBytes": 6370687,
+          "currentFilesMatched": 43,
+          "added": [],
+          "removed": [],
+          "inventory": {
+            "path": ".runtime/ui-production-CbzKJD/react-dom-inventory.json",
+            "bytes": 6568,
+            "sha256": "982a7b6537bf9b02c5b187920d471c4ef219c24d9450c15a27d91fd8c7b417d2"
+          }
+        }
+      ],
+      "runner": {
+        "frozen": {
+          "path": ".runtime/ui-production-CbzKJD/runner-source.mjs",
+          "bytes": 10100,
+          "sha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9"
+        },
+        "current": {
+          "path": "tools/web-ui-smoke.mjs",
+          "bytes": 10100,
+          "sha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9"
+        },
+        "recordedSha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9",
+        "matched": true
+      },
+      "browser": {
+        "channel": "msedge",
+        "headless": true,
+        "workers": 2,
+        "retries": 0,
+        "playwrightVersion": "1.64.1",
+        "serverOwnedByRunner": true,
+        "serverProofVerified": true,
+        "auditRestartedServer": false
+      },
+      "attachments": {
+        "count": 0,
+        "files": []
+      },
+      "historicalImages": {
+        "path": ".runtime/alpha69-web-final-evidence/verification/ui-production-CbzKJD-historical-images.json",
+        "bytes": 39102,
+        "sha256": "d50fee839936128d4d53b5c3806a96932376639562d6ff2d0eda5d0959edb1b4"
+      },
+      "originalCopies": {
+        "path": ".runtime/alpha69-web-final-evidence/verification/ui-production-CbzKJD-original-copies.json",
+        "bytes": 149033,
+        "sha256": "f21b2a6d6f550e2cf61efb3067e80ec212846be17460c0b4c67f93ab53b9ac7a"
+      },
+      "externalLog": {
+        "original": {
+          "path": ".runtime/alpha69-web-production-01.log",
+          "bytes": 22685,
+          "sha256": "1091300aa647fd23c4ad0e60d207d06b266c6fa4aa0503f49f06aeff355cfafd"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-web-final-evidence/logs/alpha69-web-production-01.log",
+          "bytes": 22685,
+          "sha256": "1091300aa647fd23c4ad0e60d207d06b266c6fa4aa0503f49f06aeff355cfafd"
+        },
+        "byteIdentical": true
+      },
+      "receipt": {
+        "original": {
+          "path": ".runtime/ui-production-CbzKJD/receipt.json",
+          "bytes": 31441,
+          "sha256": "ef9e8377237c8f6e17b887ff6e41b039e956a361b292a96ee073ee933c928321"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-web-final-evidence/receipts/ui-production-CbzKJD.json",
+          "bytes": 31441,
+          "sha256": "ef9e8377237c8f6e17b887ff6e41b039e956a361b292a96ee073ee933c928321"
+        },
+        "byteIdentical": true
+      },
+      "report": {
+        "original": {
+          "path": ".runtime/ui-production-CbzKJD/report.json",
+          "bytes": 31441,
+          "sha256": "ef9e8377237c8f6e17b887ff6e41b039e956a361b292a96ee073ee933c928321"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-web-final-evidence/receipts/ui-production-CbzKJD-report.json",
+          "bytes": 31441,
+          "sha256": "ef9e8377237c8f6e17b887ff6e41b039e956a361b292a96ee073ee933c928321"
+        },
+        "byteIdentical": true
+      },
+      "commandLog": {
+        "original": {
+          "path": ".runtime/ui-production-CbzKJD/command.log",
+          "bytes": 22168,
+          "sha256": "a7ad2415f057f3819d9724144c5f0f8d574be43b85bcf6a289052dc2ae0b688e"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-web-final-evidence/logs/ui-production-CbzKJD-command.log",
+          "bytes": 22168,
+          "sha256": "a7ad2415f057f3819d9724144c5f0f8d574be43b85bcf6a289052dc2ae0b688e"
+        },
+        "byteIdentical": true
+      },
+      "playwrightReport": {
+        "original": {
+          "path": ".runtime/ui-production-CbzKJD/playwright.json",
+          "bytes": 189910,
+          "sha256": "fd91c06888dfe2ba39d42ba01db595816b0e4a0063c95bff61ae44b2abbee0ab"
+        },
+        "copy": {
+          "path": ".runtime/alpha69-web-final-evidence/reports/ui-production-CbzKJD-playwright.json",
+          "bytes": 189910,
+          "sha256": "fd91c06888dfe2ba39d42ba01db595816b0e4a0063c95bff61ae44b2abbee0ab"
+        },
+        "byteIdentical": true
+      }
+    }
+  ],
+  "coverage": {
+    "full651": 651,
+    "focused175": 175,
+    "unionDeduplicated": 651,
+    "fullOnly": 476,
+    "focusedIsStrictSubsetOfFull": true,
+    "doNotAddCountsAcrossRuns": true
+  },
+  "sharedInputs": {
+    "count": 153,
+    "totalBytes": 1923569,
+    "categories": {
+      "src": 90,
+      "tests": 42,
+      "public": 15,
+      "entryAndConfiguration": 6
+    },
+    "allCurrentAndFrozenCopiesMatch": true,
+    "unchangedAgainAtEndOfEvidenceCapture": true
+  },
+  "sharedOutputs": {
+    "count": 20,
+    "totalBytes": 1385364,
+    "files": [
+      {
+        "file": "assets/index-C_-OiacE.js",
+        "bytes": 748551,
+        "sha256": "83fdb90821c0401faf5a78f1921ad67bab9584b94ae76351820869e2bb0818a7"
+      },
+      {
+        "file": "assets/index-D9INOLij.css",
+        "bytes": 150226,
+        "sha256": "4e9f97599bea206d91070a7342ac7e529f242ec93d91d5f9c0ec7676c7a75485"
+      },
+      {
+        "file": "assets/TaskTerminals-BbT8zRoT.css",
+        "bytes": 8158,
+        "sha256": "cbbcf611656957e8adacaefc7849df70e70db93aa2a6832b5ed771534dddabe5"
+      },
+      {
+        "file": "assets/TaskTerminals-BGGMAFry.js",
+        "bytes": 360507,
+        "sha256": "c29ddb93bc7fbd80daaaae1dffc5a301b9944b1d791fc9f2bcac12ea4ebcd876"
+      },
+      {
+        "file": "index.html",
+        "bytes": 791,
+        "sha256": "efd341ef39a59bc59dec3531e19b9bfd9d73b3d9e503f7d0443400052d21aeb5"
+      },
+      {
+        "file": "theme-init.js",
+        "bytes": 3911,
+        "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70"
+      },
+      {
+        "file": "third-party/annotations-24.0.1/LICENSE.txt",
+        "bytes": 11352,
+        "sha256": "8c1e966c7855fb54027bcaf6ebe7a43abe4785791e8cf9148c363761d493d097"
+      },
+      {
+        "file": "third-party/kotlin-stdlib-1.9.22/LICENSE.txt",
+        "bytes": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "file": "third-party/kotlin-stdlib-1.9.22/NOTICE.txt",
+        "bytes": 482,
+        "sha256": "ea7099352103ade6a6918bc7efb00f8bcd43db0e76b2da2e83237c0bc0ff1b19"
+      },
+      {
+        "file": "third-party/native/OpenConsole-LICENSE.txt",
+        "bytes": 1116,
+        "sha256": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b"
+      },
+      {
+        "file": "third-party/native/winpty-LICENSE.txt",
+        "bytes": 1085,
+        "sha256": "c39e428064b4f3e4fe81a975bf0fd3b845922b431bc4d9a7ffc8bfb091981836"
+      },
+      {
+        "file": "third-party/origins.json",
+        "bytes": 5075,
+        "sha256": "87e8268ebdc74cbcb31c437c8e08682daa5715e2d9eb9f7d47c5a62c335856e9"
+      },
+      {
+        "file": "third-party/pty4j/LICENSE.txt",
+        "bytes": 11231,
+        "sha256": "3a4a6fe55f67f02b92be0ec9907e347de8ab5c8edf9214c5c8019e5820517884"
+      },
+      {
+        "file": "third-party/pty4j/NOTICE.txt",
+        "bytes": 421,
+        "sha256": "7f1b01b809cecc274e9a0aaeba288ccb36a18cb96a97b8cc1fde58c1e713e845"
+      },
+      {
+        "file": "third-party/pty4j/pty4j-0.13.4-sources.jar",
+        "bytes": 66477,
+        "sha256": "0669c0c5b41abb1c71a42730f4002895929c162371651b6f29bffb04da38ce01"
+      },
+      {
+        "file": "third-party/SOURCE-OFFER.txt",
+        "bytes": 1766,
+        "sha256": "b13f9c5d6c9e4d9563c63354720973c23f351c89ab404cda0dabb502ce9a1d2d"
+      },
+      {
+        "file": "third-party/THIRD-PARTY-NOTICES.txt",
+        "bytes": 467,
+        "sha256": "179d93e97c4de96898d86cd089402ab6f0e3db9741e740d2f4155ae7d0735d5e"
+      },
+      {
+        "file": "third-party/xterm-addon-fit/LICENSE.txt",
+        "bytes": 1103,
+        "sha256": "e256f01188af527e4d06d21d06fbf785ae9c50d4b328bf03cbe0ba7f0aa4228f"
+      },
+      {
+        "file": "third-party/xterm/LICENSE.txt",
+        "bytes": 1261,
+        "sha256": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd"
+      },
+      {
+        "file": "workbench-config.json",
+        "bytes": 26,
+        "sha256": "433a3723b05792349f41b5bbec0c12b136b0904a481bd81e1717173ab4e45874"
+      }
+    ],
+    "allCurrentAndFrozenCopiesMatch": true,
+    "unchangedAgainAtEndOfEvidenceCapture": true
+  },
+  "sharedDependencies": {
+    "packages": 7,
+    "files": 426,
+    "allCurrentAndInventoryMatch": true
+  },
+  "build": {
+    "commandObservedInLog": "tsc -b && vite build",
+    "version": "0.2.0-alpha.69",
+    "result": "TYPESCRIPT_AND_PRODUCTION_VITE_BUILD_SUCCEEDED",
+    "log": {
+      "original": {
+        "path": ".runtime/alpha69-web-build-01.log",
+        "bytes": 966,
+        "sha256": "243721921f49cffc9b66f01cfe0777a81f29c821156f39b0c1d36b5680401304"
+      },
+      "copy": {
+        "path": ".runtime/alpha69-web-final-evidence/logs/alpha69-web-build-01.log",
+        "bytes": 966,
+        "sha256": "243721921f49cffc9b66f01cfe0777a81f29c821156f39b0c1d36b5680401304"
+      },
+      "byteIdentical": true
+    },
+    "independentBuildReceiptProvided": false,
+    "buildReceiptPathInBothRuns": null,
+    "recordedBuildSourcesUnchanged": true,
+    "limitation": "The runner treats buildSourcesUnchanged as true when no independent build receipt is supplied. Source snapshots and output hashes for both browser runs are independently checked here, but this does not reconstruct a missing source-to-build provenance receipt.",
+    "warning": "A minified chunk exceeds 500 kB."
+  },
+  "excludedHistoricalRun": {
+    "version": "0.2.0-alpha.67",
+    "baseCommit": "6328160584a14cdcd50d577203aecfb7af690de1",
+    "expected": 36,
+    "originalReceipt": {
+      "original": {
+        "path": ".runtime/ui-production-JDoL74/receipt.json",
+        "bytes": 30435,
+        "sha256": "0f7bb76fb937d5843631c41b9531c392612aa0833ff84733f96a6350d48c7353"
+      },
+      "copy": {
+        "path": ".runtime/alpha69-web-final-evidence/excluded/alpha67-selected36-original-receipt.json",
+        "bytes": 30435,
+        "sha256": "0f7bb76fb937d5843631c41b9531c392612aa0833ff84733f96a6350d48c7353"
+      },
+      "byteIdentical": true
+    },
+    "includedInAlpha69Coverage": false
+  },
+  "evidenceLimits": [
+    "Both original receipts have buildReceiptPath null; this report does not claim an independent Web build receipt.",
+    "The Web receipt does not establish final JAR native execution, cross-platform CI, commit/push, or full project-plan acceptance.",
+    "The complete static server saw 15 API 404 requests; these were not frozen Web asset paths. Its 2,597 HTTP 200 static asset responses matched frozen asset hashes. The focused run had 392 HTTP 200 responses.",
+    "Each run preserves 46 historical QA images. The complete run generated 29 images equal to historical and 17 changed during its run; the focused run generated all 46 equal to historical. The parent agent preserved later standalone team/worker outputs and restored the 46 originals after observing two current-image differences; this receipt records the observation and does not modify images.",
+    "Alpha.67 selected 36-test receipt is excluded from Alpha.69 counts."
+  ],
+  "evidence": {
+    "directory": ".runtime/alpha69-web-final-evidence",
+    "manifest": {
+      "path": ".runtime/alpha69-web-final-evidence/file-manifest.json",
+      "bytes": 182951,
+      "sha256": "ad324e0c75a667bc8a2517266ac2841f36aab32a20f5988936af07fab88361e3"
+    },
+    "manifestChecksum": {
+      "path": ".runtime/alpha69-web-final-evidence/file-manifest.sha256",
+      "bytes": 86,
+      "sha256": "16f78307dc9534b9fb94df0f0a651e88e45b462968548ec1055f38afd2446495"
+    },
+    "payloadFileCount": 713,
+    "payloadTotalBytes": 49509093,
+    "allCopiedOriginalsByteIdentical": true,
+    "webSourcesOrDistModifiedByEvidenceCapture": false,
+    "testsOrBuildRunByEvidenceCapture": false
+  }
+}

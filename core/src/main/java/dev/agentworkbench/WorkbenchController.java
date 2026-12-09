@@ -133,6 +133,21 @@ public class WorkbenchController {
         return engine.modelRequestLeaseDiagnostics("", limit);
     }
 
+    /**
+     * 同机共享容量独立采样，只有原数据目录可以核对自己的未决请求。
+     */
+    @GetMapping("/resources/shared-model-capacity")
+    public Map<String, Object> sharedModelCapacity(@RequestParam(defaultValue = "50") int limit) {
+        if (limit < 1 || limit > 200) throw new ApiException(400, "共享预约条数应为 1 至 200");
+        SharedModelCapacityLedger ledger = store.sharedModelCapacity();
+        if (ledger == null) throw new ApiException(503, "当前核心尚未启用共享模型容量账本");
+        Map<String, Object> snapshot = ledger.diagnostics(limit);
+        snapshot.put("localDataIdentity", store.sharedDataIdentity());
+        snapshot.put("coreSessionId", store.coreSessionId());
+        snapshot.put("limit", limit);
+        return snapshot;
+    }
+
     @GetMapping("/tasks/{id}/model-request-leases")
     public Map<String, Object> taskModelRequestLeases(@PathVariable String id, @RequestParam(defaultValue = "200") int limit) {
         return engine.modelRequestLeaseDiagnostics(id, limit);

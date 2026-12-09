@@ -22,6 +22,9 @@ const directory = mkdtempSync(join(root, '.runtime/model-request-leases-')), evi
 const token = randomBytes(32).toString('hex'), cores = [], tasks = [], checks = [], transcript = [], modelCalls = [], fixtureErrors = [], pageErrors = [], screenshots = [], browserRequests = [], productionResponses = [];
 const identities = new Map(), cleanup = [], hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const clone = value => JSON.parse(JSON.stringify(value));
+const fixtureModels = Object.freeze({ a: 'model-leases-http-fixture-a', b: 'model-leases-http-fixture-b', c: 'model-leases-http-fixture-c' });
+const modelForMarker = Object.freeze({ UNKNOWN_A: fixtureModels.a, UNKNOWN_B: fixtureModels.b, OTHER_ROUTE: fixtureModels.b,
+  AFTER_RECONCILE: fixtureModels.a, SAME_ROUTE_WAITER: fixtureModels.a, MODEL_FULL_WAITER: fixtureModels.c });
 const scrubText = value => value.replaceAll(token, '[LOCAL_SESSION_TOKEN_REDACTED]');
 const scrub = value => JSON.parse(scrubText(JSON.stringify(value)));
 const save = (name, value) => writeFileSync(join(evidence, name), JSON.stringify(scrub(value), null, 2) + '\n', { flag: 'wx' });
@@ -76,14 +79,14 @@ function probe(mode, identity) {
 async function startCore() {
   const instance = { number: cores.length + 1, logs: '', startedAt: new Date().toISOString(), forced: false }; cores.push(instance); current = instance;
   instance.core = spawn(java, ['-Dfile.encoding=UTF-8', '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', `-Djdk.net.unixdomain.tmpdir=${windows ? directory : '.'}`, '-jar', jar], {
-    cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: join(directory, 'data'), LOGGING_LEVEL_ROOT: 'INFO' } });
+    cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: join(directory, 'data'), WORKBENCH_SHARED_CAPACITY_DIR: join(directory, 'data', 'shared-model-capacity'), LOGGING_LEVEL_ROOT: 'INFO' } });
   instance.core.once('error', error => { instance.error = error.message; });
   instance.core.once('exit', (code, signal) => { instance.exit = { code, signal, at: new Date().toISOString() }; });
   instance.core.once('close', (code, signal) => { instance.close = { code, signal, at: new Date().toISOString() }; });
   for (const stream of [instance.core.stdout, instance.core.stderr]) stream.on('data', bytes => { instance.logs += bytes.toString('utf8'); });
   await until(`生产核心 ${instance.number} 启动`, () => { if (instance.error || instance.exit) throw new Error(instance.error || `Core ${instance.number} exited during startup`); const port = instance.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; instance.baseUrl = baseUrl; return true; } });
   instance.identity = probe('identity', { pid: instance.core.pid }); remember(instance.identity);
-  instance.health = await api('/health'); assert.equal(instance.health.version, version); assert.equal(instance.health.schemaVersion, 19); assert.equal(instance.health.corePid, instance.core.pid);
+  instance.health = await api('/health'); assert.equal(instance.health.version, version); assert.equal(instance.health.schemaVersion, 20); assert.equal(instance.health.corePid, instance.core.pid);
   instance.worker = await until('真实独立 Worker 心跳', async () => (await api('/workers')).find(worker => worker.state === 'RUNNING' && worker.corePid === instance.core.pid && worker.heartbeatSource === 'CHILD_PIPE'));
   assert.equal(instance.worker.deployment, 'LOCAL_PROCESS'); assert.notEqual(instance.worker.pid, instance.core.pid); remember(instance.worker);
   assert.deepEqual(probe('identity', instance.worker), { pid: instance.worker.pid, processStartedAt: instance.worker.processStartedAt });
@@ -102,12 +105,12 @@ const model = createServer(async (request, response) => {
   try {
     assert.equal(request.method, 'POST'); assert.equal(request.url, '/v1/chat/completions');
     const chunks = []; for await (const bytes of request) chunks.push(bytes); const raw = Buffer.concat(chunks), body = JSON.parse(raw.toString('utf8'));
-    assert.equal(body.model, 'model-leases-http-fixture');
     const prompt = body.messages.filter(message => ['system', 'user'].includes(message.role)).map(message => message.content).join('\n');
     const marker = prompt.match(/MODEL_LEASES_(UNKNOWN_A|UNKNOWN_B|OTHER_ROUTE|AFTER_RECONCILE|SAME_ROUTE_WAITER|MODEL_FULL_WAITER):/)?.[1]; assert.ok(marker);
+    assert.equal(body.model, modelForMarker[marker], `The actual HTTP body must keep the model fixed for ${marker}`);
     assert.equal(marker.endsWith('_WAITER'), false, 'A cancelled capacity waiter must never send an HTTP model request');
     const stage = prompt.match(/阶段 kind=([A-Z_]+)/)?.[1];
-    call = { number: modelCalls.length + 1, marker, stage, receivedAt: new Date().toISOString(), inputBytes: raw.length, inputDigest: hash(raw) }; modelCalls.push(call);
+    call = { number: modelCalls.length + 1, marker, model: body.model, stage, receivedAt: new Date().toISOString(), inputBytes: raw.length, inputDigest: hash(raw) }; modelCalls.push(call);
     writeFileSync(join(evidence, `model-${call.number}-request.json`), raw, { flag: 'wx' });
     if (marker.startsWith('UNKNOWN_')) {
       assert.equal(stage, 'INVESTIGATE'); assert.equal(modelCalls.filter(item => item.marker === marker).length, 1, 'An UNKNOWN request must never be replayed');
@@ -266,8 +269,10 @@ try {
   for (const args of [['init', '-b', 'main'], ['config', 'user.name', 'Model leases HTTP fixture'], ['config', 'user.email', 'model-leases@example.invalid'], ['add', '.'], ['commit', '-m', 'Original model leases fixture']]) git(...args);
   const sourceBefore = { head: git('rev-parse', 'HEAD').trim(), indexSha256: hash(readFileSync(join(source, '.git/index'))), originalSha256: hash(readFileSync(join(source, 'original.txt'))) };
   project = await api('/projects', { path: source });
-  const routeBody = { engine: 'API', model: 'model-leases-http-fixture', baseUrl: `http://127.0.0.1:${model.address().port}/v1`, apiKey: 'public-local-model-leases-fixture-key', enabled: true };
-  const routeA = await api('/routes', { ...routeBody, name: 'Original model lease route A' }), routeB = await api('/routes', { ...routeBody, name: 'Original model lease route B' }), routeC = await api('/routes', { ...routeBody, name: 'Original model lease route C' });
+  const routeBody = { engine: 'API', baseUrl: `http://127.0.0.1:${model.address().port}/v1`, apiKey: 'public-local-model-leases-fixture-key', enabled: true };
+  const routeA = await api('/routes', { ...routeBody, model: fixtureModels.a, name: 'Original model lease route A' }), routeB = await api('/routes', { ...routeBody, model: fixtureModels.b, name: 'Original model lease route B' }), routeC = await api('/routes', { ...routeBody, model: fixtureModels.c, name: 'Original model lease route C' });
+  assert.deepEqual([routeA.model, routeB.model, routeC.model], [fixtureModels.a, fixtureModels.b, fixtureModels.c]);
+  assert.equal(new Set([routeA.model, routeB.model, routeC.model]).size, 3);
   const taskA = await createTask('UNKNOWN_A', routeA.id), taskB = await createTask('UNKNOWN_B', routeB.id), other = await createTask('OTHER_ROUTE', routeB.id), same = await createTask('SAME_ROUTE_WAITER', routeA.id), full = await createTask('MODEL_FULL_WAITER', routeC.id), after = await createTask('AFTER_RECONCILE', routeA.id);
   save('original-tasks-routes-and-source.json', { sourceBefore, project, routes: [routeA, routeB, routeC], tasks: [taskA, taskB, other, same, full, after] });
 

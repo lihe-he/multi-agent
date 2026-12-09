@@ -115,6 +115,55 @@ class ResourceDiagnosticsControllerTest {
         assertTrue(resources.diagnostics().holders().isEmpty());
     }
 
+    @Test
+    void sharedCapacityUsesOriginalGrantAndOwnerWithoutChangingEitherLedger() throws Exception {
+        SharedModelCapacityLedger ledger = new SharedModelCapacityLedger(mapper, directory.resolve("shared"));
+        store.enableSharedModelCapacity(ledger);
+        ResourceOwner owner = ResourceOwner.agent("task", "execution", "run", "operation");
+        var grant = resources.acquireModelRequest(owner, "local-route", () -> false);
+        try (var remote = grant.remoteLease(); var local = grant.localProcessLease()) {
+            String capacityKey = SharedModelCapacityLedger.capacityKey(Map.of("engine", "API", "baseUrl", "https://example.test/v1", "model", "fixture"));
+            ledger.tryPrepare(store.sharedDataIdentity(), store.coreSessionId(), capacityKey, remote.snapshot(), "local-route", 7);
+            long event = store.latestEvent();
+            Map<String, Object> before = ledger.diagnostics(50);
+            mvc.perform(shared().header("Authorization", "Bearer " + TOKEN)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.scope").value("SAME_HOST_SHARED_API_CAPACITY"))
+                .andExpect(jsonPath("$.ledgerId").value(ledger.ledgerId()))
+                .andExpect(jsonPath("$.localDataIdentity").value(store.sharedDataIdentity()))
+                .andExpect(jsonPath("$.coreSessionId").value(store.coreSessionId()))
+                .andExpect(jsonPath("$.limit").value(50))
+                .andExpect(jsonPath("$.modelCapacity").value(2)).andExpect(jsonPath("$.serviceCapacity").value(1))
+                .andExpect(jsonPath("$.usedModel").value(1)).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].leaseId").value(remote.leaseId()))
+                .andExpect(jsonPath("$.items[0].state").value("PREPARED"))
+                .andExpect(jsonPath("$.items[0].routeVersion").value(7));
+            assertEquals(before.get("items"), ledger.diagnostics(50).get("items"));
+            assertEquals(event, store.latestEvent());
+            assertEquals(1, resources.activeModels());
+            assertTrue(store.list("modelRequest").isEmpty());
+            ledger.abort(store.sharedDataIdentity(), store.coreSessionId(), remote.leaseId(), remote.snapshot());
+        }
+    }
+
+    @Test
+    void sharedCapacityRefusesUntrustedRequestsInvalidLimitsAndDisabledLedger() throws Exception {
+        String projectToken = str(grants.issue("one"), "token");
+        mvc.perform(shared()).andExpect(status().isUnauthorized());
+        mvc.perform(shared().header("Authorization", "Bearer " + projectToken)).andExpect(status().isUnauthorized());
+        mvc.perform(shared().header("Authorization", "Bearer " + TOKEN).header("Origin", "https://foreign.example"))
+            .andExpect(status().isForbidden());
+        for (String limit : List.of("0", "201", "wrong")) {
+            mvc.perform(shared().header("Authorization", "Bearer " + TOKEN).param("limit", limit)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(shared().header("Authorization", "Bearer " + TOKEN)).andExpect(status().isServiceUnavailable());
+        assertTrue(resources.diagnostics().holders().isEmpty());
+    }
+
+    private MockHttpServletRequestBuilder shared() {
+        return get("/api/resources/shared-model-capacity").with(value -> { value.setRemoteAddr("127.0.0.1"); return value; });
+    }
+
     private MockHttpServletRequestBuilder local() {
         return get("/api/resources").with(value -> { value.setRemoteAddr("127.0.0.1"); return value; });
     }

@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-09",
+  "scope": "SAME_HOST_SHARED_API_CAPACITY_DESIGN_COMPARISON",
+  "networkRequestsThisReview": false,
+  "upstreamTestsExecuted": false,
+  "note": "Existing pinned snapshots were re-read and their bytes rehashed. Upstream behavior is kept distinct from this product implementation and its independent validation.",
+  "sources": [
+    {
+      "repository": "milind-soni/OpenMausBot",
+      "commit": "325c5c843e397740aef9382aef50dfe9791e245e",
+      "path": "server/board/state.ts",
+      "url": "https://raw.githubusercontent.com/milind-soni/OpenMausBot/325c5c843e397740aef9382aef50dfe9791e245e/server/board/state.ts",
+      "sha256": "c7825a6fac511f8c1c48c8fa0e72777c02251ce706a5a0c1c09303d2afd82160",
+      "bytes": 10988,
+      "kind": "UPSTREAM_SOURCE",
+      "localSnapshot": ".runtime/alpha57-research/OpenMausBot-server_board_state.ts",
+      "readScope": "COMPLETE_FILE",
+      "verification": "MATCHED_PREEXISTING_COMMIT_AND_SHA256_PIN"
+    },
+    {
+      "repository": "milind-soni/OpenMausBot",
+      "commit": "325c5c843e397740aef9382aef50dfe9791e245e",
+      "path": "server/board/dispatcher.ts",
+      "url": "https://raw.githubusercontent.com/milind-soni/OpenMausBot/325c5c843e397740aef9382aef50dfe9791e245e/server/board/dispatcher.ts",
+      "sha256": "62a87e09a767eeb2d090e6d005c526a229e0073cddbc979cdcdad4256c6b9413",
+      "bytes": 11712,
+      "kind": "UPSTREAM_SOURCE",
+      "localSnapshot": ".runtime/alpha57-research/OpenMausBot-server_board_dispatcher.ts",
+      "readScope": "COMPLETE_FILE",
+      "verification": "MATCHED_PREEXISTING_COMMIT_AND_SHA256_PIN"
+    },
+    {
+      "repository": "stablyai/orca",
+      "commit": "117597b0609da963a122b303155b9cca5aa16b74",
+      "path": "docs/site/content/docs/cli/orchestration.mdx",
+      "url": "https://raw.githubusercontent.com/stablyai/orca/117597b0609da963a122b303155b9cca5aa16b74/docs/site/content/docs/cli/orchestration.mdx",
+      "sha256": "7473a0f787b730ba3b4b1dc29a2bc0c73256a719224a3287210eba0e4091c4ad",
+      "bytes": 16351,
+      "kind": "UPSTREAM_DOCUMENTATION",
+      "localSnapshot": ".runtime/alpha57-research/orca-docs_site_content_docs_cli_orchestration.mdx",
+      "readScope": "COMPLETE_FILE",
+      "verification": "MATCHED_PREEXISTING_COMMIT_AND_SHA256_PIN"
+    },
+    {
+      "repository": "sqlite/sqlite",
+      "commit": "a4643b451a2941f5e6965ab095d3057bc7cb2222",
+      "path": "test/trans.test",
+      "url": "https://raw.githubusercontent.com/sqlite/sqlite/a4643b451a2941f5e6965ab095d3057bc7cb2222/test/trans.test",
+      "sha256": "372c4b5533b02c6e32232878a3468df12c1be6e281393f4fb3968428261ef19e",
+      "bytes": 22115,
+      "kind": "UPSTREAM_TEST_SOURCE",
+      "localSnapshot": ".runtime/alpha36-source-store-20261130/oss/trans.test",
+      "readScope": "LINES_189_THROUGH_240",
+      "verification": "MATCHED_PREEXISTING_COMMIT_AND_SHA256_PIN"
+    },
+    {
+      "repository": null,
+      "commit": null,
+      "path": "lang_transaction.html",
+      "url": "https://www.sqlite.org/lang_transaction.html",
+      "sha256": "b65dc308fd9e0ce471844c97366a4f5ad3a1f42833a3b19486ad7d6555a8e24e",
+      "bytes": 27068,
+      "kind": "OFFICIAL_DOCUMENTATION_SNAPSHOT",
+      "localSnapshot": ".runtime/alpha36-source-store-20261130/oss/sqlite-transactions.html",
+      "receivedAt": "2026-11-30T10:24:21.2204730+08:00",
+      "readScope": "TRANSACTIONS_SECTIONS_2_THROUGH_3_LINES_251_THROUGH_430",
+      "verification": "MATCHED_PREEXISTING_CAPTURE_SHA256; ONLINE_PAGE_IS_MUTABLE"
+    }
+  ]
+}

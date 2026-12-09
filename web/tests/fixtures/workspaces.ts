@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { emptyModelRequestLeases } from '../model-request-leases-fixture';
+import { emptySharedModelCapacity } from '../shared-model-capacity-fixture';
 
 // Browser protocol fixtures; Git association, ownership and source preservation use real Java/Jar checks.
 export const remoteRef = 'refs/remotes/origin/review<script>literal</script>';
@@ -36,6 +37,7 @@ export async function workspaceFixture(page: Page) {
   await page.route('**/api/**', async intercepted => {
     const request = intercepted.request(), path = new URL(request.url()).pathname;
     if (path === '/api/resources/model-request-leases') return intercepted.fulfill({ json: emptyModelRequestLeases() });
+    if (path === '/api/resources/shared-model-capacity') return intercepted.fulfill({ json: emptySharedModelCapacity() });
     if (path.endsWith('/model-request-leases')) return intercepted.fulfill({ json: emptyModelRequestLeases(decodeURIComponent(path.split('/')[3])) });
     if (path === '/api/state') return intercepted.fulfill({ json: { projects: [project], routes: [route], tasks, profiles: [], memories: [], agentDefinitions: [], executionNodes: [node], repositoryBindings: bindings, workers: [], system: { version: 'workspace-ui-fixture', storageHealthy: true } } });
     if (path === '/api/repository-bindings') return intercepted.fulfill({ json: bindings });

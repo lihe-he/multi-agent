@@ -8,6 +8,7 @@ const { execFileSync } = require('node:child_process');
 (async () => {
   const root = path.resolve(__dirname, '..');
   const env = { ...process.env, WORKBENCH_USER_DATA: path.join(root, '.runtime', `desktop-qa-${Date.now()}`) };
+  env.WORKBENCH_SHARED_CAPACITY_DIR = path.join(env.WORKBENCH_USER_DATA, 'shared-model-capacity');
   env.JAVA_TOOL_OPTIONS = '-Dfile.encoding=UTF-8 -Djdk.virtualThreadScheduler.parallelism=2 -Djdk.virtualThreadScheduler.maxPoolSize=2';
   if (process.env.WORKBENCH_EXPECT_PACKAGED === '1') {
     env.JAVA_HOME = path.join(root, '.runtime', 'intentionally-missing-java');

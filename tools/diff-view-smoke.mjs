@@ -136,14 +136,14 @@ try {
   const sourceBefore = treeFacts(source); save('original-source.json', sourceBefore);
   await new Promise(done => model.listen(0, '127.0.0.1', done)); phase = 'ordinary final Jar startup';
   core = spawn(java, ['-Dfile.encoding=UTF-8', `-Djdk.net.unixdomain.tmpdir=${nioDirectory}`, '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', '-jar', jar],
-    { cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: data, LOGGING_LEVEL_ROOT: 'INFO' } });
+    { cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: data, WORKBENCH_SHARED_CAPACITY_DIR: join(data, 'shared-model-capacity'), LOGGING_LEVEL_ROOT: 'INFO' } });
   for (const stream of [core.stdout, core.stderr]) stream.on('data', bytes => logs += bytes.toString()); core.once('error', error => { processError = error; });
   coreIdentity = probe('identity', core.pid, '-'); remember(coreIdentity);
   await until('Original Jar startup', () => { if (processError) throw processError; if (core.exitCode !== null || core.signalCode !== null) throw new Error('Original core exited during startup'); const port = logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; } });
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.diffViewProtocolVersion, 1); assert.equal(health.apiVersion, 1); assert.equal(health.schemaVersion, 19); assert.equal(health.fileToolProtocolVersion, 2); save('health.json', health);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.diffViewProtocolVersion, 1); assert.equal(health.apiVersion, 1); assert.equal(health.schemaVersion, 20); assert.equal(health.fileToolProtocolVersion, 2); save('health.json', health);
   worker = (await api('/workers')).find(value => value.state === 'RUNNING'); assert.ok(worker); remember(worker); assert.notEqual(worker.pid, core.pid); assert.equal(worker.deployment, 'LOCAL_PROCESS');
   assert.equal(probe('inspect', worker.pid, worker.processStartedAt).matchesOriginal, true);
-  pass('Ordinary final Jar and original independent Worker exposed diff protocol 1 with API 1/schema 19/file-tool 2');
+  pass('Ordinary final Jar and original independent Worker exposed diff protocol 1 with API 1/schema 20/file-tool 2');
   const project = await api('/projects', { path: source }), route = await api('/routes', { name: 'Actual diff Jar fixture', engine: 'API', model: 'diff-fixture', baseUrl: `http://127.0.0.1:${model.address().port}/v1`, apiKey: credential });
   const completed = [];
   for (const strategy of ['CLONE', 'WORKTREE']) {

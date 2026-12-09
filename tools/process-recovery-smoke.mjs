@@ -95,7 +95,7 @@ async function waitForObservedStop(sessionId, evidenceName) {
 
 async function startCore() {
   const number = cores.length + 1;
-  const core = spawn(java, ['-Dfile.encoding=UTF-8', '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', `-Djdk.net.unixdomain.tmpdir=${dir}`, '-jar', jar], { cwd: dir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: join(dir, 'data'), LOGGING_LEVEL_ROOT: 'INFO' } });
+  const core = spawn(java, ['-Dfile.encoding=UTF-8', '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', `-Djdk.net.unixdomain.tmpdir=${dir}`, '-jar', jar], { cwd: dir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: join(dir, 'data'), WORKBENCH_SHARED_CAPACITY_DIR: join(dir, 'data', 'shared-model-capacity'), LOGGING_LEVEL_ROOT: 'INFO' } });
   const instance = { core, logs: '', number, error: null }; cores.push(instance); currentCore = instance;
   for (const stream of [core.stdout, core.stderr]) stream.on('data', chunk => { instance.logs += chunk.toString(); });
   core.once('error', error => { instance.error = error; });
@@ -105,7 +105,7 @@ async function startCore() {
     const port = instance.logs.match(/Tomcat started on port (\d+)/)?.[1];
     if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; }
   });
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 19); assert.equal(health.corePid, core.pid);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 20); assert.equal(health.corePid, core.pid);
   return instance;
 }
 

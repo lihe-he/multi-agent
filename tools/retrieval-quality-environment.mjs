@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 // The isolated core receives only this run's workbench configuration and token.
 // Spring CLI arguments in the driver additionally pin the bundled properties resource.
 export function retrievalChildEnvironment(parent, dataDirectory, port, token, gitIsolation) {
@@ -16,5 +18,6 @@ export function retrievalChildEnvironment(parent, dataDirectory, port, token, gi
       GIT_CONFIG_KEY_1: 'core.hooksPath', GIT_CONFIG_VALUE_1: hooksPath,
       GIT_CONFIG_KEY_2: 'core.excludesFile', GIT_CONFIG_VALUE_2: configPath });
   }
-  return { ...env, WORKBENCH_PORT: String(port), WORKBENCH_TOKEN: token, WORKBENCH_DATA_DIR: dataDirectory };
+  return { ...env, WORKBENCH_PORT: String(port), WORKBENCH_TOKEN: token, WORKBENCH_DATA_DIR: dataDirectory,
+    WORKBENCH_SHARED_CAPACITY_DIR: resolve(dataDirectory, 'shared-model-capacity') };
 }

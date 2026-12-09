@@ -150,14 +150,14 @@ try {
   execFileSync(join(javaRoot, 'bin', windows ? 'javac.exe' : 'javac'), ['-encoding', 'UTF-8', '-d', join(directory, 'probe-classes'), join(root, 'tools/ProcessRecoveryProbe.java')], { encoding: 'utf8', windowsHide: true, timeout: 30000 });
   phase = 'production Jar startup';
   core = spawn(java, ['-Dfile.encoding=UTF-8', '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', `-Djdk.net.unixdomain.tmpdir=${inputs.coreUnixDomainTmpdir}`, '-jar', jar], {
-    cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: join(directory, 'data'), LOGGING_LEVEL_ROOT: 'INFO' } });
+    cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: join(directory, 'data'), WORKBENCH_SHARED_CAPACITY_DIR: join(directory, 'data', 'shared-model-capacity'), LOGGING_LEVEL_ROOT: 'INFO' } });
   lifecycle.pid = core.pid; core.once('error', error => { coreError = error; });
   core.once('exit', (code, signal) => { lifecycle.exit = { code, signal, at: new Date().toISOString() }; });
   core.once('close', (code, signal) => { lifecycle.close = { code, signal, at: new Date().toISOString() }; });
   for (const stream of [core.stdout, core.stderr]) stream.on('data', bytes => { coreLogs += bytes.toString('utf8'); });
   await until('原生产 JAR 启动', () => { if (coreError) throw coreError; if (lifecycle.exit) throw new Error('Original production Jar exited during startup'); const port = coreLogs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; } });
   remember(probe('identity', core.pid));
-  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 19); assert.equal(health.corePid, core.pid);
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 20); assert.equal(health.corePid, core.pid);
   assert.equal((await fetch(`${baseUrl}/api/resources?limit=50`, { signal: AbortSignal.timeout(5000) })).status, 401);
   await api('/resources?limit=0', undefined, 400); await api('/resources?limit=201', undefined, 400);
   const worker = await until('原独立 Worker 实际心跳', async () => (await api('/workers')).find(item => item.state === 'RUNNING' && item.heartbeatSource === 'CHILD_PIPE'));

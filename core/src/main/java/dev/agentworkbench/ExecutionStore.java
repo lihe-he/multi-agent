@@ -6,12 +6,16 @@ import dev.agentworkbench.publicsearch.QueryCondition;
 import dev.agentworkbench.runtime.NativeCliReceipt;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.sqlite.Function;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
@@ -40,7 +44,7 @@ public class ExecutionStore implements AutoCloseable {
     /**
      * 结构化状态版本包含终端会话、原动作与字节游标索引。
      */
-    public static final int SCHEMA_VERSION = 19;
+    public static final int SCHEMA_VERSION = 20;
     private final Connection connection;
     private final ObjectMapper mapper;
     private final Path directory;
@@ -51,12 +55,32 @@ public class ExecutionStore implements AutoCloseable {
     private final FileLock ownershipLock;
     private volatile boolean healthy = true;
     private ModelRequestLeases modelReservations;
+    private SharedModelCapacityLedger sharedModelCapacity;
+    private String sharedDataIdentity = "";
     /**
      * 持锁开库的本次身份，同一 JVM 重开数据目录也不能沿用旧核心会话。
      */
     private final String coreSessionId = java.util.UUID.randomUUID().toString();
 
-    public ExecutionStore(ObjectMapper mapper, @Value("${workbench.data-dir:./data}") String dataDir) throws Exception {
+    @Autowired
+    public ExecutionStore(ObjectMapper mapper, @Value("${workbench.data-dir:./data}") String dataDir,
+                          @Value("${workbench.shared-capacity-dir:}") String sharedCapacityDirectory) throws Exception {
+        this(mapper, dataDir);
+        try {
+            Path sharedDirectory = sharedCapacityDirectory.isBlank()
+                ? Path.of(System.getProperty("user.home"), ".agent-workbench", "shared-capacity") : Path.of(sharedCapacityDirectory);
+            if (!sharedDirectory.isAbsolute()) throw new IllegalArgumentException("共享模型容量目录必须为绝对路径");
+            enableSharedModelCapacity(new SharedModelCapacityLedger(mapper, sharedDirectory));
+        } catch (Exception exception) {
+            try { close(); } catch (Exception closeFailure) { exception.addSuppressed(closeFailure); }
+            throw exception;
+        }
+    }
+
+    /**
+     * 独立嵌入夹具可仅创建本目录存储；产品入口使用包含共享容量目录的构造。
+     */
+    public ExecutionStore(ObjectMapper mapper, String dataDir) throws Exception {
         this.mapper = mapper;
         directory = Path.of(dataDir).toAbsolutePath().normalize();
         Files.createDirectories(directory);
@@ -86,6 +110,11 @@ public class ExecutionStore implements AutoCloseable {
                 statement.execute("PRAGMA foreign_keys=ON");
                 opened.setAutoCommit(false);
                 statement.execute("CREATE TABLE IF NOT EXISTS entities(kind TEXT NOT NULL,id TEXT NOT NULL,body TEXT NOT NULL,PRIMARY KEY(kind,id))");
+                if (schemaVersion < 20) {
+                    try (var unresolved = statement.executeQuery("SELECT 1 FROM entities AS entity WHERE (entity.kind='modelRequestLease' AND json_extract(entity.body,'$.state') IN ('HELD','UNKNOWN') AND json_type(entity.body,'$.sharedCapacity') IS NULL) OR (entity.kind='modelRequest' AND json_extract(entity.body,'$.engine')='API' AND (json_extract(entity.body,'$.state')='DISPATCHING' OR (json_extract(entity.body,'$.state')='UNKNOWN' AND coalesce(json_extract(entity.body,'$.remoteOutcome'),'UNKNOWN')<>'RESPONSE_RECEIVED')) AND coalesce(json_extract(entity.body,'$.modelRequestLeaseId'),'')='') LIMIT 1")) {
+                        if (unresolved.next()) throw new IllegalStateException("历史未决模型请求尚未核对，请先使用原版本逐项核对后升级；原数据版本保持不变");
+                    }
+                }
                 statement.execute("CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,task_id TEXT NOT NULL,type TEXT NOT NULL,message TEXT NOT NULL,created_at TEXT NOT NULL)");
                 statement.execute("CREATE INDEX IF NOT EXISTS events_task_id ON events(task_id,id)");
                 statement.execute("CREATE TABLE IF NOT EXISTS source_captures(capture_id TEXT NOT NULL PRIMARY KEY,snapshot_id TEXT NOT NULL UNIQUE,task_id TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>=0),state TEXT NOT NULL CHECK(state IN ('CAPTURING','PREPARED','REJECTED','FAILED','UNKNOWN')),authority_digest TEXT NOT NULL CHECK(length(authority_digest)=64),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,UNIQUE(capture_id,snapshot_id,task_id,authority_digest))");
@@ -179,6 +208,30 @@ public class ExecutionStore implements AutoCloseable {
     public Path directory() { return directory; }
     public boolean healthy() { return healthy; }
     String coreSessionId() { return coreSessionId; }
+
+    synchronized void enableSharedModelCapacity(SharedModelCapacityLedger ledger) {
+        if (modelReservations != null || sharedModelCapacity != null) throw new ApiException(409, "模型预约已经初始化，不能切换共享账本");
+        sharedDataIdentity = physicalDataIdentity();
+        sharedModelCapacity = Objects.requireNonNull(ledger);
+    }
+
+    SharedModelCapacityLedger sharedModelCapacity() { return sharedModelCapacity; }
+
+    String sharedDataIdentity() {
+        if (sharedModelCapacity == null) return "";
+        if (!sharedDataIdentity.equals(physicalDataIdentity())) throw new ApiException(503, "原数据目录物理身份已变化，停止共享容量准入");
+        return sharedDataIdentity;
+    }
+
+    private String physicalDataIdentity() {
+        try {
+            Path realDirectory = directory.toRealPath();
+            String source = realDirectory + "\n" + SharedModelCapacityLedger.physicalDirectoryIdentity(realDirectory);
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception exception) {
+            throw new ApiException(503, "原数据目录身份无法核对，停止共享容量准入");
+        }
+    }
 
     synchronized ModelRequestLeases installModelRequestLeases(ResourceManager resources) {
         if (modelReservations == null) modelReservations = new ModelRequestLeases(this, resources);
@@ -1450,6 +1503,7 @@ public class ExecutionStore implements AutoCloseable {
             "reserved", reserved, "calls", 0, "callUnit", "API".equals(str(route, "engine")) ? "API_REQUEST" : "CLI_SESSION",
             "usage", obj("cost", "UNKNOWN"));
         run.put("permissions", CollaborationPolicy.rootPermissions(task, stage));
+        fixSharedModelCapacity(run, route);
         copyTaskExecutionSource(run, task);
         if (!str(task, "teamId").isBlank()) run.putAll(obj("teamId", task.get("teamId"), "depth", 0));
         run.put("profileVersions", objects(task.get("profileSnapshot")).stream().filter(profile -> str(stage, "role").equals(str(profile, "role")))
@@ -1477,6 +1531,15 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     /**
+     * 容量桶随实际运行的固定路由保存，后续路由编辑不能改变原请求的容量归属。
+     */
+    void fixSharedModelCapacity(Map<String, Object> run, Map<String, Object> route) {
+        if (sharedModelCapacity != null && "API".equals(str(route, "engine"))) {
+            run.put("modelCapacityKey", SharedModelCapacityLedger.capacityKey(route));
+        }
+    }
+
+    /**
      * 运行调用数与根预算共用事务，失败或取消不退回已承诺的调用。
      */
     public synchronized boolean acquireAgentCall(String taskId, String agentRunId, boolean reserved) {
@@ -1493,8 +1556,9 @@ public class ExecutionStore implements AutoCloseable {
         if (!Set.of("SUCCEEDED", "FAILED", "UNKNOWN", "CANCELLED", "PAUSED", "WAITING_INPUT", "BUDGET_EXHAUSTED").contains(state)) throw new ApiException(400, "无效 Agent 结束状态");
         Map<String, Object> run = get("agentRun", runId);
         if (!Set.of("WAITING_RESOURCE", "WAITING_TOOL", "WAITING_CHILDREN", "WAITING_DEPENDENCY", "RUNNING").contains(str(run, "state"))) throw new ApiException(409, "已结束的 Agent 运行不可覆盖");
+        List<Map<String, Object>> pending;
         List<Map<String, Object>> pendingCompactions;
-        try { pendingCompactions = pendingContextCompactions(runId); }
+        try { pending = pendingModelRequests(runId); pendingCompactions = pendingContextCompactions(runId); }
         catch (Exception exception) { throw failure(exception); }
         if ("SUCCEEDED".equals(state) && !pendingCompactions.isEmpty()) throw new ApiException(409, "上下文摘要尚未确认应用，不能发布成功");
         run.put("state", state); run.put("reason", reason); run.put("endedAt", now());
@@ -1502,13 +1566,14 @@ public class ExecutionStore implements AutoCloseable {
         run.put("elapsedMs", Math.max(0, elapsed));
         if (!str(run, "startedAt").isBlank()) run.put("queueMs", Math.max(0, java.time.Duration.between(java.time.Instant.parse(str(run, "createdAt")), java.time.Instant.parse(str(run, "startedAt"))).toMillis()));
         transaction(() -> {
-            for (Map<String, Object> request : pendingModelRequests(runId)) {
+            for (Map<String, Object> request : pending) {
                 endModelRequest(request, obj("state", "UNKNOWN", "remoteOutcome", "UNKNOWN", "errorType", "MISSING_OBSERVATION", "reason", "执行已结束但请求回执缺失，不推测成功或自动重试"));
             }
             for (Map<String, Object> request : pendingCompactions) finishContextCompactionUnknown(request, "AgentRun 在摘要验证或应用完成前结束");
             finishPendingRetrievalDiagnostics(runId);
             write("agentRun", run); appendEvent(str(run, "taskId"), "AGENT_FINISHED", str(run, "stage") + " · AgentRun " + runId + "：" + state);
         });
+        if (modelReservations != null) modelReservations.project(pending.stream().map(request -> str(request, "id")).toList());
     }
 
     /**
@@ -1534,6 +1599,7 @@ public class ExecutionStore implements AutoCloseable {
             write("agentRun", run); write("workflowNodeAttempt", attempt); write("workflowRun", workflow);
             appendEvent(str(run, "taskId"), "WORKFLOW_NODE_FINISHED", str(attempt, "nodeId") + " · 第 " + num(attempt, "attempt", 1) + " 次：" + state);
         });
+        if (modelReservations != null) modelReservations.project(pending.stream().map(request -> str(request, "id")).toList());
     }
 
     /**
@@ -1994,6 +2060,7 @@ public class ExecutionStore implements AutoCloseable {
             run.put("teamId", task.get("teamId"));
             run.put("depth", 0);
         }
+        fixSharedModelCapacity(run, route);
         copyTaskExecutionSource(run, task);
         trial.putAll(obj("state", "RUNNING", "agentRunId", run.get("id"), "startedAt", now()));
         copyTaskExecutionSource(trial, task);
@@ -2171,6 +2238,7 @@ public class ExecutionStore implements AutoCloseable {
             "attempt", 1, "depth", depth, "state", state, "createdAt", now(), "permissions", permissions, "readOnly", !AgentPermissions.has(permissions, "write"), "scope", AgentPermissions.layers(permissions, "write"),
             "routeId", route.get("id"), "routeVersion", route.getOrDefault("version", 1), "routeName", route.get("name"), "engine", "API", "model", route.get("model"), "provider", route.get("provider"),
             "definitionId", definition.get("id"), "definitionVersion", definition.get("version"), "reserved", false, "calls", 0, "callUnit", "API_REQUEST", "usage", obj("cost", "UNKNOWN"));
+        fixSharedModelCapacity(run, route);
         copyTaskExecutionSource(child, parent); copyTaskExecutionSource(run, parent);
         policy.put("spawned", num(policy, "spawned", 0) + 1); task.put("updatedAt", now());
         transaction(() -> { write("task", task); write("subtask", child); write("agentRun", run); appendEvent(taskId, "SUBAGENT_CREATED", str(child, "title") + " · " + subtaskId + "，继承根预算和权限交集"); });

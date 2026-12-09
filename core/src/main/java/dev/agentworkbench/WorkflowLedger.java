@@ -106,6 +106,7 @@ final class WorkflowLedger {
                 "workflowNodeAttemptId", attemptId, "workflowAncestorNodeIds", ancestors, "routeId", route.get("id"), "routeVersion", route.get("version"),
                 "routeName", route.get("name"), "engine", "API", "model", route.get("model"), "provider", route.get("provider"),
                 "reserved", false, "calls", 0, "callUnit", "API_REQUEST", "usage", obj("cost", "UNKNOWN"));
+            store.fixSharedModelCapacity(agent, route);
             ExecutionStore.copyTaskExecutionSource(attempt, task); ExecutionStore.copyTaskExecutionSource(agent, task);
             state.putAll(obj("state", "WAITING_RESOURCE", "attempt", number, "attemptId", attemptId, "agentRunId", agentId));
             state.remove("reason");
