@@ -1,0 +1,587 @@
+package dev.agentworkbench;
+
+import dev.agentworkbench.runtime.WorkspaceRuntime;
+import dev.agentworkbench.runtime.WorkspaceRuntime.IntegrationWriteException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import static dev.agentworkbench.Json.bool;
+import static dev.agentworkbench.Json.id;
+import static dev.agentworkbench.Json.map;
+import static dev.agentworkbench.Json.now;
+import static dev.agentworkbench.Json.num;
+import static dev.agentworkbench.Json.obj;
+import static dev.agentworkbench.Json.objects;
+import static dev.agentworkbench.Json.str;
+import static dev.agentworkbench.Json.strings;
+
+/**
+ * 已验收的文件成果按实际仓库排队；显式采纳保留暂存区和未选择的成果。
+ */
+final class RepositoryIntegrationQueue {
+    private static final String KIND = "repositoryIntegrationCandidate";
+    private static final String QUEUE_KIND = "repositoryIntegrationQueue";
+    private static final String ATTEMPT_KIND = "repositoryIntegrationAttempt";
+    private static final Set<String> ADOPTABLE = Set.of("PENDING", "READY", "PARTIALLY_ADOPTED");
+    private static final Set<String> TERMINAL = Set.of("ADOPTED", "SKIPPED", "NO_CHANGES");
+    private final ExecutionStore store;
+    private final WorkspaceRuntime runtime;
+    private final ExecutionNodes nodes;
+    private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
+
+    RepositoryIntegrationQueue(ExecutionStore store, WorkspaceRuntime runtime, ExecutionNodes nodes) {
+        this.store = store;
+        this.runtime = runtime;
+        this.nodes = nodes;
+    }
+
+    /**
+     * 调用方持有存储锁，将队列序号、候选和人工验收放在同一事务内保存。
+     */
+    Map<String, List<Map<String, Object>>> acceptanceRecords(Map<String, Object> task) {
+        Map<String, Object> candidate = candidate(task);
+        String queueKey = str(candidate, "queueKey");
+        Map<String, Object> queue = store.find(QUEUE_KIND, queueKey);
+        long position = queue == null ? 1 : Math.addExact(position(queue), 1);
+        candidate.put("queuePosition", position);
+        task.put("repositoryIntegrationCandidateId", candidate.get("id"));
+        return new LinkedHashMap<>(Map.of(KIND, List.of(candidate), QUEUE_KIND,
+            List.of(obj("id", queueKey, "queuePosition", position, "updatedAt", now()))));
+    }
+
+    private Map<String, Object> candidate(Map<String, Object> task) {
+        Map<String, Object> execution = map(task, "execution");
+        Map<String, Object> selection = map(task, "workspaceSelection");
+        String taskId = str(task, "id");
+        Map<String, Object> candidate = obj("id", id(), "schemaVersion", 1, "taskId", taskId,
+            "projectId", task.get("projectId"), "execution", new LinkedHashMap<>(execution),
+            "executionNodeId", str(execution, "executionNodeId"), "repositoryBindingId", str(execution, "repositoryBindingId"),
+            "sourcePath", str(execution, "sourcePath"), "queueKey", "unavailable:" + taskId,
+            "acceptanceRecord", new LinkedHashMap<>(map(task, "acceptanceRecord")), "acceptedVersion", str(task, "version"),
+            "createdAt", now(), "updatedAt", now(), "state", "BLOCKED", "reason", "SOURCE_BASELINE_UNAVAILABLE",
+            "changedPaths", List.of(), "adoptedPaths", List.of(), "remainingPaths", List.of(), "targetSnapshot", obj());
+        if (str(execution, "repositoryBindingId").isBlank() || str(execution, "executionNodeId").isBlank()) return candidate;
+        if (!str(map(selection, "sourceIdentity"), "commonDirectory").isBlank()) {
+            candidate.put("queueKey", queueKey(str(execution, "executionNodeId"), map(selection, "sourceIdentity")));
+        } else {
+            candidate.put("queueKey", "binding:" + str(execution, "executionNodeId") + ":" + str(execution, "repositoryBindingId"));
+        }
+        Map<String, Object> target;
+        try {
+            target = runtime.integrationSnapshot(str(execution, "sourcePath"));
+            candidate.put("queueKey", queueKey(str(execution, "executionNodeId"), target));
+            candidate.put("targetSnapshot", target);
+        } catch (RuntimeException exception) {
+            candidate.put("reason", "TARGET_UNAVAILABLE");
+            return candidate;
+        }
+        if (map(selection, "source").isEmpty()) return candidate;
+        if (!map(selection, "source").equals(map(target, "source"))) {
+            candidate.put("reason", "TARGET_CHANGED_BEFORE_REGISTRATION");
+            return candidate;
+        }
+        if (map(selection, "sourceIdentity").isEmpty()) {
+            candidate.put("reason", "SOURCE_IDENTITY_UNAVAILABLE");
+            return candidate;
+        }
+        if (!identityMatches(map(selection, "sourceIdentity"), target)) {
+            candidate.put("reason", "SOURCE_IDENTITY_CHANGED");
+            return candidate;
+        }
+        try {
+            List<Map<String, Object>> records = store.taskCheckpointRecords(taskId, "checkpoint");
+            Map<String, Object> baseline = records.stream().filter(item -> "WORKSPACE_READY".equals(str(map(item, "metadata"), "kind")))
+                .findFirst().orElse(Map.of());
+            Map<String, Object> result = records.reversed().stream().filter(item -> "EXECUTION_END".equals(str(map(item, "metadata"), "kind")))
+                .findFirst().orElse(Map.of());
+            candidate.put("baselineCheckpoint", reference(baseline));
+            candidate.put("resultCheckpoint", reference(result));
+            if (baseline.isEmpty() || result.isEmpty()) {
+                candidate.put("reason", "REQUIRED_CHECKPOINT_MISSING");
+                return candidate;
+            }
+            if (!"READY".equals(str(baseline, "status")) || !"READY".equals(str(result, "status"))) {
+                candidate.put("reason", "REQUIRED_CHECKPOINT_INCOMPLETE");
+                return candidate;
+            }
+            if (!str(task, "version").equals(str(result, "version"))
+                    || !str(task, "version").equals(str(map(task, "acceptanceRecord"), "version"))
+                    || !str(task, "taskExecutionId").equals(str(map(result, "metadata"), "taskExecutionId"))
+                    || !str(task, "dispatchActionId").equals(str(map(result, "metadata"), "dispatchActionId"))) {
+                candidate.put("reason", "RESULT_VERSION_MISMATCH");
+                return candidate;
+            }
+            runtime.requireWorkspaceOwnership(taskId, str(task, "workspace"), task);
+            Map<String, Object> before = checkedManifest(task, baseline);
+            Map<String, Object> after = checkedManifest(task, result);
+            List<Map<String, Object>> changes = changes(before, after);
+            candidate.putAll(obj("state", changes.isEmpty() ? "NO_CHANGES" : "PENDING", "reason", changes.isEmpty() ? "NO_CHANGES" : "",
+                "changedPaths", changes, "originalChangedPaths", changes,
+                "remainingPaths", changes.stream().map(item -> str(item, "path")).toList()));
+        } catch (RuntimeException exception) {
+            candidate.put("reason", "CHECKPOINT_UNAVAILABLE");
+        }
+        return candidate;
+    }
+
+    Map<String, Object> page(String bindingId, long after, int limit) {
+        if (bindingId.isBlank()) throw new ApiException(400, "bindingId 不能为空");
+        if (after < 0) throw new ApiException(400, "队列分页位置无效");
+        Map<String, Object> binding = store.get("repositoryBinding", bindingId);
+        List<Map<String, Object>> candidates = store.list(KIND);
+        String queueKey = "binding:" + str(binding, "executionNodeId") + ":" + bindingId;
+        try { queueKey = queueKey(str(binding, "executionNodeId"), runtime.integrationSnapshot(str(binding, "path"))); }
+        catch (RuntimeException ignored) {
+            queueKey = candidates.stream().filter(item -> bindingId.equals(str(item, "repositoryBindingId")))
+                .map(item -> str(item, "queueKey")).findFirst().orElse(queueKey);
+        }
+        String key = queueKey;
+        List<Map<String, Object>> all = candidates.stream().filter(item -> key.equals(str(item, "queueKey")))
+            .sorted(Comparator.comparingLong(this::position)).toList();
+        int bounded = Math.max(1, Math.min(100, limit));
+        List<Map<String, Object>> remaining = all.stream().filter(item -> position(item) > after).toList();
+        List<Map<String, Object>> page = remaining.stream().limit(bounded).toList();
+        Map<String, Map<String, Object>> blockersById = new LinkedHashMap<>();
+        for (Map<String, Object> item : page) {
+            Map<String, Object> blocker = pathBlocker(item);
+            if (blocker != null) blockersById.putIfAbsent(str(blocker, "id"), blocker);
+        }
+        List<Map<String, Object>> blockers = blockersById.values().stream()
+            .map(this::blockingCandidate).toList();
+        List<Map<String, Object>> visibleCandidates = page.stream()
+            .map(candidate -> "ADOPTION_UNKNOWN".equals(str(candidate, "state"))
+                ? blockingCandidate(candidate) : candidate).toList();
+        List<Map<String, Object>> recoveryBindings = store.list("repositoryBinding").stream()
+            .filter(item -> str(binding, "projectId").equals(str(item, "projectId")))
+            .filter(item -> str(binding, "executionNodeId").equals(str(item, "executionNodeId")))
+            .filter(item -> bool(item, "enabled", false)).limit(100).map(this::bindingSummary).toList();
+        return obj("queueKey", key, "bindingId", bindingId, "candidates", visibleCandidates,
+            "blockingCandidates", blockers, "recoveryBindings", recoveryBindings,
+            "hasMore", remaining.size() > bounded, "total", all.size(),
+            "nextPosition", page.isEmpty() ? after : position(page.getLast()));
+    }
+
+    Map<String, Object> preview(String candidateId) {
+        ReentrantLock lock = lock(store.get(KIND, candidateId));
+        lock.lock();
+        try { return inspect(store.get(KIND, candidateId)); }
+        finally { lock.unlock(); }
+    }
+
+    Map<String, Object> filePreview(String candidateId, String path) {
+        Map<String, Object> candidate = store.get(KIND, candidateId);
+        Map<String, Object> change = objects(candidate.get("originalChangedPaths")).stream()
+            .filter(item -> path.equals(str(item, "path"))).findFirst().orElseThrow(() -> new ApiException(404, "文件不属于原候选成果"));
+        return RepositoryIntegrationFiles.preview(runtime, candidateId, change);
+    }
+
+    Map<String, Object> history(String taskId) {
+        synchronized (store) {
+            return obj("candidates", store.list(KIND).stream().filter(item -> taskId.equals(str(item, "taskId")))
+                    .sorted(Comparator.comparingLong(this::position)).toList(),
+                "attempts", store.list(ATTEMPT_KIND).stream().filter(item -> taskId.equals(str(item, "taskId"))).toList());
+        }
+    }
+
+    private Map<String, Object> inspect(Map<String, Object> candidate) {
+        Map<String, Object> current = obj();
+        List<Map<String, Object>> conflicts = new ArrayList<>();
+        List<Map<String, Object>> fileConflicts = new ArrayList<>();
+        List<String> adoptablePaths = new ArrayList<>();
+        if (ADOPTABLE.contains(str(candidate, "state"))) {
+            try {
+                requireAuthority(candidate);
+                current = runtime.integrationSnapshot(str(candidate, "sourcePath"));
+                if (!map(candidate, "targetSnapshot").equals(current)) conflicts.add(obj("path", "<repository>", "reason", "目标仓库身份、HEAD、分支、暂存区或文件内容已变化"));
+            } catch (RuntimeException exception) {
+                conflicts.add(obj("path", "<repository>", "reason", "原仓库或已冻结的执行授权当前不可用，请重新核对"));
+            }
+            if (!conflicts.isEmpty()) {
+                candidate.putAll(obj("state", "STALE", "reason", "TARGET_OR_AUTHORIZATION_CHANGED", "updatedAt", now()));
+                save(candidate, "REPOSITORY_INTEGRATION_STALE", "目标仓库或授权已变化，原候选不能继续采纳");
+            } else {
+                inspectFiles(candidate, adoptablePaths, fileConflicts);
+            }
+        }
+        Map<String, Object> head = head(str(candidate, "queueKey"));
+        String blocker = head != null && !str(head, "id").equals(str(candidate, "id")) ? str(head, "id") : "";
+        Map<String, Object> pathBlocker = pathBlocker(candidate);
+        if (pathBlocker != null) blocker = str(pathBlocker, "id");
+        boolean ready = ADOPTABLE.contains(str(candidate, "state")) && conflicts.isEmpty() && blocker.isBlank()
+            && !adoptablePaths.isEmpty();
+        Map<String, Object> visibleCandidate = "ADOPTION_UNKNOWN".equals(str(candidate, "state")) ? blockingCandidate(candidate) : candidate;
+        return obj("candidate", visibleCandidate, "state", ready ? "READY" : str(candidate, "state"), "currentTarget", current,
+            "conflicts", conflicts, "blockerCandidateId", blocker, "canAdopt", ready,
+            "fileConflicts", fileConflicts, "adoptablePaths", adoptablePaths,
+            "reviewRequired", true, "codeBlockAdoption", "UNSUPPORTED", "combinationValidation", "NOT_IMPLEMENTED",
+            "attempt", str(candidate, "activeAttemptId").isBlank() ? obj() : store.get(ATTEMPT_KIND, str(candidate, "activeAttemptId")));
+    }
+
+    /**
+     * 父子路径作为同组预检，保留文件与目录转换；独立文件的冲突不阻塞其他成果。
+     */
+    private void inspectFiles(Map<String, Object> candidate, List<String> adoptablePaths, List<Map<String, Object>> conflicts) {
+        List<Map<String, Object>> changes = objects(candidate.get("changedPaths"));
+        List<String> paths = changes.stream().map(item -> str(item, "path")).sorted().toList();
+        if (paths.isEmpty()) return;
+        try {
+            runtime.previewIntegrationFiles(str(candidate, "sourcePath"), changes, paths, map(candidate, "targetSnapshot"));
+            adoptablePaths.addAll(paths);
+            return;
+        } catch (RuntimeException ignored) {
+            // 整组失败后继续核对互不依赖的路径，供用户选择可采纳的部分。
+        }
+        Set<String> checked = new TreeSet<>();
+        for (String path : paths) {
+            if (checked.contains(path)) continue;
+            List<String> group = paths.stream().filter(item -> item.equals(path) || item.startsWith(path + "/")).toList();
+            checked.addAll(group);
+            try {
+                runtime.previewIntegrationFiles(str(candidate, "sourcePath"), changes, group, map(candidate, "targetSnapshot"));
+                adoptablePaths.addAll(group);
+            } catch (RuntimeException exception) {
+                for (String member : group) conflicts.add(obj("path", member, "reason", "文件前态、归档对象或目录依赖不符合采纳条件，请核对该文件及关联路径"));
+            }
+        }
+    }
+
+    Map<String, Object> adopt(String candidateId, Map<String, Object> input) {
+        if (!Set.of("paths", "expectedTargetVersion", "confirmReview").containsAll(input.keySet())) throw new ApiException(400, "采纳参数包含不支持的字段");
+        if (!Boolean.TRUE.equals(input.get("confirmReview"))) throw new ApiException(400, "采纳前必须明确确认已查看文件变化及重新验证要求");
+        if (!(input.get("expectedTargetVersion") instanceof String expected) || expected.isBlank()) throw new ApiException(400, "expectedTargetVersion 必须为非空字符串");
+        ReentrantLock lock = lock(store.get(KIND, candidateId));
+        lock.lock();
+        try {
+            Map<String, Object> candidate = store.get(KIND, candidateId);
+            if (!ADOPTABLE.contains(str(candidate, "state"))) throw new ApiException(409, "候选当前不能采纳：" + str(candidate, "state"));
+            if (!expected.equals(str(map(map(candidate, "targetSnapshot"), "source"), "version"))) throw new ApiException(409, "目标版本与候选记录不一致，请刷新队列");
+            List<Map<String, Object>> changes = objects(candidate.get("changedPaths"));
+            List<String> paths = selectedPaths(input, changes);
+            if (!bool(inspect(candidate), "canAdopt", false)) throw new ApiException(409, "前序候选尚未处理、目标已变化或候选没有可采纳的文件");
+            Map<String, Object> attempt = obj("id", id(), "candidateId", candidateId, "taskId", candidate.get("taskId"),
+                "queueKey", candidate.get("queueKey"), "state", "PRECHECK", "createdAt", now(), "paths", paths,
+                "expectedTarget", candidate.get("targetSnapshot"), "attemptedPaths", List.of(), "writtenPaths", List.of(),
+                "ownerCoreSessionId", store.coreSessionId(), "requestedBy", "USER");
+            boolean[] started = {false};
+            try {
+                Map<String, Object> result = runtime.applyIntegrationFiles(str(candidate, "sourcePath"), changes, paths,
+                    map(candidate, "targetSnapshot"), progress -> {
+                        synchronized (store) {
+                            requireAuthority(candidate);
+                            attempt.putAll(progress);
+                            attempt.put("state", "ADOPTING");
+                            attempt.put("updatedAt", now());
+                            candidate.putAll(obj("state", "ADOPTING", "activeAttemptId", attempt.get("id"), "updatedAt", now()));
+                            store.commitRecords(Map.of(KIND, List.of(candidate), ATTEMPT_KIND, List.of(attempt)), str(candidate, "taskId"),
+                                started[0] ? null : "REPOSITORY_INTEGRATION_ADOPTING", "已保存原仓库采纳意图和逐文件进展；中断后不得自动重放");
+                            started[0] = true;
+                        }
+                    });
+                if (!started[0] || map(result, "snapshot").isEmpty()) throw new IllegalStateException("采纳缺少持久意图或完整的目标结果回执");
+                synchronized (store) {
+                    requireAuthority(candidate);
+                    if (!sameJson(map(result, "snapshot"), runtime.integrationSnapshot(str(candidate, "sourcePath"))))
+                        throw new ApiException(409, "采纳完成回执保存前目标仓库已变化，必须核对原现场");
+                    List<String> adopted = new ArrayList<>(strings(candidate.get("adoptedPaths")));
+                    adopted.addAll(paths);
+                    List<Map<String, Object>> remaining = changes.stream().filter(item -> !paths.contains(str(item, "path"))).toList();
+                    String state = remaining.isEmpty() ? "ADOPTED" : "PARTIALLY_ADOPTED";
+                    candidate.putAll(obj("state", state, "reason", "", "updatedAt", now(), "lastAdoptedAt", now(),
+                        "adoptedPaths", adopted, "changedPaths", remaining, "remainingPaths", remaining.stream().map(item -> str(item, "path")).toList(),
+                        "adoptedTarget", result, "targetSnapshot", map(result, "snapshot"), "lastAttemptId", attempt.get("id"), "revalidation", "REQUIRED"));
+                    candidate.remove("activeAttemptId");
+                    attempt.putAll(obj("state", "APPLIED", "completedAt", now(), "result", result));
+                    store.commitRecords(Map.of(KIND, List.of(candidate), ATTEMPT_KIND, List.of(attempt)), str(candidate, "taskId"),
+                        "REPOSITORY_INTEGRATION_ADOPTED", "用户显式采纳所选文件，暂存区保留；最终组合仍需重新验证和独立审查");
+                    return obj("candidate", candidate, "target", result, "state", state, "revalidation", "REQUIRED");
+                }
+            } catch (RuntimeException exception) {
+                if (started[0] || exception instanceof IntegrationWriteException) {
+                    if (exception instanceof IntegrationWriteException writeException) attempt.putAll(writeException.progress());
+                    attempt.putAll(obj("state", "UNKNOWN", "lostAt", now()));
+                    candidate.putAll(obj("state", "ADOPTION_UNKNOWN", "reason", "ADOPTION_INTERRUPTED", "updatedAt", now(), "activeAttemptId", attempt.get("id")));
+                    try {
+                        store.commitRecords(Map.of(KIND, List.of(candidate), ATTEMPT_KIND, List.of(attempt)), str(candidate, "taskId"),
+                            "REPOSITORY_INTEGRATION_UNKNOWN", "原仓库写入或结果保存中断，保留原进展并阻塞后续采纳；不会自动重放");
+                    } catch (RuntimeException storageFailure) { exception.addSuppressed(storageFailure); }
+                    throw new ApiException(409, "原仓库采纳未完整确认，必须核对原现场和写入记录；不会自动重试");
+                }
+                throw exception;
+            }
+        } finally { lock.unlock(); }
+    }
+
+    Map<String, Object> skip(String candidateId, String note) {
+        if (note.isBlank() || note.length() > 2000) throw new ApiException(400, "跳过原因不能为空且不能超过 2000 字符");
+        ReentrantLock lock = lock(store.get(KIND, candidateId));
+        lock.lock();
+        try {
+            Map<String, Object> candidate = store.get(KIND, candidateId);
+            if (!ADOPTABLE.contains(str(candidate, "state")) && !Set.of("STALE", "BLOCKED").contains(str(candidate, "state"))) throw new ApiException(409, "候选当前不能跳过；未知写入必须先核对");
+            candidate.putAll(obj("state", "SKIPPED", "updatedAt", now(), "skippedAt", now(), "skipNote", note));
+            save(candidate, "REPOSITORY_INTEGRATION_SKIPPED", "用户跳过未采纳文件：" + note);
+            return candidate;
+        } finally { lock.unlock(); }
+    }
+
+    Map<String, Object> reconciliationPreview(String candidateId) {
+        Map<String, Object> candidate = store.get(KIND, candidateId);
+        return reconciliationPreview(candidateId, str(candidate, "repositoryBindingId"));
+    }
+
+    Map<String, Object> reconciliationPreview(String candidateId, String bindingId) {
+        ReentrantLock lock = lock(store.get(KIND, candidateId));
+        lock.lock();
+        try {
+            Map<String, Object> candidate = store.get(KIND, candidateId);
+            if (!"ADOPTION_UNKNOWN".equals(str(candidate, "state"))) throw new ApiException(409, "只有采纳结果未知的候选需要人工核对");
+            requireAcceptedCandidate(candidate, store.get("task", str(candidate, "taskId")));
+            Map<String, Object> binding = requireRecoveryBinding(candidate, bindingId, -1);
+            Map<String, Object> currentTarget = runtime.integrationSnapshot(str(binding, "path"));
+            requireSameRepositoryObject(candidate, currentTarget);
+            return obj("candidateId", candidateId, "state", candidate.get("state"),
+                "attempt", store.get(ATTEMPT_KIND, str(candidate, "activeAttemptId")),
+                "binding", bindingSummary(binding), "currentTarget", currentTarget,
+                "resolution", "CLOSE_REMAINING_WITHOUT_WRITING");
+        } finally { lock.unlock(); }
+    }
+
+    /**
+     * 人工核对只关闭原未知尝试和剩余成果；不补写文件，也不把部分效果声明为全部采纳。
+     */
+    Map<String, Object> reconcile(String candidateId, Map<String, Object> input) {
+        if (!Set.of("expectedAttemptId", "expectedTargetSnapshot", "bindingId", "expectedBindingVersion", "filesChecked", "note").equals(input.keySet())
+                || !(input.get("expectedAttemptId") instanceof String) || !(input.get("expectedTargetSnapshot") instanceof Map<?, ?>)
+                || !(input.get("bindingId") instanceof String bindingId) || !(input.get("expectedBindingVersion") instanceof Number bindingVersion)
+                || bindingVersion.intValue() < 1 || bindingVersion.doubleValue() != bindingVersion.intValue()
+                || !Boolean.TRUE.equals(input.get("filesChecked")) || !(input.get("note") instanceof String note)
+                || note.isBlank() || note.length() > 2000) throw new ApiException(400, "人工核对需要原尝试、完整目标快照、文件核对确认及原因");
+        ReentrantLock lock = lock(store.get(KIND, candidateId));
+        lock.lock();
+        try {
+            Map<String, Object> candidate = store.get(KIND, candidateId);
+            if (!"ADOPTION_UNKNOWN".equals(str(candidate, "state")) || !str(input, "expectedAttemptId").equals(str(candidate, "activeAttemptId"))) throw new ApiException(409, "候选或原未知尝试已变化，请重新核对");
+            Map<String, Object> task = store.get("task", str(candidate, "taskId"));
+            requireAcceptedCandidate(candidate, task);
+            Map<String, Object> binding = requireRecoveryBinding(candidate, bindingId, bindingVersion.intValue());
+            Map<String, Object> snapshot = runtime.integrationSnapshot(str(binding, "path"));
+            if (!sameJson(map(input, "expectedTargetSnapshot"), snapshot)) throw new ApiException(409, "目标仓库在人工核对后已变化，请刷新原现场");
+            requireSameRepositoryObject(candidate, snapshot);
+            Map<String, Object> attempt = store.get(ATTEMPT_KIND, str(candidate, "activeAttemptId"));
+            synchronized (store) {
+                requireAcceptedCandidate(candidate, store.get("task", str(candidate, "taskId")));
+                Map<String, Object> currentBinding = requireRecoveryBinding(candidate, bindingId, bindingVersion.intValue());
+                Map<String, Object> currentSnapshot = runtime.integrationSnapshot(str(currentBinding, "path"));
+                if (!sameJson(snapshot, currentSnapshot)) throw new ApiException(409, "目标仓库在人工核对后已变化，请刷新原现场");
+                requireSameRepositoryObject(candidate, currentSnapshot);
+                attempt.putAll(obj("state", "RECONCILED", "reconciledAt", now(), "reconciliation", obj("actor", "USER", "note", note.trim(),
+                    "filesChecked", true, "binding", bindingSummary(currentBinding), "snapshot", currentSnapshot, "resolution", "CLOSE_REMAINING_WITHOUT_WRITING")));
+                candidate.putAll(obj("state", "SKIPPED", "reason", "UNKNOWN_EFFECTS_RECONCILED", "updatedAt", now(), "skippedAt", now(),
+                    "skipNote", note.trim(), "lastAttemptId", attempt.get("id"), "revalidation", "REQUIRED"));
+                candidate.remove("activeAttemptId");
+                store.commitRecords(Map.of(KIND, List.of(candidate), ATTEMPT_KIND, List.of(attempt)), str(candidate, "taskId"),
+                    "REPOSITORY_INTEGRATION_RECONCILED", "用户核对原仓库后关闭未知尝试及剩余成果；本次未写入文件，仍需核查最终组合");
+            }
+            return obj("candidate", candidate, "attempt", attempt, "state", "SKIPPED", "filesWritten", false);
+        } finally { lock.unlock(); }
+    }
+
+    private Map<String, Object> blockingCandidate(Map<String, Object> candidate) {
+        Map<String, Object> copy = new LinkedHashMap<>(candidate);
+        List<Map<String, Object>> recoveryBindings = store.list("repositoryBinding").stream()
+            .filter(binding -> str(candidate, "projectId").equals(str(binding, "projectId")))
+            .filter(binding -> str(candidate, "executionNodeId").equals(str(binding, "executionNodeId")))
+            .filter(binding -> bool(binding, "enabled", false))
+            .limit(100).map(this::bindingSummary).toList();
+        copy.put("recoveryBindings", recoveryBindings);
+        return copy;
+    }
+
+    private Map<String, Object> requireRecoveryBinding(Map<String, Object> candidate, String bindingId, int expectedVersion) {
+        if (bindingId.isBlank()) throw new ApiException(400, "bindingId 不能为空");
+        Map<String, Object> binding = store.get("repositoryBinding", bindingId);
+        Map<String, Object> node = store.get("executionNode", str(binding, "executionNodeId"));
+        if (!str(candidate, "projectId").equals(str(binding, "projectId"))
+                || !str(candidate, "executionNodeId").equals(str(binding, "executionNodeId"))
+                || !str(nodes.localNode(), "id").equals(str(node, "id"))
+                || !bool(node, "enabled", false) || !bool(binding, "enabled", false)
+                || expectedVersion > 0 && num(binding, "version", 0) != expectedVersion)
+            throw new ApiException(409, "核对绑定已变化或不属于原项目，请刷新绑定后重试");
+        return binding;
+    }
+
+    private Map<String, Object> bindingSummary(Map<String, Object> binding) {
+        return obj("id", binding.get("id"), "name", binding.get("name"), "path", binding.get("path"), "version", binding.get("version"));
+    }
+
+    private void requireAcceptedCandidate(Map<String, Object> candidate, Map<String, Object> task) {
+        if (!"COMPLETED".equals(str(task, "state")) || !map(task, "acceptanceRecord").equals(map(candidate, "acceptanceRecord"))
+                || !map(task, "execution").equals(map(candidate, "execution"))) throw new ApiException(409, "原人工验收或执行来源已变化");
+    }
+
+    private void requireSameRepositoryObject(Map<String, Object> candidate, Map<String, Object> snapshot) {
+        Map<String, Object> original = map(candidate, "targetSnapshot");
+        for (String field : List.of("sourceDirectoryIdentity", "gitDirectoryIdentity", "commonDirectoryIdentity")) {
+            if (str(original, field).isBlank() || !sameJson(original.get(field), snapshot.get(field)))
+                throw new ApiException(409, "所选绑定不是原未知采纳对应的同一物理仓库");
+        }
+    }
+
+    /**
+     * 写入意图没有完整结束回执时保留未知，重启不重新写入用户文件。
+     */
+    void recover() {
+        for (Map<String, Object> candidate : store.list(KIND)) {
+            if (!"ADOPTING".equals(str(candidate, "state"))) continue;
+            Map<String, Object> attempt = store.get(ATTEMPT_KIND, str(candidate, "activeAttemptId"));
+            candidate.putAll(obj("state", "ADOPTION_UNKNOWN", "reason", "CORE_RESTARTED_DURING_ADOPTION", "updatedAt", now()));
+            attempt.putAll(obj("state", "UNKNOWN", "lostAt", now()));
+            store.commitRecords(Map.of(KIND, List.of(candidate), ATTEMPT_KIND, List.of(attempt)), str(candidate, "taskId"),
+                "REPOSITORY_INTEGRATION_UNKNOWN", "原仓库采纳过程中核心退出，保留原路径进展并禁止自动重放");
+        }
+    }
+
+    private void requireAuthority(Map<String, Object> candidate) {
+        Map<String, Object> task = store.get("task", str(candidate, "taskId"));
+        if (!"COMPLETED".equals(str(task, "state")) || !map(task, "acceptanceRecord").equals(map(candidate, "acceptanceRecord"))) throw new ApiException(409, "原人工验收记录已变化");
+        nodes.requireCurrent(obj("id", task.get("id"), "projectId", candidate.get("projectId"), "execution", candidate.get("execution")));
+    }
+
+    private Map<String, Object> head(String key) {
+        return store.list(KIND).stream().filter(item -> key.equals(str(item, "queueKey")) && !TERMINAL.contains(str(item, "state")))
+            .min(Comparator.comparingLong(this::position)).orElse(null);
+    }
+
+    private ReentrantLock lock(Map<String, Object> candidate) {
+        return locks.computeIfAbsent(str(candidate, "queueKey"), ignored -> new ReentrantLock());
+    }
+
+    /**
+     * 同一路径曾被其他物理仓库占用时，旧未决结果仍阻止沿新物理队列写入。
+     */
+    private Map<String, Object> pathBlocker(Map<String, Object> candidate) {
+        String common = str(map(candidate, "targetSnapshot"), "commonDirectory");
+        if (common.isBlank()) return null;
+        return store.list(KIND).stream().filter(item -> !str(candidate, "queueKey").equals(str(item, "queueKey"))
+                && str(candidate, "executionNodeId").equals(str(item, "executionNodeId"))
+                && !TERMINAL.contains(str(item, "state")))
+            .filter(item -> {
+                String previous = str(map(item, "targetSnapshot"), "commonDirectory");
+                return !previous.isBlank() && canonicalDirectory(common).equals(canonicalDirectory(previous));
+            }).min(Comparator.comparing(item -> str(item, "createdAt"))).orElse(null);
+    }
+
+    private void save(Map<String, Object> candidate, String type, String message) {
+        store.commitRecords(Map.of(KIND, List.of(candidate)), str(candidate, "taskId"), type, message);
+    }
+
+    private List<String> selectedPaths(Map<String, Object> input, List<Map<String, Object>> changes) {
+        List<String> available = changes.stream().map(item -> str(item, "path")).toList();
+        if (!input.containsKey("paths")) return available;
+        if (!(input.get("paths") instanceof List<?> values) || values.isEmpty() || values.size() > 100
+                || values.stream().anyMatch(value -> !(value instanceof String path) || path.isBlank())) throw new ApiException(400, "paths 必须为非空文件路径数组");
+        List<String> paths = values.stream().map(String.class::cast).toList();
+        if (paths.stream().distinct().count() != paths.size() || !available.containsAll(paths)) throw new ApiException(400, "路径重复或不属于当前未采纳的候选文件");
+        return paths;
+    }
+
+    private Map<String, Object> checkedManifest(Map<String, Object> task, Map<String, Object> checkpoint) {
+        Map<String, Object> manifest = runtime.checkpointManifest(str(task, "id"), str(checkpoint, "id"), str(checkpoint, "manifestSha256"));
+        if (!str(task, "id").equals(str(checkpoint, "taskId")) || !str(task, "id").equals(str(manifest, "taskId"))
+                || !runtime.checkpointWorkspaceMatches(str(checkpoint, "workspace"), str(task, "workspace"))
+                || !str(checkpoint, "workspace").equals(str(manifest, "workspace")) || !str(checkpoint, "version").equals(str(manifest, "version"))
+                || !str(checkpoint, "head").equals(str(manifest, "head")) || !"READY".equals(str(manifest, "status"))
+                || !sameJson(map(checkpoint, "metadata"), map(manifest, "metadata"))) throw new ApiException(409, "检查点不属于原任务现场和版本");
+        return manifest;
+    }
+
+    private List<Map<String, Object>> changes(Map<String, Object> before, Map<String, Object> after) {
+        Map<String, Map<String, Object>> left = files(before);
+        Map<String, Map<String, Object>> right = files(after);
+        List<Map<String, Object>> result = new ArrayList<>();
+        Set<String> paths = new TreeSet<>(left.keySet());
+        paths.addAll(right.keySet());
+        for (String path : paths) {
+            Map<String, Object> original = left.getOrDefault(path, obj("exists", false, "state", "ABSENT"));
+            Map<String, Object> current = right.getOrDefault(path, obj("exists", false, "state", "ABSENT"));
+            if (logical(original).equals(logical(current))) continue;
+            if (!Set.of("STORED", "ABSENT").contains(str(original, "state")) || !Set.of("STORED", "ABSENT").contains(str(current, "state"))) throw new ApiException(409, "候选包含未完整归档的文件");
+            result.add(obj("path", path, "beforeExists", bool(original, "exists", false), "beforeSha256", str(original, "sha256"), "beforeExecutable", bool(original, "executable", false),
+                "beforeBlob", str(original, "blob"), "afterExists", bool(current, "exists", false), "afterSha256", str(current, "sha256"), "afterExecutable", bool(current, "executable", false), "afterBlob", str(current, "blob")));
+            if (result.size() > 100) throw new ApiException(409, "单个候选超过 100 个文件，请拆分任务");
+        }
+        return result;
+    }
+
+    private Map<String, Map<String, Object>> files(Map<String, Object> manifest) {
+        Map<String, Map<String, Object>> result = new LinkedHashMap<>();
+        for (Map<String, Object> value : objects(manifest.get("files"))) {
+            String path = str(value, "path");
+            if (path.isBlank() || result.putIfAbsent(path, value) != null) throw new ApiException(409, "检查点文件路径缺失或重复");
+        }
+        return result;
+    }
+
+    private List<Object> logical(Map<String, Object> value) {
+        return List.of(bool(value, "exists", false), str(value, "state"), str(value, "sha256"), bool(value, "executable", false));
+    }
+
+    private Map<String, Object> reference(Map<String, Object> value) {
+        return value.isEmpty() ? obj() : obj("id", value.get("id"), "manifestSha256", value.get("manifestSha256"), "version", value.get("version"), "status", value.get("status"));
+    }
+
+    private long position(Map<String, Object> value) {
+        if (!(value.get("queuePosition") instanceof Number number) || number.longValue() < 1) throw new ApiException(409, "仓库整合队列序号缺失，必须核对原记录");
+        return number.longValue();
+    }
+
+    private boolean identityMatches(Map<String, Object> identity, Map<String, Object> snapshot) {
+        return !identity.isEmpty() && identity.entrySet().stream().allMatch(entry -> sameJson(entry.getValue(), snapshot.get(entry.getKey())));
+    }
+
+    private boolean sameJson(Object left, Object right) {
+        if (left instanceof Number a && right instanceof Number b) return a.toString().equals(b.toString());
+        if (left instanceof Map<?, ?> a && right instanceof Map<?, ?> b) return a.keySet().equals(b.keySet())
+            && a.entrySet().stream().allMatch(entry -> sameJson(entry.getValue(), b.get(entry.getKey())));
+        if (left instanceof List<?> a && right instanceof List<?> b) {
+            if (a.size() != b.size()) return false;
+            for (int index = 0; index < a.size(); index++) if (!sameJson(a.get(index), b.get(index))) return false;
+            return true;
+        }
+        return Objects.equals(left, right);
+    }
+
+    private String queueKey(String nodeId, Map<String, Object> snapshot) {
+        String common = str(snapshot, "commonDirectory");
+        String identity = str(snapshot, "commonDirectoryIdentity");
+        if (common.isBlank() || identity.isBlank()) throw new ApiException(409, "缺少原仓库公共目录身份");
+        synchronized (store) {
+            List<Map<String, Object>> candidates = store.list(KIND).stream()
+                .filter(item -> nodeId.equals(str(item, "executionNodeId"))).toList();
+            for (Map<String, Object> candidate : candidates) {
+                if (identity.equals(str(map(candidate, "targetSnapshot"), "commonDirectoryIdentity"))) return str(candidate, "queueKey");
+            }
+        }
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest((nodeId + "\n" + identity).getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) { throw new IllegalStateException(exception); }
+    }
+
+    private String canonicalDirectory(String directory) {
+        String canonical = Path.of(directory).toAbsolutePath().normalize().toString();
+        return System.getProperty("os.name", "").startsWith("Windows") ? canonical.toLowerCase(Locale.ROOT) : canonical;
+    }
+}

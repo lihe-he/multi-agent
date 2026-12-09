@@ -61,7 +61,7 @@ public class WorkbenchController {
     }
 
     @GetMapping("/health")
-    public Map<String, Object> health() { return obj("status", store.healthy() ? "UP" : "DEGRADED", "version", WorkbenchVersion.CURRENT, "apiVersion", 1, "schemaVersion", ExecutionStore.SCHEMA_VERSION, "workspaceSelectionVersion", 1, "fileToolProtocolVersion", 2, "diffViewProtocolVersion", 1, "checkpointProtocolVersion", 1, "terminalProtocolVersion", 1, "terminalLimits", TerminalController.limits(), "corePid", ProcessHandle.current().pid()); }
+    public Map<String, Object> health() { return obj("status", store.healthy() ? "UP" : "DEGRADED", "version", WorkbenchVersion.CURRENT, "apiVersion", 1, "schemaVersion", ExecutionStore.SCHEMA_VERSION, "workspaceSelectionVersion", 1, "fileToolProtocolVersion", 2, "diffViewProtocolVersion", 1, "checkpointProtocolVersion", 1, "integrationQueueProtocolVersion", 1, "terminalProtocolVersion", 1, "terminalLimits", TerminalController.limits(), "corePid", ProcessHandle.current().pid()); }
 
     @PostMapping("/shutdown")
     public Map<String, Object> shutdown() {
@@ -178,6 +178,31 @@ public class WorkbenchController {
 
     @GetMapping("/repository-bindings/{id}/workspace-options")
     public Map<String, Object> workspaceOptions(@PathVariable String id) { return catalog.nodes().workspaceOptions(id); }
+
+    @GetMapping("/repository-integration-queue")
+    public Map<String, Object> integrationQueue(@RequestParam String bindingId, @RequestParam(defaultValue = "0") long after, @RequestParam(defaultValue = "50") int limit) {
+        return engine.integrationCandidatePage(bindingId, after, limit);
+    }
+
+    @GetMapping("/repository-integration-queue/{id}/preview")
+    public Map<String, Object> integrationPreview(@PathVariable String id) { return engine.integrationPreview(id); }
+
+    @GetMapping("/repository-integration-queue/{id}/files")
+    public Map<String, Object> integrationFilePreview(@PathVariable String id, @RequestParam String path) { return engine.integrationFilePreview(id, path); }
+
+    @PostMapping("/repository-integration-queue/{id}/adopt")
+    public Map<String, Object> integrationAdopt(@PathVariable String id, @RequestBody Map<String, Object> body) { return engine.integrationAdopt(id, body); }
+
+    @PostMapping("/repository-integration-queue/{id}/skip")
+    public Map<String, Object> integrationSkip(@PathVariable String id, @RequestBody Map<String, Object> body) { return engine.integrationSkip(id, body); }
+
+    @GetMapping("/repository-integration-queue/{id}/reconciliation-preview")
+    public Map<String, Object> integrationReconciliationPreview(@PathVariable String id, @RequestParam String bindingId) {
+        return engine.integrationReconciliationPreview(id, bindingId);
+    }
+
+    @PostMapping("/repository-integration-queue/{id}/reconcile")
+    public Map<String, Object> integrationReconcile(@PathVariable String id, @RequestBody Map<String, Object> body) { return engine.integrationReconcile(id, body); }
 
     @GetMapping("/workers")
     public List<Map<String, Object>> workers() { return store.list("worker").stream().limit(30).toList(); }
@@ -363,6 +388,7 @@ public class WorkbenchController {
         Map<String, Object> snapshot = new java.util.LinkedHashMap<>(task);
         snapshot.put("diffViewProtocolVersion", 1);
         snapshot.put("checkpointProtocolVersion", 1);
+        snapshot.put("integrationQueueProtocolVersion", 1);
         snapshot.put("terminalProtocolVersion", 1);
         snapshot.put("workflowProtocolVersion", 1);
         String terminalId = str(task, "pendingTerminalId");
@@ -677,6 +703,7 @@ public class WorkbenchController {
         CheckpointExportHistory.Snapshot checkpointSnapshot = checkpointHistory.snapshot(id);
         TerminalExportHistory.Snapshot terminalSnapshot = terminalHistory.snapshot(id);
         Map<String, Object> retrievalSnapshot = retrievalDiagnostics.export(dev.agentworkbench.publicsearch.QuerySubject.localOwner(), id);
+        Map<String, Object> integrationSnapshot = engine.integrationHistory(id);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
             putZip(zip, "manifest.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(obj("schemaVersion", 1, "taskId", id, "exportedAt", now(), "version", task.get("version"), "baseline", task.get("baseline"), "state", task.get("state"), "outcome", task.get("outcome"), "credentialsIncluded", false,
@@ -692,6 +719,7 @@ public class WorkbenchController {
             putZip(zip, "checkpoints.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(checkpointSnapshot.checkpoints()));
             putZip(zip, "checkpoint-restores.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(checkpointSnapshot.restores()));
             putZip(zip, "checkpoint-restore-journal-sources.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(checkpointSnapshot.journals()));
+            putZip(zip, "repository-integrations.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(integrationSnapshot));
             for (var entry : checkpointSnapshot.files().entrySet()) putZip(zip, entry.getKey(), entry.getValue());
             putZip(zip, "terminals.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(terminalSnapshot.sessions()));
             putZip(zip, "terminal-output-sources.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(terminalSnapshot.outputSources()));
@@ -735,6 +763,7 @@ public class WorkbenchController {
         engine.requireExecutionSettled(id);
         checkpointHistory.requireCurrent(id, checkpointSnapshot);
         terminalHistory.requireCurrent(id, terminalSnapshot);
+        if (!integrationSnapshot.equals(engine.integrationHistory(id))) throw new ApiException(409, "导出期间仓库整合记录发生变化，请读取当前状态后重试");
         if (!workspace.isBlank() && !workspaceVersion.equals(runtime.fingerprint(workspace))) throw new ApiException(409, "导出期间文件发生变化，请重新读取当前现场。");
         if (!task.equals(store.get("task", id))) throw new ApiException(409, "导出期间任务记录发生变化，请读取当前状态后重试");
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=task-" + id + ".zip").contentType(MediaType.parseMediaType("application/zip")).body(bytes.toByteArray());

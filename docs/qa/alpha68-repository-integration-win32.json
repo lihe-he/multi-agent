@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.68",
+  "recordedAt": "2026-12-09T13:00:00+08:00",
+  "platform": "win32",
+  "status": "LOCAL_ACCEPTANCE_PASSED_CI_PENDING",
+  "sourceState": {
+    "baseCommit": "6328160584a14cdcd50d577203aecfb7af690de1",
+    "branch": "main",
+    "submission": "alpha.68 changes are locally accepted; commit, push, and exact-commit three-platform CI are pending",
+    "versionCheck": {
+      "command": "node tools/verify-version.mjs",
+      "status": "passed"
+    },
+    "diffCheck": {
+      "command": "git diff --check",
+      "status": "passed"
+    }
+  },
+  "implementation": {
+    "summary": "Persist accepted task results as ordered repository candidates; preview archived file changes; selectively apply files while preserving the original index and unrelated work; retain UNKNOWN attempts without replay; reconcile only after binding, authorization, and physical repository identity checks.",
+    "repositoryQueueIdentity": "Queues share ordering only when execution node and physical Git common-directory identity match. Candidates at the same path but from a different physical repository use a separate queue; unresolved candidates still block the path across queues.",
+    "planBoundary": "This is a file-level T17 increment. Semantic conflict analysis, code-block adoption, combination-version validation, and independent review bound to the adopted combination remain unimplemented; M0-M3 complete exit remains 0/4.",
+    "openSourceResearch": "Pinned source review of OpenMausBot deterministic state transitions and orca orchestration/recovery boundaries is recorded in docs/research/repository-integration-2026-12-09.md."
+  },
+  "javaRegression": {
+    "command": "mvn -f core/pom.xml -Dtest=RepositoryIntegrationQueueTest,RepositoryIntegrationRoutesTest,RepositoryIntegrationRuntimeTest test",
+    "status": "passed",
+    "tests": {
+      "run": 66,
+      "passed": 64,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 2
+    },
+    "classes": {
+      "dev.agentworkbench.RepositoryIntegrationQueueTest": {
+        "run": 28,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "surefire": "core/target/surefire-reports/TEST-dev.agentworkbench.RepositoryIntegrationQueueTest.xml"
+      },
+      "dev.agentworkbench.RepositoryIntegrationRoutesTest": {
+        "run": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "surefire": "core/target/surefire-reports/TEST-dev.agentworkbench.RepositoryIntegrationRoutesTest.xml"
+      },
+      "dev.agentworkbench.runtime.RepositoryIntegrationRuntimeTest": {
+        "run": 30,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 2,
+        "surefire": "core/target/surefire-reports/TEST-dev.agentworkbench.runtime.RepositoryIntegrationRuntimeTest.xml"
+      }
+    },
+    "scope": "Affected repository integration, route, and runtime test classes; not the complete core suite."
+  },
+  "productionWeb": {
+    "build": {
+      "command": "npm run build --prefix web",
+      "status": "passed"
+    },
+    "browserRegression": {
+      "command": "node tools/web-ui-smoke.mjs repository-integration-queue.spec.ts workspaces.spec.ts diff-view.spec.ts checkpoints.spec.ts",
+      "status": "passed",
+      "tests": {
+        "run": 140,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "flaky": 0
+      },
+      "receipt": ".runtime/ui-production-bOLl47/receipt.json",
+      "receiptSha256": "23a940e43a787b4557d454183e4a7a363716a9da890e55b9ccf4e93acfbc7b98"
+    }
+  },
+  "productionJar": {
+    "command": "mvn -f core/pom.xml -DskipTests package",
+    "status": "passed",
+    "path": "core/target/agent-workbench-core-0.2.0-alpha.68.jar",
+    "bytes": 45359740,
+    "sha256": "9c3d7ddf7c2528a3201493c7e45595e82e74660b31e2cabfd2b08b9aac155d09"
+  },
+  "endToEnd": {
+    "command": "node tools/repository-integration-smoke.mjs",
+    "status": "passed",
+    "checksPassed": 9,
+    "checksTotal": 9,
+    "modelCalls": 18,
+    "originalProcessIdentities": 443,
+    "jarSha256": "9c3d7ddf7c2528a3201493c7e45595e82e74660b31e2cabfd2b08b9aac155d09",
+    "scriptSha256": "d6ade30fa0cd7974f99166e0e73693ba7baf38590aba2131400f8459b5c8c037",
+    "report": ".runtime/repository-integration-Lg7Ciz/reports/result.json",
+    "reportSha256": "6865ea0c96bed2c2a0d34d3e7b59c87f424415aaf704f07692a99735953f8dfd",
+    "coverage": [
+      "Actual final Jar and independently owned Worker protocols",
+      "CLONE and WORKTREE task execution, verification, independent review, and acceptance",
+      "Ordered queue, blocking, pagination, local authorization, and malformed selections",
+      "Production browser preview at 1440px and 430px",
+      "Partial adoption while preserving raw Git index, staged content, unselected files, and user untracked files",
+      "Remaining-file adoption and stale successor rejection",
+      "Ordinary Jar restart without replay and ZIP checkpoint/integration blob verification",
+      "Natural shutdown of both cores, Workers, and captured process identities"
+    ],
+    "scope": "Deterministic local model fixture and real Git/Worker/Jar/browser protocol; not external provider quality, full T17 semantic conflict coverage, or cross-platform release acceptance."
+  },
+  "review": {
+    "independentReview": "No second blocking implementation issue found in the reviewed queue, recovery, partial adoption, and export paths.",
+    "blockingFindingFixed": "A physical repository replacement at the same path was incorrectly assigned the unresolved predecessor queue key. Queue key reuse now depends only on matching physical repository identity; the independent path blocker continues to protect the unresolved predecessor.",
+    "reviewScopeLimit": "Combination validation and code-block adoption are outside this alpha.68 increment."
+  },
+  "preservedEarlierAttempts": [
+    {
+      "result": "FAILED",
+      "path": ".runtime/alpha68-integration-targeted-final/maven.log",
+      "finding": "Before the fix, RepositoryIntegrationQueueTest was 27/28 because replacement repositories at the same path were merged by queue key. The route class passed 8/8. This failure is retained; the post-fix affected-class batch is recorded separately above."
+    },
+    {
+      "result": "FAILED",
+      "path": ".runtime/ui-production-CMqFZJ/receipt.json",
+      "finding": "137/140 passed. Three recovery-preview assertions used a broad alert locator that matched both the form error and the candidate preview notice. The test now targets .form-error; focused 3/3 and full selected 140/140 passed."
+    },
+    {
+      "result": "FAILED",
+      "path": ".runtime/repository-integration-VBJKez/reports/result.json",
+      "finding": "The smoke fixture expected integrationQueueProtocolVersion on the task response, while the version is exposed on /health. Removed the stale assertion; rerun against the same final Jar passed 9/9."
+    }
+  ],
+  "releaseGate": {
+    "commit": "pending",
+    "push": "pending",
+    "exactCommitThreePlatformCi": "pending",
+    "milestones": "M0-M3 complete exit remains 0/4."
+  }
+}

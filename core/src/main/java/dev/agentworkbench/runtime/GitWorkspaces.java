@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -45,6 +46,44 @@ final class GitWorkspaces {
             "strategies", List.of("CLONE", "WORKTREE"), "worktrees", worktrees(source));
     }
 
+    Map<String, Object> integrationSnapshot(String projectPath) {
+        try {
+            Path supplied = Path.of(projectPath).toAbsolutePath().normalize();
+            requireOrdinarySourceDirectory(supplied);
+            Path source = runtime.projectRoot(projectPath);
+            String sourceIdentity = SourceWorkspaceIdentity.directoryKey(source);
+            Path marker = source.resolve(".git");
+            if (Files.isSymbolicLink(marker) || (!Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS) && !Files.isDirectory(marker, LinkOption.NOFOLLOW_LINKS)))
+                throw new IllegalArgumentException("Git 入口包含链接或特殊文件");
+            GitDirectories directories = gitDirectories(source);
+            Path gitDirectory = Path.of(directories.git()), commonDirectory = Path.of(directories.common());
+            String gitIdentity = SourceWorkspaceIdentity.directoryKey(gitDirectory);
+            String commonIdentity = SourceWorkspaceIdentity.directoryKey(commonDirectory);
+            Map<String, Object> snapshot = sourceSnapshot(source);
+            requireOrdinarySourceDirectory(supplied);
+            Path currentSource = runtime.projectRoot(projectPath);
+            if (!source.equals(currentSource) || !sourceIdentity.equals(SourceWorkspaceIdentity.directoryKey(currentSource))
+                    || !directories.equals(gitDirectories(source))
+                    || !gitIdentity.equals(SourceWorkspaceIdentity.directoryKey(gitDirectory))
+                    || !commonIdentity.equals(SourceWorkspaceIdentity.directoryKey(commonDirectory)))
+                throw new WorkspaceSelectionConflict();
+            return obj("schemaVersion", 1, "sourcePath", source.toString(), "sourceDirectoryIdentity", sourceIdentity,
+                "gitDirectory", directories.git(), "gitDirectoryIdentity", gitIdentity,
+                "commonDirectory", directories.common(), "commonDirectoryIdentity", commonIdentity, "source", snapshot);
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("仓库目录身份无法核验", exception);
+        }
+    }
+
+    /**
+     * 系统父目录别名可解析到固定物理目录，仓库入口本身必须为普通目录。
+     */
+    private void requireOrdinarySourceDirectory(Path path) throws IOException {
+        BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!attributes.isDirectory() || attributes.isSymbolicLink() || attributes.isOther())
+            throw new IllegalArgumentException("仓库入口包含链接或重解析点");
+    }
+
     Map<String, Object> selection(String projectPath, Map<String, Object> input, boolean includeChanges, int version) {
         if (version < 1) throw new IllegalArgumentException("启动选择版本必须为正整数");
         if (!Set.of("strategy", "ref", "expectedHead", "sourceVersion", "sourceIndex").containsAll(input.keySet())) throw new IllegalArgumentException("启动选择包含不支持的字段");
@@ -54,6 +93,10 @@ final class GitWorkspaces {
         if (ref.isBlank()) ref = "HEAD";
         if (!STRATEGIES.contains(strategy)) throw new IllegalArgumentException("未知现场策略");
         Map<String, Object> available = options(projectPath), source = map(available, "source");
+        Map<String, Object> identitySnapshot = integrationSnapshot(projectPath);
+        if (!source.equals(map(identitySnapshot, "source"))) throw new WorkspaceSelectionConflict();
+        Map<String, Object> sourceIdentity = new LinkedHashMap<>(identitySnapshot);
+        sourceIdentity.remove("source");
         String baseline = str(source, "head");
         if (!"HEAD".equals(ref)) {
             String selectedRef = ref;
@@ -67,7 +110,7 @@ final class GitWorkspaces {
         if (bool(source, "dirty", false) && !includeChanges) throw new IllegalArgumentException("项目有未提交改动，请选择带入当前改动或先整理工作区");
         if (includeChanges && !baseline.equals(str(source, "head"))) throw new IllegalArgumentException("带入当前改动需要选择当前 HEAD，不能把改动套用到其他提交");
         return obj("schemaVersion", 1, "version", version, "strategy", strategy, "ref", ref, "baseline", baseline,
-            "sourcePath", available.get("sourcePath"), "source", source, "includeChanges", includeChanges, "createdAt", now());
+            "sourcePath", available.get("sourcePath"), "source", source, "sourceIdentity", sourceIdentity, "includeChanges", includeChanges, "createdAt", now());
     }
 
     void current(String projectPath, Map<String, Object> selection) {
@@ -188,12 +231,24 @@ final class GitWorkspaces {
     }
 
     private void requireSource(Path source, Map<String, Object> selection) {
-        if (!map(selection, "source").equals(sourceSnapshot(source))) throw new WorkspaceSelectionConflict();
+        if (!selection.containsKey("sourceIdentity")) {
+            if (!map(selection, "source").equals(sourceSnapshot(source))) throw new WorkspaceSelectionConflict();
+            return;
+        }
+        Map<String, Object> current = integrationSnapshot(source.toString());
+        if (!map(selection, "source").equals(map(current, "source"))) throw new WorkspaceSelectionConflict();
+        current.remove("source");
+        if (!map(selection, "sourceIdentity").equals(current)) throw new WorkspaceSelectionConflict();
     }
 
     private String index(Path source) {
         Path index = source.resolve(runtime.git(source, "rev-parse", "--git-path", "index").strip()).normalize();
-        try { return Files.exists(index) ? HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(index))) : "MISSING"; }
+        try {
+            if (!Files.exists(index, LinkOption.NOFOLLOW_LINKS)) return "MISSING";
+            if (!Files.isRegularFile(index, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(index) || Files.size(index) > 16L * 1024 * 1024)
+                throw new IllegalArgumentException("源暂存区不是完整普通文件或超过读取上限");
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(index)));
+        }
         catch (Exception exception) { throw new IllegalArgumentException("源暂存区无法读取", exception); }
     }
 
@@ -213,7 +268,10 @@ final class GitWorkspaces {
         String[] fields = runtime.git(root, "rev-parse", "--git-dir", "--git-common-dir").replace("\r\n", "\n").split("\n", -1);
         if (fields.length != 3 || !fields[2].isEmpty() || fields[0].isBlank() || fields[1].isBlank() || fields[0].contains("\r") || fields[1].contains("\r"))
             throw new IllegalArgumentException("原 Git 目录回执缺少完整两项或包含额外输出");
-        return new GitDirectories(root.resolve(fields[0]).normalize().toRealPath().toString(), root.resolve(fields[1]).normalize().toRealPath().toString());
+        Path git = root.resolve(fields[0]).normalize(), common = root.resolve(fields[1]).normalize();
+        SourceWorkspaceIdentity.directoryKey(git);
+        SourceWorkspaceIdentity.directoryKey(common);
+        return new GitDirectories(git.toRealPath().toString(), common.toRealPath().toString());
     }
 
     private record GitDirectories(String git, String common) { }

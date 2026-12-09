@@ -1,0 +1,403 @@
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { javaHome } from './java-runtime.mjs';
+import { inspectModel, zipEntry } from './team-smoke-fixture.mjs';
+
+const root = resolve(fileURLToPath(new URL('..', import.meta.url))), windows = process.platform === 'win32';
+const modules = createRequire(join(root, 'web/package.json')), { chromium, expect } = modules('@playwright/test');
+const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version, javaRoot = javaHome(root);
+const java = join(javaRoot, 'bin', windows ? 'java.exe' : 'java'), originalJar = join(root, `core/target/agent-workbench-core-${version}.jar`);
+mkdirSync(join(root, '.runtime'), { recursive: true });
+const directory = mkdtempSync(join(root, '.runtime/repository-integration-')), evidence = join(directory, 'reports'), data = join(directory, 'data');
+const classes = join(directory, 'fixture-classes'), frozen = join(directory, 'frozen'), jar = join(frozen, 'core.jar'), webDist = join(frozen, 'web');
+for (const folder of [evidence, classes, frozen]) mkdirSync(folder);
+const source = join(directory, '中文 integration source'), nioDirectory = windows ? directory : mkdtempSync(join(realpathSync(tmpdir()), 'integration-nio-'));
+const token = randomBytes(32).toString('hex'), credential = 'integration-local-protocol-key', proof = randomUUID();
+const checks = [], calls = [], apiCalls = [], browserMutations = [], modelErrors = [], pageErrors = [], cores = [], sources = [], webFiles = [];
+const tasks = new Map(), identities = new Map(), served = new Map(), latestFacts = new Map();
+const digest = bytes => createHash('sha256').update(bytes).digest('hex'), scriptSource = readFileSync(fileURLToPath(import.meta.url)), scriptSha256 = digest(scriptSource);
+const originalApp = 'original committed app\n', stagedApp = 'user staged app\n', beforeApp = 'user unstaged app\n', beforeSecond = 'original second\n', userNote = 'user untracked note must survive\n';
+const resultApp = strategy => `accepted ${strategy} app <script>literal</script>\n`, resultSecond = strategy => `accepted ${strategy} second\n`;
+let currentCore, baseUrl, browser, page, report, jarSha256, phase = 'freeze final build and sources', sourceBefore, rawIndex, stagedPatch;
+const redact = value => String(value).replaceAll(token, '[REDACTED]').replaceAll(credential, '[REDACTED]');
+function redactEvidence(value) {
+  if (Array.isArray(value)) return value.map(redactEvidence);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+      key,
+      /^(authorization|token|apikey|secret|password)$/i.test(key) ? '[REDACTED]' : redactEvidence(item)
+    ]));
+  }
+  return typeof value === 'string' ? redact(value) : value;
+}
+const save = (name, value) => writeFileSync(join(evidence, name), JSON.stringify(redactEvidence(value), null, 2) + '\n', { flag: 'wx' });
+const pass = name => { checks.push({ name, status: 'passed', at: new Date().toISOString() }); console.log(`PASS ${name}`); };
+const wait = milliseconds => new Promise(done => setTimeout(done, milliseconds));
+async function until(name, action, timeout = 120000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) { const value = await action(); if (value) return value; await wait(100); }
+  throw new Error(`${name} did not complete within its bounded deadline`);
+}
+async function api(path, body, expected = 200) {
+  const startedAt = new Date().toISOString(), method = body === undefined ? 'GET' : 'POST';
+  const response = await fetch(`${baseUrl}/api${path}`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30000) });
+  const text = await response.text(); let value; try { value = JSON.parse(text); } catch { value = redact(text); }
+  apiCalls.push({ startedAt, path, method, ...(body === undefined ? {} : { body }), status: response.status, response: value });
+  assert.equal(response.status, expected, `${path}: HTTP ${response.status}: ${redact(text.slice(0, 500))}`); return value;
+}
+function git(workspace, ...args) {
+  return execFileSync('git', ['--no-optional-locks', '-c', 'core.hooksPath=/dev/null', '-c', 'core.autocrlf=false', '-C', workspace, ...args], { encoding: 'utf8', windowsHide: true, timeout: 20000 });
+}
+function treeFacts(workspace) {
+  const paths = [...new Set(git(workspace, 'ls-files', '-z', '--cached', '--others', '--exclude-standard').split('\0').filter(Boolean))].sort();
+  const metadata = name => resolve(workspace, git(workspace, 'rev-parse', '--git-path', name).trim());
+  return { head: git(workspace, 'rev-parse', 'HEAD').trim(), branch: git(workspace, 'branch', '--show-current').trim(),
+    index: digest(readFileSync(metadata('index'))), config: digest(readFileSync(metadata('config'))), refs: git(workspace, 'for-each-ref', '--format=%(refname) %(objectname)'),
+    status: git(workspace, 'status', '--porcelain=v1', '-uall'),
+    files: paths.map(path => ({ path, exists: existsSync(join(workspace, path)), ...(existsSync(join(workspace, path)) ? { bytes: statSync(join(workspace, path)).size, sha256: digest(readFileSync(join(workspace, path))) } : {}) })) };
+}
+function preservedSource(adoptedPaths = []) {
+  const current = treeFacts(source);
+  for (const field of ['head', 'branch', 'index', 'config', 'refs']) assert.equal(current[field], sourceBefore[field], `Original source ${field} must survive adoption`);
+  assert.deepEqual(readFileSync(join(source, '.git/index')), rawIndex, 'The original raw Git index bytes must survive');
+  assert.equal(git(source, 'diff', '--cached', '--binary'), stagedPatch);
+  assert.deepEqual(current.files.filter(file => !adoptedPaths.includes(file.path)), sourceBefore.files.filter(file => !adoptedPaths.includes(file.path)));
+  assert.equal(readFileSync(join(source, 'user-note.txt'), 'utf8'), userNote);
+  if (!adoptedPaths.length) assert.deepEqual(current, sourceBefore);
+  return current;
+}
+function remember(value) {
+  if (value?.pid && value.processStartedAt) identities.set(`${value.pid}@${value.processStartedAt}`, { pid: value.pid, processStartedAt: value.processStartedAt });
+}
+function probe(mode, pid, birth) {
+  return JSON.parse(execFileSync(java, ['-Dfile.encoding=UTF-8', '-cp', classes, 'ProcessRecoveryProbe', mode, String(pid), birth], { encoding: 'utf8', windowsHide: true, timeout: 15000 }));
+}
+function inspectIdentities(name, mode = 'inspect-all') {
+  const values = [...identities.values()], file = join(evidence, `${name}-identities.tsv`); assert.ok(values.length);
+  writeFileSync(file, values.map(value => `${value.pid}\t${value.processStartedAt}\n`).join(''), { flag: 'wx' });
+  const args = ['-Dfile.encoding=UTF-8', '-cp', classes, 'ProcessRecoveryProbe', mode, file];
+  save(`${name}-command.json`, { command: [java, ...args], inputSha256: digest(readFileSync(file)), originalIdentities: values });
+  const results = JSON.parse(execFileSync(java, args, { encoding: 'utf8', windowsHide: true, timeout: 60000, maxBuffer: 8 * 1024 * 1024 }));
+  assert.equal(results.length, values.length);
+  results.forEach((value, index) => { assert.equal(value.pid, values[index].pid); assert.equal(Date.parse(value.originalStartedAt), Date.parse(values[index].processStartedAt)); });
+  save(`${name}.json`, results); return results;
+}
+async function facts(taskId) {
+  const [task, requests, executions, runs, leases, sessions] = await Promise.all([api(`/tasks/${taskId}`), api(`/tasks/${taskId}/model-requests?limit=100`),
+    api(`/tasks/${taskId}/task-executions?limit=100`), api(`/tasks/${taskId}/agent-runs?limit=100`), api(`/tasks/${taskId}/worker-leases?limit=100`), api(`/tasks/${taskId}/process-sessions`)]);
+  for (const response of [requests, executions, runs, leases]) assert.equal(response.hasMore, false);
+  for (const session of sessions) { remember(session); (session.recordedProcesses || []).forEach(remember); (session.processes || []).forEach(remember); }
+  const value = { task, requests: requests.requests, executions: executions.executions, runs: runs.runs, leases: leases.leases, sessions }; latestFacts.set(taskId, value); return value;
+}
+async function settled(taskId) {
+  return until('Original completed root and acceptance state', async () => {
+    const [task, executions] = await Promise.all([api(`/tasks/${taskId}`), api(`/tasks/${taskId}/task-executions?limit=100`)]);
+    if (['FAILED', 'UNKNOWN', 'CANCELLED', 'WAITING_INPUT'].includes(task.state)) throw new Error(`Unexpected original task state ${task.state}: ${redact(task.error || '')}`);
+    return task.state === 'AWAITING_ACCEPTANCE' && executions.executions[0]?.endedAt ? facts(taskId) : null;
+  });
+}
+async function startCore() {
+  const number = cores.length + 1, args = ['-Dfile.encoding=UTF-8', `-Djdk.net.unixdomain.tmpdir=${nioDirectory}`,
+    '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', '-jar', jar];
+  const child = spawn(java, args, { cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env,
+    WORKBENCH_CORE_URL: '', WORKBENCH_CORE_TOKEN: '', WORKBENCH_TOKEN: token, WORKBENCH_PORT: '0', WORKBENCH_DATA_DIR: data, LOGGING_LEVEL_ROOT: 'INFO' } });
+  const core = { number, child, logs: '', error: null }; cores.push(core); currentCore = core;
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', bytes => core.logs += bytes.toString()); child.once('error', error => core.error = error);
+  core.identity = probe('identity', child.pid, '-'); remember(core.identity);
+  await until('Original ordinary Jar startup', () => {
+    if (core.error) throw core.error; if (child.exitCode !== null || child.signalCode !== null) throw new Error('Original core exited during startup');
+    const port = core.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; core.baseUrl = baseUrl; return true; }
+  });
+  const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.apiVersion, 1); assert.equal(health.schemaVersion, 19);
+  assert.equal(health.integrationQueueProtocolVersion, 1); assert.equal(health.checkpointProtocolVersion, 1); assert.equal(health.fileToolProtocolVersion, 2); assert.equal(health.corePid, child.pid);
+  const running = (await api('/workers')).filter(value => value.state === 'RUNNING'); assert.equal(running.length, 1); core.worker = running[0]; remember(core.worker);
+  assert.equal(core.worker.deployment, 'LOCAL_PROCESS'); assert.equal(core.worker.corePid, child.pid); assert.equal(core.worker.parentPid, child.pid); assert.notEqual(core.worker.pid, child.pid);
+  assert.equal(probe('inspect', core.worker.pid, core.worker.processStartedAt).matchesOriginal, true);
+  save(`core-${number}-startup.json`, { command: [java, ...args], health, identity: core.identity, worker: core.worker }); return core;
+}
+async function stopCore(core) {
+  assert.equal(baseUrl, core.baseUrl, 'Only the currently owned core may receive shutdown');
+  const before = inspectIdentities(`core-${core.number}-before-shutdown`);
+  for (const original of [core.identity, core.worker]) assert.ok(before.some(value => value.pid === original.pid && Date.parse(value.originalStartedAt) === Date.parse(original.processStartedAt) && value.alive && value.matchesOriginal));
+  await api('/shutdown', {}); await until('Original core normal shutdown', () => core.child.exitCode !== null || core.child.signalCode !== null, 30000);
+  await until('Original Worker normal shutdown', () => probe('inspect', core.worker.pid, core.worker.processStartedAt).originalStopped, 15000);
+  const stopped = inspectIdentities(`core-${core.number}-after-shutdown`); assert.ok(stopped.every(value => value.originalStopped));
+}
+const queue = bindingId => api(`/repository-integration-queue?bindingId=${encodeURIComponent(bindingId)}`);
+const preview = candidate => api(`/repository-integration-queue/${candidate.id}/preview`);
+const adoptBody = (candidate, paths) => ({ expectedTargetVersion: candidate.targetSnapshot.source.version, paths, confirmReview: true });
+async function filePreview(candidate, path, strategy) {
+  const value = await api(`/repository-integration-queue/${candidate.id}/files?path=${encodeURIComponent(path)}`), before = path === 'app.txt' ? beforeApp : beforeSecond, after = path === 'app.txt' ? resultApp(strategy) : resultSecond(strategy);
+  assert.equal(value.candidateId, candidate.id); assert.equal(value.path, path);
+  for (const [side, text] of [['before', before], ['after', after]]) {
+    assert.equal(value[side].format, 'UTF8_TEXT'); assert.equal(value[side].exists, true); assert.equal(value[side].text, text);
+    assert.equal(value[side].bytes, Buffer.byteLength(text)); assert.equal(value[side].sha256, digest(text));
+  }
+  return value;
+}
+async function archive(taskId, name, expectedCandidate) {
+  const response = await fetch(`${baseUrl}/api/tasks/${taskId}/export`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
+  assert.equal(response.status, 200, `Original task export failed: ${response.status}`); const bytes = Buffer.from(await response.arrayBuffer());
+  writeFileSync(join(evidence, `${name}.zip`), bytes, { flag: 'wx' });
+  const task = JSON.parse(zipEntry(bytes, 'task.json')), integrations = JSON.parse(zipEntry(bytes, 'repository-integrations.json')), checkpoints = JSON.parse(zipEntry(bytes, 'checkpoints.json'));
+  const candidate = integrations.candidates.find(value => value.id === expectedCandidate.id); assert.deepEqual(candidate, expectedCandidate);
+  assert.equal(task.state, 'COMPLETED'); assert.equal(task.repositoryIntegrationCandidateId, candidate.id); assert.deepEqual(task.acceptanceRecord, candidate.acceptanceRecord);
+  const manifests = [];
+  for (const [field, kind] of [['baselineCheckpoint', 'WORKSPACE_READY'], ['resultCheckpoint', 'EXECUTION_END']]) {
+    const reference = candidate[field], record = checkpoints.find(value => value.id === reference.id); assert.ok(record); assert.equal(record.manifestSha256, reference.manifestSha256);
+    const content = zipEntry(bytes, `checkpoints/tasks/${reference.id}/manifest.json`); assert.equal(digest(content), reference.manifestSha256);
+    const manifest = JSON.parse(content); assert.equal(manifest.taskId, taskId); assert.equal(manifest.metadata.kind, kind); assert.equal(manifest.status, 'READY'); manifests.push(manifest);
+    for (const file of manifest.files.filter(value => value.state === 'STORED')) {
+      const blob = zipEntry(bytes, `checkpoints/objects/${file.blob}`); assert.equal(digest(blob), file.sha256); assert.equal(blob.length, file.bytes);
+    }
+    if (manifest.index.present) assert.equal(digest(zipEntry(bytes, `checkpoints/objects/${manifest.index.blob}`)), manifest.index.sha256);
+    for (const staged of manifest.index.stagedObjects) {
+      const blob = zipEntry(bytes, `checkpoints/objects/${staged.blob}`); assert.equal(digest(blob), staged.blob); assert.equal(blob.length, staged.bytes);
+      assert.equal(createHash(manifest.objectFormat === 'sha1' ? 'sha1' : 'sha256').update(Buffer.from(`blob ${blob.length}\0`)).update(blob).digest('hex'), staged.objectId);
+    }
+  }
+  assert.equal(manifests[1].version, candidate.acceptedVersion); assert.equal(manifests[1].metadata.taskExecutionId, task.taskExecutionId);
+  for (const change of candidate.originalChangedPaths) for (const [side, manifest] of [['before', manifests[0]], ['after', manifests[1]]]) {
+    const file = manifest.files.find(value => value.path === change.path); assert.ok(file); assert.equal(file.blob, change[`${side}Blob`]);
+    assert.equal(file.sha256, change[`${side}Sha256`]); assert.equal(digest(zipEntry(bytes, `checkpoints/objects/${change[`${side}Blob`]}`)), change[`${side}Sha256`]);
+  }
+  const observations = JSON.parse(zipEntry(bytes, 'process-observations.json')); assert.ok(observations.length);
+  for (const value of observations) { assert.ok(Number.isSafeInteger(value.pid) && value.pid > 0 && typeof value.processStartedAt === 'string' && Number.isFinite(Date.parse(value.processStartedAt))); remember(value); }
+  const sessions = JSON.parse(zipEntry(bytes, 'process-sessions.json')); sessions.forEach(value => { remember(value); (value.recordedProcesses || []).forEach(remember); });
+  if (candidate.state === 'ADOPTED') {
+    assert.equal(integrations.attempts.length, 2); assert.ok(integrations.attempts.every(value => value.state === 'APPLIED'));
+    assert.deepEqual(integrations.attempts.flatMap(value => value.writtenPaths).sort(), ['app.txt', 'second.txt']);
+  } else assert.deepEqual(integrations.attempts, []);
+  save(`${name}-verification.json`, { bytes: bytes.length, sha256: digest(bytes), task, integrations, checkpointReferences: [candidate.baselineCheckpoint, candidate.resultCheckpoint], processObservations: observations.length });
+  return { task, integrations, checkpoints };
+}
+
+// This model checks deterministic tool and identity protocol behavior; it does not certify any model provider's quality.
+const model = createServer(async (request, response) => {
+  try {
+    const chunks = []; for await (const chunk of request) chunks.push(chunk); const bytes = Buffer.concat(chunks), body = JSON.parse(bytes), { prompt, results, names } = inspectModel(body);
+    assert.equal(request.url, '/v1/chat/completions'); assert.equal(request.headers.authorization, `Bearer ${credential}`); assert.equal(body.model, 'integration-local-protocol');
+    const marker = [...tasks.keys()].find(value => prompt.includes(value)); assert.ok(marker); const { id: taskId, strategy } = tasks.get(marker), current = await facts(taskId);
+    const original = current.requests.find(value => value.state === 'DISPATCHING' && value.inputDigest === digest(bytes)); assert.ok(original, 'Original request must persist before HTTP dispatch');
+    assert.equal(original.executorPid, currentCore.worker.pid); assert.equal(original.processStartedAt, currentCore.worker.processStartedAt);
+    assert.equal(original.taskExecutionId, current.task.taskExecutionId); assert.equal(original.dispatchActionId, current.task.dispatchActionId);
+    const lease = current.leases.find(value => value.id === original.workerLeaseId); assert.ok(lease); assert.equal(lease.executorPid, currentCore.worker.pid);
+    const stage = prompt.match(/阶段 kind=([A-Z_]+)/)?.[1]; assert.notEqual(stage, 'REPAIR', 'Successful fixture must not require a repair replay');
+    calls.push({ number: calls.length + 1, marker, taskId, stage, request: original, workerLease: lease, completedTools: results.length });
+    for (const value of results) assert.equal(JSON.parse(value.content).error, undefined);
+    const tool = (name, path, args = {}) => {
+      assert.ok(names.includes(name)); return { role: 'assistant', content: null, tool_calls: [{ id: `integration-${calls.length}-${name}`, type: 'function', function: { name, arguments: JSON.stringify({ path, ...args }) } }] };
+    };
+    let message = { role: 'assistant', content: 'Original local integration protocol stage completed.' };
+    if (stage === 'IMPLEMENT') {
+      if (!results.length) message = tool('read_file', 'app.txt');
+      else if (results.length === 1) { assert.equal(JSON.parse(results[0].content).content, beforeApp); message = tool('read_file', 'second.txt'); }
+      else if (results.length === 2) {
+        assert.equal(JSON.parse(results[1].content).content, beforeSecond); assert.match(JSON.parse(results[0].content).readVersion, /^file-read-/);
+        message = tool('write_file', 'app.txt', { content: resultApp(strategy), expectedVersion: JSON.parse(results[0].content).readVersion });
+      } else if (results.length === 3) {
+        assert.match(JSON.parse(results[1].content).readVersion, /^file-read-/);
+        message = tool('write_file', 'second.txt', { content: resultSecond(strategy), expectedVersion: JSON.parse(results[1].content).readVersion });
+      } else {
+        assert.equal(results.length, 4, 'No tool replay'); assert.equal(readFileSync(join(current.task.workspace, 'app.txt'), 'utf8'), resultApp(strategy));
+        assert.equal(readFileSync(join(current.task.workspace, 'second.txt'), 'utf8'), resultSecond(strategy));
+      }
+    } else if (stage === 'REVIEW') {
+      assert.ok(!names.includes('write_file') && !names.includes('run_command'), 'Independent review cannot write or run commands');
+      const review = current.runs.find(value => value.id === original.agentRunId); assert.ok(review); assert.notEqual(dirname(review.workspace), dirname(current.task.workspace));
+      assert.equal(readFileSync(join(review.workspace, 'app.txt'), 'utf8'), resultApp(strategy)); assert.equal(readFileSync(join(review.workspace, 'second.txt'), 'utf8'), resultSecond(strategy));
+      if (!results.length) message = tool('read_file', 'app.txt');
+      else if (results.length === 1) { assert.equal(JSON.parse(results[0].content).content, resultApp(strategy)); message = tool('read_file', 'second.txt'); }
+      else { assert.equal(results.length, 2); assert.equal(JSON.parse(results[1].content).content, resultSecond(strategy)); message = { role: 'assistant', content: '{"approved":true,"issues":[],"summary":"Read both result files from the actual independent review copy."}' }; }
+    }
+    response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ id: `integration-response-${calls.length}`, model: body.model,
+      choices: [{ message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5 } }));
+  } catch (error) { modelErrors.push(redact(error.message)); response.writeHead(500, { 'Content-Type': 'application/json' }); response.end('{"error":{"message":"Local integration protocol fixture failed"}}'); }
+});
+const web = createServer(async (request, response) => {
+  try {
+    const path = new URL(request.url, 'http://127.0.0.1').pathname;
+    if (path.startsWith('/service/api/')) {
+      const chunks = []; for await (const chunk of request) chunks.push(chunk); const body = Buffer.concat(chunks);
+      const upstream = await fetch(`${baseUrl}${request.url.slice('/service'.length)}`, { method: request.method, headers: { Authorization: request.headers.authorization || '', 'Content-Type': 'application/json' },
+        ...(!['GET', 'HEAD'].includes(request.method) ? { body } : {}), signal: AbortSignal.timeout(30000) });
+      const content = Buffer.from(await upstream.arrayBuffer());
+      if (request.method === 'POST') browserMutations.push({ path: request.url, body: JSON.parse(body), status: upstream.status, response: JSON.parse(content) });
+      response.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' }); response.end(content); return;
+    }
+    if (path === '/workbench-config.json') { response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); response.end('{"apiBaseUrl":"/service"}'); return; }
+    if (path === '/__integration_frozen_build__') { response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ proof, webFiles })); return; }
+    const file = path === '/' ? '/index.html' : path, original = webFiles.find(value => `/${value.path}` === file);
+    if (!original) { response.writeHead(404); response.end(); return; }
+    const content = readFileSync(join(webDist, original.path)); assert.equal(digest(content), original.sha256); served.set(file, original.sha256);
+    response.writeHead(200, { 'Content-Type': { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' }[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); response.end(content);
+  } catch (error) { response.writeHead(502); response.end(); }
+});
+
+try {
+  assert.ok(existsSync(originalJar) && existsSync(join(root, 'web/dist/index.html')), 'Build the current ordinary final Jar and production Web before acceptance');
+  const sourceNames = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'core/src/main', 'core/pom.xml', 'package.json', 'package-lock.json', 'web/src', 'web/public', 'web/index.html', 'web/package.json', 'web/package-lock.json', 'web/vite.config.ts', 'web/tsconfig.json'], { cwd: root, windowsHide: true }).toString('utf8').split('\0').filter(Boolean);
+  sourceNames.push('tools/repository-integration-smoke.mjs', 'tools/java-runtime.mjs', 'tools/team-smoke-fixture.mjs', 'tools/ProcessRecoveryProbe.java');
+  for (const file of [...new Set(sourceNames)].sort()) {
+    const bytes = readFileSync(join(root, file)), target = join(frozen, 'sources', file); mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, bytes, { flag: 'wx' });
+    sources.push({ file, bytes: bytes.length, sha256: digest(bytes) });
+  }
+  jarSha256 = digest(readFileSync(originalJar)); copyFileSync(originalJar, jar); cpSync(join(root, 'web/dist'), webDist, { recursive: true, dereference: false });
+  for (const file of readdirSync(webDist, { recursive: true }).filter(file => statSync(join(webDist, file)).isFile()).sort()) {
+    const bytes = readFileSync(join(webDist, file)); webFiles.push({ path: file.replaceAll('\\', '/'), bytes: bytes.length, sha256: digest(bytes) });
+  }
+  phase = 'compile original identity probe once';
+  execFileSync(join(javaRoot, 'bin', windows ? 'javac.exe' : 'javac'), ['-encoding', 'UTF-8', '-d', classes, join(frozen, 'sources/tools/ProcessRecoveryProbe.java')], { windowsHide: true, timeout: 30000 });
+  save('fixture.json', { version, productionEntry: 'JarLauncher', jar: originalJar, frozenJar: jar, jarSha256, scriptSha256, sources, webFiles,
+    modelScope: 'DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION', schedulerParallelism: 2, schedulerMaxPoolSize: 2,
+    sourceBaseCommit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, windowsHide: true, encoding: 'utf8' }).trim(),
+    fixtureClassesCompiledOnce: true, fixtureClasses: readdirSync(classes, { recursive: true }).filter(file => file.endsWith('.class')).map(file => ({ file: file.replaceAll('\\', '/'), sha256: digest(readFileSync(join(classes, file))) })),
+    productionClasses: ['dev/agentworkbench/RepositoryIntegrationQueue.class', 'dev/agentworkbench/RepositoryIntegrationFiles.class', 'dev/agentworkbench/WorkbenchController.class', 'dev/agentworkbench/WorkerProcessMain.class', 'dev/agentworkbench/runtime/WorkspaceRuntime.class']
+      .map(file => ({ file, sha256: digest(zipEntry(readFileSync(jar), `BOOT-INF/classes/${file}`)) })), processCoverage: 'ORIGINAL_CORES_WORKERS_AND_COMPLETE_EXPORTED_TASK_OBSERVATIONS; CORE_PREVIEW_GIT_PROCESSES_NOT_PERSISTED_IN_WORKER_LEDGER' });
+  phase = 'real dirty source'; mkdirSync(source); writeFileSync(join(source, '.gitattributes'), '* -text\n');
+  writeFileSync(join(source, 'app.txt'), originalApp); writeFileSync(join(source, 'second.txt'), beforeSecond);
+  writeFileSync(join(source, 'verify.mjs'), `import assert from 'node:assert/strict';\nimport {readFileSync} from 'node:fs';\nimport {createHash} from 'node:crypto';\nassert.equal(process.env.WORKBENCH_TOKEN,undefined);\nconst app=readFileSync('app.txt','utf8'),second=readFileSync('second.txt','utf8');\nconst valid=app===${JSON.stringify(beforeApp)}&&second===${JSON.stringify(beforeSecond)}||${JSON.stringify(['CLONE', 'WORKTREE'].map(strategy => [resultApp(strategy), resultSecond(strategy)]))}.some(pair=>app===pair[0]&&second===pair[1]);\nassert.equal(valid,true,'Both actual files must match the same baseline or implementation');\nconsole.log('INTEGRATION_NODE_VERIFIED '+JSON.stringify({pid:process.pid,parentPid:process.ppid,appSha256:createHash('sha256').update(app).digest('hex'),secondSha256:createHash('sha256').update(second).digest('hex')}));\n`);
+  git(source, 'init', '--initial-branch=main'); git(source, 'config', 'user.name', 'Integration fixture'); git(source, 'config', 'user.email', 'integration@example.invalid'); git(source, 'add', '.'); git(source, 'commit', '-m', 'original integration fixture');
+  writeFileSync(join(source, 'app.txt'), stagedApp); git(source, 'add', 'app.txt'); writeFileSync(join(source, 'app.txt'), beforeApp); writeFileSync(join(source, 'user-note.txt'), userNote);
+  sourceBefore = treeFacts(source); rawIndex = readFileSync(join(source, '.git/index')); stagedPatch = git(source, 'diff', '--cached', '--binary');
+  assert.equal(git(source, 'show', ':app.txt'), stagedApp); assert.match(sourceBefore.status, /MM app\.txt/); assert.match(sourceBefore.status, /\?\? user-note\.txt/);
+  writeFileSync(join(evidence, 'original-source-index.bin'), rawIndex, { flag: 'wx' }); writeFileSync(join(evidence, 'original-staged.patch'), stagedPatch, { flag: 'wx' }); save('original-source.json', sourceBefore);
+  await new Promise(done => model.listen(0, '127.0.0.1', done)); const firstCore = await startCore(); pass('Ordinary frozen final Jar and independent original Worker exposed integration/checkpoint/file protocols');
+  const project = await api('/projects', { path: source }), route = await api('/routes', { name: 'Actual integration local protocol', engine: 'API', model: 'integration-local-protocol', baseUrl: `http://127.0.0.1:${model.address().port}/v1`, apiKey: credential });
+  const completed = [], candidates = [];
+  for (const strategy of ['CLONE', 'WORKTREE']) {
+    phase = `${strategy} actual Worker execution and independent review`;
+    const available = await api(`/repository-bindings/${project.repositoryBindingId}/workspace-options`), marker = `REPOSITORY_INTEGRATION_${strategy}`;
+    const task = await api('/tasks', { projectId: project.id, routeId: route.id, title: `真实整合 ${strategy}`, goal: marker, mode: 'LEAD', includeChanges: true,
+      workspaceSelection: { strategy, ref: 'HEAD', expectedHead: available.source.head, sourceVersion: available.source.version, sourceIndex: available.source.index },
+      contract: { scope: ['**'], acceptance: ['Read and change both actual files; preserve original staged, unstaged and untracked source until explicit adoption'], commands: ['node verify.mjs'] }, budget: { maxCalls: 24, reserveCalls: 6 } });
+    tasks.set(marker, { id: task.id, strategy }); await api(`/tasks/${task.id}/approve`, {});
+    const current = await settled(task.id); completed.push(current); save(`${strategy}-original-completed.json`, current);
+    assert.equal(current.task.workspaceOwnership.strategy, strategy); assert.equal(current.task.workspaceSelection.includeChanges, true); assert.equal(current.executions[0].state, 'SUCCEEDED'); assert.ok(current.executions[0].endedAt);
+    assert.equal(current.task.verification.status, 'PASSED'); assert.equal(current.task.review.status, 'APPROVED'); assert.equal(current.task.review.version, current.task.version);
+    const verification = current.task.evidence.find(value => value.kind === 'VERIFICATION' && value.status === 'PASSED' && value.command === 'node verify.mjs'); assert.ok(verification);
+    const nodeReceipt = JSON.parse(verification.output.match(/INTEGRATION_NODE_VERIFIED (\{[^\r\n]+\})/)[1]);
+    assert.equal(nodeReceipt.appSha256, digest(resultApp(strategy))); assert.equal(nodeReceipt.secondSha256, digest(resultSecond(strategy)));
+    assert.ok(Number.isSafeInteger(nodeReceipt.pid) && nodeReceipt.pid > 0 && Number.isSafeInteger(nodeReceipt.parentPid) && nodeReceipt.parentPid > 0);
+    assert.equal(verification.executorPid, firstCore.worker.pid); assert.equal(verification.processStartedAt, firstCore.worker.processStartedAt);
+    save(`${strategy}-original-node-verification.json`, { nodeReceipt, evidence: verification, executionWrapper: windows ? 'PowerShell' : 'sh', directNodeParentIsNotAssumed: true });
+    assert.ok(current.task.evidence.some(value => value.kind === 'REVIEW' && value.independent && value.reviewWorkspace !== current.task.workspace));
+    assert.ok(current.requests.every(value => value.state === 'SUCCEEDED' && value.executorPid === firstCore.worker.pid && value.processStartedAt === firstCore.worker.processStartedAt));
+    assert.equal(calls.filter(value => value.marker === marker && value.stage === 'IMPLEMENT').length, 5); assert.equal(calls.filter(value => value.marker === marker && value.stage === 'REVIEW').length, 3);
+    preservedSource(); const accepted = await api(`/tasks/${task.id}/accept`, {}); assert.equal(accepted.state, 'COMPLETED'); preservedSource();
+    const page = await queue(project.repositoryBindingId), candidate = page.candidates.find(value => value.id === accepted.repositoryIntegrationCandidateId); assert.ok(candidate); candidates.push(candidate);
+    assert.equal(candidate.taskId, task.id); assert.equal(candidate.state, 'PENDING'); assert.equal(candidate.queuePosition, candidates.length); assert.deepEqual(candidate.changedPaths.map(value => value.path), ['app.txt', 'second.txt']);
+    assert.equal(candidate.acceptanceRecord.id, accepted.acceptanceRecord.id); assert.equal(candidate.acceptedVersion, current.task.version);
+    const files = []; for (const path of ['app.txt', 'second.txt']) files.push(await filePreview(candidate, path, strategy)); save(`${strategy}-archived-file-previews.json`, files); save(`${strategy}-actual-acceptance.json`, { accepted, candidate, sourceAfter: preservedSource() });
+    pass(`${strategy} actual Worker read/write, node verification, independent review-copy reads and settled HTTP acceptance created an ordered candidate without source writes`);
+  }
+  const [firstCandidate, secondCandidate] = candidates; assert.equal(firstCandidate.queueKey, secondCandidate.queueKey);
+  phase = 'queue blocking, pagination and malformed selection';
+  const firstPage = await api(`/repository-integration-queue?bindingId=${project.repositoryBindingId}&limit=1`); assert.equal(firstPage.hasMore, true); assert.equal(firstPage.total, 2); assert.equal(firstPage.candidates[0].id, firstCandidate.id);
+  const secondPage = await api(`/repository-integration-queue?bindingId=${project.repositoryBindingId}&limit=1&after=${firstPage.nextPosition}`); assert.equal(secondPage.hasMore, false); assert.equal(secondPage.candidates[0].id, secondCandidate.id);
+  const blocked = await preview(secondCandidate); assert.equal(blocked.blockerCandidateId, firstCandidate.id); assert.equal(blocked.canAdopt, false);
+  await api(`/repository-integration-queue/${secondCandidate.id}/adopt`, adoptBody(secondCandidate, ['app.txt']), 409); preservedSource();
+  const ready = await preview(firstCandidate); assert.equal(ready.state, 'READY'); assert.equal(ready.canAdopt, true); assert.equal(ready.codeBlockAdoption, 'UNSUPPORTED');
+  const unauthorized = await fetch(`${baseUrl}/api/repository-integration-queue?bindingId=${project.repositoryBindingId}`, { signal: AbortSignal.timeout(15000) }); assert.equal(unauthorized.status, 401);
+  const invalidSelections = [];
+  for (const paths of [null, []]) { invalidSelections.push(await api(`/repository-integration-queue/${firstCandidate.id}/adopt`, adoptBody(firstCandidate, paths), 400)); preservedSource(); }
+  assert.deepEqual((await queue(project.repositoryBindingId)).candidates, candidates); save('queue-pagination-and-rejected-selections.json', { firstPage, secondPage, blocked, ready, invalidSelections, sourceAfter: preservedSource() });
+  pass('Real persisted positions, queue head, authenticated reads and explicit null/empty selections rejected later or unintended writes');
+  phase = 'production browser archived preview'; await new Promise(done => web.listen(0, '127.0.0.1', done)); const webUrl = `http://127.0.0.1:${web.address().port}`;
+  assert.equal((await (await fetch(`${webUrl}/__integration_frozen_build__`)).json()).proof, proof);
+  browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : windows ? { channel: 'msedge' } : {}) });
+  page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }); page.on('pageerror', error => pageErrors.push(redact(error.message)));
+  await page.goto(webUrl); await page.getByRole('button', { name: '连接设置', exact: true }).click(); await page.getByLabel('访问令牌', { exact: true }).fill(token);
+  await page.getByRole('button', { name: '连接并验证', exact: true }).click(); await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: '研发任务', exact: true }).click(); await page.getByRole('button', { name: /^真实整合 CLONE/ }).click(); await page.getByRole('button', { name: '仓库整合', exact: true }).click();
+  const panel = page.getByRole('region', { name: '仓库整合队列', exact: true }), list = panel.getByRole('region', { name: '整合候选列表', exact: true });
+  const firstChoice = list.getByRole('button').filter({ has: page.getByText(firstCandidate.id, { exact: true }) }), secondChoice = list.getByRole('button').filter({ has: page.getByText(secondCandidate.id, { exact: true }) });
+  await expect(panel.locator('.checkpoint-choice')).toHaveCount(2);
+  for (const width of [1440, 430]) {
+    await page.setViewportSize({ width, height: 1100 }); await secondChoice.click(); await expect(panel).toContainText('请先处理前序候选'); await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeDisabled();
+    await firstChoice.click(); await expect(panel.locator('.integration-paths code')).toHaveText(['app.txt', 'second.txt']);
+    await panel.getByRole('button', { name: '查看内容 · app.txt', exact: true }).click(); const content = panel.getByRole('region', { name: '候选文件内容', exact: true });
+    await expect(content.locator('pre')).toHaveCount(2); assert.equal(await content.getByRole('region', { name: '任务开始时', exact: true }).locator('pre').textContent(), beforeApp);
+    assert.equal(await content.getByRole('region', { name: '任务完成后', exact: true }).locator('pre').textContent(), resultApp('CLONE')); assert.equal(await content.locator('script,img').count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await page.screenshot({ path: join(evidence, `integration-production-preview-${width}.png`), fullPage: true, animations: 'disabled' });
+  }
+  preservedSource(); pass('Frozen production Web displayed actual Jar queue blocking and literal archived before/after file bytes at 1440 and 430 pixels');
+  phase = 'production browser partial adoption'; await panel.locator('.integration-paths input').nth(1).uncheck();
+  const confirmation = panel.getByRole('checkbox', { name: /确认将所选 1 个文件采纳到原项目/ }); await expect(confirmation).not.toBeChecked(); await confirmation.check();
+  const adoptionResponse = page.waitForResponse(response => response.url().endsWith(`/repository-integration-queue/${firstCandidate.id}/adopt`) && response.request().method() === 'POST');
+  await panel.getByRole('button', { name: '采纳选中文件', exact: true }).click(); const actualResponse = await adoptionResponse; assert.equal(actualResponse.status(), 200);
+  assert.deepEqual(actualResponse.request().postDataJSON(), adoptBody(firstCandidate, ['app.txt'])); const partial = await actualResponse.json(); assert.equal(partial.state, 'PARTIALLY_ADOPTED');
+  await expect(firstChoice).toContainText('部分采纳'); assert.equal(readFileSync(join(source, 'app.txt'), 'utf8'), resultApp('CLONE')); assert.equal(readFileSync(join(source, 'second.txt'), 'utf8'), beforeSecond);
+  const sourcePartial = preservedSource(['app.txt']); assert.deepEqual(partial.candidate.adoptedPaths, ['app.txt']); assert.deepEqual(partial.candidate.remainingPaths, ['second.txt']);
+  await firstChoice.click(); await expect(panel).toContainText('此前已采纳 1 个文件'); await expect(panel.locator('.integration-paths code')).toHaveText(['second.txt']);
+  await panel.getByRole('button', { name: '查看内容 · second.txt', exact: true }).click(); await expect(panel.getByRole('region', { name: '候选文件内容', exact: true }).locator('pre').last()).toHaveText(resultSecond('CLONE'));
+  for (const width of [1440, 430]) { await page.setViewportSize({ width, height: 1100 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await page.screenshot({ path: join(evidence, `integration-production-partial-${width}.png`), fullPage: true, animations: 'disabled' }); }
+  save('actual-browser-partial-adoption.json', { response: partial, sourceBefore, sourcePartial, rawIndexPreserved: true, stagedPatchPreserved: true });
+  pass('Actual browser partial adoption wrote only app.txt and preserved raw index, staged content, HEAD, branch, refs, config, second.txt and user note');
+  phase = 'remaining adoption and stale successor'; const remaining = await preview(partial.candidate); assert.equal(remaining.canAdopt, true); assert.equal(remaining.blockerCandidateId, '');
+  const adopted = await api(`/repository-integration-queue/${firstCandidate.id}/adopt`, adoptBody(remaining.candidate, ['second.txt'])); assert.equal(adopted.state, 'ADOPTED'); assert.equal(adopted.revalidation, 'REQUIRED');
+  assert.equal(readFileSync(join(source, 'app.txt'), 'utf8'), resultApp('CLONE')); assert.equal(readFileSync(join(source, 'second.txt'), 'utf8'), resultSecond('CLONE')); const sourceAdopted = preservedSource(['app.txt', 'second.txt']);
+  const stale = await preview(secondCandidate); assert.equal(stale.state, 'STALE'); assert.equal(stale.canAdopt, false); assert.ok(stale.conflicts.length); assert.equal(stale.blockerCandidateId, '');
+  await api(`/repository-integration-queue/${secondCandidate.id}/adopt`, adoptBody(secondCandidate, ['app.txt']), 409); assert.deepEqual(treeFacts(source), sourceAdopted);
+  await panel.getByRole('button', { name: '刷新队列', exact: true }).click(); await expect(firstChoice).toContainText('已采纳'); await expect(secondChoice).toContainText('已过期'); await secondChoice.click();
+  await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeDisabled();
+  for (const width of [1440, 430]) { await page.setViewportSize({ width, height: 1100 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await page.screenshot({ path: join(evidence, `integration-production-stale-${width}.png`), fullPage: true, animations: 'disabled' }); }
+  const frozenFilesAfterSourceWrite = await filePreview(secondCandidate, 'app.txt', 'WORKTREE'); save('actual-adoption-and-stale-successor.json', { adopted, stale, sourceAdopted, archivedPreviewAfterTargetWrite: frozenFilesAfterSourceWrite });
+  assert.deepEqual(browserMutations.filter(value => value.path.includes('/repository-integration-queue/')).map(value => ({ path: value.path, body: value.body, status: value.status })), [{ path: `/service/api/repository-integration-queue/${firstCandidate.id}/adopt`, body: adoptBody(firstCandidate, ['app.txt']), status: 200 }]);
+  pass('Remaining file adoption completed the first candidate, preserved staging, required new combination verification and persistently rejected the now-stale second candidate');
+  const queueBeforeRestart = await queue(project.repositoryBindingId); const callsBeforeRestart = calls.length;
+  await archive(completed[0].task.id, 'CLONE-before-restart-delivery', adopted.candidate); await archive(completed[1].task.id, 'WORKTREE-before-restart-delivery', stale.candidate);
+  assert.deepEqual(pageErrors, []); assert.deepEqual(modelErrors, []); assert.equal(served.get('/theme-init.js'), digest(readFileSync(join(webDist, 'theme-init.js')))); await browser.close(); browser = undefined;
+  phase = 'normal shutdown and ordinary Jar persistence restart'; await stopCore(firstCore); const secondCore = await startCore();
+  const queueAfterRestart = await queue(project.repositoryBindingId); assert.deepEqual(queueAfterRestart, queueBeforeRestart); assert.equal(calls.length, callsBeforeRestart); assert.deepEqual(treeFacts(source), sourceAdopted);
+  const reopened = await preview(stale.candidate); assert.equal(reopened.state, 'STALE'); assert.equal(reopened.canAdopt, false); assert.equal(reopened.candidate.id, secondCandidate.id);
+  await api(`/repository-integration-queue/${secondCandidate.id}/adopt`, adoptBody(secondCandidate, ['app.txt']), 409); assert.deepEqual(treeFacts(source), sourceAdopted);
+  await archive(completed[0].task.id, 'CLONE-after-restart-delivery', adopted.candidate); await archive(completed[1].task.id, 'WORKTREE-after-restart-delivery', stale.candidate);
+  save('ordinary-restart-persistence.json', { before: queueBeforeRestart, after: queueAfterRestart, callsBeforeRestart, callsAfterRestart: calls.length, sourceAfter: treeFacts(source), stalePreview: reopened });
+  pass('Ordinary Jar restart retained original positions, adopted/stale candidates and attempts without replay; full ZIPs preserved integrations and referenced checkpoint blobs');
+  phase = 'final original identity shutdown and frozen hash verification'; await stopCore(secondCore);
+  assert.equal(digest(readFileSync(originalJar)), jarSha256); assert.equal(digest(readFileSync(jar)), jarSha256); assert.equal(digest(readFileSync(fileURLToPath(import.meta.url))), scriptSha256);
+  for (const entry of sources) { assert.equal(digest(readFileSync(join(root, entry.file))), entry.sha256, `Production source changed: ${entry.file}`); assert.equal(digest(readFileSync(join(frozen, 'sources', entry.file))), entry.sha256); }
+  for (const entry of webFiles) { assert.equal(digest(readFileSync(join(root, 'web/dist', entry.path))), entry.sha256); assert.equal(digest(readFileSync(join(webDist, entry.path))), entry.sha256); }
+  pass('Both original cores, Workers and all exported original PID/birth identities stopped normally; frozen production sources, Jar and Web hashes stayed unchanged');
+  report = { recordedAt: new Date().toISOString(), platform: process.platform, version, status: 'passed', checks, directory, evidenceDirectory: evidence, jarSha256, scriptSha256,
+    sources, sourcesUnchanged: true, webFiles, assetsUnchanged: true, frozenBuildServed: true, serverOwnedByRunner: true, reusedServer: false, browserVersion: modules('@playwright/test/package.json').version,
+    modelCalls: calls.length, modelErrors, pageErrors, taskIds: completed.map(value => value.task.id), candidateIds: candidates.map(value => value.id), originalProcessIdentities: identities.size,
+    productionEntry: 'JarLauncher', fixture: 'ACTUAL_FINAL_JAR_ORIGINAL_INDEPENDENT_WORKER_REAL_DIRTY_GIT_CLONE_WORKTREE_AND_PRODUCTION_WEB',
+    modelScope: 'DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION', combinationVerification: 'REQUIRED_NOT_IMPLEMENTED_BY_QUEUE; TASK_EVIDENCE_REMAINS_BOUND_TO_TASK_WORKSPACE',
+    processCoverage: 'ORIGINAL_CORES_WORKERS_AND_COMPLETE_EXPORTED_TASK_OBSERVATIONS; CORE_PREVIEW_GIT_PROCESSES_NOT_PERSISTED_IN_WORKER_LEDGER' };
+} catch (error) {
+  report = { recordedAt: new Date().toISOString(), platform: process.platform, version, status: 'failed', phase, error: redact(error.message), stack: redact(error.stack || ''),
+    checks, directory, evidenceDirectory: evidence, jarSha256, scriptSha256, sources, webFiles, modelErrors, pageErrors, modelCalls: calls.length, originalProcessIdentities: [...identities.values()] };
+  if (page && !page.isClosed()) try { await page.screenshot({ path: join(evidence, 'failure-before-cleanup.png'), fullPage: true, mask: [page.getByLabel('访问令牌', { exact: true })] }); } catch (screenshotError) { report.screenshotError = redact(screenshotError.message); }
+  save('failure-before-cleanup.json', { ...report, latestTaskFacts: [...latestFacts.values()], apiCalls, browserMutations, calls });
+  process.exitCode = 1; console.error(`FAIL ${phase}: ${redact(error.message)}; original evidence ${evidence}`);
+} finally {
+  try { await browser?.close(); } catch (error) { save('browser-cleanup-error.json', { error: redact(error.message) }); }
+  if (report?.status === 'failed' && identities.size && existsSync(join(evidence, 'fixture.json'))) {
+    try {
+      if (currentCore?.baseUrl && currentCore.child.exitCode === null && currentCore.child.signalCode === null) {
+        try { await api('/shutdown', {}); await until('Owned failed-fixture normal shutdown', () => currentCore.child.exitCode !== null || currentCore.child.signalCode !== null, 30000); }
+        catch (error) { save('owned-failure-normal-shutdown-error.json', { error: redact(error.message) }); }
+      }
+      const stopped = inspectIdentities('owned-failure-cleanup', 'stop-all'); assert.ok(stopped.every(value => value.originalStopped));
+    }
+    catch (error) { report.cleanupError = redact(error.message); process.exitCode = 1; }
+  }
+  for (const core of cores) writeFileSync(join(evidence, `core-${core.number}.log`), redact(core.logs), { flag: 'wx' });
+  save('model-calls.json', calls); save('api-calls.json', apiCalls); save('browser-mutations.json', browserMutations); save('production-served-files.json', [...served].map(([path, sha256]) => ({ path, sha256 }))); save('result.json', report);
+  model.closeAllConnections(); web.closeAllConnections(); await Promise.all([new Promise(done => model.close(done)), new Promise(done => web.close(done))]);
+  if (process.env.WORKBENCH_PRESERVE_QA !== '1') {
+    mkdirSync(join(root, 'docs/qa'), { recursive: true }); const latest = join(root, `docs/qa/repository-integration-${process.platform}.json`);
+    if (existsSync(latest)) copyFileSync(latest, join(evidence, 'previous-qa-report.json')); writeFileSync(latest, JSON.stringify(report, null, 2) + '\n');
+  }
+  console.log(JSON.stringify({ status: report.status, checks: checks.length, directory, evidenceDirectory: evidence }));
+}

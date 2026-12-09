@@ -54,6 +54,7 @@ public class WorkbenchEngine {
     private final TaskDispatchQueue dispatchQueue;
     private final WorkspaceWriteLedger workspaceWrites;
     private final CheckpointLedger checkpoints;
+    private final RepositoryIntegrationQueue integrationQueue;
     private final TerminalLedger terminals;
     private final ExecutorService workers;
     private final ScheduledExecutorService dispatcher = Executors.newSingleThreadScheduledExecutor(runnable -> Thread.ofPlatform().daemon(true).name("workbench-root-dispatch").unstarted(runnable));
@@ -87,6 +88,7 @@ public class WorkbenchEngine {
         this.modelRequestLeases.recover();
         this.workers = workers; this.workspaceWrites = new WorkspaceWriteLedger(store);
         this.checkpoints = new CheckpointLedger(store, catalog, runtime);
+        this.integrationQueue = new RepositoryIntegrationQueue(store, runtime, catalog.nodes());
         this.terminals = new TerminalLedger(store);
         this.executionWorker = runtime instanceof ProcessWorkspaceRuntime processRuntime ? processRuntime.startWorker(store, catalog.nodes()) : new LocalExecutionWorker(store, catalog.nodes());
         this.dispatchQueue = runtime instanceof ProcessWorkspaceRuntime ? new TaskDispatchQueue(store, workspaceWrites, executionWorker::identity) : new TaskDispatchQueue(store);
@@ -197,6 +199,7 @@ public class WorkbenchEngine {
         workspaceWrites.recover();
         dispatchQueue.recover();
         checkpoints.recover();
+        integrationQueue.recover();
         terminals.recover();
         for (Map<String, Object> run : store.list("agentRun")) {
             if (Set.of("WAITING_RESOURCE", "WAITING_TOOL", "WAITING_CHILDREN", "WAITING_DEPENDENCY", "RUNNING").contains(str(run, "state"))) {
@@ -1435,15 +1438,42 @@ public class WorkbenchEngine {
     }
 
     private void accept(String taskId, Map<String, Object> task) {
-        requireState(str(task, "state"), Set.of("AWAITING_ACCEPTANCE"));
-        enforceGates(task);
-        String version = str(task, "version");
-        store.editTask(taskId, value -> {
+        synchronized (store) {
+            Map<String, Object> value = store.get("task", taskId);
+            requireState(str(value, "state"), Set.of("AWAITING_ACCEPTANCE"));
+            enforceGates(value);
+            catalog.nodes().requireCurrent(value);
             languageAnalysis.requireTaskStopped(taskId);
             enforceContextCurrent(value);
+            String version = str(value, "version");
             value.put("state", "COMPLETED"); value.put("outcome", "SUCCESS"); value.put("acceptedAt", now());
             value.put("acceptanceRecord", obj("id", id(), "version", version, "contractId", map(value, "contract").get("id"), "contractVersion", map(value, "contract").get("version"), "actor", "USER", "createdAt", now()));
-        }, "ACCEPTED", "用户验收了当前版本，历史证据继续保留；通过交付包进行人工采纳");
+            value.put("updatedAt", now());
+            Map<String, List<Map<String, Object>>> records = integrationQueue.acceptanceRecords(value);
+            records.put("task", List.of(value));
+            store.commitRecords(records, taskId, List.of(
+                obj("type", "ACCEPTED", "message", "用户验收了当前版本，原项目尚未写入"),
+                obj("type", "REPOSITORY_INTEGRATION_CANDIDATE_REGISTERED", "message", "验收记录与仓库整合候选已同时保存；候选缺少前提时保持阻塞")));
+        }
+    }
+
+    Map<String, Object> integrationCandidatePage(String bindingId, long after, int limit) { return integrationQueue.page(bindingId, after, limit); }
+
+    Map<String, Object> integrationPreview(String candidateId) { return integrationQueue.preview(candidateId); }
+
+    Map<String, Object> integrationFilePreview(String candidateId, String path) { return integrationQueue.filePreview(candidateId, path); }
+
+    Map<String, Object> integrationHistory(String taskId) { return integrationQueue.history(taskId); }
+
+    Map<String, Object> integrationAdopt(String candidateId, Map<String, Object> body) { return integrationQueue.adopt(candidateId, body); }
+
+    Map<String, Object> integrationReconciliationPreview(String candidateId, String bindingId) { return integrationQueue.reconciliationPreview(candidateId, bindingId); }
+
+    Map<String, Object> integrationReconcile(String candidateId, Map<String, Object> body) { return integrationQueue.reconcile(candidateId, body); }
+
+    Map<String, Object> integrationSkip(String candidateId, Map<String, Object> body) {
+        if (!Set.of("note").equals(body.keySet())) throw new ApiException(400, "跳过候选只接受 note");
+        return integrationQueue.skip(candidateId, required(body, "note", 2000));
     }
 
     private void enforceGates(Map<String, Object> task) {

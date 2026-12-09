@@ -1,13 +1,13 @@
 {
-  "startedAt": "2026-12-08T10:58:55.058Z",
-  "recordedAt": "2026-12-08T11:08:19.007Z",
+  "startedAt": "2026-12-09T04:38:37.185Z",
+  "recordedAt": "2026-12-09T04:40:04.390Z",
   "status": "passed",
   "exitCode": 0,
   "signal": null,
-  "version": "0.2.0-alpha.67",
+  "version": "0.2.0-alpha.68",
   "platform": "win32",
-  "baseCommit": "2e54e049d9672afbb427f7d08211714ed81d5386",
-  "baseUrl": "http://127.0.0.1:63561",
+  "baseCommit": "6328160584a14cdcd50d577203aecfb7af690de1",
+  "baseUrl": "http://127.0.0.1:49708",
   "productionDist": "D:\\Projects\\多Agent研发工作台\\web\\dist",
   "serverOwnedByRunner": true,
   "reusedServer": false,
@@ -23,12 +23,12 @@
     {
       "file": "web/package-lock.json",
       "bytes": 30564,
-      "sha256": "b034bd2fc0c36bad276857e1049308b4aeeb1cf12c212e68f119dda97f9588f2"
+      "sha256": "209b2155d0bf24d8599ba05ab49b24b5772acce416a24eb05d60f61fd5e5d1c0"
     },
     {
       "file": "web/package.json",
       "bytes": 658,
-      "sha256": "8464c993d990a024a8bee966fff31b0eee24b6bb39dfc129bdce8dbfc367f6da"
+      "sha256": "9b9c6755bcc038818688fee9dbcde6918293a962e3c8c22a4490085ad5d93a48"
     },
     {
       "file": "web/playwright.config.ts",
@@ -216,6 +216,11 @@
       "sha256": "fd30d963e36b3a2b4080e5170eb3d392cc1ebc9e706a26d5776f7792c9cda8d5"
     },
     {
+      "file": "web/src/RepositoryIntegrationQueue.tsx",
+      "bytes": 39136,
+      "sha256": "24dcd7addad06fd1d57c7be34c4ed3d34983346a8278343e1e2a4217948530a2"
+    },
+    {
       "file": "web/src/ResourceDiagnostics.tsx",
       "bytes": 13303,
       "sha256": "4689cbbb1700e72c2f902584cf9fc495daa94a87b18ec49e7945f58e10c5dda4"
@@ -267,8 +272,8 @@
     },
     {
       "file": "web/src/TaskDetail.tsx",
-      "bytes": 28621,
-      "sha256": "496fc134e2ab9ec458f68aa83a948a88aa9651f94a61fbadd30d012881ae1003"
+      "bytes": 29051,
+      "sha256": "f3d986b5755c793f76eb55e833ec0bd5012845fff3494367a847f57a4bb7d6d9"
     },
     {
       "file": "web/src/TaskExecutions.tsx",
@@ -431,6 +436,11 @@
       "sha256": "9c20cee0e4837f1379d919e9af38a8cc205079eeb5fda6370434d3ba79351f19"
     },
     {
+      "file": "web/src/repository-integration-queue.css",
+      "bytes": 4772,
+      "sha256": "f1d82e2b7ea3a7360afb6ff1cf006fcb354cedaa8deb500f26f682a2c2c4ee3e"
+    },
+    {
       "file": "web/src/resource-diagnostics.css",
       "bytes": 5254,
       "sha256": "3b725e737526e7acad0fb15e8741338fde2362a012666c8d71c130377e7f9bc0"
@@ -507,8 +517,8 @@
     },
     {
       "file": "web/src/types.ts",
-      "bytes": 26872,
-      "sha256": "512aeb53e1e51adcc3ba53b702578479d44447e0d1a89aa200d6f2e9ac4001b0"
+      "bytes": 26917,
+      "sha256": "cbe19270e4aaddf04cb74c44c1e4a76df7c5f3010999409db3e1d444261e3767"
     },
     {
       "file": "web/src/ui.tsx",
@@ -639,6 +649,11 @@
       "file": "web/tests/project-query.spec.ts",
       "bytes": 57261,
       "sha256": "d26ee0d3e639c4e0557b3e7cbdf3c886b4116bb97ed07d6ea3a1b12ffd70ae3c"
+    },
+    {
+      "file": "web/tests/repository-integration-queue.spec.ts",
+      "bytes": 41829,
+      "sha256": "6226c245341c764adf162049b966aebe2b9acbff739efe3c38137462271f88a5"
     },
     {
       "file": "web/tests/resource-diagnostics.spec.ts",
@@ -797,14 +812,14 @@
   ],
   "assets": [
     {
-      "file": "assets/index-Cy4kHsiq.js",
-      "bytes": 710307,
-      "sha256": "283b2fd699f2ae9f395c87dae042273c9b036963adb91f8a01abcce486d6015d"
+      "file": "assets/index-B55-0SOf.js",
+      "bytes": 737739,
+      "sha256": "6f27a1b89b910c7a99d38141ed16b30be397ab2a6f5721745d2ebe51b7b6b135"
     },
     {
-      "file": "assets/index-qGMFAikX.css",
-      "bytes": 145616,
-      "sha256": "92d06a57d6247d916a2b886d8f5e28b1039be2334ec20f4c68e5fd2331d3299c"
+      "file": "assets/index-D8SX76Ze.css",
+      "bytes": 149804,
+      "sha256": "993e79f936c6e374f396d0c4f772ef8ec6d2ed4c9859e4c968c23859c1cbb81b"
     },
     {
       "file": "assets/TaskTerminals-BbT8zRoT.css",
@@ -812,14 +827,14 @@
       "sha256": "cbbcf611656957e8adacaefc7849df70e70db93aa2a6832b5ed771534dddabe5"
     },
     {
-      "file": "assets/TaskTerminals-CpGbpmPt.js",
+      "file": "assets/TaskTerminals-D57KFEA-.js",
       "bytes": 360507,
-      "sha256": "7bf505cba2deb0d54869614499f6904f1701a16ad131f1d45df0072af9e9a5ef"
+      "sha256": "ee6c0a38df708eef6f31e42f8933e447a19652244aa45b9c6a6d7c7486584fe2"
     },
     {
       "file": "index.html",
       "bytes": 791,
-      "sha256": "3e9c9a476d147bbd29179aa3536314d858b80e7472f25fcc5ed39d47f248ce2b"
+      "sha256": "92dade4d00d05fd125c7110574979ad5bbae1205a47ff442a5a0af8f85e14e04"
     },
     {
       "file": "theme-init.js",
@@ -899,16 +914,21 @@
   ],
   "assetsUnchanged": true,
   "stats": {
-    "startTime": "2026-12-08T10:58:55.537Z",
-    "duration": 562846.995,
-    "expected": 556,
+    "startTime": "2026-12-09T04:38:37.738Z",
+    "duration": 86462.45300000001,
+    "expected": 140,
     "skipped": 0,
     "unexpected": 0,
     "flaky": 0
   },
-  "selection": [],
+  "selection": [
+    "repository-integration-queue.spec.ts",
+    "workspaces.spec.ts",
+    "diff-view.spec.ts",
+    "checkpoints.spec.ts"
+  ],
   "originalHistoricalImagesPreserved": 46,
   "runnerSha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9",
-  "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\ui-production-esPRjs",
-  "scope": "COMPLETE_ACTUAL_PRODUCTION_WEB_UI_CORPUS_WITH_BROWSER_PROTOCOL_FIXTURES; REAL_NATIVE_AND_RELEASE_ACCEPTANCE_SEPARATE"
+  "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\ui-production-bOLl47",
+  "scope": "SELECTED_ACTUAL_PRODUCTION_WEB_BROWSER_PROTOCOL_FIXTURES"
 }

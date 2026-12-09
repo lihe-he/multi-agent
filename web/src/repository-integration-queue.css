@@ -1,0 +1,62 @@
+.integration-panel { min-width: 0; }
+.integration-intro { margin: 0 22px 18px; font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
+.integration-panel > .form-error { margin: 0 22px 18px; }
+.integration-grid { display: grid; grid-template-columns: minmax(240px, .8fr) minmax(0, 1.2fr); align-items: start; gap: 20px; padding: 0 22px 22px; }
+.integration-list { padding: 8px; min-width: 0; max-height: min(70vh, 840px); overflow-y: auto; }
+.integration-list code { overflow-wrap: anywhere; }
+.integration-count { margin: 8px 14px; color: var(--text-secondary); font-size: 12px; }
+.integration-more { margin: 10px; }
+.integration-blocking { margin: 0 22px 18px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+.integration-blocking > h4 { margin: 0 0 8px; font-size: 13px; }
+.integration-blocking > p { margin: 0 0 12px; }
+.integration-blocking-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.integration-blocking-list .checkpoint-choice { min-width: 0; }
+.integration-blocking-list .checkpoint-choice-details { overflow-wrap: anywhere; }
+.integration-preview { padding: 22px; min-width: 0; }
+.integration-preview .section-heading { padding: 0; flex-wrap: wrap; }
+.integration-preview p, .integration-preview code, .integration-preview .checkbox-card > span { min-width: 0; overflow-wrap: anywhere; }
+.integration-preview p { line-height: 1.7; }
+.integration-preview h4 { margin: 22px 0 12px; font-size: 13px; }
+.integration-preview .info-banner { margin: 18px 0 0; }
+.integration-paths { display: grid; gap: 7px; }
+.integration-paths .checkbox-card { align-items: center; }
+.integration-path-row { min-width: 0; }
+.integration-path-row > .text-button { margin: 6px 0 4px 12px; }
+.integration-paths input { flex-shrink: 0; }
+.integration-paths code { flex: 1; white-space: pre-wrap; font-size: 12px; }
+.integration-paths .checkbox-card > span { flex-shrink: 0; font-size: 12px; color: var(--text-secondary); }
+.integration-confirm { margin: 18px 0; }
+.integration-file { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-top: 18px; }
+.integration-file-heading { display: flex; align-items: flex-start; gap: 8px; }
+.integration-file-heading h4 { flex: 1; min-width: 0; margin: 0; }
+.integration-file-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.integration-file-grid section { min-width: 0; }
+.integration-file-grid h5 { margin: 14px 0 8px; font-size: 12px; }
+.integration-file-grid p { font-size: 11px; }
+.integration-file-grid pre { max-height: 400px; min-width: 0; overflow: auto; padding: 12px; border-radius: 6px; background: var(--code); color: var(--code-text); font-size: 12px; line-height: 1.7; white-space: pre; }
+.integration-skip { border-top: 1px solid var(--border); margin-top: 22px; padding-top: 18px; }
+.integration-skip h4 { margin-top: 0; }
+.integration-skip textarea { display: block; margin: 10px 0; width: 100%; min-width: 0; min-height: 70px; resize: vertical; }
+.integration-skip .button { margin-top: 12px; }
+.integration-reconciliation { margin: 18px 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+.integration-reconciliation > h4 { margin-top: 0; }
+.integration-reconciliation > .checkbox-card, .integration-reconciliation > .field { margin-top: 14px; }
+.integration-reconciliation > .button { margin-top: 12px; }
+.integration-recovery-binding select { display: block; width: 100%; min-width: 0; margin-top: 8px; }
+.integration-target { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 9px 12px; font-size: 12px; line-height: 1.7; margin: 18px 0; }
+.integration-target dt { color: var(--text-secondary); }
+.integration-target dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.integration-attempt-paths h5 { font-size: 12px; margin: 16px 0 8px; }
+.integration-attempt-paths ul { margin: 0; padding-left: 18px; }
+.integration-attempt-paths li { font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 900px) {
+  .integration-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 0 14px 14px; }
+  .integration-list { max-height: min(40vh, 480px); }
+  .integration-preview { padding: 16px; }
+  .integration-intro, .integration-panel > .form-error { margin-left: 14px; margin-right: 14px; }
+  .integration-blocking { margin-left: 14px; margin-right: 14px; padding: 12px; }
+  .integration-list .checkpoint-choice-title { flex-wrap: wrap; }
+  .integration-file-grid { grid-template-columns: minmax(0, 1fr); }
+  .integration-target { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .integration-target dd { margin-bottom: 8px; }
+}

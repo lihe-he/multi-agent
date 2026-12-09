@@ -1,0 +1,885 @@
+package dev.agentworkbench;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.runtime.WorkspaceRuntime;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.sql.DriverManager;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.CleanupMode;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import static dev.agentworkbench.Json.bool;
+import static dev.agentworkbench.Json.id;
+import static dev.agentworkbench.Json.map;
+import static dev.agentworkbench.Json.now;
+import static dev.agentworkbench.Json.obj;
+import static dev.agentworkbench.Json.objects;
+import static dev.agentworkbench.Json.str;
+import static dev.agentworkbench.Json.strings;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * 真实仓库与文件检查点核对整合候选、人工采纳和中断后的持久边界。
+ */
+class RepositoryIntegrationQueueTest {
+    @TempDir(cleanup = CleanupMode.ON_SUCCESS)
+    Path directory;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    @Test
+    void resumedExecutionKeepsChangesFromBeforeTheLatestReadyCheckpoint() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.start(fixture.project, false);
+            Files.writeString(task.workspace().resolve("app.txt"), "first execution result\n");
+            fixture.store.editTask(task.id(), value -> value.put("taskExecutionId", id()), null, "");
+            fixture.checkpoints.capture(task.id(), "WORKSPACE_READY", "prepare", "");
+            Files.writeString(task.workspace().resolve("second.txt"), "resumed execution result\n");
+            fixture.finish(task);
+
+            Map<String, Object> candidate = fixture.accept(task);
+
+            assertEquals("PENDING", candidate.get("state"), candidate.toString());
+            assertEquals(task.initialCheckpointId(), map(candidate, "baselineCheckpoint").get("id"));
+            assertEquals(List.of("app.txt", "second.txt"), paths(candidate));
+            assertEquals(fixture.task(task).get("version"), map(candidate, "resultCheckpoint").get("version"));
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"VERSION", "EXECUTION"})
+    void staleResultCheckpointIsPersistedAsBlocked(String mismatch) throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.start(fixture.project, false);
+            Files.writeString(task.workspace().resolve("app.txt"), "checkpoint result\n");
+            fixture.finish(task);
+            if ("VERSION".equals(mismatch)) {
+                Files.writeString(task.workspace().resolve("app.txt"), "accepted later result\n");
+                fixture.store.editTask(task.id(), value -> value.put("version", fixture.runtime.fingerprint(task.workspace().toString())), null, "");
+            } else {
+                fixture.store.editTask(task.id(), value -> value.put("taskExecutionId", id()), null, "");
+            }
+
+            Map<String, Object> candidate = fixture.accept(task);
+
+            assertEquals("BLOCKED", candidate.get("state"));
+            assertEquals("RESULT_VERSION_MISMATCH", candidate.get("reason"));
+            assertEquals(candidate, fixture.candidate(str(candidate, "id")));
+            assertFalse(bool(fixture.queue.preview(str(candidate, "id")), "canAdopt", true));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @Test
+    void missingFinalCheckpointStillCommitsBlockedCandidateWithAcceptance() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.start(fixture.project, false);
+            Files.writeString(task.workspace().resolve("app.txt"), "result without final checkpoint\n");
+            fixture.store.editTask(task.id(), value -> value.put("version", fixture.runtime.fingerprint(task.workspace().toString())), null, "");
+
+            Map<String, Object> candidate = fixture.accept(task);
+            fixture.reopen();
+
+            assertEquals("COMPLETED", fixture.task(task).get("state"));
+            assertEquals("BLOCKED", fixture.candidate(str(candidate, "id")).get("state"));
+            assertEquals("REQUIRED_CHECKPOINT_MISSING", fixture.candidate(str(candidate, "id")).get("reason"));
+            assertEquals(candidate.get("id"), fixture.task(task).get("repositoryIntegrationCandidateId"));
+        }
+    }
+
+    @Test
+    void unchangedTaskDoesNotBlockTheNextCandidate() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace unchanged = fixture.start(fixture.project, false);
+            fixture.finish(unchanged);
+            Map<String, Object> empty = fixture.accept(unchanged);
+            TaskWorkspace next = fixture.changedTask("app.txt", "next result\n");
+            Map<String, Object> candidate = fixture.accept(next);
+
+            assertEquals("NO_CHANGES", empty.get("state"));
+            assertTrue(paths(empty).isEmpty());
+            assertEquals("", fixture.queue.preview(str(candidate, "id")).get("blockerCandidateId"));
+            assertTrue(bool(fixture.queue.preview(str(candidate, "id")), "canAdopt", false));
+            assertEquals(2L, ((Number) candidate.get("queuePosition")).longValue());
+        }
+    }
+
+    @Test
+    void acceptanceAndCandidateRollbackTogetherWhenCandidateInsertFails() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.changedTask("app.txt", "candidate content\n");
+            try (var connection = DriverManager.getConnection("jdbc:sqlite:" + fixture.data.resolve("workbench.sqlite"));
+                    var statement = connection.createStatement()) {
+                statement.execute("CREATE TRIGGER integration_candidate_fault BEFORE INSERT ON entities WHEN new.kind='repositoryIntegrationCandidate' BEGIN SELECT RAISE(ABORT,'candidate persistence fault'); END");
+            }
+
+            assertThrows(ApiException.class, () -> fixture.accept(task));
+            fixture.reopen();
+
+            assertEquals("AWAITING_ACCEPTANCE", fixture.task(task).get("state"));
+            assertTrue(map(fixture.task(task), "acceptanceRecord").isEmpty());
+            assertTrue(fixture.store.list("repositoryIntegrationCandidate").isEmpty());
+            assertTrue(fixture.store.list("repositoryIntegrationQueue").isEmpty());
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+        }
+    }
+
+    @Test
+    void aliasesAcrossProjectsSharePersistentQueueOrderAndHead() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace first = fixture.changedTask("app.txt", "first result\n");
+            Map<String, Object> firstCandidate = fixture.accept(first);
+            Map<String, Object> aliasProject = fixture.catalog.nodes().bindImportedProject(obj("id", id(), "name", "alias project", "path", fixture.source.toString()));
+            assertNotEquals(fixture.project.get("repositoryBindingId"), aliasProject.get("repositoryBindingId"));
+            TaskWorkspace second = fixture.start(aliasProject, false);
+            Files.writeString(second.workspace().resolve("second.txt"), "second result\n");
+            fixture.finish(second);
+            Map<String, Object> secondCandidate = fixture.accept(second);
+            fixture.reopen();
+
+            assertEquals(firstCandidate.get("queueKey"), secondCandidate.get("queueKey"));
+            assertEquals(1L, ((Number) firstCandidate.get("queuePosition")).longValue());
+            assertEquals(2L, ((Number) secondCandidate.get("queuePosition")).longValue());
+            List<Map<String, Object>> page = objects(fixture.queue.page(str(aliasProject, "repositoryBindingId"), 0, 50).get("candidates"));
+            assertEquals(List.of(firstCandidate.get("id"), secondCandidate.get("id")), page.stream().map(item -> item.get("id")).toList());
+            Map<String, Object> firstPage = fixture.queue.page(str(aliasProject, "repositoryBindingId"), 0, 1);
+            assertTrue(bool(firstPage, "hasMore", false));
+            long cursor = ((Number) firstPage.get("nextPosition")).longValue();
+            Map<String, Object> secondPage = fixture.queue.page(str(aliasProject, "repositoryBindingId"), cursor, 1);
+            assertFalse(bool(secondPage, "hasMore", true));
+            assertEquals(secondCandidate.get("id"), objects(secondPage.get("candidates")).getFirst().get("id"));
+            Map<String, Object> blocked = fixture.queue.preview(str(secondCandidate, "id"));
+            assertEquals(firstCandidate.get("id"), blocked.get("blockerCandidateId"));
+            assertFalse(bool(blocked, "canAdopt", true));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(secondCandidate, "id"), adoption(secondCandidate, List.of("second.txt")))).status());
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+
+            fixture.queue.skip(str(firstCandidate, "id"), "first result is intentionally not adopted");
+            assertTrue(bool(fixture.queue.preview(str(secondCandidate, "id")), "canAdopt", false));
+            assertEquals("ADOPTED", fixture.queue.adopt(str(secondCandidate, "id"), adoption(secondCandidate, List.of("second.txt"))).get("state"));
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("second result\n", Files.readString(fixture.source.resolve("second.txt")));
+        }
+    }
+
+    @Test
+    void movedPhysicalRepositoryKeepsUnknownHeadAcrossNewBindingAndRestart() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace first = fixture.changedTask("app.txt", "unconfirmed original result\n");
+            Map<String, Object> firstCandidate = fixture.accept(first);
+            fixture.interruptUnfinishedIntent(first, firstCandidate);
+            Map<String, Object> originalSnapshot = fixture.runtime.integrationSnapshot(fixture.source.toString());
+            Path moved = directory.resolve("moved integration source");
+            Files.move(fixture.source, moved);
+            fixture.source = moved.toRealPath();
+            Map<String, Object> movedBinding = fixture.catalog.nodes().saveBinding(obj(
+                "projectId", fixture.project.get("id"), "executionNodeId", fixture.project.get("executionNodeId"),
+                "name", "Moved repository binding", "path", fixture.source.toString(), "enabled", true));
+            fixture.project = obj("id", fixture.project.get("id"), "name", fixture.project.get("name"), "path", fixture.source.toString(),
+                "repositoryBindingId", movedBinding.get("id"), "executionNodeId", movedBinding.get("executionNodeId"));
+            Map<String, Object> movedSnapshot = fixture.runtime.integrationSnapshot(fixture.source.toString());
+            assertNotEquals(originalSnapshot.get("commonDirectory"), movedSnapshot.get("commonDirectory"));
+            assertEquals(originalSnapshot.get("commonDirectoryIdentity"), movedSnapshot.get("commonDirectoryIdentity"));
+            TaskWorkspace later = fixture.changedTask("second.txt", "later result after directory move\n");
+            Map<String, Object> laterCandidate = fixture.accept(later);
+            fixture.reopen();
+
+            assertEquals(firstCandidate.get("queueKey"), laterCandidate.get("queueKey"));
+            assertEquals(2L, ((Number) laterCandidate.get("queuePosition")).longValue());
+            List<Map<String, Object>> candidates = objects(fixture.queue.page(str(fixture.project, "repositoryBindingId"), 0, 50).get("candidates"));
+            assertEquals(List.of(firstCandidate.get("id"), laterCandidate.get("id")), candidates.stream().map(item -> item.get("id")).toList());
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(str(firstCandidate, "id")).get("state"));
+            Map<String, Object> blocked = fixture.queue.preview(str(laterCandidate, "id"));
+            assertEquals(firstCandidate.get("id"), blocked.get("blockerCandidateId"));
+            assertFalse(bool(blocked, "canAdopt", true));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(laterCandidate, "id"), adoption(laterCandidate, List.of("second.txt")))).status());
+            byte[] indexBefore = Files.readAllBytes(fixture.source.resolve(".git/index"));
+            Map<String, Object> targetBefore = fixture.runtime.integrationSnapshot(fixture.source.toString());
+            Map<String, Object> reconciliationPreview = fixture.queue.reconciliationPreview(str(firstCandidate, "id"), str(movedBinding, "id"));
+            Map<String, Object> input = reconciliationInput(firstCandidate, movedBinding, reconciliationPreview, "Checked the moved repository and closed the unknown write without applying files");
+            assertEquals(movedBinding.get("id"), map(reconciliationPreview, "binding").get("id"));
+            assertEquals(movedBinding.get("version"), map(reconciliationPreview, "binding").get("version"));
+            Map<String, Object> foreignProject = fixture.catalog.nodes().bindImportedProject(obj(
+                "id", id(), "name", "Foreign project at the moved repository", "path", fixture.source.toString()));
+            Map<String, Object> foreignBinding = fixture.store.get("repositoryBinding", str(foreignProject, "repositoryBindingId"));
+            Map<String, Object> foreignInput = reconciliationInput(firstCandidate, foreignBinding, reconciliationPreview,
+                "A different project cannot close the original unknown write");
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> fixture.queue.reconciliationPreview(str(firstCandidate, "id"), str(foreignBinding, "id"))).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.reconcile(str(firstCandidate, "id"), foreignInput)).status());
+            Map<String, Object> forgedVersion = reconciliationInput(firstCandidate, movedBinding, reconciliationPreview,
+                "An invented binding version cannot close the original unknown write");
+            forgedVersion.put("expectedBindingVersion", ((Number) movedBinding.get("version")).intValue() + 1);
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.reconcile(str(firstCandidate, "id"), forgedVersion)).status());
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(str(firstCandidate, "id")).get("state"));
+            assertEquals("UNKNOWN", fixture.store.get("repositoryIntegrationAttempt", str(firstCandidate, "activeAttemptId")).get("state"));
+            assertEquals(targetBefore, fixture.runtime.integrationSnapshot(fixture.source.toString()));
+            assertArrayEquals(indexBefore, Files.readAllBytes(fixture.source.resolve(".git/index")));
+
+            Map<String, Object> resolution = fixture.queue.reconcile(str(firstCandidate, "id"), input);
+
+            assertEquals("SKIPPED", resolution.get("state"));
+            assertEquals(false, resolution.get("filesWritten"));
+            assertEquals("RECONCILED", map(resolution, "attempt").get("state"));
+            assertEquals(movedBinding.get("id"), map(map(map(resolution, "attempt"), "reconciliation"), "binding").get("id"));
+            String attemptId = str(firstCandidate, "activeAttemptId");
+            fixture.reopen();
+            assertEquals("SKIPPED", fixture.candidate(str(firstCandidate, "id")).get("state"));
+            assertEquals("RECONCILED", fixture.store.get("repositoryIntegrationAttempt", attemptId).get("state"));
+            assertEquals(targetBefore, fixture.runtime.integrationSnapshot(fixture.source.toString()));
+            assertArrayEquals(indexBefore, Files.readAllBytes(fixture.source.resolve(".git/index")));
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("original second\n", Files.readString(fixture.source.resolve("second.txt")));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+            assertTrue(bool(fixture.queue.preview(str(laterCandidate, "id")), "canAdopt", false));
+        }
+    }
+
+    @Test
+    void replacementAtOriginalPathCannotBypassUnresolvedPhysicalRepositoryHead() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace first = fixture.changedTask("app.txt", "unconfirmed replaced repository result\n");
+            Map<String, Object> firstCandidate = fixture.accept(first);
+            fixture.interruptUnfinishedIntent(first, firstCandidate);
+            Map<String, Object> originalSnapshot = fixture.runtime.integrationSnapshot(fixture.source.toString());
+            Path retainedSource = directory.resolve("retained original source");
+            Files.move(fixture.source, retainedSource);
+            Files.createDirectories(fixture.source);
+            fixture.initializeSource();
+            Map<String, Object> replacementSnapshot = fixture.runtime.integrationSnapshot(fixture.source.toString());
+            assertEquals(originalSnapshot.get("commonDirectory"), replacementSnapshot.get("commonDirectory"));
+            assertNotEquals(originalSnapshot.get("commonDirectoryIdentity"), replacementSnapshot.get("commonDirectoryIdentity"));
+            fixture.project = fixture.catalog.nodes().bindImportedProject(obj("id", id(), "name", "replacement project", "path", fixture.source.toString()));
+            TaskWorkspace later = fixture.changedTask("second.txt", "replacement repository candidate\n");
+            Map<String, Object> laterCandidate = fixture.accept(later);
+            fixture.reopen();
+
+            assertNotEquals(firstCandidate.get("queueKey"), laterCandidate.get("queueKey"));
+            assertEquals(1L, ((Number) laterCandidate.get("queuePosition")).longValue());
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(str(firstCandidate, "id")).get("state"));
+            Map<String, Object> preview = fixture.queue.preview(str(laterCandidate, "id"));
+            assertEquals(firstCandidate.get("id"), preview.get("blockerCandidateId"));
+            assertFalse(bool(preview, "canAdopt", true));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(laterCandidate, "id"), adoption(laterCandidate, List.of("second.txt")))).status());
+            Map<String, Object> retainedBefore = fixture.runtime.integrationSnapshot(retainedSource.toString());
+            byte[] retainedIndex = Files.readAllBytes(retainedSource.resolve(".git/index"));
+            Map<String, Object> replacementBefore = fixture.runtime.integrationSnapshot(fixture.source.toString());
+            byte[] replacementIndex = Files.readAllBytes(fixture.source.resolve(".git/index"));
+            Map<String, Object> foreignBinding = fixture.store.get("repositoryBinding", str(fixture.project, "repositoryBindingId"));
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> fixture.queue.reconciliationPreview(str(firstCandidate, "id"), str(foreignBinding, "id"))).status());
+            Map<String, Object> originalBinding = fixture.store.get("repositoryBinding", str(firstCandidate, "repositoryBindingId"));
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> fixture.queue.reconciliationPreview(str(firstCandidate, "id"), str(originalBinding, "id"))).status());
+            Map<String, Object> retargetedOriginalBinding = fixture.catalog.nodes().saveBinding(obj(
+                "id", originalBinding.get("id"), "expectedVersion", originalBinding.get("version"),
+                "projectId", originalBinding.get("projectId"), "executionNodeId", originalBinding.get("executionNodeId"),
+                "name", originalBinding.get("name"), "path", fixture.source.toString(), "enabled", true));
+            Map<String, Object> replacementInput = reconciliationInput(firstCandidate, retargetedOriginalBinding,
+                obj("currentTarget", replacementBefore), "The original project binding now points to a replacement repository");
+            Map<String, Object> forgedReplacementVersion = obj();
+            forgedReplacementVersion.putAll(replacementInput);
+            forgedReplacementVersion.put("expectedBindingVersion", ((Number) retargetedOriginalBinding.get("version")).intValue() + 1);
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> fixture.queue.reconcile(str(firstCandidate, "id"), forgedReplacementVersion)).status());
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> fixture.queue.reconcile(str(firstCandidate, "id"), replacementInput)).status());
+            Map<String, Object> foreignInput = reconciliationInput(firstCandidate, foreignBinding,
+                obj("currentTarget", replacementBefore), "A replacement project cannot close the original unknown write");
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.reconcile(str(firstCandidate, "id"), foreignInput)).status());
+
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(str(firstCandidate, "id")).get("state"));
+            assertEquals("UNKNOWN", fixture.store.get("repositoryIntegrationAttempt", str(fixture.candidate(str(firstCandidate, "id")), "activeAttemptId")).get("state"));
+            assertEquals(replacementBefore, fixture.runtime.integrationSnapshot(fixture.source.toString()));
+            assertEquals(retainedBefore, fixture.runtime.integrationSnapshot(retainedSource.toString()));
+            assertArrayEquals(replacementIndex, Files.readAllBytes(fixture.source.resolve(".git/index")));
+            assertArrayEquals(retainedIndex, Files.readAllBytes(retainedSource.resolve(".git/index")));
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("original second\n", Files.readString(fixture.source.resolve("second.txt")));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @Test
+    void knownPhysicalRepositoryMovedIntoUnknownRepositoryPathKeepsForeignHeadBlocked() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            Path occupiedPath = fixture.source;
+            TaskWorkspace original = fixture.changedTask("app.txt", "unknown original repository result\n");
+            Map<String, Object> originalCandidate = fixture.accept(original);
+            fixture.interruptUnfinishedIntent(original, originalCandidate);
+            fixture.source = Files.createDirectories(directory.resolve("known second repository")).toRealPath();
+            fixture.initializeSource();
+            fixture.project = fixture.catalog.nodes().bindImportedProject(obj("id", id(), "name", "known second project", "path", fixture.source.toString()));
+            TaskWorkspace historical = fixture.changedTask("app.txt", "discarded historical second result\n");
+            Map<String, Object> historicalCandidate = fixture.accept(historical);
+            fixture.queue.skip(str(historicalCandidate, "id"), "This historical result must remain unapplied");
+            Map<String, Object> secondSnapshot = fixture.runtime.integrationSnapshot(fixture.source.toString());
+            assertNotEquals(originalCandidate.get("queueKey"), historicalCandidate.get("queueKey"));
+            Files.move(occupiedPath, directory.resolve("retained unknown repository"));
+            Files.move(fixture.source, occupiedPath);
+            fixture.source = occupiedPath.toRealPath();
+            fixture.project = fixture.catalog.nodes().bindImportedProject(obj("id", id(), "name", "relocated second project", "path", fixture.source.toString()));
+            TaskWorkspace later = fixture.changedTask("second.txt", "relocated known repository result\n");
+            Map<String, Object> laterCandidate = fixture.accept(later);
+            fixture.reopen();
+            Map<String, Object> before = fixture.runtime.integrationSnapshot(fixture.source.toString());
+            byte[] index = Files.readAllBytes(fixture.source.resolve(".git/index"));
+            assertEquals(secondSnapshot.get("commonDirectoryIdentity"), before.get("commonDirectoryIdentity"));
+            assertEquals(historicalCandidate.get("queueKey"), laterCandidate.get("queueKey"));
+            assertEquals(2L, ((Number) laterCandidate.get("queuePosition")).longValue());
+
+            Map<String, Object> preview = fixture.queue.preview(str(laterCandidate, "id"));
+
+            assertNotEquals(originalCandidate.get("queueKey"), laterCandidate.get("queueKey"));
+            assertEquals(originalCandidate.get("id"), preview.get("blockerCandidateId"));
+            assertFalse(bool(preview, "canAdopt", true));
+            Map<String, Object> page = fixture.queue.page(str(fixture.project, "repositoryBindingId"), 1, 1);
+            assertEquals(List.of(laterCandidate.get("id")), objects(page.get("candidates")).stream().map(item -> item.get("id")).toList());
+            List<Map<String, Object>> blockers = objects(page.get("blockingCandidates"));
+            assertEquals(List.of(originalCandidate.get("id")), blockers.stream().map(item -> item.get("id")).toList());
+            assertEquals("ADOPTION_UNKNOWN", blockers.getFirst().get("state"));
+            assertEquals(originalCandidate.get("taskId"), blockers.getFirst().get("taskId"));
+            assertEquals(originalCandidate.get("queueKey"), blockers.getFirst().get("queueKey"));
+            assertNotEquals(page.get("queueKey"), blockers.getFirst().get("queueKey"));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(laterCandidate, "id"), adoption(laterCandidate, List.of("second.txt")))).status());
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(str(originalCandidate, "id")).get("state"));
+            assertEquals("SKIPPED", fixture.candidate(str(historicalCandidate, "id")).get("state"));
+            assertEquals(before, fixture.runtime.integrationSnapshot(fixture.source.toString()));
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("original second\n", Files.readString(fixture.source.resolve("second.txt")));
+            assertArrayEquals(index, Files.readAllBytes(fixture.source.resolve(".git/index")));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"EMPTY", "NULL", "STRING", "MIXED", "DUPLICATE", "FOREIGN", "STRING_REVIEW", "UNKNOWN_FIELD"})
+    void malformedSelectionCannotExpandToAllFilesOrWriteAnything(String malformed) throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.changedTask("app.txt", "agent result\n");
+            Map<String, Object> candidate = fixture.accept(task);
+            Map<String, Object> before = fixture.runtime.integrationSnapshot(fixture.source.toString());
+            Map<String, Object> input = adoption(candidate, List.of("app.txt"));
+            switch (malformed) {
+                case "EMPTY" -> input.put("paths", List.of());
+                case "NULL" -> input.put("paths", null);
+                case "STRING" -> input.put("paths", "app.txt");
+                case "MIXED" -> input.put("paths", List.of("app.txt", 42));
+                case "DUPLICATE" -> input.put("paths", List.of("app.txt", "app.txt"));
+                case "FOREIGN" -> input.put("paths", List.of("second.txt"));
+                case "STRING_REVIEW" -> input.put("confirmReview", "true");
+                case "UNKNOWN_FIELD" -> input.put("force", true);
+                default -> throw new IllegalArgumentException("Unknown malformed selection fixture");
+            }
+
+            assertEquals(400, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(candidate, "id"), input)).status());
+
+            assertEquals(before, fixture.runtime.integrationSnapshot(fixture.source.toString()));
+            assertEquals("PENDING", fixture.candidate(str(candidate, "id")).get("state"));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+            assertTrue(fixture.store.list("repositoryIntegrationAttempt").isEmpty());
+        }
+    }
+
+    @Test
+    void partialAdoptionPreservesStagingAndUnselectedFilesAndCanContinue() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            Files.writeString(fixture.source.resolve("app.txt"), "user staged app\n");
+            git(fixture.source, "add", "app.txt");
+            Files.writeString(fixture.source.resolve("app.txt"), "user unstaged app\n");
+            Files.writeString(fixture.source.resolve("notes.txt"), "user untracked notes\n");
+            String staged = git(fixture.source, "diff", "--cached", "--binary");
+            byte[] originalIndex = Files.readAllBytes(fixture.source.resolve(".git/index"));
+            TaskWorkspace task = fixture.start(fixture.project, true);
+            Files.writeString(task.workspace().resolve("app.txt"), "agent selected app\n");
+            Files.writeString(task.workspace().resolve("second.txt"), "agent remaining second\n");
+            fixture.finish(task);
+            Map<String, Object> candidate = fixture.accept(task);
+
+            Map<String, Object> partial = fixture.queue.adopt(str(candidate, "id"), adoption(candidate, List.of("app.txt")));
+
+            assertEquals("PARTIALLY_ADOPTED", partial.get("state"));
+            Map<String, Object> remaining = fixture.candidate(str(candidate, "id"));
+            assertEquals(List.of("app.txt"), strings(remaining.get("adoptedPaths")));
+            assertEquals(List.of("second.txt"), strings(remaining.get("remainingPaths")));
+            assertEquals("agent selected app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("original second\n", Files.readString(fixture.source.resolve("second.txt")));
+            assertEquals("user untracked notes\n", Files.readString(fixture.source.resolve("notes.txt")));
+            assertEquals(staged, git(fixture.source, "diff", "--cached", "--binary"));
+            assertArrayEquals(originalIndex, Files.readAllBytes(fixture.source.resolve(".git/index")));
+            assertTrue(bool(fixture.queue.preview(str(candidate, "id")), "canAdopt", false));
+
+            Map<String, Object> completed = fixture.queue.adopt(str(candidate, "id"), adoption(remaining, List.of("second.txt")));
+
+            assertEquals("ADOPTED", completed.get("state"));
+            assertEquals("REQUIRED", completed.get("revalidation"));
+            assertEquals(List.of("app.txt", "second.txt"), strings(map(completed, "candidate").get("adoptedPaths")));
+            assertEquals("agent remaining second\n", Files.readString(fixture.source.resolve("second.txt")));
+            assertEquals("user untracked notes\n", Files.readString(fixture.source.resolve("notes.txt")));
+            assertArrayEquals(originalIndex, Files.readAllBytes(fixture.source.resolve(".git/index")));
+        }
+    }
+
+    @Test
+    void differentStartRefReportsFileConflictsAndAllowsIndependentPartialAdoption() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            git(fixture.source, "switch", "-c", "alternate-baseline");
+            Files.writeString(fixture.source.resolve("app.txt"), "different branch baseline\n");
+            git(fixture.source, "add", "app.txt");
+            git(fixture.source, "commit", "-m", "alternate baseline for integration");
+            git(fixture.source, "switch", "main");
+            TaskWorkspace task = fixture.start(fixture.project, false, "refs/heads/alternate-baseline");
+            assertEquals("different branch baseline\n", Files.readString(task.workspace().resolve("app.txt")));
+            Files.writeString(task.workspace().resolve("app.txt"), "result on different baseline\n");
+            Files.writeString(task.workspace().resolve("second.txt"), "independent second result\n");
+            fixture.finish(task);
+            Map<String, Object> candidate = fixture.accept(task);
+            Map<String, Object> before = fixture.runtime.integrationSnapshot(fixture.source.toString());
+            byte[] index = Files.readAllBytes(fixture.source.resolve(".git/index"));
+
+            Map<String, Object> preview = fixture.queue.preview(str(candidate, "id"));
+
+            assertTrue(bool(preview, "canAdopt", false));
+            assertTrue(objects(preview.get("conflicts")).isEmpty());
+            assertEquals(List.of("second.txt"), strings(preview.get("adoptablePaths")));
+            List<Map<String, Object>> fileConflicts = objects(preview.get("fileConflicts"));
+            assertEquals(List.of("app.txt"), fileConflicts.stream().map(item -> str(item, "path")).toList());
+            assertTrue(fileConflicts.stream().allMatch(item -> !str(item, "reason").isBlank()));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(candidate, "id"), adoption(candidate, List.of("app.txt")))).status());
+            assertEquals(before, fixture.runtime.integrationSnapshot(fixture.source.toString()));
+            assertTrue(fixture.store.list("repositoryIntegrationAttempt").isEmpty());
+            assertEquals("PENDING", fixture.candidate(str(candidate, "id")).get("state"));
+
+            Map<String, Object> partial = fixture.queue.adopt(str(candidate, "id"), adoption(candidate, List.of("second.txt")));
+
+            assertEquals("PARTIALLY_ADOPTED", partial.get("state"));
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("independent second result\n", Files.readString(fixture.source.resolve("second.txt")));
+            assertArrayEquals(index, Files.readAllBytes(fixture.source.resolve(".git/index")));
+            Map<String, Object> remaining = fixture.candidate(str(candidate, "id"));
+            assertEquals(List.of("second.txt"), strings(remaining.get("adoptedPaths")));
+            assertEquals(List.of("app.txt"), strings(remaining.get("remainingPaths")));
+            Map<String, Object> remainingPreview = fixture.queue.preview(str(candidate, "id"));
+            assertFalse(bool(remainingPreview, "canAdopt", true));
+            assertTrue(strings(remainingPreview.get("adoptablePaths")).isEmpty());
+            assertEquals(List.of("app.txt"), objects(remainingPreview.get("fileConflicts")).stream().map(item -> str(item, "path")).toList());
+            Map<String, Object> afterPartial = fixture.runtime.integrationSnapshot(fixture.source.toString());
+            int calls = fixture.runtime.integrationCalls.get();
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(candidate, "id"), adoption(remaining, List.of("app.txt")))).status());
+            assertEquals(afterPartial, fixture.runtime.integrationSnapshot(fixture.source.toString()));
+            assertEquals(calls, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @Test
+    void previewPersistsStaleWhenTargetChanges() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.changedTask("app.txt", "agent app\n");
+            Map<String, Object> candidate = fixture.accept(task);
+            Files.writeString(fixture.source.resolve("second.txt"), "user changed target\n");
+
+            Map<String, Object> preview = fixture.queue.preview(str(candidate, "id"));
+
+            assertEquals("STALE", preview.get("state"));
+            assertFalse(bool(preview, "canAdopt", true));
+            assertFalse(objects(preview.get("conflicts")).isEmpty());
+            assertEquals("STALE", fixture.candidate(str(candidate, "id")).get("state"));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(candidate, "id"), adoption(candidate, List.of("app.txt")))).status());
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("user changed target\n", Files.readString(fixture.source.resolve("second.txt")));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @Test
+    void revokedBindingPreventsOriginalRepositoryWrites() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.changedTask("app.txt", "agent app\n");
+            Map<String, Object> candidate = fixture.accept(task);
+            Map<String, Object> binding = fixture.store.get("repositoryBinding", str(fixture.project, "repositoryBindingId"));
+            binding.put("enabled", false);
+            fixture.store.put("repositoryBinding", binding);
+
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(candidate, "id"), adoption(candidate, List.of("app.txt")))).status());
+
+            assertEquals("STALE", fixture.candidate(str(candidate, "id")).get("state"));
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @Test
+    void filePreviewReadsOriginalCheckpointTextAndHashesAfterWorkspacesChange() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.start(fixture.project, false);
+            String resultText = "任务已验收的完整内容\n";
+            Files.writeString(task.workspace().resolve("app.txt"), resultText);
+            Files.writeString(task.workspace().resolve("added.txt"), "新增文件内容\n");
+            Files.write(task.workspace().resolve("binary.dat"), new byte[] {0, -1, 13, 10});
+            Files.delete(task.workspace().resolve("second.txt"));
+            fixture.finish(task);
+            Map<String, Object> candidate = fixture.accept(task);
+            Files.writeString(task.workspace().resolve("app.txt"), "later isolated workspace change\n");
+            Files.writeString(fixture.source.resolve("app.txt"), "later user target change\n");
+
+            Map<String, Object> preview = fixture.queue.filePreview(str(candidate, "id"), "app.txt");
+
+            assertEquals(candidate.get("id"), preview.get("candidateId"));
+            assertEquals("app.txt", preview.get("path"));
+            assertEquals("UTF8_TEXT", map(preview, "before").get("format"));
+            assertEquals("original app\n", map(preview, "before").get("text"));
+            assertEquals(sha256("original app\n"), map(preview, "before").get("sha256"));
+            assertEquals("UTF8_TEXT", map(preview, "after").get("format"));
+            assertEquals(resultText, map(preview, "after").get("text"));
+            assertEquals(sha256(resultText), map(preview, "after").get("sha256"));
+            Map<String, Object> added = fixture.queue.filePreview(str(candidate, "id"), "added.txt");
+            assertEquals("ABSENT", map(added, "before").get("format"));
+            assertEquals("新增文件内容\n", map(added, "after").get("text"));
+            Map<String, Object> deleted = fixture.queue.filePreview(str(candidate, "id"), "second.txt");
+            assertEquals("original second\n", map(deleted, "before").get("text"));
+            assertEquals("ABSENT", map(deleted, "after").get("format"));
+            Map<String, Object> binary = fixture.queue.filePreview(str(candidate, "id"), "binary.dat");
+            assertEquals("BINARY", map(binary, "after").get("format"));
+            assertFalse(map(binary, "after").containsKey("text"));
+            assertEquals(404, assertThrows(ApiException.class, () -> fixture.queue.filePreview(str(candidate, "id"), "../app.txt")).status());
+            assertEquals("later user target change\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @Test
+    void interruptedRealWriteRetainsProgressAndBlocksLaterCandidateAfterRestart() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace first = fixture.start(fixture.project, false);
+            Files.writeString(first.workspace().resolve("app.txt"), "partially written app\n");
+            Files.writeString(first.workspace().resolve("second.txt"), "unwritten second\n");
+            fixture.finish(first);
+            Map<String, Object> candidate = fixture.accept(first);
+            TaskWorkspace later = fixture.changedTask("second.txt", "later result\n");
+            Map<String, Object> laterCandidate = fixture.accept(later);
+            fixture.runtime.failAfterFirstWrite = true;
+
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(candidate, "id"), adoption(candidate, List.of("app.txt", "second.txt")))).status());
+
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(str(candidate, "id")).get("state"));
+            assertEquals("partially written app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("original second\n", Files.readString(fixture.source.resolve("second.txt")));
+            Map<String, Object> attempt = fixture.store.list("repositoryIntegrationAttempt").getFirst();
+            assertEquals("UNKNOWN", attempt.get("state"));
+            assertEquals(List.of("app.txt"), strings(attempt.get("attemptedPaths")));
+            assertEquals(List.of("app.txt"), strings(attempt.get("writtenPaths")));
+            fixture.reopen();
+
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(str(candidate, "id")).get("state"));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+            Map<String, Object> preview = fixture.queue.preview(str(laterCandidate, "id"));
+            assertEquals(candidate.get("id"), preview.get("blockerCandidateId"));
+            assertFalse(bool(preview, "canAdopt", true));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.skip(str(candidate, "id"), "cannot discard unknown effects")).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(candidate, "id"), adoption(candidate, List.of("second.txt")))).status());
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"BINDING_REVOKED", "TARGET_CHANGED"})
+    void mutationAfterRuntimeReturnsKeepsAttemptUnknownAndHeadBlocked(String mutation) throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace first = fixture.changedTask("app.txt", "written before final receipt\n");
+            Map<String, Object> candidate = fixture.accept(first);
+            TaskWorkspace later = fixture.changedTask("second.txt", "later queued result\n");
+            Map<String, Object> laterCandidate = fixture.accept(later);
+            fixture.runtime.afterApply = () -> {
+                if ("BINDING_REVOKED".equals(mutation)) {
+                    Map<String, Object> binding = fixture.store.get("repositoryBinding", str(fixture.project, "repositoryBindingId"));
+                    binding.put("enabled", false);
+                    fixture.store.put("repositoryBinding", binding);
+                } else {
+                    try {
+                        Files.writeString(fixture.source.resolve("second.txt"), "user changed after runtime return\n");
+                    } catch (IOException exception) {
+                        throw new UncheckedIOException(exception);
+                    }
+                }
+            };
+
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(candidate, "id"), adoption(candidate, List.of("app.txt")))).status());
+
+            assertEquals("written before final receipt\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("BINDING_REVOKED".equals(mutation) ? "original second\n" : "user changed after runtime return\n", Files.readString(fixture.source.resolve("second.txt")));
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(str(candidate, "id")).get("state"));
+            Map<String, Object> attempt = fixture.store.list("repositoryIntegrationAttempt").getFirst();
+            assertEquals("UNKNOWN", attempt.get("state"));
+            assertEquals(List.of("app.txt"), strings(attempt.get("attemptedPaths")));
+            assertEquals(List.of("app.txt"), strings(attempt.get("writtenPaths")));
+            assertEquals(1, fixture.runtime.integrationCalls.get());
+            fixture.reopen();
+
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(str(candidate, "id")).get("state"));
+            assertEquals("UNKNOWN", fixture.store.get("repositoryIntegrationAttempt", str(attempt, "id")).get("state"));
+            Map<String, Object> preview = fixture.queue.preview(str(laterCandidate, "id"));
+            assertEquals(candidate.get("id"), preview.get("blockerCandidateId"));
+            assertFalse(bool(preview, "canAdopt", true));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(laterCandidate, "id"), adoption(laterCandidate, List.of("second.txt")))).status());
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @Test
+    void restartConvertsUnfinishedIntentToUnknownWithoutReplaying() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.changedTask("app.txt", "agent app\n");
+            Map<String, Object> candidate = fixture.accept(task);
+            Map<String, Object> attempt = obj("id", id(), "candidateId", candidate.get("id"), "taskId", task.id(),
+                "queueKey", candidate.get("queueKey"), "state", "ADOPTING", "createdAt", now(),
+                "attemptedPaths", List.of("app.txt"), "writtenPaths", List.of(), "ownerCoreSessionId", fixture.store.coreSessionId());
+            candidate.putAll(obj("state", "ADOPTING", "activeAttemptId", attempt.get("id")));
+            fixture.store.commitRecords(Map.of("repositoryIntegrationCandidate", List.of(candidate), "repositoryIntegrationAttempt", List.of(attempt)), task.id(), null, "");
+
+            fixture.reopen();
+
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(str(candidate, "id")).get("state"));
+            assertEquals("UNKNOWN", fixture.store.get("repositoryIntegrationAttempt", str(attempt, "id")).get("state"));
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @Test
+    void manualReconciliationRequiresCurrentSnapshotAndClosesUnknownWithoutWriting() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace first = fixture.changedTask("app.txt", "unconfirmed first result\n");
+            Map<String, Object> candidate = fixture.accept(first);
+            TaskWorkspace later = fixture.changedTask("second.txt", "later result\n");
+            Map<String, Object> laterCandidate = fixture.accept(later);
+            Map<String, Object> attempt = obj("id", id(), "candidateId", candidate.get("id"), "taskId", first.id(),
+                "queueKey", candidate.get("queueKey"), "state", "ADOPTING", "createdAt", now(),
+                "attemptedPaths", List.of("app.txt"), "writtenPaths", List.of(), "ownerCoreSessionId", fixture.store.coreSessionId());
+            candidate.putAll(obj("state", "ADOPTING", "activeAttemptId", attempt.get("id")));
+            fixture.store.commitRecords(Map.of("repositoryIntegrationCandidate", List.of(candidate), "repositoryIntegrationAttempt", List.of(attempt)), first.id(), null, "");
+            fixture.reopen();
+            Map<String, Object> binding = fixture.store.get("repositoryBinding", str(candidate, "repositoryBindingId"));
+            Map<String, Object> preview = fixture.queue.reconciliationPreview(str(candidate, "id"), str(binding, "id"));
+            Map<String, Object> input = reconciliationInput(candidate, binding, preview,
+                "All original paths were checked; leave the remaining result unapplied");
+            assertEquals("CLOSE_REMAINING_WITHOUT_WRITING", preview.get("resolution"));
+            assertEquals(candidate.get("id"), fixture.queue.preview(str(laterCandidate, "id")).get("blockerCandidateId"));
+            Map<String, Object> missingNote = obj("bindingId", binding.get("id"), "expectedBindingVersion", binding.get("version"),
+                "expectedAttemptId", attempt.get("id"), "expectedTargetSnapshot", preview.get("currentTarget"), "filesChecked", true);
+            assertEquals(400, assertThrows(ApiException.class, () -> fixture.queue.reconcile(str(candidate, "id"), missingNote)).status());
+            for (String field : List.of("bindingId", "expectedBindingVersion")) {
+                Map<String, Object> missingBindingField = obj();
+                missingBindingField.putAll(input);
+                missingBindingField.remove(field);
+                assertEquals(400, assertThrows(ApiException.class, () -> fixture.queue.reconcile(str(candidate, "id"), missingBindingField)).status());
+            }
+            for (Object invalidVersion : List.of(0, -1, 1.5, "1")) {
+                Map<String, Object> invalidBindingVersion = obj();
+                invalidBindingVersion.putAll(input);
+                invalidBindingVersion.put("expectedBindingVersion", invalidVersion);
+                assertEquals(400, assertThrows(ApiException.class, () -> fixture.queue.reconcile(str(candidate, "id"), invalidBindingVersion)).status());
+            }
+            input.put("filesChecked", "true");
+            assertEquals(400, assertThrows(ApiException.class, () -> fixture.queue.reconcile(str(candidate, "id"), input)).status());
+            input.put("filesChecked", true);
+            input.put("expectedAttemptId", id());
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.reconcile(str(candidate, "id"), input)).status());
+            input.put("expectedAttemptId", attempt.get("id"));
+            Files.writeString(fixture.source.resolve("second.txt"), "user changed after inspection\n");
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.reconcile(str(candidate, "id"), input)).status());
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(str(candidate, "id")).get("state"));
+            Files.writeString(fixture.source.resolve("second.txt"), "original second\n");
+            input.put("expectedTargetSnapshot", fixture.queue.reconciliationPreview(str(candidate, "id"), str(binding, "id")).get("currentTarget"));
+            Map<String, Object> before = fixture.runtime.integrationSnapshot(fixture.source.toString());
+
+            Map<String, Object> resolution = fixture.queue.reconcile(str(candidate, "id"), input);
+
+            assertEquals("SKIPPED", resolution.get("state"));
+            assertEquals(false, resolution.get("filesWritten"));
+            assertEquals("RECONCILED", map(resolution, "attempt").get("state"));
+            assertEquals("USER", map(map(resolution, "attempt"), "reconciliation").get("actor"));
+            assertEquals(before, fixture.runtime.integrationSnapshot(fixture.source.toString()));
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+            assertEquals("", fixture.queue.preview(str(laterCandidate, "id")).get("blockerCandidateId"));
+            assertTrue(bool(fixture.queue.preview(str(laterCandidate, "id")), "canAdopt", false));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.reconcile(str(candidate, "id"), input)).status());
+        }
+    }
+
+    private String sha256(String text) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private List<String> paths(Map<String, Object> candidate) {
+        return objects(candidate.get("changedPaths")).stream().map(item -> str(item, "path")).toList();
+    }
+
+    private Map<String, Object> adoption(Map<String, Object> candidate, List<String> paths) {
+        return obj("expectedTargetVersion", map(map(candidate, "targetSnapshot"), "source").get("version"), "paths", paths, "confirmReview", true);
+    }
+
+    private Map<String, Object> reconciliationInput(Map<String, Object> candidate, Map<String, Object> binding,
+            Map<String, Object> preview, String note) {
+        return obj("bindingId", binding.get("id"), "expectedBindingVersion", binding.get("version"),
+            "expectedAttemptId", candidate.get("activeAttemptId"), "expectedTargetSnapshot", preview.get("currentTarget"),
+            "filesChecked", true, "note", note);
+    }
+
+    private record TaskWorkspace(String id, Path workspace, String initialCheckpointId) { }
+
+    private final class Fixture implements AutoCloseable {
+        Path source = Files.createDirectories(directory.resolve("中文 integration source")).toRealPath();
+        final Path data = directory.resolve("data");
+        Map<String, Object> project;
+        ExecutionStore store;
+        FaultRuntime runtime;
+        WorkbenchCatalog catalog;
+        CheckpointLedger checkpoints;
+        RepositoryIntegrationQueue queue;
+
+        Fixture() throws Exception {
+            initializeSource();
+            open();
+            project = catalog.importProject(obj("name", "integration source", "path", source.toString()));
+        }
+
+        void initializeSource() throws Exception {
+            git(source, "init", "--initial-branch=main");
+            git(source, "config", "user.name", "Integration Fixture");
+            git(source, "config", "user.email", "integration@example.invalid");
+            Files.writeString(source.resolve(".gitattributes"), "* text eol=lf\n");
+            Files.writeString(source.resolve("app.txt"), "original app\n");
+            Files.writeString(source.resolve("second.txt"), "original second\n");
+            git(source, "add", ".");
+            git(source, "commit", "-m", "original integration fixture");
+        }
+
+        void open() throws Exception {
+            store = new ExecutionStore(mapper, data.toString());
+            runtime = new FaultRuntime(data);
+            catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+            checkpoints = new CheckpointLedger(store, catalog, runtime);
+            queue = new RepositoryIntegrationQueue(store, runtime, catalog.nodes());
+            queue.recover();
+        }
+
+        void reopen() throws Exception {
+            store.close();
+            open();
+        }
+
+        TaskWorkspace start(Map<String, Object> selectedProject, boolean includeChanges) throws Exception {
+            return start(selectedProject, includeChanges, "HEAD");
+        }
+
+        TaskWorkspace start(Map<String, Object> selectedProject, boolean includeChanges, String ref) throws Exception {
+            String taskId = id();
+            Map<String, Object> execution = catalog.nodes().snapshot(str(selectedProject, "id"),
+                obj("repositoryBindingId", selectedProject.get("repositoryBindingId")), 1);
+            String sourcePath = str(execution, "sourcePath");
+            Map<String, Object> selection = runtime.selectWorkspace(sourcePath, obj("strategy", "CLONE", "ref", ref), includeChanges, 1);
+            Map<String, Object> task = obj("id", taskId, "projectId", selectedProject.get("id"), "title", "integration task", "goal", "integration " + taskId,
+                "state", "RUNNING", "execution", execution, "taskExecutionId", id(), "dispatchActionId", id(), "workspaceSelection", selection,
+                "context", List.of(), "plan", List.of(), "evidence", List.of(), "budget", obj(), "createdAt", now(), "updatedAt", now());
+            task.putAll(runtime.prepareSelected(sourcePath, taskId, includeChanges, selection));
+            store.createTask(task);
+            Map<String, Object> baseline = checkpoints.capture(taskId, "WORKSPACE_READY", "prepare", "");
+            assertEquals("READY", baseline.get("status"));
+            return new TaskWorkspace(taskId, Path.of(str(task, "workspace")), str(baseline, "id"));
+        }
+
+        TaskWorkspace changedTask(String path, String content) throws Exception {
+            TaskWorkspace task = start(project, false);
+            Files.writeString(task.workspace().resolve(path), content);
+            finish(task);
+            return task;
+        }
+
+        void finish(TaskWorkspace task) {
+            store.editTask(task.id(), value -> value.putAll(obj("state", "AWAITING_ACCEPTANCE", "version", runtime.fingerprint(task.workspace().toString()))), null, "");
+            assertEquals("READY", checkpoints.capture(task.id(), "EXECUTION_END", "delivery", "").get("status"));
+        }
+
+        Map<String, Object> accept(TaskWorkspace task) {
+            synchronized (store) {
+                Map<String, Object> accepted = task(task);
+                accepted.putAll(obj("state", "COMPLETED", "acceptedAt", now(), "acceptanceRecord", obj("id", id(), "version", accepted.get("version"), "actor", "USER", "createdAt", now())));
+                Map<String, List<Map<String, Object>>> records = queue.acceptanceRecords(accepted);
+                records.put("task", List.of(accepted));
+                store.commitRecords(records, task.id(), "ACCEPTED", "User accepted the fixed result and queued its candidate");
+                return candidate(str(accepted, "repositoryIntegrationCandidateId"));
+            }
+        }
+
+        void interruptUnfinishedIntent(TaskWorkspace task, Map<String, Object> candidate) throws Exception {
+            Map<String, Object> attempt = obj("id", id(), "candidateId", candidate.get("id"), "taskId", task.id(),
+                "queueKey", candidate.get("queueKey"), "state", "ADOPTING", "createdAt", now(),
+                "attemptedPaths", List.of("app.txt"), "writtenPaths", List.of(), "ownerCoreSessionId", store.coreSessionId());
+            candidate.putAll(obj("state", "ADOPTING", "activeAttemptId", attempt.get("id")));
+            store.commitRecords(Map.of("repositoryIntegrationCandidate", List.of(candidate), "repositoryIntegrationAttempt", List.of(attempt)), task.id(), null, "");
+            reopen();
+            assertEquals("ADOPTION_UNKNOWN", candidate(str(candidate, "id")).get("state"));
+        }
+
+        Map<String, Object> task(TaskWorkspace task) { return store.get("task", task.id()); }
+
+        Map<String, Object> candidate(String candidateId) { return store.get("repositoryIntegrationCandidate", candidateId); }
+
+        @Override
+        public void close() throws Exception { store.close(); }
+    }
+
+    private final class FaultRuntime extends WorkspaceRuntime {
+        final AtomicInteger integrationCalls = new AtomicInteger();
+        boolean failAfterFirstWrite;
+        Runnable afterApply = () -> { };
+
+        FaultRuntime(Path data) { super(mapper, data.toString()); }
+
+        @Override
+        public Map<String, Object> applyIntegrationFiles(String source, List<Map<String, Object>> changes, List<String> paths,
+                Map<String, Object> expected, Consumer<Map<String, Object>> progress) {
+            integrationCalls.incrementAndGet();
+            Map<String, Object> result = super.applyIntegrationFiles(source, changes, paths, expected, value -> {
+                progress.accept(value);
+                if (failAfterFirstWrite && !strings(value.get("writtenPaths")).isEmpty()) throw new IllegalStateException("Controlled interruption after first actual file write");
+            });
+            afterApply.run();
+            return result;
+        }
+    }
+
+    private String git(Path workingDirectory, String... arguments) throws Exception {
+        List<String> command = new ArrayList<>(List.of("git", "--no-optional-locks", "-c", "core.hooksPath=/dev/null", "-c", "core.autocrlf=false"));
+        command.addAll(List.of(arguments));
+        Process process = new ProcessBuilder(command).directory(workingDirectory.toFile()).redirectErrorStream(true).start();
+        process.getOutputStream().close();
+        if (!process.waitFor(20, TimeUnit.SECONDS)) {
+            process.destroyForcibly();
+            process.waitFor(5, TimeUnit.SECONDS);
+            throw new IllegalStateException("Integration fixture Git timed out");
+        }
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals(0, process.exitValue(), output);
+        return output;
+    }
+}

@@ -26,6 +26,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileStore;
 import java.nio.file.FileSystems;
 import java.nio.file.FileVisitResult;
@@ -37,6 +38,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -46,6 +48,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -158,6 +161,261 @@ public class WorkspaceRuntime {
      * 分支列表与当前源内容来自实际仓库，供用户选择并检查过期提交。
      */
     public Map<String, Object> workspaceOptions(String projectPath) { return workspaces.options(projectPath); }
+
+    /**
+     * 读取仓库当前身份和 Git 内容版本，供整合队列在组合及采纳前复核。
+     */
+    public Map<String, Object> integrationSnapshot(String projectPath) { return workspaces.integrationSnapshot(projectPath); }
+
+    /**
+     * 采纳预览核对同一目标版本中的全部选中文件及对象，仅读取原项目。
+     */
+    public Map<String, Object> previewIntegrationFiles(String projectPath, List<Map<String, Object>> changes, List<String> paths,
+            Map<String, Object> expectedSnapshot) {
+        requireIntegrationSnapshot(projectPath, expectedSnapshot);
+        try {
+            List<IntegrationFile> selected = prepareIntegrationFiles(projectRoot(projectPath), changes, paths);
+            requireIntegrationSnapshot(projectPath, expectedSnapshot);
+            return object("canApply", true, "paths", selected.stream().map(IntegrationFile::path).toList());
+        } catch (IOException exception) {
+            throw new IllegalStateException("候选文件预检未能完整读取，原项目未写入", exception);
+        }
+    }
+
+    /**
+     * 将候选检查点中的指定文件写入原仓库工作树；调用方负责持有仓库队列串行保护。
+     * 完整快照和内容先核验，进度回调先持久保存意图。
+     */
+    public Map<String, Object> applyIntegrationFiles(String projectPath, List<Map<String, Object>> changes, List<String> paths,
+            Map<String, Object> expectedSnapshot, Consumer<Map<String, Object>> progress) {
+        Objects.requireNonNull(progress);
+        requireIntegrationSnapshot(projectPath, expectedSnapshot);
+        Path root = projectRoot(projectPath);
+        List<String> attempted = new ArrayList<>(), written = new ArrayList<>();
+        boolean writeIntentSaved = false;
+        try {
+            WorkspaceContentSnapshot original = contentSnapshot(root.toString());
+            List<IntegrationFile> selected = prepareIntegrationFiles(root, changes, paths);
+            if (!original.version().equals(str(map(expectedSnapshot, "source"), "version", "")))
+                throw new ApiException(409, "采纳预检期间目标内容已变化");
+            requireIntegrationSnapshot(projectPath, expectedSnapshot);
+            Map<String, Object> latest = expectedSnapshot;
+            for (IntegrationFile file : selected) {
+                String name = file.path();
+                attempted.add(name);
+                writeIntentSaved = true;
+                progress.accept(integrationProgress("WRITING", attempted, written));
+                requireIntegrationSnapshot(projectPath, latest);
+                Path destination = safePath(root, name, false);
+                requireIntegrationBefore(root, file, selected);
+                if (!file.afterExists()) {
+                    Files.deleteIfExists(destination);
+                    removeEmptyIntegrationParents(root, destination.getParent());
+                } else {
+                    if (Files.isDirectory(destination, LinkOption.NOFOLLOW_LINKS)) removeIntegrationDirectory(root, destination);
+                    createIntegrationParents(root, destination.getParent());
+                    safePath(root, name, false);
+                    writeAtomic(destination, file.bytes());
+                    if (!WINDOWS) {
+                        Set<PosixFilePermission> permissions = new HashSet<>(file.permissions().isEmpty() ? Files.getPosixFilePermissions(destination) : file.permissions());
+                        Set<PosixFilePermission> executable = Set.of(PosixFilePermission.OWNER_EXECUTE, PosixFilePermission.GROUP_EXECUTE, PosixFilePermission.OTHERS_EXECUTE);
+                        if (file.afterExecutable()) permissions.addAll(executable); else permissions.removeAll(executable);
+                        Files.setPosixFilePermissions(destination, permissions);
+                    }
+                }
+                if (!fileSha256(destination).equals(file.afterExists() ? file.afterSha256() : ""))
+                    throw new ApiException(409, "采纳后文件核对失败：" + name);
+                if (!WINDOWS && file.afterExists() && Files.isExecutable(destination) != file.afterExecutable())
+                    throw new ApiException(409, "采纳后文件执行位核对失败：" + name);
+                written.add(name);
+                latest = integrationSnapshot(projectPath);
+                requireIntegrationRepositoryUnchanged(expectedSnapshot, latest);
+                requireIntegrationContent(root, original, selected, written);
+                progress.accept(integrationProgress("WRITING", attempted, written));
+            }
+            requireIntegrationSnapshot(projectPath, latest);
+            return object("sourcePath", root.toString(), "version", str(map(latest, "source"), "version", ""), "snapshot", latest,
+                "attemptedPaths", List.copyOf(attempted), "writtenPaths", List.copyOf(written));
+        } catch (IOException | RuntimeException exception) {
+            if (writeIntentSaved) throw new IntegrationWriteException(integrationProgress("UNKNOWN", attempted, written), exception);
+            if (exception instanceof RuntimeException runtimeException) throw runtimeException;
+            throw new IllegalStateException("仓库整合写入中断，现场可能部分完成，请先核对目标目录", exception);
+        }
+    }
+
+    /**
+     * 写入已有持久意图后发生异常，调用方必须保留原进度并阻塞自动重试。
+     */
+    public static final class IntegrationWriteException extends IllegalStateException {
+        private final Map<String, Object> progress;
+
+        IntegrationWriteException(Map<String, Object> progress, Throwable cause) {
+            super("仓库整合写入结果未知，请核对原目录和已尝试路径", cause);
+            this.progress = Map.copyOf(progress);
+        }
+
+        public Map<String, Object> progress() { return progress; }
+    }
+
+    private List<IntegrationFile> prepareIntegrationFiles(Path root, List<Map<String, Object>> changes, List<String> paths) throws IOException {
+        if (paths == null || paths.isEmpty() || paths.size() > 100 || new HashSet<>(paths).size() != paths.size())
+            throw new ApiException(400, "采纳文件数量或路径无效");
+        Map<String, Map<String, Object>> byPath = new LinkedHashMap<>();
+        for (Map<String, Object> change : changes) {
+            String name = str(change, "path", "");
+            if (byPath.put(name, change) != null) throw new ApiException(400, "候选包含重复路径");
+        }
+        List<IntegrationFile> selected = new ArrayList<>();
+        Set<Path> destinations = new HashSet<>();
+        for (String name : paths) {
+            Map<String, Object> change = byPath.get(name);
+            if (change == null) throw new ApiException(400, "采纳路径不属于候选差异：" + name);
+            Path destination = safePath(root, name, false);
+            if (destination.equals(root) || !name.equals(root.relativize(destination).toString().replace('\\', '/')) || sensitive(name) || !destinations.add(destination))
+                throw new ApiException(400, "候选路径不规范、重复或属于受保护文件：" + name);
+            boolean beforeExists = bool(change, "beforeExists", false), afterExists = bool(change, "afterExists", false);
+            if (!beforeExists && !afterExists) throw new ApiException(400, "候选没有可采纳的文件变化：" + name);
+            String beforeSha256 = str(change, "beforeSha256", ""), afterSha256 = str(change, "afterSha256", "");
+            if (beforeExists && !beforeSha256.matches("[0-9a-f]{64}") || afterExists && !afterSha256.matches("[0-9a-f]{64}"))
+                throw new ApiException(400, "候选文件缺少完整摘要：" + name);
+            byte[] bytes = afterExists ? checkpointBlobBytes(str(change, "afterBlob", "")) : new byte[0];
+            if (afterExists && !sha256(bytes).equals(afterSha256)) throw new ApiException(409, "候选内容对象与文件摘要不一致：" + name);
+            boolean beforeExecutable = bool(change, "beforeExecutable", false), afterExecutable = bool(change, "afterExecutable", false);
+            if (WINDOWS && afterExists && beforeExecutable != afterExecutable)
+                throw new ApiException(409, "Windows 保留原暂存区时不能采纳执行位变化：" + name);
+            Set<PosixFilePermission> permissions = !WINDOWS && Files.isRegularFile(destination, LinkOption.NOFOLLOW_LINKS)
+                ? Files.getPosixFilePermissions(destination) : Set.of();
+            selected.add(new IntegrationFile(name, beforeExists, beforeSha256, beforeExecutable, afterExists, afterSha256, afterExecutable, bytes, permissions));
+        }
+        for (IntegrationFile file : selected) {
+            requireIntegrationBefore(root, file, selected);
+            if (file.afterExists()) {
+                for (IntegrationFile other : selected) {
+                    if (other.afterExists() && other.path().startsWith(file.path() + "/"))
+                        throw new ApiException(409, "候选同时要求文件和子目录：" + file.path());
+                }
+                Path parent = root.resolve(file.path()).getParent();
+                while (!parent.equals(root)) {
+                    if (Files.exists(parent, LinkOption.NOFOLLOW_LINKS) && !Files.isDirectory(parent, LinkOption.NOFOLLOW_LINKS)) {
+                        String name = root.relativize(parent).toString().replace('\\', '/');
+                        if (selected.stream().noneMatch(other -> other.path().equals(name) && !other.afterExists()))
+                            throw new ApiException(409, "采纳缺少父文件删除：" + name);
+                    }
+                    parent = parent.getParent();
+                }
+            }
+        }
+        selected.sort(Comparator.comparing(IntegrationFile::afterExists).thenComparing(file -> file.afterExists() ? file.path().length() : -file.path().length()).thenComparing(IntegrationFile::path));
+        return selected;
+    }
+
+    private void requireIntegrationBefore(Path root, IntegrationFile file, List<IntegrationFile> selected) throws IOException {
+        Path destination = safePath(root, file.path(), false);
+        if (!file.beforeExists() && Files.isDirectory(destination, LinkOption.NOFOLLOW_LINKS)) {
+            if (!file.afterExists()) throw new ApiException(409, "候选不能删除未归档的目录：" + file.path());
+            try (var descendants = Files.walk(destination)) {
+                for (Path child : descendants.toList()) {
+                    safePath(root, root.relativize(child).toString(), false);
+                    if (Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS)) continue;
+                    String name = root.relativize(child).toString().replace('\\', '/');
+                    if (selected.stream().noneMatch(other -> other.path().equals(name) && !other.afterExists()))
+                        throw new ApiException(409, "目标目录仍含未选择删除的内容：" + name);
+                }
+            }
+            return;
+        }
+        if (!fileSha256(destination).equals(file.beforeExists() ? file.beforeSha256() : ""))
+            throw new ApiException(409, "目标文件在采纳前已变化：" + file.path());
+        if (!WINDOWS && file.beforeExists() && Files.isExecutable(destination) != file.beforeExecutable())
+            throw new ApiException(409, "目标文件执行位在采纳前已变化：" + file.path());
+    }
+
+    private void requireIntegrationSnapshot(String projectPath, Map<String, Object> expected) {
+        if (expected == null || expected.isEmpty() || !expected.equals(integrationSnapshot(projectPath)))
+            throw new ApiException(409, "目标仓库身份、HEAD、分支、暂存区或内容已变化，请重新预览候选");
+    }
+
+    private void requireIntegrationRepositoryUnchanged(Map<String, Object> before, Map<String, Object> after) {
+        for (String key : List.of("sourcePath", "sourceDirectoryIdentity", "gitDirectory", "gitDirectoryIdentity", "commonDirectory", "commonDirectoryIdentity")) {
+            if (!Objects.equals(before.get(key), after.get(key))) throw new ApiException(409, "采纳期间仓库目录身份已变化");
+        }
+        for (String key : List.of("head", "branch", "index")) {
+            if (!Objects.equals(map(before, "source").get(key), map(after, "source").get(key)))
+                throw new ApiException(409, "采纳期间目标 HEAD、分支或暂存区已变化");
+        }
+    }
+
+    private void requireIntegrationContent(Path root, WorkspaceContentSnapshot before, List<IntegrationFile> selected, List<String> written) {
+        WorkspaceContentSnapshot after = contentSnapshot(root.toString());
+        Map<String, IntegrationFile> applied = new HashMap<>();
+        for (IntegrationFile file : selected) if (written.contains(file.path())) applied.put(file.path(), file);
+        Set<String> names = new HashSet<>(before.files().keySet());
+        names.addAll(after.files().keySet());
+        names.addAll(applied.keySet());
+        for (String name : names) {
+            WorkspaceContentSnapshot.File original = before.files().get(name), actual = after.files().get(name);
+            IntegrationFile expected = applied.get(name);
+            boolean exists = expected == null ? original != null && original.exists() : expected.afterExists();
+            String digest = expected == null ? original == null ? "" : original.sha256() : expected.afterSha256();
+            boolean executable = expected == null ? original != null && original.executable() : expected.afterExecutable();
+            if (exists != (actual != null && actual.exists()) || exists && (!digest.equals(actual.sha256()) || executable != actual.executable()))
+                throw new ApiException(409, "采纳期间存在候选外内容变化：" + name);
+        }
+    }
+
+    private void removeEmptyIntegrationParents(Path root, Path directory) throws IOException {
+        while (!directory.equals(root)) {
+            safePath(root, root.relativize(directory).toString(), false);
+            try { Files.delete(directory); }
+            catch (DirectoryNotEmptyException exception) { return; }
+            directory = directory.getParent();
+        }
+    }
+
+    private void createIntegrationParents(Path root, Path parent) throws IOException {
+        if (parent.equals(root)) return;
+        Path current = root;
+        for (Path part : root.relativize(parent)) {
+            current = current.resolve(part);
+            Path checked = safePath(root, root.relativize(current).toString(), false);
+            if (Files.exists(checked, LinkOption.NOFOLLOW_LINKS)) {
+                if (!Files.isDirectory(checked, LinkOption.NOFOLLOW_LINKS)) throw new ApiException(409, "采纳父路径不是普通目录");
+            } else Files.createDirectory(checked);
+        }
+    }
+
+    private void removeIntegrationDirectory(Path root, Path directory) throws IOException {
+        try (var descendants = Files.walk(directory)) {
+            List<Path> directories = descendants.sorted(Comparator.reverseOrder()).toList();
+            for (Path path : directories) {
+                safePath(root, root.relativize(path).toString(), false);
+                if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) throw new ApiException(409, "目录转换遇到未选择的内容");
+                Files.delete(path);
+            }
+        }
+    }
+
+    private Map<String, Object> integrationProgress(String state, List<String> attempted, List<String> written) {
+        return object("state", state, "attemptedPaths", List.copyOf(attempted), "writtenPaths", List.copyOf(written));
+    }
+
+    private String sha256(byte[] bytes) {
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
+        catch (NoSuchAlgorithmException exception) { throw new IllegalStateException(exception); }
+    }
+
+    private record IntegrationFile(String path, boolean beforeExists, String beforeSha256, boolean beforeExecutable, boolean afterExists,
+            String afterSha256, boolean afterExecutable, byte[] bytes, Set<PosixFilePermission> permissions) { }
+
+    private String fileSha256(Path file) throws IOException {
+        if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) return "";
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new ApiException(409, "目标路径不是普通文件：" + file.getFileName());
+        try (InputStream input = Files.newInputStream(file)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256"); byte[] buffer = new byte[8192]; int count;
+            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException exception) { throw new IllegalStateException(exception); }
+    }
 
     /**
      * 启动选择保存所选提交、源文件和暂存区，后续准备不能悄然换版。
@@ -351,7 +609,9 @@ public class WorkspaceRuntime {
                 digest.update(ByteBuffer.allocate(4).putInt(nameBytes.length).array());
                 digest.update(nameBytes);
                 Path file = safePath(root, name, false);
-                if (!Files.exists(file)) {
+                // 保留原 index 时，原普通文件可被目录取代；该旧文件仍按缺失参与指纹。
+                boolean directoryReplacingFile = Files.isDirectory(file) && Set.of("100644", "100755").contains(modes.getOrDefault(name, ""));
+                if (!Files.exists(file) || directoryReplacingFile) {
                     digest.update((byte) 1);
                     if (files != null) files.put(name, new WorkspaceContentSnapshot.File(name, false, modes.getOrDefault(name, "100644"), false, 0, "", ""));
                     continue;

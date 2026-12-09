@@ -1,0 +1,427 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openWorkspaceTask, workspaceFixture } from './fixtures/workspaces';
+
+const version = 'a'.repeat(64), queueKey = 'repository-identity-fixture';
+const literalPath = `src/${'目录 和空格_'.repeat(25)}/<script>literal</script>.tsx`;
+const changes = [{ path: literalPath, beforeExists: true, afterExists: true }, { path: ' 删除\t文件\n.txt ', beforeExists: true, afterExists: false }];
+
+async function fixture(page: Page) {
+  const original = await workspaceFixture(page);
+  original.task.integrationQueueProtocolVersion = 1; original.task.state = 'COMPLETED';
+  const target = { sourcePath: original.task.execution.sourcePath, source: { ...original.task.workspaceSelection.source } };
+  const recoveryBindings = [
+    { id: 'binding-a', name: '当前项目绑定', path: target.sourcePath, version: 1 },
+    { id: 'alias-binding', name: '同仓库别名绑定', path: target.sourcePath, version: 3 },
+  ];
+  const candidate = (index: number): any => ({ id: `candidate-${index}`, queuePosition: index, queueKey, repositoryBindingId: index === 1 ? 'binding-a' : 'alias-binding',
+    taskId: index === 1 ? original.task.id : 'another-task', state: 'PENDING', reason: '', sourcePath: target.sourcePath, targetSnapshot: structuredClone(target), changedPaths: structuredClone(changes), adoptedPaths: [], recoveryBindings: structuredClone(recoveryBindings) });
+  const recoveryTarget = { ...structuredClone(target), sourcePath: 'D:/repositories/rebound-original', source: { ...target.source, version: 'c'.repeat(64) } };
+  const settings: any = { candidates: [candidate(1), candidate(2)], blockingCandidates: [], recoveryBindings, currentTarget: target,
+    reconciliationTargets: { 'alias-binding': recoveryTarget }, listStatus: 200, adoptStatus: 200, skipStatus: 200, reconcileStatus: 200 };
+  const requests: { path: string; method: string; body?: any }[] = [], gates = new Map<string, Promise<void>>(), returned: string[] = [];
+  async function respond(route: any, key: string, value: unknown, status = 200) {
+    const captured = structuredClone(value);
+    if (gates.has(key)) await gates.get(key);
+    await route.fulfill({ status, json: captured }).catch(() => {}); returned.push(key);
+  }
+  await page.route('**/api/**', async route => {
+    const request = route.request(), url = new URL(request.url()), prefix = url.pathname.slice(0, url.pathname.indexOf('/api'));
+    const path = url.pathname.slice(url.pathname.indexOf('/api'));
+    if (prefix && path === '/api/state') return route.fulfill({ json: { projects: [original.bindings[0] && { id: original.task.projectId, name: '新连接同名项目', path: target.sourcePath }],
+      tasks: [original.task], routes: [original.task.routeSnapshot], profiles: [], memories: [], system: { storageHealthy: true } } });
+    if (!path.startsWith('/api/repository-integration-queue')) return route.fallback();
+    const body = request.method() === 'POST' ? request.postDataJSON() : undefined;
+    requests.push({ path: url.pathname + url.search, method: request.method(), ...(body ? { body } : {}) });
+    if (path === '/api/repository-integration-queue') {
+      const after = Number(url.searchParams.get('after') || 0), matching = settings.candidates.filter((item: any) => item.queuePosition > after), candidates = matching.slice(0, settings.pageSize || 50);
+      const value = { queueKey, bindingId: url.searchParams.get('bindingId'), candidates, blockingCandidates: settings.blockingCandidates,
+        recoveryBindings: settings.recoveryBindings, hasMore: matching.length > candidates.length, total: settings.candidates.length, nextPosition: candidates.at(-1)?.queuePosition || after };
+      return respond(route, `${prefix}:LIST`, settings.listStatus === 200 ? settings.malformedList ? settings.malformedList(structuredClone(value)) : value : { message: '整合队列暂不可读' }, settings.listStatus);
+    }
+    const id = decodeURIComponent(path.split('/')[3]), item = [...settings.candidates, ...settings.blockingCandidates].find((item: any) => item.id === id);
+    if (path.endsWith('/reconciliation-preview')) {
+      const bindingId = url.searchParams.get('bindingId'), binding = (item?.recoveryBindings || settings.recoveryBindings).find((candidateBinding: any) => candidateBinding.id === bindingId);
+      const value = { candidateId: id, state: 'ADOPTION_UNKNOWN', resolution: 'CLOSE_REMAINING_WITHOUT_WRITING', binding, currentTarget: settings.reconciliationTargets?.[bindingId] || settings.currentTarget,
+        attempt: { id: 'original-unknown-attempt', candidateId: id, state: 'UNKNOWN', paths: changes.map(item => item.path), attemptedPaths: [literalPath], writtenPaths: [literalPath] } };
+      return respond(route, `${prefix}:RECONCILIATION`, settings.malformedReconciliation ? settings.malformedReconciliation(structuredClone(value)) : value);
+    }
+    if (path.endsWith('/reconcile')) {
+      if (settings.reconcileStatus !== 200) return respond(route, `${prefix}:RECONCILE`, { message: '目标仓库在人工核对后已变化，请刷新原现场' }, settings.reconcileStatus);
+      item.state = 'SKIPPED'; return respond(route, `${prefix}:RECONCILE`, { candidate: item, state: 'SKIPPED', filesWritten: false });
+    }
+    if (path.endsWith('/files')) {
+      const beforeText = 'const original = "<script>原样文本</script>";\n', afterText = 'const result = "<img src=x>";\n' + 'very-long-literal-'.repeat(100);
+      const content = (text: string) => ({ exists: true, sha256: 'e'.repeat(64), bytes: Buffer.byteLength(text), format: 'UTF8_TEXT', text });
+      const value = { candidateId: id, path: url.searchParams.get('path'), before: content(beforeText), after: content(afterText) };
+      return respond(route, `${prefix}:FILE`, settings.malformedFile ? settings.malformedFile(value) : value);
+    }
+    if (path.endsWith('/preview')) {
+      const head = settings.candidates.find((item: any) => !['ADOPTED', 'SKIPPED', 'NO_CHANGES'].includes(item.state));
+      const eligible = ['PENDING', 'READY', 'PARTIALLY_ADOPTED'].includes(item.state), blocked = eligible && head?.id !== id;
+      const result = { candidate: item, state: blocked ? 'BLOCKED' : eligible ? 'READY' : item.state, canAdopt: eligible && !blocked,
+        conflicts: [], fileConflicts: [], adoptablePaths: eligible ? item.changedPaths.map((change: any) => change.path) : [],
+        currentTarget: settings.currentTarget, blockerCandidateId: blocked ? head.id : '', codeBlockAdoption: 'UNSUPPORTED' };
+      return respond(route, `${prefix}:PREVIEW`, settings.malformedPreview ? settings.malformedPreview(structuredClone(result)) : result);
+    }
+    if (path.endsWith('/adopt')) {
+      if (settings.adoptStatus !== 200) {
+        if (settings.adoptionUnknown) item.state = 'ADOPTION_UNKNOWN';
+        return respond(route, `${prefix}:ADOPT`, { message: settings.adoptionUnknown ? '写入结果未知，保留现场供核对' : '目标仓库已变化，请重新预览' }, settings.adoptStatus);
+      }
+      item.adoptedPaths.push(...body.paths);
+      item.changedPaths = item.changedPaths.filter((change: any) => !body.paths.includes(change.path));
+      item.state = item.changedPaths.length ? 'PARTIALLY_ADOPTED' : 'ADOPTED';
+      settings.currentTarget = { ...target, source: { ...target.source, version: 'd'.repeat(64) } }; item.targetSnapshot = structuredClone(settings.currentTarget);
+      return respond(route, `${prefix}:ADOPT`, { candidate: item, state: item.state });
+    }
+    if (path.endsWith('/skip')) {
+      if (settings.skipStatus !== 200) return respond(route, `${prefix}:SKIP`, { message: '候选状态已变化，请先刷新' }, settings.skipStatus);
+      item.state = 'SKIPPED'; return respond(route, `${prefix}:SKIP`, item);
+    }
+    return route.fulfill({ status: 404, json: {} });
+  });
+  return { ...original, settings, requests, queueGates: gates, returned };
+}
+async function open(page: Page) {
+  await openWorkspaceTask(page); await page.getByRole('button', { name: '仓库整合', exact: true }).click();
+  return page.getByRole('region', { name: '仓库整合队列', exact: true });
+}
+async function inspect(panel: Locator, id = 'candidate-1') {
+  await panel.getByRole('region', { name: '整合候选列表', exact: true }).getByRole('button').filter({ has: panel.page().getByText(id, { exact: true }) }).click();
+  await expect(panel.getByRole('region', { name: '整合候选预览', exact: true }).getByRole('heading', { name: /^候选 #/ })).toBeVisible();
+}
+function confirm(panel: Locator, count: number) { return panel.getByRole('checkbox', { name: new RegExp(`确认将所选 ${count} 个文件采纳到原项目`) }); }
+function posts(source: Awaited<ReturnType<typeof fixture>>) { return source.requests.filter(item => item.method === 'POST'); }
+
+for (const width of [1440, 430]) test(`文件前态冲突保留诊断并允许采纳其他文件 ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 1100 }); const source = await fixture(page);
+  source.settings.malformedPreview = (value: any) => ({ ...value, adoptablePaths: [changes[1].path],
+    fileConflicts: [{ path: literalPath, reason: '原项目文件与任务起始分支的内容不同' }] });
+  const panel = await open(page); await inspect(panel);
+  const paths = panel.locator('.integration-paths input');
+  await expect(paths.nth(0)).toBeDisabled(); await expect(paths.nth(0)).not.toBeChecked();
+  await expect(paths.nth(1)).toBeEnabled(); await expect(paths.nth(1)).toBeChecked();
+  await expect(panel).toContainText('原项目文件与任务起始分支的内容不同');
+  await expect(panel).toContainText('可先采纳其余通过预检的文件');
+  await confirm(panel, 1).check(); await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`integration-file-conflict-${width}.png`), fullPage: true });
+  await panel.getByRole('button', { name: '采纳选中文件', exact: true }).click();
+  await expect(panel.locator('.checkpoint-choice').first()).toContainText('部分采纳');
+  expect(posts(source)[0].body.paths).toEqual([changes[1].path]); expect(source.errors).toEqual([]);
+});
+
+for (const bad of ['foreign-path', 'duplicate-path', 'conflicted-path', 'empty-adoptable']) test(`文件预检响应 ${bad} 不一致时禁止采纳`, async ({ page }) => {
+  const source = await fixture(page);
+  source.settings.malformedPreview = (value: any) => ({ ...value,
+    adoptablePaths: bad === 'foreign-path' ? ['foreign.txt'] : bad === 'duplicate-path' ? [literalPath, literalPath] : bad === 'empty-adoptable' ? [] : [literalPath],
+    fileConflicts: bad === 'conflicted-path' ? [{ path: literalPath, reason: '原文件已变化' }] : [] });
+  const panel = await open(page);
+  await panel.locator('.checkpoint-choice').first().click();
+  await expect(panel.getByRole('alert')).toContainText('预览与所选队列项不一致');
+  await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toHaveCount(0);
+  expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+test('旧核心没有协议时不提供整合入口或调用新路由', async ({ page }) => {
+  const source = await fixture(page); delete source.task.integrationQueueProtocolVersion;
+  await openWorkspaceTask(page); await expect(page.getByRole('button', { name: '仓库整合', exact: true })).toHaveCount(0);
+  expect(source.requests).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+for (const width of [1440, 430]) {
+  test(`按文件确认、部分采纳和剩余队首结果 ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 1100 }); const source = await fixture(page), panel = await open(page);
+    await expect(panel.locator('.checkpoint-choice')).toHaveCount(2); await expect(panel).toContainText('来自同仓库其他绑定');
+    await inspect(panel); await expect(panel.locator('.integration-paths code').first()).toHaveText(literalPath);
+    expect(await panel.locator('script,img').count()).toBe(0); await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeDisabled();
+    await confirm(panel, 2).check(); await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeEnabled();
+    await panel.locator('.integration-paths input').nth(1).uncheck(); await expect(confirm(panel, 1)).not.toBeChecked();
+    await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeDisabled(); await confirm(panel, 1).check();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`integration-before-adopt-${width}.png`), fullPage: true });
+    await panel.getByRole('button', { name: '采纳选中文件', exact: true }).click();
+    await expect(panel.locator('.checkpoint-choice').first()).toContainText('部分采纳');
+    expect(posts(source)).toEqual([{ method: 'POST', path: '/api/repository-integration-queue/candidate-1/adopt', body: { expectedTargetVersion: version, paths: [literalPath], confirmReview: true } }]);
+    await inspect(panel, 'candidate-2'); await expect(panel).toContainText('请先处理前序候选'); await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeDisabled();
+    await inspect(panel); await expect(panel).toContainText('此前已采纳 1 个文件'); await expect(panel.locator('.integration-paths code')).toHaveText([changes[1].path]);
+    await confirm(panel, 1).check(); await panel.getByRole('button', { name: '采纳选中文件', exact: true }).click();
+    await expect(panel.locator('.checkpoint-choice').first()).toContainText('已采纳'); expect(posts(source)).toHaveLength(2);
+    expect(posts(source)[1].body).toEqual({ expectedTargetVersion: 'd'.repeat(64), paths: [changes[1].path], confirmReview: true }); expect(source.errors).toEqual([]);
+  });
+
+  test(`前序候选与跳过原因需要分别确认 ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1100 }); const source = await fixture(page), panel = await open(page); await inspect(panel, 'candidate-2');
+    await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeDisabled();
+    await expect(panel.getByRole('checkbox', { name: /确认跳过此候选/ })).toBeDisabled();
+    await panel.getByLabel('跳过原因', { exact: true }).fill('由用户保留另一份实现 <script>literal</script>');
+    await expect(panel.getByRole('button', { name: '确认跳过', exact: true })).toBeDisabled();
+    await panel.getByRole('checkbox', { name: /确认跳过此候选/ }).check(); await panel.getByLabel('跳过原因', { exact: true }).fill('经人工核对后保留另一份实现');
+    await expect(panel.getByRole('checkbox', { name: /确认跳过此候选/ })).not.toBeChecked();
+    await panel.getByRole('checkbox', { name: /确认跳过此候选/ }).check(); await panel.getByRole('button', { name: '确认跳过', exact: true }).click();
+    await expect(panel.locator('.checkpoint-choice').nth(1)).toContainText('已跳过');
+    expect(posts(source)).toEqual([{ method: 'POST', path: '/api/repository-integration-queue/candidate-2/skip', body: { note: '经人工核对后保留另一份实现' } }]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(source.errors).toEqual([]);
+  });
+}
+
+for (const state of ['ADOPTING', 'ADOPTION_UNKNOWN', 'ADOPTED', 'NO_CHANGES']) test(`采纳状态 ${state} 禁止重复写入或跳过`, async ({ page }) => {
+  const source = await fixture(page); source.settings.candidates[0].state = state;
+  if (state === 'NO_CHANGES') source.settings.candidates[0].changedPaths = [];
+  const panel = await open(page); await inspect(panel); await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: '确认跳过', exact: true })).toHaveCount(0); expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+test('HEAD或暂存区变化即使内容指纹相同也禁止采纳', async ({ page }) => {
+  const source = await fixture(page); source.settings.currentTarget = { ...source.settings.currentTarget, source: { ...source.settings.currentTarget.source, index: 'f'.repeat(64) } };
+  const panel = await open(page); await inspect(panel); await expect(panel.getByRole('alert')).toContainText('提交、暂存区或工作树已变化');
+  await expect(confirm(panel, 2)).toBeDisabled(); await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeDisabled(); expect(posts(source)).toEqual([]);
+});
+
+for (const width of [1440, 430]) test(`前后文件内容原样展示与重新确认 ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 1100 }); const source = await fixture(page), panel = await open(page); await inspect(panel); await confirm(panel, 2).check();
+  await panel.getByRole('button', { name: `查看内容 · ${literalPath}`, exact: true }).click();
+  const file = panel.getByRole('region', { name: '候选文件内容', exact: true });
+  await expect(file.getByRole('region', { name: '任务开始时', exact: true }).locator('pre')).toHaveText('const original = "<script>原样文本</script>";\n');
+  await expect(file.getByRole('region', { name: '任务完成后', exact: true }).locator('pre')).toContainText('const result = "<img src=x>";');
+  await expect(confirm(panel, 2)).not.toBeChecked(); expect(await file.locator('script,img').count()).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`integration-content-${width}.png`), fullPage: true });
+  expect(source.requests.find(item => item.path.includes('/files?'))?.path).toBe(`/api/repository-integration-queue/candidate-1/files?path=${encodeURIComponent(literalPath)}`);
+  await panel.getByRole('button', { name: '关闭文件内容', exact: true }).click(); await expect(file).toHaveCount(0); expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+for (const format of ['BINARY', 'TOO_LARGE', 'ABSENT']) test(`文件预览 ${format} 显示保存范围与摘要`, async ({ page }) => {
+  const source = await fixture(page); source.settings.malformedFile = (value: any) => ({ ...value, after: { exists: format !== 'ABSENT', sha256: format === 'ABSENT' ? '' : 'f'.repeat(64), bytes: format === 'ABSENT' ? 0 : 70_000, format } });
+  const panel = await open(page); await inspect(panel); await panel.getByRole('button', { name: `查看内容 · ${literalPath}`, exact: true }).click();
+  const after = panel.getByRole('region', { name: '任务完成后', exact: true });
+  await expect(after).toContainText(format === 'ABSENT' ? '此时文件不存在' : format === 'BINARY' ? '二进制文件' : '文件超过 64 KiB');
+  await expect(after.locator('pre')).toHaveCount(0); expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+test('文件预览候选不匹配时清除原确认并显示错误', async ({ page }) => {
+  const source = await fixture(page); source.settings.malformedFile = (value: any) => ({ ...value, candidateId: 'other-candidate' });
+  const panel = await open(page); await inspect(panel); await confirm(panel, 2).check(); await panel.getByRole('button', { name: `查看内容 · ${literalPath}`, exact: true }).click();
+  await expect(panel.getByRole('alert')).toContainText('文件预览与所选整合候选不一致'); await expect(confirm(panel, 2)).not.toBeChecked();
+  await expect(panel.locator('.integration-file-grid')).toHaveCount(0); expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+for (const width of [1440, 430]) test(`未知采纳需读取原现场、记录依据并确认关闭剩余成果 ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 1100 }); const source = await fixture(page); source.settings.candidates[0].state = 'ADOPTION_UNKNOWN';
+  const panel = await open(page); await inspect(panel); const reconciliation = panel.getByRole('region', { name: '核对未知采纳', exact: true });
+  await expect(panel.getByRole('button', { name: '确认跳过', exact: true })).toHaveCount(0);
+  await expect(reconciliation.getByRole('button', { name: '核对并关闭剩余成果', exact: true })).toHaveCount(0);
+  await reconciliation.getByRole('button', { name: '读取当前现场', exact: true }).click();
+  await expect(reconciliation).toContainText(source.settings.currentTarget.sourcePath); await expect(reconciliation).toContainText(source.settings.currentTarget.source.index);
+  await expect(reconciliation.getByRole('region', { name: '已尝试写入', exact: true }).locator('code')).toHaveText([literalPath]);
+  await expect(reconciliation.getByRole('region', { name: '已记录写入', exact: true }).locator('code')).toHaveText([literalPath]);
+  const close = reconciliation.getByRole('button', { name: '核对并关闭剩余成果', exact: true }), checked = reconciliation.getByRole('checkbox', { name: /我已核对原项目目录/ });
+  await expect(close).toBeDisabled(); await expect(checked).toBeDisabled();
+  await reconciliation.getByLabel('现场核对依据', { exact: true }).fill('已检查原目录与原索引、文件内容，保留部分写入并关闭剩余成果。');
+  await expect(close).toBeDisabled(); await checked.check(); await expect(close).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: info.outputPath(`integration-unknown-${width}.png`), fullPage: true });
+  await close.click(); await expect(panel.locator('.checkpoint-choice').first()).toContainText('已跳过');
+  expect(posts(source)).toEqual([{ method: 'POST', path: '/api/repository-integration-queue/candidate-1/reconcile', body: {
+    bindingId: 'binding-a', expectedBindingVersion: 1, expectedAttemptId: 'original-unknown-attempt', expectedTargetSnapshot: source.settings.currentTarget, filesChecked: true,
+    note: '已检查原目录与原索引、文件内容，保留部分写入并关闭剩余成果。',
+  } }]); expect(source.errors).toEqual([]);
+});
+
+for (const invalid of ['candidate', 'attempt', 'paths', 'snapshot', 'resolution']) test(`未知现场预览 ${invalid} 不匹配禁止核对`, async ({ page }) => {
+  const source = await fixture(page); source.settings.candidates[0].state = 'ADOPTION_UNKNOWN'; source.settings.malformedReconciliation = (value: any) => {
+    if (invalid === 'candidate') value.candidateId = 'another-candidate'; if (invalid === 'attempt') value.attempt.candidateId = 'another-candidate';
+    if (invalid === 'paths') value.attempt.writtenPaths = ['unselected-file']; if (invalid === 'snapshot') delete value.currentTarget.source;
+    if (invalid === 'resolution') value.resolution = 'REPLAY_WRITES'; return value;
+  };
+  const panel = await open(page); await inspect(panel); await panel.getByRole('button', { name: '读取当前现场', exact: true }).click();
+  await expect(panel.locator('.form-error')).toContainText('现场核对预览与原未知采纳尝试不一致');
+  await expect(panel.getByRole('button', { name: '核对并关闭剩余成果', exact: true })).toHaveCount(0); expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+test('未知采纳核对后目录变化拒绝回执并清除确认，必须重读现场', async ({ page }) => {
+  const source = await fixture(page); source.settings.candidates[0].state = 'ADOPTION_UNKNOWN'; source.settings.reconcileStatus = 409;
+  const panel = await open(page); await inspect(panel); await panel.getByRole('button', { name: '读取当前现场', exact: true }).click();
+  await panel.getByLabel('现场核对依据', { exact: true }).fill('核对原目录和文件后关闭剩余成果。'); await panel.getByRole('checkbox', { name: /我已核对原项目目录/ }).check();
+  await panel.getByRole('button', { name: '核对并关闭剩余成果', exact: true }).click();
+  await expect(panel.locator('.form-error')).toContainText('请重新读取现场并核对后继续');
+  await expect(panel.getByRole('button', { name: '核对并关闭剩余成果', exact: true })).toHaveCount(0); expect(posts(source)).toHaveLength(1);
+  await panel.getByRole('button', { name: '读取当前现场', exact: true }).click(); await expect(panel.getByLabel('现场核对依据', { exact: true })).toHaveValue('');
+  await expect(panel.getByRole('checkbox', { name: /我已核对原项目目录/ })).not.toBeChecked(); expect(posts(source)).toHaveLength(1); expect(source.errors).toEqual([]);
+});
+
+test('切换任务后迟到未知现场不进入新预览', async ({ page }) => {
+  const source = await fixture(page); source.settings.candidates[0].state = 'ADOPTION_UNKNOWN'; const panel = await open(page); let release!: () => void;
+  source.queueGates.set(':RECONCILIATION', new Promise<void>(resolve => { release = resolve; }));
+  try {
+    await inspect(panel); await panel.getByRole('button', { name: '读取当前现场', exact: true }).click();
+    await expect.poll(() => source.requests.some(item => item.path.includes('/reconciliation-preview?bindingId='))).toBe(true);
+    await page.getByRole('button', { name: '全部任务', exact: true }).click(); release(); await expect.poll(() => source.returned.includes(':RECONCILIATION')).toBe(true);
+    await page.getByRole('button', { name: '固定启动现场的任务' }).click(); await page.getByRole('button', { name: '仓库整合', exact: true }).click(); await inspect(panel);
+    await expect(panel.getByRole('button', { name: '核对并关闭剩余成果', exact: true })).toHaveCount(0); expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+  } finally { release(); source.queueGates.clear(); }
+});
+
+for (const bad of ['duplicate-position', 'foreign-queue', 'unknown-state', 'duplicate-path', 'missing-flags']) test(`无效队列记录 ${bad} 不显示可操作候选`, async ({ page }) => {
+  const source = await fixture(page); source.settings.malformedList = (value: any) => {
+    if (bad === 'duplicate-position') value.candidates[1].queuePosition = value.candidates[0].queuePosition;
+    if (bad === 'foreign-queue') value.candidates[0].queueKey = 'another-repository';
+    if (bad === 'unknown-state') value.candidates[0].state = 'toString';
+    if (bad === 'duplicate-path') value.candidates[0].changedPaths.push(value.candidates[0].changedPaths[0]);
+    if (bad === 'missing-flags') delete value.candidates[0].changedPaths[0].beforeExists;
+    return value;
+  };
+  const panel = await open(page); await expect(panel.getByRole('alert')).toContainText('队列响应格式无效'); await expect(panel.locator('.checkpoint-choice')).toHaveCount(0);
+  expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+for (const bad of ['candidate', 'task', 'position', 'binding', 'conflict', 'blocker', 'no-current']) test(`不一致预览 ${bad} 不能用于采纳`, async ({ page }) => {
+  const source = await fixture(page); source.settings.malformedPreview = (value: any) => {
+    if (bad === 'candidate') value.candidate.id = 'another-id'; if (bad === 'task') value.candidate.taskId = 'another-task';
+    if (bad === 'position') value.candidate.queuePosition++; if (bad === 'binding') value.candidate.repositoryBindingId = 'unrelated-binding';
+    if (bad === 'conflict') value.conflicts = [{ path: literalPath, reason: '源内容已变化' }];
+    if (bad === 'blocker') value.blockerCandidateId = 'previous-candidate'; if (bad === 'no-current') delete value.currentTarget;
+    return value;
+  };
+  const panel = await open(page); await panel.locator('.checkpoint-choice').first().click(); await expect(panel.getByRole('alert')).toContainText('预览与所选队列项不一致');
+  await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toHaveCount(0); expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+for (const unknown of [false, true]) test(`采纳失败后清除确认并刷新实际状态 unknown=${unknown}`, async ({ page }) => {
+  const source = await fixture(page); source.settings.adoptStatus = 409; source.settings.adoptionUnknown = unknown;
+  const panel = await open(page); await inspect(panel); await confirm(panel, 2).check(); await panel.getByRole('button', { name: '采纳选中文件', exact: true }).click();
+  await expect(panel.getByRole('alert')).toContainText('请刷新队列并核对实际采纳结果后继续');
+  await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toHaveCount(0); expect(posts(source)).toHaveLength(1);
+  await panel.getByRole('button', { name: '刷新队列', exact: true }).click(); await inspect(panel);
+  if (unknown) { await expect(panel.getByRole('alert')).toContainText('写入可能已部分完成'); await expect(panel.getByRole('button', { name: '确认跳过', exact: true })).toHaveCount(0); }
+  else { await expect(confirm(panel, 2)).not.toBeChecked(); await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeDisabled(); }
+  expect(posts(source)).toHaveLength(1); expect(source.errors).toEqual([]);
+});
+
+test('刷新队列清除原预览与确认，读取失败可再次读取', async ({ page }) => {
+  const source = await fixture(page), panel = await open(page); await inspect(panel); await confirm(panel, 2).check();
+  source.settings.listStatus = 503; await panel.getByRole('button', { name: '刷新队列', exact: true }).click();
+  await expect(panel.getByRole('alert')).toHaveText('整合队列暂不可读'); await expect(panel.locator('.integration-paths')).toHaveCount(0); await expect(panel.locator('.checkpoint-choice')).toHaveCount(0);
+  source.settings.listStatus = 200; await panel.getByRole('button', { name: '刷新队列', exact: true }).click(); await inspect(panel); await expect(confirm(panel, 2)).not.toBeChecked(); expect(posts(source)).toEqual([]);
+});
+
+test('历史分页后仍可读取新队首，后续读取保持仓库边界', async ({ page }) => {
+  const source = await fixture(page); source.settings.pageSize = 2;
+  const first = source.settings.candidates[0]; first.state = 'ADOPTED'; source.settings.candidates[1].state = 'SKIPPED';
+  source.settings.candidates.push({ ...structuredClone(first), id: 'candidate-3', queuePosition: 3, state: 'PENDING', taskId: 'latest-task' });
+  const panel = await open(page); await expect(panel.locator('.checkpoint-choice')).toHaveCount(2);
+  await inspect(panel); await panel.getByRole('button', { name: '读取后续候选', exact: true }).click();
+  await expect(panel.locator('.checkpoint-choice')).toHaveCount(3); await expect(panel).toContainText('已读取 3 / 3 项');
+  await expect(panel.getByRole('button', { name: '读取后续候选', exact: true })).toHaveCount(0);
+  await expect(panel.locator('.integration-paths')).toHaveCount(0); await inspect(panel, 'candidate-3');
+  await expect(confirm(panel, 2)).toBeEnabled(); expect(source.requests.some(item => item.path.endsWith('bindingId=binding-a&after=2'))).toBe(true);
+  expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+test('后续分页返回其他仓库时保留原列表并阻止混入', async ({ page }) => {
+  const source = await fixture(page); source.settings.pageSize = 1; const panel = await open(page);
+  source.settings.malformedList = (value: any) => ({ ...value, queueKey: 'other-queue', candidates: value.candidates.map((item: any) => ({ ...item, queueKey: 'other-queue' })) });
+  await panel.getByRole('button', { name: '读取后续候选', exact: true }).click();
+  await expect(panel.getByRole('alert')).toContainText('队列响应格式无效'); await expect(panel.locator('.checkpoint-choice')).toHaveCount(1);
+  expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+for (const operation of ['PREVIEW', 'FILE']) test(`切换核心连接时迟到${operation}不会进入同名任务或发送采纳请求`, async ({ page }) => {
+  const source = await fixture(page), panel = await open(page); let release!: () => void;
+  source.queueGates.set(`:${operation}`, new Promise<void>(resolve => { release = resolve; }));
+  try {
+    if (operation === 'FILE') { await inspect(panel); await panel.getByRole('button', { name: `查看内容 · ${literalPath}`, exact: true }).click(); }
+    else await panel.locator('.checkpoint-choice').first().click();
+    await expect.poll(() => source.requests.some(item => operation === 'FILE' ? item.path.includes('/files?') : item.path.endsWith('/preview'))).toBe(true);
+    await page.getByRole('button', { name: '本地核心已连接', exact: true }).click(); await page.getByLabel('本机核心地址', { exact: true }).fill('/new');
+    await page.getByRole('button', { name: '连接并验证', exact: true }).click(); await expect(page.getByRole('dialog')).toBeHidden();
+    await expect.poll(() => source.requests.some(item => item.path.startsWith('/new/api/repository-integration-queue?'))).toBe(true);
+    release(); await expect.poll(() => source.returned.includes(`:${operation}`)).toBe(true); await expect(panel.locator('.integration-paths')).toHaveCount(0);
+    await expect(panel.getByRole('region', { name: '候选文件内容', exact: true })).toHaveCount(0);
+    await inspect(panel); await expect(confirm(panel, 2)).not.toBeChecked(); expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+  } finally { release(); source.queueGates.clear(); }
+});
+
+test('离开任务后采纳响应迟到不会恢复旧确认或自动重发', async ({ page }) => {
+  const source = await fixture(page), panel = await open(page); let release!: () => void;
+  source.queueGates.set(':ADOPT', new Promise<void>(resolve => { release = resolve; }));
+  try {
+    await inspect(panel); await confirm(panel, 2).check(); await panel.getByRole('button', { name: '采纳选中文件', exact: true }).click();
+    await expect.poll(() => posts(source).length).toBe(1); await page.getByRole('button', { name: '全部任务', exact: true }).click(); release();
+    await expect.poll(() => source.returned.includes(':ADOPT')).toBe(true); await page.getByRole('button', { name: '固定启动现场的任务' }).click();
+    await page.getByRole('button', { name: '仓库整合', exact: true }).click(); await expect(panel.locator('.checkpoint-choice').first()).toContainText('已采纳');
+    await expect(panel.locator('.integration-paths')).toHaveCount(0); expect(posts(source)).toHaveLength(1); expect(source.errors).toEqual([]);
+  } finally { release(); source.queueGates.clear(); }
+});
+
+for (const width of [1440, 430]) test(`跨队列未知采纳可定位并选择可恢复绑定 ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 1100 }); const source = await fixture(page);
+  const blocker = { ...structuredClone(source.settings.candidates[0]), id: 'cross-queue-unknown', queuePosition: 4, queueKey: 'other-physical-queue',
+    repositoryBindingId: 'retired-binding', taskId: 'historical-task', state: 'ADOPTION_UNKNOWN',
+    recoveryBindings: [{ id: 'alias-binding', name: '已重新绑定的原仓库', path: 'D:/repositories/restored-original', version: 3 }] };
+  source.settings.blockingCandidates = [blocker];
+  const panel = await open(page), blocking = panel.getByRole('region', { name: '阻塞当前仓库的未决候选', exact: true });
+  const item = blocking.getByRole('button').filter({ hasText: blocker.id }); await expect(item).toBeVisible(); await item.click();
+  await expect(panel.getByRole('region', { name: '整合候选预览', exact: true })).toContainText(blocker.taskId);
+  const reconciliation = panel.getByRole('region', { name: '核对未知采纳', exact: true }), bindingSelect = reconciliation.getByLabel('核对仓库绑定', { exact: true });
+  await expect(bindingSelect.locator('option')).toHaveCount(1); await expect(bindingSelect).toHaveValue('alias-binding');
+  await reconciliation.getByRole('button', { name: '读取当前现场', exact: true }).click();
+  await expect(reconciliation).toContainText('已重新绑定的原仓库'); await expect(reconciliation).toContainText('D:/repositories/restored-original');
+  await reconciliation.getByLabel('现场核对依据', { exact: true }).fill('已通过重新绑定的原仓库核对现场并关闭剩余成果。');
+  await reconciliation.getByRole('checkbox', { name: /我已核对原项目目录/ }).check();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`integration-cross-queue-recovery-${width}.png`), fullPage: true });
+  await reconciliation.getByRole('button', { name: '核对并关闭剩余成果', exact: true }).click();
+  const post = posts(source).find(value => value.path.endsWith('/reconcile')); expect(post).toBeDefined();
+  expect(post?.path).toBe('/api/repository-integration-queue/cross-queue-unknown/reconcile');
+  expect(post?.body).toEqual({ bindingId: 'alias-binding', expectedBindingVersion: 3, expectedAttemptId: 'original-unknown-attempt',
+    expectedTargetSnapshot: source.settings.reconciliationTargets['alias-binding'], filesChecked: true, note: '已通过重新绑定的原仓库核对现场并关闭剩余成果。' });
+  expect(source.requests.some(value => value.path.endsWith('/cross-queue-unknown/reconciliation-preview?bindingId=alias-binding'))).toBe(true);
+  expect(source.errors).toEqual([]);
+});
+
+for (const width of [1440, 430]) test(`切换核对绑定自动重读并清除原确认 ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 1100 }); const source = await fixture(page); source.settings.candidates[0].state = 'ADOPTION_UNKNOWN';
+  const panel = await open(page); await inspect(panel); const reconciliation = panel.getByRole('region', { name: '核对未知采纳', exact: true });
+  await expect(reconciliation.getByLabel('核对仓库绑定', { exact: true })).toHaveValue('binding-a');
+  await reconciliation.getByRole('button', { name: '读取当前现场', exact: true }).click();
+  await reconciliation.getByLabel('现场核对依据', { exact: true }).fill('原绑定已检查。');
+  await reconciliation.getByRole('checkbox', { name: /我已核对原项目目录/ }).check();
+  await reconciliation.getByLabel('核对仓库绑定', { exact: true }).selectOption('alias-binding');
+  await expect(reconciliation.getByLabel('现场核对依据', { exact: true })).toHaveValue('');
+  await expect(reconciliation.getByRole('checkbox', { name: /我已核对原项目目录/ })).not.toBeChecked();
+  await expect(reconciliation.getByRole('button', { name: '核对并关闭剩余成果', exact: true })).toBeDisabled();
+  await expect(reconciliation).toContainText(source.settings.reconciliationTargets['alias-binding'].sourcePath);
+  expect(source.requests.filter(value => value.path.includes('/reconciliation-preview?')).map(value => value.path)).toEqual([
+    '/api/repository-integration-queue/candidate-1/reconciliation-preview?bindingId=binding-a',
+    '/api/repository-integration-queue/candidate-1/reconciliation-preview?bindingId=alias-binding',
+  ]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`integration-recovery-binding-change-${width}.png`), fullPage: true });
+  expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+test('候选预览的阻塞入口打开跨队列原尝试', async ({ page }) => {
+  const source = await fixture(page), blocker = { ...structuredClone(source.settings.candidates[0]), id: 'foreign-unknown-candidate', queueKey: 'foreign-queue', state: 'ADOPTION_UNKNOWN' };
+  source.settings.blockingCandidates = [blocker];
+  source.settings.malformedPreview = (value: any) => value.candidate.id === 'candidate-1'
+    ? { ...value, canAdopt: false, blockerCandidateId: blocker.id, state: 'PENDING' } : value;
+  const panel = await open(page); await inspect(panel);
+  await panel.getByRole('button', { name: '打开阻塞候选', exact: true }).click();
+  await expect(panel.getByRole('region', { name: '核对未知采纳', exact: true })).toBeVisible();
+  expect(source.requests.some(value => value.path === '/api/repository-integration-queue/foreign-unknown-candidate/preview')).toBe(true);
+  expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+for (const field of ['binding', 'binding-version', 'binding-id']) test(`核对预览 ${field} 无效时不提交恢复确认`, async ({ page }) => {
+  const source = await fixture(page); source.settings.candidates[0].state = 'ADOPTION_UNKNOWN';
+  source.settings.malformedReconciliation = (value: any) => {
+    if (field === 'binding') delete value.binding;
+    if (field === 'binding-version') value.binding.version = 0;
+    if (field === 'binding-id') value.binding.id = 'other-binding';
+    return value;
+  };
+  const panel = await open(page); await inspect(panel); await panel.getByRole('button', { name: '读取当前现场', exact: true }).click();
+  await expect(panel.locator('.form-error')).toContainText('所选仓库绑定已变化');
+  await expect(panel.getByRole('button', { name: '核对并关闭剩余成果', exact: true })).toHaveCount(0);
+  expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});

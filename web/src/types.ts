@@ -39,6 +39,7 @@ export interface Task {
   locks?: Record<string, string>; baseline?: string; workspace?: string; version?: string;
   diffViewProtocolVersion?: number;
   checkpointProtocolVersion?: number;
+  integrationQueueProtocolVersion?: number;
   terminalProtocolVersion?: number;
   terminalHistoryPresent?: boolean; pendingTerminalId?: string; lastTerminalId?: string; terminal?: TerminalSession;
   plan?: Stage[] | { stages?: Stage[] }; evidence?: Evidence[]; invalidatedEvidence?: string[];
