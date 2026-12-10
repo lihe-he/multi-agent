@@ -12,13 +12,14 @@ async function fixture(page: Page) {
   const currentRoute = { id: 'current-route', name: '当前 API 路由', engine: 'API', model: 'fixture', version: 1, enabled: true };
   const historicalRoute = { ...currentRoute, id: 'historical-route', name: '历史路由' };
   let current: AgentDefinition = { id: definitionId, version: 19, name: '现行核查员', role: 'reviewer', instructions: '当前职责规则。', capabilities: ['read', 'search'], scope: ['src/**'], maxCalls: 8, projectId: project.id, routeId: currentRoute.id, enabled: false };
+  let configurationReads = 0;
   const versions = new Map<number, AgentDefinition>();
   for (let version = 1; version <= 18; version++) versions.set(version, { ...current, version, name: `历史核查员 v${version}`, role: 'researcher', instructions: `历史职责 v${version}：保留未知与原始证据。<script>literal data</script>`, capabilities: ['read'], scope: ['docs/**'], maxCalls: 2, routeId: historicalRoute.id, projectId: '', enabled: true });
   const pages: { before: number; limit: number }[] = [];
   const details: number[] = [];
   const errors: string[] = [];
   const control = { holdBefore: -1, releasePage: null as (() => void) | null, heldPageFinished: false, holdDetail: 0, releaseDetail: null as (() => void) | null, heldDetailFinished: false,
-    conflictOnce: false, invalidPage: false, invalidDetail: false };
+    conflictOnce: false, invalidPage: false, invalidDetail: false, failConfigurationOnce: false };
   function bumpCurrent() {
     versions.set(current.version, { ...current });
     current = { ...current, version: current.version + 1, name: '另行更新的核查员' };
@@ -33,7 +34,14 @@ async function fixture(page: Page) {
     } });
   const writes = candidates.candidatePosts;
   page.on('pageerror', error => errors.push(error.message));
-  await page.route('**/workbench-config.json', intercepted => intercepted.fulfill({ json: { apiBaseUrl: '' } }));
+  await page.route('**/workbench-config.json', intercepted => {
+    configurationReads++;
+    if (control.failConfigurationOnce) {
+      control.failConfigurationOnce = false;
+      return intercepted.fulfill({ status: 503, json: { message: '配置暂时不可用' } });
+    }
+    return intercepted.fulfill({ json: { apiBaseUrl: '' } });
+  });
   await page.route('**/api/**', async intercepted => {
     const request = intercepted.request(), url = new URL(request.url()), path = url.pathname;
     const send = (json: unknown) => intercepted.fulfill({ json });
@@ -73,11 +81,18 @@ async function fixture(page: Page) {
     if (path === `${rootPath}/rollback`) throw new Error('Historical content must create an unpublished candidate');
     return send({});
   });
-  return { project, currentRoute, historicalRoute, pages, details, writes, errors, control, candidates, bumpCurrent, current: () => current, versions };
+  return { project, currentRoute, historicalRoute, pages, details, writes, errors, control, candidates, bumpCurrent, current: () => current, versions, configurationReads: () => configurationReads };
 }
 
 async function openVersions(page: Page) {
   await page.goto('/');
+  const connected = page.getByRole('button', { name: '本地核心已连接', exact: true });
+  const retry = page.getByRole('button', { name: '重试连接', exact: true, disabled: false });
+  await expect.poll(async () => await connected.isVisible() || await retry.isVisible(), { timeout: 15000 }).toBe(true);
+  if (!(await connected.isVisible())) {
+    await retry.click();
+  }
+  await expect(connected).toBeVisible();
   await page.getByRole('button', { name: '资源与设置', exact: true }).click();
   await page.getByRole('button', { name: '动态副 Agent', exact: true }).click();
   await page.getByRole('button', { name: '版本与回退', exact: true }).click();
@@ -99,6 +114,8 @@ for (const width of [1440, 430]) {
       await dialog.getByRole('button', { name: '读取更早版本', exact: true }).click();
       await expect(dialog.getByLabel('职责历史版本').locator('option')).toHaveCount(19);
       await expect(dialog.getByRole('button', { name: '读取更早版本', exact: true })).toHaveCount(0);
+      expect(state.configurationReads()).toBeGreaterThanOrEqual(1);
+      expect(state.configurationReads()).toBeLessThanOrEqual(2);
       expect(state.pages).toEqual([{ before: 0, limit: 15 }, { before: 5, limit: 15 }]);
       await dialog.getByLabel('职责历史版本').selectOption('2');
       const detail = dialog.getByRole('region', { name: '职责 v2 内容' });
@@ -154,6 +171,19 @@ for (const width of [1440, 430]) {
     });
   });
 }
+
+test('配置首次失败后明确重试，职责历史仍只读取原两页', async ({ page }) => {
+  const state = await fixture(page);
+  state.control.failConfigurationOnce = true;
+  const dialog = await openVersions(page);
+  await expect(dialog.getByLabel('职责历史版本').locator('option')).toHaveCount(15);
+  await dialog.getByRole('button', { name: '读取更早版本', exact: true }).click();
+  await expect(dialog.getByLabel('职责历史版本').locator('option')).toHaveCount(19);
+  expect(state.configurationReads()).toBe(2);
+  expect(state.pages).toEqual([{ before: 0, limit: 15 }, { before: 5, limit: 15 }]);
+  expect(state.writes).toHaveLength(0);
+  expect(state.errors).toEqual([]);
+});
 
 test('详情切换丢弃迟到响应，关闭重开不复用旧列表', async ({ page }) => {
   const state = await fixture(page), dialog = await openVersions(page);

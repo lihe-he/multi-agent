@@ -1,0 +1,150 @@
+{
+  "version": "0.2.0-alpha.70",
+  "status": "final-production-ui-passed-core-and-ci-pending",
+  "recordedAt": "2026-12-10T08:37:37.759615+00:00",
+  "baseCommit": "581126490905c7326bc0d7cf563285c831a13913",
+  "baseVersion": "0.2.0-alpha.69",
+  "originalCi": {
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/48309513206",
+    "headSha": "581126490905c7326bc0d7cf563285c831a13913",
+    "runAttempt": 1,
+    "platforms": {
+      "ubuntu": {
+        "failure": "LinuxNativeSandboxWorkerTest.cancellingOriginalCallStopsItsActualDescendantBeforeAnyDelayedWrite expected CancellationException but received ApiException.",
+        "message": "The retained Surefire XML and job output do not include the ApiException message. The product cause is unconfirmed.",
+        "artifact": ".runtime/alpha69-ci/evidence-ubuntu.zip"
+      },
+      "macos": {
+        "failure": "The agent-definition history UI test could not find the version-history button.",
+        "evidence": "The Playwright trace shows the runtime configuration request returned HTTP 200; the 17-byte response body was processed after about 6673 ms against the existing 5000 ms deadline. The page remained disconnected and did not load /api/state.",
+        "artifact": ".runtime/alpha69-ci/triage/macos"
+      },
+      "windows": {
+        "failure": "The 1440px candidate trial assertions completed, then Playwright failed while closing the context with Target page, context or browser has been closed.",
+        "evidence": "No test or application close call was found. The CI job reports 650/651 UI tests passed. The trace does not establish whether the browser disconnected early or the runner/driver closed the context.",
+        "artifact": ".runtime/alpha69-ci/triage/windows"
+      }
+    }
+  },
+  "changes": [
+    {
+      "file": "web/tests/agent-definition-versions.spec.ts",
+      "change": "Wait for connection or a visible enabled retry button before opening settings. If initialization failed, use the existing explicit retry and wait for connection before continuing. Keep configuration reads independent from the strict single first-page and single continuation-page history assertions. Add an initial HTTP 503 followed by explicit recovery regression."
+    },
+    {
+      "file": "web/tests/agent-definition-candidates.spec.ts",
+      "change": "Record page-close and browser-disconnect timestamps for the 1440px CI-failing test only. Do not suppress teardown errors."
+    },
+    {
+      "file": "core/src/test/java/dev/agentworkbench/LinuxNativeSandboxWorkerTest.java",
+      "change": "Include the actual cancellation cause in assertion diagnostics without changing expected behavior."
+    }
+  ],
+  "localVerification": {
+    "browser": "Google Chrome 158.0.8127.107 on Windows; Playwright 1.64.1. This is not the CI Chromium 156 environment.",
+    "command": "PLAYWRIGHT_CHANNEL=chrome npm run test:ui -- --workers=1 tests/agent-definition-versions.spec.ts tests/connection-recovery.spec.ts",
+    "result": "20 passed, 0 failed.",
+    "scope": "Earlier test source: 12 responsibilities-history tests and 8 runtime-configuration recovery tests, including 1440px and 430px viewports. Final source verification is recorded separately below.",
+    "limitations": [
+      "The first development-server run had 2 failures and 10 passes because React.StrictMode repeated initial effects. An interim expectation incorrectly linked configuration reads to first-page reads; its later 20-test pass does not validate that relationship. Independent review rejected the relationship and the final source restores strict history paging.",
+      "The original alpha.69 5-second runtime configuration deadline is unchanged.",
+      "The Linux cancellation path cannot be executed on this Windows host."
+    ]
+  },
+  "additionalLocalVerification": {
+    "versionConsistency": "npm run verify:version passed for 0.2.0-alpha.70.",
+    "diffWhitespace": "git diff --check passed.",
+    "candidateLifecycle": {
+      "command": "PLAYWRIGHT_CHANNEL=chrome npm run test:ui -- --workers=1 tests/agent-definition-candidates.spec.ts --grep 新版职责试运行须确认验证命令与完整范围",
+      "result": "2 passed, 0 failed.",
+      "log": ".runtime/alpha70-ci-followup/candidate-lifecycle-chrome.log",
+      "limitation": "Google Chrome 158 on Windows; this does not resolve the original CI Chromium teardown failure."
+    },
+    "developmentUi": {
+      "command": "PLAYWRIGHT_CHANNEL=chrome npm run test:ui -- --workers=2",
+      "result": "645 passed, 6 failed; Vite development server, not the production acceptance runner.",
+      "evidence": ".runtime/alpha70-ci-followup/development-ui-first",
+      "failures": [
+        "agent-definition-candidates: initial candidate page requested twice before the single continuation page.",
+        "agent-markdown: the one-shot candidate read failure was consumed by an aborted probe read, followed by a successful read.",
+        "project-query: two definition/reference chain cases and one declaration-switch case observed an extra initial POST with the same requestId.",
+        "retrieval-diagnostics: the aborted first read, successful second read and normal polling produced three reads instead of one."
+      ],
+      "finding": "All six traces load /@vite/client and development React. They show an initial aborted effect request followed immediately by the same request, consistent with the existing React.StrictMode development probe. The affected product files and assertions were unchanged in alpha.70. Keep the original assertions for production verification.",
+      "historicalScreenshots": "23 generated images were archived and the tracked historical images restored byte-for-byte from the base commit."
+    },
+    "productionWebBuild": {
+      "command": "npm run build:web",
+      "result": "passed",
+      "log": ".runtime/alpha70-ci-followup/web-production-build.log"
+    },
+    "productionUiBeforeFinalReview": {
+      "command": "PLAYWRIGHT_CHANNEL=chrome WORKBENCH_PRESERVE_QA=1 npm run test:ui:production",
+      "result": "651 passed, 0 failed, 0 skipped, 0 flaky; exit 0.",
+      "log": ".runtime/alpha70-ci-followup/production-ui-first.log",
+      "receipt": ".runtime/ui-production-hmru7x/receipt.json",
+      "sourcesUnchanged": true,
+      "assetsUnchanged": true,
+      "limitation": "This full run predates the enabled-retry locator correction, restoration of strict pagination and the new initial-503 recovery case. It does not replace final-source verification."
+    },
+    "finalReadinessRegression": {
+      "command": "PLAYWRIGHT_CHANNEL=chrome WORKBENCH_PRESERVE_QA=1 node tools/web-ui-smoke.mjs tests/agent-definition-versions.spec.ts tests/connection-recovery.spec.ts --workers=1",
+      "result": "21 passed, 0 failed, 0 skipped, 0 flaky; exit 0.",
+      "log": ".runtime/alpha70-ci-followup/production-readiness-final.log",
+      "receipt": ".runtime/ui-production-qIgSLV/receipt.json",
+      "scope": "13 history cases and 8 configuration-recovery cases; the new case explicitly verifies two configuration reads followed by exactly one history first page and one continuation page.",
+      "sourcesUnchanged": true,
+      "assetsUnchanged": true
+    },
+    "finalProductionUi": {
+      "command": "PLAYWRIGHT_CHANNEL=chrome WORKBENCH_PRESERVE_QA=1 npm run test:ui:production",
+      "result": "652 passed, 0 failed, 0 skipped, 0 flaky; exit 0.",
+      "startedAt": "2026-12-10T08:18:16.218Z",
+      "completedAt": "2026-12-10T08:35:36.681Z",
+      "durationMs": 1037061.8890000001,
+      "log": ".runtime/alpha70-ci-followup/production-ui-final.log",
+      "receipt": ".runtime/ui-production-MKU1Gk/receipt.json",
+      "receiptSha256": "89b98d8d7fddda670e97caf2810195e843ec8d062a627bdd2c1a30b757660bfe",
+      "sourcesUnchanged": true,
+      "assetsUnchanged": true,
+      "sourceFiles": 153,
+      "assetFiles": 20,
+      "historicalImagesRestoredAndRechecked": 46,
+      "browser": "Google Chrome 158 on Windows; not CI Chromium 156",
+      "buildReceiptPath": null,
+      "limitation": "The runner froze and checked production assets and final Web sources. No independent production-build input receipt was supplied."
+    },
+    "corePackage": {
+      "command": "npm run build",
+      "status": "Maven package still running with two observed test errors; not a complete core verification result.",
+      "diagnostics": ".runtime/alpha70-ci-followup/core-hang-thread-56412.txt",
+      "finding": "Thread and persisted task snapshots show AgentDefinitionTrialsTest moving between fixtures and real Worker tasks completing. Its completed class report contains 26 tests: 24 passed and two Awaitility timeout errors in laterDelegationKeepsEarlierSuccessfulReadAndDelegationReceiptsPublishable and childWriteRequiresParentAdoptionAndStaysInsideTheTrialCopy. These test and product sources were unchanged in alpha.70; the exact cause is not established. No deadlock or missing-class cause was established. A previous concurrent clean attempt failed during cleanup; do not start another Maven operation against the same target directory.",
+      "originalFailureEvidence": ".runtime/alpha70-ci-followup/core-package-initial-errors",
+      "unchangedRelatedSources": [
+        "core/src/test/java/dev/agentworkbench/AgentDefinitionTrialsTest.java",
+        "core/src/main/java/dev/agentworkbench/AgentDefinitionTrials.java",
+        "core/src/main/java/dev/agentworkbench/TeamCoordinator.java",
+        "core/src/main/java/dev/agentworkbench/ProcessWorkspaceRuntime.java",
+        "core/src/main/java/dev/agentworkbench/runtime/WorkspaceRuntime.java"
+      ],
+      "comparison": "An independent read-only review compared all five related source SHA-256 values with the retained alpha.69 successful build input inventory; all matched. That run's Trials class passed 26/26 in 1448.532 s; this run's class ended 24 passed / 2 timeout errors in 3531.263 s. This does not establish the cause or rule out other dependencies and environment differences."
+    },
+    "independentFinalReview": {
+      "reviewer": "alpha70_test_review",
+      "result": "No new confirmed defects in the reviewed alpha.70 diff; earlier enabled-retry and pagination findings are fixed.",
+      "scope": "Final test source, version files, QA, implementation status and plan; a read-only review, not a core or CI test result."
+    }
+  },
+  "pending": [
+    "Collect the current Maven package's complete outcome and preserve all original reports; run any further Maven verification serially.",
+    "Reproduce and diagnose both original trial-settlement timeouts without merely extending their timeout.",
+    "Finish installing the exact CI Chromium revision and run the relevant production readiness and lifecycle cases on it.",
+    "Push alpha.70 and inspect the exact new commit's Ubuntu, macOS, and Windows CI results.",
+    "Investigate the reviewed cancellation callback-order race with deterministic evidence; the original Linux CI cause is not established."
+  ],
+  "milestones": {
+    "t25T26": "incomplete",
+    "t32": "incomplete",
+    "m0ToM3Exit": "0/4"
+  }
+}

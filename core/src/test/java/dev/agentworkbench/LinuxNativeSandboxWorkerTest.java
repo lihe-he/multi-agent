@@ -241,7 +241,7 @@ class LinuxNativeSandboxWorkerTest {
 
                 fixture.cancelled.set(true);
                 ExecutionException cancelled = assertThrows(ExecutionException.class, () -> running.get(20, TimeUnit.SECONDS));
-                assertInstanceOf(CancellationException.class, cancelled.getCause());
+                assertInstanceOf(CancellationException.class, cancelled.getCause(), "取消必须保留原取消异常，实际收到：" + cancelled.getCause());
                 await(() -> !originalAlive(child, birth), 5);
                 assertFalse(Files.exists(delayed), "The original child must stop before its delayed write");
                 assertEquals(1, fixture.store.list("modelRequest").size());

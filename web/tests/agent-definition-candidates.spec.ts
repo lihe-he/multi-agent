@@ -138,7 +138,11 @@ for (const width of [1440, 430]) {
 }
 
 for (const width of [1440, 430]) {
-  test(`新版职责试运行须确认验证命令与完整范围 ${width}px`, async ({ page }) => {
+  test(`新版职责试运行须确认验证命令与完整范围 ${width}px`, async ({ browser, page }) => {
+    if (width === 1440) {
+      page.on('close', () => console.info(`[browser-lifecycle] page closed at ${new Date().toISOString()}`));
+      browser.on('disconnected', () => console.info(`[browser-lifecycle] browser disconnected at ${new Date().toISOString()}`));
+    }
     await page.setViewportSize({ width, height: 1100 });
     const state = await fixture(page, ['read', 'verify', 'write'], true, 2);
     const candidate = state.seedCandidate();
