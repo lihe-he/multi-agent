@@ -81,20 +81,24 @@ alpha.59 的 ROLLBACK 候选只接受共同身份字段及 sourceVersion，宿�
 | `GET /api/agent-definition-candidates/{id}` | 读取并核对原候选摘要 |
 | `GET /api/agent-definition-candidates/{id}/samples` | 最多返回 30 个当前可用的已确认、已收尾样例 |
 | `GET /api/agent-definition-candidates/{id}/trials` | 最多返回 30 个该候选的试运行记录 |
-| `POST /api/tasks/{id}/agent-definition-trials/preview` | 只接受 candidateId、permissions、scope、maxCalls；返回固定 inputs（原目标、完成约定、规则上下文、版本及现场）、授权、路由和摘要，不执行模型 |
+| `GET /api/tasks/{id}/agent-definition-trials/mcp-actions?candidateId=` | v4 候选读取样例根任务已确认的固定动作、可选状态、已有原操作与累计预算 |
+| `POST /api/tasks/{id}/agent-definition-trials/preview` | v1–v3 接受 candidateId、permissions、scope、maxCalls。v4 另须提供 mcpActionKeys。返回固定 inputs（原目标、完成约定、规则上下文、版本及现场）、授权、路由和摘要 |
 | `POST /api/tasks/{id}/agent-definition-trials` | 在预览参数上增加 requestId、expectedPreviewDigest、confirmed=true，建立原根新尝试 |
 | `GET /api/tasks/{id}/agent-definition-trials?requestId=` | 根据稳定请求编号重读原启动事实，避免响应丢失后重放 |
-| `GET /api/agent-definition-trials/{id}` | 返回原请求、证据、覆盖、cancelable、publishable 和拒绝发布原因 |
+| `GET /api/agent-definition-trials/{id}` | 返回原请求、证据、覆盖、cancelable、publishable 和拒绝发布原因，v4 另含固定 MCP 选择、原操作及预算 |
 | `POST /api/agent-definition-trials/{id}/cancel` | 空对象请求；只停止该试运行所属的原根尝试 |
 | `POST /api/agent-definition-candidates/{id}/publish` | 只接受 requestId、trialId、expectedCandidateDigest、expectedBaseVersion、expectedSourceDigest |
 
-试运行使用独立 Git 副本和明确的候选身份，不冒用未发布的正式职责版本；共享团队消息、收件箱和外部 MCP 始终关闭。实际能力、读取与写入范围按原根授权、候选和本次请求逐层求交。协议按候选创建时的版本固定，不在读取历史时升级：
+试运行使用独立 Git 副本和明确的候选身份，不冒用未发布的正式职责版本。共享团队消息与收件箱始终关闭，v1–v3 的外部 MCP 保持关闭。实际能力、读取与写入范围按原根授权、候选和本次请求逐层求交。协议按候选创建时的版本固定，不在读取历史时升级。
 
 | 候选协议 | 支持的试运行能力 | 额外约束 |
 | --- | --- | --- |
 | v1（alpha.59） | read、search、write | 缺少协议字段的历史候选继续使用原摘要、预览及覆盖语义 |
 | v2（alpha.65） | v1 加 verify | 命令来自原完成约定白名单，同时申请 write 并具备完整读写范围；原成功工具参数摘要、退出码 0 和完整输出回执一致 |
 | v3（alpha.67） | v2 加 delegate | 样例已有协作授权与可用固定 API 副定义，仅开放单层直接委派、等待及按权限采纳；mcp 仍未覆盖 |
+| v4（alpha.71） | v3 加固定 mcp | 仅父试运行使用本次明确选择的根固定动作，须有 read、write、mcp 与完整读写范围，全部选定动作成功并确认停止才覆盖 mcp |
+
+alpha.71 新建候选固定为 v4。历史 v1–v3 继续使用原字段、摘要和覆盖语义，需要 MCP 能力时另建 v4 候选。
 
 工具出现在模型清单或模型自报成功不能证明覆盖。读取、检索、直接写入和命令核对原 Worker 工具账本；委派和子任务写入另须满足下述父子来源、等待与采纳约束。候选声明中仍有未覆盖能力时不能发布。
 
@@ -103,6 +107,29 @@ v3 预览的 `rootAuthorizedCapabilities` 保留原完成约定中的非 delegat
 `delegate_agent`、`wait_agent`、`adopt_agent_changes` 的原工具编号、工具名和参数摘要必须属于父运行成功模型请求；wait/adopt 只接受规范的 `subtaskId`。子任务使用独立工作副本，原根现场保持原输入；父任务只有另行获得 write 授权才可采纳子成果，采纳仅写入父试运行副本。单层委派覆盖要求至少一个成功直接副任务，以及父成功请求明确等待该副任务的持久回执；引擎自动收束未等待的子任务不算覆盖。write 可来自父实际写入，或有原成功子写入账本的已确认采纳。发布核验全部直接子任务、请求、操作和 Worker 租约已收尾，UNKNOWN 或来源不一致继续阻止发布。
 
 v3 详情增加 `subtasks`，包含子执行、原请求、原证据、等待和采纳事实，不增加 `teamOperations` 字段。子证据沿用既有证据结构，可能不含 `taskId`，其 AgentRun、根尝试、派发、试运行与候选摘要仍须一致。授权摘要排除持续增长的 `collaboration.spawned`；`collaborationSpawnedBefore/After` 单独保存本次累计变化，并与实际创建数量一致。后续合法委派不会仅因累计计数增长废止旧成功试运行；输入、授权、定义版本、停止决定和来源变化仍会使发布失效。
+
+v4 继承上述单层委派约束。父运行的 `rootAuthorizedCapabilities` 在根完成约定有 write 且 `mcpAuthorization.bindings` 非空时增加 mcp，再与候选、本次申请及范围求交。直接子任务继续移除 delegate 与 mcp。独立副本隔离本地文件，外部固定动作按用户确认的参数实际调用服务。
+
+任务详情的“重新授权 MCP 动作”向 `POST /api/tasks/{id}/mcp-authorization` 提交 expectedVersion、完整 mcpBindings 和 mcpBudget。允许 DRAFT、PAUSED、WAITING_INPUT、FAILED、AWAITING_ACCEPTANCE，须等待原执行完整停止并核对未决 MCP。成功后授权版本增加，旧授权存入历史，已用模型额度和 MCP 累计消耗继续保留。非 DRAFT 任务转为 PAUSED，验证与审查置为 NOT_RUN。保存授权后，用户在候选对话框另行预览并确认试运行。
+
+动作读取端点返回 protocolVersion、taskId、candidateId、candidateDigest、mcpAuthorizationVersion、mcpBudgetLimits、mcpBudgetBefore 和 actions。每项 action 带完整固定绑定、selectable、disabledReason，以及已有原操作的 id、state、dispatchState、stopState。读取和预览只核对当前事实。服务定义或配置过期时，先重新探测服务，再由用户确认完整根授权。
+
+v4 预览与启动均必填 `mcpActionKeys` 数组。申请 mcp 时选 1–16 项规范的 64 位小写十六进制动作摘要，拒绝重复并按动作摘要排序。未申请 mcp 时传空数组。选定动作须属于根任务当前完整授权，服务身份、配置版本、工具定义、项目范围和固定参数均须有效。缺少必需 read 或动作键格式错误返回 400。超出候选或根授权、缺少 write 或完整读写范围的 MCP 申请返回 403。根 MCP 剩余额度须覆盖全部选定动作，否则返回 409。
+
+| v4 字段 | 固定内容与校验 |
+| --- | --- |
+| mcpActionKeys、mcpBindings | 本次排序后的动作集合及完整固定快照，含服务、工具、参数、Schema、身份、配置版本、定义版本、alias 和 timeoutMs |
+| mcpAuthorizationVersion | 预览时的根固定动作授权版本，启动及执行时重新核对 |
+| mcpBudgetLimits | 根工具预算 maxCalls、maxDurationMs，与模型请求上限 maxCalls 分别计数 |
+| mcpBudgetBefore | 预览冻结的 usedCalls、committedDurationMs，启动重算预览并核对 expectedPreviewDigest |
+| mcpBudgetAfter | 试运行最终收尾时保存的累计消耗，失败与 UNKNOWN 同样保留已登记消耗 |
+| mcpOperations | 详情中的本次原操作，包含固定动作、原结果、父运行、模型请求、工具调用、候选、根执行及 Worker 来源 |
+
+每项固定参数最多 16 KiB，单次超时为 1000–60000 毫秒。模型通过选中 alias 以空对象 `{}` 发起请求，宿主使用绑定的 fixedArguments 调用服务。派发核对该父运行 SUCCEEDED 的 MODEL_RESPONSE、唯一 toolCallId、精确 alias 和原空参数摘要，并在获得任务及服务锁后重查原执行、Worker 租约、写入归属、授权和取消状态。进程账本与外部等待沿用同一试运行和候选来源。
+
+原动作身份为规范 `hash({taskId, actionKey})`，actionKey 来自 serverId、name、固定参数的规范摘要。只要该根任务已有该动作的原记录，该动作就无法用于新试运行。更换试运行、候选、请求编号、授权版本或超时仍沿用原动作身份。同一原试运行、父运行与 Worker 来源内重复引用已确认结果时返回原回执。意图登记与根 MCP 调用数、完整超时承诺在同一事务保存，失败和取消保留已登记消耗。
+
+MCP 覆盖要求全部选定动作的 state、dispatchState 为 ACKNOWLEDGED，stopState 为 CONFIRMED，结果有效且 isError 非 true，并保留 completedAt、localStoppedAt。STDIO 还须有同源进程会话、原 PID 与出生时间、实际进程观察及确认停止记录。UNKNOWN、业务失败、未停止或来源不一致继续阻止发布。v4 的固定选择、完整绑定、预算前后值、原操作和 STDIO 停止证据进入 sourceDigest，发布时重新核对。选取固定 MCP 动作的试运行结束后，根开发预算或根 MCP 累计消耗变化会使其失去发布资格。纯文件和委派试运行继续允许原输入、授权与证据有效时的后续合法委派。
 
 每次普通或压缩请求继续从原根累计开发预算承诺，失败不退款，不使用验证预留。试运行不自动新建样例、翻转原 confirmed 或重置预算。原计划、完成约定、团队及 Workflow 快照、验证和审查结论保持；试运行成功不替样例补造任务验收。取消、暂停、授权撤回、在途 UNKNOWN 与失败根收尾阻止发布；试运行已标记成功但根仍在收尾时，cancelable 仍可为 true。
 
@@ -145,7 +172,7 @@ alpha.33 新任务根预算默认 128，验证与独立审查预留默认 6；�
 
 窄读取或写入范围不能证明命令和外部 MCP 的文件访问边界，因此移除 verify 和 mcp；这些动作由获授权的根阶段处理。枚举和检索先过滤允许范围再应用返回上限。运行器同时裁剪工具定义并验证实际调用，模型伪造未开放工具名称仍会被拒绝。
 
-已确认 collaboration 提供根阶段委派授权；已确认的 MCP 固定动作只在拥有写入能力的实现/修复执行者中开放。独立 PROPOSAL 和 REVIEW 没有共享团队工具和收件箱，持久层也拒绝其发布团队消息。
+已确认 collaboration 提供根阶段委派授权。普通任务已确认的 MCP 固定动作在拥有写入能力的实现/修复执行者中开放，v4 父试运行另按上述明确选择与来源约束开放。独立 PROPOSAL 和 REVIEW 没有共享团队工具和收件箱，持久层也拒绝其发布团队消息。
 
 ## 受控委派、等待与采纳
 

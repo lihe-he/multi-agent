@@ -59,6 +59,23 @@ for (const width of [1440, 430]) {
     expect(state.requests.every(item => item.method === 'GET' && item.token === 'Bearer external-fixture-token')).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(state.errors).toEqual([]);
   });
+
+  test(`外部等待保留职责试运行与候选来源 ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const state = await fixture(page), value = originalExternalWaits();
+    for (const segment of Object.values(value.segments)) {
+      for (const item of segment.items) item.source = { ...item.source, agentDefinitionTrialId: 'original-trial', candidateId: 'original-candidate', candidateDigest: 'a'.repeat(64) };
+    }
+    state.control.value = value;
+    const { external } = await openDiagnostics(page);
+    await expect(external.getByText(/外部诊断组装时间/)).toBeVisible();
+    for (const summary of await external.locator('details > summary').all()) await summary.click();
+    await expect(external.getByText('original-trial', { exact: true }).first()).toBeVisible();
+    await expect(external.getByText('original-candidate', { exact: true }).first()).toBeVisible();
+    await expect(external.getByText('a'.repeat(64), { exact: true }).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(state.requests.every(item => item.method === 'GET')).toBe(true); expect(state.errors).toEqual([]);
+  });
 }
 
 test('同一刷新并发独立读取，外部等待挂起不阻塞容量结果且不会轮询', async ({ page }) => {
@@ -88,6 +105,8 @@ for (const [name, change] of [
   ['错误数量', (value: any) => { value.segments.serviceHolders.returned = 2; }],
   ['缺失来源', (value: any) => { delete value.segments.serviceWaiters.items[0].source.taskId; }],
   ['字符串职责版本', (value: any) => { value.segments.serviceHolders.items[0].source.definitionVersion = '2'; }],
+  ['缺失候选来源组', (value: any) => { value.segments.serviceHolders.items[0].source.agentDefinitionTrialId = 'trial-without-candidate'; }],
+  ['错误候选摘要', (value: any) => { Object.assign(value.segments.processGates.items[0].source, { agentDefinitionTrialId: 'trial', candidateId: 'candidate', candidateDigest: 'not-a-digest' }); }],
   ['重复调用身份', (value: any) => { value.segments.serviceWaiters.items.push(value.segments.serviceWaiters.items[0]); value.segments.serviceWaiters.total = 2; value.segments.serviceWaiters.returned = 2; }],
   ['错误租约主体', (value: any) => { value.segments.serviceHolders.items[0].resourceLease.owner = { ...value.segments.serviceHolders.items[0].owner, ownerId: 'another-owner' }; }],
   ['等待已持操作', (value: any) => { value.segments.serviceWaiters.items[0].operationId = 'impossible-operation'; value.segments.serviceWaiters.items[0].owner.operationId = 'impossible-operation'; }],

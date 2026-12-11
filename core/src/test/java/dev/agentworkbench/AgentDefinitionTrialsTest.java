@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.CleanupMode;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -35,6 +36,7 @@ import static dev.agentworkbench.Json.num;
 import static dev.agentworkbench.Json.obj;
 import static dev.agentworkbench.Json.objects;
 import static dev.agentworkbench.Json.str;
+import static dev.agentworkbench.Json.strings;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -46,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 真实 Git、SQLite、独立 Worker 与本机模型协议贯通候选、固定授权试运行和原子发布。
  */
 class AgentDefinitionTrialsTest {
-    @TempDir Path directory;
+    @TempDir(cleanup = CleanupMode.ON_SUCCESS) Path directory;
     private final ObjectMapper mapper = new ObjectMapper();
     private final List<String> fixtureErrors = new CopyOnWriteArrayList<>();
     private final AtomicInteger calls = new AtomicInteger();
@@ -239,7 +241,7 @@ class AgentDefinitionTrialsTest {
         Map<String, Object> untestedTrial = run(untested, List.of("read", "write"), 4);
         assertEquals("SUCCEEDED", untestedTrial.get("state")); assertFalse(bool(untestedTrial, "publishable", true));
         assertEquals(409, assertThrows(ApiException.class, () -> engine.publishAgentDefinitionCandidate(str(untested, "id"), publication(untested, untestedTrial))).status());
-        Map<String, Object> unsupported = candidate("unsupported-mcp", 0, List.of("read", "mcp"));
+        Map<String, Object> unsupported = historicalProtocol(candidate("unsupported-mcp", 0, List.of("read", "mcp")), 3);
         Map<String, Object> unsupportedTrial = run(unsupported, List.of("read"), 4);
         assertEquals(List.of("mcp"), unsupportedTrial.get("unsupportedCapabilities"));
         assertFalse(bool(unsupportedTrial, "publishable", true));
@@ -254,7 +256,7 @@ class AgentDefinitionTrialsTest {
     void confirmedCommandTrialPublishesOnlyFromItsOriginalSuccessfulToolReceipt() throws Exception {
         behavior.set("verify");
         Map<String, Object> candidate = unrestrictedCandidate("verified-candidate");
-        assertEquals(3, num(candidate, "protocolVersion", 0));
+        assertEquals(4, num(candidate, "protocolVersion", 0));
         Map<String, Object> trial = run(candidate, List.of("read", "write", "verify"), 4);
         assertEquals("SUCCEEDED", trial.get("state"), trial.toString());
         assertTrue(bool(trial, "publishable", false), trial.toString());
@@ -347,7 +349,7 @@ class AgentDefinitionTrialsTest {
     void singleLevelResearchTrialPublishesBuiltinRevisionWithOriginalSampleAndBudget() throws Exception {
         collaborationSample(8);
         behavior.set("delegate-read");
-        Map<String, Object> candidate = delegationCandidate("agent-research", 1, List.of("read", "search", "delegate"));
+        Map<String, Object> candidate = historicalProtocol(delegationCandidate("agent-research", 1, List.of("read", "search", "delegate")), 3);
         Map<String, Object> preview = engine.previewAgentDefinitionTrial(str(sample, "id"), selection(candidate, List.of("read", "search", "delegate"), 5));
         assertEquals(3, num(preview, "protocolVersion", 0));
         assertTrue(((List<?>) preview.get("rootAuthorizedCapabilities")).contains("delegate"));
@@ -386,6 +388,28 @@ class AgentDefinitionTrialsTest {
             .anyMatch(definition -> "agent-research".equals(str(definition, "id")) && num(definition, "version", 0) == 1));
         assertEquals("base\n", Files.readString(Path.of(str(sample, "workspace")).resolve("src/source.txt")));
         assertEquals("base\n", Files.readString(source.resolve("src/source.txt")));
+    }
+
+    @Test
+    void alteredChildRequestKindCannotPublish() throws Exception {
+        collaborationSample(8);
+        behavior.set("delegate-read");
+        Map<String, Object> candidate = historicalProtocol(delegationCandidate("request-kind-child", 0, List.of("read", "search", "delegate")), 3);
+        Map<String, Object> trial = run(candidate, List.of("read", "search", "delegate"), 5);
+        assertTrue(bool(trial, "publishable", false), trial.toString());
+        Map<String, Object> child = objects(trial.get("subtasks")).getFirst();
+        Map<String, Object> originalRequest = objects(child.get("requests")).getFirst();
+        Map<String, Object> publish = publication(candidate, trial);
+        for (String requestKind : List.of("CLI_SESSION", "UNKNOWN")) {
+            Map<String, Object> altered = new LinkedHashMap<>(originalRequest);
+            altered.put("requestKind", requestKind);
+            store.put("modelRequest", altered);
+            Map<String, Object> detail = trials.detail(str(trial, "id"));
+            assertFalse(bool(detail, "publishable", true), requestKind);
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> engine.publishAgentDefinitionCandidate(str(candidate, "id"), publish)).status(), requestKind);
+            store.put("modelRequest", originalRequest);
+        }
     }
 
     @Test
@@ -465,8 +489,10 @@ class AgentDefinitionTrialsTest {
         Map<String, Object> third = delegationCandidate("third-delegator", 0, List.of("read", "search", "delegate"));
         Map<String, Object> thirdTrial = run(third, List.of("read", "search", "delegate"), 5);
         assertTrue(bool(thirdTrial, "publishable", false), thirdTrial.toString());
-        assertTrue(bool(trials.detail(str(firstTrial, "id")), "publishable", false));
-        assertTrue(bool(trials.detail(str(secondTrial, "id")), "publishable", false));
+        Map<String, Object> firstAfterDelegations = trials.detail(str(firstTrial, "id"));
+        Map<String, Object> secondAfterDelegation = trials.detail(str(secondTrial, "id"));
+        assertTrue(bool(firstAfterDelegations, "publishable", false), firstAfterDelegations.toString());
+        assertTrue(bool(secondAfterDelegation, "publishable", false), secondAfterDelegation.toString());
         assertEquals(1, num(map(engine.publishAgentDefinitionCandidate(str(first, "id"), publication(first, firstTrial)), "definition"), "version", 0));
         assertEquals(1, num(map(engine.publishAgentDefinitionCandidate(str(second, "id"), publication(second, secondTrial)), "definition"), "version", 0));
     }
@@ -817,8 +843,27 @@ class AgentDefinitionTrialsTest {
         return WorkflowDsl.digest(obj("value", obj("definitionId", candidate.get("definitionId"), "expectedBaseVersion", candidate.get("expectedBaseVersion"),
             "source", candidate.get("source"), "sourceVersion", candidate.get("sourceVersion"), "definition", candidate.get("definition"))), mapper);
     }
+    private Map<String, Object> historicalProtocol(Map<String, Object> candidate, int version) {
+        Map<String, Object> historical = new LinkedHashMap<>(candidate);
+        historical.put("protocolVersion", version);
+        Set<String> supported = switch (version) {
+            case 1 -> Set.of("read", "search", "write");
+            case 2 -> Set.of("read", "search", "write", "verify");
+            case 3 -> Set.of("read", "search", "write", "verify", "delegate");
+            default -> Set.of("read", "search", "write", "verify", "delegate", "mcp");
+        };
+        historical.put("unsupportedCapabilities", strings(historical.get("declaredCapabilities")).stream()
+            .filter(capability -> !supported.contains(capability)).toList());
+        Map<String, Object> digestContent = obj("definitionId", historical.get("definitionId"), "expectedBaseVersion", historical.get("expectedBaseVersion"),
+            "source", historical.get("source"), "sourceVersion", historical.get("sourceVersion"), "definition", historical.get("definition"), "protocolVersion", version);
+        historical.put("digest", WorkflowDsl.digest(obj("value", digestContent), mapper));
+        store.put("agentDefinitionCandidate", historical);
+        return historical;
+    }
     private Map<String, Object> selection(Map<String, Object> candidate, List<String> permissions, int maxCalls) {
-        return obj("candidateId", candidate.get("id"), "permissions", permissions, "scope", map(candidate, "definition").get("scope"), "maxCalls", maxCalls);
+        Map<String, Object> selection = obj("candidateId", candidate.get("id"), "permissions", permissions, "scope", map(candidate, "definition").get("scope"), "maxCalls", maxCalls);
+        if (num(candidate, "protocolVersion", 1) == 4) selection.put("mcpActionKeys", List.of());
+        return selection;
     }
     private Map<String, Object> startBody(Map<String, Object> candidate, Map<String, Object> preview, List<String> permissions, int maxCalls) {
         Map<String, Object> body = selection(candidate, permissions, maxCalls);

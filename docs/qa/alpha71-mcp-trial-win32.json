@@ -1,0 +1,1103 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.71",
+  "recordedAt": "2026-12-11T14:26:52.258Z",
+  "status": "PASSED",
+  "platform": "Windows 11 x64",
+  "baseCommit": "0232ae70bff5cc8ac4ead32500a4058ee3a063e8",
+  "scope": "FINAL_JAR_REAL_GIT_SQLITE_WORKER_LOCAL_MODEL_HTTP_MCP_HTTP_AND_STDIO_ECHO_WITH_PRODUCTION_WEB",
+  "summary": {
+    "checks": 19,
+    "passed": 19,
+    "failures": 0,
+    "httpBusinessCalls": 2,
+    "stdioBusinessCalls": 1,
+    "naturalCoreStops": 2,
+    "originalProcessIdentitiesChecked": 58
+  },
+  "finalJar": {
+    "path": "D:\\Projects\\多Agent研发工作台\\core\\target\\agent-workbench-core-0.2.0-alpha.71.jar",
+    "bytes": 45409082,
+    "sha256": "b2ae06763c3470e14d50da75d2a6a58c3aedd0ae37e64dbab7273d930f4584c5"
+  },
+  "jarInspection": {
+    "path": ".runtime/alpha71-final-validation/jar-inspection.json",
+    "bytes": 217763,
+    "sha256": "f1a1c0eee2afc3c80059d494565ac27be9ab77a562a811bff72033678a0eb298",
+    "manifestValid": true,
+    "applicationEntries": 459,
+    "compiledFiles": 459,
+    "allEntriesMatch": true
+  },
+  "productionChangesSinceInterruptedClean": {
+    "path": ".runtime/alpha71-final-validation/production-bytecode-changes.json",
+    "bytes": 999,
+    "sha256": "d827d6872e0f5071d7702a3e3c5898cacb8e9e9a07410d17d6a760be17abcd96",
+    "description": "AgentDefinitionTrials 与其两个嵌套 record 的字节码改变，源自固定 MCP 发布预算门禁适用范围的兼容修正。其余 456 个类和资源摘要一致。"
+  },
+  "inputs": {
+    "sources": 496,
+    "artifacts": 21,
+    "sourcesUnchanged": true,
+    "artifactsUnchanged": true,
+    "inputManifest": {
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/inputs.json",
+      "bytes": 65395,
+      "sha256": "aee7ddf9ad6decb1881cfa90553ce37e9b572bf55fcbb1493f9849b7a7daa770"
+    },
+    "wrapperInputs": {
+      "path": ".runtime/alpha71-agent-mcp-trials-2026-12-11T14-14-39-126Z/inputs.json",
+      "bytes": 97818,
+      "sha256": "86a332710cdfff6f0d8891817bdd3100c134a0b1c0373592175125c3e4a71dda"
+    }
+  },
+  "originalEvidence": [
+    {
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/receipt.json",
+      "bytes": 851148,
+      "sha256": "24ac4e6bcbe732d98f1cd1bd8afe10dc19dda45e5c4cba731bc57b95612afc27"
+    },
+    {
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/api-transcript.json",
+      "bytes": 33929578,
+      "sha256": "17547a6e7f28f08a06595a78a1aa8c56122ae8d7990f8749d861e0dfdccb83bd"
+    },
+    {
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/output-manifest.json",
+      "bytes": 8787,
+      "sha256": "be9ffbf3f7f0331c46c1357d58b5f3d6481c858611c2b5be936b10c75810827a"
+    },
+    {
+      "path": ".runtime/alpha71-agent-mcp-trials-2026-12-11T14-14-39-126Z/execution-receipt.json",
+      "bytes": 98653,
+      "sha256": "450eb98b0dcaf679b85bcca5d2301968458c6a6cc7024d8685b5487ce9d65861"
+    },
+    {
+      "path": ".runtime/alpha71-agent-mcp-trials-2026-12-11T14-14-39-126Z/run.log",
+      "bytes": 4011,
+      "sha256": "78cf4200d0145a1a16d8c17d9ac0668145f694b21bee7dccb542daf4c76af627"
+    }
+  ],
+  "checks": [
+    {
+      "name": "compile independent process identity probe",
+      "passed": true,
+      "durationMs": 4006
+    },
+    {
+      "name": "start isolated core with deterministic local fixtures",
+      "passed": true,
+      "durationMs": 22804
+    },
+    {
+      "name": "probe the exact configured HTTP and STDIO echo tools",
+      "passed": true,
+      "durationMs": 1095
+    },
+    {
+      "name": "prepare and fully settle the ordinary HTTP root sample",
+      "passed": true,
+      "durationMs": 70949
+    },
+    {
+      "name": "prepare and fully settle the ordinary STDIO root sample",
+      "passed": true,
+      "durationMs": 66478
+    },
+    {
+      "name": "connect production Web to the isolated core",
+      "passed": true,
+      "durationMs": 5192
+    },
+    {
+      "name": "HTTP explicit root authorization at 1440px",
+      "passed": true,
+      "durationMs": 3708
+    },
+    {
+      "name": "HTTP selected-action preview and explicit start",
+      "passed": true,
+      "durationMs": 2453
+    },
+    {
+      "name": "HTTP operation, coverage and replay assertions",
+      "passed": true,
+      "durationMs": 37980
+    },
+    {
+      "name": "HTTP production Web natural-width result review and explicit publication",
+      "passed": true,
+      "durationMs": 9945
+    },
+    {
+      "name": "STDIO explicit root authorization at 430px",
+      "passed": true,
+      "durationMs": 1225
+    },
+    {
+      "name": "STDIO selected-action preview and explicit start",
+      "passed": true,
+      "durationMs": 5506
+    },
+    {
+      "name": "observe original STDIO PID and release only its approved echo response",
+      "passed": true,
+      "durationMs": 25330
+    },
+    {
+      "name": "STDIO operation, coverage and replay assertions",
+      "passed": true,
+      "durationMs": 10371
+    },
+    {
+      "name": "STDIO production Web natural-width result review and explicit publication",
+      "passed": true,
+      "durationMs": 10214
+    },
+    {
+      "name": "naturally stop the original core before same-data restart",
+      "passed": true,
+      "durationMs": 3129
+    },
+    {
+      "name": "restart the exact JAR against the same SQLite data without replay",
+      "passed": true,
+      "durationMs": 24926
+    },
+    {
+      "name": "reopen original production Web trial and publication records after restart",
+      "passed": true,
+      "durationMs": 8555
+    },
+    {
+      "name": "naturally stop restarted core and verify original Git sample remains unchanged",
+      "passed": true,
+      "durationMs": 3723
+    }
+  ],
+  "scenarios": [
+    {
+      "marker": "HTTP",
+      "width": 1440,
+      "taskId": "98a7b90f-ceac-471d-b2c0-ccc2ac48bd6a",
+      "candidateId": "1e85f0cf-f550-42e0-927d-c31b306e52d5",
+      "trialId": "17bad7de-107e-42c0-9db9-36829b0ae98b",
+      "protocolVersion": 4,
+      "selectedActionCount": 2,
+      "coveredCapabilities": [
+        "mcp",
+        "read",
+        "write"
+      ],
+      "rootAuthorizationVersion": 2,
+      "budgetBefore": {
+        "usedCalls": 0,
+        "committedDurationMs": 0
+      },
+      "budgetAfter": {
+        "usedCalls": 2,
+        "committedDurationMs": 40000
+      },
+      "publishedDefinitionId": "mcp-trial-http",
+      "publishedVersion": 1,
+      "sourceDigest": "18db3f279be3c9c74748b47ba80091a658e0ba33fa8ef16e9313edc55ac0aac7",
+      "evidence": {
+        "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/http-trial-evidence.json",
+        "bytes": 204718,
+        "sha256": "801a05b4d59bfd0097bf94a6220c92e0824ccc57871400e52632c07e8b3b8032"
+      },
+      "operations": [
+        {
+          "id": "bdd6c81b94ca0aec80094f2b7583963fd0f3a488abd6907b2dd80eb0426267cc",
+          "actionKey": "70d3930d51b051522fea355fd732a0004eef3a53505454c3a56b1f64901e8cf4",
+          "state": "ACKNOWLEDGED",
+          "dispatchState": "ACKNOWLEDGED",
+          "stopState": "CONFIRMED",
+          "transport": "HTTP",
+          "modelRequestId": "fd122a49-1ed4-4cc6-ba72-21cb0226afae",
+          "toolCallId": "mcp-trial-tool-9",
+          "workerId": "9c8d4c81-ba6f-40f8-9af8-1c6edd51d596",
+          "workerLeaseId": "efb1c3e8-3646-4ddc-a9f0-0691f9918df1",
+          "workerEpoch": 1
+        },
+        {
+          "id": "defd26d533c381370a7462535f0828621cacd0ebabac50e8302087692b95625a",
+          "actionKey": "ba5195e78c013ae3b65976db13a6291fe0f41dad37f2d4a17d339ed548c4cb36",
+          "state": "ACKNOWLEDGED",
+          "dispatchState": "ACKNOWLEDGED",
+          "stopState": "CONFIRMED",
+          "transport": "HTTP",
+          "modelRequestId": "36bbffef-aa08-4cb4-829c-0e7512e074b6",
+          "toolCallId": "mcp-trial-tool-10",
+          "workerId": "9c8d4c81-ba6f-40f8-9af8-1c6edd51d596",
+          "workerLeaseId": "efb1c3e8-3646-4ddc-a9f0-0691f9918df1",
+          "workerEpoch": 1
+        }
+      ]
+    },
+    {
+      "marker": "STDIO",
+      "width": 430,
+      "taskId": "b183f71f-0f40-46d5-bcb4-48d3755d95ae",
+      "candidateId": "907752c4-6ebe-438a-8b99-d5b12d1d7530",
+      "trialId": "0af78c77-dca6-47da-abe7-2c8ee7884ba7",
+      "protocolVersion": 4,
+      "selectedActionCount": 1,
+      "coveredCapabilities": [
+        "mcp",
+        "read",
+        "write"
+      ],
+      "rootAuthorizationVersion": 2,
+      "budgetBefore": {
+        "usedCalls": 0,
+        "committedDurationMs": 0
+      },
+      "budgetAfter": {
+        "usedCalls": 1,
+        "committedDurationMs": 20000
+      },
+      "publishedDefinitionId": "mcp-trial-stdio",
+      "publishedVersion": 1,
+      "sourceDigest": "629fd5d40137118cf9f83295eeaa971c48fe141c91321fdcdd8486827da978b1",
+      "evidence": {
+        "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/stdio-trial-evidence.json",
+        "bytes": 192970,
+        "sha256": "2075befbb7c60ab963d231b82daa6f45bf74ea4ffc1dbc43edee1a66602bd7ea"
+      },
+      "operations": [
+        {
+          "id": "66b5224f12b2141e48487d77913552bf82235d59227dec2134dd42395ab09f22",
+          "actionKey": "03dd3cc8dfdd215b5279f8379e602ab6f47ba98fe59bb48497eb42e14d022ff5",
+          "state": "ACKNOWLEDGED",
+          "dispatchState": "ACKNOWLEDGED",
+          "stopState": "CONFIRMED",
+          "transport": "STDIO",
+          "modelRequestId": "5adb6c6f-88b7-4fcb-9c06-67ff3e31e21a",
+          "toolCallId": "mcp-trial-tool-14",
+          "workerId": "9c8d4c81-ba6f-40f8-9af8-1c6edd51d596",
+          "workerLeaseId": "3943cd5f-5980-4852-ba63-52421a165dbe",
+          "workerEpoch": 1,
+          "processSessionId": "e93d7590-66c6-4e87-a085-f5639855cf1a"
+        }
+      ],
+      "stdioIdentity": {
+        "pid": 53080,
+        "processStartedAt": "2026-12-11T14:19:01.668Z"
+      }
+    }
+  ],
+  "coreLifecycle": [
+    {
+      "number": 1,
+      "startedAt": "2026-12-11T14:14:49.543Z",
+      "forced": false,
+      "identity": {
+        "pid": 54476,
+        "processStartedAt": "2026-12-11T14:14:49.549Z"
+      },
+      "health": {
+        "status": "UP",
+        "version": "0.2.0-alpha.71",
+        "apiVersion": 1,
+        "schemaVersion": 20,
+        "workspaceSelectionVersion": 1,
+        "fileToolProtocolVersion": 2,
+        "diffViewProtocolVersion": 1,
+        "checkpointProtocolVersion": 1,
+        "integrationQueueProtocolVersion": 1,
+        "terminalProtocolVersion": 1,
+        "terminalLimits": {
+          "activeSessions": 4,
+          "inputBytes": 16384,
+          "frameBytes": 65536,
+          "outputBytes": 67108864,
+          "actions": 32768,
+          "requestBytes": 32768
+        },
+        "corePid": 54476
+      },
+      "worker": {
+        "id": "9c8d4c81-ba6f-40f8-9af8-1c6edd51d596",
+        "executionNodeId": "d121f4c3-542a-446b-864d-9f9c89aab29b",
+        "epoch": 1,
+        "protocolVersion": 2,
+        "deployment": "LOCAL_PROCESS",
+        "pid": 51564,
+        "processStartedAt": "2026-12-11T14:15:04.654Z",
+        "startedAt": "2026-12-11T14:15:07.812657400Z",
+        "heartbeatAt": "2026-12-11T14:15:11.868372900Z",
+        "expiresAt": "2026-12-11T14:15:41.868372900Z",
+        "state": "RUNNING",
+        "platform": "Windows 11",
+        "architecture": "amd64",
+        "parentPid": 54476,
+        "corePid": 54476,
+        "coreStartedAt": "2026-12-11T14:14:49.549Z",
+        "processSessionId": "dd3d2d72-9115-4d9e-bdff-3bcd5f429192",
+        "controlEnvironmentPresent": false,
+        "jvmOptionsEnvironmentPresent": false,
+        "controlPropertiesPresent": false,
+        "heartbeatSource": "CHILD_PIPE",
+        "lastHeartbeatSequence": 1,
+        "activeCalls": 0
+      },
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-11T14:19:27.188Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-11T14:19:27.188Z"
+      }
+    },
+    {
+      "number": 2,
+      "startedAt": "2026-12-11T14:19:28.698Z",
+      "forced": false,
+      "identity": {
+        "pid": 51528,
+        "processStartedAt": "2026-12-11T14:19:28.703Z"
+      },
+      "health": {
+        "status": "UP",
+        "version": "0.2.0-alpha.71",
+        "apiVersion": 1,
+        "schemaVersion": 20,
+        "workspaceSelectionVersion": 1,
+        "fileToolProtocolVersion": 2,
+        "diffViewProtocolVersion": 1,
+        "checkpointProtocolVersion": 1,
+        "integrationQueueProtocolVersion": 1,
+        "terminalProtocolVersion": 1,
+        "terminalLimits": {
+          "activeSessions": 4,
+          "inputBytes": 16384,
+          "frameBytes": 65536,
+          "outputBytes": 67108864,
+          "actions": 32768,
+          "requestBytes": 32768
+        },
+        "corePid": 51528
+      },
+      "worker": {
+        "id": "8a4ff158-e25a-49be-82bb-d13e743dbdac",
+        "executionNodeId": "d121f4c3-542a-446b-864d-9f9c89aab29b",
+        "epoch": 2,
+        "protocolVersion": 2,
+        "deployment": "LOCAL_PROCESS",
+        "pid": 55940,
+        "processStartedAt": "2026-12-11T14:19:44.519Z",
+        "startedAt": "2026-12-11T14:19:48.743479100Z",
+        "heartbeatAt": "2026-12-11T14:19:52.904218200Z",
+        "expiresAt": "2026-12-11T14:20:22.904218200Z",
+        "state": "RUNNING",
+        "platform": "Windows 11",
+        "architecture": "amd64",
+        "parentPid": 51528,
+        "corePid": 51528,
+        "coreStartedAt": "2026-12-11T14:19:28.703Z",
+        "processSessionId": "42652c7a-06cc-4b60-a8ed-54ea2025ae4f",
+        "controlEnvironmentPresent": false,
+        "jvmOptionsEnvironmentPresent": false,
+        "controlPropertiesPresent": false,
+        "heartbeatSource": "CHILD_PIPE",
+        "lastHeartbeatSequence": 1,
+        "activeCalls": 0
+      },
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-11T14:20:04.567Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-11T14:20:04.567Z"
+      }
+    }
+  ],
+  "processCleanup": [
+    {
+      "pid": 54476,
+      "originalStartedAt": "2026-12-11T14:14:49.549Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 51564,
+      "originalStartedAt": "2026-12-11T14:15:04.654Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 53080,
+      "originalStartedAt": "2026-12-11T14:19:01.668Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 8688,
+      "originalStartedAt": "2026-12-11T14:19:01.789Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 42444,
+      "originalStartedAt": "2026-12-11T14:15:14.495Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 14740,
+      "originalStartedAt": "2026-12-11T14:15:14.626Z",
+      "currentStartedAt": "2026-12-11T14:17:54.446Z",
+      "alive": true,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": true,
+      "originalStopped": true
+    },
+    {
+      "pid": 56696,
+      "originalStartedAt": "2026-12-11T14:18:51.186Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 56700,
+      "originalStartedAt": "2026-12-11T14:18:51.162Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 6804,
+      "originalStartedAt": "2026-12-11T14:18:50.873Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 52640,
+      "originalStartedAt": "2026-12-11T14:18:50.847Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 54068,
+      "originalStartedAt": "2026-12-11T14:18:50.627Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 38504,
+      "originalStartedAt": "2026-12-11T14:18:50.530Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 5952,
+      "originalStartedAt": "2026-12-11T14:18:50.503Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 42352,
+      "originalStartedAt": "2026-12-11T14:18:50.287Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 21860,
+      "originalStartedAt": "2026-12-11T14:18:50.201Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 7772,
+      "originalStartedAt": "2026-12-11T14:18:50.178Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 51424,
+      "originalStartedAt": "2026-12-11T14:18:49.956Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 17036,
+      "originalStartedAt": "2026-12-11T14:18:49.851Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 52676,
+      "originalStartedAt": "2026-12-11T14:18:49.824Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 45356,
+      "originalStartedAt": "2026-12-11T14:18:49.605Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 2500,
+      "originalStartedAt": "2026-12-11T14:18:49.500Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 13516,
+      "originalStartedAt": "2026-12-11T14:18:49.474Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 25928,
+      "originalStartedAt": "2026-12-11T14:18:49.071Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 44392,
+      "originalStartedAt": "2026-12-11T14:18:48.962Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 39976,
+      "originalStartedAt": "2026-12-11T14:18:48.935Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 31892,
+      "originalStartedAt": "2026-12-11T14:18:48.645Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 44888,
+      "originalStartedAt": "2026-12-11T14:18:48.466Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 52788,
+      "originalStartedAt": "2026-12-11T14:18:48.260Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 37056,
+      "originalStartedAt": "2026-12-11T14:18:48.089Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 46456,
+      "originalStartedAt": "2026-12-11T14:18:47.932Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 5052,
+      "originalStartedAt": "2026-12-11T14:18:47.776Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 15740,
+      "originalStartedAt": "2026-12-11T14:18:47.628Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 27956,
+      "originalStartedAt": "2026-12-11T14:18:47.530Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 31016,
+      "originalStartedAt": "2026-12-11T14:18:47.500Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 53888,
+      "originalStartedAt": "2026-12-11T14:18:47.277Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 6640,
+      "originalStartedAt": "2026-12-11T14:18:47.182Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 32996,
+      "originalStartedAt": "2026-12-11T14:18:47.155Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 30276,
+      "originalStartedAt": "2026-12-11T14:18:46.826Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 53020,
+      "originalStartedAt": "2026-12-11T14:18:46.726Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 18000,
+      "originalStartedAt": "2026-12-11T14:18:46.701Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 53460,
+      "originalStartedAt": "2026-12-11T14:18:46.528Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 57588,
+      "originalStartedAt": "2026-12-11T14:18:46.423Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 51500,
+      "originalStartedAt": "2026-12-11T14:18:46.397Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 22056,
+      "originalStartedAt": "2026-12-11T14:18:46.177Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 45480,
+      "originalStartedAt": "2026-12-11T14:18:46.065Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 58768,
+      "originalStartedAt": "2026-12-11T14:18:46.038Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 58884,
+      "originalStartedAt": "2026-12-11T14:18:45.698Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 57080,
+      "originalStartedAt": "2026-12-11T14:18:45.676Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 46496,
+      "originalStartedAt": "2026-12-11T14:18:45.442Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 18820,
+      "originalStartedAt": "2026-12-11T14:18:45.344Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 27544,
+      "originalStartedAt": "2026-12-11T14:18:45.319Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 12776,
+      "originalStartedAt": "2026-12-11T14:18:45.023Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 9724,
+      "originalStartedAt": "2026-12-11T14:18:44.997Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 30544,
+      "originalStartedAt": "2026-12-11T14:18:44.686Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 45900,
+      "originalStartedAt": "2026-12-11T14:18:44.661Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 59184,
+      "originalStartedAt": "2026-12-11T14:18:44.435Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 51528,
+      "originalStartedAt": "2026-12-11T14:19:28.703Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    },
+    {
+      "pid": 55940,
+      "originalStartedAt": "2026-12-11T14:19:44.519Z",
+      "currentStartedAt": "",
+      "alive": false,
+      "matchesOriginal": false,
+      "stopRequested": false,
+      "beforeStopAlive": false,
+      "originalStopped": true
+    }
+  ],
+  "restartEvidence": {
+    "sameJar": true,
+    "sameSqliteDirectory": true,
+    "originalTrialSourceDigestsPreserved": true,
+    "originalBudgetsPreserved": true,
+    "formalDefinitionAndVersionOneReadBack": true,
+    "originalPublicationReceiptsPreserved": true,
+    "browserRecoveryUsesOnlyReads": true,
+    "modelAndBusinessCountsUnchanged": true
+  },
+  "screenshots": [
+    {
+      "width": 1440,
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/http-authorization-1440.png",
+      "bytes": 267354,
+      "sha256": "f94c7c07f78edb7cd7decbafa0d50eebed86e680d814ffbd087d166dd0ce0ead"
+    },
+    {
+      "width": 1440,
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/http-preview-1440.png",
+      "bytes": 245924,
+      "sha256": "fd135a61e40f2f10b5b0a6b0e88c1e2d63127f4e3224a131a716a9732502d8b4"
+    },
+    {
+      "width": 1440,
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/http-result-1440.png",
+      "bytes": 249437,
+      "sha256": "76ab45dfea328135263038a5c93832efd9a587bba3a052741c598028eb9558dd"
+    },
+    {
+      "width": 1440,
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/http-published-1440.png",
+      "bytes": 261873,
+      "sha256": "6afd72f5aa0a9027a8ea0a7a0d823743ab99e54cae5ada53c62d138c4aae61fb"
+    },
+    {
+      "width": 430,
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/stdio-authorization-430.png",
+      "bytes": 168099,
+      "sha256": "a8de79aed428c2bbd6ae174e0b9d5ad5ff51f21d68b93ced10bfeec3dc474514"
+    },
+    {
+      "width": 430,
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/stdio-preview-430.png",
+      "bytes": 158380,
+      "sha256": "5e799902829e2930a5df556a5eeb043176bcb95457dbef1a5b265b80cb82be0a"
+    },
+    {
+      "width": 430,
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/stdio-result-430.png",
+      "bytes": 157065,
+      "sha256": "9f7defbe5cb72b58aacc8f7b1575afcef38e49b22fc0bf4bd76fd2b8b685cef9"
+    },
+    {
+      "width": 430,
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/stdio-published-430.png",
+      "bytes": 176615,
+      "sha256": "f596d64792d4a10e298f90fc7977bf71403cbdcb6c8a7829d4d69dc6c3546744"
+    },
+    {
+      "width": 1440,
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/restarted-http-record-1440.png",
+      "bytes": 233220,
+      "sha256": "2b132371768bce64a0d585f0d9521c3febcd021054168104f4072c9421a3c605"
+    },
+    {
+      "width": 430,
+      "path": ".runtime/agent-definition-mcp-trial-xXOb1Y/reports/restarted-stdio-record-430.png",
+      "bytes": 174276,
+      "sha256": "6a6a87a17311e561207e18ed0495c3788d9de5934390b549be02ba68af757881"
+    }
+  ],
+  "visualInspection": {
+    "inspected": [
+      "http-result-1440.png",
+      "stdio-authorization-430.png"
+    ],
+    "observations": [
+      "HTTP 原结果、固定参数、Worker 来源与停止回执可读。",
+      "430px 授权对话框内固定参数和预算控件可访问，自动断言页面无横向溢出。"
+    ]
+  },
+  "openSourceRecheck": {
+    "path": ".runtime/alpha71-final-validation/source-recheck.json",
+    "bytes": 1189,
+    "sha256": "cf7242d4f90e46f25b08216da9ad2739c3922adae96926bc5382edac496af231",
+    "fixedCommit": "8390985108cb1e3881f5f7297765758d8ad2540c",
+    "files": 3,
+    "hashesMatch": true
+  },
+  "limitations": [
+    "Local deterministic models and harmless echo services",
+    "No external provider business suitability or billing proof",
+    "No natural reverse-resource cycle or long-duration performance acceptance",
+    "Independent process probes cover recorded original identities",
+    "Results apply to the recorded operating system and exact inputs",
+    "This result does not replace the interrupted full core run or exact-commit three-platform CI.",
+    "Full T25/T26, T32 external task quality, actual mixed CLI and milestone exits remain separately required."
+  ]
+}

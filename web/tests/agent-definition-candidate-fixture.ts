@@ -90,7 +90,7 @@ export function createCandidateProtocol(options: {
       permissions: { capabilities: childCapabilities, readScopeLayers: [['**'], ['src/**']], writeScopeLayers: delegatedWrite ? [['src/**']] : [] },
       dependsOn: [], inputVersion: 'b'.repeat(64), resultVersion: 'c'.repeat(64), evidenceId: childEvidenceId,
       integrationState: delegatedWrite ? 'ADOPTED' : 'NOT_ADOPTED', createdAt: candidateTime, endedAt: candidateTime,
-      evidence: { id: childEvidenceId, status: 'PASSED', kind: 'SUBAGENT', taskId, agentRunId: `subtask-run-${id}`, subtaskId: `subtask-${id}`, agentDefinitionTrialId: id, candidateId: candidate.id, candidateDigest: candidate.digest,
+      evidence: { id: childEvidenceId, status: 'PASSED', kind: 'SUBAGENT', agentRunId: `subtask-run-${id}`, subtaskId: `subtask-${id}`, agentDefinitionTrialId: id, candidateId: candidate.id, candidateDigest: candidate.digest,
         inputVersion: 'b'.repeat(64), output: delegatedWrite ? '副任务原始写入证据' : '副任务原始调查证据', changedPaths: delegatedWrite ? ['src/output.txt'] : [], version: 'c'.repeat(64), workerId: 'fixture-child-worker', workerLeaseId: 'fixture-child-lease', operationId: 'fixture-child-operation' },
       requests: [{ id: childRequestId, state: 'SUCCEEDED', createdAt: candidateTime, endedAt: candidateTime, taskId,
         agentRunId: `subtask-run-${id}`, agentDefinitionTrialId: id, candidateId: candidate.id, candidateDigest: candidate.digest,

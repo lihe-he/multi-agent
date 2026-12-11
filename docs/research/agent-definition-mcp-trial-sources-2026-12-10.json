@@ -1,0 +1,239 @@
+{
+  "schemaVersion": 1,
+  "topic": "T32 v4 fixed MCP agent-definition trial design",
+  "recordedAt": "2026-12-10T08:35:40.463295Z",
+  "design": "docs/research/agent-definition-mcp-trial-design-2026-12-10.md",
+  "status": "DESIGN_ONLY_NOT_IMPLEMENTED_NOT_ACCEPTED",
+  "baseCommit": "581126490905c7326bc0d7cf563285c831a13913",
+  "workspaceVersion": "alpha.70 working tree; uncommitted evidence files may exist",
+  "workScope": "Only two new research documents and upstream source caches; no implementation/package edits, tests, builds or commits in this research task.",
+  "upstreamSources": [
+    {
+      "id": "openmausbot-soul-authority",
+      "repository": "milind-soni/OpenMausBot",
+      "commit": "325c5c843e397740aef9382aef50dfe9791e245e",
+      "path": "server/bot-folder.ts",
+      "localFile": ".runtime/alpha71-mcp-trials-research/OpenMausBot-server_bot-folder.ts",
+      "acquisition": "Copied existing .runtime/alpha57-research/OpenMausBot-server_bot-folder.ts; compared actual bytes with docs/research/m2-open-source-sources-2026-12-04.json. Original retrieval timestamp was not retained.",
+      "adopted": "Stored persona and its file mirror are not tool authorization. Candidate instructions and root MCP authorization remain separate.",
+      "limits": "No source code copied; does not establish an upstream fixed-action trial feature, external sandbox, or authority from Markdown.",
+      "url": "https://raw.githubusercontent.com/milind-soni/OpenMausBot/325c5c843e397740aef9382aef50dfe9791e245e/server/bot-folder.ts",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha71-mcp-trials-research\\OpenMausBot-server_bot-folder.ts",
+      "bytes": 3855,
+      "sha256": "b231560c84bb1694caffade4fa89c01e28e153f0f60b4824d5b367177c20c348",
+      "readScope": "COMPLETE_SOURCE_FILE",
+      "sourceCodeCopiedIntoImplementation": false,
+      "evidenceRecordedAt": "2026-12-10T08:35:40.463295Z"
+    },
+    {
+      "id": "openmausbot-board-state",
+      "repository": "milind-soni/OpenMausBot",
+      "commit": "325c5c843e397740aef9382aef50dfe9791e245e",
+      "path": "server/board/state.ts",
+      "localFile": ".runtime/alpha71-mcp-trials-research/OpenMausBot-server_board_state.ts",
+      "acquisition": "Copied existing .runtime/alpha57-research/OpenMausBot-server_board_state.ts; compared actual bytes with docs/research/m2-open-source-sources-2026-12-04.json. Original retrieval timestamp was not retained.",
+      "adopted": "Actor and state jointly authorize a transition; keep trial parent, ordinary stage and direct child permissions distinct.",
+      "limits": "Storage-free rules do not prove this project SQLite atomicity or external effect settlement.",
+      "url": "https://raw.githubusercontent.com/milind-soni/OpenMausBot/325c5c843e397740aef9382aef50dfe9791e245e/server/board/state.ts",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha71-mcp-trials-research\\OpenMausBot-server_board_state.ts",
+      "bytes": 10988,
+      "sha256": "c7825a6fac511f8c1c48c8fa0e72777c02251ce706a5a0c1c09303d2afd82160",
+      "readScope": "COMPLETE_SOURCE_FILE",
+      "sourceCodeCopiedIntoImplementation": false,
+      "evidenceRecordedAt": "2026-12-10T08:35:40.463295Z"
+    },
+    {
+      "id": "orca-worker-dispatch-authority",
+      "repository": "stablyai/orca",
+      "commit": "117597b0609da963a122b303155b9cca5aa16b74",
+      "path": "src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-authority.ts",
+      "localFile": ".runtime/alpha71-mcp-trials-research/orca-worker-dispatch-authority.ts",
+      "acquisition": "Downloaded fixed raw.githubusercontent.com URL during this research with Invoke-WebRequest -OutFile; raw bytes preserved.",
+      "adopted": "Re-read active dispatch and worker state in the writer transaction; bind exact process incarnation, launch commitment and active assignee.",
+      "limits": "No terminal custody code or generic repeat framework copied; project retains its own Worker, dispatch and fixed-action ledgers.",
+      "url": "https://raw.githubusercontent.com/stablyai/orca/117597b0609da963a122b303155b9cca5aa16b74/src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-authority.ts",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha71-mcp-trials-research\\orca-worker-dispatch-authority.ts",
+      "bytes": 9300,
+      "sha256": "d342a0f981af738be1bc810f9e824a2999a776c131dda9cedbfb0b74767b2c20",
+      "readScope": "COMPLETE_SOURCE_FILE",
+      "sourceCodeCopiedIntoImplementation": false,
+      "evidenceRecordedAt": "2026-12-10T08:35:40.463295Z"
+    },
+    {
+      "id": "orca-process-liveness",
+      "repository": "stablyai/orca",
+      "commit": "117597b0609da963a122b303155b9cca5aa16b74",
+      "path": "src/main/runtime/orchestration/terminal-authority/release/worker-terminal-process-liveness.ts",
+      "localFile": ".runtime/alpha71-mcp-trials-research/orca-worker-terminal-process-liveness.ts",
+      "acquisition": "Downloaded fixed raw.githubusercontent.com URL during this research with Invoke-WebRequest -OutFile; raw bytes preserved.",
+      "adopted": "Exact incarnation proves liveness; absence requires owner-attested minted identity to prove exit, otherwise unverifiable.",
+      "limits": "PTY implementation is not a replacement for ManagedProcessLedger; timeout, stale PID, missing port or arbitrary inventory absence do not attest process exit.",
+      "url": "https://raw.githubusercontent.com/stablyai/orca/117597b0609da963a122b303155b9cca5aa16b74/src/main/runtime/orchestration/terminal-authority/release/worker-terminal-process-liveness.ts",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\.runtime\\alpha71-mcp-trials-research\\orca-worker-terminal-process-liveness.ts",
+      "bytes": 3201,
+      "sha256": "ee1498377ea6e7cc89944fc5e874c6a773d1be28908bdcacfe6e3c4235b50a2d",
+      "readScope": "COMPLETE_SOURCE_FILE",
+      "sourceCodeCopiedIntoImplementation": false,
+      "evidenceRecordedAt": "2026-12-10T08:35:40.463295Z"
+    }
+  ],
+  "localContracts": [
+    {
+      "localFile": "docs/research/agent-definition-trial-design-2026-12-04.md",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\docs\\research\\agent-definition-trial-design-2026-12-04.md",
+      "bytes": 16081,
+      "sha256": "1ed208d9430f39d528b87d4954f46ea32eb91e1655101d7ea8fa7489edd3f215",
+      "readScope": "Existing v1-v3 design, capability, scope and provenance boundaries"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/AgentDefinitionTrials.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\AgentDefinitionTrials.java",
+      "bytes": 82597,
+      "sha256": "6cf1d8b43591b2f3d2cc84b8425db1a00d8dd0456ef7684c4cde3ef0f6379af0",
+      "readScope": "create/preview/prepare/original/requireCurrent/finish/detail/publish/source/coverage/protocol/rootAuthorizedCapabilities/requireSample/authorization compatibility"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/WorkbenchEngine.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\WorkbenchEngine.java",
+      "bytes": 141112,
+      "sha256": "ab7a31206cf4f6da5875d961597f7d9e5895777a0f11b80193fa16c1dee78062",
+      "readScope": "start trial, settled action gate, reauthorizeMcp, trial runtime and success/failure settlement"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/WorkbenchController.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\WorkbenchController.java",
+      "bytes": 58046,
+      "sha256": "15ff7f953a44a98c5c0f241ef4690e197baf12c2370d6b71c174962563724cf0",
+      "readScope": "Existing candidate/trial/preview/start/detail/cancel/publish endpoints, task MCP operations and authorization endpoint"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/ExecutionStore.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\ExecutionStore.java",
+      "bytes": 208252,
+      "sha256": "8c893b1eb7e255c4e047560873b7eebfeb1861d61d588e94c61055f67a6a0202",
+      "readScope": "beginMcpOperation atomic budget and intent, agentRequest, trialToolArgumentsDigest/requireToolArgumentsSource, agentToolSource"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/AgentPermissions.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\AgentPermissions.java",
+      "bytes": 5437,
+      "sha256": "689ad652b06e61cabce5449e59e050bf575fbac73e17998e38a77adc439dc0b8",
+      "readScope": "Capability normalization, scope intersections, mcp/write/full-scope requirements"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/CollaborationPolicy.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\CollaborationPolicy.java",
+      "bytes": 6772,
+      "sha256": "0ecffa3326248f85d1aea8ef211ba0bda416c5ac368bae14e68599bc5670d083",
+      "readScope": "Existing root permissions derive mcp from write and actual mcpAuthorization bindings"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/TeamCoordinator.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\TeamCoordinator.java",
+      "bytes": 35649,
+      "sha256": "ca7104ddfaf8d4a8ea7c38f955a2a75afa282a9d94b5cd7a74b666eb96c1a86b",
+      "readScope": "Fixed tool callback, v3 trial raw argument validation, direct child binding restrictions"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/mcp/McpTaskPolicy.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\mcp\\McpTaskPolicy.java",
+      "bytes": 13162,
+      "sha256": "b7c9ae4378561da70a4c8e066ca54a1f6369343da2ed282bd58aefb68cf5e5b9",
+      "readScope": "Fixed authorization/schema/identity/actionKey/alias/budget/currentness contracts"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/mcp/McpManager.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\mcp\\McpManager.java",
+      "bytes": 46595,
+      "sha256": "841f20ad2bf6a9d62209327f6c36282a0d2ce4f13b231865acccd0b3be31688c",
+      "readScope": "Fixed tool gate, task/actionKey deduplication, dispatch/stop/business result predicates, workflow-only NOT_SENT retry, STDIO sources"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/ExternalWaitDiagnostics.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\ExternalWaitDiagnostics.java",
+      "bytes": 2693,
+      "sha256": "65b8ff1277a97541300a39857be87d7769c7aeffec0deab040f97d519754a74e",
+      "readScope": "Existing source field allowlist"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/ProcessWorkspaceRuntime.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\ProcessWorkspaceRuntime.java",
+      "bytes": 43871,
+      "sha256": "8bf0b389ff9e943085231b90e6e097658da069519d2576bedab979ec343a350e",
+      "readScope": "Existing independent Worker runWithMcp and FixedToolInvoker transport"
+    },
+    {
+      "localFile": "core/src/main/java/dev/agentworkbench/runtime/WorkspaceRuntime.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\main\\java\\dev\\agentworkbench\\runtime\\WorkspaceRuntime.java",
+      "bytes": 170145,
+      "sha256": "025399eccc15358a94b75c8d04b514bf926fe7fb323787f4ec6ad5d57a4d1700",
+      "readScope": "API fixed alias tool definitions, empty argument check and request/tool callback identity"
+    },
+    {
+      "localFile": "core/src/test/java/dev/agentworkbench/AgentDefinitionTrialsTest.java",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\core\\src\\test\\java\\dev\\agentworkbench\\AgentDefinitionTrialsTest.java",
+      "bytes": 64274,
+      "sha256": "00947adc3f52d3c76fc1f7bcb6fb3f7607778c81f3c303fb10d983069726a7f6",
+      "readScope": "Read-only inspection of existing real Git/SQLite/Worker fixture and paused sample publication regression; no test executed"
+    },
+    {
+      "localFile": "web/src/agent-definition-candidates.ts",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\web\\src\\agent-definition-candidates.ts",
+      "bytes": 31442,
+      "sha256": "6925ddc4a3767f552f18842426bb4fa221e0ceedcf86d59e64d411b2273aabf4",
+      "readScope": "Existing v1-v3 strict types, capability and provenance validation"
+    },
+    {
+      "localFile": "web/src/AgentDefinitionCandidateDialog.tsx",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\web\\src\\AgentDefinitionCandidateDialog.tsx",
+      "bytes": 29694,
+      "sha256": "57134a75abb00d4aa5c9f77774d1fea0c9def7fc278c8a4d18b01c44c3454918",
+      "readScope": "Existing preview/start/permission confirmation/history/publish UX, currently no MCP trial bindings"
+    },
+    {
+      "localFile": "web/src/TaskDetail.tsx",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\web\\src\\TaskDetail.tsx",
+      "bytes": 29051,
+      "sha256": "f3d986b5755c793f76eb55e833ec0bd5012845fff3494367a847f57a4bb7d6d9",
+      "readScope": "Existing MCP display only, absent for empty bindings, no reauthorization entry"
+    },
+    {
+      "localFile": "web/src/dialogs.tsx",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\web\\src\\dialogs.tsx",
+      "bytes": 34175,
+      "sha256": "15720a8c47519155084bc2c12a82b83f16ce18c82304771f1d704f09888d1e6e",
+      "readScope": "Existing create-task MCP tools/JSON parameters/timeout/budget selection"
+    },
+    {
+      "localFile": "web/src/types.ts",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\web\\src\\types.ts",
+      "bytes": 26917,
+      "sha256": "cbe19270e4aaddf04cb74c44c1e4a76df7c5f3010999409db3e1d444261e3767",
+      "readScope": "Current task MCP authorization/budget/operation fields"
+    },
+    {
+      "localFile": "web/src/external-waits.ts",
+      "absoluteLocalFile": "D:\\Projects\\多Agent研发工作台\\web\\src\\external-waits.ts",
+      "bytes": 16705,
+      "sha256": "682a0ffe3f342b8bb797a95ec226cf617038c60bff29666d9bb00c853e2f30c7",
+      "readScope": "Strict ExternalWaitSource field allowlist and PROBE/INTERACTIVE/FIXED_TASK invocation kind; matching optional trial/candidate source group requires Web compatibility change"
+    }
+  ],
+  "adoptionPolicy": {
+    "codeCopied": false,
+    "fixedActionIdentity": "McpTaskPolicy.hash({ taskId, actionKey }); no trial/candidate/version/timeout key extension",
+    "toolAuthority": "Actual root mcpAuthorization and v4 permission/scope intersection; instructions and readOnlyHint grant no authority",
+    "successCoverage": "Own trial selected actions all ACKNOWLEDGED + non-business-error valid content + CONFIRMED stop + exact request/Worker/candidate source",
+    "unknownPolicy": "No replay; manual reconciliation and historical acknowledgments do not create fresh trial coverage"
+  },
+  "pendingValidation": [
+    "Independent design review",
+    "v4 implementation and v1-v3 digest compatibility",
+    "Real Git/SQLite/model HTTP/independent Worker/echo integration",
+    "Production UI and actual browser flow at 1440px and 430px",
+    "Exact-commit Ubuntu/macOS/Windows CI and native STDIO process recovery",
+    "External business suitability and full T32 acceptance remain separate"
+  ],
+  "designBytes": 33984,
+  "designSha256": "8d01074089d971328b21e96de85d65925c1a2da7f6a7f5a3463a1f9eb242781a"
+}

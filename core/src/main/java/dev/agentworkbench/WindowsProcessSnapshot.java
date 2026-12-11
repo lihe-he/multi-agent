@@ -17,6 +17,7 @@ final class WindowsProcessSnapshot {
     private static final int MAXIMUM_BYTES = 32 * 1024 * 1024;
     private static final int LENGTH_MISMATCH = 0xc0000004;
     private static final long WINDOWS_EPOCH_MILLISECONDS = 11644473600000L;
+    private static volatile ParentIdentity originalParent;
 
     private WindowsProcessSnapshot() { }
 
@@ -39,12 +40,28 @@ final class WindowsProcessSnapshot {
             ProcessHandle self = ProcessHandle.current();
             String birth = self.info().startInstant().map(Object::toString).orElseThrow();
             Map<Long, ProcessDetails> details = parseDetails(buffer, length, Native.POINTER_SIZE, self.pid(), birth);
-            ProcessHandle parent = self.parent().orElseThrow();
-            String parentBirth = parent.info().startInstant().map(Object::toString).orElseThrow();
-            verifySelfParent(details, self.pid(), birth, parent.pid(), parentBirth);
+            ParentIdentity parent = originalParent();
+            verifySelfParent(details, self.pid(), birth, parent.pid(), parent.birth());
             return details;
         });
     }
+
+    /**
+     * JVM 原父身份只读取一次，每份新快照仍核对原 PID 和出生时间以拒绝复用。
+     */
+    private static ParentIdentity originalParent() {
+        ParentIdentity parent = originalParent;
+        if (parent != null) return parent;
+        synchronized (WindowsProcessSnapshot.class) {
+            if (originalParent == null) {
+                ProcessHandle handle = ProcessHandle.current().parent().orElseThrow();
+                originalParent = new ParentIdentity(handle.pid(), handle.info().startInstant().map(Object::toString).orElseThrow());
+            }
+            return originalParent;
+        }
+    }
+
+    private record ParentIdentity(long pid, String birth) { }
 
     private static <T> Map<Long, T> captureRaw(BiFunction<Memory, Integer, Map<Long, T>> parser) {
         if (!System.getProperty("os.name", "").startsWith("Windows")) return Map.of();

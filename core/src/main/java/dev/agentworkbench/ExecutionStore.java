@@ -24,6 +24,8 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.DateTimeException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -1437,6 +1439,13 @@ public class ExecutionStore implements AutoCloseable {
     public synchronized void beginMcpOperation(String taskId, Map<String, Object> operation, int authorizationVersion, int timeoutMs) {
         Map<String, Object> task = get("task", taskId);
         if (num(map(task, "mcpAuthorization"), "version", 0) != authorizationVersion || !"RUNNING".equals(str(task, "state"))) { throw new ApiException(409, "任务授权或执行状态已变化"); }
+        if (!str(operation, "agentDefinitionTrialId").isBlank()) {
+            Map<String, Object> source = agentDefinitionTrialMcpSource(taskId, str(operation, "agentDefinitionTrialId"),
+                str(operation, "agentRunId"), str(operation, "modelRequestId"), str(operation, "toolCallId"), str(operation, "alias"));
+            if (source.entrySet().stream().anyMatch(entry -> !Objects.equals(entry.getValue(), operation.get(entry.getKey())))) {
+                throw new ApiException(403, "职责试运行 MCP 意图与原工具来源不符");
+            }
+        }
         copyTaskExecutionSource(operation, str(operation, "agentRunId").isBlank() ? task : get("agentRun", str(operation, "agentRunId")));
         requireActiveTaskExecution(task, operation);
         if (list("mcpOperation").stream().anyMatch(value -> taskId.equals(str(value, "taskId")) && Set.of("PREPARED", "DISPATCHED", "UNKNOWN").contains(str(value, "state")))) { throw new ApiException(409, "存在未核对 MCP 动作"); }
@@ -2060,6 +2069,7 @@ public class ExecutionStore implements AutoCloseable {
             run.put("teamId", task.get("teamId"));
             run.put("depth", 0);
         }
+        if (num(trial, "protocolVersion", 1) == 4) run.put("depth", 0);
         fixSharedModelCapacity(run, route);
         copyTaskExecutionSource(run, task);
         trial.putAll(obj("state", "RUNNING", "agentRunId", run.get("id"), "startedAt", now()));
@@ -2142,11 +2152,106 @@ public class ExecutionStore implements AutoCloseable {
      */
     public synchronized Map<String, Object> agentToolSource(String taskId, String runId, String requestId, String toolCallId) {
         Map<String, Object> run = agentRequest(taskId, runId, requestId), permissions = map(run, "permissions");
-        if (toolCallId.isBlank() || toolCallId.length() > 200 || bool(run, "readOnly", true) || Set.of("PROPOSAL", "REVIEW").contains(str(run, "kind"))
+        if (toolCallId.isBlank() || toolCallId.length() > 200 || bool(run, "readOnly", true) || Set.of("PROPOSAL", "REVIEW", "AGENT_DEFINITION_TRIAL").contains(str(run, "kind"))
                 || !AgentPermissions.has(permissions, "mcp") || !AgentPermissions.has(permissions, "write")) throw new ApiException(403, "执行者没有固定 MCP 权限或原工具身份");
         boolean scopedActor = !str(run, "subtaskId").isBlank() || !str(run, "workflowNodeAttemptId").isBlank();
         if (scopedActor && (!AgentPermissions.unrestricted(permissions, "read") || !AgentPermissions.unrestricted(permissions, "write"))) throw new ApiException(403, "窄范围执行者不能证明外部 MCP 的文件访问边界，请交回根授权阶段");
-        Map<String, Object> source = obj("agentRunId", runId, "modelRequestId", requestId, "toolCallId", toolCallId, "rootTaskId", run.get("rootTaskId"), "actorKind", run.get("kind"));
+        return agentToolSource(run, requestId, toolCallId);
+    }
+
+    /**
+     * 候选固定动作只接受原 v4 父运行、成功模型的空参数别名及当前 Worker 来源。
+     */
+    public synchronized Map<String, Object> agentDefinitionTrialMcpSource(String taskId, String trialId, String runId,
+            String requestId, String toolCallId, String alias) {
+        Map<String, Object> run = agentRequest(taskId, runId, requestId), task = get("task", taskId);
+        Map<String, Object> trial = get("agentDefinitionTrial", trialId);
+        Map<String, Object> candidate = get("agentDefinitionCandidate", str(trial, "candidateId"));
+        if (num(trial, "protocolVersion", 1) != 4 || num(candidate, "protocolVersion", 1) != 4
+                || !"RUNNING".equals(str(trial, "state")) || !"RUNNING".equals(str(task, "state"))
+                || !trialId.equals(str(task, "pendingAgentDefinitionTrialId")) || !trialId.equals(str(run, "agentDefinitionTrialId"))
+                || !taskId.equals(str(trial, "taskId")) || !runId.equals(str(trial, "agentRunId"))
+                || !"AGENT_DEFINITION_TRIAL".equals(str(run, "kind")) || num(run, "depth", -1) != 0
+                || !taskId.equals(str(run, "rootTaskId")) || !str(run, "subtaskId").isBlank() || !str(run, "parentRunId").isBlank()
+                || !str(run, "workflowNodeAttemptId").isBlank() || bool(run, "readOnly", true)
+                || run.containsKey("definitionId") || run.containsKey("definitionVersion")
+                || !str(candidate, "id").equals(str(run, "candidateId")) || !str(candidate, "digest").equals(str(trial, "candidateDigest"))
+                || !str(candidate, "digest").equals(str(run, "candidateDigest"))) {
+            throw new ApiException(403, "固定 MCP 动作缺少原 v4 职责试运行父身份");
+        }
+        for (Map<String, Object> permissions : List.of(map(run, "permissions"), map(trial, "permissions"))) {
+            if (!strings(permissions.get("capabilities")).containsAll(List.of("read", "write", "mcp"))
+                    || !AgentPermissions.unrestricted(permissions, "read") || !AgentPermissions.unrestricted(permissions, "write")) {
+                throw new ApiException(403, "职责试运行 MCP 需要完整读写范围及原固定动作授权");
+            }
+        }
+        if (num(trial, "mcpAuthorizationVersion", -1) != num(map(task, "mcpAuthorization"), "version", -2)) {
+            throw new ApiException(409, "职责试运行的根 MCP 授权版本已变化");
+        }
+        List<Map<String, Object>> selected = objects(trial.get("mcpBindings")).stream().filter(binding -> alias.equals(str(binding, "alias"))).toList();
+        if (selected.size() != 1 || !strings(trial.get("mcpActionKeys")).contains(str(selected.getFirst(), "actionKey"))
+                || objects(map(task, "mcpAuthorization").get("bindings")).stream().noneMatch(selected.getFirst()::equals)) {
+            throw new ApiException(403, "MCP 别名不属于本次试运行固定选择");
+        }
+        Map<String, Object> request = get("modelRequest", requestId);
+        if (!"MODEL_RESPONSE".equals(str(request, "requestKind"))) {
+            throw new ApiException(403, "职责试运行固定 MCP 动作必须来自成功模型响应");
+        }
+        for (String field : List.of("projectId", "taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "agentDefinitionTrialId",
+                "candidateId", "candidateDigest", "workerLeaseId", "workerId", "workerEpoch", "executionNodeId", "executorPid", "processStartedAt")) {
+            if (str(run, field).isBlank() || !str(run, field).equals(str(request, field))) {
+                throw new ApiException(403, "职责试运行模型请求的原执行来源不符：" + field);
+            }
+        }
+        if (!str(task, "projectId").equals(str(run, "projectId"))) throw new ApiException(403, "职责试运行不属于原根项目");
+        requireActiveTaskExecution(task, run);
+        requireActiveTaskExecution(task, trial);
+        requireTrialMcpWorker(task, run);
+        String argumentsDigest = SourceRetrievalDiagnostics.canonicalDigest(Map.of());
+        requireToolArgumentsSource(request, toolCallId, alias, argumentsDigest);
+        Map<String, Object> source = agentToolSource(run, requestId, toolCallId);
+        source.putAll(obj("agentDefinitionTrialId", trialId, "candidateId", candidate.get("id"), "candidateDigest", candidate.get("digest"),
+            "alias", alias, "toolArgumentsDigest", argumentsDigest));
+        return source;
+    }
+
+    private void requireTrialMcpWorker(Map<String, Object> task, Map<String, Object> run) {
+        Map<String, Object> lease = get("workerLease", str(run, "workerLeaseId"));
+        Map<String, Object> worker = get("worker", str(run, "workerId"));
+        Map<String, Object> node = get("executionNode", str(run, "executionNodeId"));
+        Map<String, Object> operation = get("operation", str(run, "operationId"));
+        if (!"ACTIVE".equals(str(lease, "state")) || !"RUNNING".equals(str(worker, "state"))
+                || !"operation".equals(str(lease, "operationKind")) || !str(run, "operationId").equals(str(lease, "operationId"))
+                || !str(run, "agentDefinitionTrialId").equals(str(lease, "subjectId"))
+                || !"AGENT_DEFINITION_TRIAL_MODEL".equals(str(lease, "operationType"))
+                || !"AGENT_DEFINITION_TRIAL_MODEL".equals(str(operation, "kind"))
+                || !str(task, "projectId").equals(str(lease, "projectId"))
+                || !str(run, "id").equals(str(lease, "agentRunId")) || !"DISPATCHED".equals(str(operation, "state"))
+                || !str(run, "id").equals(str(operation, "agentRunId")) || !str(lease, "id").equals(str(operation, "workerLeaseId"))
+                || !str(worker, "id").equals(str(node, "workerId")) || num(worker, "epoch", -1) != num(node, "epoch", -2)
+                || num(run, "workerEpoch", -1) != num(lease, "epoch", -2) || num(run, "workerEpoch", -1) != num(worker, "epoch", -2)
+                || ExternalWaitDiagnostics.number(run, "executorPid") != ExternalWaitDiagnostics.number(worker, "pid")
+                || !str(run, "processStartedAt").equals(str(worker, "processStartedAt"))) {
+            throw new ApiException(409, "职责试运行 MCP 的原 Worker 领取已失效");
+        }
+        for (String field : List.of("taskId", "taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "agentDefinitionTrialId",
+                "candidateId", "candidateDigest", "workerId", "executionNodeId", "executorPid", "processStartedAt")) {
+            if (!str(run, field).equals(str(lease, field)) || !str(run, field).equals(str(operation, field))) {
+                throw new ApiException(403, "职责试运行 MCP 与原 Worker 操作来源不符：" + field);
+            }
+        }
+        try {
+            Instant time = Instant.now();
+            if (!time.isBefore(Instant.parse(str(lease, "expiresAt"))) || !time.isBefore(Instant.parse(str(worker, "expiresAt")))) {
+                throw new ApiException(409, "职责试运行 MCP 的原 Worker 租约已过期");
+            }
+        } catch (DateTimeException exception) { throw new ApiException(409, "职责试运行 MCP 的原 Worker 租约时间无效"); }
+        requireActiveTaskExecution(task, lease);
+        new WorkspaceWriteLedger(this).require(task, worker, false);
+    }
+
+    private Map<String, Object> agentToolSource(Map<String, Object> run, String requestId, String toolCallId) {
+        Map<String, Object> source = obj("agentRunId", run.get("id"), "modelRequestId", requestId, "toolCallId", toolCallId, "rootTaskId", run.get("rootTaskId"), "actorKind", run.get("kind"));
         for (String key : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "teamId", "subtaskId", "parentRunId", "definitionId", "definitionVersion", "depth", "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "sessionId", "workerLeaseId", "workerId", "workerEpoch", "executionNodeId", "repositoryBindingId", "bindingVersion", "deployment", "executorPid", "processStartedAt", "corePid")) if (run.containsKey(key)) source.put(key, run.get(key));
         return source;
     }

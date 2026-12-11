@@ -126,18 +126,25 @@ public class WorkbenchEngine {
         finally { dispatchGate.unlock(); }
     }
 
+    Map<String, Object> agentDefinitionTrialMcpActions(String taskId, String candidateId) {
+        dispatchGate.lock();
+        try { requireExecutionSettled(taskId); return agentDefinitionTrials.mcpActions(taskId, candidateId); }
+        finally { dispatchGate.unlock(); }
+    }
+
     Map<String, Object> startAgentDefinitionTrial(String taskId, Map<String, Object> body) {
         dispatchGate.lock();
         try {
             Map<String, Object> original = agentDefinitionTrials.original(taskId, body);
-            if (original != null) return original;
+            if (original != null) return num(original, "protocolVersion", 1) == 4 ? agentDefinitionTrials.detail(str(original, "id")) : original;
             requireExecutionSettled(taskId); processLedger.requireDispatch();
             teams.requireStopped(taskId); workflows.requireStopped(taskId); executionWorker.requireStopped(taskId);
             if (shuttingDown || !store.healthy() || !(runtime instanceof ProcessWorkspaceRuntime) || !executionWorker.current(taskId)) throw new ApiException(409, "试运行需要可用的原独立 Worker");
             Map<String, Object> trial = agentDefinitionTrials.prepare(taskId, body);
+            if (AgentPermissions.has(map(trial, "permissions"), "mcp") && mcp == null) throw new ApiException(503, "固定 MCP 服务未初始化，不能启动外部工具试运行");
             dispatchQueue.enqueue(taskId, TaskDispatchQueue.AGENT_DEFINITION_TRIAL, task -> task.put("pendingAgentDefinitionTrialId", trial.get("id")), Map.of("agentDefinitionTrial", List.of(trial)));
             startDispatcher();
-            return store.get("agentDefinitionTrial", str(trial, "id"));
+            return num(trial, "protocolVersion", 1) == 4 ? agentDefinitionTrials.detail(str(trial, "id")) : store.get("agentDefinitionTrial", str(trial, "id"));
         } finally { dispatchGate.unlock(); }
     }
 
@@ -151,7 +158,8 @@ public class WorkbenchEngine {
             } else if (Set.of("QUEUED", "RUNNING").contains(str(trial, "state"))) {
                 if (!trialId.equals(str(task, "pendingAgentDefinitionTrialId"))) throw new ApiException(409, "此试运行已经失去原根归属");
             }
-            return obj("trial", store.get("agentDefinitionTrial", trialId), "taskState", store.get("task", str(trial, "taskId")).get("state"));
+            return obj("trial", num(trial, "protocolVersion", 1) == 4 ? agentDefinitionTrials.detail(trialId) : store.get("agentDefinitionTrial", trialId),
+                "taskState", store.get("task", str(trial, "taskId")).get("state"));
         } finally { dispatchGate.unlock(); }
     }
 
@@ -939,12 +947,17 @@ public class WorkbenchEngine {
             int protocolVersion = num(trial, "protocolVersion", 1);
             boolean commandTrial = protocolVersion >= 2 && AgentPermissions.has(map(trial, "permissions"), "verify");
             boolean delegateTrial = protocolVersion >= 3 && AgentPermissions.has(map(trial, "permissions"), "delegate");
+            boolean mcpTrial = protocolVersion == 4 && AgentPermissions.has(map(trial, "permissions"), "mcp");
+            List<Map<String, Object>> mcpBindings = mcpTrial ? objects(trial.get("mcpBindings")) : List.of();
             route.put("allowedCommands", commandTrial ? map(map(trial, "inputs"), "contract").get("commands") : List.of());
             session = teams.session(taskId, runId, workspace, route, () -> cancelled(control), 900);
             TeamCoordinator.Session active = session;
             AtomicBoolean denied = new AtomicBoolean();
-            RequestObservation observer = new RequestObservation(store, catalog, taskId, runId, false, active::stopped, denied, active::checkCurrent, active, num(trial, "maxCalls", 1));
-            String prompt = "阶段 kind=AGENT_DEFINITION_TRIAL。你正在独立副本执行职责候选试运行，不是原根计划，不能提交、推送、发布、MCP 或团队消息。"
+            RequestObservation observer = new RequestObservation(store, catalog, taskId, runId, false, active::stopRequested, denied, active::checkCurrent, active, num(trial, "maxCalls", 1));
+            String prompt = (protocolVersion == 4
+                ? "阶段 kind=AGENT_DEFINITION_TRIAL。你正在独立副本执行职责候选试运行，不是原根计划，不能提交、推送、发布或发送团队消息。"
+                    + (mcpTrial ? "只能通过本次明确选定的空参数别名调用根已确认的固定 MCP 动作，远端参数由宿主固定；实际调用计入根累计工具预算，独立副本只约束本地文件。" : "不能调用外部 MCP。")
+                : "阶段 kind=AGENT_DEFINITION_TRIAL。你正在独立副本执行职责候选试运行，不是原根计划，不能提交、推送、发布、MCP 或团队消息。")
                 + (delegateTrial ? "仅允许单层受控委派、等待直接副任务并在具备写入权限时采纳副本内成果，禁止递归委派。" : "不能委派副任务。")
                 + (commandTrial ? "仅能执行原完成约定中明确批准的验证命令。" : "不能调用命令。")
                 + "\n完整候选职责与交付要求：" + mapper.writeValueAsString(candidate.get("definition"))
@@ -954,9 +967,14 @@ public class WorkbenchEngine {
                     .map(definition -> obj("id", definition.get("id"), "name", definition.get("name"), "capabilities", definition.get("capabilities"), "scope", definition.get("scope"), "maxCalls", definition.get("maxCalls"))).toList()) : "")
                 + "\n请用实际工具核对所声明且获授权的能力，最终返回原始依据与适用性限制；没有使用的能力保持未验证。";
             Map<String, Object> result = runtime.runWithMcp(route, catalog.credential(str(route, "id"), num(route, "version", 1)), workspace, prompt,
-                !AgentPermissions.has(map(trial, "permissions"), "write"), List.of("**"), active::stopped,
-                text -> log(taskId, "agent-definition-trial", text), observer, List.of(), alias -> obj("state", "REJECTED", "error", "试运行未提供外部 MCP"));
+                !AgentPermissions.has(map(trial, "permissions"), "write"), List.of("**"), active::stopRequested,
+                text -> log(taskId, "agent-definition-trial", text), observer, mcpBindings,
+                mcpTrial ? agentDefinitionTrialFixedTools(taskId, trialId, runId, active::stopRequested) : alias -> obj("state", "REJECTED", "error", "试运行未提供外部 MCP"));
             result = settleTrialChildren(session, result, control, denied.get());
+            if (mcpTrial) {
+                try { mcp.requireTaskCallsReturned(taskId); }
+                catch (ApiException unsettled) { throw new UnknownResult("原固定 MCP 调用或实际传输尚未完整收尾：" + unsettled.getMessage()); }
+            }
             String version = runtime.fingerprint(workspace);
             Map<String, Object> evidence = evidence("agent-definition-trial", "AGENT_DEFINITION_TRIAL", version, "", result);
             evidence.putAll(obj("inputVersion", before, "candidateDigest", candidate.get("digest"), "changedPaths", List.of(), "coveredCapabilities", List.of()));
@@ -988,6 +1006,7 @@ public class WorkbenchEngine {
                 if (num(failedTrial, "protocolVersion", 1) >= 3) {
                     failedTrial.put("collaborationSpawnedAfter", num(map(store.get("task", taskId), "collaboration"), "spawned", 0));
                 }
+                agentDefinitionTrials.recordMcpBudgetAfter(failedTrial);
                 store.put("agentDefinitionTrial", failedTrial);
             }
             throw failure;
@@ -995,6 +1014,27 @@ public class WorkbenchEngine {
             if (session != null) { session.stopChildren(); session.requireStoppedChildren(); }
             executionWorker.settleRun(runId);
         }
+    }
+
+    private WorkspaceRuntime.FixedToolInvoker agentDefinitionTrialFixedTools(String taskId, String trialId, String runId, BooleanSupplier cancelled) {
+        return new WorkspaceRuntime.FixedToolInvoker() {
+            @Override
+            public Map<String, Object> invoke(String alias) {
+                return obj("state", "REJECTED", "error", "固定 MCP 试运行缺少原模型请求和工具调用身份");
+            }
+
+            @Override
+            public Map<String, Object> invoke(String alias, String requestId, String toolCallId) {
+                try {
+                    return mcp.invokeAgentDefinitionTrialFixedTool(taskId, trialId, alias, runId, requestId, toolCallId,
+                        () -> agentDefinitionTrials.requireCurrent(store.get("agentDefinitionTrial", trialId), true), cancelled);
+                } catch (ApiException exception) {
+                    return obj("state", exception.status() >= 500 || !store.healthy() ? "UNKNOWN" : "REJECTED", "error", safeMessage(exception));
+                } catch (CancellationException exception) {
+                    return obj("state", "CANCELLED", "error", safeMessage(exception));
+                }
+            }
+        };
     }
 
     /**

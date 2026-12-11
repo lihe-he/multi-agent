@@ -4,7 +4,7 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前工作版本为 **0.2.0-alpha.70**，基于 alpha.69 的三平台 CI 排查继续迭代。alpha.69 本机验收与提交记录见[发布 QA](./docs/qa/alpha69-shared-model-capacity-release-win32.json)；该准确提交的 Ubuntu 取消测试、macOS 职责历史 UI 和 Windows Playwright 清理阶段均有失败，原因分别仍待核实。alpha.70 为职责历史测试补上可用状态等待与显式重试，保留严格历史分页，并给 Linux 取消异常及浏览器生命周期补充诊断。最终源码的生产 Web 完整回归 **652/652**、生产定向 **21/21** 通过，零失败、跳过和 flaky；源码与产物摘要保持，46 张历史截图恢复。核心 `package` 已发现两项职责试运行等待超时，完整核心和准确提交 CI 继续待验。本机浏览器为 Chrome 158，不等同于 CI Chromium 156。完整 T25/T26、T32 与 M0–M3 退出仍未完成，当前 M0–M3 为 **0/4**。进展与限制见 [alpha.70 QA](./docs/qa/alpha70-ci-followup-win32.json)、[实施记录](./docs/implementation-status.md)与[后续实施计划](./docs/m2-iteration-plan-2026-12-04.md)。
+当前工作版本为 **0.2.0-alpha.71**，沿 T32 增加 v4 职责候选的固定 MCP 试运行。任务详情可明确重新授权固定动作，候选对话框可选择、预览并真实调用本次动作，再核对原结果和完整收尾后发布。原根动作身份、累计预算、模型工具来源和 UNKNOWN 门禁共同约束执行。最终生产 Web **729/729**、最终 JAR 的 HTTP/STDIO 生产浏览器 **19/19**、Markdown HTTP **24/24**、完整原协议集成 **41/41** 与修正后核心兼容定向 **7/7** 通过。完整本机核心尝试曾中断，准确提交三平台 CI 另行核对。完整 T25/T26、T32 与 M0–M3 退出仍未完成，M0–M3 为 **0/4**。实际范围、原失败及后续工作见[本版发布 QA](./docs/qa/alpha71-release-win32.json)、[实施记录](./docs/implementation-status.md)与[后续实施计划](./docs/m2-iteration-plan-2026-12-04.md)。
 
 alpha.66 的 Workflow 固定 MCP 依赖降级与受控恢复区分确认未发送的服务离线、已确认业务失败与 UNKNOWN；仅阻塞依赖分支，必要门禁保持，未发送离线动作可按原身份恢复，未知副作用禁止自动重放，详见 [MCP 任务固定动作接口](./docs/mcp-task-contract.md)与 [alpha.66 QA](./docs/qa/alpha66-mcp-workflow-recovery-win32.json)。“资源与设置 → 资源与运行状态 → 外部等待与保护”显示实际 MCP 服务持有者、等待者、保留传输，以及原 MCP 门禁、进程恢复候选、写入保护和持久模型请求预约。API 请求保留原模型与路由容量；响应完整时按原事务释放，结果 UNKNOWN 时跨核心重启保留原远端预约，人工核对只释放本机原预约而不改写请求、预算或费用事实。相关边界见[外部等待与保护协议](./docs/external-waits-contract.md)和[模型请求预约协议](./docs/model-request-leases-contract.md)。
 
@@ -12,7 +12,7 @@ alpha.66 的 Workflow 固定 MCP 依赖降级与受控恢复区分确认未发�
 
 同一设置页可以读取实际持有租约、待申请动作、Team 依赖、资源不足与最近的循环拒绝，并核对原任务和 AgentRun。容量感知检测只拒绝最新尚未派发的闭环等待，原租约与写入保护由原执行收尾。快照通过手动刷新更新，断连和连接切换清除旧数据；恢复校验失败会显示新资源准入已封闭。范围见[资源诊断约定](./docs/resource-diagnostics-contract.md)。完整 T25、T26 仍须完成自然反向资源链、外部保护等待图及远端 UNKNOWN 的全局占用验收。
 
-职责编辑、Markdown 导入与历史恢复先建立不可变候选，选取已确认且完整收尾的样例，核对权限、范围、路由和调用上限后，在独立 Git 副本真实试运行，再明确发布正式版本。v1 核对 read/search/write，alpha.65 的 v2 增加原完成约定白名单约束的 verify；alpha.67 的 v3 已完成单层 delegate 本机验收并通过准确提交的三平台 CI，mcp 仍未覆盖。声明能力缺少实际成功回执就无法发布。试运行沿用样例原根累计开发预算，保留验证预留；旧任务与 Workflow 继续使用原固定职责快照。纯停用仍可即时撤权，回执未确认时先沿稳定编号读取原事实。版本浏览、完整预览和 `.md` 导出继续保留，范围与入口见[职责协议](./docs/team-contract.md)。
+职责编辑、Markdown 导入与历史恢复先建立不可变候选，选取已确认且完整收尾的样例，核对权限、范围、路由和调用上限后，在独立 Git 副本真实试运行，再明确发布正式版本。v1 核对 read/search/write，v2 增加原完成约定白名单约束的 verify，v3 增加单层 delegate。alpha.71 的 v4 支持明确选择根已确认的固定 MCP 动作，模型通过空参数 alias 调用，实际参数由宿主固定。全部选定动作须有本试运行的成功结果与确认停止回执，其他声明能力也须分别覆盖。外部动作计入根累计工具预算，本地副本只约束文件现场。试运行沿用样例原根累计开发预算与验证预留，旧候选继续使用创建时协议。版本浏览、完整预览、明确回退与 `.md` 导出入口见[职责协议](./docs/team-contract.md)。
 
 Workflow 的只读 `REFLECT` 和有界证据核查沿用原预算，进入核查后撤销原阶段输入桥；不同提案文本不被解释为独立证据。具体边界见[流程协议](./docs/workflow-contract.md)。alpha.62 的九类核心定向共 109 项（108 通过、1 条件跳过），完整生产 Web 451/451、真实 MCP HTTP/Worker/重启及生产浏览器 9/9 项检查、同最终 JAR 原协议 41/41 通过。原两项页面选择器失败及精确修正分别保留，准确范围见[本版验收记录](./docs/qa/alpha62-external-waits-win32.json)。alpha.61 的[节点资源验收](./docs/qa/alpha61-stage-resources-win32.json)继续按原范围保留，完整 T25/T26 和首发里程碑仍未完成。
 
@@ -137,6 +137,8 @@ npm run start
 `npm run test:checkpoints` 使用普通最终 Jar、原 Worker 和生产 Web，验证 clone/worktree 的实际文件/index保存、工具请求来源、稳定历史分页、过期预览零写入、撤销与用户后续文件保全、重新验证状态和完整引用 ZIP。两处 SQLite 回执故障分别保留原 APPLIED/ACK/UNKNOWN，重启核对原身份并检查零重放；本机确定性模型、故障注入源码、编译类和完整现场按每次独立运行保存。
 
 构建当前核心和生产 Web 后，`node tools/external-waits-smoke.mjs` 使用独立数据目录、真实 Worker、本地模型与 MCP HTTP 及生产页面，检查原服务等待取消、同调用继续、UNKNOWN、同数据目录重启及原任务显式核对。输出保存实际请求实体、原始来源、自然退出、PID/出生探针和两种宽度截图；它不证明远端费用停止、原生 stdio 未确认停止或完整外部等待环。
+
+`npm run test:agent-mcp-trials` 使用当前最终 JAR、冻结生产 Web、真实 Git、SQLite 和独立 Worker，在 1440px 与 430px 页面完成固定 HTTP/STDIO echo 动作的根重新授权、v4 选择、试运行和明确发布，再同目录重启核对原职责、历史版本、预算与零重放。运行需要 Java 21+ 的 javac、Node、Git 及已安装的 Playwright 浏览器。证据保存在 `.runtime/agent-definition-mcp-trial-*/`，包含输入与输出摘要、HTTP 实体、STDIO 原进程身份、截图和自然退出回执。
 
 `npm run test:previews` 检查端口与导航策略、窄 IPC、配置同步和清理失败边界。`npm run test:previews:native` 启动实际开发桌面、核心与 Worker，用本地 HTTP 登录夹具检查持久 Cookie、项目/会话隔离、多标签、弹窗暂停、站点清理、代次账本与撤权。完成 `npm run package:prepared` 后，`npm run test:previews:packaged` 核对包内 Jar、JRE 与全部桌面/Web 字节，移除 PATH 中的外部 Java/Node 后对实际发行程序运行相同九组检查。两个原生入口在 Linux 均需虚拟显示；安装器生命周期、外部 OAuth 与远程转发分别验收。
 

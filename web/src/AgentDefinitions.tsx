@@ -31,7 +31,7 @@ function requireMarkdownPreview(value: unknown): MarkdownPreview {
   return value as unknown as MarkdownPreview;
 }
 
-export function AgentDefinitions({ definitions, projects, routes, onRefresh }: { definitions: AgentDefinition[]; projects: Project[]; routes: Route[]; onRefresh: () => Promise<void> }) {
+export function AgentDefinitions({ definitions, projects, routes, connected, onRefresh }: { definitions: AgentDefinition[]; projects: Project[]; routes: Route[]; connected: boolean; onRefresh: () => Promise<void> }) {
   const [editing, setEditing] = useState<AgentDefinition | null | undefined>(undefined);
   const [importing, setImporting] = useState(false);
   const [exportError, setExportError] = useState('');
@@ -90,7 +90,7 @@ export function AgentDefinitions({ definitions, projects, routes, onRefresh }: {
     {editing !== undefined && <DefinitionDialog key={editing?.id || 'new'} definition={editing || undefined} currentVersion={definitions.find(item => item.id === editing?.id)?.version || 0} projects={projects} routes={routes} onClose={() => setEditing(undefined)} onCandidate={createdCandidate} />}
     {importing && <MarkdownImportDialog definitions={definitions} projects={projects} routes={routes} onClose={() => setImporting(false)} onCandidate={createdCandidate} />}
     {historyDefinition && <AgentDefinitionVersions key={historyDefinition.id} definition={historyDefinition} projects={projects} routes={routes} onClose={() => setHistoryId('')} onCandidate={createdCandidate} />}
-    {candidateId && <AgentDefinitionCandidateDialog key={candidateId} candidateId={candidateId} definitions={definitions} projects={projects} routes={routes} onClose={() => { setCandidateId(''); setCandidateRevision(value => value + 1); }} onPublished={onRefresh} />}
+    {candidateId && <AgentDefinitionCandidateDialog key={candidateId} candidateId={candidateId} definitions={definitions} projects={projects} routes={routes} connected={connected} onClose={() => { setCandidateId(''); setCandidateRevision(value => value + 1); }} onPublished={onRefresh} />}
   </section>;
 }
 

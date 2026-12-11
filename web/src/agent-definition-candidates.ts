@@ -7,13 +7,37 @@ export type CandidateInput = { definitionId: string; expectedBaseVersion: number
 );
 export interface DefinitionCandidate {
   id: string; requestId: string; definitionId: string; expectedBaseVersion: number; source: 'EDIT' | 'MARKDOWN' | 'ROLLBACK'; sourceVersion?: number;
-  protocolVersion?: 1 | 2 | 3;
+  protocolVersion?: 1 | 2 | 3 | 4;
   definition: CandidateContent; digest: string; state: 'DRAFT' | 'PUBLISHED'; declaredCapabilities: string[]; unsupportedCapabilities: string[]; sequence: number; createdAt: string;
   publicationRequestId?: string; publicationReceipt?: { candidateId: string; trialId: string; definition: AgentDefinition };
 }
 export type CandidatePage = { candidates: DefinitionCandidate[]; hasMore: boolean; next: number };
 export type TrialBudget = Record<string, unknown>;
 export type TrialSample = { id: string; title: string; state: string; projectId: string; version: string; routeName: string; budget: TrialBudget };
+export type TrialMcpBudgetLimits = { maxCalls: number; maxDurationMs: number };
+export type TrialMcpBudgetUsage = { usedCalls: number; committedDurationMs: number };
+export type TrialMcpBinding = {
+  serverId: string; serverName: string; name: string; actionKey: string; alias: string; fixedArguments: Record<string, unknown>;
+  inputSchema: Record<string, unknown>; identity: string; configVersion: number; definitionVersion: string; timeoutMs: number; allowedStageKinds: string[];
+};
+export type TrialMcpOperationSummary = { id: string; state: string; dispatchState: string; stopState: string };
+export type TrialMcpAction = TrialMcpBinding & { selectable: boolean; disabledReason: string; operations: TrialMcpOperationSummary[] };
+export type TrialMcpActions = {
+  protocolVersion: 4; taskId: string; candidateId: string; candidateDigest: string; mcpAuthorizationVersion: number;
+  mcpBudgetLimits: TrialMcpBudgetLimits; mcpBudgetBefore: TrialMcpBudgetUsage; actions: TrialMcpAction[];
+};
+export type TrialMcpOperation = TrialMcpOperationSummary & {
+  requestId: string; actionKey: string; alias: string; tool: string; serverId: string; serverName: string; timeoutMs: number;
+  taskId: string; projectId: string; agentDefinitionTrialId: string; candidateId: string; candidateDigest: string; agentRunId: string;
+  modelRequestId: string; toolCallId: string; taskExecutionId: string; dispatchActionId: string; workspaceWriteLeaseId: string;
+  workerLeaseId: string; workerId: string; workerEpoch: number; argumentHash: string; toolArgumentsDigest: string;
+  result?: { content: unknown[]; isError?: boolean }; error?: string; transport?: string; completedAt?: string; localStoppedAt?: string;
+  [key: string]: unknown;
+};
+type TrialMcpSelection = {
+  mcpActionKeys?: string[]; mcpBindings?: TrialMcpBinding[]; mcpAuthorizationVersion?: number;
+  mcpBudgetLimits?: TrialMcpBudgetLimits; mcpBudgetBefore?: TrialMcpBudgetUsage;
+};
 export interface TrialSubtaskWaitReceipt {
   requestId: string; toolCallId: string; agentState: string; resultVersion: string; evidenceId: string; createdAt: string;
 }
@@ -31,15 +55,19 @@ export type DefinitionTrialInputs = {
   goal: string; contract: { version: number; confirmed: boolean; scope: string[]; acceptance: string[]; commands: string[]; permissions: string[]; [key: string]: unknown };
   version: string; baseline: string; workspace: string; context?: Record<string, unknown>[] | null; workspaceSelection?: Record<string, unknown> | null;
 };
-export interface DefinitionTrialPreview {
-  protocolVersion?: 1 | 2 | 3;
+export interface DefinitionTrialPreview extends TrialMcpSelection {
+  protocolVersion?: 1 | 2 | 3 | 4;
   rootAuthorizedCapabilities?: string[];
   candidateId: string; candidateDigest: string; definitionId: string; expectedBaseVersion: number; taskId: string;
   inputs: DefinitionTrialInputs; inputDigest: string; inputVersion: string; authorizationDigest: string; previewDigest: string; route: Route & { version: number };
   permissions: AgentPermission; maxCalls: number; declaredCapabilities: string[]; unsupportedCapabilities: string[]; budget: TrialBudget; coverageNote: string;
 }
-export interface DefinitionTrial {
-  protocolVersion?: 1 | 2 | 3;
+export interface DefinitionTrial extends TrialMcpSelection {
+  protocolVersion?: 1 | 2 | 3 | 4;
+  mcpBudgetAfter?: TrialMcpBudgetUsage;
+  mcpOperations?: TrialMcpOperation[];
+  inputs?: DefinitionTrialInputs;
+  projectId?: string;
   rootAuthorizedCapabilities?: string[];
   collaborationSpawnedBefore?: number;
   collaborationSpawnedAfter?: number;
@@ -67,10 +95,12 @@ const sameValues = (left: string[], right: string[]) => left.length === right.le
 const legacySupportedCapabilities = new Set(['read', 'search', 'write']);
 const v2SupportedCapabilities = new Set(['read', 'search', 'write', 'verify']);
 const currentSupportedCapabilities = new Set(['read', 'search', 'write', 'verify', 'delegate']);
+const v4SupportedCapabilities = new Set([...currentSupportedCapabilities, 'mcp']);
 const settledSubtaskStates = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED', 'PAUSED', 'WAITING_INPUT', 'BUDGET_EXHAUSTED']);
-export const trialSupportedCapabilities = (candidate: DefinitionCandidate) => candidate.protocolVersion === 3
+const hasDelegationProtocol = (candidate: DefinitionCandidate) => candidate.protocolVersion === 3 || candidate.protocolVersion === 4;
+export const trialSupportedCapabilities = (candidate: DefinitionCandidate) => candidate.protocolVersion === 4 ? v4SupportedCapabilities : candidate.protocolVersion === 3
   ? currentSupportedCapabilities : candidate.protocolVersion === 2 ? v2SupportedCapabilities : legacySupportedCapabilities;
-const trialProtocolMatches = (version: unknown, candidate: DefinitionCandidate) => candidate.protocolVersion === 3
+const trialProtocolMatches = (version: unknown, candidate: DefinitionCandidate) => candidate.protocolVersion === 4 ? version === 4 : candidate.protocolVersion === 3
   ? version === 3 : candidate.protocolVersion === 2 ? version === 2 : version === undefined || version === 1;
 
 export function rejectedDefinitionRequest(failure: unknown) {
@@ -98,7 +128,7 @@ export function requireCandidate(value: unknown): DefinitionCandidate {
   if (!isRecord(value) || !uuid(value.id) || value.id !== value.requestId || !text(value.definitionId) || !integer(value.expectedBaseVersion)
       || !['EDIT', 'MARKDOWN', 'ROLLBACK'].includes(String(value.source)) || !['DRAFT', 'PUBLISHED'].includes(String(value.state))
       || !digest(value.digest) || !integer(value.sequence, 1) || !text(value.createdAt) || !isTextList(value.declaredCapabilities) || !isTextList(value.unsupportedCapabilities)
-      || value.protocolVersion !== undefined && value.protocolVersion !== 1 && value.protocolVersion !== 2 && value.protocolVersion !== 3) {
+      || value.protocolVersion !== undefined && value.protocolVersion !== 1 && value.protocolVersion !== 2 && value.protocolVersion !== 3 && value.protocolVersion !== 4) {
     throw new Error('候选回执无效，请重新读取原记录。');
   }
   requireContent(value.definition);
@@ -193,7 +223,7 @@ function validWaitReceipts(value: unknown) {
 
 function validSubtasks(value: unknown, trial: Record<string, unknown>, candidate: DefinitionCandidate) {
   if (value === undefined) return true;
-  if (candidate.protocolVersion !== 3 || !Array.isArray(value)) return false;
+  if (!hasDelegationProtocol(candidate) || !Array.isArray(value)) return false;
   return value.every(item => {
     if (!isRecord(item) || !text(item.id) || item.taskId !== trial.taskId || !text(item.agentRunId) || item.parentRunId !== trial.agentRunId
         || item.agentDefinitionTrialId !== trial.id || item.candidateId !== candidate.id || item.candidateDigest !== candidate.digest
@@ -236,7 +266,7 @@ function validSucceededSubtaskEvidence(subtask: Record<string, unknown>, trial: 
   const requests = Array.isArray(subtask.requests) ? subtask.requests : undefined;
   return !!evidence && text(subtask.evidenceId) && evidence.id === subtask.evidenceId
     && evidence.status === 'PASSED' && evidence.kind === 'SUBAGENT' && text(evidence.output)
-    && evidence.taskId === trial.taskId && evidence.subtaskId === subtask.id
+    && (evidence.taskId === undefined || evidence.taskId === trial.taskId) && evidence.subtaskId === subtask.id
     && evidence.agentRunId === subtask.agentRunId && evidence.agentDefinitionTrialId === trial.id
     && evidence.candidateId === candidate.id && evidence.candidateDigest === candidate.digest
     && text(subtask.resultVersion) && evidence.version === subtask.resultVersion
@@ -271,6 +301,197 @@ function requireTrialInputs(value: unknown, inputVersion: unknown): asserts valu
   }
 }
 
+const mcpOperationStates = new Set(['PREPARED', 'DISPATCHED', 'ACKNOWLEDGED', 'UNKNOWN', 'RECONCILED']);
+const mcpDispatchStates = new Set(['NOT_SENT', 'SENT', 'ACKNOWLEDGED', 'UNKNOWN']);
+const emptyMcpArgumentsDigest = '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a';
+const mcpBindingFields = ['serverId', 'serverName', 'name', 'actionKey', 'alias', 'fixedArguments', 'inputSchema', 'identity', 'configVersion', 'definitionVersion', 'timeoutMs', 'allowedStageKinds'] as const;
+
+function sameJson(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) && Array.isArray(right)) return left.length === right.length && left.every((item, index) => sameJson(item, right[index]));
+  if (!isRecord(left) || !isRecord(right)) return false;
+  const keys = Object.keys(left).sort();
+  return sameValues(keys, Object.keys(right).sort()) && keys.every(key => sameJson(left[key], right[key]));
+}
+
+function validMcpBinding(value: unknown): value is TrialMcpBinding & Record<string, unknown> {
+  return isRecord(value) && ['serverId', 'serverName', 'name', 'identity', 'definitionVersion'].every(key => text(value[key]))
+    && digest(value.actionKey) && value.alias === `mcp_${(value.actionKey as string).slice(0, 40)}`
+    && integer(value.configVersion, 1) && (value.configVersion as number) <= 2147483647
+    && integer(value.timeoutMs, 1000) && (value.timeoutMs as number) <= 60000
+    && isRecord(value.fixedArguments) && new TextEncoder().encode(JSON.stringify(value.fixedArguments)).length <= 16384
+    && isRecord(value.inputSchema) && value.inputSchema.type === 'object'
+    && isTextList(value.allowedStageKinds) && value.allowedStageKinds.length === 2
+    && value.allowedStageKinds.includes('IMPLEMENT') && value.allowedStageKinds.includes('REPAIR');
+}
+
+function validMcpBudget(limits: unknown, usage: unknown): limits is TrialMcpBudgetLimits {
+  return isRecord(limits) && sameValues(Object.keys(limits).sort(), ['maxCalls', 'maxDurationMs'])
+    && integer(limits.maxCalls, 1) && (limits.maxCalls as number) <= 64
+    && integer(limits.maxDurationMs, 1000) && (limits.maxDurationMs as number) <= 3600000
+    && isRecord(usage) && sameValues(Object.keys(usage).sort(), ['committedDurationMs', 'usedCalls'])
+    && integer(usage.usedCalls) && (usage.usedCalls as number) <= (limits.maxCalls as number)
+    && integer(usage.committedDurationMs) && (usage.committedDurationMs as number) <= (limits.maxDurationMs as number);
+}
+
+function validMcpOperationSummary(value: unknown): value is TrialMcpOperationSummary & Record<string, unknown> {
+  return isRecord(value) && digest(value.id) && mcpOperationStates.has(String(value.state))
+    && mcpDispatchStates.has(String(value.dispatchState)) && ['CONFIRMED', 'UNCONFIRMED'].includes(String(value.stopState));
+}
+
+export function requireTrialMcpActions(value: unknown, candidate: DefinitionCandidate, taskId: string): TrialMcpActions {
+  if (candidate.protocolVersion !== 4 || !isRecord(value) || value.protocolVersion !== 4 || value.taskId !== taskId
+      || value.candidateId !== candidate.id || value.candidateDigest !== candidate.digest || !integer(value.mcpAuthorizationVersion, 1)
+      || !validMcpBudget(value.mcpBudgetLimits, value.mcpBudgetBefore) || !Array.isArray(value.actions) || value.actions.length > 16) {
+    throw new Error('固定 MCP 动作选项缺少当前样例、候选、授权或根预算。');
+  }
+  const keys = new Set<string>(), aliases = new Set<string>(), operations = new Set<string>();
+  for (const action of value.actions) {
+    if (!validMcpBinding(action) || !isRecord(action) || typeof action.selectable !== 'boolean' || typeof action.disabledReason !== 'string'
+        || action.selectable !== !action.disabledReason.trim() || !Array.isArray(action.operations) || action.operations.length > 64
+        || action.operations.some(operation => !validMcpOperationSummary(operation) || operations.has(operation.id))
+        || new Set(action.operations.map(operation => (operation as TrialMcpOperationSummary).id)).size !== action.operations.length
+        || action.selectable && action.operations.length > 0 || keys.has(action.actionKey) || aliases.has(action.alias)) {
+      throw new Error('固定 MCP 动作快照、原操作状态或可选原因无效。');
+    }
+    keys.add(action.actionKey); aliases.add(action.alias);
+    action.operations.forEach(operation => operations.add((operation as TrialMcpOperationSummary).id));
+  }
+  return value as TrialMcpActions;
+}
+
+export async function requireTrialMcpOperationIdentities(trial: DefinitionTrial): Promise<DefinitionTrial> {
+  if (trial.protocolVersion !== 4 || !trial.mcpOperations?.length) return trial;
+  if (!globalThis.crypto?.subtle) throw new Error('当前浏览器不能校验原 MCP 操作身份，请使用支持本机安全上下文的浏览器。');
+  for (const operation of trial.mcpOperations) {
+    const source = new TextEncoder().encode(JSON.stringify({ actionKey: operation.actionKey, taskId: trial.taskId }));
+    const hash = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', source));
+    const expected = Array.from(hash, value => value.toString(16).padStart(2, '0')).join('');
+    if (operation.id !== expected || operation.requestId !== expected) throw new Error('固定 MCP 原操作身份不属于此根任务与选定动作。');
+  }
+  return trial;
+}
+
+function requireMcpSelection(value: Record<string, unknown>, candidate: DefinitionCandidate, permissions: AgentPermission) {
+  const fields = ['mcpActionKeys', 'mcpBindings', 'mcpAuthorizationVersion', 'mcpBudgetLimits', 'mcpBudgetBefore'];
+  if (candidate.protocolVersion !== 4) {
+    if (fields.some(field => value[field] !== undefined) || value.mcpBudgetAfter !== undefined || value.mcpOperations !== undefined) throw new Error('历史试运行协议不能增加固定 MCP 授权。');
+    return;
+  }
+  if (!isTextList(value.mcpActionKeys) || value.mcpActionKeys.length > 16 || value.mcpActionKeys.some(key => !digest(key))
+      || new Set(value.mcpActionKeys).size !== value.mcpActionKeys.length || !sameValues(value.mcpActionKeys, [...value.mcpActionKeys].sort())
+      || !Array.isArray(value.mcpBindings) || value.mcpBindings.length !== value.mcpActionKeys.length || !value.mcpBindings.every(validMcpBinding)
+      || !sameValues(value.mcpActionKeys, value.mcpBindings.map(binding => binding.actionKey)) || !integer(value.mcpAuthorizationVersion, 1)
+      || !validMcpBudget(value.mcpBudgetLimits, value.mcpBudgetBefore)) throw new Error('v4 试运行缺少完整固定 MCP 选择与预算。');
+  const requested = permissions.capabilities.includes('mcp');
+  if (requested !== (value.mcpActionKeys.length > 0) || requested && (!permissions.capabilities.includes('write')
+      || !permissions.readScopeLayers.length || !permissions.writeScopeLayers.length
+      || [...permissions.readScopeLayers, ...permissions.writeScopeLayers].some(layer => !layer.includes('**') && !layer.includes('.')))) {
+    throw new Error('固定 MCP 选择需要读取、修改能力及完整读写范围。');
+  }
+  const limits = value.mcpBudgetLimits as TrialMcpBudgetLimits, before = value.mcpBudgetBefore as TrialMcpBudgetUsage;
+  if (before.usedCalls + value.mcpBindings.length > limits.maxCalls
+      || before.committedDurationMs + value.mcpBindings.reduce((total, binding) => total + binding.timeoutMs, 0) > limits.maxDurationMs) {
+    throw new Error('原根 MCP 累计预算不足以覆盖本次全部选定动作。');
+  }
+}
+
+export function trialMcpSelectionMatches(preview: DefinitionTrialPreview, actions: TrialMcpActions | null, selectedKeys: string[]) {
+  if (preview.protocolVersion !== 4) return true;
+  if (!preview.permissions.capabilities.includes('mcp')) return !preview.mcpActionKeys?.length && !selectedKeys.length;
+  if (!actions || actions.taskId !== preview.taskId || actions.candidateId !== preview.candidateId || actions.candidateDigest !== preview.candidateDigest
+      || actions.mcpAuthorizationVersion !== preview.mcpAuthorizationVersion || !sameJson(actions.mcpBudgetLimits, preview.mcpBudgetLimits)
+      || !sameJson(actions.mcpBudgetBefore, preview.mcpBudgetBefore) || !sameValues([...selectedKeys].sort(), preview.mcpActionKeys || [])) return false;
+  return !!preview.mcpBindings && preview.mcpBindings.every(binding => {
+    const action = actions.actions.find(item => item.actionKey === binding.actionKey && item.selectable);
+    return !!action && mcpBindingFields.every(field => sameJson(binding[field], action[field]));
+  });
+}
+
+function requireRootTrialAuthorization(value: Record<string, unknown>, candidate: DefinitionCandidate) {
+  const permissions = value.permissions as AgentPermission, inputs = value.inputs as DefinitionTrialInputs;
+  if (!hasDelegationProtocol(candidate)) {
+    if (value.rootAuthorizedCapabilities !== undefined || permissions.capabilities.some(capability => !inputs.contract.permissions.includes(capability))) {
+      throw new Error('实际试运行能力超出样例原完成约定。');
+    }
+    return;
+  }
+  if (!isTextList(value.rootAuthorizedCapabilities) || !value.rootAuthorizedCapabilities.length
+      || value.rootAuthorizedCapabilities.some(capability => !Object.hasOwn(definitionCapabilityNames, capability))
+      || permissions.capabilities.some(capability => !(value.rootAuthorizedCapabilities as string[]).includes(capability))) {
+    throw new Error('试运行能力缺少原根任务的授权。');
+  }
+  const derived = candidate.protocolVersion === 4 ? ['delegate', 'mcp'] : ['delegate'];
+  const contract = inputs.contract.permissions, root = value.rootAuthorizedCapabilities;
+  if (!sameValues(root.filter(capability => !derived.includes(capability)).sort(), contract.filter(capability => !derived.includes(capability)).sort())
+      || permissions.capabilities.some(capability => !derived.includes(capability) && !contract.includes(capability))
+      || candidate.protocolVersion === 4 && (new Set(root).size !== root.length || root.includes('mcp') && !root.includes('write'))) {
+    throw new Error('根授权能力与样例原完成约定不一致。');
+  }
+}
+
+function requireTrialMcpOperations(value: Record<string, unknown>, candidate: DefinitionCandidate) {
+  if (candidate.protocolVersion !== 4) return;
+  if (!text(value.projectId) || !Array.isArray(value.mcpOperations) || value.mcpOperations.length > (value.mcpActionKeys as string[]).length) {
+    throw new Error('v4 试运行缺少原固定 MCP 操作集合。');
+  }
+  const bindings = value.mcpBindings as TrialMcpBinding[], seen = new Set<string>();
+  const requests = Array.isArray(value.requests) ? value.requests.filter(isRecord) : [];
+  for (const operation of value.mcpOperations) {
+    const binding = isRecord(operation) ? bindings.find(item => item.actionKey === operation.actionKey) : undefined;
+    if (!binding || !isRecord(operation) || !validMcpOperationSummary(operation) || operation.requestId !== operation.id
+        || seen.has(binding.actionKey) || operation.taskId !== value.taskId || operation.projectId !== value.projectId
+        || operation.agentDefinitionTrialId !== value.id || operation.candidateId !== candidate.id || operation.candidateDigest !== candidate.digest
+        || !text(value.agentRunId) || operation.agentRunId !== value.agentRunId || operation.rootTaskId !== value.taskId
+        || operation.taskExecutionId !== value.taskExecutionId || operation.dispatchActionId !== value.dispatchActionId
+        || !text(value.workspaceWriteLeaseId) || operation.workspaceWriteLeaseId !== value.workspaceWriteLeaseId
+        || operation.stage !== 'AGENT_DEFINITION_TRIAL' || operation.actorKind !== 'AGENT_DEFINITION_TRIAL' || operation.depth !== 0
+        || operation.alias !== binding.alias || operation.tool !== binding.name || operation.serverId !== binding.serverId || operation.serverName !== binding.serverName
+        || operation.identity !== binding.identity || operation.configVersion !== binding.configVersion || operation.definitionVersion !== binding.definitionVersion
+        || operation.authorizationVersion !== value.mcpAuthorizationVersion || operation.timeoutMs !== binding.timeoutMs
+        || !digest(operation.argumentHash) || operation.toolArgumentsDigest !== emptyMcpArgumentsDigest || !text(operation.createdAt)
+        || !['modelRequestId', 'toolCallId', 'workerLeaseId', 'workerId', 'executionNodeId', 'deployment', 'processStartedAt'].every(key => text(operation[key]))
+        || !integer(operation.workerEpoch, 1) || !integer(operation.executorPid, 1)
+        || !optionalStrings(operation, ['error', 'completedAt', 'localStoppedAt', 'processSessionId', 'transport'])
+        || operation.transport !== undefined && !['HTTP', 'STDIO'].includes(String(operation.transport))
+        || operation.result !== undefined && (!isRecord(operation.result) || !Array.isArray(operation.result.content)
+          || operation.result.isError !== undefined && typeof operation.result.isError !== 'boolean')
+        || operation.state === 'ACKNOWLEDGED' && (!isRecord(operation.result) || operation.dispatchState !== 'ACKNOWLEDGED' || !text(operation.completedAt))) {
+      throw new Error('固定 MCP 原操作与本次选定动作、父运行或 Worker 来源不一致。');
+    }
+    const originalRequests = requests.filter(request => request.id === operation.modelRequestId);
+    const request = originalRequests[0];
+    if (originalRequests.length !== 1 || request.state !== 'SUCCEEDED' || !trialActorSourceMatches(request, value, candidate, value.agentRunId as string)
+        || ['projectId', 'rootTaskId', 'taskExecutionId', 'dispatchActionId', 'workspaceWriteLeaseId', 'workerLeaseId', 'workerId', 'workerEpoch',
+          'executionNodeId', 'deployment', 'executorPid', 'processStartedAt', 'repositoryBindingId', 'bindingVersion', 'sessionId', 'corePid'].some(key => !sameJson(request[key], operation[key]))) {
+      throw new Error('固定 MCP 操作缺少一致的原父模型请求与执行来源。');
+    }
+    const sources = Array.isArray(request.toolCallSources) ? request.toolCallSources.filter(source => isRecord(source) && source.toolCallId === operation.toolCallId) : [];
+    if (sources.length !== 1 || !isRecord(sources[0]) || sources[0].toolName !== binding.alias || sources[0].argumentsDigest !== emptyMcpArgumentsDigest) {
+      throw new Error('固定 MCP 操作未匹配原模型别名与空参数摘要。');
+    }
+    seen.add(binding.actionKey);
+  }
+  const ended = !['QUEUED', 'RUNNING'].includes(String(value.state));
+  if (ended && !validMcpBudget(value.mcpBudgetLimits, value.mcpBudgetAfter) || !ended && value.mcpBudgetAfter !== undefined) {
+    throw new Error('固定 MCP 原累计预算缺少有效的最终状态。');
+  }
+  if (ended) {
+    const before = value.mcpBudgetBefore as TrialMcpBudgetUsage, after = value.mcpBudgetAfter as TrialMcpBudgetUsage;
+    if (after.usedCalls !== before.usedCalls + value.mcpOperations.length
+        || after.committedDurationMs !== before.committedDurationMs + value.mcpOperations.reduce((total, operation) => total + (operation as TrialMcpOperation).timeoutMs, 0)) {
+      throw new Error('固定 MCP 最终预算与本次原登记操作不一致。');
+    }
+  }
+  if ((value.coveredCapabilities as string[]).includes('mcp') && (!bindings.length || seen.size !== bindings.length
+      || value.mcpOperations.some(operation => !isRecord(operation) || operation.state !== 'ACKNOWLEDGED' || operation.dispatchState !== 'ACKNOWLEDGED'
+        || operation.stopState !== 'CONFIRMED' || !text(operation.localStoppedAt) || !text(operation.completedAt)
+        || !['HTTP', 'STDIO'].includes(String(operation.transport)) || operation.transport === 'STDIO' && !text(operation.processSessionId)
+        || !isRecord(operation.result) || operation.result.isError === true))) {
+    throw new Error('固定 MCP 覆盖缺少全部选定动作的成功原结果及确认停止证据。');
+  }
+}
+
 export function requireTrialPreview(value: unknown, candidate: DefinitionCandidate, taskId: string): DefinitionTrialPreview {
   if (!isRecord(value) || value.candidateId !== candidate.id || value.candidateDigest !== candidate.digest || value.definitionId !== candidate.definitionId
       || value.expectedBaseVersion !== candidate.expectedBaseVersion || value.taskId !== taskId || !digest(value.previewDigest) || !digest(value.inputDigest)
@@ -279,24 +500,8 @@ export function requireTrialPreview(value: unknown, candidate: DefinitionCandida
   requireTrialInputs(value.inputs, value.inputVersion);
   requirePermissions(value.permissions);
   requireTrialCapabilities(value as unknown as DefinitionTrialPreview, candidate);
-  if (candidate.protocolVersion === 3) {
-    if (!isTextList(value.rootAuthorizedCapabilities) || !value.rootAuthorizedCapabilities.length
-        || value.rootAuthorizedCapabilities.some(capability => !Object.hasOwn(definitionCapabilityNames, capability))) {
-      throw new Error('试运行预览缺少有效的根授权能力清单。');
-    }
-    if (value.permissions.capabilities.some(capability => !(value.rootAuthorizedCapabilities as string[]).includes(capability))) {
-      throw new Error('实际试运行能力超出样例根任务授权。');
-    }
-    const contractCapabilities = (value.inputs as DefinitionTrialInputs).contract.permissions;
-    const rootCapabilities = value.rootAuthorizedCapabilities.filter(capability => capability !== 'delegate');
-    if (!sameValues(rootCapabilities.sort(), contractCapabilities.filter(capability => capability !== 'delegate').sort())
-        || value.permissions.capabilities.some(capability => capability !== 'delegate' && !contractCapabilities.includes(capability))) {
-      throw new Error('根授权能力与样例原完成约定不一致。');
-    }
-  } else if (value.rootAuthorizedCapabilities !== undefined
-      || value.permissions.capabilities.some(capability => !(value.inputs as DefinitionTrialInputs).contract.permissions.includes(capability))) {
-    throw new Error('实际试运行能力超出样例原完成约定。');
-  }
+  requireRootTrialAuthorization(value, candidate);
+  requireMcpSelection(value, candidate, value.permissions);
   return value as unknown as DefinitionTrialPreview;
 }
 
@@ -310,27 +515,17 @@ export function requireTrial(value: unknown, candidate: DefinitionCandidate): De
       || value.publishable !== undefined && typeof value.publishable !== 'boolean'
       || value.cancelable !== undefined && typeof value.cancelable !== 'boolean'
       || value.sourceDigest !== undefined && !digest(value.sourceDigest)
-      || value.rootAuthorizedCapabilities !== undefined && (candidate.protocolVersion !== 3 || !isTextList(value.rootAuthorizedCapabilities)
+      || value.rootAuthorizedCapabilities !== undefined && (!hasDelegationProtocol(candidate) || !isTextList(value.rootAuthorizedCapabilities)
         || value.rootAuthorizedCapabilities.some(capability => !Object.hasOwn(definitionCapabilityNames, capability)))
-      || value.collaborationSpawnedBefore !== undefined && (candidate.protocolVersion !== 3 || !integer(value.collaborationSpawnedBefore))
-      || value.collaborationSpawnedAfter !== undefined && (candidate.protocolVersion !== 3 || !integer(value.collaborationSpawnedAfter))
+      || value.collaborationSpawnedBefore !== undefined && (!hasDelegationProtocol(candidate) || !integer(value.collaborationSpawnedBefore))
+      || value.collaborationSpawnedAfter !== undefined && (!hasDelegationProtocol(candidate) || !integer(value.collaborationSpawnedAfter))
       || !optionalStrings(value, ['reason', 'publishBlockedReason', 'agentRunId', 'evidenceId', 'endedAt'])
       || !validEvidence(value.evidence) || !validRequests(value.requests) || !validSubtasks(value.subtasks, value, candidate)) throw new Error('试运行回执缺少原候选或执行来源。');
   requirePermissions(value.permissions);
   requireTrialCapabilities(value as unknown as DefinitionTrial, candidate);
-  if (candidate.protocolVersion === 3 && (!isTextList(value.rootAuthorizedCapabilities) || !value.rootAuthorizedCapabilities.length
-      || value.permissions.capabilities.some(capability => !(value.rootAuthorizedCapabilities as string[]).includes(capability)))) {
-    throw new Error('试运行能力缺少原根任务的授权。');
-  }
-  if (candidate.protocolVersion === 3) {
-    const contractCapabilities = (value.inputs as DefinitionTrialInputs).contract.permissions;
-    const rootCapabilities = (value.rootAuthorizedCapabilities as string[]).filter(capability => capability !== 'delegate').sort();
-    const contractRootCapabilities = contractCapabilities.filter(capability => capability !== 'delegate').sort();
-    if (!sameValues(rootCapabilities, contractRootCapabilities)
-        || value.permissions.capabilities.some(capability => capability !== 'delegate' && !contractCapabilities.includes(capability))) {
-      throw new Error('根授权能力与样例原完成约定不一致。');
-    }
-  }
+  if (hasDelegationProtocol(candidate)) { requireTrialInputs(value.inputs, value.inputVersion); requireRootTrialAuthorization(value, candidate); }
+  requireMcpSelection(value, candidate, value.permissions);
+  requireTrialMcpOperations(value, candidate);
   if ((value.coveredCapabilities as string[]).some(capability => !(value.permissions as AgentPermission).capabilities.includes(capability))) throw new Error('试运行覆盖超出实际授权。');
   if (value.publishable === true && (value.state !== 'SUCCEEDED' || !digest(value.sourceDigest) || !text(value.agentRunId) || !text(value.evidenceId)
       || !isRecord(value.evidence) || value.evidence.id !== value.evidenceId || value.evidence.agentRunId !== value.agentRunId
@@ -342,7 +537,7 @@ export function requireTrial(value: unknown, candidate: DefinitionCandidate): De
         || request.agentRunId !== value.agentRunId || request.agentDefinitionTrialId !== value.id || request.candidateId !== candidate.id || request.candidateDigest !== candidate.digest))) {
     throw new Error('可发布试运行缺少一致的原证据和请求来源。');
   }
-  if (value.publishable === true && candidate.protocolVersion === 3 && (!Array.isArray(value.subtasks)
+  if (value.publishable === true && hasDelegationProtocol(candidate) && (!Array.isArray(value.subtasks)
       || (value.subtasks as TrialSubtask[]).some(subtask => !settledSubtaskStates.has(subtask.state) || !text(subtask.endedAt)
         || !Array.isArray(subtask.requests) || subtask.requests.some(request => ['DISPATCHING', 'UNKNOWN'].includes(request.state))
         || !validSucceededSubtaskEvidence(subtask, value, candidate)))) {

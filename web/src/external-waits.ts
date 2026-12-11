@@ -1,7 +1,7 @@
 import type { ResourceLease, ResourceOwner } from './resource-diagnostics';
 import { resourceDiagnosticLimit } from './resource-diagnostics';
 
-const sourceStrings = ['rootTaskId', 'taskExecutionId', 'dispatchActionId', 'workspaceWriteLeaseId', 'agentRunId', 'modelRequestId', 'toolCallId', 'actorKind', 'teamId', 'subtaskId', 'parentRunId', 'definitionId', 'workflowRunId', 'workflowNodeId', 'workflowNodeAttemptId', 'sessionId', 'workerLeaseId', 'workerId', 'executionNodeId', 'repositoryBindingId', 'deployment', 'processStartedAt', 'operationId', 'serverId', 'serverIdentity'] as const;
+const sourceStrings = ['rootTaskId', 'taskExecutionId', 'dispatchActionId', 'workspaceWriteLeaseId', 'agentRunId', 'modelRequestId', 'toolCallId', 'actorKind', 'teamId', 'subtaskId', 'parentRunId', 'definitionId', 'workflowRunId', 'workflowNodeId', 'workflowNodeAttemptId', 'sessionId', 'workerLeaseId', 'workerId', 'executionNodeId', 'repositoryBindingId', 'deployment', 'processStartedAt', 'operationId', 'serverId', 'serverIdentity', 'agentDefinitionTrialId', 'candidateId', 'candidateDigest'] as const;
 const sourceIntegers = ['definitionVersion', 'bindingVersion', 'depth', 'workerEpoch', 'executorPid', 'corePid'] as const;
 export type ExternalWaitSource = { taskId: string; projectId: string }
   & Partial<Record<typeof sourceStrings[number], string>> & Partial<Record<typeof sourceIntegers[number], number>>;
@@ -51,9 +51,13 @@ const stringFields = (value: Record<string, unknown>, fields: readonly string[])
 const configVersion = (value: unknown) => value === null || integer(value, 1);
 
 function source(value: unknown): value is ExternalWaitSource {
-  return object(value) && keys(value, ['taskId', 'projectId'], [...sourceStrings, ...sourceIntegers]) && stringFields(value, ['taskId', 'projectId'])
-    && sourceStrings.every(key => !Object.hasOwn(value, key) || typeof value[key] === 'string')
-    && sourceIntegers.every(key => !Object.hasOwn(value, key) || integer(value[key]));
+  if (!object(value) || !keys(value, ['taskId', 'projectId'], [...sourceStrings, ...sourceIntegers]) || !stringFields(value, ['taskId', 'projectId'])
+      || !sourceStrings.every(key => !Object.hasOwn(value, key) || typeof value[key] === 'string')
+      || !sourceIntegers.every(key => !Object.hasOwn(value, key) || integer(value[key]))) return false;
+  const trialFields = ['agentDefinitionTrialId', 'candidateId', 'candidateDigest'];
+  if (!trialFields.some(key => Object.hasOwn(value, key))) return true;
+  return trialFields.every(key => text(value[key])) && /^[0-9a-f]{64}$/.test(value.candidateDigest as string)
+    && text(value.taskId) && text(value.projectId);
 }
 
 function owner(value: unknown): value is ResourceOwner {

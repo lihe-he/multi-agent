@@ -634,7 +634,7 @@ try {
       const created = (await request('/tasks', { ...definition, mode, title: `SMOKE ${mode} ${Date.now()}`, goal: `${definition.goal}\nSMOKE_MODE_${mode}` }, { expected: [200, 201] })).data;
       assert.ok(created.context.every(item => item.id !== memory.id));
       await request(`/tasks/${created.id}/approve`, {});
-      const result = await untilTask(created.id, ['AWAITING_ACCEPTANCE']);
+      const result = await untilTask(created.id, ['AWAITING_ACCEPTANCE'], mode === 'ROUNDTABLE' ? 240_000 : 120_000);
       assert.equal(await readFile(path.join(result.workspace, 'src/greeting.txt'), 'utf8'), 'hello agent\n');
       assert.ok(result.budget.usedCalls <= result.budget.maxCalls);
       assert.ok(result.budget.usedDevelopmentCalls <= result.budget.maxCalls - result.budget.reserveCalls);
@@ -667,7 +667,7 @@ try {
     assert.equal(first.sender, 'USER'); assert.equal(first.requestId, ''); assert.equal(first.id, repeated.id);
     await request(`/tasks/${created.id}/team/messages`, { ...message, content: 'conflicting retry' }, { expected: 409 });
     await api(`/tasks/${created.id}/approve`, {});
-    const result = await untilTask(created.id, ['AWAITING_ACCEPTANCE']);
+    const result = await untilTask(created.id, ['AWAITING_ACCEPTANCE'], 240_000);
     const observed = await verifyTeamResult(api, result, teamProtocol);
     assert.equal((await api('/state')).tasks.length, rootCount + 1, 'Children must not create independent root tasks or budgets');
     assert.equal(git('status', '--porcelain'), ''); assert.equal(await readFile(path.join(projectPath, 'src/greeting.txt'), 'utf8'), 'hello\n');

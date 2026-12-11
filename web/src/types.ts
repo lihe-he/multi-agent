@@ -44,6 +44,7 @@ export interface Task {
   terminalHistoryPresent?: boolean; pendingTerminalId?: string; lastTerminalId?: string; terminal?: TerminalSession;
   plan?: Stage[] | { stages?: Stage[] }; evidence?: Evidence[]; invalidatedEvidence?: string[];
   review?: { status?: string; output?: string; version?: string };
+  verification?: { status?: string; output?: string; version?: string };
   context?: { id?: string; kind?: string; content?: string; source?: string; version?: string | number }[];
   retrievalSelection?: RetrievalSelectionItem[];
   issues?: (string | { message?: string; title?: string; severity?: string; [key: string]: unknown })[];

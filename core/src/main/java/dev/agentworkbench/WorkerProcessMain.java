@@ -25,7 +25,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
@@ -54,6 +53,11 @@ public final class WorkerProcessMain {
         rpc = new WorkerRpc(new WorkerWire(mapper, new FileInputStream(FileDescriptor.in), new FileOutputStream(FileDescriptor.out)), this::handle,
             (name, arguments) -> { throw new IllegalArgumentException("Worker 不接受无归属事件"); }, ignored -> stop(),
             exception -> "Worker 现场执行失败（" + exception.getClass().getSimpleName() + "）；原参数与异常因果不进入日志");
+    }
+
+    WorkerProcessMain(WorkerRpc rpc, Map<String, Object> assignment) {
+        this.rpc = Objects.requireNonNull(rpc);
+        this.assignment = Map.copyOf(assignment);
     }
 
     public static void main(String[] arguments) throws Exception {
@@ -376,13 +380,13 @@ public final class WorkerProcessMain {
         Claim(Map<String, Object> lease) { this.lease = lease; }
     }
 
-    private final class Call {
+    final class Call {
         final String id;
         final Map<String, Object> lease;
         final Map<String, Object> parameters;
         final long sequence;
         final AtomicBoolean cancelled = new AtomicBoolean();
-        final RemoteObserver observer = new RemoteObserver();
+        final ModelCallObserver observer = new RemoteObserver();
         private final ReentrantLock callbackLock = new ReentrantLock();
         private long callbacks;
         private final Object terminalAdmission = new Object();
@@ -403,17 +407,24 @@ public final class WorkerProcessMain {
 
         Object callback(String action, Map<String, Object> arguments) {
             callbackLock.lock();
+            boolean interrupted = false;
             try {
+                boolean allowedAfterStop = Set.of("MODEL_END", "CONTEXT_COMPACTION_FINISHED", "RESOURCE_CLOSE", "MCP", "TOOL", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END").contains(action);
+                if (stopped() && !allowedAfterStop) throw new CancellationException("原 Worker 调用已停止");
                 var result = rpc.request("CALLBACK", obj("callId", id, "workerId", assignment.get("id"), "workerEpoch", assignment.get("epoch"), "workerLeaseId", lease.get("id"),
                     "operationId", lease.get("operationId"), "operationKind", lease.get("operationKind"), "taskId", lease.get("taskId"), "workspaceWriteLeaseId", lease.getOrDefault("workspaceWriteLeaseId", ""), "executorPid", pid,
                     "processStartedAt", startedAt, "callSequence", sequence, "callbackSequence", ++callbacks, "action", action, "arguments", arguments));
                 try {
+                    // 原回执确认前保持序列锁，避免结束观测越过已发送的动作。
                     while (true) {
-                        if (stopped() && !Set.of("MODEL_END", "CONTEXT_COMPACTION_FINISHED", "RESOURCE_CLOSE", "MCP", "TOOL", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END").contains(action)) throw new CancellationException("原 Worker 调用已停止");
-                        try { return result.get(150, TimeUnit.MILLISECONDS); } catch (TimeoutException ignored) { }
+                        try {
+                            Object value = result.get();
+                            if (interrupted) throw new CancellationException("原 Worker 回调被停止");
+                            if (stopped() && !allowedAfterStop) throw new CancellationException("原 Worker 调用已停止");
+                            return value;
+                        } catch (InterruptedException exception) { interrupted = true; }
                     }
-                } catch (InterruptedException exception) { Thread.currentThread().interrupt(); throw new CancellationException("原 Worker 回调被停止"); }
-                catch (ExecutionException exception) {
+                } catch (ExecutionException exception) {
                     if (exception.getCause() instanceof WorkerRpc.RemoteFailure remote) {
                         if ("VALIDATION".equals(remote.category())) throw new IllegalArgumentException(remote.getMessage());
                         if ("CANCELLED".equals(remote.category())) throw new CancellationException(remote.getMessage());
@@ -421,7 +432,10 @@ public final class WorkerProcessMain {
                     }
                     throw new IllegalStateException("核心回调未取得完整回执，不自动重试");
                 }
-            } finally { callbackLock.unlock(); }
+            } finally {
+                callbackLock.unlock();
+                if (interrupted) Thread.currentThread().interrupt();
+            }
         }
 
         private final class RemoteObserver implements ModelCallObserver {

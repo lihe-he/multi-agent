@@ -14,7 +14,8 @@ public final class ExternalWaitDiagnostics {
     private static final List<String> SOURCE_STRINGS = List.of("rootTaskId", "taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId",
         "agentRunId", "modelRequestId", "toolCallId", "actorKind", "teamId", "subtaskId", "parentRunId", "definitionId",
         "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "sessionId", "workerLeaseId", "workerId", "executionNodeId",
-        "repositoryBindingId", "deployment", "processStartedAt", "operationId", "serverId", "serverIdentity");
+        "repositoryBindingId", "deployment", "processStartedAt", "operationId", "serverId", "serverIdentity",
+        "agentDefinitionTrialId", "candidateId", "candidateDigest");
     private static final List<String> SOURCE_NUMBERS = List.of("definitionVersion", "bindingVersion", "depth", "workerEpoch", "executorPid", "corePid");
 
     private ExternalWaitDiagnostics() { }

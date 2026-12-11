@@ -338,6 +338,11 @@ final class TaskDispatchQueue {
             if (num(trial, "protocolVersion", 1) >= 3) {
                 trial.put("collaborationSpawnedAfter", num(map(task, "collaboration"), "spawned", 0));
             }
+            if (num(trial, "protocolVersion", 1) == 4) {
+                Map<String, Object> mcpBudget = map(task, "mcpBudget");
+                trial.put("mcpBudgetAfter", obj("usedCalls", num(mcpBudget, "usedCalls", 0),
+                    "committedDurationMs", num(mcpBudget, "committedDurationMs", 0)));
+            }
         }
         records.put("agentDefinitionTrial", List.of(trial));
         if (!str(trial, "id").equals(str(task, "pendingAgentDefinitionTrialId"))) return;

@@ -245,7 +245,8 @@ const markdown = '---\nschemaVersion: 1\nname: "HTTP 职责 😀"\nrole: researc
 let project, route, sample, candidate, firstTrial, firstReceipt, firstPublication, latestDefinition, error, completed = false;
 const trialFacts = [], delegatedPublications = [];
 const selection = value => ({ candidateId: value.id, permissions: value.definition.capabilities.filter(cap => ['read', 'search', 'write', 'verify', 'delegate'].includes(cap)), scope: value.definition.scope,
-  maxCalls: Math.min(value.definition.maxCalls, value.definition.capabilities.includes('delegate') ? 5 : 4) });
+  maxCalls: Math.min(value.definition.maxCalls, value.definition.capabilities.includes('delegate') ? 5 : 4),
+  ...(value.protocolVersion === 4 ? { mcpActionKeys: [] } : {}) });
 const publication = (value, trial) => ({ requestId: randomUUID(), trialId: trial.id, expectedCandidateDigest: value.digest, expectedBaseVersion: value.expectedBaseVersion, expectedSourceDigest: trial.sourceDigest });
 async function runTrial(value, task = sample) {
   const selected = selection(value), preview = await api(`/tasks/${task.id}/agent-definition-trials/preview`, selected);
@@ -370,11 +371,12 @@ try {
     assert.equal((await api(`/agent-definitions/${definitionId}/versions/2`)).enabled, false); assert.equal((await api(`/agent-definitions/${definitionId}/versions/1`)).trialId, firstTrial.id);
     await api(`/agent-definitions/${definitionId}/versions/999`, undefined, 404); await api(`/agent-definitions/${definitionId}/versions?limit=0`, undefined, 400);
   });
-  await check('unsupported and unexercised capabilities cannot publish after a successful model result', async () => {
-    for (const [suffix, capabilities, marker] of [['unsupported', ['read', 'search', 'mcp'], ''], ['unexercised', ['read', 'search'], ' TRIAL_NO_TOOLS']]) {
+  await check('unselected and unexercised capabilities cannot publish after a successful model result', async () => {
+    for (const [suffix, capabilities, marker] of [['unselected', ['read', 'search', 'mcp'], ''], ['unexercised', ['read', 'search'], ' TRIAL_NO_TOOLS']]) {
       const value = await api('/agent-definition-candidates', { ...createBody, requestId: randomUUID(), definitionId: `${definitionId}-${suffix}`, definition: { ...createBody.definition, capabilities, instructions: createBody.definition.instructions + marker } });
       const trial = await runTrial(value); assert.equal(trial.state, 'SUCCEEDED'); assert.equal(trial.publishable, false);
-      if (suffix === 'unsupported') assert.deepEqual(trial.unsupportedCapabilities, ['mcp']); else assert.deepEqual(trial.coveredCapabilities, []);
+      if (suffix === 'unselected') { assert.deepEqual(trial.unsupportedCapabilities, []); assert.ok(!trial.coveredCapabilities.includes('mcp')); }
+      else assert.deepEqual(trial.coveredCapabilities, []);
       await api(`/agent-definition-candidates/${value.id}/publish`, publication(value, trial), 409);
     }
   });
@@ -395,7 +397,7 @@ try {
     assert.equal(after.budget.usedCalls, calls.length); assert.equal(requests.length, calls.length); assert.equal(after.budget.usedReservedCalls, sample.budget.usedReservedCalls);
     assert.deepEqual(after.plan, sample.plan); assert.deepEqual(after.contract, sample.contract); assert.equal(git('status', '--porcelain'), '');
   });
-  await check('v3 verify trial enforces the original command allowlist and complete file scopes', async () => {
+  await check('v4 verify trial enforces the original command allowlist and complete file scopes', async () => {
     const verifyTask = await api('/tasks', { projectId: project.id, routeId: route.id, title: 'Candidate verify sample', goal: 'Original sample goal: run the explicitly approved verification command in an isolated candidate copy.', mode: 'LEAD',
       contract: { scope: ['**'], commands: ['node verify.mjs'], permissions: ['read', 'write', 'verify'], acceptance: ['Preserve the original sample evidence and source.'] }, budget: { maxCalls: 80, reserveCalls: 8 },
       locks: { engine: 'API', model: 'candidate-fixture', routeId: route.id } });
@@ -404,14 +406,14 @@ try {
     const verifyId = `${definitionId}-verify`;
     const verified = await api('/agent-definition-candidates', { ...createBody, requestId: randomUUID(), definitionId: verifyId,
       definition: { ...createBody.definition, capabilities: ['read', 'write', 'verify'], scope: ['**'], instructions: createBody.definition.instructions + ' TRIAL_VERIFY' } });
-    assert.equal(verified.protocolVersion, 3);
+    assert.equal(verified.protocolVersion, 4);
     const selected = selection(verified);
     await api(`/tasks/${readyVerifyTask.id}/agent-definition-trials/preview`, { ...selected, permissions: ['read', 'verify'], scope: ['**'] }, 403);
     await api(`/tasks/${readyVerifyTask.id}/agent-definition-trials/preview`, { ...selected, scope: ['src/**'] }, 403);
     const trial = await runTrial(verified, readyVerifyTask);
     assert.equal(trial.state, 'SUCCEEDED'); assert.equal(trial.publishable, true, trial.publishBlockedReason);
     assert.deepEqual(trial.coveredCapabilities, ['read', 'verify', 'write']);
-    assert.equal(trial.protocolVersion, 3);
+    assert.equal(trial.protocolVersion, 4);
     assert.equal(readFileSync(join(readyVerifyTask.workspace, 'src/source.txt'), 'utf8'), 'base\n');
     assert.equal(readFileSync(join(source, 'src/source.txt'), 'utf8'), 'base\n');
     const receipt = await api(`/agent-definition-candidates/${verified.id}/publish`, publication(verified, trial));
@@ -438,7 +440,7 @@ try {
     assert.equal(truncated.state, 'SUCCEEDED'); assert.equal(truncated.publishable, false); assert.ok(!truncated.coveredCapabilities.includes('verify'));
     await api(`/agent-definition-candidates/${truncatedCandidate.id}/publish`, publication(truncatedCandidate, truncated), 409);
   });
-  await check('v3 read delegation proves a single direct child, wait receipt and parent read/search coverage', async () => {
+  await check('v4 read delegation proves a single direct child, wait receipt and parent read/search coverage', async () => {
     const definitions = (await api('/state')).agentDefinitions;
     const versions = Object.fromEntries(['agent-research', 'agent-developer'].map(id => [id, definitions.find(value => value.id === id)?.version]));
     assert.equal(versions['agent-research'], 1); assert.equal(versions['agent-developer'], 1);
@@ -449,9 +451,9 @@ try {
     assert.equal(settled.contract.confirmed, true); assert.ok(settled.workspace); assert.equal(readFileSync(join(settled.workspace, 'src/source.txt'), 'utf8'), 'base\n');
     const value = await api('/agent-definition-candidates', { requestId: randomUUID(), definitionId: 'agent-research', expectedBaseVersion: versions['agent-research'], source: 'EDIT', definition: { ...createBody.definition,
       name: 'Delegated research revision', maxCalls: 5, capabilities: ['read', 'search', 'delegate'], instructions: `${createBody.definition.instructions} TRIAL_DELEGATE_RESEARCH` } });
-    assert.equal(value.protocolVersion, 3); const trial = await runTrial(value, settled);
+    assert.equal(value.protocolVersion, 4); const trial = await runTrial(value, settled);
     assert.equal(trial.state, 'SUCCEEDED'); assert.equal(trial.publishable, true, trial.publishBlockedReason);
-    assert.deepEqual(trial.coveredCapabilities, ['delegate', 'read', 'search']); assert.equal(trial.protocolVersion, 3);
+    assert.deepEqual(trial.coveredCapabilities, ['delegate', 'read', 'search']); assert.equal(trial.protocolVersion, 4);
     assert.ok(trial.rootAuthorizedCapabilities.includes('delegate')); assert.ok(!settled.contract.permissions.includes('delegate'));
     assert.equal(trial.subtasks.length, 1); const child = trial.subtasks[0];
     assert.equal(child.definitionId, 'agent-research'); assert.equal(child.depth, 1); assert.equal(child.state, 'SUCCEEDED'); assert.equal(child.integrationState, 'NOT_ADOPTED');
@@ -467,7 +469,7 @@ try {
     delegatedPublications.push({ candidateId: value.id, body, receipt });
     assert.equal((await api(`/tasks/${settled.id}`)).collaboration.definitions.find(definition => definition.id === 'agent-research').version, 1);
   });
-  await check('v3 write delegation adopts an isolated child result and publishes only after parent acknowledgement', async () => {
+  await check('v4 write delegation adopts an isolated child result and publishes only after parent acknowledgement', async () => {
     const definitions = (await api('/state')).agentDefinitions;
     const versions = Object.fromEntries(['agent-research', 'agent-developer'].map(id => [id, definitions.find(value => value.id === id)?.version]));
     const delegatedTask = await api('/tasks', { projectId: project.id, routeId: route.id, title: 'Candidate delegation write sample', goal: 'Original sample goal TRIAL_DELEGATE_SAMPLE_WRITE: inspect and adopt a bounded child change.', mode: 'LEAD',
@@ -492,7 +494,7 @@ try {
     const body = publication(value, trial), receipt = await api(`/agent-definition-candidates/${value.id}/publish`, body); assert.equal(receipt.definition.version, 1);
     delegatedPublications.push({ candidateId: value.id, body, receipt });
   });
-  await check('v3 delegation rejects disabled collaboration and exhausted quota, and missing wait leaves delegate uncovered', async () => {
+  await check('v4 delegation rejects disabled collaboration and exhausted quota, and missing wait leaves delegate uncovered', async () => {
     const disabled = await api('/agent-definition-candidates', { requestId: randomUUID(), definitionId: `${definitionId}-delegate-disabled`, expectedBaseVersion: 0, source: 'EDIT', definition: { ...createBody.definition,
       name: 'Disabled delegation candidate', capabilities: ['read', 'delegate'], instructions: `${createBody.definition.instructions} TRIAL_DELEGATE_RESEARCH` } });
     await api(`/tasks/${sample.id}/agent-definition-trials/preview`, selection(disabled), 403);

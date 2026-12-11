@@ -178,7 +178,7 @@ for (const width of [1440, 430]) {
 }
 
 for (const width of [1440, 430]) {
-  test(`v3 职责试运行展示根授权、单层副任务等待回执并允许发布 ${width}px`, async ({ page }, info) => {
+  test(`v3 子任务证据缺省 taskId 时展示根授权和等待回执并允许发布 ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1100 });
     const state = await fixture(page, ['read', 'search', 'delegate'], true, 3);
     const candidate = state.seedCandidate(), dialog = await openCandidate(page, candidate.id);
@@ -189,6 +189,8 @@ for (const width of [1440, 430]) {
     await expect(preview).toContainText('读取、检索、修改、验证命令、继续委派');
     await dialog.getByRole('checkbox', { name: /^确认向上述路由发送样例/ }).check();
     await dialog.getByRole('button', { name: '确认并开始真实试运行' }).click();
+    await expect.poll(() => state.protocol.trials.size).toBe(1);
+    expect([...state.protocol.trials.values()][0].subtasks?.[0].evidence?.taskId).toBeUndefined();
     const result = dialog.getByRole('region', { name: '原试运行结果' });
     await expect(result).toContainText('样例累计委派');
     await expect(result).toContainText('单层委派直接副任务（1 项）');
@@ -434,7 +436,7 @@ for (const invalid of ['id', 'version', 'partial', 'content'] as const) {
   test(`发布拒绝损坏的${invalid}回执，读取原记录恢复且不重发`, async ({ page }) => {
     const state = await fixture(page), candidate = state.seedCandidate(), dialog = await openCandidate(page, candidate.id);
     await startTrial(dialog); await expect(dialog.getByRole('button', { name: '明确批准并发布职责' })).toBeVisible(); state.protocol.control.invalidPublication = invalid; await approvePublish(dialog);
-    await expect(dialog.getByRole('alert')).toContainText('发布回执未确认'); await expect(dialog.getByRole('region', { name: '原发布记录' })).toHaveCount(0);
+    await expect(dialog.getByRole('alert').filter({ hasText: '发布回执未确认' })).toBeVisible(); await expect(dialog.getByRole('region', { name: '原发布记录' })).toHaveCount(0);
     await dialog.getByRole('button', { name: '重新读取原记录' }).click(); await expect(dialog.getByRole('region', { name: '原发布记录' })).toContainText('已发布职责 v4');
     expect(state.protocol.publicationPosts).toHaveLength(1); expect(state.errors).toEqual([]);
   });

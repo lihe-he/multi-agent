@@ -512,6 +512,11 @@ public class WorkbenchController {
     @GetMapping("/agent-definition-candidates/{id}/trials")
     public Map<String, Object> agentDefinitionCandidateTrials(@PathVariable String id) { return engine.agentDefinitionTrials().trials("", id, ""); }
 
+    @GetMapping("/tasks/{id}/agent-definition-trials/mcp-actions")
+    public Map<String, Object> agentDefinitionTrialMcpActions(@PathVariable String id, @RequestParam String candidateId) {
+        return engine.agentDefinitionTrialMcpActions(id, candidateId);
+    }
+
     @PostMapping("/tasks/{id}/agent-definition-trials/preview")
     public Map<String, Object> previewAgentDefinitionTrial(@PathVariable String id, @RequestBody Map<String, Object> body) { return engine.previewAgentDefinitionTrial(id, body); }
 

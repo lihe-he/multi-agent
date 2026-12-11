@@ -95,6 +95,29 @@ class ExternalWaitDiagnosticsTest {
     }
 
     @Test
+    void persistedTrialMcpGateRetainsCandidateAndOriginalWorkerProvenanceWithoutParameters() throws Exception {
+        store.put("mcpOperation", obj("id", "trial-mcp-operation", "taskId", "sample", "projectId", "project", "state", "UNKNOWN",
+            "serverId", "server", "identity", "original-service", "configVersion", 3, "dispatchState", "UNKNOWN", "stopState", "UNCONFIRMED",
+            "taskExecutionId", "trial-execution", "dispatchActionId", "trial-dispatch", "workspaceWriteLeaseId", "trial-write",
+            "agentRunId", "trial-parent", "agentDefinitionTrialId", "trial", "candidateId", "candidate", "candidateDigest", "a".repeat(64),
+            "actorKind", "AGENT_DEFINITION_TRIAL", "modelRequestId", "original-request", "toolCallId", "original-tool",
+            "workerLeaseId", "original-lease", "workerId", "original-worker", "workerEpoch", 7, "fixedArguments", obj("secret", "PRIVATE_PARAMETER")));
+        Map<String, Object> before = store.get("mcpOperation", "trial-mcp-operation");
+        String response = mvc.perform(authenticated()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.segments.mcpGates.items[0].source.agentDefinitionTrialId").value("trial"))
+            .andExpect(jsonPath("$.segments.mcpGates.items[0].source.candidateId").value("candidate"))
+            .andExpect(jsonPath("$.segments.mcpGates.items[0].source.candidateDigest").value("a".repeat(64)))
+            .andExpect(jsonPath("$.segments.mcpGates.items[0].source.modelRequestId").value("original-request"))
+            .andExpect(jsonPath("$.segments.mcpGates.items[0].source.toolCallId").value("original-tool"))
+            .andExpect(jsonPath("$.segments.mcpGates.items[0].source.workerLeaseId").value("original-lease"))
+            .andExpect(jsonPath("$.segments.mcpGates.items[0].source.workerEpoch").value(7))
+            .andReturn().getResponse().getContentAsString();
+        assertFalse(response.contains("PRIVATE_PARAMETER"));
+        assertEquals(before, store.get("mcpOperation", "trial-mcp-operation"));
+        verifyNoInteractions(runtime);
+    }
+
+    @Test
     void segmentsAreIndependentlyBoundedAndKeepUnknownHistoricalSourcesWithoutCurrentConfigSubstitution() throws Exception {
         seedPersistedFacts();
         Map<String, Object> before = persistedFacts();

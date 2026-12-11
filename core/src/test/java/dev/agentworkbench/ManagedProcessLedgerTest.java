@@ -39,6 +39,31 @@ class ManagedProcessLedgerTest {
     }
 
     @Test
+    void trialMcpProcessPreservesOriginalToolSourceAndRejectsRebinding() throws Exception {
+        try (var store = store(directory.resolve("trial-mcp-source"))) {
+            var ledger = new ManagedProcessLedger(store, 100, "core", new ProcessFixture());
+            Map<String, Object> source = obj("taskId", "task", "projectId", "project", "rootTaskId", "task",
+                "taskExecutionId", "execution", "dispatchActionId", "dispatch", "workspaceWriteLeaseId", "write",
+                "operationId", "mcp-operation", "agentRunId", "trial-run", "modelRequestId", "original-request", "toolCallId", "original-call",
+                "workerLeaseId", "original-worker-lease", "workerId", "worker", "workerEpoch", 7, "executionNodeId", "node",
+                "agentDefinitionTrialId", "trial", "candidateId", "candidate", "candidateDigest", "a".repeat(64),
+                "actorKind", "AGENT_DEFINITION_TRIAL", "serverId", "server", "serverIdentity", "server-identity",
+                "alias", "mcp_" + "b".repeat(40), "toolArgumentsDigest", "c".repeat(64), "fixedArguments", obj("private", "unrelated"));
+            var tracking = ledger.begin("MCP_STDIO", source);
+            Map<String, Object> session = store.get("processSession", tracking.id());
+            for (String field : source.keySet()) {
+                if (!"fixedArguments".equals(field)) assertEquals(source.get(field), session.get(field), field);
+            }
+            assertFalse(session.containsKey("fixedArguments"));
+            for (String field : List.of("agentDefinitionTrialId", "candidateId", "candidateDigest", "workerLeaseId", "agentRunId",
+                    "modelRequestId", "toolCallId", "alias", "toolArgumentsDigest")) {
+                assertEquals(409, assertThrows(ApiException.class, () -> tracking.bind(obj(field, "replacement"))).status(), field);
+            }
+            assertEquals(session, store.get("processSession", tracking.id()));
+        }
+    }
+
+    @Test
     void privateAnalysisPreservesItsOriginalRequestAndNestedIdentity() throws Exception {
         try (var store = store(directory.resolve("analysis-source"))) {
             var ledger = new ManagedProcessLedger(store, 100, "core", new ProcessFixture());

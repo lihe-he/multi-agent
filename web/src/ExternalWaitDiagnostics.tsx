@@ -10,6 +10,7 @@ const sourceLabels: Record<string, string> = {
   workflowRunId: '流程运行', workflowNodeId: '流程节点', workflowNodeAttemptId: '节点尝试', sessionId: '原会话', workerLeaseId: 'Worker 租约', workerId: 'Worker', executionNodeId: '执行节点',
   repositoryBindingId: '仓库绑定', bindingVersion: '绑定版本', deployment: '部署', processStartedAt: '进程出生', operationId: '来源操作', serverId: '来源服务', serverIdentity: '来源服务身份',
   depth: '委派深度', workerEpoch: 'Worker 代次', executorPid: '执行进程', corePid: '核心进程',
+  agentDefinitionTrialId: '职责试运行', candidateId: '职责候选', candidateDigest: '候选摘要',
 };
 
 function SourceFacts({ source, identifiers = [] }: { source: ExternalWaitSource; identifiers?: [string, string][] }) {

@@ -129,12 +129,20 @@ final class TeamCoordinator {
 
         @Override public Map<String, Object> permissions() { return permissions; }
         boolean stopped() {
-            if (closing.get() || cancelled.getAsBoolean() || System.nanoTime() >= deadline || !store.healthy() || !executionWorker.current(taskId)) return true;
+            if (stopRequested()) return true;
             String trialId = str(store.get("agentRun", runId), "agentDefinitionTrialId");
             if (!trialId.isBlank()) {
                 try { new AgentDefinitionTrials(store, catalog, runtime, mapper).requireCurrent(store.get("agentDefinitionTrial", trialId), true); }
                 catch (RuntimeException unavailable) { return true; }
             }
+            return false;
+        }
+
+        /**
+         * 等待轮询读取停止与撤权状态，完整试运行输入核验由实际动作边界执行。
+         */
+        boolean stopRequested() {
+            if (closing.get() || cancelled.getAsBoolean() || System.nanoTime() >= deadline || !store.healthy() || !executionWorker.current(taskId)) return true;
             Map<String, Object> current = store.find("route", str(route, "id"));
             if (current == null || !bool(current, "enabled", false)) return true;
             String definitionId = str(store.get("agentRun", runId), "definitionId");

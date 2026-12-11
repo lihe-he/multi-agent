@@ -214,13 +214,28 @@ public class McpManager {
         return invokeFixedTool(taskId, stageKind, alias, store.agentToolSource(taskId, agentRunId, requestId, toolCallId), cancelled);
     }
 
+    /**
+     * v4 候选父运行只调用本次确认的固定动作，沿原根动作身份登记与收尾。
+     */
+    public Map<String, Object> invokeAgentDefinitionTrialFixedTool(String taskId, String trialId, String alias, String agentRunId,
+            String requestId, String toolCallId, Runnable requireCurrent, BooleanSupplier cancelled) {
+        requireCurrent.run();
+        Map<String, Object> source = store.agentDefinitionTrialMcpSource(taskId, trialId, agentRunId, requestId, toolCallId, alias);
+        return invokeFixedTool(taskId, "AGENT_DEFINITION_TRIAL", alias, source, requireCurrent, true, cancelled);
+    }
+
     private Map<String, Object> invokeFixedTool(String taskId, String stageKind, String alias, Map<String, Object> source, BooleanSupplier cancelled) {
+        return invokeFixedTool(taskId, stageKind, alias, source, () -> { }, false, cancelled);
+    }
+
+    private Map<String, Object> invokeFixedTool(String taskId, String stageKind, String alias, Map<String, Object> source,
+            Runnable requireCurrent, boolean trialCall, BooleanSupplier cancelled) {
         Map<String, Object> task = store.get("task", taskId);
         if (!str(task, "teamId").isBlank() && source.isEmpty()) throw new ApiException(403, "团队 MCP 动作需要实际执行者和原请求来源");
         Map<String, Object> authorization = map(task, "mcpAuthorization");
         Map<String, Object> binding = objects(authorization.get("bindings")).stream()
             .filter(item -> alias.equals(str(item, "alias"))).findFirst().orElseThrow(() -> new ApiException(403, "MCP 固定动作未获此任务授权"));
-        if (!strings(binding.get("allowedStageKinds")).contains(stageKind) || !Set.of("IMPLEMENT", "REPAIR").contains(stageKind)) { throw new ApiException(403, "当前阶段不能调用 MCP 固定动作"); }
+        if (!trialCall && (!strings(binding.get("allowedStageKinds")).contains(stageKind) || !Set.of("IMPLEMENT", "REPAIR").contains(stageKind))) { throw new ApiException(403, "当前阶段不能调用 MCP 固定动作"); }
         McpTaskPolicy.assertCurrent(store, task);
         if (cancelled.getAsBoolean()) return obj("state", "CANCELLED", "error", "任务已请求停止，MCP 动作未派发");
         String serverId = str(binding, "serverId"), actionKey = str(binding, "actionKey");
@@ -230,17 +245,23 @@ public class McpManager {
         try (var taskLease = acquireTask(taskId, cancelled);
              var serviceLease = acquireServer(serverId, cancelled, "FIXED_TASK", str(binding, "identity"), num(binding, "configVersion", 0), invocationSource)) {
             task = store.get("task", taskId);
-            if (!source.isEmpty()) store.agentToolSource(taskId, str(source, "agentRunId"), str(source, "modelRequestId"), str(source, "toolCallId"));
+            requireCurrent.run();
+            requireFixedToolSource(taskId, alias, source, trialCall);
             McpTaskPolicy.assertCurrent(store, task);
             Map<String, Object> previousUnavailable = Map.of();
             Map<String, Object> existing = store.find("mcpOperation", operationId);
-            while (confirmedServiceUnavailable(existing)) {
+            while (!trialCall && confirmedServiceUnavailable(existing)) {
                 previousUnavailable = existing;
                 operationId = hash(obj("previousOperationId", existing.get("id")));
                 existing = store.find("mcpOperation", operationId);
             }
             if (existing != null) {
-                if ("ACKNOWLEDGED".equals(str(existing, "state"))) return obj("state", "ACKNOWLEDGED", "deduplicated", true, "result", existing.get("result"), "operationId", existing.get("id"), "sourceAgentRunId", existing.getOrDefault("agentRunId", ""), "sourceRequestId", existing.getOrDefault("modelRequestId", ""));
+                if (trialCall && !sameTrialMcpSource(existing, source)) throw new ApiException(409, "此根固定动作已由其他执行登记，不能用于本次职责试运行");
+                if ("ACKNOWLEDGED".equals(str(existing, "state")) && (!trialCall || acknowledgedToolResult(existing))) {
+                    return obj("state", "ACKNOWLEDGED", "deduplicated", true, "result", existing.get("result"), "operationId", existing.get("id"),
+                        "sourceAgentRunId", existing.getOrDefault("agentRunId", ""), "sourceRequestId", existing.getOrDefault("modelRequestId", ""),
+                        "sourceToolCallId", existing.getOrDefault("toolCallId", ""));
+                }
                 if ("RECONCILED".equals(str(existing, "state")) && "NOT_SENT".equals(str(existing, "dispatchState"))) return fixedRejection(existing);
                 return obj("state", "UNKNOWN", "error", "此固定动作已有记录，不能自动重放；请先核对记录");
             }
@@ -257,6 +278,7 @@ public class McpManager {
                 "inputSummary", "固定参数键：" + String.join(", ", map(binding, "fixedArguments").keySet()),
                 "state", "PREPARED", "dispatchState", "NOT_SENT", "stopState", "UNCONFIRMED", "canReconcile", false, "createdAt", now());
             operation.putAll(source);
+            if (trialCall) operation.put("timeoutMs", timeout);
             operation.put("configVersion", binding.get("configVersion"));
             if (!previousUnavailable.isEmpty()) operation.put("previousOperationId", previousUnavailable.get("id"));
             store.beginMcpOperation(taskId, operation, authVersion, timeout);
@@ -268,7 +290,8 @@ public class McpManager {
                 Map<String, Object> latestTask = store.get("task", taskId);
                 McpTaskPolicy.assertCurrent(store, latestTask);
                 if (cancelled.getAsBoolean()) throw new CancellationException("MCP 动作派发前收到停止请求");
-                if (!source.isEmpty()) store.agentToolSource(taskId, str(source, "agentRunId"), str(source, "modelRequestId"), str(source, "toolCallId"));
+                requireCurrent.run();
+                requireFixedToolSource(taskId, alias, source, trialCall);
                 Map<String, Object> live = store.get("mcpServer", serverId);
                 if (!str(binding, "identity").equals(str(live, "identity")) || num(binding, "configVersion", -1) != num(live, "version", -2)) throw new ApiException(409, "MCP 服务配置变化，派发已阻止");
                 operation.put("state", "DISPATCHED"); operation.put("dispatchState", "SENT"); store.put("mcpOperation", operation); sent = true;
@@ -305,6 +328,23 @@ public class McpManager {
         } catch (CancellationException exception) {
             return obj("state", "CANCELLED", "error", "等待 MCP 服务期间停止，动作未登记或派发");
         }
+    }
+
+    private void requireFixedToolSource(String taskId, String alias, Map<String, Object> source, boolean trialCall) {
+        if (source.isEmpty()) return;
+        if (!trialCall) {
+            store.agentToolSource(taskId, str(source, "agentRunId"), str(source, "modelRequestId"), str(source, "toolCallId"));
+            return;
+        }
+        Map<String, Object> current = store.agentDefinitionTrialMcpSource(taskId, str(source, "agentDefinitionTrialId"),
+            str(source, "agentRunId"), str(source, "modelRequestId"), str(source, "toolCallId"), alias);
+        if (!current.equals(source)) throw new ApiException(409, "职责试运行 MCP 的原工具或 Worker 来源已变化");
+    }
+
+    private static boolean sameTrialMcpSource(Map<String, Object> operation, Map<String, Object> source) {
+        return List.of("agentDefinitionTrialId", "candidateId", "candidateDigest", "agentRunId", "taskExecutionId", "dispatchActionId",
+            "workspaceWriteLeaseId", "workerLeaseId", "workerId", "workerEpoch", "alias", "toolArgumentsDigest")
+            .stream().allMatch(field -> !str(source, field).isBlank() && str(source, field).equals(str(operation, field)));
     }
 
     /**
@@ -477,7 +517,8 @@ public class McpManager {
             if (trackNativeProcesses && "STDIO".equals(str(server, "transport"))) {
                 Map<String, Object> source = obj("serverId", server.get("id"), "serverIdentity", server.get("identity"));
                 if (operation != null) source.putAll(obj("operationId", operation.get("id"), "taskId", str(operation, "taskId"), "projectId", str(operation, "projectId")));
-                if (operation != null) for (String field : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId")) if (operation.containsKey(field)) source.put(field, operation.get(field));
+                if (operation != null) source.putAll(ExternalWaitDiagnostics.source(operation));
+                if (operation != null) for (String field : List.of("alias", "toolArgumentsDigest")) if (operation.containsKey(field)) source.put(field, operation.get(field));
                 tracking = processLedger.begin("MCP_STDIO", source);
                 if (operation != null) { operation.put("processSessionId", tracking.id()); store.put("mcpOperation", operation); }
                 delegate = McpTransport.open(server, tokens.getOrDefault(str(server, "id"), ""), mapper, cancelled, timeout, tracking, stopAdapter);

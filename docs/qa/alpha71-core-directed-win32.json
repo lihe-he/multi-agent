@@ -1,0 +1,1017 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.71",
+  "recordedAt": "2026-12-11T14:14:34.4693141Z",
+  "platform": "Windows 11 x64",
+  "status": "CORRECTED_DIRECTED_SEVEN_PASSED_AND_PACKAGE_CREATED_FULL_CI_PENDING",
+  "baseCommit": "0232ae70bff5cc8ac4ead32500a4058ee3a063e8",
+  "scope": "v4 固定 MCP 职责试运行的 HTTP 成功入口、STDIO 进程凭证及 Windows 进程与等待诊断定向回归。",
+  "countingRule": "各批次使用自身 Maven 日志与 Surefire XML 的计数。完整 clean verify 的统计由该次执行生成的报告独立汇总。",
+  "environment": {
+    "javaVersion": "21.0.13",
+    "osName": "Windows 11",
+    "osVersion": "10.0",
+    "expectedVersion": "0.2.0-alpha.71",
+    "source": "Surefire XML properties"
+  },
+  "directedRuns": [
+    {
+      "id": "http-mcp-positive",
+      "status": "BUILD_SUCCESS",
+      "finishedAt": "2026-12-11T18:12:52+08:00",
+      "mavenElapsed": "04:02 min",
+      "selection": "AgentDefinitionMcpTrialsTest#realPausedSampleReadWriteEchoPublishesAndOriginalStartDoesNotReplay",
+      "commandEvidence": "选择器取自该次 XML 的 test 属性，Maven 日志保留 test 阶段及终态。",
+      "summary": {
+        "tests": 1,
+        "passed": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "log": {
+        "path": ".runtime/alpha71-resume-20261211/http-mcp-fast-fixture-positive.log",
+        "bytes": 3327,
+        "sha256": "ffa19ca139b329c1ab772545181048e95042ac525ce587627d30dd2b4e50389b"
+      },
+      "suites": [
+        {
+          "name": "dev.agentworkbench.AgentDefinitionMcpTrialsTest",
+          "tests": 1,
+          "passed": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 162.231,
+          "caseNodes": 1,
+          "caseCountMatches": true,
+          "selection": "AgentDefinitionMcpTrialsTest#realPausedSampleReadWriteEchoPublishesAndOriginalStartDoesNotReplay",
+          "xml": {
+            "path": ".runtime/alpha71-resume-20261211/http-mcp-positive-reports/TEST-dev.agentworkbench.AgentDefinitionMcpTrialsTest.xml",
+            "bytes": 22821,
+            "sha256": "93a4dc55f8a502d63615f9e2d244b67de275a72c4f2ca380e31f950ffafec077"
+          },
+          "text": {
+            "path": ".runtime/alpha71-resume-20261211/http-mcp-positive-reports/dev.agentworkbench.AgentDefinitionMcpTrialsTest.txt",
+            "bytes": 348,
+            "sha256": "b4c679da644cb3689b06b07eccc570013c0d9ed24f47e859c35fce8e50b89129"
+          },
+          "cases": [
+            "realPausedSampleReadWriteEchoPublishesAndOriginalStartDoesNotReplay"
+          ],
+          "skippedCases": [],
+          "problems": []
+        }
+      ],
+      "verifiedBehavior": [
+        "真实 createTask 与 approve 入口生成样例并保留已确认合同、工作区归属及 PASSED BASELINE。",
+        "HTTP MCP echo 真实调用一次，read/write/mcp 能力覆盖后可发布候选。",
+        "相同原始 start 请求返回既有试运行，原始 echo 调用次数保持一次。"
+      ],
+      "liveEvidence": [
+        {
+          "path": ".runtime/alpha71-resume-20261211/http-mcp-positive-live/junit-7408522367338071777.json",
+          "bytes": 196632,
+          "sha256": "f071d869d0a851be7d64d5d80449adcd719067b62e73b08ae6d5a7c94781564a"
+        },
+        {
+          "path": ".runtime/alpha71-resume-20261211/http-mcp-positive-live/junit-7831725676834615218.json",
+          "bytes": 48532,
+          "sha256": "82b2ab2c47fa45c03ab4628307ac2613591382d5c778af165084fe8b41b52435"
+        }
+      ]
+    },
+    {
+      "id": "mcp-stdio-process-regressions",
+      "status": "BUILD_SUCCESS",
+      "finishedAt": "2026-12-11T18:23:49+08:00",
+      "mavenElapsed": "06:20 min",
+      "selection": "AgentDefinitionMcpStdioTrialsTest,WindowsProcessSnapshotTest,WindowsDescendantSnapshotTest,ManagedProcessLedgerTest,WorkerCallbackCancellationTest,ExternalWaitDiagnosticsTest",
+      "commandEvidence": "选择器取自该次六份 XML 的相同 test 属性，Maven 日志逐类计数与 XML 一致。",
+      "summary": {
+        "tests": 56,
+        "passed": 55,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1,
+        "suiteFiles": 6
+      },
+      "log": {
+        "path": ".runtime/alpha71-resume-20261211/mcp-stdio-process-regressions.log",
+        "bytes": 7009,
+        "sha256": "48aaf0e63dfc6ce153c9e97ae4055ff93ee58453858d274bc40620bbb6515947"
+      },
+      "suites": [
+        {
+          "name": "dev.agentworkbench.AgentDefinitionMcpStdioTrialsTest",
+          "tests": 2,
+          "passed": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 235.644,
+          "caseNodes": 2,
+          "caseCountMatches": true,
+          "selection": "AgentDefinitionMcpStdioTrialsTest,WindowsProcessSnapshotTest,WindowsDescendantSnapshotTest,ManagedProcessLedgerTest,WorkerCallbackCancellationTest,ExternalWaitDiagnosticsTest",
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/TEST-dev.agentworkbench.AgentDefinitionMcpStdioTrialsTest.xml",
+            "bytes": 23026,
+            "sha256": "34e580b240decb7f005689c38cd76b75f0811c46a84dab2eb3278992785413d3"
+          },
+          "text": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/dev.agentworkbench.AgentDefinitionMcpStdioTrialsTest.txt",
+            "bytes": 358,
+            "sha256": "ad64afc1834ba8896f53d6d8ed82a4f821b04918905b220109372b22f1c76244"
+          },
+          "cases": [
+            "stdioProcessProofIsRecheckedAtPublish",
+            "stdioTrialKeepsPhysicalProcessProofAndPublishes"
+          ],
+          "skippedCases": [],
+          "problems": []
+        },
+        {
+          "name": "dev.agentworkbench.ExternalWaitDiagnosticsTest",
+          "tests": 5,
+          "passed": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 25.527,
+          "caseNodes": 5,
+          "caseCountMatches": true,
+          "selection": "AgentDefinitionMcpStdioTrialsTest,WindowsProcessSnapshotTest,WindowsDescendantSnapshotTest,ManagedProcessLedgerTest,WorkerCallbackCancellationTest,ExternalWaitDiagnosticsTest",
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/TEST-dev.agentworkbench.ExternalWaitDiagnosticsTest.xml",
+            "bytes": 26433,
+            "sha256": "8098ce3ac18afe90a924248e29d78ad463c38d5ce06285831994c83dfbd44d3f"
+          },
+          "text": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/dev.agentworkbench.ExternalWaitDiagnosticsTest.txt",
+            "bytes": 346,
+            "sha256": "69bc960144010321e03ea8f772d44af00dc851dc74e53ed132e10a62653383fc"
+          },
+          "cases": [
+            "malformedAndOutOfRangeLimitsAreRejected",
+            "segmentsAreIndependentlyBoundedAndKeepUnknownHistoricalSourcesWithoutCurrentConfigSubstitution",
+            "persistedRecoveryProjectionNeverInvokesProcessAccessAndDoesNotRecreateVolatileWaitsAfterReopen",
+            "endpointUsesDesktopAuthenticationOriginLoopbackAndNoStore",
+            "persistedTrialMcpGateRetainsCandidateAndOriginalWorkerProvenanceWithoutParameters"
+          ],
+          "skippedCases": [],
+          "problems": []
+        },
+        {
+          "name": "dev.agentworkbench.ManagedProcessLedgerTest",
+          "tests": 25,
+          "passed": 24,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1,
+          "timeSeconds": 19.128,
+          "caseNodes": 25,
+          "caseCountMatches": true,
+          "selection": "AgentDefinitionMcpStdioTrialsTest,WindowsProcessSnapshotTest,WindowsDescendantSnapshotTest,ManagedProcessLedgerTest,WorkerCallbackCancellationTest,ExternalWaitDiagnosticsTest",
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/TEST-dev.agentworkbench.ManagedProcessLedgerTest.xml",
+            "bytes": 27235,
+            "sha256": "678d9a22897bf33061a23f5c00184d34d9da65b5134d6b0cc812bb1da6fe8a8c"
+          },
+          "text": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/dev.agentworkbench.ManagedProcessLedgerTest.txt",
+            "bytes": 341,
+            "sha256": "df26aeba5cad624415c45b22e5fbd9a9c790f0e046e19dbf52ac03b2bcfd4392"
+          },
+          "cases": [
+            "realLegacyProcessBlocksTaskCheckboxUntilProcessAndCoverageAreChecked",
+            "privateAnalysisLaunchGapsUseTheExistingPersistentRecoveryGate",
+            "pidReceiptFailureKeepsTheOriginalStartIntentAndStopsTheLaunchedWorker",
+            "schemaFourMigratesProcessIndexesWithoutChangingOriginalEffects",
+            "descendantSnapshotRequiresTheOriginalParentBeforeAndAfterEnumeration",
+            "stoppingLongHistoryBoundsSystemSnapshotsWithoutSignallingUnknownOrReusedProcesses",
+            "failedFastSnapshotFallsBackAndStillRejectsAChangedParent",
+            "nativeDescendantsRequireFreshMatchingChildHandlesAndResolveOnlyTheSubtree",
+            "reusedPidPreservesTheNewProcessAndTheOriginalBirthRecord",
+            "missingBirthAndFailedObservationCannotBeClaimedAsStopped",
+            "displayLimitsDoNotHideARecordedLiveDescendantFromTheGate",
+            "orphanedWriteHistoryStillProtectsItsOriginalWorkerProcesses",
+            "privateAnalysisPreservesItsOriginalRequestAndNestedIdentity",
+            "realProcessRemainsBlockedAcrossStoreReopenAndForeignObservationIsRejected",
+            "actualRestrictedWindowsPidReuseLeavesTheReplacementRunning",
+            "unattemptedLaunchAndMissingPidReceiptHaveDifferentRecoveryBoundaries",
+            "intentPersistenceFailurePreventsStartingAnActualWorker",
+            "failedWindowsSnapshotStillRejectsAnUnverifiableLivePid",
+            "missingCurrentBirthIsAlsoUnverifiableAndNeverSignalled",
+            "trialMcpProcessPreservesOriginalToolSourceAndRejectsRebinding",
+            "freshDescendantSnapshotAvoidsTheLegacyEnumerationAndDoesNotCache",
+            "missingWindowsHandleBirthUsesTheActualNativeBirthWithoutChangingHistory",
+            "currentCoreCannotBeKilledOrAcknowledgedAsAnOldStoppedProcess",
+            "lateObservationReopensTheGateAndPreservesPreviousReconciliations",
+            "recordedLiveProcessCannotBeOverriddenByAnAcknowledgement"
+          ],
+          "skippedCases": [
+            {
+              "name": "actualRestrictedWindowsPidReuseLeavesTheReplacementRunning",
+              "type": "org.opentest4j.TestAbortedException",
+              "message": "org.opentest4j.TestAbortedException: Assumption failed: No restricted live PID on this runner\n\tat org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:321)\n\tat org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:120)\n\tat dev.agentworkbench.ManagedProcessLedgerTest.actualRestrictedWindowsPidReuseLeavesTheReplacementRunning(ManagedProcessLedgerTest.java:240)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)"
+            }
+          ],
+          "problems": []
+        },
+        {
+          "name": "dev.agentworkbench.WindowsDescendantSnapshotTest",
+          "tests": 8,
+          "passed": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 0.807,
+          "caseNodes": 8,
+          "caseCountMatches": true,
+          "selection": "AgentDefinitionMcpStdioTrialsTest,WindowsProcessSnapshotTest,WindowsDescendantSnapshotTest,ManagedProcessLedgerTest,WorkerCallbackCancellationTest,ExternalWaitDiagnosticsTest",
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/TEST-dev.agentworkbench.WindowsDescendantSnapshotTest.xml",
+            "bytes": 23995,
+            "sha256": "d41982471fe602ca59ba93488ac0298cffb695b46d7ce9cc02e2d4a3fd45756d"
+          },
+          "text": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/dev.agentworkbench.WindowsDescendantSnapshotTest.txt",
+            "bytes": 350,
+            "sha256": "63680b2d26649e8b766212898fa77812a8f3ca6d23d72ec5a615eb7b53d3f569"
+          },
+          "cases": [
+            "actualDescendantLimitIsInclusiveAndDoesNotCountUnrelatedRows",
+            "everySelectionUsesOnlyItsSuppliedSnapshotWithoutCrossCallCaching",
+            "cyclesRelatedToTheRootAreRejectedEvenAcrossAnInvalidTimeEdge",
+            "equalTicksKeepAncestorsBeforeDescendantsWithDeterministicPidTies",
+            "missingOrMismatchedRootAndUnknownRelevantBirthCannotMasqueradeAsEmpty",
+            "unsignedParentIdsAreKeptAndMalformedRowKeysAreRejected",
+            "selectsOnlyTheRootTreeUsingRawTicksWithinTheSameMillisecond",
+            "staleReusedParentIdsAndTheirBranchesDoNotBecomeCurrentDescendants"
+          ],
+          "skippedCases": [],
+          "problems": []
+        },
+        {
+          "name": "dev.agentworkbench.WindowsProcessSnapshotTest",
+          "tests": 10,
+          "passed": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 0.725,
+          "caseNodes": 10,
+          "caseCountMatches": true,
+          "selection": "AgentDefinitionMcpStdioTrialsTest,WindowsProcessSnapshotTest,WindowsDescendantSnapshotTest,ManagedProcessLedgerTest,WorkerCallbackCancellationTest,ExternalWaitDiagnosticsTest",
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/TEST-dev.agentworkbench.WindowsProcessSnapshotTest.xml",
+            "bytes": 24253,
+            "sha256": "019829dda29fe059b0bd3ac2518c1591014e6690a455b4ab9c1166319d71b3e4"
+          },
+          "text": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/dev.agentworkbench.WindowsProcessSnapshotTest.txt",
+            "bytes": 345,
+            "sha256": "e29b18f5b186130eddee54a2801bc58dc829e4cc40abe9bbf21bcc484086b1ed"
+          },
+          "cases": [
+            "corruptLinksOrIdentityNeverProduceAUsableSnapshot",
+            "bothPointerWidthsPreservePidAndTheSameMillisecondBirth(int)[1]",
+            "bothPointerWidthsPreservePidAndTheSameMillisecondBirth(int)[2]",
+            "actualWindowsDetailedSnapshotMatchesReadableParentChain",
+            "legacyParserKeepsItsOriginalShortPrefixWithoutRequiringParentFields",
+            "detailedParserRejectsInvalidParentsAndCorruptBounds",
+            "actualWindowsSnapshotMatchesReadableProcessBirths",
+            "detailedSelfParentGuardRejectsMissingWrongOrNewerParents",
+            "detailedRecordsPreserveUnsignedParentsAndRawSubMillisecondTicks(int)[1]",
+            "detailedRecordsPreserveUnsignedParentsAndRawSubMillisecondTicks(int)[2]"
+          ],
+          "skippedCases": [],
+          "problems": []
+        },
+        {
+          "name": "dev.agentworkbench.WorkerCallbackCancellationTest",
+          "tests": 6,
+          "passed": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 0.854,
+          "caseNodes": 6,
+          "caseCountMatches": true,
+          "selection": "AgentDefinitionMcpStdioTrialsTest,WindowsProcessSnapshotTest,WindowsDescendantSnapshotTest,ManagedProcessLedgerTest,WorkerCallbackCancellationTest,ExternalWaitDiagnosticsTest",
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/TEST-dev.agentworkbench.WorkerCallbackCancellationTest.xml",
+            "bytes": 23711,
+            "sha256": "01ec74162a9a2ab97510f1ca7dd6970043891f3df605ec2b78865c5509c8411d"
+          },
+          "text": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/prior-surefire-reports/dev.agentworkbench.WorkerCallbackCancellationTest.txt",
+            "bytes": 352,
+            "sha256": "b46f8243a9495f0dd7e6649dbec7bdecfd24c504315e5a00e02fd94a75e797c8"
+          },
+          "cases": [
+            "cancellationBeforeSendingDoesNotConsumeACallbackSequenceOrSendARequest",
+            "disconnectEndsAnAlreadySentCallbackWithoutWaitingForTheBlockedHandler",
+            "wrongModelRequestRemainsAnApiRejectionWithTheOriginalCallbackOrder",
+            "interruptedSentCallbackDrainsItsReplyAndRestoresTheInterruptFlag",
+            "genuineApiFailureDuringCancellationIsNotConvertedToCancellation",
+            "cancelledSentLogKeepsItsReplyAheadOfTheOriginalModelEndObservation"
+          ],
+          "skippedCases": [],
+          "problems": []
+        }
+      ],
+      "skip": {
+        "suite": "dev.agentworkbench.ManagedProcessLedgerTest",
+        "test": "actualRestrictedWindowsPidReuseLeavesTheReplacementRunning",
+        "reason": "Assumption failed: No restricted live PID on this runner"
+      }
+    }
+  ],
+  "historicalAttempts": [
+    {
+      "id": "prior-http-selected-suite",
+      "version": "0.2.0-alpha.70",
+      "status": "SELECTED_SUITE_FAILED_IN_PRESERVED_PARTIAL_LOG",
+      "scope": "保留的 HTTP 单类报告",
+      "summary": {
+        "tests": 16,
+        "passed": 13,
+        "failures": 2,
+        "errors": 1,
+        "skipped": 0
+      },
+      "log": {
+        "path": ".runtime/alpha71-resume-20261211/previous-maven.log",
+        "bytes": 47127,
+        "sha256": "bc4e315f04a00b6c84ab44b24ce5b9bae5c5c272a487be72229f03fcea507fe5"
+      },
+      "xml": {
+        "path": ".runtime/alpha71-resume-20261211/previous-http-trials.xml",
+        "bytes": 111410,
+        "sha256": "b9a67250f14770e8659f6536f563b9b1b72643cabccc29062afc1644c1766e39"
+      },
+      "problems": [
+        {
+          "name": "businessErrorRetainsOriginalAcknowledgementAndConsumedBudgetWithoutCoverage",
+          "kind": "failure",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <ACKNOWLEDGED> but was: <UNKNOWN>"
+        },
+        {
+          "name": "sourceChangedWhileWaitingForServiceCannotRegisterIntentOrCallBusinessTool",
+          "kind": "error",
+          "type": "org.awaitility.core.ConditionTimeoutException",
+          "message": "Condition with Lambda expression in dev.agentworkbench.AgentDefinitionMcpTrialsTest was not fulfilled within 1 minutes."
+        },
+        {
+          "name": "allSelectedActionsNeedTheirOwnSuccessfulOriginalReceipts",
+          "kind": "failure",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "{candidateId=13dee221-c082-4aa6-bff4-b8c67e8c1cc6, candidateDigest=351b2858c3ffacfe890503d11214cd9eb7b8726f97634b3aed8bd59d4198618d, definitionId=mcp-trial-auditor, expectedBaseVersion=0, taskId=2b2ff4b4-b859-4d3a-accf-4c6c751613da, inputs={goal=Keep original sample content, contract={id=c7f79b8f-815e-4319-833f-e208688ddbcf, version=1, scope=[**], acceptance=[Original source remains unchanged], co [完整原文见已哈希的 XML]",
+          "fullMessageEvidence": ".runtime/alpha71-resume-20261211/previous-http-trials.xml"
+        }
+      ]
+    },
+    {
+      "id": "http-business-error",
+      "version": "0.2.0-alpha.70",
+      "status": "BUILD_FAILURE",
+      "finishedAt": "2026-12-11T16:50:42+08:00",
+      "summary": {
+        "tests": 1,
+        "passed": 0,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 0
+      },
+      "finding": "样例 open→settled 等待 2 分钟后 ConditionTimeoutException，原日志和单项 XML 已保留。",
+      "log": {
+        "path": ".runtime/alpha71-resume-20261211/http-business-error.log",
+        "bytes": 6207,
+        "sha256": "213d37081123d75fd5446dc09e55786ff89132ce907866aab0b990922a9adb2a"
+      },
+      "xml": {
+        "path": ".runtime/alpha71-resume-20261211/baseline-single-http.xml",
+        "bytes": 23934,
+        "sha256": "4e828f49c78caf6ecc159a7420595e5ec71ac982a2d4f1244d2b59685d60929a"
+      }
+    },
+    {
+      "id": "http-business-error-stop-signal",
+      "version": "0.2.0-alpha.70",
+      "status": "BUILD_FAILURE",
+      "finishedAt": "2026-12-11T16:57:08+08:00",
+      "summary": {
+        "tests": 1,
+        "passed": 0,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 0
+      },
+      "finding": "同一 open→settled 入口记录 ConditionTimeoutException。",
+      "log": {
+        "path": ".runtime/alpha71-resume-20261211/http-business-error-stop-signal.log",
+        "bytes": 6207,
+        "sha256": "eb4539ca96c3a8741c1c7046aa9524407688c5e839e5e8b6dc0a312eda10454b"
+      },
+      "separateXmlLocated": false
+    },
+    {
+      "id": "http-mcp-fast-fixture-compile",
+      "version": "0.2.0-alpha.71",
+      "status": "FAILED_TEST_COMPILATION_BEFORE_TESTS",
+      "finishedAt": "2026-12-11T17:43:34+08:00",
+      "testPhaseStarted": false,
+      "finding": "AgentDefinitionMcpTrialsTest 从包外直接调用 McpManager 的 stopObservers() 与 recover()，testCompile 报不可访问。",
+      "log": {
+        "path": ".runtime/alpha71-resume-20261211/http-mcp-fast-fixture.log",
+        "bytes": 5658,
+        "sha256": "6cc9c77f334e35db95fded9216a023ddad767372ffa97642b62115952bf9c184"
+      }
+    },
+    {
+      "id": "http-mcp-fast-fixture-run2",
+      "version": "0.2.0-alpha.71",
+      "status": "STOPPED_WITHOUT_SUITE_TERMINAL_REPORT",
+      "finding": "运行所有者报告样例基线断言错误并主动停止。保留日志仅到 Running AgentDefinitionMcpTrialsTest，无法据此给出测试通过计数。",
+      "findingSource": "Parent agent /root launch-owner report",
+      "log": {
+        "path": ".runtime/alpha71-resume-20261211/http-mcp-fast-fixture-run2.log",
+        "bytes": 2749,
+        "sha256": "d1b9ff79feed036dfde374217c894b929f6cbf6df67525d5cee16165815ba68e"
+      },
+      "matchingXmlLocated": false,
+      "liveEvidence": [
+        {
+          "path": ".runtime/alpha71-resume-20261211/http-mcp-fast-fixture-live/junit-10310152095630460885.json",
+          "bytes": 69755,
+          "sha256": "bcadb17201d59433351afdfa6423b1cfe21139a396b7765058d8fe9e9dbc8ec3"
+        },
+        {
+          "path": ".runtime/alpha71-resume-20261211/http-mcp-fast-fixture-live/junit-11788275326909464036.json",
+          "bytes": 69749,
+          "sha256": "1c0ddc6c38880c72d18f3ed2ccba16beb14f855dbcecac8a39a0f5f15dc51b07"
+        },
+        {
+          "path": ".runtime/alpha71-resume-20261211/http-mcp-fast-fixture-live/junit-14515256902566806562.json",
+          "bytes": 69711,
+          "sha256": "b3e74a2b7fc7b63a92763110587de6ae60fb379d13615680b47cb7b1d0cf0ddb"
+        },
+        {
+          "path": ".runtime/alpha71-resume-20261211/http-mcp-fast-fixture-live/junit-18284849437357542793.json",
+          "bytes": 69716,
+          "sha256": "23eac57ce4eafde419ad59ae10c590afa7c57df83d9dbbc78cc6e33a1a2dfa9f"
+        },
+        {
+          "path": ".runtime/alpha71-resume-20261211/http-mcp-fast-fixture-live/junit-3281228889570416282.json",
+          "bytes": 69729,
+          "sha256": "867ea282e5f273ad7237e52595a3333a79674057b3d810c30f3c586cd8c37481"
+        },
+        {
+          "path": ".runtime/alpha71-resume-20261211/http-mcp-fast-fixture-live/junit-6353199980279261215.json",
+          "bytes": 69711,
+          "sha256": "cd007f27289c1a28d685782872d34d46f6b6580ce860a4913eec0e1a30c13c77"
+        },
+        {
+          "path": ".runtime/alpha71-resume-20261211/http-mcp-fast-fixture-live/junit-7831725676834615218.json",
+          "bytes": 48278,
+          "sha256": "9426442424983c32d5318e44eff5ac3942e09d4f933b5d61f2a3911ea841e44d"
+        },
+        {
+          "path": ".runtime/alpha71-resume-20261211/http-mcp-fast-fixture-live/junit-8405077951874429394.json",
+          "bytes": 69715,
+          "sha256": "6b22e26aaba40eb83f5be263b2d0fdd83a9a09c2dbea7d025aa8f729af72a22b"
+        }
+      ]
+    }
+  ],
+  "fixtureSourceObservation": {
+    "capturedAt": "2026-12-11T10:33:11.2365678Z",
+    "files": [
+      {
+        "current": {
+          "path": "core/src/test/java/dev/agentworkbench/AgentDefinitionMcpTrialsTest.java",
+          "bytes": 47535,
+          "sha256": "ad7240041a6111df23d573bbf30879e695ee6568aae845bfe1f02b1ccb5f154a"
+        },
+        "cleanVerifyInputSha256": "ad7240041a6111df23d573bbf30879e695ee6568aae845bfe1f02b1ccb5f154a",
+        "matchesCleanVerifyInput": true
+      },
+      {
+        "current": {
+          "path": "core/src/test/java/dev/agentworkbench/AgentDefinitionMcpStdioTrialsTest.java",
+          "bytes": 23030,
+          "sha256": "dcc8c4ffee8665709d120cf2032a6bb356b62b4c77ef04de9bf26a81e7b7cd43"
+        },
+        "cleanVerifyInputSha256": "dcc8c4ffee8665709d120cf2032a6bb356b62b4c77ef04de9bf26a81e7b7cd43",
+        "matchesCleanVerifyInput": true
+      }
+    ],
+    "samplePreparation": "HTTP 与 STDIO 样例均通过 createTask→approve→Worker/Git 工作区准备及 PASSED BASELINE 后，以首次普通模型请求 HTTP 400 形成 FAILED 且 dispatchAction SETTLED 的样例。",
+    "assertedPreconditions": [
+      "contract.confirmed=true",
+      "workspace directory exists",
+      "baseline Git commit is present",
+      "version equals runtime fingerprint",
+      "BASELINE PASSED uses the same version",
+      "dispatchAction SETTLED",
+      "current node and workspace ownership validated",
+      "hasUnknownEffects=false",
+      "hasUnknownTaskExecution=false"
+    ],
+    "recoveryFixture": "HTTP 重启夹具使用真实 Spring AnnotationConfigApplicationContext 管理 McpManager 生命周期。完整 HTTP 类运行在重启前的 dispatchState 断言失败，重启后的来源、预算及不重放断言尚未执行。",
+    "directedLaunchInputSnapshot": "AVAILABLE_DIRECTED_LOGS_HAVE_NO_PRE_POST_SOURCE_HASH_RECEIPT"
+  },
+  "completeCleanVerify": {
+    "status": "INTERRUPTED_WITHOUT_OBSERVED_EXIT_OR_CLOSE",
+    "attempt": 2,
+    "command": "node tools/manage.mjs verify:core",
+    "resolvedCommand": "mvn -B -ntp clean verify",
+    "directory": "core",
+    "evidenceDirectory": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z",
+    "logPath": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/maven.log",
+    "inputs": {
+      "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/inputs.json",
+      "bytes": 68369,
+      "sha256": "004789785c77db5ca106785bffd910e88332945139c1fb38ae0005d968b27835"
+    },
+    "inputFiles": 339,
+    "firstAttempt": {
+      "status": "FAILED_DURING_CLEAN_BEFORE_TESTS",
+      "exitCode": 1,
+      "testPhaseStarted": false,
+      "inputsUnchanged": true,
+      "log": {
+        "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/maven.log",
+        "bytes": 1673,
+        "sha256": "ebf1dd7ead6b5db034f6c792db6a43fefbec261311dfdb550d6d6efe69976dde"
+      },
+      "receipt": {
+        "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/execution-receipt.json",
+        "bytes": 69058,
+        "sha256": "468f767e7d5d6acbdbae902a7b831957af58eebbd8350445ea6524a34202e505"
+      },
+      "inputs": {
+        "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-27-48-642Z/inputs.json",
+        "bytes": 68369,
+        "sha256": "81479af4846b7ba4499296dbdfbfecc4c6716744452ec2a72873d6fcec4f42f2"
+      },
+      "observedFailure": "maven-clean-plugin:3.4.1 failed to delete a Git object under checkpoint-evidence-test-0b9a8eac-1dad-4653-a5d3-4c50dd22683d/original-fixture/data/reviews/1ca503ab-1cc1-4367-96f6-c0c734014bde-a93a910d-88bd-4083-8e71-98a5de6f7a12/work/.git/objects/24/a557603dd9b05d031012086d65b6553923d4c3",
+      "underlyingDeletionCause": "NOT_ESTABLISHED_BY_THE_PRESERVED_LOG",
+      "priorTargetPreservedAt": ".runtime/alpha71-final-validation/target-before-clean-retry",
+      "priorTargetPreservedDirectoryExists": true
+    },
+    "progressObservation": {
+      "capturedAt": "2026-12-11T18:52:12+08:00",
+      "processId": 19384,
+      "creationDate": "2026-12-11T18:31:55.43404+08:00",
+      "parentProcessId": 20804,
+      "mavenAncestorProcessId": 44856,
+      "identityStableBeforeAndAfter": true,
+      "command": "jcmd 19384 Thread.print -l",
+      "exitCode": 0,
+      "evidence": {
+        "path": ".runtime/alpha71-final-validation/http-class-progress-20261211T105209Z.txt",
+        "bytes": 62257,
+        "sha256": "d4547ad263665875f91a9f9535f7c8e08e9309c58883253f608f9c53bbe020ab"
+      },
+      "observedTest": "originalAliasToolIdentityAndEmptyArgumentsAreRequiredBeforeIntent",
+      "observedStage": "run → settled 的 Awaitility 轮询，当前 condition 线程 elapsed=7.22s，Worker 线程 elapsed≈54s。",
+      "javaDeadlockReported": false,
+      "multiSnapshotProgressEstablished": false
+    },
+    "httpClass": {
+      "status": "COMPLETED_WITH_ONE_ASSERTION_FAILURE",
+      "tests": 22,
+      "passed": 21,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "timeSeconds": 1740.006,
+      "caseNodes": 22,
+      "parameterizedInvocations": 9,
+      "ordinaryTests": 13,
+      "xml": {
+        "path": ".runtime/alpha71-final-validation/TEST-dev.agentworkbench.AgentDefinitionMcpTrialsTest.retry2.xml",
+        "bytes": 27219,
+        "sha256": "567d670bf07b510deab96beb5aa689b4bf1cf74ed0227a9a866dbc4444986fe9"
+      },
+      "cases": [
+        {
+          "name": "budgetChangedAfterSuccessfulTrialBlocksPublicationUntilRestored",
+          "timeSeconds": 87.185,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "businessErrorRetainsOriginalAcknowledgementAndConsumedBudgetWithoutCoverage",
+          "timeSeconds": 66.821,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "sourceChangedDuringDiscoveryStopsBeforeSendAndKeepsCommittedIntent",
+          "timeSeconds": 68.064,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "sourceChangedWhileWaitingForServiceCannotRegisterIntentOrCallBusinessTool",
+          "timeSeconds": 64.418,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "realPausedSampleReadWriteEchoPublishesAndOriginalStartDoesNotReplay",
+          "timeSeconds": 89.349,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "alteredTrialRequestKindCannotPublish",
+          "timeSeconds": 76.194,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "selectingTwoActionsButCallingOneCannotPublishSubsetCoverage",
+          "timeSeconds": 79.908,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "mcpDeclaredButNotSelectedRemainsUncoveredAndBlocksPublication",
+          "timeSeconds": 78.41,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "originalAliasToolIdentityAndEmptyArgumentsAreRequiredBeforeIntent(String)[1]",
+          "timeSeconds": 74.049,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "originalAliasToolIdentityAndEmptyArgumentsAreRequiredBeforeIntent(String)[2]",
+          "timeSeconds": 69.136,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "originalAliasToolIdentityAndEmptyArgumentsAreRequiredBeforeIntent(String)[3]",
+          "timeSeconds": 73.73,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "originalAliasToolIdentityAndEmptyArgumentsAreRequiredBeforeIntent(String)[4]",
+          "timeSeconds": 82.163,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "originalAliasToolIdentityAndEmptyArgumentsAreRequiredBeforeIntent(String)[5]",
+          "timeSeconds": 78.357,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "originalAliasToolIdentityAndEmptyArgumentsAreRequiredBeforeIntent(String)[6]",
+          "timeSeconds": 108.062,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "originalAliasToolIdentityAndEmptyArgumentsAreRequiredBeforeIntent(String)[7]",
+          "timeSeconds": 82.794,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "originalAliasToolIdentityAndEmptyArgumentsAreRequiredBeforeIntent(String)[8]",
+          "timeSeconds": 77.15,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "originalAliasToolIdentityAndEmptyArgumentsAreRequiredBeforeIntent(String)[9]",
+          "timeSeconds": 78.665,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "v4ReadWriteCandidateCanPublishWithoutMcpCapabilityOrBinding",
+          "timeSeconds": 83.007,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "lostHttpResponseStaysUnknownAndTheOriginalActionCannotReplayAfterRestart",
+          "timeSeconds": 78.068,
+          "failed": true,
+          "errored": false
+        },
+        {
+          "name": "cancellingWhileWaitingForServiceCreatesNoIntentOrMcpBudgetCommitment",
+          "timeSeconds": 79.615,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "selectionRequiresExactConfirmedActionsCompleteScopeAndAvailableBudget",
+          "timeSeconds": 82.347,
+          "failed": false,
+          "errored": false
+        },
+        {
+          "name": "allSelectedActionsNeedTheirOwnSuccessfulOriginalReceipts",
+          "timeSeconds": 82.373,
+          "failed": false,
+          "errored": false
+        }
+      ],
+      "failure": {
+        "test": "lostHttpResponseStaysUnknownAndTheOriginalActionCannotReplayAfterRestart",
+        "location": "core/src/test/java/dev/agentworkbench/AgentDefinitionMcpTrialsTest.java:391",
+        "type": "org.opentest4j.AssertionFailedError",
+        "message": "expected: <SENT> but was: <UNKNOWN>",
+        "detail": "org.opentest4j.AssertionFailedError: expected: <SENT> but was: <UNKNOWN>\n\tat org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)\n\tat org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)\n\tat org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:177)\n\tat org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1145)\n\tat dev.agentworkbench.AgentDefinitionMcpTrialsTest.lostHttpResponseStaysUnknownAndTheOriginalActionCannotReplayAfterRestart(AgentDefinitionMcpTrialsTest.java:391)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)",
+        "observedBeforeRestart": true,
+        "restartAssertionsReached": false,
+        "existingBehavior": "McpManager.unknownMcp:495 将已发送但未取得完整回执的 dispatchState 从 SENT 转为 UNKNOWN。McpIntegrationTest:242 已按 UNKNOWN 核对同类分类。",
+        "fixtureObservation": {
+          "path": ".runtime/alpha71-final-validation/http-failure-fixture-observation.json",
+          "bytes": 2126,
+          "sha256": "d8777956e2163046d36088926d0a64a85e1a8de6616d279a498b7a52899b05d2"
+        },
+        "originalDatabaseAndWorkspacePreserved": false
+      }
+    },
+    "interruption": {
+      "observation": {
+        "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/interruption-observation.json",
+        "bytes": 1797,
+        "sha256": "3e34fc400504951f4b636ea0d4ba04e786038f607da87e59b8f2c606ac1601b7"
+      },
+      "completedSuites": [
+        {
+          "name": "dev.agentworkbench.AgentDefinitionCandidateRoutesTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 27.798,
+          "caseNodes": 4,
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/interrupted-surefire-reports/TEST-dev.agentworkbench.AgentDefinitionCandidateRoutesTest.xml",
+            "bytes": 25658,
+            "sha256": "e7b0d070ffd615bacf96a84f272b1f4ffb0526d7b4292daefe91cbd583b78418"
+          },
+          "problems": []
+        },
+        {
+          "name": "dev.agentworkbench.AgentDefinitionMarkdownRouteTest",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 4.831,
+          "caseNodes": 5,
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/interrupted-surefire-reports/TEST-dev.agentworkbench.AgentDefinitionMarkdownRouteTest.xml",
+            "bytes": 25413,
+            "sha256": "9ee1fee04f14bb9747ee2567ad784038fb728b1f2459cdb94f5e447fcd881ea1"
+          },
+          "problems": []
+        },
+        {
+          "name": "dev.agentworkbench.AgentDefinitionMarkdownTest",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 4.265,
+          "caseNodes": 7,
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/interrupted-surefire-reports/TEST-dev.agentworkbench.AgentDefinitionMarkdownTest.xml",
+            "bytes": 23605,
+            "sha256": "d8fd56369bdc8d6e21962a969f4f6714aea3774f6e8f3479fe1153716b30c768"
+          },
+          "problems": []
+        },
+        {
+          "name": "dev.agentworkbench.AgentDefinitionMcpStdioTrialsTest",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 204.891,
+          "caseNodes": 2,
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/interrupted-surefire-reports/TEST-dev.agentworkbench.AgentDefinitionMcpStdioTrialsTest.xml",
+            "bytes": 22819,
+            "sha256": "4c16f246b81a631305ee5c77b6873ee5cb598244438f06638f7689ec477434cd"
+          },
+          "problems": []
+        },
+        {
+          "name": "dev.agentworkbench.AgentDefinitionMcpTrialsTest",
+          "tests": 22,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 1740.006,
+          "caseNodes": 22,
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/interrupted-surefire-reports/TEST-dev.agentworkbench.AgentDefinitionMcpTrialsTest.xml",
+            "bytes": 27219,
+            "sha256": "567d670bf07b510deab96beb5aa689b4bf1cf74ed0227a9a866dbc4444986fe9"
+          },
+          "problems": [
+            {
+              "test": "lostHttpResponseStaysUnknownAndTheOriginalActionCannotReplayAfterRestart",
+              "kind": "failure",
+              "type": "org.opentest4j.AssertionFailedError",
+              "message": "expected: <SENT> but was: <UNKNOWN>"
+            }
+          ]
+        },
+        {
+          "name": "dev.agentworkbench.AgentDefinitionTrialsTest",
+          "tests": 27,
+          "failures": 1,
+          "errors": 1,
+          "skipped": 0,
+          "timeSeconds": 4646.171,
+          "caseNodes": 27,
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/interrupted-surefire-reports/TEST-dev.agentworkbench.AgentDefinitionTrialsTest.xml",
+            "bytes": 28864,
+            "sha256": "8865527c09d717eebbb822c92486660f2facdeb28628d6f663a9196dbbaf03d2"
+          },
+          "problems": [
+            {
+              "test": "laterDelegationKeepsEarlierSuccessfulReadAndDelegationReceiptsPublishable",
+              "kind": "failure",
+              "type": "org.opentest4j.AssertionFailedError",
+              "message": "expected: <true> but was: <false>"
+            },
+            {
+              "test": "writeTrialUsesOnlyItsCopyAndUnexercisedOrUnsupportedCapabilitiesCannotPublish",
+              "kind": "error",
+              "type": "dev.agentworkbench.ApiException",
+              "message": "候选能力声明摘要与实际内容不一致"
+            }
+          ]
+        },
+        {
+          "name": "dev.agentworkbench.AgentDefinitionVersionsRouteTest",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 3.137,
+          "caseNodes": 6,
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/interrupted-surefire-reports/TEST-dev.agentworkbench.AgentDefinitionVersionsRouteTest.xml",
+            "bytes": 25997,
+            "sha256": "01166cab6cd94120615fc58cee590e22aab75bb31da75f472ba9dec2d06daee7"
+          },
+          "problems": []
+        },
+        {
+          "name": "dev.agentworkbench.AgentDefinitionVersionsTest",
+          "tests": 18,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 3.411,
+          "caseNodes": 18,
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/interrupted-surefire-reports/TEST-dev.agentworkbench.AgentDefinitionVersionsTest.xml",
+            "bytes": 25564,
+            "sha256": "0641c0f047a31ccc428575dfd088a4ff3a2ef5208c63a4f7b2decfdeea195059"
+          },
+          "problems": []
+        },
+        {
+          "name": "dev.agentworkbench.AgentRunStoreTest",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 0.495,
+          "caseNodes": 3,
+          "xml": {
+            "path": ".runtime/alpha71-core-clean-verify-2026-12-11T10-29-57-200Z/interrupted-surefire-reports/TEST-dev.agentworkbench.AgentRunStoreTest.xml",
+            "bytes": 22913,
+            "sha256": "f72dac9afe9b9e44e68129180af7de94a0b18e9146d6aa871a1b29be15a8cd44"
+          },
+          "problems": []
+        }
+      ],
+      "summary": {
+        "tests": 94.0,
+        "passed": 91.0,
+        "failures": 2.0,
+        "errors": 1.0,
+        "skipped": 0.0
+      },
+      "scope": "NINE_COMPLETED_SUITES_ONLY; CHECKPOINT_SUITE_AND_REMAINING_FULL_SUITE_NOT_COMPLETED",
+      "limitations": [
+        "原 session 53331 不存在，当前没有对应的 Java/Node/Maven 进程。",
+        "父 wrapper 未保存自然 exit/close，不推测中断原因。",
+        "原失败测试默认清理已移除临时 SQLite 与工作区，保存的 XML、日志、原源文件仍可核对。"
+      ]
+    }
+  },
+  "pendingEvidence": [
+    "准确提交的三平台完整 CI。"
+  ],
+  "corrections": {
+    "status": "PASSED",
+    "selectorScope": "7 methods covering response-loss restart, MCP budget tampering, consecutive delegations, unsupported historical MCP, and v1/v2/v3 compatibility",
+    "directory": ".runtime/alpha71-corrected-core-package-2026-12-11T13-55-59-718Z",
+    "changes": [
+      "响应丢失后的 dispatchState 按既有实现与集成测试修正为 UNKNOWN。",
+      "历史协议夹具按原协议构建 unsupportedCapabilities。",
+      "新增根开发预算不变门禁仅用于实际选取固定 MCP 动作的 v4 试运行，保留纯文件与委派后续合法试运行的发布行为。",
+      "两类夹具使用 CleanupMode.ON_SUCCESS 保留今后失败现场。"
+    ],
+    "result": {
+      "summary": {
+        "tests": 7.0,
+        "passed": 7.0,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "suites": [
+        {
+          "name": "dev.agentworkbench.AgentDefinitionMcpTrialsTest",
+          "tests": 2,
+          "passed": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 48.42,
+          "selector": "AgentDefinitionMcpTrialsTest#lostHttpResponseStaysUnknownAndTheOriginalActionCannotReplayAfterRestart+budgetChangedAfterSuccessfulTrialBlocksPublicationUntilRestored,AgentDefinitionTrialsTest#laterDelegationKeepsEarlierSuccessfulReadAndDelegationReceiptsPublishable+writeTrialUsesOnlyItsCopyAndUnexercisedOrUnsupportedCapabilitiesCannotPublish+singleLevelResearchTrialPublishesBuiltinRevisionWithOriginalSampleAndBudget+versionTwoCandidateRetainsItsCommandProtocolAndOriginalPublicationSemantics+legacyCandidateAndTrialKeepTheirOriginalPreviewAndPublicationSemantics",
+          "cases": [
+            "budgetChangedAfterSuccessfulTrialBlocksPublicationUntilRestored",
+            "lostHttpResponseStaysUnknownAndTheOriginalActionCannotReplayAfterRestart"
+          ],
+          "xml": {
+            "path": ".runtime/alpha71-corrected-core-package-2026-12-11T13-55-59-718Z/surefire-reports/TEST-dev.agentworkbench.AgentDefinitionMcpTrialsTest.xml",
+            "bytes": 23453,
+            "sha256": "41d186f4996e5047c2996bd840facfd0b2be7e629a2b5a67f903fd3908fb8fc6"
+          }
+        },
+        {
+          "name": "dev.agentworkbench.AgentDefinitionTrialsTest",
+          "tests": 5,
+          "passed": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "timeSeconds": 900.59,
+          "selector": "AgentDefinitionMcpTrialsTest#lostHttpResponseStaysUnknownAndTheOriginalActionCannotReplayAfterRestart+budgetChangedAfterSuccessfulTrialBlocksPublicationUntilRestored,AgentDefinitionTrialsTest#laterDelegationKeepsEarlierSuccessfulReadAndDelegationReceiptsPublishable+writeTrialUsesOnlyItsCopyAndUnexercisedOrUnsupportedCapabilitiesCannotPublish+singleLevelResearchTrialPublishesBuiltinRevisionWithOriginalSampleAndBudget+versionTwoCandidateRetainsItsCommandProtocolAndOriginalPublicationSemantics+legacyCandidateAndTrialKeepTheirOriginalPreviewAndPublicationSemantics",
+          "cases": [
+            "laterDelegationKeepsEarlierSuccessfulReadAndDelegationReceiptsPublishable",
+            "legacyCandidateAndTrialKeepTheirOriginalPreviewAndPublicationSemantics",
+            "versionTwoCandidateRetainsItsCommandProtocolAndOriginalPublicationSemantics",
+            "writeTrialUsesOnlyItsCopyAndUnexercisedOrUnsupportedCapabilitiesCannotPublish",
+            "singleLevelResearchTrialPublishesBuiltinRevisionWithOriginalSampleAndBudget"
+          ],
+          "xml": {
+            "path": ".runtime/alpha71-corrected-core-package-2026-12-11T13-55-59-718Z/surefire-reports/TEST-dev.agentworkbench.AgentDefinitionTrialsTest.xml",
+            "bytes": 23963,
+            "sha256": "70f7ef91b2ae4dbea1626b6229a64f1e23e685c7c068a5652b0552c198b8f44f"
+          }
+        }
+      ],
+      "receipt": {
+        "path": ".runtime/alpha71-corrected-core-package-2026-12-11T13-55-59-718Z/execution-receipt.json",
+        "sha256": "01b9fd11a87572c7718983a463ef3e0d35b26013b2f26245baef6d105f3f3ddd"
+      },
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-11T14:13:03.096Z"
+      },
+      "close": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-11T14:13:03.096Z"
+      },
+      "inputsUnchanged": true,
+      "inputCount": 339,
+      "jar": {
+        "file": "D:\\Projects\\多Agent研发工作台\\core\\target\\agent-workbench-core-0.2.0-alpha.71.jar",
+        "bytes": 45409082,
+        "sha256": "b2ae06763c3470e14d50da75d2a6a58c3aedd0ae37e64dbab7273d930f4584c5"
+      },
+      "scope": "SEVEN_SELECTED_METHODS_AND_MAVEN_VERIFY_PACKAGE; FULL_SUITE_NOT_RERUN"
+    }
+  }
+}

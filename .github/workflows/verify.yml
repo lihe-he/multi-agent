@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    timeout-minutes: 110
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 180 || 110 }}
     strategy:
       fail-fast: false
       matrix:
@@ -94,6 +94,10 @@ jobs:
       - name: Install UI test browser
         working-directory: web
         run: npx playwright install --with-deps chromium
+      - name: Actual fixed MCP agent candidate HTTP and STDIO trials
+        run: npm run test:agent-mcp-trials
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
       - name: UI interaction tests
         run: npm run test:ui:production
         env:
@@ -312,6 +316,7 @@ jobs:
             .runtime/agent-markdown-http-*/workbench.sqlite*
             .runtime/agent-markdown-http-*/workspaces/
             .runtime/agent-markdown-http-*/中文 candidate source/
+            .runtime/agent-definition-mcp-trial-*/
             .runtime/standalone-*/receipt.json
             .runtime/standalone-*/core.log
             .runtime/standalone-*/driver-source.mjs
