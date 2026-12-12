@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.72",
+  "recordedAt": "2026-12-12T02:11:53.509Z",
+  "status": "LOCAL_STANDALONE_PASSED_EXACT_COMMIT_CI_PENDING",
+  "parentCommit": "e0cd7feac015b712241522614433ebfef9e7b168",
+  "parentCi": {
+    "runId": 48812776828,
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/48812776828",
+    "conclusion": "failure",
+    "jobs": [
+      {
+        "id": 150080314656,
+        "platform": "windows-latest",
+        "failedStep": "Standalone browser and attached desktop lifecycle"
+      },
+      {
+        "id": 150080315392,
+        "platform": "ubuntu-latest",
+        "failedStep": "Standalone lifecycle with virtual display"
+      },
+      {
+        "id": 150080316176,
+        "platform": "macos-latest",
+        "failedStep": "Standalone browser and attached desktop lifecycle"
+      }
+    ],
+    "rootCause": "The v4 candidate preview request in the standalone smoke omitted the required mcpActionKeys field. The server returned HTTP 400 on all three platforms.",
+    "rootCauseEvidence": "The original CI logs contain no response body. AgentDefinitionTrials.preview requires mcpActionKeys for protocol v4. The corrected local request passed preview, trial execution and publication."
+  },
+  "changes": {
+    "selection": "The standalone read/search candidate now sends mcpActionKeys as an empty array.",
+    "diagnostics": "The API helper includes a bounded non-200 response body and identifies paths whose requests time out.",
+    "trialPollingTimeoutMs": 20000,
+    "sampleSettlementTimeoutMs": 180000,
+    "timeoutReceipt": "A sample settlement timeout stores current task and dispatch-action state before failing."
+  },
+  "localBuild": {
+    "javaVersion": "21.0.13",
+    "coreCommand": "mvn -B -ntp -DskipTests -f core/pom.xml package",
+    "coreTestsExecuted": false,
+    "webCommand": "npm run build --prefix web",
+    "webBuildStatus": "passed",
+    "versionCheck": "npm run verify:version passed"
+  },
+  "finalJar": {
+    "path": "core/target/agent-workbench-core-0.2.0-alpha.72.jar",
+    "bytes": 45409083,
+    "sha256": "c4cb71d5a302c4abde213214beddd1309bee7c4b1de9d5001e3676d598d3315c"
+  },
+  "standalone": {
+    "command": "npm run test:standalone",
+    "status": "passed",
+    "receipt": "docs/qa/standalone-win32.json",
+    "receiptBytes": 5761,
+    "receiptSha256": "6bde90e5866ba63241515615be9424651273cc890d05ec5e7c208e53ab966658",
+    "jarUnchanged": true,
+    "coreExitCode": 0,
+    "coreForcedStop": false,
+    "candidatePreviewTrialAndPublication": "passed",
+    "activeChildRequestAcrossClientReconnect": "same original request and worker lease were retained without replay",
+    "teamDependencyAdoptionAndMcp": "passed",
+    "pageErrors": [],
+    "modelErrors": []
+  },
+  "preservedFailures": [
+    {
+      "directory": ".runtime/standalone-jQoDoP",
+      "reason": "Trial detail polling exceeded the original 5 second request timeout."
+    },
+    {
+      "directory": ".runtime/standalone-yWWdUs",
+      "reason": "Diagnostic wrapper initially tried to mutate the read-only DOMException message."
+    },
+    {
+      "directory": ".runtime/standalone-b1jkZa",
+      "reason": "The 60 second sample settlement limit expired before the original root dispatch fully settled."
+    },
+    {
+      "directory": ".runtime/standalone-6RsOT9",
+      "reason": "Trial detail polling exceeded the original 5 second request timeout."
+    }
+  ],
+  "limitations": [
+    "The Maven package run skipped tests. The alpha.71 CI core/package steps passed on all platforms, but the exact alpha.72 commit still requires full CI verification.",
+    "This standalone scenario uses a local deterministic model and local HTTP MCP fixture. It does not verify external model quality or real Codex/Claude stage_input consumption.",
+    "M0-M3, complete T25/T26 and T32 acceptance remain incomplete."
+  ]
+}

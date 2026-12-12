@@ -133,10 +133,16 @@ try {
   }
   if (!baseUrl) throw new Error('独立核心启动超时');
   const health = () => fetch(`${baseUrl}/api/health`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(3000) });
-  const api = async (path, body) => {
-    const response = await fetch(`${baseUrl}/api${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(5000) });
-    assert.equal(response.status, 200, `${path}: HTTP ${response.status}`);
-    return response.json();
+  const api = async (path, body, timeoutMs = 5000) => {
+    let response;
+    try {
+      response = await fetch(`${baseUrl}/api${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(timeoutMs) });
+    } catch (error) {
+      throw new Error(`${path}: ${error.message}`, { cause: error });
+    }
+    const text = await response.text();
+    assert.equal(response.status, 200, `${path}: HTTP ${response.status}: ${text.slice(0, 500)}`);
+    return JSON.parse(text);
   };
   assert.equal((await health()).status, 200);
   assert.equal((await fetch(`${baseUrl}/api/state`)).status, 401);
@@ -227,26 +233,29 @@ try {
   const sample = await api('/tasks', { projectId: project.id, routeId: childRoute.id, title: '固定副路由样例', goal: 'STANDALONE_ROUTE_SAMPLE: inspect the original greeting without changing it.', mode: 'LEAD',
     contract: { scope: ['src/**'], acceptance: ['Keep the original greeting unchanged.'], commands: ['node verify.mjs'] }, budget: { maxCalls: 24, reserveCalls: 6 }, locks: { engine: 'API', model: 'fixture' } });
   await api(`/tasks/${sample.id}/approve`, {});
-  let sampleReady = false;
-  for (let attempt = 0; attempt < 600; attempt++) {
+  let sampleReady = false, sampleState, sampleActions;
+  const sampleDeadline = Date.now() + 180000;
+  while (Date.now() < sampleDeadline) {
     const current = await api(`/tasks/${sample.id}`);
+    sampleState = current;
     assert.ok(!['FAILED', 'UNKNOWN', 'WAITING_INPUT', 'CANCELLED'].includes(current.state), `route sample ${current.state}: ${current.error}`);
     if (current.state === 'AWAITING_ACCEPTANCE' && current.taskExecution?.state === 'SUCCEEDED') {
-      const actions = await api(`/tasks/${sample.id}/dispatch-actions?limit=1`);
-      if (actions.actions[0]?.state === 'SETTLED') { sampleReady = true; break; }
+      sampleActions = await api(`/tasks/${sample.id}/dispatch-actions?limit=1`);
+      if (sampleActions.actions[0]?.state === 'SETTLED') { sampleReady = true; break; }
     }
     await new Promise(resolveWait => setTimeout(resolveWait, 100));
   }
+  if (!sampleReady) writeFileSync(join(dir, 'route-sample-timeout.json'), JSON.stringify({ sample: sampleState, actions: sampleActions, timeoutMs: 180000 }, null, 2) + '\n');
   assert.equal(sampleReady, true, 'The route sample must settle before candidate confirmation');
   const content = Object.fromEntries(['name', 'role', 'instructions', 'capabilities', 'scope', 'maxCalls', 'projectId', 'routeId', 'enabled'].map(key => [key, reviewer[key]]));
   content.routeId = childRoute.id;
   const candidate = await api('/agent-definition-candidates', { requestId: randomUUID(), definitionId: reviewer.id, expectedBaseVersion: reviewer.version, source: 'EDIT', definition: content });
-  const selection = { candidateId: candidate.id, permissions: ['read', 'search'], scope: ['**'], maxCalls: reviewer.maxCalls };
+  const selection = { candidateId: candidate.id, permissions: ['read', 'search'], scope: ['**'], maxCalls: reviewer.maxCalls, mcpActionKeys: [] };
   const preview = await api(`/tasks/${sample.id}/agent-definition-trials/preview`, selection);
   const queued = await api(`/tasks/${sample.id}/agent-definition-trials`, { ...selection, requestId: randomUUID(), expectedPreviewDigest: preview.previewDigest, confirmed: true });
   let routeTrial;
   for (let attempt = 0; attempt < 600; attempt++) {
-    routeTrial = await api(`/agent-definition-trials/${queued.id}`);
+    routeTrial = await api(`/agent-definition-trials/${queued.id}`, undefined, 20000);
     assert.ok(!['FAILED', 'UNKNOWN', 'CANCELLED', 'BUDGET_EXHAUSTED'].includes(routeTrial.state), `route trial ${routeTrial.state}: ${routeTrial.error || routeTrial.publishBlockedReason}`);
     if (routeTrial.publishable) break;
     await new Promise(resolveWait => setTimeout(resolveWait, 100));

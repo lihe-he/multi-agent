@@ -1,6 +1,6 @@
 {
-  "date": "2026-11-16T01:39:39.536Z",
-  "version": "0.2.0-alpha.19",
+  "date": "2026-12-12T02:11:53.509Z",
+  "version": "0.2.0-alpha.72",
   "platform": "win32",
   "coreIndependentOfWebAndNpm": true,
   "runtimeProxyConfiguration": true,
@@ -16,12 +16,12 @@
   "desktopExitPreservesCore": true,
   "clientExitPreservesRunningTask": true,
   "modelRequestsBeforeAndAfterReconnect": 1,
-  "childRequestPreservedOnReconnect": "acb852fa-6f6c-4180-a648-8241b4a2254b",
-  "workerLeasePreservedOnReconnect": "1cd5c2e5-34ac-47f6-b1e2-5c2980691438",
-  "workerId": "40bfacc7-1d1f-4ff7-989a-c308cc9a69ea",
+  "childRequestPreservedOnReconnect": "791e330d-07bf-4221-8b90-a3abfa99d49e",
+  "workerLeasePreservedOnReconnect": "7c9b574f-1aae-4800-995f-8dca1c45c453",
+  "workerId": "e0f4e7b9-0dcd-4817-af03-05e061d86823",
   "workerEpoch": 1,
-  "workerPid": 37944,
-  "repositoryBindingId": "da3edfa2-37dc-486c-b3b7-e278de508b43",
+  "workerPid": 21292,
+  "repositoryBindingId": "dcd369b9-c8b5-4f69-84e8-328bf100580b",
   "workerReceiptsVerified": 13,
   "parentWaitReleasesModelCapacity": true,
   "teamDependencyAdoptionThroughProxy": true,
@@ -30,14 +30,14 @@
   "teamRootCalls": 19,
   "teamChildRuns": [
     {
-      "id": "2318603a-70cb-4e6e-b859-9b47bb187ced",
-      "agentRunId": "47998514-a55a-410a-8aa8-2805fecdab79",
+      "id": "76a1fd70-9b92-4182-a5c8-812d89c776bb",
+      "agentRunId": "0f017688-5657-49d7-8ca1-13a8702d7106",
       "state": "SUCCEEDED",
       "integrationState": "NOT_ADOPTED"
     },
     {
-      "id": "dea86611-d4df-45bf-a7e2-0d52ad0275bf",
-      "agentRunId": "fe13951b-9a9e-439e-ae97-b594e7f8e550",
+      "id": "aaec8ecb-03ed-4629-8a52-d11147f6022f",
+      "agentRunId": "b4066ff4-8ff3-4b39-a119-c3167eb2d830",
       "state": "SUCCEEDED",
       "integrationState": "ADOPTED"
     }
@@ -45,9 +45,150 @@
   "externalMcpCalls": 1,
   "pageErrors": [],
   "modelErrors": [],
-  "corePid": 51456,
+  "corePid": 42808,
   "workerDeployment": "LOCAL_PROCESS",
-  "workerProcessStartedAt": "2026-11-16T01:38:57.620Z",
+  "workerProcessStartedAt": "2026-12-12T02:10:40.547Z",
   "workerHeartbeatSource": "CHILD_PIPE",
-  "workerHeartbeatSequenceOnReconnect": 6
+  "workerHeartbeatSequenceOnReconnect": 16,
+  "productionWebRoot": "D:\\Projects\\多Agent研发工作台\\web\\dist",
+  "localCoreReachableWithOfflineNavigatorHint": true,
+  "browserOfflineRecovery": {
+    "browserTransportActuallyBlocked": true,
+    "controlledNavigatorOnlineHint": false,
+    "coreReachableWhileBrowserOffline": true,
+    "originalCorePidUnchanged": true,
+    "onlineRecoveryMs": 31,
+    "recoveryReads": [
+      {
+        "method": "GET",
+        "path": "/service/api/state",
+        "authorized": true
+      },
+      {
+        "method": "GET",
+        "path": "/service/api/state",
+        "authorized": true
+      }
+    ],
+    "automaticTaskWriteReplay": false,
+    "scope": "REAL_JAVA_CORE_AND_BROWSER_TRANSPORT_OFFLINE_WITH_CONTROLLED_NAVIGATOR_HINT; NO_OS_NETWORK_ADAPTER_CHANGES"
+  },
+  "reviewerCandidateId": "36f9fe21-919b-49c1-90c3-9c9df53955ff",
+  "reviewerTrialId": "720c7228-5e82-40b5-9758-e56724ff1f7f",
+  "reviewerPublishedVersion": 2,
+  "candidateRouteSetupScope": "EXPLICIT_CONFIRMED_SAMPLE_REAL_READ_SEARCH_TRIAL_BEFORE_PUBLICATION; SEPARATE_SAMPLE_BUDGET",
+  "routeTrialCalls": [
+    {
+      "number": 1,
+      "stage": "INVESTIGATE",
+      "tools": [
+        "list_files",
+        "read_file",
+        "inspect_file",
+        "search_files",
+        "source_symbols"
+      ],
+      "completedTools": 0
+    },
+    {
+      "number": 2,
+      "stage": "IMPLEMENT",
+      "tools": [
+        "list_files",
+        "read_file",
+        "inspect_file",
+        "search_files",
+        "write_file",
+        "delete_file",
+        "run_command",
+        "source_symbols"
+      ],
+      "completedTools": 0
+    },
+    {
+      "number": 3,
+      "stage": "REVIEW",
+      "tools": [
+        "list_files",
+        "read_file",
+        "inspect_file",
+        "search_files"
+      ],
+      "completedTools": 0
+    },
+    {
+      "number": 4,
+      "stage": "AGENT_DEFINITION_TRIAL",
+      "tools": [
+        "list_files",
+        "read_file",
+        "inspect_file",
+        "search_files"
+      ],
+      "completedTools": 0
+    },
+    {
+      "number": 5,
+      "stage": "AGENT_DEFINITION_TRIAL",
+      "tools": [
+        "list_files",
+        "read_file",
+        "inspect_file",
+        "search_files"
+      ],
+      "completedTools": 1
+    },
+    {
+      "number": 6,
+      "stage": "AGENT_DEFINITION_TRIAL",
+      "tools": [
+        "list_files",
+        "read_file",
+        "inspect_file",
+        "search_files"
+      ],
+      "completedTools": 2
+    }
+  ],
+  "rootRouteId": "59becea9-9c06-47a6-8986-4ec542d2d7b5",
+  "readerRouteId": "ab51c836-8000-4258-b63d-dd73e4025d9f",
+  "writerRouteId": "59becea9-9c06-47a6-8986-4ec542d2d7b5",
+  "parentWaitBeforeChildFinalResponse": true,
+  "heldChildRequestNumber": 4,
+  "fixtureDependencyGateTimeoutMs": 14000,
+  "fixtureMcpTimeoutMs": 15000,
+  "status": "passed",
+  "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\standalone-4nbT9J",
+  "jarSha256": "c4cb71d5a302c4abde213214beddd1309bee7c4b1de9d5001e3676d598d3315c",
+  "jarUnchanged": true,
+  "driverSha256": "ee0f133af8e528f6b60a53471ffa936d23506ed2fe4eebad76220e7ad02832c5",
+  "teamFixtureSha256": "d25f4c0b05253f57b4b626432e8344e0a8297587f4f2e129c36315330ab97ab9",
+  "themeInitDelivery": {
+    "path": "/theme-init.js",
+    "status": 200,
+    "contentType": "text/javascript",
+    "bytes": 3911,
+    "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70",
+    "expected": {
+      "bytes": 3911,
+      "sha256": "f81a9a83cf3ad85caf99f09634679211060bbd98a6ac4cec58cf8dd9eaebcf70"
+    },
+    "source": "PRODUCTION_INDEX_BROWSER_RESPONSE"
+  },
+  "lifecycle": {
+    "startedAt": "2026-12-12T02:10:37.334Z",
+    "forced": false,
+    "pid": 42808,
+    "exit": {
+      "code": 0,
+      "signal": null,
+      "at": "2026-12-12T02:11:55.043Z"
+    },
+    "close": {
+      "code": 0,
+      "signal": null,
+      "at": "2026-12-12T02:11:55.043Z"
+    }
+  },
+  "error": null
 }
