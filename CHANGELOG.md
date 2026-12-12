@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.2.0-alpha.73 阶段输入桥配置前置校验
+
+新增原生 Worker 阶段输入桥配置值对象。它严格校验单次调用的 loopback HTTP endpoint、固定 `/api/mcp/stage-input/{id}` 路径和短期 `stage_` Bearer 格式，并为诊断提供不含令牌的摘要。定向 Java 21 测试 6/6 通过。该能力尚未接入 Worker、Codex 或 Claude 启动流程，真实混合阶段仍按计划继续实现和验收。
+
+alpha.72 准确提交的三平台 CI 仍在收尾，Ubuntu 的唯一失败步骤由 Maven Central HTTP 429 引起，Windows 与 macOS 结果待自然结束后记录。
+
 ## 0.2.0-alpha.72 独立客户端验收契约修正
 
 独立客户端生产验收中的职责试运行请求补充 v4 必需的 `mcpActionKeys` 空数组，使未申请固定 MCP 动作的 read/search 候选仍符合预览与启动协议。烟测保留非 200 响应正文，为试运行详情轮询设置独立的 20 秒请求时限，并将样例收尾等待提高到 180 秒。若等待仍超时，会保留原任务和派发状态供定位。

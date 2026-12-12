@@ -2,6 +2,10 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-12。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.73 阶段输入桥配置前置校验
+
+新增 `StageInputBridgeConfiguration`，供后续原生 Worker 适配器复用。解析器只接受 `endpoint` 与 `token` 两个字段，endpoint 必须是带端口的 loopback HTTP 地址，路径必须严格匹配 `/api/mcp/stage-input/{id}`，令牌必须符合 Registry 生成的 `stage_` 格式。`toString()` 和诊断摘要不包含令牌。Java 21 下定向测试 **6/6** 通过，未修改现有 Worker、`WorkspaceRuntime` 或公开 API，因此不能据此宣称 Codex/Claude 混合阶段或 M2 完成。准确范围见[alpha.73 QA](qa/alpha73-stage-input-bridge-configuration-win32.json)。
+
 ## alpha.72 独立客户端验收契约修正
 
 职责候选使用 v4 时，独立客户端样例将 `mcpActionKeys: []` 纳入候选选择，使未申请 MCP 的 read/search 预览和启动请求符合当前服务端字段契约。烟测失败时保留 HTTP 响应正文，试运行详情读取使用独立 20 秒时限。原样例异步结束等待设为 180 秒，超时回执保存任务状态、当前尝试和派发状态。

@@ -6,6 +6,8 @@
 
 计划书尚未全部完成。已有本地 API 的三种固定协作、独立 Worker、根预算、取消、版本化 Workflow、检索与诊断等基础实现；M0–M3 的完整退出条件仍未全部满足。历史通过项以[实施与验收记录](implementation-status.md)中的实际范围为准，不用测试数量换算产品完成率。
 
+alpha.73 增加原生 Worker 阶段输入桥的独立配置校验，作为后续 Codex/Claude 适配器的前置能力。Java 21 定向测试 **6/6** 通过，尚未接入 Worker 或原生 CLI，不能替代真实两种 CLI 消费、成果交接和根整合验收。准确 alpha.72 提交的三平台 CI 另行核验。[alpha.73 QA](qa/alpha73-stage-input-bridge-configuration-win32.json)
+
 alpha.71 沿任务 6 实现 v4 固定 MCP 职责试运行，包括根任务明确重新授权、候选动作选择与预览、真实 HTTP/STDIO 来源、全选成功覆盖和明确发布。真实子任务证据缺省 taskId 的前端兼容已修复，最终生产 Web **729/729**、同一最终 JAR 的 MCP 生产浏览器 **19/19**、Markdown HTTP **24/24** 和原协议集成 **41/41** 通过，原失败和定向修正分别保留。完整核心尝试中断前九类报告为 **94 项**（91 通过、2 失败、1 错误），修正后的兼容定向 **7/7** 与最终打包通过，完整本机核心结论仍未建立。准确提交三平台 CI Run `48812776828` 最终失败，三个作业均在 standalone 场景因烟测请求缺少 v4 必需的 `mcpActionKeys` 字段返回 HTTP 400。alpha.72 已补字段并在新的生产 JAR 上通过完整 standalone 场景，准确提交的三平台完整 CI 另行核验。外部业务适用性及完整 T32 继续验收。[alpha.71 发布 QA](qa/alpha71-release-win32.json) [alpha.72 修复 QA](qa/alpha72-standalone-ci-followup-win32.json)
 
 alpha.72 修正 standalone 的 v4 候选预览与启动选择字段，保留 API 错误正文，单独延长试运行详情读取时限，并在样例超时时保存任务/派发状态。Java 21 打包跳过 Maven 测试用于构建精确版本 JAR；生产 Web 构建及同一 JAR 的完整 standalone 端到端场景通过，核心自然退出码 0，JAR SHA-256 保持。准确 alpha.72 提交的完整核心及三平台 CI 待验，不能以本机打包或独立生命周期 smoke 代替。完整 T25/T26、T32 和 M0–M3 仍未完成。[standalone 回执](qa/standalone-win32.json) [本版 QA](qa/alpha72-standalone-ci-followup-win32.json)

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.73",
+  "recordedAt": "2026-12-12T11:10:37+08:00",
+  "platform": "win32",
+  "status": "PREPARATORY_ADAPTER_PASSED",
+  "parentCommit": "6a1886abb829407417edba37b172a68e5174d890",
+  "scope": {
+    "productionFiles": [
+      "core/src/main/java/dev/agentworkbench/mcp/StageInputBridgeConfiguration.java"
+    ],
+    "testFiles": [
+      "core/src/test/java/dev/agentworkbench/mcp/StageInputBridgeConfigurationTest.java"
+    ],
+    "behavior": "Standalone parser and validator for invocation-scoped stage_input bridge parameters"
+  },
+  "validation": {
+    "javaHome": "JAVA_21_RUNTIME",
+    "javaVersion": "21",
+    "command": "mvn -B -ntp -Dtest=StageInputBridgeConfigurationTest test",
+    "tests": 6,
+    "passed": 6,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "result": "BUILD_SUCCESS"
+  },
+  "checks": [
+    "Strict endpoint and token field shape",
+    "Loopback HTTP endpoint with explicit port",
+    "Fixed stage-input path and single-segment identifier",
+    "Token redaction in metadata, toString, and validation errors",
+    "Optional and required parsing behavior"
+  ],
+  "limitations": [
+    "The configuration value is not yet consumed by WorkerProcessMain or WorkspaceRuntime.",
+    "No real Codex or Claude CLI session was started.",
+    "The alpha.72 CI run was still in progress when this receipt was recorded, with one Ubuntu Maven Central HTTP 429 failure already observed.",
+    "The full API root to Codex to Claude to API downstream mixed-stage slice remains incomplete."
+  ]
+}
