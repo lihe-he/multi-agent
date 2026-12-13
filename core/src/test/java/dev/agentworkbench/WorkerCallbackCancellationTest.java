@@ -34,12 +34,12 @@ class WorkerCallbackCancellationTest {
     void cancellationBeforeSendingDoesNotConsumeACallbackSequenceOrSendARequest() throws Exception {
         try (var fixture = new Fixture()) {
             fixture.call.cancelled.set(true);
-            assertThrows(CancellationException.class, () -> fixture.call.callback("LOG", obj("text", "unsent")));
+            assertThrows(CancellationException.class, () -> fixture.call.callback("CHECK_CURRENT", obj()));
             assertEquals(0, fixture.requests.get());
             assertEquals(0, fixture.worker.pendingRequests());
             fixture.call.cancelled.set(false);
-            assertEquals(true, fixture.call.callback("LOG", obj("text", "first actual callback")));
-            assertEquals(List.of("LOG"), fixture.accepted);
+            assertEquals(true, fixture.call.callback("CHECK_CURRENT", obj()));
+            assertEquals(List.of("CHECK_CURRENT"), fixture.accepted);
             assertEquals(1, fixture.sequence.get());
         }
     }
@@ -58,12 +58,14 @@ class WorkerCallbackCancellationTest {
             assertThrows(TimeoutException.class, () -> running.get(300, TimeUnit.MILLISECONDS));
             assertEquals(List.of("MODEL_BEGIN"), fixture.accepted);
             fixture.releaseLog.countDown();
-            ExecutionException failure = assertThrows(ExecutionException.class, () -> running.get(5, TimeUnit.SECONDS));
-            assertInstanceOf(CancellationException.class, failure.getCause());
+            running.get(5, TimeUnit.SECONDS);
             assertEquals(List.of("MODEL_BEGIN", "LOG", "MODEL_END"), fixture.accepted);
             assertEquals(1, fixture.ends.get());
             assertEquals("UNKNOWN", fixture.observation.get().get("state"));
             assertEquals("CLI_INTERRUPTED", fixture.observation.get().get("errorType"));
+            assertEquals("original-request", fixture.observer.lastRequestId());
+            assertEquals(3, fixture.sequence.get());
+            assertEquals(0, fixture.worker.pendingRequests());
         }
     }
 

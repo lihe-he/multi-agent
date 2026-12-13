@@ -13,13 +13,18 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.io.File;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -280,7 +285,7 @@ class RuntimeIntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "true,READ_ONLY,read-only", "false,WORKSPACE_WRITE,workspace-write" })
+    @CsvSource({ "true,READ_ONLY,danger-full-access", "false,WORKSPACE_WRITE,danger-full-access" })
     void nativeSandboxPolicyWrapsHelpAndModelLaunchAndPublishesItsEnforcementReceipt(boolean readOnly, String fileAccess, String sandboxMode) throws Exception {
         Path project = Files.createDirectories(temporary.resolve("sandbox-enforced project"));
         Path realProject = project.toRealPath();
@@ -315,6 +320,7 @@ class RuntimeIntegrationTest {
         assertTrue(Files.exists(policyModel), "the actual model invocation must use the policy-produced launch command");
         assertFalse(Files.exists(captured), "the unwrapped CLI executable must not be launched when the policy supplies a wrapper");
         assertTrue(commandContainsCliArgument(commands.getFirst(), "--sandbox") && commandContainsCliArgument(commands.getFirst(), sandboxMode), commands.getFirst().toString());
+        assertEquals(sandboxMode, Json.map(outcome, "nativeReceipt").get("cliSandboxMode"));
     }
 
     @Test
@@ -345,6 +351,94 @@ class RuntimeIntegrationTest {
         assertFalse(Files.exists(cliMarker), "neither CLI help nor the model executable may start");
         assertFalse(Files.exists(helpMarker), "the rejected help wrapper must not start");
         assertFalse(Files.exists(modelMarker), "preparing a model wrapper must not execute it before the help policy passes");
+    }
+
+    @Test
+    void deniedLoopbackNetworkRejectsNativeStageBridgeBeforeSandboxPolicyHelpOrBudget() throws Exception {
+        Path project = Files.createDirectories(temporary.resolve("stage-bridge-deny project"));
+        Path marker = temporary.resolve("stage-bridge-deny-cli.ran");
+        Path cli = nativeMarkerFixture(marker);
+        AtomicInteger calls = new AtomicInteger(), policyCalls = new AtomicInteger();
+        NativeSandboxPolicy policy = (request, command) -> {
+            policyCalls.incrementAndGet();
+            return NativeSandboxPolicy.Decision.unavailable("policy must not run");
+        };
+        WorkspaceRuntime runtime = new WorkspaceRuntime(json, temporary.resolve("stage-bridge-deny-state").toString(), policy);
+        String token = "stage_" + "a".repeat(43);
+        Map<String, Object> bridge = Map.of("endpoint", "http://127.0.0.1:18765/api/mcp/stage-input/fixture-id", "token", token);
+
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> runtime.runWithMcp(
+            Map.of("engine", "CLAUDE", "executable", cli.toString(), "requireOsSandbox", true, "osSandboxNetwork", "DENY"),
+            "", project.toString(), "must not reach CLI or budget", false, List.of("**"), () -> false, ignored -> {},
+            () -> { calls.incrementAndGet(); return true; }, List.of(), alias -> Map.of("state", "REJECTED"), bridge));
+
+        assertTrue(failure.getMessage().contains("需要允许回环网络"), failure.getMessage());
+        assertEquals(0, policyCalls.get(), "network incompatibility is rejected before sandbox preparation");
+        assertEquals(0, calls.get(), "network incompatibility is rejected before model budget admission");
+        assertFalse(Files.exists(marker), "neither CLI help nor its model process may start");
+    }
+
+    @Test
+    void claudeStageBridgeRetainsInlineConfigThroughTheAllowedSandboxWrapper() throws Exception {
+        Path project = Files.createDirectories(temporary.resolve("claude-stage-bridge-sandbox project"));
+        Path captured = temporary.resolve("claude-stage-bridge-args.json");
+        Path cli = nativeFixture("claude-stage-bridge-sandbox", captured, true);
+        Path wrapperDirectory = Files.createDirectories(temporary.resolve("claude-stage-bridge-wrappers"));
+        Path wrappedCommands = temporary.resolve("claude-stage-bridge-wrapped-commands.jsonl");
+        List<NativeSandboxPolicy.Request> requests = new CopyOnWriteArrayList<>();
+        List<List<String>> commands = new CopyOnWriteArrayList<>();
+        NativeSandboxPolicy policy = (request, command) -> {
+            requests.add(request);
+            commands.add(List.copyOf(command));
+            try {
+                List<String> wrapped = nativeCommandWrapper(wrapperDirectory.resolve("command-" + requests.size()), wrappedCommands, command);
+                return NativeSandboxPolicy.Decision.enforced(wrapped, "fixture-real-command-wrapper");
+            } catch (IOException exception) {
+                throw new AssertionError("Cannot create the native command wrapper fixture", exception);
+            }
+        };
+        WorkspaceRuntime runtime = new WorkspaceRuntime(json, temporary.resolve("claude-stage-bridge-state").toString(), policy);
+        String token = "stage_" + "b".repeat(43);
+        String endpoint = "http://127.0.0.1:18765/api/mcp/stage-input/fixture-id";
+        ObservedCalls observed = new ObservedCalls() {
+            @Override public Map<String, Object> stageInputReceipt() {
+                return Json.obj("consumed", true, "stageInputDigest", "c".repeat(64));
+            }
+        };
+
+        Map<String, Object> outcome = runtime.runWithMcp(
+            Map.of("engine", "CLAUDE", "executable", cli.toString(), "requireOsSandbox", true, "osSandboxNetwork", "ALLOW"),
+            "", project.toString(), "fixture prompt", false, List.of("**"), () -> false, ignored -> {}, observed,
+            List.of(), alias -> Map.of("state", "REJECTED"), Map.of("endpoint", endpoint, "token", token));
+
+        assertEquals("SUCCEEDED", outcome.get("status"), outcome.toString());
+        assertEquals(2, requests.size(), "the help probe and model launch both pass through the sandbox policy");
+        assertEquals(List.of(NativeSandboxPolicy.FileAccess.WORKSPACE_WRITE, NativeSandboxPolicy.FileAccess.READ_ONLY),
+            requests.stream().map(NativeSandboxPolicy.Request::fileAccess).toList());
+        assertTrue(requests.stream().allMatch(request -> request.networkAccess() == NativeSandboxPolicy.NetworkAccess.ALLOW));
+        assertTrue(commands.stream().anyMatch(command -> commandContainsCliArgument(command, "--mcp-config")));
+        assertTrue(commands.stream().noneMatch(command -> commandContainsCliArgument(command, "--safe-mode")),
+            "the restricted inline MCP path replaces safe-mode for this invocation");
+        assertEquals(2, Files.readAllLines(wrappedCommands).size(), "the fixture wrapper executes both actual CLI commands");
+        String arguments = Files.readString(captured);
+        assertTrue(arguments.contains("--mcp-config"), arguments);
+        assertTrue(arguments.contains("mcpServers"), arguments);
+        assertTrue(arguments.contains(endpoint), arguments);
+        assertTrue(arguments.contains("--strict-mcp-config"), arguments);
+        assertTrue(arguments.contains("--restricted"), arguments);
+        assertTrue(arguments.contains("mcp__workbench_stage__stage_input"), arguments);
+        assertFalse(arguments.contains(token), "the bearer value remains in the child environment");
+        assertFalse(arguments.contains(".native-stage-input-"), "the CLI receives inline JSON without a data-directory config file");
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        List<String> capturedArguments = windows ? json.readValue(arguments, new TypeReference<>() {}) : Files.readAllLines(captured);
+        int configIndex = capturedArguments.indexOf("--mcp-config");
+        assertTrue(configIndex >= 0 && configIndex + 1 < capturedArguments.size(), arguments);
+        String expectedConfig = json.writeValueAsString(Json.obj("mcpServers", Json.obj("workbench_stage", Json.obj("type", "http", "url", endpoint,
+            "headers", Json.obj("Authorization", "Bearer ${WORKBENCH_STAGE_INPUT_TOKEN}")))));
+        // PowerShell 脚本参数保留双写引号；转交原生可执行程序后的 JSON 由独立 CLI 夹具验证。
+        if (windows) expectedConfig = expectedConfig.replace("\"", "\"\"");
+        assertEquals(expectedConfig, capturedArguments.get(configIndex + 1), "the wrapper must preserve the exact script argument");
+        assertEquals("ALLOW", Json.map(outcome, "osSandbox").get("networkAccess"));
     }
 
     @ParameterizedTest
@@ -422,6 +516,58 @@ class RuntimeIntegrationTest {
         return List.of(wrapper.toString(), mode);
     }
 
+    private List<String> nativeCommandWrapper(Path wrapperBase, Path capturedCommands, List<String> command) throws IOException {
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        String encodedCommand = Base64.getEncoder().encodeToString(json.writeValueAsBytes(command));
+        if (windows) {
+            Path javaExecutable = Path.of(System.getProperty("java.home"), "bin", "java.exe");
+            String classPath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+            return List.of(javaExecutable.toString(), "-Dfile.encoding=UTF-8", "-Djdk.lang.Process.allowAmbiguousCommands=false",
+                "-cp", classPath, NativeCommandForwarder.class.getName(), encodedCommand, capturedCommands.toString());
+        }
+        Path wrapper = wrapperBase.resolveSibling(wrapperBase.getFileName() + ".sh");
+        StringBuilder script = new StringBuilder("#!/bin/sh\n")
+            .append("printf '%s\\n' '").append(encodedCommand).append("' >> '")
+            .append(capturedCommands.toString().replace("'", "'\\''")).append("'\nexec");
+        for (String argument : command) {
+            script.append(" '").append(argument.replace("'", "'\\''")).append("'");
+        }
+        script.append('\n');
+        Files.writeString(wrapper, script);
+        Files.setPosixFilePermissions(wrapper, PosixFilePermissions.fromString("rwx------"));
+        return sandboxWrappedLaunch(wrapper, "wrapped");
+    }
+
+    /**
+     * 包装器按序执行原始命令并继承会话管道，避免 PowerShell 嵌套启动编码命令时阻塞。
+     */
+    public static final class NativeCommandForwarder {
+        public static void main(String[] arguments) throws Exception {
+            ObjectMapper mapper = new ObjectMapper();
+            List<String> command = mapper.readValue(Base64.getDecoder().decode(arguments[0]), new TypeReference<>() {});
+            Files.writeString(Path.of(arguments[1]), mapper.writeValueAsString(command) + System.lineSeparator(), StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            Process process = new ProcessBuilder(command).inheritIO().start();
+            Thread shutdown = new Thread(() -> stopTree(process), "native-command-forwarder-shutdown");
+            Runtime.getRuntime().addShutdownHook(shutdown);
+            int exit;
+            try {
+                exit = process.waitFor();
+            } finally {
+                if (process.isAlive()) stopTree(process);
+                Runtime.getRuntime().removeShutdownHook(shutdown);
+            }
+            System.exit(exit);
+        }
+
+        private static void stopTree(Process process) {
+            process.descendants().toList().reversed().forEach(ProcessHandle::destroyForcibly);
+            if (process.isAlive()) process.destroyForcibly();
+            try { process.waitFor(3, TimeUnit.SECONDS); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        }
+    }
+
     private boolean commandContainsCliArgument(List<String> command, String argument) {
         String contents = String.join(" ", command);
         if (contents.contains(argument)) return true;
@@ -447,10 +593,129 @@ class RuntimeIntegrationTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({ "CODEX,true", "CODEX,false", "CLAUDE,true", "CLAUDE,false" })
+    void nativeCliMustConsumeTheExplicitStageInputBeforeItsSuccessCanBeAccepted(String engine, boolean consumeStageInput) throws Exception {
+        Path project = Files.createDirectories(temporary.resolve("stage-input-" + engine));
+        Path evidence = temporary.resolve(engine + "-stage-input-evidence.txt");
+        Path cli = nativeStageInputFixture(engine, evidence);
+        String token = "stage_" + "a".repeat(43);
+        AtomicInteger calls = new AtomicInteger();
+        AtomicBoolean stageInputCallHandled = new AtomicBoolean();
+        List<String> methods = new CopyOnWriteArrayList<>();
+        List<String> logs = new CopyOnWriteArrayList<>();
+        List<Map<String, Object>> inputs = new CopyOnWriteArrayList<>();
+        List<Map<String, Object>> observations = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/mcp/stage-input/fixture-bridge", exchange -> {
+            try {
+                String request = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                String authorization = exchange.getRequestHeaders().getFirst("Authorization");
+                if (!("Bearer " + token).equals(authorization)) {
+                    byte[] denied = "{}".getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(403, denied.length);
+                    exchange.getResponseBody().write(denied);
+                    return;
+                }
+                String method = request.contains("\"method\":\"initialize\"") ? "initialize"
+                    : request.contains("\"method\":\"tools/list\"") ? "tools/list"
+                    : request.contains("\"method\":\"tools/call\"") ? "tools/call" : "unknown";
+                methods.add(method);
+                calls.incrementAndGet();
+                String response = switch (method) {
+                    case "initialize" -> "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}}}}";
+                    case "tools/list" -> "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[{\"name\":\"stage_input\"}]}}";
+                    case "tools/call" -> "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"goal\\\":\\\"stage-only-marker\\\"}\"}],\"isError\":false}}";
+                    default -> "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}";
+                };
+                byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+                if ("tools/call".equals(method)) stageInputCallHandled.set(true);
+            } finally { exchange.close(); }
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/api/mcp/stage-input/fixture-bridge";
+            ModelCallObserver observer = new ModelCallObserver() {
+                @Override public boolean begin(Map<String, Object> metadata) { inputs.add(metadata); return true; }
+                @Override public void end(Map<String, Object> observation) { observations.add(observation); }
+                @Override public Map<String, Object> stageInputReceipt() {
+                    return Json.obj("consumed", stageInputCallHandled.get(), "stageInputDigest", "a".repeat(64));
+                }
+            };
+            String prompt = consumeStageInput ? "Create a file from the current stage input."
+                : "[fixture skip stage_input call]";
+            Map<String, Object> result = runtime().runWithMcp(Map.of("engine", engine, "executable", cli.toString()), "", project.toString(),
+                prompt, false, List.of("**"), () -> false, logs::add, observer,
+                List.of(), alias -> Map.of("state", "REJECTED"), Map.of("endpoint", endpoint, "token", token));
+
+            assertEquals(consumeStageInput ? "SUCCEEDED" : "UNKNOWN", result.get("status"), result.toString());
+            assertEquals(consumeStageInput, Files.exists(project.resolve("stage-result.txt")));
+            if (consumeStageInput) assertEquals("stage-only-marker", Files.readString(project.resolve("stage-result.txt"), StandardCharsets.UTF_8));
+            assertEquals(consumeStageInput ? List.of("initialize", "tools/list", "tools/call") : List.of("initialize", "tools/list"), methods);
+            assertEquals(consumeStageInput ? 3 : 2, calls.get());
+            assertEquals(consumeStageInput, result.get("stageInputConsumed"));
+            assertEquals("a".repeat(64), result.get("stageInputDigest"));
+            assertEquals(result.get("status"), observations.getFirst().get("state"));
+            Map<String, Object> nativeReceipt = Json.map(observations.getFirst(), "nativeReceipt");
+            assertEquals(result.get("status"), nativeReceipt.get("executionState"));
+            if (!consumeStageInput) {
+                assertEquals("STAGE_INPUT_RECEIPT_MISSING", nativeReceipt.get("reason"));
+                assertEquals("", result.get("output"));
+            }
+            String invocationEvidence = Files.readString(evidence, StandardCharsets.UTF_8);
+            byte[] actualInput = Files.readAllBytes(evidence.resolveSibling(evidence.getFileName() + ".stdin"));
+            assertEquals(1, inputs.size());
+            assertEquals(actualInput.length, inputs.getFirst().get("inputBytes"));
+            assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(actualInput)), inputs.getFirst().get("inputDigest"));
+            assertEquals(new String(actualInput, StandardCharsets.UTF_8), inputs.getFirst().get("inputPreview"));
+            assertTrue(new String(actualInput, StandardCharsets.UTF_8).contains("Before acting, call the required stage_input MCP tool"));
+            assertTrue(invocationEvidence.contains("stage_input"));
+            assertTrue(invocationEvidence.contains("WORKBENCH_STAGE_INPUT_TOKEN"));
+            assertFalse(invocationEvidence.contains(token));
+            assertFalse(result.toString().contains(token));
+            assertFalse(logs.toString().contains(token));
+            if ("CODEX".equals(engine)) {
+                assertTrue(invocationEvidence.contains("enabled_tools=['stage_input']"));
+                assertTrue(invocationEvidence.contains("shell_environment_policy.exclude=['WORKBENCH_STAGE_INPUT_TOKEN']"));
+                assertFalse(invocationEvidence.contains("mcp_servers.workbench_stage.bearer_token="));
+            } else {
+                assertTrue(invocationEvidence.contains("--mcp-config\n{\"mcpServers\""));
+                assertFalse(invocationEvidence.contains(".native-stage-input-"));
+                assertTrue(invocationEvidence.contains("--strict-mcp-config"));
+                assertTrue(invocationEvidence.contains("--restricted"));
+                assertTrue(invocationEvidence.contains("${WORKBENCH_STAGE_INPUT_TOKEN}"));
+            }
+        } finally { server.stop(0); }
+    }
+
+    private Path nativeStageInputFixture(String engine, Path evidence) throws Exception {
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        Path script = temporary.resolve("native-stage-input-" + engine + (windows ? ".ps1" : ".sh"));
+        Path javaExecutable = Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java");
+        Path fixtureClasses = Path.of(StageInputNativeCliFixture.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        Path mainClasses = Path.of(WorkspaceRuntime.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        String classPath = fixtureClasses + File.pathSeparator + mainClasses;
+        if (windows) {
+            Files.writeString(script, "\uFEFF$ErrorActionPreference = 'Stop'\n"
+                + "& '" + javaExecutable.toString().replace("'", "''") + "' -cp '" + classPath.replace("'", "''")
+                + "' dev.agentworkbench.StageInputNativeCliFixture '" + engine + "' '" + evidence.toString().replace("'", "''") + "' @args\n"
+                + "exit $LASTEXITCODE\n");
+        } else {
+            Files.writeString(script, "#!/bin/sh\nexec '" + javaExecutable.toString().replace("'", "'\\''") + "' -cp '"
+                + classPath.replace("'", "'\\''") + "' dev.agentworkbench.StageInputNativeCliFixture '" + engine + "' '"
+                + evidence.toString().replace("'", "'\\''") + "' \"$@\"\n");
+            Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------"));
+        }
+        return script;
+    }
+
     private Path nativeFixture(String name, Path captured, boolean isolated) throws Exception {
         boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
         Path script = temporary.resolve(name + (windows ? ".ps1" : ".sh"));
-        String help = isolated ? "--ignore-user-config --ignore-rules --safe-mode" : "legacy options";
+        String help = isolated ? "--ignore-user-config --ignore-rules --safe-mode --mcp-config --strict-mcp-config --restricted --allowedTools --config" : "legacy options";
         if (windows) {
             Files.writeString(script, "if ($args -contains '--help') { Write-Output '" + help + "'; exit 0 }\n"
                     + "[System.IO.File]::WriteAllText('" + captured.toString().replace("'", "''") + "', ($args | ConvertTo-Json -Compress))\n"

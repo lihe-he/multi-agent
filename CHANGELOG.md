@@ -1,8 +1,22 @@
 # 版本记录
 
+## 0.2.0-alpha.74 原生阶段输入桥接入 Worker
+
+阶段输入桥接入原生 Codex/Claude 适配器和实际 Worker 协议。核心实际 loopback 地址、短期令牌和阶段输入摘要绑定原调用。Codex 注入固定 MCP 服务及 shell 环境排除配置，Claude 使用内联 JSON、严格 MCP 配置、restricted 模式和工具白名单。核心构造合法工具结果后登记消费回执，缺少回执的原生成功结果保留 `UNKNOWN` 并清空输出。API 保留原授权及回调生命周期。
+
+补齐 Worker 取消后的 `STAGE_INPUT_STATUS`、`LOG` 收尾，保留原进程在 `waitFor` 返回前快速退出时的取消事实。原生回执解析兼容首 turn 前的合法 completed error 启动诊断。实际 `nativePrompt` 在输入记录前构造，字节数、SHA-256 和预览与 CLI stdin 一致。
+
+最终定向第 08 批 **71/71** 通过，含官方 Codex 1 项、实际 Worker 取消 2 项、回执 64 项及原生桥 4 项。官方 Windows Codex 0.177.1 经测试转发 launcher 和本地确定性 Responses provider 完成 MCP、shell 写入及文件内容断言，shell 未继承桥令牌。Windows fixture 使用 `workspace/cli-temp` 并显式设置 `sandbox_workspace_write.exclude_tmpdir_env_var=true`、`sandbox_workspace_write.exclude_slash_tmp=true`，`strictOsSandboxValidated` 为 false。[alpha.74 QA](docs/qa/alpha74-stage-input-bridge-win32.json)
+
+完整核心 `verify-02` 于 2026-12-13 09:59:26 至 11:43:05（UTC+08:00）自然结束，退出码 1。143 个测试套件共 **2,058 项，2,021 通过、2 失败、1 错误、34 跳过**，执行期间 336 项输入保持。原错误为 Claude help 预检，原两项失败为 Worker 取消回调预期。随后仅修改 `RuntimeIntegrationTest` 的 Windows 原命令转发夹具及 `WorkerCallbackCancellationTest` 两项预期，生产输入保持。两个测试类完整重跑 **70 项，69 通过、1 跳过、零失败和错误**，自然退出码 0。按原用例身份组合两批报告覆盖 143 套、2,058 项，得到 2,024 通过、34 跳过、零失败和错误，`fullVerifyPassed=false`、`singleCompletePassingRun=false`、`cleanBuild=false`。[alpha.74 QA](docs/qa/alpha74-stage-input-bridge-win32.json)
+
+最终 `mvn -DskipTests package` 自然成功，JAR 为 45,419,675 字节，SHA-256 为 `d8d41d8924d1bc8bf550d9137327183f39cbe63a60c29bc2858ecec3c8a8020d`。461 个应用条目与原全量归档生产产物和当前 classes 逐字节一致。同一 JAR 的本地 HTTP/实际 Worker/API Workflow 验收 **41/41** 通过，运行前后摘要相同，烟测与核心均自然退出码 0。生产 Web 的 TypeScript/Vite 构建、版本与差异检查通过，范围内生产代码审查未发现阻断。产品 Workflow 入口仍只接受 API，真实供应商、官方 Claude、跨引擎交接与严格 OS 沙箱完整验收继续实施，M0–M3 完整退出为 **0/4**。alpha.74 准确提交及 CI 状态为 `PENDING_COMMIT_AND_CI`，原失败、中断及各批独立证据保留在 [alpha.74 QA](docs/qa/alpha74-stage-input-bridge-win32.json)。
+
 ## 0.2.0-alpha.73 阶段输入桥配置前置校验
 
 新增原生 Worker 阶段输入桥配置值对象。它严格校验单次调用的 loopback HTTP endpoint、固定 `/api/mcp/stage-input/{id}` 路径和短期 `stage_` Bearer 格式，并为诊断提供不含令牌的摘要。定向 Java 21 测试 6/6 通过。该能力尚未接入 Worker、Codex 或 Claude 启动流程，真实混合阶段仍按计划继续实现和验收。
+
+提交 `c065d753f44246b29bb16f426b5f69d1318922a3` 的 Run `48924902942` 及 Ubuntu、macOS、Windows 三个 verify job 已由公共 GitHub 页面确认成功，步骤级测试数量与 artifact 内容仍待核验。[alpha.73 CI Run](https://github.com/lihe-he/multi-agent/actions/runs/48924902942)
 
 alpha.72 准确提交的三平台 CI 仍在收尾，Ubuntu 的唯一失败步骤由 Maven Central HTTP 429 引起，Windows 与 macOS 结果待自然结束后记录。
 

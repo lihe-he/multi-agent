@@ -26,6 +26,7 @@ class StageInputBridgeConfigurationTest {
     @Test
     void absentBridgeIsAllowedOnlyThroughTheOptionalParser() {
         assertEquals(Optional.empty(), StageInputBridgeConfiguration.optional(null));
+        assertEquals(Optional.empty(), StageInputBridgeConfiguration.optional(Map.of()));
         assertThrows(IllegalArgumentException.class, () -> StageInputBridgeConfiguration.required(null));
     }
 

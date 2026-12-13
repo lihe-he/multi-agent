@@ -3,6 +3,7 @@ package dev.agentworkbench;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.runtime.AgentToolSession;
 import dev.agentworkbench.runtime.ModelCallObserver;
+import dev.agentworkbench.runtime.NativeCliReceipt;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import dev.agentworkbench.mcp.StageInputMcpRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -170,6 +171,16 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
             cancelled, log, observer, mcpInvoker));
     }
 
+    /**
+     * 核心只接受原领取创建的阶段输入桥，外部调用不能指定 Worker 私有授权。
+     */
+    @Override public Map<String, Object> runWithMcp(Map<String, Object> route, String apiKey, String workspace, String prompt, boolean readOnly, List<String> scope,
+                                                   BooleanSupplier cancelled, Consumer<String> log, BooleanSupplier acquireCall, List<Map<String, Object>> mcpBindings,
+                                                   FixedToolInvoker mcpInvoker, Map<String, Object> stageInputBridge) {
+        if (stageInputBridge != null && !stageInputBridge.isEmpty()) throw new ApiException(403, "阶段输入桥必须由核心的原 Worker 领取创建");
+        return runWithMcp(route, apiKey, workspace, prompt, readOnly, scope, cancelled, log, acquireCall, mcpBindings, mcpInvoker);
+    }
+
     @Override public void stop(String taskId) {
         if (taskId.isBlank()) return;
         invocations.values().stream().filter(call -> taskId.equals(str(call.claim.lease, "taskId"))).forEach(Invocation::revokeStageInput);
@@ -240,6 +251,27 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
             }
             if (!str(claim.lease, "workspaceWriteLeaseId").equals(str(response, "workspaceWriteLeaseId"))) { process.fence("WORKSPACE_WRITE_SOURCE_MISSING"); throw new IllegalStateException("实际 Worker 回执缺少原根现场写入归属"); }
             Object value = response.get("value");
+            if ("RUN".equals(method) && Set.of("CODEX", "CLAUDE").contains(str(map(parameters, "route"), "engine"))
+                    && call.stageInput != null && value instanceof Map<?, ?> workerResult) {
+                Map<String, Object> nativeResult = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> entry : workerResult.entrySet()) {
+                    if (entry.getKey() instanceof String key) nativeResult.put(key, entry.getValue());
+                }
+                boolean consumed = stageInputs.wasConsumed(call.stageInput.id());
+                nativeResult.put("stageInputRequired", true);
+                nativeResult.put("stageInputConsumed", consumed);
+                nativeResult.put("stageInputDigest", call.stageInputDigest);
+                if (!consumed && "SUCCEEDED".equals(str(nativeResult, "status"))) {
+                    nativeResult.put("status", "UNKNOWN");
+                    nativeResult.put("output", "");
+                    nativeResult.put("stageInputReceipt", "MISSING");
+                    Map<String, Object> nativeReceipt = new LinkedHashMap<>(map(nativeResult, "nativeReceipt"));
+                    nativeReceipt.putAll(obj("state", "UNKNOWN", "reason", "STAGE_INPUT_RECEIPT_MISSING", "executionState", "UNKNOWN",
+                        "stageInputRequired", true, "stageInputConsumed", false, "stageInputDigest", call.stageInputDigest));
+                    nativeResult.put("nativeReceipt", NativeCliReceipt.metadata(nativeReceipt));
+                }
+                value = nativeResult;
+            }
             if (value instanceof Map<?, ?> outcome && "UNKNOWN".equals(outcome.get("status")) && process.childrenRunning()) process.fence("WORKER_COMMAND_STOP_UNKNOWN");
             return value;
         } catch (InterruptedException exception) {
@@ -350,7 +382,7 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
         }
 
         /**
-         * 阶段令牌仅随原 Worker 私有调用传递，原生运行器尚未获得自动注入能力。
+         * 阶段令牌仅随原 Worker 私有调用传递。
          */
         void openStageInput(Map<String, Object> parameters) {
             if (!"RUN".equals(method) || observer == null) return;
@@ -368,7 +400,9 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                     if (stageInputRevoked.get()) {
                         stageInputs.revoke(stageInput.id()); throw new CancellationException("阶段输入授权已撤销");
                     }
-                    parameters.put("stageInputBridge", obj("endpoint", stageInput.endpoint(), "token", stageInput.token()));
+                    if (Set.of("CODEX", "CLAUDE").contains(str(map(parameters, "route"), "engine"))) {
+                        parameters.put("stageInputBridge", obj("endpoint", stageInputs.absoluteEndpoint(stageInput.id()), "token", stageInput.token()));
+                    }
                 }
             } finally { callbackLock.unlock(); }
         }
@@ -418,7 +452,7 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                     || integer(message, "callSequence") != sequence || integer(message, "callbackSequence") != callbacks + 1) throw new ApiException(403, "回调失去原 Worker、领取或调用顺序");
             callbacks++;
             String action = str(message, "action"); Map<String, Object> arguments = map(message, "arguments");
-            if (!List.of("MODEL_END", "CONTEXT_COMPACTION_FINISHED", "RESOURCE_CLOSE", "LOG", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END").contains(action)) requireCurrent(claim, cancelled);
+            if (!List.of("MODEL_END", "CONTEXT_COMPACTION_FINISHED", "RESOURCE_CLOSE", "LOG", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END", "STAGE_INPUT_STATUS").contains(action)) requireCurrent(claim, cancelled);
             return switch (action) {
                 case "CHECK_CURRENT" -> { if (tools != null) tools.checkCurrent(); yield true; }
                 case "TERMINAL_CONTEXT", "TERMINAL_LAUNCH", "TERMINAL_STARTED", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END", "TERMINAL_AUTHORIZE" -> {
@@ -468,6 +502,11 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                         throw new ApiException(409, "模型回执与原 token、请求或预约不一致");
                     }
                     observer.end(map(arguments, "observation")); requestInFlight = false; yield observer.lastRequestId();
+                }
+                case "STAGE_INPUT_STATUS" -> {
+                    boolean consumed = "RUN".equals(method) && stageInput != null && !stageInputRevoked.get()
+                        && stageInputs.wasConsumed(stageInput.id());
+                    yield obj("consumed", consumed, "stageInputDigest", stageInputDigest);
                 }
                 case "OUTPUT_CHECK" -> {
                     if (observer == null || !observer.hasCompletionCheck()) throw new ApiException(403, "原运行没有输出核查能力");

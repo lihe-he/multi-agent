@@ -53,6 +53,11 @@ public interface ModelCallObserver extends BooleanSupplier {
     default Map<String, Object> stageInput(Map<String, Object> lease) { return Map.of(); }
 
     /**
+     * 原生阶段输入工具只有取得本次核心消费回执后才可支撑成功终态。
+     */
+    default Map<String, Object> stageInputReceipt() { return Map.of(); }
+
+    /**
      * 文件检查点上下文由原核心提供，不从模型参数取得。
      */
     default Map<String, Object> checkpointContext() { return Map.of(); }

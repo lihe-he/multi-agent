@@ -158,7 +158,7 @@ public final class WorkerProcessMain {
                     @Override public Map<String, Object> invoke(String alias, String requestId, String toolCallId) {
                         return valueMap(call.callback("MCP", obj("alias", alias, "requestId", requestId, "toolCallId", toolCallId)));
                     }
-                });
+                }, p.containsKey("stageInputBridge") ? map(p, "stageInputBridge") : null);
             default -> throw new IllegalArgumentException("Worker 现场方法未获支持");
         };
     }
@@ -409,7 +409,7 @@ public final class WorkerProcessMain {
             callbackLock.lock();
             boolean interrupted = false;
             try {
-                boolean allowedAfterStop = Set.of("MODEL_END", "CONTEXT_COMPACTION_FINISHED", "RESOURCE_CLOSE", "MCP", "TOOL", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END").contains(action);
+                boolean allowedAfterStop = Set.of("MODEL_END", "CONTEXT_COMPACTION_FINISHED", "RESOURCE_CLOSE", "LOG", "MCP", "TOOL", "TERMINAL_OUTPUT", "TERMINAL_OUTPUT_END", "STAGE_INPUT_STATUS").contains(action);
                 if (stopped() && !allowedAfterStop) throw new CancellationException("原 Worker 调用已停止");
                 var result = rpc.request("CALLBACK", obj("callId", id, "workerId", assignment.get("id"), "workerEpoch", assignment.get("epoch"), "workerLeaseId", lease.get("id"),
                     "operationId", lease.get("operationId"), "operationKind", lease.get("operationKind"), "taskId", lease.get("taskId"), "workspaceWriteLeaseId", lease.getOrDefault("workspaceWriteLeaseId", ""), "executorPid", pid,
@@ -510,6 +510,9 @@ public final class WorkerProcessMain {
                 if (!Boolean.TRUE.equals(callback("CONTEXT_COMPACTION_FINISHED", obj("requestId", requestId, "state", state, "details", details)))) {
                     throw new IllegalStateException("核心上下文压缩缺少原完成回执");
                 }
+            }
+            @Override public Map<String, Object> stageInputReceipt() {
+                return valueMap(callback("STAGE_INPUT_STATUS", obj()));
             }
             @Override public Map<String, Object> checkpointContext() { return bool(parameters, "hasCheckpoints", false) ? valueMap(callback("CHECKPOINT_CONTEXT", obj())) : obj(); }
             @Override public void checkpoint(Map<String, Object> descriptor) { callback("CHECKPOINT", obj("descriptor", descriptor)); }

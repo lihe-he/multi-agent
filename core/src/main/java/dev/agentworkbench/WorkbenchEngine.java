@@ -6,6 +6,7 @@ import dev.agentworkbench.runtime.WorkspaceRuntime;
 import dev.agentworkbench.runtime.ModelCallObserver;
 import dev.agentworkbench.runtime.AgentToolSession;
 import dev.agentworkbench.runtime.SourceObjectStore;
+import dev.agentworkbench.runtime.NativeCliReceipt;
 import dev.agentworkbench.mcp.McpManager;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -1582,8 +1583,13 @@ public class WorkbenchEngine {
         String status = str(result, "status");
         if ("SUCCEEDED".equals(status) && num(result, "exitCode", -1) == 0) { status = "PASSED"; }
         else if (!Set.of("CANCELLED", "UNKNOWN").contains(status)) { status = "FAILED"; }
-        return obj("id", id(), "stage", stage, "kind", kind, "version", version, "command", command, "exitCode", num(result, "exitCode", -1),
+        Map<String, Object> evidence = obj("id", id(), "stage", stage, "kind", kind, "version", version, "command", command, "exitCode", num(result, "exitCode", -1),
             "output", catalog.redact(str(result, "output")), "status", status, "usage", result.getOrDefault("usage", obj()), "createdAt", now());
+        if (result.containsKey("nativeReceipt")) evidence.put("nativeReceipt", NativeCliReceipt.metadata(result.get("nativeReceipt")));
+        for (String field : List.of("stageInputRequired", "stageInputConsumed", "stageInputDigest")) {
+            if (result.containsKey(field)) evidence.put(field, result.get(field));
+        }
+        return evidence;
     }
 
     private String prompt(Map<String, Object> task, Map<String, Object> stage, String extra) throws Exception {

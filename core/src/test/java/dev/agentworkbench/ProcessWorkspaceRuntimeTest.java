@@ -10,9 +10,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import java.io.File;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.DriverManager;
 import java.lang.reflect.InvocationTargetException;
 import java.util.LinkedHashMap;
@@ -65,6 +67,7 @@ class ProcessWorkspaceRuntimeTest {
         volatile Consumer<Map<String, Object>> afterObservation = ignored -> {};
         volatile Consumer<Map<String, Object>> beforeCompactionFinished = ignored -> {};
         volatile Consumer<Map<String, Object>> beforeStageInput = ignored -> {};
+        volatile Map<String, Object> suppliedStageInput = Map.of();
         volatile Runnable beforeWorkerCheck = () -> {};
         volatile Runnable beforeModelAcquire = () -> {};
         volatile Runnable afterModelAcquire = () -> {};
@@ -173,7 +176,7 @@ class ProcessWorkspaceRuntimeTest {
                     beforeCompactionFinished.accept(obj("requestId", requestId, "state", state, "details", details));
                     trace.contextCompactionFinished(requestId, state, details);
                 }
-                @Override public Map<String, Object> stageInput(Map<String, Object> lease) { beforeStageInput.accept(lease); return Map.of(); }
+                @Override public Map<String, Object> stageInput(Map<String, Object> lease) { beforeStageInput.accept(lease); return suppliedStageInput; }
             };
             return runtime.run(route, key, workspace, "private prompt " + key, false, List.of("**"), callCancelled, ignored -> {}, observer);
         }
@@ -210,6 +213,130 @@ class ProcessWorkspaceRuntimeTest {
             }
             assertTrue(fixture.resources.diagnostics().holders().isEmpty());
         }
+    }
+
+    @Test
+    void apiWorkflowStageInputDoesNotRequireNativeBridgeConsumption() throws Exception {
+        try (var fixture = new Fixture()) {
+            fixture.suppliedStageInput = obj("source", obj("state", "READY", "count", 1));
+
+            Map<String, Object> result = fixture.run();
+
+            assertEquals("SUCCEEDED", result.get("status"), result.toString());
+            assertFalse(result.containsKey("stageInputRequired"));
+            assertEquals(1, fixture.httpCalls.get());
+            assertTrue(fixture.errors.isEmpty(), fixture.errors.toString());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CODEX", "CLAUDE"})
+    void nativeStageBridgeKeepsTheConfirmedCancellationAcrossActualWorkerCleanup(String engine) throws Exception {
+        try (var fixture = new Fixture()) {
+            Path ready = directory.resolve("native-cancel-" + engine + ".ready");
+            Path executable = nativeCancellationFixture(engine, ready);
+            Map<String, Object> route = fixture.catalog.saveRoute(obj("name", "native cancellation", "engine", engine,
+                "executable", executable.toString(), "enabled", true));
+            fixture.store.editTask("root", task -> task.putAll(obj("routeId", route.get("id"), "routeSnapshot", route)), null, "");
+            Map<String, Object> stageInput = obj("source", obj("state", "READY", "goal", "stage-only-marker"));
+            String stageInputDigest = WorkflowDsl.digest(stageInput, mapper);
+            List<Map<String, Object>> observations = new CopyOnWriteArrayList<>();
+            List<String> logs = new CopyOnWriteArrayList<>();
+            var result = fixture.threads.submit(() -> {
+                String runId = fixture.beginRun(), operationId = str(fixture.operation(runId), "id");
+                Map<String, Object> run = fixture.store.get("agentRun", runId);
+                ResourceOwner owner = ResourceOwner.agent("root", str(run, "taskExecutionId"), runId, operationId);
+                var trace = new RequestObservation(fixture.store, fixture.catalog, "root", runId, false,
+                    () -> false, new AtomicBoolean(), () -> {}, null, 0);
+                ModelCallObserver observer = new ModelCallObserver() {
+                    @Override public boolean begin(Map<String, Object> metadata) { return trace.begin(metadata); }
+                    @Override public String activeModelRequestId() { return trace.activeModelRequestId(); }
+                    @Override public String activeModelRequestLeaseId() { return trace.activeModelRequestLeaseId(); }
+                    @Override public void end(Map<String, Object> observation) { trace.end(observation); observations.add(observation); }
+                    @Override public String lastRequestId() { return trace.lastRequestId(); }
+                    @Override public Map<String, Object> stageInput(Map<String, Object> lease) { return stageInput; }
+                };
+                try (var held = fixture.resources.acquire(owner, Map.of("model", 1, "process", 1, "route:" + route.get("id"), 1), () -> false)) {
+                    Map<String, Object> outcome = fixture.runtime.run(route, "", fixture.workspace, "[fixture wait for cancellation]",
+                        false, List.of("**"), () -> false, logs::add, observer);
+                    fixture.worker.finish(operationId, str(outcome, "status"), outcome);
+                    fixture.store.finishAgentRun(runId, str(outcome, "status"), "native cancellation returned with original process facts");
+                    return outcome;
+                } finally { fixture.worker.settleRun(runId); }
+            });
+            await(() -> Files.isRegularFile(ready), 15);
+            List<String> processIdentity = Files.readAllLines(ready);
+            long nativePid = Long.parseLong(processIdentity.getFirst());
+            String nativeStartedAt = processIdentity.get(1);
+            assertFalse(ManagedProcessLedger.observedProcessStopped(nativePid, nativeStartedAt));
+            ProcessHandle workerProcess = ProcessHandle.of(((Number) fixture.worker.identity().get("pid")).longValue()).orElseThrow();
+            assertTrue(ManagedProcessLedger.originalDescendants(workerProcess, str(fixture.worker.identity(), "processStartedAt"))
+                .stream().anyMatch(process -> process.pid() == nativePid));
+            Map<String, Object> originalRequest = fixture.store.list("modelRequest").getFirst();
+            String requestId = str(originalRequest, "id"), runId = str(originalRequest, "agentRunId");
+            String operationId = str(fixture.operation(runId), "id"), workerLeaseId = str(originalRequest, "workerLeaseId");
+            assertEquals("DISPATCHING", originalRequest.get("state"));
+            assertEquals("ACTIVE", fixture.store.get("workerLease", workerLeaseId).get("state"));
+            assertEquals(1, fixture.resources.activeModels());
+            long requestsBeforeCancel = workerRequestSequence(fixture.runtime);
+
+            fixture.runtime.stop("root");
+            Map<String, Object> outcome = result.get(15, TimeUnit.SECONDS);
+
+            assertEquals("CANCELLED", outcome.get("status"), outcome.toString());
+            assertTrue(ManagedProcessLedger.observedProcessStopped(nativePid, nativeStartedAt));
+            assertEquals(Boolean.TRUE, outcome.get("outputComplete"));
+            assertEquals(1, observations.size());
+            Map<String, Object> observation = observations.getFirst(), receipt = map(observation, "nativeReceipt");
+            assertEquals("CANCELLED", observation.get("state"));
+            assertEquals("CLI_CANCELLED", observation.get("errorType"));
+            assertEquals("CANCELLED", receipt.get("processState"));
+            assertEquals("CANCELLED", receipt.get("executionState"));
+            assertTrue(logs.stream().anyMatch(message -> message.startsWith("原生 CLI 结构化回执：CANCELLED")), logs.toString());
+            assertEquals(Boolean.TRUE, receipt.get("stageInputRequired"));
+            assertEquals(Boolean.FALSE, receipt.get("stageInputConsumed"));
+            assertEquals(stageInputDigest, receipt.get("stageInputDigest"), "the post-CANCEL stage-input status crossed the original Worker pipe");
+            Map<String, Object> request = fixture.store.get("modelRequest", requestId);
+            assertEquals("CANCELLED", request.get("state"));
+            assertEquals(receipt, map(request, "nativeReceipt"));
+            assertEquals(engine, request.get("engine"));
+            assertEquals("CLI_SESSION", request.get("unit"));
+            assertEquals(workerLeaseId, request.get("workerLeaseId"));
+            assertEquals(fixture.worker.identity().get("id"), request.get("workerId"));
+            assertEquals("CANCELLED", fixture.store.get("operation", operationId).get("state"));
+            Map<String, Object> workerLease = fixture.store.get("workerLease", workerLeaseId);
+            assertEquals("RELEASED", workerLease.get("state"));
+            assertEquals("CONFIRMED", workerLease.get("stopState"));
+            assertEquals(requestsBeforeCancel + 2, workerRequestSequence(fixture.runtime), "the actual CANCEL and original claim RELEASE were sent once");
+            assertEquals(1, fixture.store.list("modelRequest").size());
+            assertEquals(1, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1));
+            assertTrue(fixture.store.list("modelRequestLease").isEmpty());
+            assertTrue(fixture.resources.diagnostics().holders().isEmpty());
+            assertEquals(0, fixture.httpCalls.get());
+            assertTrue(fixture.runtime.available());
+            assertFalse(fixture.cancelled.get());
+            assertEquals("base\n", Files.readString(Path.of(fixture.workspace).resolve("app.txt")));
+            assertEquals("base\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertTrue(fixture.errors.isEmpty(), fixture.errors.toString());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void explicitStageBridgeOverloadCannotExecuteWithoutTheOriginalWorkerClaim(boolean suppliedBridge) {
+        ProcessWorkspaceRuntime runtime = new ProcessWorkspaceRuntime(mapper, directory.resolve("unclaimed-data").toString());
+        AtomicInteger modelCalls = new AtomicInteger();
+        Map<String, Object> bridge = suppliedBridge
+            ? obj("endpoint", "http://127.0.0.1:18765/api/mcp/stage-input/unclaimed", "token", "stage_" + "a".repeat(43)) : Map.of();
+
+        ApiException failure = assertThrows(ApiException.class, () -> runtime.runWithMcp(
+            obj("engine", "CODEX", "executable", "must-not-launch"), "", directory.toString(), "must not be dispatched",
+            false, List.of("**"), () -> false, ignored -> {}, () -> { modelCalls.incrementAndGet(); return true; },
+            List.of(), alias -> obj("state", "REJECTED"), bridge));
+
+        assertEquals(403, failure.status());
+        assertEquals(0, modelCalls.get());
+        assertFalse(runtime.available());
     }
 
     @ParameterizedTest
@@ -878,6 +1005,27 @@ class ProcessWorkspaceRuntimeTest {
                 } catch (java.io.IOException ignored) { }
             }
         }
+    }
+
+    private Path nativeCancellationFixture(String engine, Path evidence) throws Exception {
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        Path script = directory.resolve("native-cancel-" + engine + (windows ? ".ps1" : ".sh"));
+        Path javaExecutable = Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java");
+        Path fixtureClasses = Path.of(StageInputNativeCliFixture.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        Path mainClasses = Path.of(ProcessWorkspaceRuntime.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        String classPath = fixtureClasses + File.pathSeparator + mainClasses;
+        if (windows) {
+            Files.writeString(script, "\uFEFF$ErrorActionPreference = 'Stop'\n"
+                + "& '" + javaExecutable.toString().replace("'", "''") + "' -cp '" + classPath.replace("'", "''")
+                + "' dev.agentworkbench.StageInputNativeCliFixture '" + engine + "' '" + evidence.toString().replace("'", "''") + "' @args\n"
+                + "exit $LASTEXITCODE\n");
+        } else {
+            Files.writeString(script, "#!/bin/sh\nexec '" + javaExecutable.toString().replace("'", "'\\''") + "' -cp '"
+                + classPath.replace("'", "'\\''") + "' dev.agentworkbench.StageInputNativeCliFixture '" + engine + "' '"
+                + evidence.toString().replace("'", "'\\''") + "' \"$@\"\n");
+            Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------"));
+        }
+        return script;
     }
 
     private static void git(Path workspace, String... arguments) throws Exception {

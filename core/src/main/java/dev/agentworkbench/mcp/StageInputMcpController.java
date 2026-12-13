@@ -64,7 +64,13 @@ public class StageInputMcpController {
                 case "tools/list" -> obj("tools", List.of(obj("name", "stage_input", "description", "原调用批准的固定阶段输入",
                     "inputSchema", obj("type", "object", "properties", obj(), "required", List.of(), "additionalProperties", false),
                     "annotations", obj("readOnlyHint", true, "destructiveHint", false, "idempotentHint", true, "openWorldHint", false))));
-                case "tools/call" -> tool(request.get("params"), input);
+                case "tools/call" -> {
+                    Map<String, Object> toolResult = tool(request.get("params"), input);
+                    if (!registry.recordConsumption(authorization, id)) {
+                        throw new ApiException(403, "Stage input unavailable");
+                    }
+                    yield toolResult;
+                }
                 default -> throw new IllegalStateException("Unsupported method");
             };
             return ResponseEntity.ok(obj("jsonrpc", "2.0", "id", requestId, "result", result));

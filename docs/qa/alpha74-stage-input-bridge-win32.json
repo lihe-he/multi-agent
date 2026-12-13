@@ -1,0 +1,835 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.74",
+  "recordedAt": "2026-12-13T12:04:14+08:00",
+  "initialFocusedReceiptRecordedAt": "2026-12-12T17:47:12+08:00",
+  "platform": "win32",
+  "status": "LOCAL_COMBINED_VALIDATION_COMPLETE_COMMIT_CI_PENDING",
+  "parentCommit": "c065d75",
+  "scope": {
+    "productionFiles": [
+      "core/src/main/java/dev/agentworkbench/ProcessWorkspaceRuntime.java",
+      "core/src/main/java/dev/agentworkbench/WorkerProcessMain.java",
+      "core/src/main/java/dev/agentworkbench/runtime/WorkspaceRuntime.java",
+      "core/src/main/java/dev/agentworkbench/runtime/ModelCallObserver.java",
+      "core/src/main/java/dev/agentworkbench/runtime/NativeCliReceipt.java",
+      "core/src/main/java/dev/agentworkbench/mcp/StageInputMcpController.java",
+      "core/src/main/java/dev/agentworkbench/mcp/StageInputMcpRegistry.java",
+      "core/src/main/java/dev/agentworkbench/mcp/StageInputBridgeConfiguration.java",
+      "core/src/main/java/dev/agentworkbench/WorkbenchEngine.java"
+    ],
+    "testFiles": [
+      "core/src/test/java/dev/agentworkbench/StageInputNativeCliFixture.java",
+      "core/src/test/java/dev/agentworkbench/OfficialCodexStageInputTest.java",
+      "core/src/test/java/dev/agentworkbench/RuntimeIntegrationTest.java",
+      "core/src/test/java/dev/agentworkbench/ProcessWorkspaceRuntimeTest.java",
+      "core/src/test/java/dev/agentworkbench/mcp/StageInputBridgeConfigurationTest.java",
+      "core/src/test/java/dev/agentworkbench/mcp/StageInputMcpControllerTest.java",
+      "core/src/test/java/dev/agentworkbench/mcp/StageInputMcpRegistryTest.java",
+      "core/src/test/java/dev/agentworkbench/runtime/NativeCliReceiptTest.java",
+      "core/src/test/java/dev/agentworkbench/WorkerCallbackCancellationTest.java"
+    ],
+    "behavior": "Invocation-scoped stage_input MCP configuration, consumption receipt enforcement, and explicit native Codex/Claude adapter bridge through the actual Worker protocol",
+    "productEntryPoints": {
+      "workflowNativeStages": "UNAVAILABLE_API_ONLY",
+      "workflowRouteGate": "WorkflowCatalog.routeBlocker rejects every non-API workflow route.",
+      "workflowToolSession": "WorkflowCoordinator supplies AgentToolSession for node execution, and WorkspaceRuntime rejects that session for a native engine.",
+      "rootSourceInput": "WorkbenchEngine.prepareSource prepares SOURCE stage input only for API routes.",
+      "validatedScope": "Native adapter and actual Worker protocol with an explicit stage-input bridge. Product Workflow creation and execution with a native stage remain unavailable."
+    }
+  },
+  "validation": {
+    "javaHome": "JAVA_21_RUNTIME",
+    "javaVersion": "21",
+    "historicalFocusedResultsScope": "The focused results below predate the current Claude inline JSON, Codex sandbox and parser compatibility changes. They are retained as historical evidence.",
+    "focusedBridgeAndReceipt": {
+      "command": "mvn -Dtest=StageInputBridgeConfigurationTest,StageInputMcpRegistryTest,StageInputMcpControllerTest,NativeCliReceiptTest test",
+      "tests": 79,
+      "passed": 79,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "result": "BUILD_SUCCESS"
+    },
+    "workerRuntimeCompatibility": {
+      "command": "mvn -Dtest=ProcessWorkspaceRuntimeTest test",
+      "tests": 32,
+      "passed": 32,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "result": "BUILD_SUCCESS"
+    },
+    "nativeCliFixture": {
+      "command": "mvn -Dtest=RuntimeIntegrationTest#nativeCliMustConsumeTheExplicitStageInputBeforeItsSuccessCanBeAccepted test",
+      "tests": 4,
+      "passed": 4,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "result": "BUILD_SUCCESS"
+    },
+    "preFixFullCoreReports": {
+      "evidence": "core/target/surefire-reports TEST-*.xml with report modification times from 2026-12-12T18:18:29+08:00 through 2026-12-12T19:59:56+08:00",
+      "classes": 142,
+      "tests": 2039,
+      "passed": 2001,
+      "failed": 5,
+      "errors": 0,
+      "skipped": 33,
+      "failuresByClass": {
+        "WorkflowReflectionGateTest": 1,
+        "WorkflowStageMcpExecutionTest": 4
+      },
+      "result": "REPORTS_CONTAIN_FAILURES",
+      "scope": "Pre-fix test reports. The Maven terminal result and final-source validation must be recorded separately."
+    },
+    "executionHistory": [
+      {
+        "log": ".runtime/alpha74-sandbox-directed-01.log",
+        "processReceipt": ".runtime/alpha74-sandbox-directed-01.log.receipt.json",
+        "finishedAt": "2026-12-13T09:08:56.5581018+08:00",
+        "tests": 2,
+        "passed": 1,
+        "failed": 0,
+        "errors": 1,
+        "skipped": 0,
+        "result": "BUILD_FAILURE",
+        "cause": "Claude help 预检在测试源码编译成功后失败。最初将问题归因于 fixture 的 @(ConvertFrom-Json) 参数处理，调整后 verify-02 仍出现相同错误。后续独立诊断确认原外层 PowerShell 包装器挂起且没有 help 输出，相同生产 inner 命令独立运行及 Java 原参数转发均成功，底层阻塞原因未进一步确认。",
+        "diagnosticScope": "原失败工作区保留 help 包装器记录，原异常没有保存实际 help 结果。后续诊断与两个完整测试类的重跑另列，原批次仍为 1 通过、1 错误。"
+      },
+      {
+        "log": ".runtime/alpha74-official-codex-directed-01.log",
+        "processReceipt": ".runtime/alpha74-official-codex-directed-01.log.receipt.json",
+        "finishedAt": "2026-12-13T09:16:03.5664657+08:00",
+        "tests": 63,
+        "passed": 62,
+        "failed": 0,
+        "errors": 1,
+        "skipped": 0,
+        "result": "BUILD_FAILURE",
+        "cause": "OfficialCodexStageInputTest failed before CLI execution because toRealPath on the WindowsApps executable returned AccessDeniedException. The other 62 receipt and Worker compatibility tests passed."
+      },
+      {
+        "log": ".runtime/alpha74-official-and-sandbox-directed-02.log",
+        "processReceipt": ".runtime/alpha74-official-and-sandbox-directed-02.log.receipt.json",
+        "finishedAt": "2026-12-13T09:19:22.8938349+08:00",
+        "tests": 3,
+        "passed": 2,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0,
+        "result": "BUILD_FAILURE",
+        "cause": "Official Codex reached stage_input but its shell command failed. The parser classified a startup diagnostic as INVALID_ITEM_SEQUENCE, preserving UNKNOWN. Both sandbox-wrapper regression tests passed.",
+        "officialEvidence": {
+          "path": ".runtime/alpha74-official-codex-evidence-attempt-02.json",
+          "recordedAt": "2026-12-13T01:19:12.712085300Z",
+          "version": "codex-cli 0.177.1",
+          "executableSha256": "c30054e1e11e6362f1f4f30ae50b0100cfc37fc5c5ff47a81ba541532fbbd8ef",
+          "provider": "LOCAL_DETERMINISTIC_RESPONSES",
+          "providerBinding": "TEST_FORWARDING_LAUNCHER",
+          "strictOsSandboxValidated": false,
+          "stageInputConsumed": true,
+          "providerRequests": 3,
+          "status": "UNKNOWN",
+          "stageResultExists": false
+        }
+      },
+      {
+        "log": ".runtime/alpha74-official-and-receipt-directed-03.log",
+        "processReceipt": ".runtime/alpha74-official-and-receipt-directed-03.log.receipt.json",
+        "finishedAt": "2026-12-13T09:27:33.9530408+08:00",
+        "tests": 67,
+        "passed": 66,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0,
+        "result": "BUILD_FAILURE",
+        "passedGroups": {
+          "NativeCliReceiptTest": 64,
+          "ProcessWorkspaceRuntimeTest": 2
+        },
+        "cause": "The official Codex protocol reached TURN_COMPLETED after the parser compatibility fix, but shell execution returned an approval request failure and stage-result.txt was absent. The delivery assertion failed.",
+        "officialEvidence": {
+          "path": ".runtime/alpha74-official-codex-evidence-attempt-03.json",
+          "recordedAt": "2026-12-13T01:27:33.475436Z",
+          "version": "codex-cli 0.177.1",
+          "executableSha256": "c30054e1e11e6362f1f4f30ae50b0100cfc37fc5c5ff47a81ba541532fbbd8ef",
+          "provider": "LOCAL_DETERMINISTIC_RESPONSES",
+          "providerBinding": "TEST_FORWARDING_LAUNCHER",
+          "strictOsSandboxValidated": false,
+          "stageInputConsumed": true,
+          "providerRequests": 3,
+          "status": "SUCCEEDED",
+          "nativeReceiptState": "SUCCEEDED",
+          "nativeReceiptReason": "TURN_COMPLETED",
+          "testOutcome": "FAILED",
+          "stageResultExists": false,
+          "shellFunctionOutput": "exec_command failed: CreateProcess { message: \"Rejected(\\\"approval request failed\\\")\" }",
+          "scope": "SUCCEEDED is the CLI protocol terminal state. The independent file-delivery assertion failed."
+        }
+      },
+      {
+        "log": ".runtime/alpha74-cancellation-and-receipt-directed-06.log",
+        "processReceipt": ".runtime/alpha74-cancellation-and-receipt-directed-06.log.receipt.json",
+        "finishedAt": "2026-12-13T09:48:16.4285050+08:00",
+        "exitCode": 0,
+        "tests": 69,
+        "passed": 69,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "result": "BUILD_SUCCESS",
+        "passedGroups": {
+          "NativeCliReceiptTest": 64,
+          "ProcessWorkspaceRuntimeTest": 5
+        },
+        "workerCoverage": {
+          "actualWorkerNativeCancellation": 2,
+          "explicitBridgeOverload": 2,
+          "apiStageInputCompatibility": 1
+        },
+        "behavior": "The actual Worker cancellation tests use Codex and Claude protocol fixtures and preserve the original process birth identity, closed streams, CANCELLED receipt and stage-input digest, original lease release, and one CANCEL followed by one RELEASE. WorkspaceRuntime preserves cancellation when the original process exits before waitFor returns.",
+        "scope": "该批次为 69/69。随后取消用例改用 ManagedProcessLedger 核对原进程身份，第 08 批通过对应两项实际 Worker 取消场景。verify-02 全量失败及后续两类完整重跑各自留证。"
+      },
+      {
+        "log": ".runtime/alpha74-official-codex-directed-07.log",
+        "processReceipt": ".runtime/alpha74-official-codex-directed-07.log.receipt.json",
+        "finishedAt": "2026-12-13T09:50:27.7103341+08:00",
+        "exitCode": 1,
+        "sourceSha256": "3651219152f9992e634343949df1d422c8002ac93aa5432c00ae385e718ea4ce",
+        "tests": 1,
+        "passed": 0,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0,
+        "testElapsedSeconds": 15.02,
+        "result": "BUILD_FAILURE",
+        "cause": "The Windows unelevated backend refused split writable root sets. The fixture returned after approximately 15 seconds with a missing target file. The native process exited 0, but outputComplete and streamsComplete were false, so the runtime preserved UNKNOWN/INCOMPLETE_STREAMS.",
+        "officialEvidence": {
+          "path": ".runtime/alpha74-official-codex-evidence-attempt-07.json",
+          "recordedAt": "2026-12-13T01:50:27.000211900Z",
+          "version": "codex-cli 0.177.1",
+          "executableSha256": "c30054e1e11e6362f1f4f30ae50b0100cfc37fc5c5ff47a81ba541532fbbd8ef",
+          "referenceSourceCommit": "68bee04c62461278e97c4b88a9b04770aaa8539b",
+          "referenceSourceVersion": "0.177.1",
+          "provider": "LOCAL_DETERMINISTIC_RESPONSES",
+          "providerBinding": "TEST_FORWARDING_LAUNCHER",
+          "strictOsSandboxValidated": false,
+          "temporaryEnvironment": {
+            "TMP": "C:\\Users\\ZENGQI~1\\AppData\\Local\\Temp\\junit-12086193719240374016\\cli-temp",
+            "TEMP": "C:\\Users\\ZENGQI~1\\AppData\\Local\\Temp\\junit-12086193719240374016\\cli-temp",
+            "TMPDIR": "C:\\Users\\ZENGQI~1\\AppData\\Local\\Temp\\junit-12086193719240374016\\cli-temp"
+          },
+          "windowsSandboxMode": "unelevated",
+          "windowsSandboxSelectionLineCount": 2,
+          "windowsSandboxStartLineObserved": false,
+          "stageInputConsumed": true,
+          "providerRequests": 3,
+          "testOutcome": "FAILED",
+          "status": "UNKNOWN",
+          "nativeReceiptState": "UNKNOWN",
+          "nativeReceiptReason": "INCOMPLETE_STREAMS",
+          "nativeProcessExitCode": 0,
+          "streamsComplete": false,
+          "outputComplete": false,
+          "stageResultExists": false,
+          "shellFunctionOutput": "exec_command failed: CreateProcess { message: \"UnsupportedOperation(\\\"windows unelevated restricted-token sandbox cannot enforce split writable root sets directly; refusing to run unsandboxed\\\")\" }",
+          "scope": "The fixture completed before its 90-second deadline. The backend refusal, missing file and incomplete-stream receipt are retained separately."
+        }
+      },
+      {
+        "log": ".runtime/alpha74-official-and-final-bridge-directed-08.log",
+        "processReceipt": ".runtime/alpha74-official-and-final-bridge-directed-08.log.receipt.json",
+        "finishedAt": "2026-12-13T09:58:21.4212994+08:00",
+        "exitCode": 0,
+        "sourceSha256": "637266a5123582d537b812796fc6de22652a9f5a5a4489370729fd492945019a",
+        "tests": 71,
+        "passed": 71,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "result": "BUILD_SUCCESS",
+        "passedGroups": {
+          "OfficialCodexStageInputTest": 1,
+          "ProcessWorkspaceRuntimeTest": 2,
+          "NativeCliReceiptTest": 64,
+          "RuntimeIntegrationTest": 4
+        },
+        "officialTestClassElapsedSeconds": 3.423,
+        "behavior": "Official Codex consumed stage_input and passed its file-content assertion. The actual Worker Codex/Claude cancellation cases, native receipt cases, and native bridge fixture cases passed. The bridge fixture compares captured stdin bytes, SHA-256 and preview with the recorded actual nativePrompt input metadata.",
+        "officialEvidence": {
+          "path": ".runtime/alpha74-official-codex-evidence-attempt-08.json",
+          "recordedAt": "2026-12-13T01:57:59.142104500Z",
+          "version": "codex-cli 0.177.1",
+          "executableSha256": "c30054e1e11e6362f1f4f30ae50b0100cfc37fc5c5ff47a81ba541532fbbd8ef",
+          "referenceSourceCommit": "68bee04c62461278e97c4b88a9b04770aaa8539b",
+          "referenceSourceVersion": "0.177.1",
+          "provider": "LOCAL_DETERMINISTIC_RESPONSES",
+          "providerBinding": "TEST_FORWARDING_LAUNCHER",
+          "strictOsSandboxValidated": false,
+          "temporaryEnvironment": {
+            "TMP": "C:\\Users\\ZENGQI~1\\AppData\\Local\\Temp\\junit-5023938327474986226\\workspace\\cli-temp",
+            "TEMP": "C:\\Users\\ZENGQI~1\\AppData\\Local\\Temp\\junit-5023938327474986226\\workspace\\cli-temp",
+            "TMPDIR": "C:\\Users\\ZENGQI~1\\AppData\\Local\\Temp\\junit-5023938327474986226\\workspace\\cli-temp"
+          },
+          "windowsSandboxMode": "unelevated",
+          "windowsSandboxSelectionLineCount": 2,
+          "windowsSandboxStartLineObserved": true,
+          "windowsSandboxSuccessLineObserved": true,
+          "stageInputConsumed": true,
+          "providerRequests": 3,
+          "testOutcome": "PASSED",
+          "status": "SUCCEEDED",
+          "nativeReceiptState": "SUCCEEDED",
+          "nativeReceiptReason": "TURN_COMPLETED",
+          "nativeProcessExitCode": 0,
+          "shellExitCode": 0,
+          "streamsComplete": true,
+          "outputComplete": true,
+          "cliSandboxMode": "workspace-write",
+          "stageResultExists": true,
+          "stageResultContentAssertion": "PASSED",
+          "shellTokenInheritanceAssertion": "PASSED",
+          "fixtureConfiguration": {
+            "testSource": "core/src/test/java/dev/agentworkbench/OfficialCodexStageInputTest.java",
+            "testSourceSha256": "637266a5123582d537b812796fc6de22652a9f5a5a4489370729fd492945019a",
+            "temporaryDirectory": "workspace/cli-temp",
+            "sandbox_workspace_write.exclude_tmpdir_env_var": true,
+            "sandbox_workspace_write.exclude_slash_tmp": true,
+            "source": "Configuration is read from the test source whose SHA-256 matches the execution receipt and the verify-02 input manifest. The two exclude settings are source-bound fixture configuration, with the original runtime evidence preserved."
+          },
+          "scope": "Official Windows Codex through the test forwarding launcher and deterministic local Responses provider. Authenticated live vendor requests, official Claude, strict workbench OS sandbox and product native Workflow remain unverified."
+        }
+      }
+    ],
+    "fullCoreExecutionHistory": [
+      {
+        "log": ".runtime/alpha74-full-core-verify-01.log",
+        "processReceipt": ".runtime/alpha74-full-core-verify-01.log.receipt.json",
+        "interruptionEvidence": ".runtime/alpha74-full-core-verify-01-interrupted.json",
+        "finishedAt": "2026-12-13T09:46:32.7382680+08:00",
+        "interruptionRecordedAt": "2026-12-13T09:46:40.6094726+08:00",
+        "exitCode": 1,
+        "completedTests": 40,
+        "passed": 40,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "mavenResult": "BUILD_FAILURE",
+        "result": "INTERRUPTED_SOURCE_CHANGED",
+        "cause": "The coordinating agent intentionally stopped the original processes because source changed after compilation. Interruption evidence records no remaining original processes.",
+        "surefireDiagnostic": "The forked VM terminated without properly saying goodbye. AgentDefinitionTrialsTest is listed under Crashed tests.",
+        "scope": "The fork termination follows the intentional stop. Forty completed tests passed. A test assertion failure and a complete-suite conclusion have not been established for this execution."
+      },
+      {
+        "log": ".runtime/alpha74-full-core-verify-02.log",
+        "command": "mvn -B -ntp verify",
+        "inputManifest": ".runtime/alpha74-full-core-verify-02-inputs.json",
+        "inputManifestRecordedAt": "2026-12-13T09:59:26.9365111+08:00",
+        "inputCount": 336,
+        "result": "BUILD_FAILURE",
+        "observedSuites": [
+          {
+            "class": "RuntimeIntegrationTest",
+            "tests": 64,
+            "failed": 0,
+            "errors": 1,
+            "skipped": 1,
+            "method": "claudeStageBridgeRetainsInlineConfigThroughTheAllowedSandboxWrapper",
+            "elapsedSeconds": 15.17,
+            "diagnostic": "原 Claude help 预检报告缺少 --mcp-config、--strict-mcp-config、--restricted 和 --allowedTools，原执行未保留实际 help 结果。后续独立诊断与原命令转发修正见 correctedTestClassesRegression。"
+          },
+          {
+            "class": "WorkerCallbackCancellationTest",
+            "tests": 6,
+            "failed": 2,
+            "errors": 0,
+            "skipped": 0,
+            "methods": [
+              "cancellationBeforeSendingDoesNotConsumeACallbackSequenceOrSendARequest",
+              "cancelledSentLogKeepsItsReplyAheadOfTheOriginalModelEndObservation"
+            ],
+            "diagnostic": "原测试预期取消前发送 LOG 抛出 CancellationException、已发送 LOG 抛出 ExecutionException，两项均未抛出。生产允许 LOG 作为取消收尾，后续仅修正测试预期并完整重跑该类。"
+          }
+        ],
+        "scope": "第 08 批之后以冻结的 336 项输入执行完整 verify，期间输入无变化或新增。该次自然退出码 1 的原全量失败结果保留。后续仅修改两个测试源并分别完整重跑对应两类，组合覆盖与最终打包另列。",
+        "processReceipt": ".runtime/alpha74-full-core-verify-02.log.receipt.json",
+        "startedAt": "2026-12-13T09:59:26.9558403+08:00",
+        "finishedAt": "2026-12-13T11:43:05.1000243+08:00",
+        "exitCode": 1,
+        "naturalExit": true,
+        "classes": 143,
+        "tests": 2058,
+        "passed": 2021,
+        "failed": 2,
+        "errors": 1,
+        "skipped": 34,
+        "changedInputs": [],
+        "newInputs": [],
+        "fullVerifyPassed": false,
+        "archiveManifest": {
+          "path": ".runtime/alpha74-full-core-verify-02-evidence/archive-manifest.json",
+          "bytes": 270047,
+          "sha256": "5337bae1f9fda4a89ec1d5378d9d3d8230db26283267f5cac9748e38df5f2988"
+        },
+        "archiveScope": "归档保留原进程回执、日志、输入清单、Surefire 报告、编译产物与资源清单。writtenWithinExecution 按原写入时间标识本次报告，较早 dump 继续作为历史证据保留。"
+      }
+    ],
+    "isolatedOfficialExecutionHistory": [
+      {
+        "attempt": "04",
+        "runner": ".runtime/alpha74-official-isolated-04/OfficialCodexIsolatedRunner.java",
+        "processReceipt": ".runtime/alpha74-official-isolated-04/execution-receipt.json",
+        "finishedAt": "2026-12-13T09:36:16.5708906+08:00",
+        "exitCode": 1,
+        "sourceSha256": "939d48ef62cf5ab90960ac95a1ec925ca736ea864ad3ddc33d26b2e395eb74e3",
+        "productionClasses": "core/target/classes after directed round 03",
+        "result": "FIXTURE_HARNESS_FAILURE",
+        "cause": "The temporary isolated runner created a relative workspace path. Help preflight failed before official task execution. This harness failure was corrected by using an absolute temporary path for attempt 05.",
+        "officialEvidence": {
+          "path": ".runtime/alpha74-official-isolated-04/target/official-codex-stage-input-evidence.json",
+          "recordedAt": "2026-12-13T01:36:16.056834100Z",
+          "version": "codex-cli 0.177.1",
+          "executableSha256": "c30054e1e11e6362f1f4f30ae50b0100cfc37fc5c5ff47a81ba541532fbbd8ef",
+          "testOutcome": "FAILED",
+          "status": "NOT_RETURNED",
+          "stageInputConsumed": false,
+          "providerRequests": 0,
+          "stageResultExists": false,
+          "windowsSandboxSelectionObserved": false,
+          "strictOsSandboxValidated": false
+        }
+      },
+      {
+        "attempt": "05",
+        "runner": ".runtime/alpha74-official-isolated-05/OfficialCodexIsolatedRunner.java",
+        "processReceipt": ".runtime/alpha74-official-isolated-05/execution-receipt.json",
+        "finishedAt": "2026-12-13T09:38:48.5126135+08:00",
+        "exitCode": 1,
+        "sourceSha256": "939d48ef62cf5ab90960ac95a1ec925ca736ea864ad3ddc33d26b2e395eb74e3",
+        "productionClasses": "core/target/classes after directed round 03",
+        "result": "DEADLINE_WITH_INCOMPLETE_STREAMS",
+        "cause": "After correcting the runner to use an absolute temporary path, the new official test selected the Windows unelevated backend. MCP completed and the provider received two requests. The 90-second deadline expired with incomplete streams and no stage-result.txt.",
+        "officialEvidence": {
+          "path": ".runtime/alpha74-official-isolated-05/target/official-codex-stage-input-evidence.json",
+          "recordedAt": "2026-12-13T01:38:48.227013800Z",
+          "version": "codex-cli 0.177.1",
+          "executableSha256": "c30054e1e11e6362f1f4f30ae50b0100cfc37fc5c5ff47a81ba541532fbbd8ef",
+          "referenceSourceCommit": "68bee04c62461278e97c4b88a9b04770aaa8539b",
+          "referenceSourceVersion": "0.177.1",
+          "provider": "LOCAL_DETERMINISTIC_RESPONSES",
+          "providerBinding": "TEST_FORWARDING_LAUNCHER",
+          "strictOsSandboxValidated": false,
+          "windowsSandboxMode": "unelevated",
+          "windowsSandboxSelectionLineCount": 2,
+          "windowsSandboxStartLineObserved": true,
+          "shellSpawnCompleted": "UNVERIFIED",
+          "mcpMethods": [
+            "initialize",
+            "notifications/initialized",
+            "tools/list",
+            "tools/call"
+          ],
+          "stageInputConsumed": true,
+          "providerRequests": 2,
+          "testOutcome": "FAILED",
+          "status": "UNKNOWN",
+          "nativeReceiptState": "UNKNOWN",
+          "nativeReceiptReason": "INCOMPLETE_STREAMS",
+          "streamsComplete": false,
+          "outputComplete": false,
+          "stageResultExists": false,
+          "scope": "Sandbox diagnostics record two unelevated selections and a PowerShell START line. Actual shell spawn completion and file delivery remain unverified."
+        }
+      }
+    ],
+    "reviewFindings": [
+      {
+        "component": "Worker cancellation protocol",
+        "finding": "STAGE_INPUT_STATUS and LOG closing messages were missing from the post-CANCEL exemption.",
+        "status": "FIXED_DIRECTED_AND_COMPLETE_AFFECTED_CLASS_REGRESSIONS_PASSED",
+        "correction": "Both closing messages are exempt from the post-CANCEL current-claim gate. WorkspaceRuntime also preserves cancellation after a confirmed fast process exit.",
+        "evidence": "第 06 批 69/69、第 08 批两个实际原生 Worker 取消场景通过。verify-02 原两项旧测试预期失败保留，随后仅修正 WorkerCallbackCancellationTest 预期并完整重跑该类 6/6，通过原请求、回调顺序和待处理请求断言。"
+      },
+      {
+        "component": "Native prompt input audit",
+        "finding": "The native bridge instruction was appended after the input metadata had been recorded.",
+        "status": "FIXED_DIRECTED_08_AND_COMPLETE_AFFECTED_CLASS_REGRESSION_PASSED",
+        "correction": "The actual nativePrompt is constructed before beginCall. Input bytes, digest and preview are calculated from the same text sent to the CLI stdin.",
+        "evidence": "第 08 批四项原生桥用例逐项比对实际 stdin 的字节数、摘要和预览。后续 RuntimeIntegrationTest 全类 64 项中 63 通过、1 条件跳过，零失败和错误。"
+      }
+    ],
+    "finalProductionReview": {
+      "result": "NO_PRODUCTION_CODE_BLOCKER_FOUND_WITHIN_ALPHA74_SCOPE",
+      "reviewedAt": "2026-12-13T03:53:56.831075+00:00",
+      "reviewer": "official_codex_test",
+      "baseCommit": "c065d753f44246b29bb16f426b5f69d1318922a3",
+      "reviewMode": "READ_ONLY_PRODUCTION_DIFF_AND_RELATED_ENTRY_POINTS",
+      "reviewReceipt": {
+        "path": ".runtime/a74-help-diagnostic/staging/alpha74-production-review.json",
+        "bytes": 4942,
+        "sha256": "c59bf4b2ba55f504c33b00b31d556e5a7373e14e91abf463e50afcf9abcee6a8"
+      },
+      "productionFiles": [
+        {
+          "path": "core/src/main/java/dev/agentworkbench/ProcessWorkspaceRuntime.java",
+          "sha256": "d052763a9e658647d84d6d453b1b14738dda0fd1ceb9c8275d3ca4f32021b6cb"
+        },
+        {
+          "path": "core/src/main/java/dev/agentworkbench/WorkbenchEngine.java",
+          "sha256": "8ebcb1e946abb19d733f2f7dff2b78b1aaedd737d941f1096455db83a128cba1"
+        },
+        {
+          "path": "core/src/main/java/dev/agentworkbench/WorkerProcessMain.java",
+          "sha256": "23e832247896a19af1339471dfdfed975a852e34188945ce2fca016a170660e6"
+        },
+        {
+          "path": "core/src/main/java/dev/agentworkbench/mcp/StageInputBridgeConfiguration.java",
+          "sha256": "70d21ba0a0de88653a09df20825ec0571c4a8afec01b40442955d351f1eba694"
+        },
+        {
+          "path": "core/src/main/java/dev/agentworkbench/mcp/StageInputMcpController.java",
+          "sha256": "a7e4c8ba5ab76c24c135e1f932af1b1aa8580a4e8874fa87ea88fb4ef3675b92"
+        },
+        {
+          "path": "core/src/main/java/dev/agentworkbench/mcp/StageInputMcpRegistry.java",
+          "sha256": "7a44550be6870c1a3e9a782d3016ffc361e941ac70a3b24f1cae50c10ba3832a"
+        },
+        {
+          "path": "core/src/main/java/dev/agentworkbench/runtime/ModelCallObserver.java",
+          "sha256": "c399599291949e7a2c42ecdcb3f4e823ba92fa297d61588b843aac7d1c07947b"
+        },
+        {
+          "path": "core/src/main/java/dev/agentworkbench/runtime/NativeCliReceipt.java",
+          "sha256": "0e4a82fe8eef561f4e787227234a7ab8d814118f4d9b237b1b745af9b87ec32b"
+        },
+        {
+          "path": "core/src/main/java/dev/agentworkbench/runtime/WorkspaceRuntime.java",
+          "sha256": "084cb6991b82ad9a3e6242057b61401e100e8461488da766c4b8298bce9c67dd"
+        }
+      ],
+      "sourceManifestFormat": "sorted path + TAB + lowercase SHA256 + LF",
+      "sourceManifestSha256": "13cb25f9851c2740075ad3760e3606d807110c5bea40249dd7672514691bef82",
+      "productionDiffSha256": "78d7b1a16b77fee716aedbdc9e9cf97341c0a932ca8b74aeb628c31f474294c9",
+      "earlierReportedResult": "NO_REMAINING_BLOCKERS_REPORTED",
+      "testsExecutedByReviewer": false,
+      "productionSourceEditedByReviewer": false,
+      "scope": "只读检查九个生产文件差异及相关入口，结论为 alpha.74 范围内未发现生产代码阻断。审查保留原全量失败、两类重跑、最终 JAR 验收及准确提交 CI 各自的证据边界。原生 Workflow、根原生 SOURCE 输入、真实供应商、官方 Claude、直接生产 exe 验收和严格 OS 沙箱完整验收继续实施。",
+      "reviewHistory": [
+        {
+          "phase": "BEFORE_FULL_VERIFY_02",
+          "result": "NO_REMAINING_BLOCKERS_REPORTED"
+        },
+        {
+          "phase": "AFTER_FULL_VERIFY_02_FAILURE",
+          "result": "FULL_VERIFY_FAILURES_REQUIRED_REVIEW"
+        },
+        {
+          "phase": "FINAL_PRODUCTION_DIFF_REVIEW",
+          "result": "NO_PRODUCTION_CODE_BLOCKER_FOUND_WITHIN_ALPHA74_SCOPE",
+          "reviewedAt": "2026-12-13T03:53:56.831075+00:00"
+        }
+      ]
+    },
+    "officialDiagnosticNotes": [
+      {
+        "command": "codex sandbox windows --help",
+        "result": "COMMAND_MISUSE",
+        "diagnostic": "Codex 0.177.1 on Windows has no windows subcommand under sandbox. The word windows was interpreted as the program to launch and produced error 2. Correct codex sandbox --help completed successfully.",
+        "scope": "Read-only diagnostic reported by the official-CLI review agent. This result supplies command usage information, with backend execution capability still under investigation."
+      },
+      {
+        "attempt": "05",
+        "referenceSourceCommit": "68bee04c62461278e97c4b88a9b04770aaa8539b",
+        "sourceUrls": [
+          "https://github.com/openai/codex/blob/68bee04c62461278e97c4b88a9b04770aaa8539b/codex-rs/windows-sandbox-rs/src/spawn_prep.rs#L111",
+          "https://github.com/openai/codex/blob/68bee04c62461278e97c4b88a9b04770aaa8539b/codex-rs/windows-sandbox-rs/src/unified_exec/backends/legacy.rs#L346"
+        ],
+        "diagnostic": "The exact 0.177.1 spawn_prep.rs writes START at line 111 before token, ACL, desktop and CreateProcess work. Capability SID records contain workspace and system-TEMP SIDs, while the inspected directories have no matching SID ACL entries.",
+        "blockingLocation": "UNCONFIRMED",
+        "scope": "Source and ACL observations reported by the official-CLI review agent. The precise blocking operation and successful shell creation remain unverified."
+      }
+    ],
+    "webProductionBuild": {
+      "result": "PASSED",
+      "script": "web/package.json scripts.build = tsc -b && vite build",
+      "warning": "Vite reported the standard chunk-size warning.",
+      "evidence": "Completed build reported by the coordinating agent. UI interaction tests are outside this build result."
+    },
+    "versionConsistency": {
+      "command": "npm run verify:version",
+      "result": "PASSED",
+      "evidence": "Completed check reported by the coordinating agent."
+    },
+    "parentCommitCi": {
+      "version": "0.2.0-alpha.73",
+      "commit": "c065d753f44246b29bb16f426b5f69d1318922a3",
+      "runId": 48924902942,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/48924902942",
+      "overallConclusion": "SUCCESS",
+      "source": "Public GitHub run HTML identifying the exact commit and overall successful conclusion.",
+      "jobDetails": "PUBLIC_JOB_CONCLUSIONS_VERIFIED",
+      "jobs": [
+        {
+          "id": 150473145212,
+          "name": "verify (ubuntu-latest)",
+          "url": "https://github.com/lihe-he/multi-agent/actions/runs/48924902942/job/150473145212",
+          "conclusion": "SUCCESS"
+        },
+        {
+          "id": 150473145472,
+          "name": "verify (macos-latest)",
+          "url": "https://github.com/lihe-he/multi-agent/actions/runs/48924902942/job/150473145472",
+          "conclusion": "SUCCESS"
+        },
+        {
+          "id": 150473145553,
+          "name": "verify (windows-latest)",
+          "url": "https://github.com/lihe-he/multi-agent/actions/runs/48924902942/job/150473145553",
+          "conclusion": "SUCCESS"
+        }
+      ],
+      "jobEvidence": "Each public job HTML identifies the selected verify job, exact commit, and completed-successfully status. Step-level test totals, raw job logs, and artifact bytes were not inspected.",
+      "scope": "The run validates the alpha.73 commit. The alpha.74 exact-commit CI result remains pending."
+    },
+    "currentSource": {
+      "focusedRegression": "DIRECTED_08_PASSED_71_OF_71",
+      "fullCoreRegression": "VERIFY_02_NATURALLY_FAILED_2058_TESTS",
+      "fullCoreRegressionLog": ".runtime/alpha74-full-core-verify-02.log",
+      "fullCoreRegressionInputs": ".runtime/alpha74-full-core-verify-02-inputs.json",
+      "fullCoreRegressionScope": "原全量 2,058 项中 2,021 通过、2 失败、1 错误、34 跳过，336 项输入保持，自然退出码 1。随后仅两个测试源变化，受影响两类完整重跑 70 项中 69 通过、1 跳过，自然退出码 0。",
+      "combinedCoreCoverage": "143_SUITES_2058_CASES_2024_PASSED_34_SKIPPED_FROM_TWO_BATCHES",
+      "fullVerifyPassed": false,
+      "singleCompletePassingRun": false,
+      "cleanBuild": false,
+      "productionInputsUnchangedSinceFullVerify02": true,
+      "finalBuild": "SKIP_TESTS_PACKAGE_PASSED",
+      "finalJarSha256": "d8d41d8924d1bc8bf550d9137327183f39cbe63a60c29bc2858ecec3c8a8020d",
+      "finalJarBytes": 45419675,
+      "finalJarProtocolSmoke": "PASSED_41_OF_41_SAME_JAR_NATURAL_EXIT_0",
+      "finalProductionReview": "NO_PRODUCTION_CODE_BLOCKER_FOUND_WITHIN_ALPHA74_SCOPE",
+      "officialCli": "DIRECTED_08_OFFICIAL_CODEX_LOCAL_PROVIDER_PASSED",
+      "exactCommitCi": "PENDING_COMMIT_AND_CI",
+      "milestonesM0ThroughM3": "0/4"
+    },
+    "correctedTestClassesRegression": {
+      "result": "BUILD_SUCCESS",
+      "command": "mvn -B -ntp -Dtest=RuntimeIntegrationTest,WorkerCallbackCancellationTest test",
+      "log": ".runtime/alpha74-corrected-test-classes-01.log",
+      "processReceipt": ".runtime/alpha74-corrected-test-classes-01.log.receipt.json",
+      "inputManifest": ".runtime/alpha74-corrected-test-classes-01.log.inputs.json",
+      "archiveManifest": {
+        "path": ".runtime/alpha74-corrected-test-classes-01-evidence/archive-manifest.json",
+        "bytes": 6790,
+        "sha256": "3c639ae2b7e2a055ece34a156445020b5da0510f507e5e02df57a7d12f8af777"
+      },
+      "startedAt": "2026-12-13T11:47:18.7707073+08:00",
+      "finishedAt": "2026-12-13T11:48:54.8408625+08:00",
+      "exitCode": 0,
+      "naturalExit": true,
+      "inputCount": 336,
+      "changedInputs": [],
+      "newInputs": [],
+      "tests": 70,
+      "passed": 69,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 1,
+      "productionInputsUnchangedSinceFullVerify02": true,
+      "sourceCorrections": [
+        {
+          "path": "core/src/test/java/dev/agentworkbench/RuntimeIntegrationTest.java",
+          "sha256": "c775045f8ae3fced7dd741abffa5ab18a2a44001dffe7f92de8c2ed9ccec0fda",
+          "correction": "Windows fixture 改用 Java ProcessBuilder 按原参数列表启动相同命令，继承原会话管道。原外层 PowerShell 的嵌套启动方式不再承担 fixture 转发。",
+          "diagnosticEvidence": [
+            {
+              "path": ".runtime/a74-help-diagnostic/original-nested-wrapper.json",
+              "timedOut": true,
+              "elapsedSeconds": 18.109,
+              "helpOutputObserved": false
+            },
+            {
+              "path": ".runtime/a74-help-diagnostic/direct-production-inner-help.json",
+              "timedOut": false,
+              "exitCode": 0,
+              "elapsedSeconds": 0.482,
+              "helpOutputComplete": true
+            },
+            {
+              "path": ".runtime/a74-help-diagnostic/java-forward-original-command.json",
+              "timedOut": false,
+              "exitCode": 0,
+              "elapsedSeconds": 1.314,
+              "helpOutputComplete": true
+            }
+          ],
+          "diagnosticLimit": "原外层包装器挂起已复现，Java 转发保留原命令并返回完整 help。底层编码或阻塞原因未进一步确认。"
+        },
+        {
+          "path": "core/src/test/java/dev/agentworkbench/WorkerCallbackCancellationTest.java",
+          "sha256": "3e2756cb318f797e395c091a153fd6fa860d8b9abf0333ca190d226171e637cc",
+          "correction": "第一项以 CHECK_CURRENT 核对取消后的新增动作拒绝及零序号消耗。第二项接受 LOG 收尾正常返回，继续核对原 MODEL_END、UNKNOWN 观察、原请求身份、完整回调顺序及无待处理请求。"
+        }
+      ],
+      "suites": [
+        {
+          "class": "dev.agentworkbench.RuntimeIntegrationTest",
+          "tests": 64,
+          "passed": 63,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 1,
+          "reportSha256": "8a48c22e5f321236c5cd075284d56de2ac627b3884efbff0a6fa2249d2642f1d"
+        },
+        {
+          "class": "dev.agentworkbench.WorkerCallbackCancellationTest",
+          "tests": 6,
+          "passed": 6,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "reportSha256": "59a4bc5f168b346a5541cbd9fd7a1f6fad36d89704fe2d6c6a1d4b6899f9a8c5"
+        }
+      ],
+      "skippedScope": "RuntimeIntegrationTest 的 POSIX 可执行权限用例在 Windows 条件跳过，原用例身份保持。",
+      "scope": "两个受影响测试类均完整执行，70 项含 1 条件跳过。该批零失败和错误，生产源码及资源保持原全量输入。"
+    },
+    "combinedCoreCoverage": {
+      "result": "PASSED_COMBINED_CASE_COVERAGE",
+      "audit": {
+        "path": ".runtime/alpha74-final-jar-composite-audit-01.json",
+        "bytes": 979182,
+        "sha256": "c8f982cc1c40d8326b492c6022ed96978da989ae52a2c27939e800093f34706a"
+      },
+      "auditType": "COMBINED_REPORTS_AND_PACKAGED_JAR",
+      "derivedFromTwoBatches": true,
+      "classes": 143,
+      "tests": 2058,
+      "passed": 2024,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 34,
+      "fullVerifyPassed": false,
+      "singleCompletePassingRun": false,
+      "cleanBuild": false,
+      "productionInputsUnchanged": true,
+      "replacements": [
+        {
+          "suite": "dev.agentworkbench.RuntimeIntegrationTest",
+          "originalReportSha256": "823745f51e562eb5eebf1530b9a4c7be67c84bf3296c67fd5f51936f10a9968b",
+          "correctedReportSha256": "8a48c22e5f321236c5cd075284d56de2ac627b3884efbff0a6fa2249d2642f1d"
+        },
+        {
+          "suite": "dev.agentworkbench.WorkerCallbackCancellationTest",
+          "originalReportSha256": "8325af803edf68f05a76acb9a8dd790283248c463eeb0040631540cfa5ea7528",
+          "correctedReportSha256": "59a4bc5f168b346a5541cbd9fd7a1f6fad36d89704fe2d6c6a1d4b6899f9a8c5"
+        }
+      ],
+      "scope": "按原测试套件及用例身份，以后续两个完整测试类报告替换原全量中的对应报告，其余 141 套取原全量归档。2,058 项为两批组合的去重覆盖，原 verify-02 自然失败记录完整保留。"
+    },
+    "finalPackage": {
+      "result": "BUILD_SUCCESS",
+      "command": "mvn -B -ntp -DskipTests package",
+      "log": ".runtime/alpha74-final-package-01.log",
+      "processReceipt": ".runtime/alpha74-final-package-01.log.receipt.json",
+      "inputManifest": ".runtime/alpha74-final-package-01.log.inputs.json",
+      "startedAt": "2026-12-13T11:49:55.4404565+08:00",
+      "finishedAt": "2026-12-13T11:49:59.7497028+08:00",
+      "exitCode": 0,
+      "naturalExit": true,
+      "testsExecuted": false,
+      "cleanBuild": false,
+      "inputCount": 336,
+      "changedInputs": [],
+      "newInputs": [],
+      "jar": {
+        "path": "core/target/agent-workbench-core-0.2.0-alpha.74.jar",
+        "bytes": 45419675,
+        "sha256": "d8d41d8924d1bc8bf550d9137327183f39cbe63a60c29bc2858ecec3c8a8020d",
+        "applicationEntries": 461,
+        "applicationBytesMatchTargetClasses": true,
+        "originalFullVerifyCompiledBytesMatchFinalJar": true
+      },
+      "productionContinuityInventory": {
+        "path": ".runtime/alpha74-full-core-verify-02-evidence/compiled-and-resource-inventories.json",
+        "bytes": 548540,
+        "sha256": "a21a25f2d53954389b4c5529f8bfdb793649a3aa18b566fe77e5a3f07d48b95d"
+      },
+      "scope": "最终跳过测试的打包自然成功。461 个应用条目与原全量归档生产编译产物和当前 target/classes 逐字节一致，完整测试覆盖依据上述两个批次组合。"
+    },
+    "finalJarProtocolSmoke": {
+      "result": "PASSED",
+      "command": "WORKBENCH_PRESERVE_QA=1 node tools/ci-smoke.mjs",
+      "log": ".runtime/alpha74-final-jar-smoke-01.log",
+      "processReceipt": {
+        "path": ".runtime/alpha74-final-jar-smoke-01.receipt.json",
+        "bytes": 7578,
+        "sha256": "2419ab4dea6c22d8782477e186f0e4b053997127b92519c33309378fc6f09a14"
+      },
+      "report": ".runtime/ci-X0R4AT/report.json",
+      "lifecycle": ".runtime/ci-X0R4AT/lifecycle.json",
+      "startedAt": "2026-12-13T03:50:36.191Z",
+      "finishedAt": "2026-12-13T03:53:17.763Z",
+      "exitCode": 0,
+      "signalCode": null,
+      "naturalExit": true,
+      "checks": 41,
+      "passed": 41,
+      "failed": 0,
+      "jarSha256Before": "d8d41d8924d1bc8bf550d9137327183f39cbe63a60c29bc2858ecec3c8a8020d",
+      "jarSha256After": "d8d41d8924d1bc8bf550d9137327183f39cbe63a60c29bc2858ecec3c8a8020d",
+      "jarBytesBefore": 45419675,
+      "jarBytesAfter": 45419675,
+      "jarUnchanged": true,
+      "coreLifecycle": {
+        "recordedAt": "2026-12-13T03:53:17.717Z",
+        "version": "0.2.0-alpha.74",
+        "corePid": 36784,
+        "exitCode": 0,
+        "signalCode": null,
+        "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\ci-X0R4AT",
+        "fixtureRoot": "D:\\Projects\\多Agent研发工作台\\.runtime\\ci-X0R4AT\\fixtures",
+        "scope": "OBSERVED_CORE_EXIT_ONLY; COMPLETE_ORIGINAL_PROCESS_TREE_REQUIRES_SEPARATE_RECOVERY_ACCEPTANCE"
+      },
+      "scope": "同一最终 JAR 的本地确定性模型协议、HTTP、实际 Worker、API Workflow 与取消验收 41/41 通过。生命周期仅确认观测到的核心自然退出，完整原进程树恢复须由相应恢复专项核验。"
+    },
+    "diffCheck": {
+      "command": "git diff --check",
+      "result": "PASSED",
+      "evidence": "协调 Agent 已执行并报告通过，交付文档更新后继续核对差异。"
+    }
+  },
+  "checksScope": "当前 alpha.74 的行为、原失败、两个完整受影响测试类重跑、组合覆盖、最终 JAR、本地协议验收和生产静态审查分别留证。准确提交及 CI 状态见 validation.currentSource。",
+  "checks": [
+    "Core loopback port is used for the invocation-scoped bridge endpoint",
+    "Bridge bearer token is injected through the invocation-specific WORKBENCH_STAGE_INPUT_TOKEN child-process environment variable",
+    "Codex configuration uses required connection readiness, a stage_input tool allowlist, and shell_environment_policy.exclude for the bridge token",
+    "Claude configuration uses inline MCP JSON with an environment-variable placeholder, strict MCP configuration, restricted mode, and an allowlist",
+    "A valid tools/call(stage_input) request is recorded after the core constructs its tool result and before the HTTP response is written",
+    "The Codex parser accepts a structurally valid completed error-item diagnostic only after a valid thread and before its first turn. Fatal errors and missing terminal events continue to block success.",
+    "Native success without a consumption receipt is changed to UNKNOWN and output is cleared",
+    "API runs retain their original stage-input grant and callback lifecycle; native CLI injection and the success receipt gate apply to Codex and Claude",
+    "Worker post-CANCEL cleanup accepts STAGE_INPUT_STATUS and LOG, and a confirmed process exit observed after cancellation retains CANCELLED when streams and original descendants are settled",
+    "Native CLI input metadata uses the actual nativePrompt sent to stdin, including the appended stage_input instruction",
+    "Loopback network is required before an OS-sandboxed native bridge run",
+    "Codex uses danger-full-access only for a requested OS sandbox whose effective ENFORCED wrapper and help preflight must pass before execution; the outer policy implements file and network restrictions"
+  ],
+  "limitations": [
+    "Product Workflow stages remain restricted to API routes by WorkflowCatalog. Workflow node tool sessions and root SOURCE input preparation also retain their API restrictions. The explicit native bridge and actual Worker protocol results do not establish product Workflow creation or execution with native stages.",
+    "The general Codex/Claude fixtures use deterministic local CLI protocols. Directed run 08 separately validates official Windows Codex 0.177.1 through a test forwarding launcher and local deterministic Responses provider. Authenticated vendor execution and official Claude remain unverified.",
+    "The production consumption record proves core request handling and tool-result construction. Client receipt of the HTTP response and use of its data require separate evidence.",
+    "Directed attempt 03 reached a SUCCEEDED protocol terminal state but failed file delivery after shell approval was rejected. Its independent testOutcome is FAILED.",
+    "Isolated official Codex attempt 05 selected the Windows unelevated backend and completed MCP, then reached its 90-second deadline with UNKNOWN and INCOMPLETE_STREAMS. The sandbox log records a START line. Shell spawn completion remains unverified and the output file was absent.",
+    "Directed official Codex attempt 07 returned after approximately 15 seconds with an unelevated-backend refusal for split writable root sets. MCP consumption was recorded and the provider received three requests. The file was absent and the runtime retained UNKNOWN/INCOMPLETE_STREAMS after the native process exited 0.",
+    "Directed run 08 passes with TEMP/TMP/TMPDIR inside workspace/cli-temp and explicit sandbox_workspace_write.exclude_tmpdir_env_var=true and exclude_slash_tmp=true in its Windows fixture. This configuration is bound to the recorded test-source hash. Strict workbench OS sandbox validation remains false.",
+    "第 08 批 71/71 通过。verify-01 因源码变化被主动中断。verify-02 自然退出码 1，2,058 项中 2,021 通过、2 失败、1 错误、34 跳过。后续仅两个测试源变化，两类完整重跑 70 项中 69 通过、1 跳过。组合 143 套、2,058 项的 2,024 通过、34 跳过来自两个批次，fullVerifyPassed=false、singleCompletePassingRun=false、cleanBuild=false。",
+    "Authenticated live vendor requests, vendor billing results, cross-engine handoff, and a complete API-to-Codex-to-Claude-to-API workflow remain unverified.",
+    "最终跳过测试的打包与同一 JAR 本地协议 41/41 验收已通过，生产条目连续性及运行前后 JAR 摘要已核对。alpha.74 准确提交及其 CI 状态仍为 PENDING_COMMIT_AND_CI。",
+    "Codex shell_environment_policy.exclude controls environment inheritance. The CLI still holds the token, and same-UID child access to its parent CLI environment, including /proc/<pid>/environ, remains unverified.",
+    "Linux PID namespaces and a new /proc isolate the host PID view. Codex and its shell remain in the same namespace, where parent CLI environment visibility still requires verification.",
+    "The effective MCP server set and shell environment policy after project and managed configuration are applied remain unverified.",
+    "Strict OS sandbox behavior is platform-dependent and was not validated with a real Linux bubblewrap execution in this Windows run.",
+    "M0–M3 完整退出仍为 0/4。后续原生 Workflow、根原生 SOURCE 输入或其他版本的独立验收按对应版本记录。"
+  ]
+}

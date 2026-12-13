@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.AgentPermissions;
 import dev.agentworkbench.ApiException;
 import dev.agentworkbench.ManagedProcessLedger;
+import dev.agentworkbench.mcp.StageInputBridgeConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -990,6 +991,17 @@ public class WorkspaceRuntime {
                                           boolean readOnly, List<String> scope, BooleanSupplier cancelled,
                                           Consumer<String> log, BooleanSupplier acquireCall,
                                           List<Map<String, Object>> mcpBindings, FixedToolInvoker mcpInvoker) {
+        return runWithMcp(route, apiKey, workspace, prompt, readOnly, scope, cancelled, log, acquireCall, mcpBindings, mcpInvoker, Map.of());
+    }
+
+    /**
+     * 为一次原生 CLI 会话建立显式的阶段输入 MCP 配置。令牌只通过子进程环境传递。
+     */
+    public Map<String, Object> runWithMcp(Map<String, Object> route, String apiKey, String workspace, String prompt,
+                                          boolean readOnly, List<String> scope, BooleanSupplier cancelled,
+                                          Consumer<String> log, BooleanSupplier acquireCall,
+                                          List<Map<String, Object>> mcpBindings, FixedToolInvoker mcpInvoker,
+                                          Map<String, Object> stageInputBridge) {
         if (cancelled.getAsBoolean()) return result(-1, "执行已取消", "CANCELLED");
         String engine = str(route, "engine", "API");
         if (route.containsKey("requireOsSandbox") && !(route.get("requireOsSandbox") instanceof Boolean)) {
@@ -1009,33 +1021,69 @@ public class WorkspaceRuntime {
         String executable = executable(route, engine);
         List<String> args = new ArrayList<>();
         String model = str(route, "model", "");
+        NativeSandboxPolicy.Request sandboxRequest = requestedSandbox(route, workspace, readOnly);
+        String codexSandboxMode = sandboxRequest == null ? readOnly ? "read-only" : "workspace-write" : "danger-full-access";
+        StageInputBridgeConfiguration bridge = StageInputBridgeConfiguration.optional(stageInputBridge).orElse(null);
+        NativeStageInputConfig nativeStageInput = bridge == null ? null : prepareNativeStageInput(engine, bridge);
         if (engine.equals("CODEX")) {
-            args.addAll(List.of("exec", "--json", "--sandbox", readOnly ? "read-only" : "workspace-write", "--ephemeral", "--ignore-user-config", "--ignore-rules"));
+            args.addAll(List.of("exec", "--json", "--sandbox", codexSandboxMode, "--ephemeral", "--ignore-user-config", "--ignore-rules"));
+            if (nativeStageInput != null) args.addAll(nativeStageInput.arguments());
             if (!model.isBlank()) args.addAll(List.of("--model", model));
             args.add("-");
         } else {
-            args.addAll(List.of("-p", "--output-format", "json", "--permission-mode", "acceptEdits", "--safe-mode", "--tools", readOnly ? "Read,Glob,Grep" : "Read,Glob,Grep,Edit,Write", "--disallowedTools", "Bash"));
+            args.addAll(List.of("-p", "--output-format", "json", "--permission-mode", "acceptEdits"));
+            if (nativeStageInput == null) args.add("--safe-mode");
+            else args.addAll(nativeStageInput.arguments());
+            args.addAll(List.of("--tools", readOnly ? "Read,Glob,Grep" : "Read,Glob,Grep,Edit,Write", "--disallowedTools", "Bash"));
             if (!model.isBlank()) args.addAll(List.of("--model", model));
         }
-        NativeSandboxPolicy.Request sandboxRequest = requestedSandbox(route, workspace, readOnly);
-        List<String> command = nativeCommand(executable, args);
-        NativeSandboxPolicy.Decision sandboxDecision = sandboxRequest == null ? null : requireSandboxDecision(sandboxRequest, command);
-        requireNativeIsolation(engine, executable, cancelled, sandboxRequest);
-        if (!beginCall(acquireCall, inputMetadata(prompt, 1, 1, 0))) return result(-1, "根任务可用模型额度不足", "FAILED");
         Map<String, Object> observation = object("state", "UNKNOWN", "errorType", "CLI_INTERRUPTED", "remoteOutcome", "UNKNOWN");
+        boolean callStarted = false;
         try {
+            if (nativeStageInput != null && sandboxRequest != null && sandboxRequest.networkAccess() == NativeSandboxPolicy.NetworkAccess.DENY) {
+                throw new IllegalArgumentException("原生阶段输入桥需要允许回环网络，请将 osSandboxNetwork 设置为 ALLOW");
+            }
+            List<String> command = nativeCommand(executable, args);
+            NativeSandboxPolicy.Decision sandboxDecision = sandboxRequest == null ? null : requireSandboxDecision(sandboxRequest, command);
+            requireNativeIsolation(engine, executable, cancelled, sandboxRequest, nativeStageInput != null);
+            String nativePrompt = nativeStageInput == null ? prompt : prompt + "\n\nBefore acting, call the required stage_input MCP tool with empty arguments and use its returned data as the authoritative stage input. Do not assume or reconstruct that input from this prompt.";
+            if (!beginCall(acquireCall, inputMetadata(nativePrompt, 1, 1, 0))) return result(-1, "根任务可用模型额度不足", "FAILED");
+            callStarted = true;
             Path workingDirectory = sandboxRequest == null ? Path.of(workspace) : sandboxRequest.workspace();
             log.accept("原生 CLI 已启动；进程输出不会写入任务日志。");
-            Map<String, Object> run = executeNative(sandboxDecision, command, workingDirectory, prompt, cancelled, Duration.ofMinutes(15), true);
+            Map<String, Object> run = executeNative(sandboxDecision, command, workingDirectory, nativePrompt, cancelled, Duration.ofMinutes(15), true,
+                nativeStageInput == null ? Map.of() : nativeStageInput.environment());
             if (sandboxDecision != null) run.put("osSandbox", sandboxReceipt(sandboxRequest, sandboxDecision));
             String processState = run.get("status").toString();
             NativeCliReceipt.Receipt terminal = nativeCliReceipt.parse(engine, Objects.toString(run.get("stdout"), ""),
                 Boolean.TRUE.equals(run.get("stdoutTruncated")), Boolean.TRUE.equals(run.get("outputComplete")));
             String executionState = NativeCliReceipt.executionStatus(processState, terminal.state());
             Map<String, Object> terminalFacts = new LinkedHashMap<>(terminal.metadata());
+            if ("CODEX".equals(engine)) terminalFacts.put("cliSandboxMode", codexSandboxMode);
             terminalFacts.put("processState", processState); terminalFacts.put("processExitCode", run.get("exitCode"));
             terminalFacts.put("stderrTruncated", run.get("stderrTruncated"));
             terminalFacts.put("outputComplete", run.get("outputComplete")); terminalFacts.put("executionState", executionState);
+            if (nativeStageInput != null) {
+                Map<String, Object> stageInputReceipt = acquireCall instanceof ModelCallObserver observer
+                    ? observer.stageInputReceipt() : Map.of();
+                String stageInputDigest = str(stageInputReceipt, "stageInputDigest", "");
+                boolean stageInputConsumed = Boolean.TRUE.equals(stageInputReceipt.get("consumed")) && stageInputDigest.matches("[0-9a-f]{64}");
+                run.put("stageInputRequired", true);
+                run.put("stageInputConsumed", stageInputConsumed);
+                if (stageInputDigest.matches("[0-9a-f]{64}")) {
+                    run.put("stageInputDigest", stageInputDigest);
+                    terminalFacts.put("stageInputRequired", true);
+                    terminalFacts.put("stageInputConsumed", stageInputConsumed);
+                    terminalFacts.put("stageInputDigest", stageInputDigest);
+                }
+                if (!stageInputConsumed && "SUCCEEDED".equals(executionState)) {
+                    executionState = "UNKNOWN";
+                    terminalFacts.put("state", "UNKNOWN");
+                    terminalFacts.put("reason", "STAGE_INPUT_RECEIPT_MISSING");
+                    terminalFacts.put("stageInputReceipt", "MISSING");
+                    terminalFacts.put("executionState", executionState);
+                }
+            }
             run.put("nativeReceipt", NativeCliReceipt.metadata(terminalFacts));
             run.put("status", executionState);
             run.put("output", Set.of("SUCCEEDED", "FAILED").contains(executionState) ? cap(terminal.output()) : "");
@@ -1046,18 +1094,58 @@ public class WorkspaceRuntime {
                 "nativeReceipt", run.get("nativeReceipt"), "finishReason", terminal.metadata().get("reason"));
             if (!"SUCCEEDED".equals(run.get("status"))) observation.put("errorType", "CLI_" + run.get("status"));
             return run;
-        } finally { endCall(acquireCall, observation); }
+        } finally {
+            if (callStarted) endCall(acquireCall, observation);
+        }
     }
+
+    private NativeStageInputConfig prepareNativeStageInput(String engine, StageInputBridgeConfiguration bridge) {
+        if (bridge == null) return null;
+        if ("CODEX".equals(engine)) {
+            String endpoint = bridge.endpoint().toString();
+            List<String> arguments = List.of(
+                "-c", "mcp_servers.workbench_stage.url=" + tomlString(endpoint),
+                "-c", "mcp_servers.workbench_stage.bearer_token_env_var=" + tomlString("WORKBENCH_STAGE_INPUT_TOKEN"),
+                "-c", "mcp_servers.workbench_stage.required=true",
+                "-c", "mcp_servers.workbench_stage.startup_readiness=" + tomlString("connection"),
+                "-c", "mcp_servers.workbench_stage.enabled_tools=['stage_input']",
+                "-c", "shell_environment_policy.exclude=['WORKBENCH_STAGE_INPUT_TOKEN']");
+            return new NativeStageInputConfig(arguments, Map.of("WORKBENCH_STAGE_INPUT_TOKEN", bridge.token()));
+        }
+        Map<String, Object> server = object("type", "http", "url", bridge.endpoint().toString(),
+            "headers", object("Authorization", "Bearer ${WORKBENCH_STAGE_INPUT_TOKEN}"));
+        String config;
+        try {
+            config = json.writeValueAsString(object("mcpServers", object("workbench_stage", server)));
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("无法序列化原生阶段输入 MCP 配置", exception);
+        }
+        // Windows PowerShell 向 CLI 转交当前受限桥配置时，双写引号以保留 JSON 字段边界。
+        if (WINDOWS) config = config.replace("\"", "\"\"");
+        return new NativeStageInputConfig(List.of("--mcp-config", config, "--strict-mcp-config", "--restricted",
+            "--allowedTools", "mcp__workbench_stage__stage_input"), Map.of("WORKBENCH_STAGE_INPUT_TOKEN", bridge.token()));
+    }
+
+    private static String tomlString(String value) {
+        return "'" + value.replace("'", "''") + "'";
+    }
+
+    private record NativeStageInputConfig(List<String> arguments, Map<String, String> environment) { }
 
     /**
      * 旧 CLI 缺少配置隔离选项时在读取任务提示和消耗调用额度之前拒绝执行。
      */
     private void requireNativeIsolation(String engine, String executable, BooleanSupplier cancelled) {
-        requireNativeIsolation(engine, executable, cancelled, null);
+        requireNativeIsolation(engine, executable, cancelled, null, false);
     }
 
     private void requireNativeIsolation(String engine, String executable, BooleanSupplier cancelled,
                                         NativeSandboxPolicy.Request sandboxRequest) {
+        requireNativeIsolation(engine, executable, cancelled, sandboxRequest, false);
+    }
+
+    private void requireNativeIsolation(String engine, String executable, BooleanSupplier cancelled,
+                                        NativeSandboxPolicy.Request sandboxRequest, boolean stageInputBridge) {
         if (!Set.of("CODEX", "CLAUDE").contains(engine)) throw new IllegalArgumentException("未知运行器：" + engine);
         List<String> command = nativeCommand(executable, engine.equals("CODEX") ? List.of("exec", "--help") : List.of("--help"));
         Path cwd = dataDirectory();
@@ -1068,7 +1156,9 @@ public class WorkspaceRuntime {
             cwd = sandboxRequest.workspace();
         }
         Map<String, Object> help = executeNative(probeDecision, command, cwd, "", cancelled, Duration.ofSeconds(15), false);
-        List<String> flags = engine.equals("CODEX") ? List.of("--ignore-user-config", "--ignore-rules") : List.of("--safe-mode");
+        List<String> flags = engine.equals("CODEX")
+            ? stageInputBridge ? List.of("--ignore-user-config", "--ignore-rules", "--config") : List.of("--ignore-user-config", "--ignore-rules")
+            : stageInputBridge ? List.of("--mcp-config", "--strict-mcp-config", "--restricted", "--allowedTools") : List.of("--safe-mode");
         if (!"SUCCEEDED".equals(help.get("status")) || flags.stream().anyMatch(flag -> !help.get("output").toString().contains(flag))) {
             throw new IllegalArgumentException("运行器缺少必要配置隔离能力，请升级 CLI 或使用 API 运行器：" + String.join(", ", flags));
         }
@@ -1113,8 +1203,16 @@ public class WorkspaceRuntime {
      */
     private Map<String, Object> executeNative(NativeSandboxPolicy.Decision decision, List<String> command, Path workspace,
                                               String input, BooleanSupplier cancelled, Duration timeout, boolean receipt) {
+        return executeNative(decision, command, workspace, input, cancelled, timeout, receipt, Map.of());
+    }
+
+    private Map<String, Object> executeNative(NativeSandboxPolicy.Decision decision, List<String> command, Path workspace,
+                                              String input, BooleanSupplier cancelled, Duration timeout, boolean receipt,
+                                              Map<String, String> environmentOverrides) {
+        Map<String, String> environment = new LinkedHashMap<>(decision == null ? Map.of() : decision.environment());
+        environment.putAll(environmentOverrides);
         return execute(decision == null ? command : decision.command(), workspace, input, cancelled, ignored -> {}, timeout, receipt,
-            null, 0, null, decision == null ? Map.of() : decision.environment(), decision == null || decision.inheritEnvironment());
+            null, 0, null, environment, decision == null || decision.inheritEnvironment());
     }
 
     private Map<String, Object> apiRun(Map<String, Object> route, String key, Path root, String prompt, boolean readOnly,
@@ -2219,6 +2317,10 @@ public class WorkspaceRuntime {
                 state = "UNKNOWN";
                 log.accept("父进程退出后仍发现子进程，已请求停止；结果未知，不能自动重放。");
                 log.accept(processFacts);
+            }
+            if (state.equals("SUCCEEDED") && outputComplete && unconfirmed.isEmpty() && cancelled.getAsBoolean() && !process.isAlive()) {
+                // 停止请求可能先于 waitFor 返回完成；原进程和后代收尾已确认时保留取消事实。
+                state = "CANCELLED";
             }
             // Windows 同步关闭管道可能等待后代释放句柄；先保留并停止原子进程，流由读取线程自行关闭。
             if (!outputComplete) { reader.interrupt(); errorReader.interrupt(); writer.interrupt(); }

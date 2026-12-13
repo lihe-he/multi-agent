@@ -32,17 +32,19 @@ public final class NativeCliReceipt {
         "EVENT_LIMIT", "MALFORMED_JSON", "INVALID_EVENT", "UNREADABLE_STDOUT", "MISSING_THREAD", "MISSING_TURN_TERMINAL", "UNRESOLVED_ERROR",
         "TURN_FAILED", "TURN_COMPLETED", "MULTIPLE_THREADS", "INVALID_THREAD", "INVALID_TURN_SEQUENCE", "CONFLICTING_TURN_TERMINAL",
         "INVALID_TURN_FAILURE", "INVALID_ERROR_EVENT", "INVALID_ITEM_SEQUENCE", "INVALID_AGENT_MESSAGE", "MISSING_RESULT", "INVALID_RESULT",
-        "INVALID_RESULT_OUTPUT", "INVALID_TERMINAL_REASON", "CLI_REPORTED_ERROR", "CONFLICTING_RESULT", "UNRECOGNIZED_RESULT_SUBTYPE",
+        "INVALID_RESULT_OUTPUT", "INVALID_TERMINAL_REASON", "CLI_REPORTED_ERROR", "CONFLICTING_RESULT", "STAGE_INPUT_RECEIPT_MISSING", "UNRECOGNIZED_RESULT_SUBTYPE",
         "CLI_REPORTED_ABORT", "CLI_REPORTED_LIMIT", "UNRECOGNIZED_TERMINAL_REASON", "RESULT_SUCCESS");
     private static final Map<String, Set<String>> TEXT_VALUES = Map.of(
         "engine", Set.of("CODEX", "CLAUDE", "UNSUPPORTED"), "protocol", Set.of("codex-exec-jsonl", "claude-result-json", "unsupported"),
         "state", Set.of("SUCCEEDED", "FAILED", "UNKNOWN"), "reason", REASONS,
         "stdoutDigestState", Set.of("COMPLETE", "NOT_COMPUTED_LIMIT"), "processState", PROCESS_STATES, "executionState", PROCESS_STATES,
         "reportedSubtype", Set.of("success", "error_during_execution", "error_max_turns", "error_max_budget_usd", "error_max_structured_output_retries", "OTHER"),
+        "cliSandboxMode", Set.of("read-only", "workspace-write", "danger-full-access"),
         "terminalReason", Set.of("completed", "aborted_streaming", "aborted_tools", "max_turns", "max_budget_usd", "max_structured_output_retries", "NOT_REPORTED", "OTHER"));
-    private static final Set<String> BOOLEAN_FIELDS = Set.of("stdoutPresent", "stdoutTruncated", "stderrTruncated", "streamsComplete", "outputPresent", "openTurn", "reportedError", "outputComplete");
+    private static final Set<String> BOOLEAN_FIELDS = Set.of("stdoutPresent", "stdoutTruncated", "stderrTruncated", "streamsComplete", "outputPresent", "openTurn", "reportedError", "outputComplete",
+        "stageInputRequired", "stageInputConsumed");
     private static final Set<String> NUMBER_FIELDS = Set.of("protocolVersion", "stdoutChars", "eventCount", "turnCount", "completedTurns", "failedTurns", "errorEvents", "unknownEventCount", "faultLine", "processExitCode");
-    private static final Set<String> HASH_FIELDS = Set.of("stdoutSha256", "threadIdSha256", "sessionIdSha256");
+    private static final Set<String> HASH_FIELDS = Set.of("stdoutSha256", "threadIdSha256", "sessionIdSha256", "stageInputDigest");
     private static final Pattern SHA256 = Pattern.compile("[0-9a-fA-F]{64}");
     private final ObjectReader reader;
 
@@ -163,6 +165,12 @@ public final class NativeCliReceipt {
                 || !safe.get("executionState").equals(executionStatus((String) safe.get("processState"), State.valueOf(state))))) return invalidMetadata();
         if ("SUCCEEDED".equals(safe.get("processState")) && safe.containsKey("processExitCode") && !Long.valueOf(0).equals(safe.get("processExitCode"))) return invalidMetadata();
         if ("SUCCEEDED".equals(safe.get("executionState")) && !Boolean.TRUE.equals(safe.get("outputComplete"))) return invalidMetadata();
+        Object completionState = safe.getOrDefault("executionState", state);
+        boolean hasStageInput = safe.containsKey("stageInputRequired") || safe.containsKey("stageInputConsumed") || safe.containsKey("stageInputDigest");
+        if (hasStageInput && (!Boolean.TRUE.equals(safe.get("stageInputRequired")) || !safe.containsKey("stageInputConsumed")
+                || !safe.containsKey("stageInputDigest") || "SUCCEEDED".equals(completionState) && !Boolean.TRUE.equals(safe.get("stageInputConsumed")))) {
+            return invalidMetadata();
+        }
         return Map.copyOf(safe);
     }
 
@@ -259,8 +267,14 @@ public final class NativeCliReceipt {
         }
 
         String item(JsonNode event) {
-            if (threadId == null || !inTurn || !event.path("item").isObject() || !text(event.path("item"), "type")) return "INVALID_ITEM_SEQUENCE";
+            if (threadId == null || !event.path("item").isObject() || !text(event.path("item"), "type")) return "INVALID_ITEM_SEQUENCE";
             JsonNode item = event.get("item");
+            if (!inTurn) {
+                // 官方启动诊断在首个回合前以已完成的非致命 error item 发送。
+                if (turns > 0 || !"item.completed".equals(event.get("type").textValue()) || !"error".equals(item.get("type").textValue())) return "INVALID_ITEM_SEQUENCE";
+                if (!identity(item, "id") || !text(item, "message")) return "INVALID_ERROR_EVENT";
+                return null;
+            }
             if ("agent_message".equals(item.get("type").textValue())) {
                 if (!item.path("text").isTextual()) return "INVALID_AGENT_MESSAGE";
                 if ("item.completed".equals(event.get("type").textValue())) currentOutput = item.get("text").textValue();

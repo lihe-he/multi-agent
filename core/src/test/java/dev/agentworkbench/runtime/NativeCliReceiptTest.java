@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -103,6 +104,67 @@ class NativeCliReceiptTest {
     void codexNonfatalItemErrorIsNotAThreadFailure() throws Exception {
         var receipt = parse("CODEX", stream(thread(), start(), "{\"type\":\"item.completed\",\"item\":{\"type\":\"error\",\"message\":\"warning\"}}", message("done"), complete()));
         assertEquals(SUCCEEDED, receipt.state());
+    }
+
+    @Test
+    void codexOfficialStartupWarningCanPrecedeTheFirstCompletedTurn() throws Exception {
+        String diagnostic = "Model metadata for `gpt-5.1-codex` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.";
+        String stdout = stream(thread(), warningItem(diagnostic), start(),
+            "{\"type\":\"item.started\",\"item\":{\"id\":\"item_1\",\"type\":\"mcp_tool_call\",\"server\":\"workbench_stage\",\"tool\":\"stage_input\",\"arguments\":{},\"result\":null,\"error\":null,\"status\":\"in_progress\"}}",
+            "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"mcp_tool_call\",\"server\":\"workbench_stage\",\"tool\":\"stage_input\",\"arguments\":{},\"result\":{\"content\":[],\"structured_content\":null},\"error\":null,\"status\":\"completed\"}}",
+            message("done"),
+            "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":3,\"cached_input_tokens\":0,\"cache_write_input_tokens\":0,\"output_tokens\":3,\"reasoning_output_tokens\":0}}");
+
+        var receipt = parse("CODEX", stdout);
+
+        assertEquals(SUCCEEDED, receipt.state());
+        assertEquals("done", receipt.output());
+        assertEquals("TURN_COMPLETED", receipt.metadata().get("reason"));
+        assertEquals(1, receipt.metadata().get("turnCount"));
+        assertEquals(1, receipt.metadata().get("completedTurns"));
+        assertEquals(0, receipt.metadata().get("errorEvents"));
+        assertEquals(sha(stdout), receipt.metadata().get("stdoutSha256"));
+        assertEquals("SUCCEEDED", NativeCliReceipt.metadata(receipt.metadata()).get("state"));
+        assertFalse(receipt.metadata().toString().contains(diagnostic));
+    }
+
+    @Test
+    void codexStartupWarningsDoNotReplaceACompleteTurnOrEraseFailure() throws Exception {
+        String warning = warningItem("startup diagnostic");
+        assertUnknown(parse("CODEX", stream(thread(), warning)), "MISSING_TURN_TERMINAL");
+        assertUnknown(parse("CODEX", stream(thread(), warning, start(), message("unfinished"))), "MISSING_TURN_TERMINAL");
+        assertUnknown(parse("CODEX", stream(thread(), warning, start(), message("done"), complete(), error("fatal"))), "UNRESOLVED_ERROR");
+        var failed = parse("CODEX", stream(thread(), warning, start(), message("looks complete"), error("fatal"), fail("failed")));
+        assertEquals(FAILED, failed.state());
+        assertEquals("TURN_FAILED", failed.metadata().get("reason"));
+        assertEquals(1, failed.metadata().get("failedTurns"));
+        assertEquals(1, failed.metadata().get("errorEvents"));
+    }
+
+    @Test
+    void codexStartupDiagnosticsRequireAThreadAndCannotAppearAfterATurn() throws Exception {
+        String warning = warningItem("startup diagnostic");
+        assertUnknown(parse("CODEX", stream(warning, thread(), start(), complete())), "INVALID_ITEM_SEQUENCE");
+        assertUnknown(parse("CODEX", stream(thread(), start(), complete(), warning)), "INVALID_ITEM_SEQUENCE");
+        assertUnknown(parse("CODEX", stream(thread(), start(), complete(), warning, start(), complete())), "INVALID_ITEM_SEQUENCE");
+        for (String event : new String[] { "item.started", "item.updated" }) {
+            String diagnostic = json.writeValueAsString(Map.of("type", event, "item", Map.of("id", "item_0", "type", "error", "message", "warning")));
+            assertUnknown(parse("CODEX", stream(thread(), diagnostic, start(), complete())), "INVALID_ITEM_SEQUENCE");
+        }
+    }
+
+    @Test
+    void codexStartupDiagnosticsRejectMissingAndMalformedIdentityOrMessage() throws Exception {
+        for (String item : new String[] {
+            "{\"id\":\"item_0\",\"type\":\"error\"}", "{\"id\":\"item_0\",\"type\":\"error\",\"message\":null}",
+            "{\"id\":\"item_0\",\"type\":\"error\",\"message\":3}", "{\"id\":\"item_0\",\"type\":\"error\",\"message\":\" \"}",
+            "{\"type\":\"error\",\"message\":\"warning\"}", "{\"id\":false,\"type\":\"error\",\"message\":\"warning\"}",
+            "{\"id\":\"\",\"type\":\"error\",\"message\":\"warning\"}" }) {
+            String diagnostic = "{\"type\":\"item.completed\",\"item\":" + item + "}";
+            assertUnknown(parse("CODEX", stream(thread(), diagnostic, start(), complete())), "INVALID_ERROR_EVENT");
+        }
+        String diagnostic = json.writeValueAsString(Map.of("type", "item.completed", "item", Map.of("id", "x".repeat(257), "type", "error", "message", "warning")));
+        assertUnknown(parse("CODEX", stream(thread(), diagnostic, start(), complete())), "INVALID_ERROR_EVENT");
     }
 
     @Test
@@ -388,6 +450,63 @@ class NativeCliReceiptTest {
         assertEquals("UNKNOWN", NativeCliReceipt.metadata(supplied).get("state"));
     }
 
+    @ParameterizedTest
+    @CsvSource({ "CODEX,FAILED,23,UNKNOWN,TURN_COMPLETED", "CLAUDE,FAILED,23,UNKNOWN,RESULT_SUCCESS",
+        "CODEX,CANCELLED,130,CANCELLED,TURN_COMPLETED", "CLAUDE,CANCELLED,130,CANCELLED,RESULT_SUCCESS",
+        "CODEX,UNKNOWN,-1,UNKNOWN,TURN_COMPLETED", "CLAUDE,UNKNOWN,-1,UNKNOWN,RESULT_SUCCESS" })
+    void successfulProtocolRetainsUnconsumedStageFactsWhenExecutionDidNotSucceed(String engine, String processState,
+            int exitCode, String executionState, String reason) throws Exception {
+        String stdout = "CODEX".equals(engine) ? stream(thread(), start(), message("done"), complete())
+            : claude("success", false, "done", null);
+        var receipt = parse(engine, stdout);
+        var supplied = new LinkedHashMap<>(receipt.metadata());
+        String stageInputDigest = sha("stage input");
+        supplied.put("processState", processState);
+        supplied.put("processExitCode", exitCode);
+        supplied.put("executionState", executionState);
+        supplied.put("outputComplete", true);
+        supplied.put("stageInputRequired", true);
+        supplied.put("stageInputConsumed", false);
+        supplied.put("stageInputDigest", stageInputDigest);
+
+        var safe = NativeCliReceipt.metadata(supplied);
+
+        assertEquals("SUCCEEDED", safe.get("state"));
+        assertEquals(reason, safe.get("reason"));
+        assertEquals(processState, safe.get("processState"));
+        assertEquals(Long.valueOf(exitCode), safe.get("processExitCode"));
+        assertEquals(executionState, safe.get("executionState"));
+        assertEquals(sha(stdout), safe.get("stdoutSha256"));
+        assertEquals(Boolean.TRUE, safe.get("stageInputRequired"));
+        assertEquals(Boolean.FALSE, safe.get("stageInputConsumed"));
+        assertEquals(stageInputDigest, safe.get("stageInputDigest"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "CODEX", "CLAUDE" })
+    void successfulExecutionRequiresStageInputConsumptionIncludingHistoricalMetadata(String engine) throws Exception {
+        String stdout = "CODEX".equals(engine) ? stream(thread(), start(), message("done"), complete())
+            : claude("success", false, "done", null);
+        var receipt = parse(engine, stdout);
+        var supplied = new LinkedHashMap<>(receipt.metadata());
+        supplied.put("stageInputRequired", true);
+        supplied.put("stageInputConsumed", false);
+        supplied.put("stageInputDigest", sha("stage input"));
+        assertEquals("INVALID_RECEIPT_METADATA", NativeCliReceipt.metadata(supplied).get("reason"));
+
+        supplied.put("processState", "SUCCEEDED");
+        supplied.put("processExitCode", 0);
+        supplied.put("executionState", "SUCCEEDED");
+        supplied.put("outputComplete", true);
+        assertEquals("INVALID_RECEIPT_METADATA", NativeCliReceipt.metadata(supplied).get("reason"));
+
+        supplied.put("stageInputConsumed", true);
+        var safe = NativeCliReceipt.metadata(supplied);
+        assertEquals("SUCCEEDED", safe.get("executionState"));
+        assertEquals(Boolean.TRUE, safe.get("stageInputConsumed"));
+        assertEquals(sha(stdout), safe.get("stdoutSha256"));
+    }
+
     private NativeCliReceipt.Receipt parse(String engine, String stdout) { return parser.parse(engine, stdout, false); }
 
     private static void assertUnknown(NativeCliReceipt.Receipt receipt, String reason) {
@@ -400,6 +519,7 @@ class NativeCliReceiptTest {
     private static String start() { return "{\"type\":\"turn.started\"}"; }
     private static String complete() { return "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":7,\"cached_input_tokens\":0,\"output_tokens\":3}}"; }
     private String message(String text) throws Exception { return json.writeValueAsString(Map.of("type", "item.completed", "item", Map.of("id", "item_1", "type", "agent_message", "text", text))); }
+    private String warningItem(String message) throws Exception { return json.writeValueAsString(Map.of("type", "item.completed", "item", Map.of("id", "item_0", "type", "error", "message", message))); }
     private String fail(String message) throws Exception { return json.writeValueAsString(Map.of("type", "turn.failed", "error", Map.of("message", message))); }
     private String error(String message) throws Exception { return json.writeValueAsString(Map.of("type", "error", "message", message)); }
     private static String stream(String... values) { return String.join("\n", values); }

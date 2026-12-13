@@ -1,10 +1,32 @@
 # 实施与验收记录
 
-产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-12。[计划书](./多Agent智能研发工作台计划书.md)
+产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-13。[计划书](./多Agent智能研发工作台计划书.md)
+
+## alpha.74 原生阶段输入桥接入 Worker
+
+阶段输入桥接入原生 Codex/Claude 适配器和实际 Worker 协议，核心实际 loopback 地址、短期令牌及输入摘要绑定原任务和调用。Codex 通过命令行配置固定 `stage_input` MCP 服务，以 `shell_environment_policy.exclude` 排除 shell 子进程直接继承桥令牌。Claude 通过内联 JSON 引用令牌环境变量，配合严格 MCP 配置、restricted 模式及工具白名单。启动前核验必要 CLI 选项。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
+
+核心完成合法工具请求校验及结果构造后登记消费回执，HTTP 响应随后写出。客户端读取响应及实际使用输入须有对应运行证据。缺少消费回执的原生成功结果、原生回执和执行证据保留 `UNKNOWN`，输出被清空。API 保留原授权及回调生命周期。Worker 取消后的 `STAGE_INPUT_STATUS`、`LOG` 收尾和原进程快速退出竞态已修正。解析器兼容有效 thread 后、首 turn 前的合法 completed error 启动诊断，实际 `nativePrompt` 的字节数、SHA-256 和预览与 stdin 一致。
+
+第 08 批定向 **71/71** 通过，含官方 Codex 1 项、实际 Worker 取消 2 项、回执 64 项及原生桥 4 项。官方 Windows Codex 0.177.1 测试用时 3.423 秒，经转发 launcher 连接本地确定性 Responses provider，3 次请求完成 MCP、shell 和最终回复。目标文件内容等于 MCP 返回的随机标记，shell 桥令牌继承检查通过。诊断记录两次 `unelevated` 选择及 `START`、`SUCCESS`，运行器和原生回执为 `SUCCEEDED`，流和输出完整，CLI 模式为 `workspace-write`。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
+
+官方 fixture 将 `TEMP/TMP/TMPDIR` 设为 `workspace/cli-temp`，Windows 明确设置 `sandbox_workspace_write.exclude_tmpdir_env_var=true` 和 `sandbox_workspace_write.exclude_slash_tmp=true`，配置绑定测试源码摘要 `637266a5123582d537b812796fc6de22652a9f5a5a4489370729fd492945019a`。第 08 批还逐项核对实际 stdin 与输入记录，并以原 PID/出生时间、原后代、流、租约、`CANCELLED` 回执及输入摘要核验实际 Worker 取消收尾。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
+
+产品 Workflow 仍只接受 API 路由。`WorkflowCoordinator` 提供的节点工具会话在原生引擎中被拒绝，`WorkbenchEngine.prepareSource` 只为 API 准备根 SOURCE 输入。原生 Workflow 选择和执行、真实供应商、官方 Claude、跨引擎交接仍待接入或验收。严格 OS 路由由有效外层包装实施权限，官方 fixture 的 `strictOsSandboxValidated` 为 false，最终有效 MCP/环境配置及同 UID 子进程读取父 CLI 环境的边界仍待核验。[沙箱协议](native-sandbox-contract.md)
+
+完整核心 `verify-02` 使用 09:59:26（UTC+08:00）冻结的 336 项输入，于 2026-12-13 11:43:05 自然结束，退出码 1。143 个测试套件共 **2,058 项，2,021 通过、2 失败、1 错误、34 跳过**，输入无变化或新增。归档保留原日志、进程回执、Surefire 报告、编译产物与资源清单，历史 dump 另按写入时间标识。原失败是 `WorkerCallbackCancellationTest` 两项取消预期，原错误是 `RuntimeIntegrationTest` 的 Claude help 预检。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
+
+此后仅修改两个测试源文件。Windows 测试包装器通过 Java `ProcessBuilder` 按原参数启动命令并继承会话管道，独立诊断显示原嵌套 PowerShell 包装器超时且没有 help 输出，原命令及 Java 转发均返回完整 help。取消回调测试以 `CHECK_CURRENT` 核对取消后的新增动作拒绝，并核对允许收尾的 `LOG`、原 `MODEL_END`、请求身份及回调顺序。两个测试类完整重跑于 11:47:18 至 11:48:54 自然退出码 0，**70 项中 69 通过、1 条件跳过、零失败和错误**。生产输入、原全量执行和后续重跑各自保存摘要。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
+
+组合审计按原用例身份用后续两个完整测试类报告替换对应历史报告，其余 141 套沿用原全量归档，覆盖 **143 套、2,058 项，2,024 通过、34 跳过、零失败和错误**。该结论来自两批执行，审计字段明确为 `fullVerifyPassed=false`、`singleCompletePassingRun=false`、`cleanBuild=false`。最终 `mvn -DskipTests package` 于 11:49:55 至 11:49:59 自然成功，JAR 为 **45,419,675 字节**，SHA-256 为 `d8d41d8924d1bc8bf550d9137327183f39cbe63a60c29bc2858ecec3c8a8020d`，461 个应用条目与原全量归档的生产编译产物及当前 classes 逐字节一致。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
+
+同一最终 JAR 的本地 HTTP/实际 Worker/API Workflow 验收 **41/41** 通过，烟测于 11:50:36 至 11:53:17 自然退出码 0，核心亦自然退出码 0，JAR 运行前后摘要及字节数保持。核心生命周期回执只确认观测到的核心退出，完整原进程树恢复由其他专项证据核验。生产 Web 的 TypeScript/Vite 构建、版本一致性与差异检查通过，Vite 保留常规 chunk size warning。11:53:56 的九个生产文件只读审查结论为范围内无代码阻断，审查 JSON SHA-256 为 `c59bf4b2ba55f504c33b00b31d556e5a7373e14e91abf463e50afcf9abcee6a8`。alpha.74 准确提交及其 CI 状态为 `PENDING_COMMIT_AND_CI`。原修正前报告、定向失败、fixture 误用及主动中断的 `verify-01` 均保留，M0–M3 完整退出为 **0/4**。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
 
 ## alpha.73 阶段输入桥配置前置校验
 
 新增 `StageInputBridgeConfiguration`，供后续原生 Worker 适配器复用。解析器只接受 `endpoint` 与 `token` 两个字段，endpoint 必须是带端口的 loopback HTTP 地址，路径必须严格匹配 `/api/mcp/stage-input/{id}`，令牌必须符合 Registry 生成的 `stage_` 格式。`toString()` 和诊断摘要不包含令牌。Java 21 下定向测试 **6/6** 通过，未修改现有 Worker、`WorkspaceRuntime` 或公开 API，因此不能据此宣称 Codex/Claude 混合阶段或 M2 完成。准确范围见[alpha.73 QA](qa/alpha73-stage-input-bridge-configuration-win32.json)。
+
+公共 GitHub run 及各 job 页面已确认 alpha.73 提交 `c065d753f44246b29bb16f426b5f69d1318922a3` 的 Run `48924902942` 总体为 Success，Ubuntu job `150473145212`、macOS job `150473145472`、Windows job `150473145553` 均成功。步骤级测试数量、原始 job 日志和 artifact 内容仍待核验，alpha.74 的准确提交 CI 另行记录。[alpha.73 CI Run](https://github.com/lihe-he/multi-agent/actions/runs/48924902942)
 
 ## alpha.72 独立客户端验收契约修正
 

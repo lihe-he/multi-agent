@@ -1,6 +1,8 @@
 package dev.agentworkbench.mcp;
 
 import dev.agentworkbench.ApiException;
+import org.springframework.boot.web.context.WebServerInitializedEvent;
+import org.springframework.context.ApplicationListener;
 import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -22,22 +24,36 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
  * 单次阶段调用的短期只读授权，身份与令牌摘要仅保存在当前进程。
  */
 @Component
-public class StageInputMcpRegistry {
+public class StageInputMcpRegistry implements ApplicationListener<WebServerInitializedEvent> {
     private static final String PREFIX = "/api/mcp/stage-input/";
     private static final int LIMIT = 256;
     private final Map<String, Grant> grants = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
     private final Clock clock;
+    private volatile String endpointOrigin = "http://127.0.0.1:18765";
 
     public StageInputMcpRegistry() { this(Clock.systemUTC()); }
 
     StageInputMcpRegistry(Clock clock) { this.clock = clock; }
+
+    /**
+     * 记录嵌入式 WebServer 的实际回环端口，避免阶段调用使用配置默认值替代监听值。
+     */
+    @Override
+    public void onApplicationEvent(WebServerInitializedEvent event) {
+        int port = event.getWebServer().getPort();
+        if (port < 1 || port > 65535) {
+            throw new IllegalStateException("阶段输入桥端口无效");
+        }
+        endpointOrigin = "http://127.0.0.1:" + port;
+    }
 
     /**
      * 令牌只在创建结果中返回，默认字符串表示不包含凭据。
@@ -72,6 +88,21 @@ public class StageInputMcpRegistry {
     }
 
     /**
+     * 使用核心当前实际监听端口返回完整桥地址，调用方仍需单独传递令牌。
+     */
+    public String absoluteEndpoint(String id) {
+        if (id == null || id.isBlank() || id.contains("/") || id.contains("?")) {
+            throw new ApiException(400, "Invalid stage input grant");
+        }
+        synchronized (grants) {
+            if (!grants.containsKey(id)) {
+                throw new ApiException(403, "Stage input unavailable");
+            }
+        }
+        return endpointOrigin + PREFIX + id;
+    }
+
+    /**
      * 撤销不等待在途读取，调用方可在自身回调锁内完成调用生命周期清理。
      */
     public void revoke(String id) { synchronized (grants) { grants.remove(id); } }
@@ -101,6 +132,34 @@ public class StageInputMcpRegistry {
             }
         }
         return result;
+    }
+
+    /**
+     * 仅在合法工具调用完成参数校验后登记一次消费事实。
+     */
+    public boolean recordConsumption(String authorization, String id) {
+        Grant grant = authorized(authorization, id);
+        if (grant == null) {
+            return false;
+        }
+        synchronized (grants) {
+            if (grants.get(id) != grant || !clock.instant().isBefore(grant.expiresAt)) {
+                grants.remove(id, grant);
+                return false;
+            }
+            grant.consumptions.incrementAndGet();
+            return true;
+        }
+    }
+
+    /**
+     * 查询当前授权是否已经取得成功的阶段输入工具回执。
+     */
+    public boolean wasConsumed(String id) {
+        synchronized (grants) {
+            Grant grant = grants.get(id);
+            return grant != null && grant.consumptions.get() > 0 && clock.instant().isBefore(grant.expiresAt);
+        }
     }
 
     private Grant authorized(String authorization, String id) {
@@ -155,6 +214,7 @@ public class StageInputMcpRegistry {
         private final Supplier<Map<String, Object>> read;
         private final byte[] tokenHash;
         private final Instant expiresAt;
+        private final AtomicInteger consumptions = new AtomicInteger();
 
         private Grant(Map<String, Object> identity, Supplier<Map<String, Object>> read, byte[] tokenHash, Instant expiresAt) {
             this.identity = identity; this.read = read; this.tokenHash = tokenHash; this.expiresAt = expiresAt;

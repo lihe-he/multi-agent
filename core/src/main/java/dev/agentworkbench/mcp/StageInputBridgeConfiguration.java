@@ -35,6 +35,9 @@ public record StageInputBridgeConfiguration(URI endpoint, String token) {
         if (!(raw instanceof Map<?, ?> value)) {
             throw invalid("stageInputBridge 必须是对象");
         }
+        if (value.isEmpty()) {
+            return Optional.empty();
+        }
         Set<String> keys = new LinkedHashSet<>();
         for (Object key : value.keySet()) {
             if (!(key instanceof String name)) {
