@@ -6,10 +6,12 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -126,6 +128,20 @@ class ManagedProcessLedgerTest {
     }
 
     @Test
+    void unverifiedParentCannotConfirmAnEmptyDescendantSnapshot() {
+        ProcessHandle parent = mock(ProcessHandle.class);
+        ProcessHandle.Info info = mock(ProcessHandle.Info.class);
+        Instant birth = Instant.parse("2026-11-08T01:02:03.004Z");
+        when(parent.isAlive()).thenReturn(true);
+        when(parent.info()).thenReturn(info);
+        when(info.startInstant()).thenReturn(Optional.of(birth), Optional.empty(), Optional.of(birth));
+
+        assertTrue(ManagedProcessLedger.verifiedDescendants(parent, birth.toString(), List::of).isEmpty());
+        assertEquals(List.of(), ManagedProcessLedger.verifiedDescendants(parent, birth.toString(), List::of).orElseThrow());
+        assertTrue(ManagedProcessLedger.verifiedDescendants(parent, "").isEmpty());
+    }
+
+    @Test
     void freshDescendantSnapshotAvoidsTheLegacyEnumerationAndDoesNotCache() {
         ProcessHandle parent = mock(ProcessHandle.class), first = mock(ProcessHandle.class), second = mock(ProcessHandle.class);
         ProcessHandle.Info information = mock(ProcessHandle.Info.class);
@@ -134,8 +150,8 @@ class ManagedProcessLedgerTest {
         when(information.startInstant()).thenReturn(java.util.Optional.of(java.time.Instant.parse(birth)));
         java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
         java.util.function.Supplier<List<ProcessHandle>> snapshot = () -> calls.getAndIncrement() == 0 ? List.of(first) : List.of(second);
-        assertEquals(List.of(first), ManagedProcessLedger.originalDescendants(parent, birth, snapshot));
-        assertEquals(List.of(second), ManagedProcessLedger.originalDescendants(parent, birth, snapshot));
+        assertEquals(List.of(first), ManagedProcessLedger.verifiedDescendants(parent, birth, snapshot).orElseThrow());
+        assertEquals(List.of(second), ManagedProcessLedger.verifiedDescendants(parent, birth, snapshot).orElseThrow());
         assertEquals(2, calls.get()); verify(parent, never()).descendants();
     }
 
@@ -148,13 +164,13 @@ class ManagedProcessLedgerTest {
         when(replacement.startInstant()).thenReturn(java.util.Optional.of(java.time.Instant.parse(birth).plusSeconds(1)));
         when(parent.isAlive()).thenReturn(true); when(parent.info()).thenReturn(original);
         when(parent.descendants()).thenAnswer(ignored -> java.util.stream.Stream.of(child));
-        assertEquals(List.of(child), ManagedProcessLedger.originalDescendants(parent, birth, () -> { throw new IllegalStateException("native snapshot unavailable"); }));
-        assertEquals(List.of(child), ManagedProcessLedger.originalDescendants(parent, birth, () -> { throw new UnsatisfiedLinkError("native library unavailable"); }));
+        assertEquals(List.of(child), ManagedProcessLedger.verifiedDescendants(parent, birth, () -> { throw new IllegalStateException("native snapshot unavailable"); }).orElseThrow());
+        assertEquals(List.of(child), ManagedProcessLedger.verifiedDescendants(parent, birth, () -> { throw new UnsatisfiedLinkError("native library unavailable"); }).orElseThrow());
         reset(parent); when(parent.isAlive()).thenReturn(true); when(parent.info()).thenReturn(original, replacement);
-        assertTrue(ManagedProcessLedger.originalDescendants(parent, birth, () -> { throw new IllegalStateException("native snapshot unavailable"); }).isEmpty());
+        assertTrue(ManagedProcessLedger.verifiedDescendants(parent, birth, () -> { throw new IllegalStateException("native snapshot unavailable"); }).isEmpty());
         verify(parent, never()).descendants();
         reset(parent); when(parent.isAlive()).thenReturn(true); when(parent.info()).thenReturn(original, replacement);
-        assertTrue(ManagedProcessLedger.originalDescendants(parent, birth, () -> List.of(child)).isEmpty());
+        assertTrue(ManagedProcessLedger.verifiedDescendants(parent, birth, () -> List.of(child)).isEmpty());
         verify(parent, never()).descendants();
     }
 

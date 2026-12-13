@@ -15,8 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -237,26 +235,38 @@ class LinuxNativeSandboxWorkerTest {
                 assertNotEquals(ProcessHandle.current().pid(), child.pid());
                 assertFalse(Files.exists(delayed));
                 assertEquals(1, fixture.store.list("modelRequest").size());
-                assertEquals("DISPATCHING", fixture.store.list("modelRequest").getFirst().get("state"));
+                Map<String, Object> original = fixture.store.list("modelRequest").getFirst();
+                assertEquals("DISPATCHING", original.get("state"));
 
                 fixture.cancelled.set(true);
-                ExecutionException cancelled = assertThrows(ExecutionException.class, () -> running.get(20, TimeUnit.SECONDS));
-                assertInstanceOf(CancellationException.class, cancelled.getCause(), "取消必须保留原取消异常，实际收到：" + cancelled.getCause());
+                Map<String, Object> result = running.get(20, TimeUnit.SECONDS);
+                assertEquals("CANCELLED", result.get("status"), result.toString());
+                assertEquals(Boolean.TRUE, result.get("outputComplete"));
                 await(() -> !originalAlive(child, birth), 5);
                 assertFalse(Files.exists(delayed), "The original child must stop before its delayed write");
-                assertEquals(1, fixture.store.list("modelRequest").size());
-                Map<String, Object> request = fixture.store.list("modelRequest").getFirst();
-                assertEquals("UNKNOWN", request.get("state"));
-                assertEquals("CLI_INTERRUPTED", request.get("errorType"));
-                assertEquals("UNKNOWN", request.get("remoteOutcome"));
-                assertEquals("CLI_SESSION", request.get("unit"));
-                assertEquals("UNKNOWN", map(request, "usage").get("cost"));
-                assertEquals("UNKNOWN", map(request, "nativeReceipt").get("state"));
+                String requestId = fixture.assertRequest("CANCELLED", "MISSING_TURN_TERMINAL");
+                assertEquals(original.get("id"), requestId);
+                Map<String, Object> request = fixture.store.get("modelRequest", requestId);
+                assertEquals("CLI_CANCELLED", request.get("errorType"));
+                Map<String, Object> receipt = map(request, "nativeReceipt");
+                assertEquals("UNKNOWN", receipt.get("state"));
+                assertEquals("CANCELLED", receipt.get("processState"));
+                assertEquals(receipt, result.get("nativeReceipt"));
                 assertEquals("", str(request, "outputPreview"));
                 assertEquals(fixture.worker.identity().get("id"), request.get("workerId"));
-                assertEquals("UNKNOWN", fixture.store.get("operation", fixture.modelOperation).get("state"));
-                assertEquals("UNKNOWN", fixture.store.get("workerLease", str(request, "workerLeaseId")).get("state"));
-                assertEquals(1, num(map(fixture.store.get("task", "root"), "budget"), "usedCalls", -1));
+                assertEquals(original.get("workerLeaseId"), request.get("workerLeaseId"));
+                Map<String, Object> operation = fixture.store.get("operation", fixture.modelOperation);
+                assertEquals("ACKNOWLEDGED", operation.get("state"));
+                assertEquals(request.get("workerLeaseId"), operation.get("workerLeaseId"));
+                assertEquals(request.get("agentRunId"), operation.get("agentRunId"));
+                assertEquals("CANCELLED", fixture.store.get("agentRun", str(request, "agentRunId")).get("state"));
+                Map<String, Object> evidence = fixture.store.get("evidence", str(operation, "evidenceId"));
+                assertEquals("CANCELLED", evidence.get("status"));
+                assertEquals(fixture.modelOperation, evidence.get("operationId"));
+                Map<String, Object> lease = fixture.store.get("workerLease", str(request, "workerLeaseId"));
+                assertEquals("RELEASED", lease.get("state"));
+                assertEquals("CONFIRMED", lease.get("stopState"));
+                assertEquals("ACKNOWLEDGED", lease.get("receiptState"));
                 fixture.assertOriginalFiles();
             } finally {
                 fixture.cancelled.set(true);
@@ -338,7 +348,7 @@ class LinuxNativeSandboxWorkerTest {
             try {
                 Map<String, Object> result = runtime.run(route, "", workspace, prompt, readOnly, List.of("**"), cancelled::get, logs::add, observer);
                 worker.evidence("root", modelOperation, obj("id", id(), "stage", "implement", "kind", "AGENT", "status", "SUCCEEDED".equals(str(result, "status")) ? "PASSED" : str(result, "status"), "output", catalog.redact(str(result, "output"))));
-                store.finishAgentRun(runId, "SUCCEEDED".equals(str(result, "status")) ? "SUCCEEDED" : "UNKNOWN", "actual sandbox returned result");
+                store.finishAgentRun(runId, str(result, "status"), "actual sandbox returned result");
                 return result;
             } finally { worker.settleRun(runId); }
         }

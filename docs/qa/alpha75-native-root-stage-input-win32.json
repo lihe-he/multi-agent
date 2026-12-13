@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.75",
+  "recordedAt": "2026-12-13T15:41:06+08:00",
+  "parentCommit": "c68cb259d8a6d3e780cae9e8a535991e63ea3ee2",
+  "status": "DIRECTED_AND_PACKAGED_ACCEPTANCE_PASSED",
+  "scope": "普通原生根任务阶段输入、进程取消、协议协商和同源隔离打包验收。各批结果有重叠。",
+  "source": {
+    "inputCount": 345,
+    "manifestSha256": "5c7e14fbfb12f244cdb07576656c7cb8c0f7a7f6c3618bf47e68db725542bc96",
+    "format": "SHA-256 of UTF-8 lines <lowercase file SHA-256>  <path relative to core with forward slashes> and LF, sorted by path. Includes pom.xml and src/.",
+    "matchedWindowsLinuxPackageAndCoreVerifyInputs": true
+  },
+  "windows": {
+    "startedAt": "2026-12-13T15:07:01.4215532+08:00",
+    "finishedAt": "2026-12-13T15:09:59.0931875+08:00",
+    "exitCode": 0,
+    "changedInputs": [],
+    "addedInputs": [],
+    "receiptSha256": "4778974a9fb196c6627ce25a25bd7d432abd32d54a3a9051cbb4b30eefdfcd9f",
+    "logSha256": "19b2488140e1cea07283713da739afe57a4191b750d414bdfa1731420465e55d",
+    "passedBySuite": {
+      "StageInputMcpControllerTest": 10,
+      "OfficialCodexRootStageInputTest": 1,
+      "OfficialClaudeRootStageInputTest": 1,
+      "WorkspaceProcessCancellationTest": 8
+    },
+    "officialCli": {
+      "codex": {
+        "recordedAt": "2026-12-13T07:09:38.636005Z",
+        "outcome": "PASSED",
+        "provider": "LOCAL_DETERMINISTIC_RESPONSES",
+        "providerBinding": "TEST_FORWARDING_LAUNCHER",
+        "strictOsSandboxValidated": false,
+        "supplierCredentialsConfigured": false,
+        "testLauncherWindowsArgumentSerialization": "JDK_WIN32_SAFE",
+        "executableSha256": "c30054e1e11e6362f1f4f30ae50b0100cfc37fc5c5ff47a81ba541532fbbd8ef",
+        "providerCalls": 7,
+        "taskState": "COMPLETED",
+        "version": "codex-cli 0.177.1",
+        "evidenceSha256": "97f7b0f7e97a934add691b14bb78968e1233f93a7853b6e3dbcada4cd3883064",
+        "sessionExitCodes": [
+          0,
+          0,
+          0
+        ],
+        "stages": [
+          "INVESTIGATE",
+          "IMPLEMENT",
+          "REVIEW"
+        ],
+        "tokenSeenInArgumentsStdinOrCapturedOutput": false,
+        "mcpResponseCounts": {
+          "initialize 200": 3,
+          "notifications/initialized 202": 3,
+          "tools/list 200": 3,
+          "tools/call 200": 3,
+          "ping 401": 3
+        },
+        "referenceSourceCommit": "68bee04c62461278e97c4b88a9b04770aaa8539b"
+      },
+      "claude": {
+        "recordedAt": "2026-12-13T07:08:37.022202200Z",
+        "outcome": "PASSED",
+        "provider": "LOCAL_DETERMINISTIC_ANTHROPIC_MESSAGES",
+        "providerBinding": "TEST_FORWARDING_LAUNCHER",
+        "strictOsSandboxValidated": false,
+        "supplierCredentialsConfigured": false,
+        "testLauncherWindowsArgumentSerialization": "JDK_WIN32_SAFE",
+        "executableSha256": "2e055732c9d03d22700d9046251a8370b673607bfcc9e4d16a1b0e8fb1345cbd",
+        "providerCalls": 7,
+        "taskState": "COMPLETED",
+        "version": "2.1.319 (Claude Code)",
+        "evidenceSha256": "0eb54a6f3784eec876d46acacfb8f40276e810b6c7cc45e28232e1c5079675b6",
+        "sessionExitCodes": [
+          0,
+          0,
+          0
+        ],
+        "stages": [
+          "INVESTIGATE",
+          "IMPLEMENT",
+          "REVIEW"
+        ],
+        "tokenSeenInArgumentsStdinOrCapturedOutput": false,
+        "mcpResponseCounts": {
+          "server/discover 400": 3,
+          "initialize 200": 3,
+          "notifications/initialized 202": 3,
+          "tools/list 200": 3,
+          "tools/call 200": 3,
+          "ping 401": 3
+        }
+      }
+    }
+  },
+  "linux": {
+    "startedAt": "2026-12-13T07:05:15.875898+00:00",
+    "finishedAt": "2026-12-13T07:06:25.799392+00:00",
+    "mavenExitCode": 0,
+    "inputsUnchanged": true,
+    "inputCount": 345,
+    "sandboxCount": 25,
+    "onlyWindowsSkips": true,
+    "remainingChildren": false,
+    "totals": {
+      "tests": 59,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 3
+    },
+    "logSha256": "993ec1a5239eae56a15d4f3f81a29b789e9d9943c4bc642ec0fbb4540edd7fda",
+    "receiptSha256": "a644355052ede84b5a91fd3307b2a3a411ac362ef896f664dbeb2de08ee7486c",
+    "environment": "Docker on WSL2, privileged container, Maven without SYS_ADMIN, Python subreaper, Node 22.14.0",
+    "requireLinuxSandbox": true,
+    "passedBySuite": {
+      "LinuxBubblewrapSandboxPolicyTest": 18,
+      "LinuxNativeSandboxWorkerTest": 7,
+      "WorkspaceProcessCancellationTest": 8,
+      "ManagedProcessLedgerTest": 23
+    }
+  },
+  "packaging": {
+    "command": "mvn -B -ntp -f core/pom.xml -DskipTests package",
+    "scope": "Isolated directory, identical frozen inputs",
+    "startedAt": "2026-12-13T15:28:50.9281427+08:00",
+    "finishedAt": "2026-12-13T15:29:16.1035709+08:00",
+    "exitCode": 0,
+    "logSha256": "7e8318c1913546f03ae3173edba270a2d3dd23b4e481c3817709b7862f20799f"
+  },
+  "smoke": {
+    "startedAt": "2026-12-13T07:29:16.259Z",
+    "finishedAt": "2026-12-13T07:33:11.504Z",
+    "command": "WORKBENCH_PRESERVE_QA=1 node tools/ci-smoke.mjs",
+    "jarSha256Before": "c5809d92b56de700aac802cb1b714b6e5b18d08002ae27adec7e175f1c7ad70e",
+    "jarSha256After": "c5809d92b56de700aac802cb1b714b6e5b18d08002ae27adec7e175f1c7ad70e",
+    "jarBytesBefore": 45433120,
+    "jarUnchanged": true,
+    "status": "PASSED",
+    "exitCode": 0,
+    "signalCode": null,
+    "passed": 41,
+    "coreExitCode": 0,
+    "coreSignalCode": null,
+    "receiptSha256": "32a58b48fd8a492d06825ef7782ea3679a41f9e5c80b92198c89a86e7d72b538",
+    "reportSha256": "ea37d3a02bd4df368c5b46806f5d6cda01bd5b91b5726346bd947e4a342d99e8"
+  },
+  "versionCheck": "PASSED",
+  "webBuild": "PASSED_WITH_CHUNK_SIZE_WARNING",
+  "priorResults": [
+    {
+      "scope": "早期隔离全量第 01 批，缺少进程退出回执",
+      "suites": 37,
+      "tests": 424,
+      "passed": 415,
+      "skipped": 9,
+      "exitCode": null
+    },
+    {
+      "scope": "第 02 批因取消复核中断，只计入本批已结束的报告",
+      "suites": 9,
+      "tests": 94,
+      "passed": 94,
+      "exitCode": null,
+      "archiveManifestSha256": "7e257c0d3525df2afd4f060911cb85c357a971d44551a9e4a641e156a0638ca4"
+    },
+    {
+      "scope": "Claude 根链最初转发参数失去 JSON 引号，首阶段 UNKNOWN，供应商请求为零。测试启动器改用 JDK_WIN32_SAFE。",
+      "exitCode": 1
+    },
+    {
+      "scope": "最后一个后代停止检查期间取消，修复前错误报告 SUCCEEDED，修复后 Windows 和 Linux 的 8 项取消回归均通过。",
+      "before": "SUCCEEDED",
+      "after": "CANCELLED"
+    },
+    {
+      "batch": "alpha75-final-compatibility-01",
+      "tests": 173,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "logSha256": "775476ae4334a1f4284f95ba0fce5196e6d76f7416ac47ce533d69a02ecc64bd"
+    },
+    {
+      "batch": "alpha75-final-native-and-corrections-01",
+      "tests": 81,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "logSha256": "5a2b52e563da1b3b1511a7d9ba1d1f1e7860108f0a25bb02c8bedcbcda0036c5"
+    },
+    {
+      "batch": "alpha75-cancel-ledger-directed-01",
+      "tests": 133,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 2,
+      "logSha256": "5587ee02dc34d3bca6c35e7e3473353e2fa71aafc6ae2550aa50c56376f7c67a"
+    }
+  ],
+  "completeCoreVerification": {
+    "attempt": "03",
+    "startedAt": "2026-12-13T15:08:16.1628312+08:00",
+    "status": "RUNNING_AT_RECORD_TIME",
+    "inputManifestSha256": "c4df4f6dc6f44267adeb90b8c451edafeb5008a4e62ab8a50f114c86820b78c5"
+  },
+  "limitations": [
+    "两款官方 Windows CLI 经测试转发启动器连接本地确定性服务，真实供应商和严格操作系统沙箱仍需验收。",
+    "原生 Workflow 逐节点接续、根原生 SOURCE、最终有效配置和跨平台长期运行待验证。",
+    "完整核心和对应提交的三平台 CI 结果另行记录。"
+  ]
+}

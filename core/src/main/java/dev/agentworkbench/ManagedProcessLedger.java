@@ -7,9 +7,11 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import static dev.agentworkbench.Json.*;
 
 /**
@@ -394,25 +396,32 @@ public final class ManagedProcessLedger {
      * 后代快照前后均核验原父进程；身份变化或无法核验时不采用新增后代。
      */
     public static List<ProcessHandle> originalDescendants(ProcessHandle parent, String startedAt) {
+        return verifiedDescendants(parent, startedAt).orElseGet(List::of);
+    }
+
+    /**
+     * 取消确认需要区分已核验的空快照与无法确认原父进程的快照。
+     */
+    public static Optional<List<ProcessHandle>> verifiedDescendants(ProcessHandle parent, String startedAt) {
         if (System.getProperty("os.name", "").startsWith("Windows"))
-            return originalDescendants(parent, startedAt, () -> windowsDescendants(parent.pid(), startedAt));
-        if (!originalParent(parent, startedAt)) return List.of();
+            return verifiedDescendants(parent, startedAt, () -> windowsDescendants(parent.pid(), startedAt));
+        if (!originalParent(parent, startedAt)) return Optional.empty();
         List<ProcessHandle> captured = parent.descendants().toList();
-        return originalParent(parent, startedAt) ? captured : List.of();
+        return originalParent(parent, startedAt) ? Optional.of(captured) : Optional.empty();
     }
 
     /**
      * 快照失败重新使用原枚举；回退前与完成后仍核验同一父身份。
      */
-    static List<ProcessHandle> originalDescendants(ProcessHandle parent, String startedAt, java.util.function.Supplier<List<ProcessHandle>> snapshot) {
-        if (!originalParent(parent, startedAt)) return List.of();
+    static Optional<List<ProcessHandle>> verifiedDescendants(ProcessHandle parent, String startedAt, Supplier<List<ProcessHandle>> snapshot) {
+        if (!originalParent(parent, startedAt)) return Optional.empty();
         List<ProcessHandle> captured;
         try { captured = snapshot.get(); }
         catch (RuntimeException | LinkageError exception) {
-            if (!originalParent(parent, startedAt)) return List.of();
+            if (!originalParent(parent, startedAt)) return Optional.empty();
             captured = parent.descendants().toList();
         }
-        return originalParent(parent, startedAt) ? captured : List.of();
+        return originalParent(parent, startedAt) ? Optional.of(captured) : Optional.empty();
     }
 
     /**

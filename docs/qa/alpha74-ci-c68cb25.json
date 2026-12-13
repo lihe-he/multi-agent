@@ -1,0 +1,391 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.74",
+  "recordedAt": "2026-12-13T05:20:59.054Z",
+  "scope": "ORIGINAL_COMMIT_THREE_PLATFORM_CI_AND_RETRIEVED_RUNNER_EVIDENCE",
+  "status": "COMPLETED_WITH_UBUNTU_AND_WINDOWS_FAILURE_MACOS_SUCCESS",
+  "milestoneAcceptance": false,
+  "identity": {
+    "repository": "lihe-he/multi-agent",
+    "workflow": ".github/workflows/verify.yml",
+    "workflowName": "Verify platform",
+    "event": "push",
+    "branch": "main",
+    "headSha": "c68cb259d8a6d3e780cae9e8a535991e63ea3ee2",
+    "commitTitle": "feat: wire native stage input bridge through worker",
+    "runId": 49065076073,
+    "runNumber": 135,
+    "attempt": 1,
+    "status": "completed",
+    "conclusion": "failure",
+    "createdAt": "2026-12-13T04:08:21Z",
+    "startedAt": "2026-12-13T04:08:21Z",
+    "completedAt": "2026-12-13T05:20:08Z",
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/49065076073",
+    "initialObservation": {
+      "commit": "c68cb259d8a6d3e780cae9e8a535991e63ea3ee2",
+      "runId": 49065076073,
+      "attempt": 1,
+      "observedAt": "2026-12-13T04:08:21Z"
+    },
+    "finalMetadataReadFrom": ".runtime/alpha74-ci-prep-status-c68cb259-2026-12-13T05-20-59-054Z.json"
+  },
+  "summary": {
+    "platforms": 3,
+    "successfulJobs": 1,
+    "failedJobs": 2,
+    "cancelledOrTimedOutJobs": 0,
+    "allJobsReachedNaturalTerminalStatus": true,
+    "workflowConclusion": "failure",
+    "windowsCoreVerify": {
+      "tests": 2058,
+      "passed": 2026,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 31
+    },
+    "macosCoreVerify": {
+      "tests": 2058,
+      "passed": 2015,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 43
+    },
+    "ubuntuRequiredNativeSandboxTests": {
+      "tests": 25,
+      "passed": 24,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ubuntuCoreVerify": "SKIPPED_AFTER_REQUIRED_NATIVE_SANDBOX_FAILURE"
+  },
+  "finalStatusSource": {
+    "path": ".runtime/alpha74-ci-prep-status-c68cb259-2026-12-13T05-20-59-054Z.json",
+    "bytes": 55941,
+    "sha256": "738aabf787eb26de6b3048db2af90e4ef12f7d1270bf8bfbd53dc93602d5becc",
+    "capturedAt": "2026-12-13T05:20:59.054Z",
+    "binding": "EXACT_COMMIT_RUN_ATTEMPT_AND_ALL_THREE_TERMINAL_JOB_IDS"
+  },
+  "jobs": [
+    {
+      "platform": "ubuntu-latest",
+      "jobId": 150925368799,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49065076073/job/150925368799",
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-13T04:08:23Z",
+      "completedAt": "2026-12-13T04:09:17Z",
+      "failedStep": {
+        "number": 7,
+        "name": "Mandatory Linux native sandbox boundaries"
+      },
+      "workflowStepCounts": {
+        "success": 10,
+        "failure": 1,
+        "skipped": 49,
+        "skippedStepNumbers": [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          110
+        ]
+      },
+      "requiredNativeSandboxTests": {
+        "tests": 25,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "suites": [
+          {
+            "name": "dev.agentworkbench.runtime.LinuxBubblewrapSandboxPolicyTest",
+            "tests": 18,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0,
+            "surefireXmlSha256": "21487d4da78f534af005479720d64f63cd03b899632662284ac6c3145ef3adff"
+          },
+          {
+            "name": "dev.agentworkbench.LinuxNativeSandboxWorkerTest",
+            "tests": 7,
+            "failures": 1,
+            "errors": 0,
+            "skipped": 0,
+            "surefireXmlSha256": "bdb49f04940ee5fbda1ede2e40e30e465b3e1a35725e02e7c2c28cb5781f4930"
+          }
+        ],
+        "failure": {
+          "test": "dev.agentworkbench.LinuxNativeSandboxWorkerTest.cancellingOriginalCallStopsItsActualDescendantBeforeAnyDelayedWrite",
+          "line": 243,
+          "message": "Expected java.util.concurrent.ExecutionException to be thrown, but nothing was thrown."
+        }
+      },
+      "coreMavenVerify": "NOT_REACHED",
+      "sourceEvidence": {
+        "directory": ".runtime/alpha74-ci-monitor-ubuntu-01",
+        "jobLog": {
+          "path": ".runtime/alpha74-ci-monitor-ubuntu-01/job.log",
+          "bytes": 45953,
+          "sha256": "d8e9d143257d7e1ab42754307c5c4869b6532a9d73803fc61cb55a815edafb2d"
+        },
+        "jobMetadataSha256": "1cd187fc1edf53d05960b52cba6c1e58f11faaafe458969434750a28ecc21d41",
+        "artifact": {
+          "name": "evidence-ubuntu-latest",
+          "bytes": 6390069,
+          "sha256": "5f1512daf122968408d72b0299285ea11b18af29fdec8b5d9164a179e81abda0",
+          "downloadReceipt": ".runtime/alpha74-ci-monitor-ubuntu-01/artifact-download-receipt.json",
+          "manifest": ".runtime/alpha74-ci-monitor-ubuntu-01/manifest.json",
+          "extractedSelectedEvidence": ".runtime/alpha74-ci-monitor-ubuntu-01/selected-evidence.json",
+          "verification": "ZIP_BYTES_MATCH_GITHUB_SHA256_AND_SELECTED_SUREFIRE_XML_PRESERVED"
+        }
+      }
+    },
+    {
+      "platform": "windows-latest",
+      "jobId": 150925368408,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49065076073/job/150925368408",
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-13T04:08:25Z",
+      "completedAt": "2026-12-13T05:00:16Z",
+      "failedStep": {
+        "number": 8,
+        "name": "Core tests and package"
+      },
+      "workflowStepCounts": {
+        "success": 9,
+        "failure": 1,
+        "skipped": 50,
+        "skippedStepNumbers": [
+          6,
+          7,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          110
+        ]
+      },
+      "coreMavenVerify": {
+        "elapsed": "51:21",
+        "suites": 143,
+        "tests": 2058,
+        "passed": 2026,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 31,
+        "failure": {
+          "test": "dev.agentworkbench.ProcessWorkspaceRuntimeTest.nativeStageBridgeKeepsTheConfirmedCancellationAcrossActualWorkerCleanup(String)[2]",
+          "engine": "CLAUDE",
+          "durationSeconds": 3.073,
+          "assertionLine": 286,
+          "expected": "CANCELLED",
+          "actual": "UNKNOWN",
+          "observedOutcome": {
+            "exitCode": 1,
+            "stdoutCharacters": 0,
+            "outputComplete": true,
+            "stageInputRequired": true,
+            "stageInputConsumed": false,
+            "receiptReason": "EMPTY_STDOUT",
+            "streamsComplete": true,
+            "processState": "UNKNOWN",
+            "executionState": "UNKNOWN"
+          }
+        },
+        "passingSiblingCase": {
+          "test": "dev.agentworkbench.ProcessWorkspaceRuntimeTest.nativeStageBridgeKeepsTheConfirmedCancellationAcrossActualWorkerCleanup(String)[1]",
+          "engine": "CODEX",
+          "durationSeconds": 3.219,
+          "result": "passed"
+        }
+      },
+      "testSkipBreakdown": {
+        "total": 31,
+        "disabledForWindowsPlatform": 24,
+        "conditionalAssumptionAborts": {
+          "total": 6,
+          "explicitlyRequiredPinnedTypeScriptExecution": 1,
+          "noRestrictedLivePidAvailable": 1,
+          "posixFilePermissionCases": 4
+        },
+        "officialCodexExecutablePropertyNotConfigured": 1
+      },
+      "sourceEvidence": {
+        "directory": ".runtime/alpha74-ci-monitor-windows-02",
+        "jobLog": {
+          "path": ".runtime/alpha74-ci-monitor-windows-02/job.log",
+          "bytes": 184878,
+          "sha256": "96a3f23ef29e140cdf3e0aec82af6276c82397da6fa01a441e759f993ee470c3"
+        },
+        "jobMetadataSha256": "d80bdd1dd786f140fa6ab671cf2c68288e2f093fd84bfa563a97aa821a8ee341",
+        "artifact": {
+          "name": "evidence-windows-latest",
+          "bytes": 26010909,
+          "sha256": "81a835420dbf732760de6c93c4713086db478ca23106ee52ec6a104fd8c24930",
+          "downloadReceipt": ".runtime/alpha74-ci-monitor-windows-02/artifact-download-receipt.json",
+          "manifest": ".runtime/alpha74-ci-monitor-windows-02/manifest.json",
+          "verification": "ZIP_BYTES_MATCH_GITHUB_SHA256"
+        },
+        "surefireXmlValidation": {
+          "xmlSuites": 143,
+          "logSuites": 143,
+          "allSuiteCountsMatchLogAndTestcaseElements": true,
+          "allTestcaseCountsMatchSuiteSummaries": true,
+          "archiveCrcValidationPassed": true,
+          "failedSuiteXmlSha256": "9c3b91a74b3ee7bfe82cc39b387473047d44bfdfd3a388bb8c474b7d2d4bfd26"
+        }
+      }
+    },
+    {
+      "platform": "macos-latest",
+      "jobId": 150925368677,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49065076073/job/150925368677",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-13T04:08:25Z",
+      "completedAt": "2026-12-13T05:19:51Z",
+      "workflowStepCounts": {
+        "success": 55,
+        "failure": 0,
+        "skipped": 5,
+        "skippedStepNumbers": [
+          6,
+          7,
+          40,
+          47,
+          51
+        ],
+        "skippedReasons": {
+          "linuxOnlyNativeSandboxSteps": 2,
+          "virtualDisplaySteps": 3
+        }
+      },
+      "coreMavenVerify": {
+        "elapsed": "28:34",
+        "suites": 143,
+        "tests": 2058,
+        "passed": 2015,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 43,
+        "build": "SUCCESS"
+      },
+      "sourceEvidence": {
+        "directory": ".runtime/alpha74-ci-monitor-macos-03",
+        "jobLog": {
+          "path": ".runtime/alpha74-ci-monitor-macos-03/job.log",
+          "bytes": 524082,
+          "sha256": "6bbf731eb35de9477c4ce7b3aaf37967525e3e965be23f205fd8f2c49d54e346"
+        },
+        "jobMetadataSha256": "b36eb9d5c4a3b2a5f1f8cc1bd25bff5fdac29b5db4c208686579da2d01ad4f53",
+        "artifact": {
+          "name": "evidence-macos-latest",
+          "bytes": 393079330,
+          "sha256": "7a8c8d54cabc3278219dd407a68f01ba409d6057016e6c99d2c3880b83eeafb8",
+          "repositoryMetadataVerified": true,
+          "downloadedForByteVerification": false
+        }
+      }
+    }
+  ],
+  "observations": [
+    "The Windows artifact contains 143 Surefire XML suites whose suite and testcase counts exactly match the Windows Maven log.",
+    "The Ubuntu failure occurred in the mandatory native-sandbox command. The full Ubuntu core Maven verify command was not reached.",
+    "The macOS job reached its final successful step. Its full Core tests and package command reports 2,058 tests, zero failures, zero errors, and 43 conditional skips.",
+    "The remote workflow conclusion is failure on this exact commit. Subsequent local reruns are separate evidence and do not change the remote run result.",
+    "Windows and Ubuntu evidence ZIP bytes were retrieved and match the GitHub artifact SHA-256 values. The macOS artifact SHA-256 and size were read from GitHub metadata, while the raw completed job log was retrieved and hashed."
+  ],
+  "limitations": [
+    "The macOS evidence archive was not downloaded or checked against its advertised digest. The macOS job status, full Maven test totals, workflow step results, and raw job log are independently recorded.",
+    "The Windows log and report identify the observed UNKNOWN cancellation outcome and empty stdout. They do not, by themselves, distinguish whether process-stop verification or descendant-settlement verification produced that outcome. The recorded result is the observed failure, not a final root-cause claim."
+  ]
+}

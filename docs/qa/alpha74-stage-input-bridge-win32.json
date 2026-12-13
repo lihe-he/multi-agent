@@ -4,7 +4,7 @@
   "recordedAt": "2026-12-13T12:04:14+08:00",
   "initialFocusedReceiptRecordedAt": "2026-12-12T17:47:12+08:00",
   "platform": "win32",
-  "status": "LOCAL_COMBINED_VALIDATION_COMPLETE_COMMIT_CI_PENDING",
+  "status": "LOCAL_COMBINED_VALIDATION_COMPLETE_COMMIT_CI_FAILED",
   "parentCommit": "c065d75",
   "scope": {
     "productionFiles": [
@@ -591,7 +591,7 @@
         }
       ],
       "jobEvidence": "Each public job HTML identifies the selected verify job, exact commit, and completed-successfully status. Step-level test totals, raw job logs, and artifact bytes were not inspected.",
-      "scope": "The run validates the alpha.73 commit. The alpha.74 exact-commit CI result remains pending."
+      "scope": "The run validates the alpha.73 commit. See validation.currentSource.exactCommitCiReceipt for alpha.74."
     },
     "currentSource": {
       "focusedRegression": "DIRECTED_08_PASSED_71_OF_71",
@@ -610,7 +610,17 @@
       "finalJarProtocolSmoke": "PASSED_41_OF_41_SAME_JAR_NATURAL_EXIT_0",
       "finalProductionReview": "NO_PRODUCTION_CODE_BLOCKER_FOUND_WITHIN_ALPHA74_SCOPE",
       "officialCli": "DIRECTED_08_OFFICIAL_CODEX_LOCAL_PROVIDER_PASSED",
-      "exactCommitCi": "PENDING_COMMIT_AND_CI",
+      "exactCommit": "c68cb259d8a6d3e780cae9e8a535991e63ea3ee2",
+      "exactCommitCi": "FAILURE",
+      "exactCommitCiReceipt": {
+        "path": "docs/qa/alpha74-ci-c68cb25.json",
+        "sha256": "927fc3e92bdc3680948ccf02f18a7039013a4550a444e317573fc5ca0ec67ba5",
+        "recordedAt": "2026-12-13T05:20:59.054Z",
+        "runId": 49065076073,
+        "attempt": 1,
+        "url": "https://github.com/lihe-he/multi-agent/actions/runs/49065076073",
+        "status": "COMPLETED_WITH_UBUNTU_AND_WINDOWS_FAILURE_MACOS_SUCCESS"
+      },
       "milestonesM0ThroughM3": "0/4"
     },
     "correctedTestClassesRegression": {
@@ -825,7 +835,7 @@
     "Directed run 08 passes with TEMP/TMP/TMPDIR inside workspace/cli-temp and explicit sandbox_workspace_write.exclude_tmpdir_env_var=true and exclude_slash_tmp=true in its Windows fixture. This configuration is bound to the recorded test-source hash. Strict workbench OS sandbox validation remains false.",
     "第 08 批 71/71 通过。verify-01 因源码变化被主动中断。verify-02 自然退出码 1，2,058 项中 2,021 通过、2 失败、1 错误、34 跳过。后续仅两个测试源变化，两类完整重跑 70 项中 69 通过、1 跳过。组合 143 套、2,058 项的 2,024 通过、34 跳过来自两个批次，fullVerifyPassed=false、singleCompletePassingRun=false、cleanBuild=false。",
     "Authenticated live vendor requests, vendor billing results, cross-engine handoff, and a complete API-to-Codex-to-Claude-to-API workflow remain unverified.",
-    "最终跳过测试的打包与同一 JAR 本地协议 41/41 验收已通过，生产条目连续性及运行前后 JAR 摘要已核对。alpha.74 准确提交及其 CI 状态仍为 PENDING_COMMIT_AND_CI。",
+    "最终跳过测试的打包与同一 JAR 本地协议 41/41 验收已通过，生产条目连续性及运行前后 JAR 摘要已核对。alpha.74 提交 c68cb25 的 GitHub Actions Run 49065076073 失败。Ubuntu 必需沙箱测试 24 项通过、1 项失败，取消用例未抛出预期的 ExecutionException，后续核心验证跳过。Windows 核心 2,058 项中 2,026 通过、1 失败、31 跳过，Claude 取消用例预期 CANCELLED，实际为 UNKNOWN。macOS 作业成功，核心 2,015 项通过、43 项跳过。",
     "Codex shell_environment_policy.exclude controls environment inheritance. The CLI still holds the token, and same-UID child access to its parent CLI environment, including /proc/<pid>/environ, remains unverified.",
     "Linux PID namespaces and a new /proc isolate the host PID view. Codex and its shell remain in the same namespace, where parent CLI environment visibility still requires verification.",
     "The effective MCP server set and shell environment policy after project and managed configuration are applied remain unverified.",

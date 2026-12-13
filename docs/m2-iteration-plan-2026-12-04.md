@@ -6,17 +6,21 @@
 
 计划书尚未全部完成。已有本地 API 的三种固定协作、独立 Worker、根预算、取消、版本化 Workflow、检索与诊断等基础实现；M0–M3 的完整退出条件仍未全部满足。历史通过项以[实施与验收记录](implementation-status.md)中的实际范围为准，不用测试数量换算产品完成率。
 
+alpha.75 已为普通 Codex、Claude Code 根任务接入本次调用限定的 `stage_input`，并处理原进程与后代收尾时的取消竞态。两款官方 CLI 通过本地确定性服务完成独立根任务，Windows 定向 20/20、Linux 必需沙箱 25/25、同源隔离 JAR 本地协议 41/41 通过。完整核心第 03 批在记录时仍在执行。任务 8 下一步为 API 根下按节点选择原生实现路由，核对接收者、输入交接与实际成果。[alpha.75 QA](qa/alpha75-native-root-stage-input-win32.json)
+
 alpha.74 已将阶段输入桥接入原生 Codex/Claude 适配器和实际 Worker 协议，具有原调用限定的 MCP 配置、消费回执门禁、取消收尾和实际 stdin 输入审计。最终定向第 08 批 **71/71** 通过，官方 Windows Codex 0.177.1 经测试转发 launcher 和本地确定性 Responses provider 完成阶段输入消费及 shell 文件交付，内容和桥令牌继承断言通过。fixture 使用 `workspace/cli-temp` 和明确的 TMPDIR、`/tmp` 排除配置，`strictOsSandboxValidated` 为 false。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
 
 完整核心 `verify-02` 于 2026-12-13 09:59:26 至 11:43:05（UTC+08:00）自然结束，退出码 1，143 套共 **2,058 项，2,021 通过、2 失败、1 错误、34 跳过**，336 项输入保持。随后仅修正两个测试源文件并完整重跑两类，**70 项中 69 通过、1 跳过、零失败和错误**，自然退出码 0。两批按原用例身份组合覆盖 143 套、2,058 项，2,024 通过、34 跳过，`fullVerifyPassed=false`、`singleCompletePassingRun=false`、`cleanBuild=false`。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
 
-最终跳过测试的 Maven 打包成功，461 个 JAR 应用条目与原全量归档生产产物及当前 classes 一致。同一最终 JAR 本地 HTTP/实际 Worker/API Workflow 验收 **41/41** 通过，摘要保持，烟测与核心均自然退出码 0。生产 Web 构建、版本与差异检查通过，范围内生产代码审查无阻断。alpha.74 准确提交及 CI 状态为 `PENDING_COMMIT_AND_CI`，原失败、中断与各批证据继续保留。原生 Workflow 阶段、根原生 SOURCE 输入、官方 Claude、真实供应商、跨引擎交接和严格 OS 沙箱完整验收继续推进，M0–M3 完整退出为 **0/4**。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
+最终跳过测试的 Maven 打包成功，461 个 JAR 应用条目与原全量归档生产产物及当前 classes 一致。同一最终 JAR 本地 HTTP/实际 Worker/API Workflow 验收 **41/41** 通过，摘要保持，烟测与核心均自然退出码 0。生产 Web 构建、版本与差异检查通过，范围内生产代码审查无阻断。原失败、中断与各批证据继续保留。原生 Workflow 阶段、根原生 SOURCE 输入、官方 Claude、真实供应商、跨引擎交接和严格 OS 沙箱完整验收继续推进，M0–M3 完整退出为 **0/4**。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
+
+alpha.74 提交 `c68cb25` 的 GitHub Actions Run `49065076073` 失败。Ubuntu 必需沙箱测试 24 项通过、1 项失败，取消用例未抛出预期的 `ExecutionException`，后续核心验证跳过。Windows 核心 2,058 项中 2,026 通过、1 失败、31 跳过，Claude 取消用例预期 `CANCELLED`，实际为 `UNKNOWN`。macOS 作业成功，核心 2,015 项通过、43 项跳过。[alpha.74 CI 回执](qa/alpha74-ci-c68cb25.json)
 
 产品 Workflow 仍只允许 API，节点工具会话与根 SOURCE 输入准备保留 API 限制。下一步接入产品原生阶段选择和执行，核验最终 MCP/环境配置和父 CLI 环境边界，再完成真实供应商、官方 Claude 与跨引擎交接。完整 M2 和 M0–M3 退出条件继续按计划逐项验收。[实施记录](implementation-status.md)
 
 alpha.73 增加原生 Worker 阶段输入桥的独立配置校验，作为后续 Codex/Claude 适配器的前置能力。Java 21 定向测试 **6/6** 通过，尚未接入 Worker 或原生 CLI，不能替代真实两种 CLI 消费、成果交接和根整合验收。准确 alpha.72 提交的三平台 CI 另行核验。[alpha.73 QA](qa/alpha73-stage-input-bridge-configuration-win32.json)
 
-alpha.73 提交 `c065d753f44246b29bb16f426b5f69d1318922a3` 的 Run `48924902942` 总体 Success 及 Ubuntu、macOS、Windows 三个 verify job 成功已由公共 GitHub 页面核实，步骤级测试数量与 artifact 内容待验。alpha.74 的准确提交 CI 继续单独核对。[alpha.73 CI Run](https://github.com/lihe-he/multi-agent/actions/runs/48924902942)
+alpha.73 提交 `c065d753f44246b29bb16f426b5f69d1318922a3` 的 Run `48924902942` 总体 Success 及 Ubuntu、macOS、Windows 三个 verify job 成功已由公共 GitHub 页面核实，步骤级测试数量与 artifact 内容待验。[alpha.73 CI Run](https://github.com/lihe-he/multi-agent/actions/runs/48924902942)
 
 alpha.71 沿任务 6 实现 v4 固定 MCP 职责试运行，包括根任务明确重新授权、候选动作选择与预览、真实 HTTP/STDIO 来源、全选成功覆盖和明确发布。真实子任务证据缺省 taskId 的前端兼容已修复，最终生产 Web **729/729**、同一最终 JAR 的 MCP 生产浏览器 **19/19**、Markdown HTTP **24/24** 和原协议集成 **41/41** 通过，原失败和定向修正分别保留。完整核心尝试中断前九类报告为 **94 项**（91 通过、2 失败、1 错误），修正后的兼容定向 **7/7** 与最终打包通过，完整本机核心结论仍未建立。准确提交三平台 CI Run `48812776828` 最终失败，三个作业均在 standalone 场景因烟测请求缺少 v4 必需的 `mcpActionKeys` 字段返回 HTTP 400。alpha.72 已补字段并在新的生产 JAR 上通过完整 standalone 场景，准确提交的三平台完整 CI 另行核验。外部业务适用性及完整 T32 继续验收。[alpha.71 发布 QA](qa/alpha71-release-win32.json) [alpha.72 修复 QA](qa/alpha72-standalone-ci-followup-win32.json)
 
@@ -67,7 +71,7 @@ alpha.69 已完成任务 5 中同机多 DATA_DIR 的共享 API 模型容量、�
 | 5 | T25 等待释放及 T26 运行期资源等待环 | alpha.60–alpha.64 已验真实租约、Team/Workflow 等待、循环拒绝、MCP 持有/等待及真实 stdio 身份与停止门禁；alpha.67 已验单 DATA_DIR 请求预约 10/10；alpha.69 新增同机独立共享账本，三个同时运行核心、三个 DATA_DIR 的共享容量/UNKNOWN 原身份恢复与严格核对 8/8，原模型预约和节点资源各 10/10；完整核心 1,993 项（1,960 通过、33 跳过、零失败/错误）、生产 Web 651/651，详见[发布 QA](qa/alpha69-shared-model-capacity-release-win32.json)；完整 T25/T26 待完成 | 补自然反向资源链路和完整外部等待图。共享容量仅覆盖同一物理共享目录内的同机 API 核心，跨主机、其他用户目录和供应商额度不在本轮范围。当前生产执行路径未证实存在自然可触发的反向资源环，不能用合成线程替代 T26 证据。测试 adapter 延迟停止请求不证明操作系统拒绝终止；供应商执行/计费状态仍未知；新提交的三平台 CI 另验 |
 | 6 | T32 职责模板修订、固定版本、试运行与回退 | alpha.58–alpha.67 已验职责历史、候选实际读写、verify 与单层 delegate，准确历史结论见各版 QA。alpha.71 已实现并验证 v4 根固定 MCP 选择、重新授权、原来源、全选覆盖与明确发布。最终生产 UI 729/729、HTTP/STDIO echo 及生产浏览器 19/19、Markdown HTTP 24/24、原协议集成 41/41、修正后核心兼容定向 7/7 通过，原失败分别保留 | 提交推送及准确三平台 CI 继续执行。补外部业务质量和完整 T32，完整本机核心尝试中断的事实保留 |
 | 7 | T33 MCP 依赖降级与恢复 | alpha.66 已验证本机 Workflow 分支降级、未发送跨代/同代重试、业务错误持续阻塞及重新授权恢复；准确提交 `2e54e04` 的三平台 CI 已通过，真实外部服务与长期运行仍待验收 | 可选故障只影响依赖节点；必要门禁不跳过；存储或授权失败停止新增修改；恢复不重放未知副作用 |
-| 8 | Codex / Claude Code / API 的混合阶段 | alpha.74 已接入原生适配器显式桥接和实际 Worker 协议，产品 Workflow 入口只允许 API。第 08 批定向 71/71 通过，含官方 Windows Codex 与本地 provider 的阶段输入消费和文件交付。全量 verify-02 的 2,058 项中 2,021 通过、2 失败、1 错误、34 跳过，自然退出码 1。后续仅改两测试源并完整重跑两类 70 项、69 通过、1 跳过。两批组合覆盖 143 套、2,058 项，2,024 通过、34 跳过。最终打包及同 JAR 本地协议 41/41 通过，范围内生产审查无阻断，准确提交 CI 为 PENDING_COMMIT_AND_CI。原失败及单次完整通过尚无记录的边界保留 | 产品原生 Workflow 阶段选择和执行、根原生 SOURCE 输入、真实供应商及官方 Claude 验收、最终有效 MCP 与环境配置、父 CLI 进程环境边界、固定路由/凭据隔离、沙箱与停止能力、跨引擎接续、失败返回位置 |
+| 8 | Codex / Claude Code / API 的混合阶段 | alpha.75 普通原生根任务支持阶段输入、固定交接、修复、审查与取消收尾。两款官方 Windows CLI 已连接本地确定性服务各自完成根任务。Windows 定向 20/20，Linux 必需沙箱 25/25，同源隔离 JAR 协议 41/41 通过。[alpha.75 QA](qa/alpha75-native-root-stage-input-win32.json) | 产品 Workflow 按节点选择原生路由与跨引擎接续、失败恢复、根原生 SOURCE 输入、真实供应商、最终有效 MCP 与环境配置、路由和凭据隔离、严格沙箱、完整核心与三平台验收 |
 | 9 | 三种模式真实任务与整合门禁 | 确定性协议已有覆盖，完整真实任务待完成 | 主副、圆桌、流水线各实际交付；独立证据、版本绑定、语义冲突与必要质量门禁 |
 | 10 | M3 资源池、凭据及跨账号接管 | 待补齐 | 系统凭据服务、额度组、硬锁定、预算取消归属与真实接管核对 |
 | 11 | M3 日常工作区、备份恢复和生命周期 | alpha.68 增加原仓库文件级部分采纳与未知写入核对；完整闭环待完成 | 用户暂存/未暂存/未跟踪共存、局部采纳、人工接手、组合版本验证与审查、完整备份引用、磁盘治理、休眠及网络恢复 |

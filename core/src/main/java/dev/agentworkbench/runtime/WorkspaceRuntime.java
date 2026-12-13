@@ -73,6 +73,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -103,8 +104,7 @@ public class WorkspaceRuntime {
     private final GitDiffView diffViews;
     private final WorkspaceCheckpointArchive checkpoints;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NEVER).build();
-    private final ConcurrentMap<Long, Process> processes = new ConcurrentHashMap<>();
-    private final ConcurrentMap<Long, String> processWorkspaces = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Long, RunningCommand> processes = new ConcurrentHashMap<>();
     private volatile Consumer<Map<String, Object>> processObserver = ignored -> {};
 
     @Autowired
@@ -1830,11 +1830,8 @@ public class WorkspaceRuntime {
     }
 
     public void stop(String taskId) {
-        for (Map.Entry<Long, String> entry : processWorkspaces.entrySet()) {
-            if (Path.of(entry.getValue()).toString().contains(taskId)) {
-                Process process = processes.get(entry.getKey());
-                if (process != null) terminate(process);
-            }
+        for (RunningCommand command : processes.values()) {
+            if (command.workspace.contains(taskId)) command.stop();
         }
     }
 
@@ -2203,7 +2200,7 @@ public class WorkspaceRuntime {
 
     private Map<String, Object> execute(List<String> argv, Path cwd, String input, BooleanSupplier cancelled,
                                           Consumer<String> log, Duration timeout, boolean receipt, ByteArrayOutputStream binaryOutput, int maximumBytes, byte[] binaryInput, Map<String, String> environmentOverrides, boolean inheritEnvironment) {
-        Process process = null;
+        RunningCommand command = null;
         Path receiptFile = null;
         StringBuilder output = new StringBuilder();
         StringBuilder errors = new StringBuilder();
@@ -2212,7 +2209,6 @@ public class WorkspaceRuntime {
         AtomicBoolean stdoutTruncated = new AtomicBoolean(false);
         AtomicBoolean stderrTruncated = new AtomicBoolean(false);
         AtomicReference<IOException> streamFailure = new AtomicReference<>();
-        Set<ObservedChild> observedChildren = ConcurrentHashMap.newKeySet();
         try {
             Files.createDirectories(cwd);
             ProcessBuilder builder = new ProcessBuilder(argv).directory(cwd.toFile());
@@ -2223,15 +2219,19 @@ public class WorkspaceRuntime {
             builder.environment().put("NO_COLOR", "1");
             builder.environment().put("PYTHONIOENCODING", "utf-8");
             builder.environment().putAll(environmentOverrides);
-            process = builder.start();
+            Process process = builder.start();
+            command = new RunningCommand(process, cwd.toAbsolutePath().toString());
             Process active = process;
-            String activeStart = process.info().startInstant().map(Object::toString).orElse("");
-            observedProcess(process.toHandle(), ProcessHandle.current());
-            processes.put(process.pid(), process); processWorkspaces.put(process.pid(), cwd.toAbsolutePath().toString());
+            String activeStart = command.startedAt;
+            Set<ObservedChild> observedChildren = command.children;
+            ProcessHandle owner = ProcessHandle.current();
+            processObserver.accept(object("pid", process.pid(), "processStartedAt", activeStart,
+                "observedFromPid", owner.pid(), "observedFromStartedAt", owner.info().startInstant().map(Object::toString).orElse("")));
+            processes.put(process.pid(), command);
             if (receipt) {
                 Path receipts = data.resolve("processes"); Files.createDirectories(receipts);
                 receiptFile = receipts.resolve(process.pid() + ".json");
-                writeMetadataAtomic(receiptFile, json.writeValueAsBytes(object("pid", process.pid(), "workspace", cwd.toString(), "startedAt", process.info().startInstant().map(Object::toString).orElse(""), "state", "RUNNING")));
+                writeMetadataAtomic(receiptFile, json.writeValueAsBytes(object("pid", process.pid(), "workspace", cwd.toString(), "startedAt", activeStart, "state", "RUNNING")));
             }
             // 原生管道的阻塞读取使用平台线程，避免并发命令耗尽虚拟线程载体。
             Thread reader = Thread.ofPlatform().daemon(true).name("workspace-stdout-" + active.pid()).start(() -> {
@@ -2282,7 +2282,7 @@ public class WorkspaceRuntime {
             while (!process.waitFor(150, TimeUnit.MILLISECONDS)) {
                 observeChildren(process, observedChildren, activeStart);
                 if (cancelled.getAsBoolean() || System.nanoTime() > deadline) {
-                    boolean stopped = terminate(process);
+                    boolean stopped = command.stop();
                     state = stopped ? (cancelled.getAsBoolean() ? "CANCELLED" : "FAILED") : "UNKNOWN";
                     break;
                 }
@@ -2297,12 +2297,18 @@ public class WorkspaceRuntime {
             }
             int exit = process.isAlive() ? -1 : process.exitValue();
             List<ObservedChild> unconfirmed = unconfirmedChildren(observedChildren);
-            if (state.equals("SUCCEEDED") && outputComplete && !unconfirmed.isEmpty()) {
-                long settleDeadline = Math.min(deadline, System.nanoTime() + Duration.ofSeconds(3).toNanos());
-                // 父进程返回与原后代退出可能不同步；只等待同一身份收尾，不重启进程或重放命令。
-                while (!unconfirmed.isEmpty() && !cancelled.getAsBoolean() && System.nanoTime() < settleDeadline) {
-                    Thread.sleep(20); unconfirmed = unconfirmedChildren(observedChildren);
+            long settleDeadline = Math.min(deadline, System.nanoTime() + Duration.ofSeconds(3).toNanos());
+            // 父进程返回与原后代退出可能不同步；只等待同一身份收尾，不重启进程或重放命令。
+            while (!state.equals("UNKNOWN")) {
+                if (state.equals("SUCCEEDED") && cancelled.getAsBoolean()) {
+                    // 停止请求可能先于 waitFor 返回完成；原进程和后代收尾已确认时保留取消事实。
+                    state = command.stop() ? "CANCELLED" : "UNKNOWN";
+                    // 停止线程可能在最后一次枚举时登记了新的后代。
+                    unconfirmed = unconfirmedChildren(observedChildren);
                 }
+                if (state.equals("UNKNOWN") || unconfirmed.isEmpty() || System.nanoTime() >= settleDeadline) break;
+                Thread.sleep(20);
+                unconfirmed = unconfirmedChildren(observedChildren);
             }
             if (!unconfirmed.isEmpty()) {
                 processFacts += (processFacts.isBlank() ? "" : "\n") + "未确认子进程（共 " + unconfirmed.size() + " 个，最多列出 50 个）：" + unconfirmed.stream().limit(50)
@@ -2317,10 +2323,6 @@ public class WorkspaceRuntime {
                 state = "UNKNOWN";
                 log.accept("父进程退出后仍发现子进程，已请求停止；结果未知，不能自动重放。");
                 log.accept(processFacts);
-            }
-            if (state.equals("SUCCEEDED") && outputComplete && unconfirmed.isEmpty() && cancelled.getAsBoolean() && !process.isAlive()) {
-                // 停止请求可能先于 waitFor 返回完成；原进程和后代收尾已确认时保留取消事实。
-                state = "CANCELLED";
             }
             // Windows 同步关闭管道可能等待后代释放句柄；先保留并停止原子进程，流由读取线程自行关闭。
             if (!outputComplete) { reader.interrupt(); errorReader.interrupt(); writer.interrupt(); }
@@ -2338,19 +2340,50 @@ public class WorkspaceRuntime {
                 return outcome;
             }
         } catch (Exception e) {
-            if (process != null) terminate(process);
+            if (command != null) command.stop();
             throw new IllegalStateException("执行失败：" + e.getMessage(), e);
         } finally {
-            if (process != null && !process.isAlive()) { processes.remove(process.pid()); processWorkspaces.remove(process.pid()); }
+            if (command != null && !command.process.isAlive()) processes.remove(command.process.pid(), command);
         }
     }
 
-    private void observedProcess(ProcessHandle handle, ProcessHandle owner) {
-        processObserver.accept(object("pid", handle.pid(), "processStartedAt", handle.info().startInstant().map(Object::toString).orElse(""),
-            "observedFromPid", owner.pid(), "observedFromStartedAt", owner.info().startInstant().map(Object::toString).orElse("")));
+    private record ObservedChild(ProcessHandle handle, String startedAt) { }
+
+    /**
+     * 取消回调和命令等待线程共用一次停止结果，后代退出另由原执行线程限时复核。
+     */
+    private final class RunningCommand {
+        final Process process;
+        final String workspace;
+        final String startedAt;
+        final Set<ObservedChild> children = ConcurrentHashMap.newKeySet();
+        private final ReentrantLock stopLock = new ReentrantLock();
+        private boolean parentStopConfirmed;
+        private boolean stopObservationComplete = true;
+
+        RunningCommand(Process process, String workspace) {
+            this.process = process;
+            this.workspace = workspace;
+            String birth;
+            try { birth = process.info().startInstant().map(Object::toString).orElse(""); }
+            catch (RuntimeException unavailable) { birth = ""; }
+            this.startedAt = birth;
+        }
+
+        boolean stop() {
+            stopLock.lock();
+            try {
+                if (!parentStopConfirmed) {
+                    StopResult result = terminate(process, startedAt, children);
+                    parentStopConfirmed = result.parentStopped();
+                    stopObservationComplete &= result.observationComplete();
+                }
+                return parentStopConfirmed && stopObservationComplete && children.stream().noneMatch(child -> child.startedAt().isBlank());
+            } finally { stopLock.unlock(); }
+        }
     }
 
-    private record ObservedChild(ProcessHandle handle, String startedAt) { }
+    private record StopResult(boolean parentStopped, boolean observationComplete) { }
 
     /**
      * 每次收尾核对重新读取系统快照，保留原 PID 与出生时间以排除同号复用。
@@ -2374,25 +2407,32 @@ public class WorkspaceRuntime {
     /**
      * 后代核验失败仍停止原父进程，缺失的停止事实保持未确认。
      */
-    private boolean terminate(Process process) {
-        List<ProcessHandle> children = new ArrayList<>(); boolean observed = true;
-        try { children.addAll(ManagedProcessLedger.originalDescendants(process.toHandle(), process.info().startInstant().map(Object::toString).orElse(""))); }
-        catch (RuntimeException ignored) { observed = false; }
-        Map<Long, String> starts = new HashMap<>();
-        for (ProcessHandle child : children) {
-            try { starts.put(child.pid(), child.info().startInstant().map(Object::toString).orElse("")); }
-            catch (RuntimeException ignored) { starts.put(child.pid(), ""); observed = false; }
+    private StopResult terminate(Process process, String startedAt, Set<ObservedChild> observedChildren) {
+        boolean observed = !startedAt.isBlank();
+        List<ProcessHandle> descendants = List.of();
+        if (process.isAlive()) {
+            try {
+                var snapshot = ManagedProcessLedger.verifiedDescendants(process.toHandle(), startedAt);
+                descendants = snapshot.orElseGet(List::of);
+                if (snapshot.isEmpty() || !process.isAlive()) observed = false;
+            } catch (RuntimeException | LinkageError unavailable) { observed = false; }
+        } else if (observedChildren.isEmpty()) {
+            observed = false;
         }
-        for (ProcessHandle child : children.reversed()) {
-            try { if (originalProcess(child, starts.get(child.pid()))) child.destroy(); }
+        for (ProcessHandle child : descendants.reversed()) {
+            try {
+                String birth = child.info().startInstant().map(Object::toString).orElse("");
+                observedChildren.add(new ObservedChild(child, birth));
+                if (originalProcess(child, birth)) child.destroy();
+            }
             catch (RuntimeException ignored) { observed = false; }
         }
         process.destroy();
         try { process.waitFor(500, TimeUnit.MILLISECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-        for (ProcessHandle child : children.reversed()) ManagedProcessLedger.stopObservedProcess(child.pid(), starts.get(child.pid()));
+        for (ObservedChild child : observedChildren) ManagedProcessLedger.stopObservedProcess(child.handle().pid(), child.startedAt());
         if (process.isAlive()) process.destroyForcibly();
         try { process.waitFor(2, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-        return observed && !process.isAlive() && ManagedProcessLedger.inspectProcesses(() -> children.stream().allMatch(child -> ManagedProcessLedger.observedProcessStopped(child.pid(), starts.get(child.pid()))));
+        return new StopResult(!process.isAlive(), observed);
     }
 
     private Path dataDirectory() { try { Files.createDirectories(data); return data; } catch (IOException e) { throw failure(e); } }

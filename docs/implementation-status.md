@@ -2,6 +2,16 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-13。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.75 普通原生根任务与取消收尾
+
+普通原生根任务在实际 Worker 调用中提供 `stage_input`。标准输入固定为取资料指令。每次读取都核对已确认的任务、原执行和写入租约、阶段身份、Worker 领取和有效期、工作区、路由和权限。按发送前的原文核对输入，返回时对 JSON 文本值递归脱敏。圆桌提案按独立输入执行，修复与审查使用派发时固定的问题、差异和验证资料。撤销、过期、任务或输入变化会终止本次读取。工具发现与输入消费分别记录。[阶段输入研究](research/hybrid-cli-stage-input-followup-2026-12-11.md)
+
+并发取消与命令自然结束共享停止结果。进程账本区分可核验的空后代集合与无法核验的结果。等待结束前再次同步停止状态和已登记后代。回归先复现末次核查中收到取消却返回 `SUCCEEDED`，修复后 Windows 和 Linux 的 8 项取消回归均通过。Linux 还核对 Worker 原领取、进程、预算和延迟文件效果。[进程身份研究](research/process-identities-2026-11-18.md)
+
+Windows 定向 20/20 通过，含协议协商 10 项、取消 8 项和官方 Codex 0.177.1、Claude Code 2.1.319 各 1 项。每款经测试启动器向本地确定性服务发出 7 个请求，3 个会话分别领取调查、实现和审查资料，文件交付后通过根验证与独立审查并完成验收。授权撤销后的探测均返回 401。Linux 独立环境 59 项中 56 通过、3 项 Windows 专属跳过，必需沙箱 25 项全过。沙箱测试使用 Docker/WSL2 环境，官方 CLI 测试的严格 OS 沙箱和真实供应商仍待验收。
+
+主仓全量验证、Windows 定向、Linux 定向与隔离打包的 345 项输入逐项匹配。隔离打包的 JAR 为 45,433,120 字节，SHA-256 为 `c5809d92b56de700aac802cb1b714b6e5b18d08002ae27adec7e175f1c7ad70e`，本地 HTTP、实际 Worker 与 API Workflow 协议 41/41 通过，运行前后摘要相同，核心与烟测均自然退出 0。生产 Web 构建、版本核对通过。前两批全量验证缺少自然结束回执，第 03 批在记录时仍在执行。原生 Workflow、根原生 SOURCE 和跨引擎接续仍待交付。[alpha.75 QA](qa/alpha75-native-root-stage-input-win32.json)
+
 ## alpha.74 原生阶段输入桥接入 Worker
 
 阶段输入桥接入原生 Codex/Claude 适配器和实际 Worker 协议，核心实际 loopback 地址、短期令牌及输入摘要绑定原任务和调用。Codex 通过命令行配置固定 `stage_input` MCP 服务，以 `shell_environment_policy.exclude` 排除 shell 子进程直接继承桥令牌。Claude 通过内联 JSON 引用令牌环境变量，配合严格 MCP 配置、restricted 模式及工具白名单。启动前核验必要 CLI 选项。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
@@ -20,13 +30,15 @@
 
 组合审计按原用例身份用后续两个完整测试类报告替换对应历史报告，其余 141 套沿用原全量归档，覆盖 **143 套、2,058 项，2,024 通过、34 跳过、零失败和错误**。该结论来自两批执行，审计字段明确为 `fullVerifyPassed=false`、`singleCompletePassingRun=false`、`cleanBuild=false`。最终 `mvn -DskipTests package` 于 11:49:55 至 11:49:59 自然成功，JAR 为 **45,419,675 字节**，SHA-256 为 `d8d41d8924d1bc8bf550d9137327183f39cbe63a60c29bc2858ecec3c8a8020d`，461 个应用条目与原全量归档的生产编译产物及当前 classes 逐字节一致。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
 
-同一最终 JAR 的本地 HTTP/实际 Worker/API Workflow 验收 **41/41** 通过，烟测于 11:50:36 至 11:53:17 自然退出码 0，核心亦自然退出码 0，JAR 运行前后摘要及字节数保持。核心生命周期回执只确认观测到的核心退出，完整原进程树恢复由其他专项证据核验。生产 Web 的 TypeScript/Vite 构建、版本一致性与差异检查通过，Vite 保留常规 chunk size warning。11:53:56 的九个生产文件只读审查结论为范围内无代码阻断，审查 JSON SHA-256 为 `c59bf4b2ba55f504c33b00b31d556e5a7373e14e91abf463e50afcf9abcee6a8`。alpha.74 准确提交及其 CI 状态为 `PENDING_COMMIT_AND_CI`。原修正前报告、定向失败、fixture 误用及主动中断的 `verify-01` 均保留，M0–M3 完整退出为 **0/4**。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
+同一最终 JAR 的本地 HTTP/实际 Worker/API Workflow 验收 **41/41** 通过，烟测于 11:50:36 至 11:53:17 自然退出码 0，核心亦自然退出码 0，JAR 运行前后摘要及字节数保持。核心生命周期回执只确认观测到的核心退出，完整原进程树恢复由其他专项证据核验。生产 Web 的 TypeScript/Vite 构建、版本一致性与差异检查通过，Vite 保留常规 chunk size warning。11:53:56 的九个生产文件只读审查结论为范围内无代码阻断，审查 JSON SHA-256 为 `c59bf4b2ba55f504c33b00b31d556e5a7373e14e91abf463e50afcf9abcee6a8`。原修正前报告、定向失败、fixture 误用及主动中断的 `verify-01` 均保留，M0–M3 完整退出为 **0/4**。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
+
+alpha.74 提交 `c68cb259d8a6d3e780cae9e8a535991e63ea3ee2` 的 GitHub Actions Run `49065076073` 失败。Ubuntu 必需沙箱测试 24 项通过、1 项失败，取消用例未抛出预期的 `ExecutionException`，后续核心验证跳过。Windows 核心 2,058 项中 2,026 通过、1 失败、31 跳过，Claude 取消用例预期 `CANCELLED`，实际为 `UNKNOWN`。macOS 作业成功，核心 2,015 项通过、43 项跳过。已核对 Ubuntu 和 Windows 的归档摘要与原始日志。macOS 已核对任务日志及归档元数据，归档字节待核验。[alpha.74 CI 回执](qa/alpha74-ci-c68cb25.json) [GitHub Actions](https://github.com/lihe-he/multi-agent/actions/runs/49065076073)
 
 ## alpha.73 阶段输入桥配置前置校验
 
 新增 `StageInputBridgeConfiguration`，供后续原生 Worker 适配器复用。解析器只接受 `endpoint` 与 `token` 两个字段，endpoint 必须是带端口的 loopback HTTP 地址，路径必须严格匹配 `/api/mcp/stage-input/{id}`，令牌必须符合 Registry 生成的 `stage_` 格式。`toString()` 和诊断摘要不包含令牌。Java 21 下定向测试 **6/6** 通过，未修改现有 Worker、`WorkspaceRuntime` 或公开 API，因此不能据此宣称 Codex/Claude 混合阶段或 M2 完成。准确范围见[alpha.73 QA](qa/alpha73-stage-input-bridge-configuration-win32.json)。
 
-公共 GitHub run 及各 job 页面已确认 alpha.73 提交 `c065d753f44246b29bb16f426b5f69d1318922a3` 的 Run `48924902942` 总体为 Success，Ubuntu job `150473145212`、macOS job `150473145472`、Windows job `150473145553` 均成功。步骤级测试数量、原始 job 日志和 artifact 内容仍待核验，alpha.74 的准确提交 CI 另行记录。[alpha.73 CI Run](https://github.com/lihe-he/multi-agent/actions/runs/48924902942)
+公共 GitHub run 及各 job 页面已确认 alpha.73 提交 `c065d753f44246b29bb16f426b5f69d1318922a3` 的 Run `48924902942` 总体为 Success，Ubuntu job `150473145212`、macOS job `150473145472`、Windows job `150473145553` 均成功。步骤级测试数量、原始 job 日志和 artifact 内容仍待核验。[alpha.73 CI Run](https://github.com/lihe-he/multi-agent/actions/runs/48924902942)
 
 ## alpha.72 独立客户端验收契约修正
 

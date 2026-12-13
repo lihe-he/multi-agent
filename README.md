@@ -4,15 +4,21 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前工作版本为 **0.2.0-alpha.74**。阶段输入桥已接入原生 Codex/Claude 适配器和实际 Worker 协议，使用核心实际 loopback 地址、短期令牌环境变量和工具消费回执。CLI 报告成功时须取得本次回执。取消收尾、原生启动诊断兼容及实际 stdin 输入审计已修正。[实施记录](./docs/implementation-status.md)
+当前工作版本为 **0.2.0-alpha.75**。创建普通根任务并选择 Codex 或 Claude Code 后，调查、实现、修复和独立审查等阶段通过 `stage_input` 获取本次授权的目标、完成约定、上下文和交接。CLI 的标准输入只提供固定引导。阶段成功需要本次资料消费回执，原任务取消或领取到期后授权失效。[实施记录](./docs/implementation-status.md)
+
+官方 Windows Codex 0.177.1 和 Claude Code 2.1.319 分别通过本地确定性服务完成调查、写入、验证、独立审查和验收。Windows 定向 **20/20** 通过，Linux 定向 59 项中 56 通过、3 项 Windows 专属跳过。同源隔离打包的 JAR 通过 **41/41** 项本地协议验收。完整核心验证在记录时仍在执行。[alpha.75 QA](./docs/qa/alpha75-native-root-stage-input-win32.json)
+
+**alpha.74 历史结果**
 
 第 08 批定向 **71/71** 通过，包含官方 Windows Codex 0.177.1 消费阶段输入并经 shell 写入目标文件、实际 Worker 中 Codex/Claude 协议夹具的两个取消场景，以及实际 stdin 字节、摘要和预览核对。官方测试通过转发 launcher 连接本地确定性 Responses provider，Windows `unelevated` 配置下文件内容及 shell 未继承桥令牌的断言通过。[alpha.74 QA](./docs/qa/alpha74-stage-input-bridge-win32.json)
 
 完整核心 `verify-02` 于 2026-12-13 09:59:26 至 11:43:05（UTC+08:00）自然结束，退出码 1，**2,058 项中 2,021 通过、2 失败、1 错误、34 跳过**，336 项输入在执行期间保持。随后仅修正 Windows 测试夹具转发和 Worker 取消回调测试预期，完整重跑两个受影响测试类为 **70 项中 69 通过、1 跳过、零失败和错误**。按原用例身份组合两批报告覆盖 143 个测试套件、2,058 项，其中 2,024 通过、34 跳过。审计明确记录 `fullVerifyPassed=false`、`singleCompletePassingRun=false`、`cleanBuild=false`，原失败和中断记录继续保留。[alpha.74 QA](./docs/qa/alpha74-stage-input-bridge-win32.json)
 
-最终 `mvn -DskipTests package` 成功，JAR 的 461 个应用条目与原全量归档的生产编译产物及当前 classes 逐字节一致。同一最终 JAR 的本地 HTTP/实际 Worker/API Workflow 验收 **41/41** 通过，运行前后摘要相同，烟测与核心均自然退出码 0。生产 Web 构建、版本和差异检查通过，范围内生产代码审查未发现阻断。alpha.74 准确提交及其 CI 状态为 `PENDING_COMMIT_AND_CI`。[alpha.74 QA](./docs/qa/alpha74-stage-input-bridge-win32.json)
+最终 `mvn -DskipTests package` 成功，JAR 的 461 个应用条目与原全量归档的生产编译产物及当前 classes 逐字节一致。同一最终 JAR 的本地 HTTP/实际 Worker/API Workflow 验收 **41/41** 通过，运行前后摘要相同，烟测与核心均自然退出码 0。生产 Web 构建、版本和差异检查通过，范围内生产代码审查未发现阻断。[alpha.74 QA](./docs/qa/alpha74-stage-input-bridge-win32.json)
 
-产品 Workflow 路由、节点工具会话和根 SOURCE 输入准备仍有 API 限制，原生 Workflow 阶段选择与执行继续接入。真实供应商、官方 Claude、跨引擎交接和完整 M2 仍待验收。严格 OS 路由由有效 `ENFORCED` 外层包装实施权限，官方第 08 批中的 `strictOsSandboxValidated` 为 false，父 CLI 环境可见性和最终有效配置仍待核验。[沙箱协议](./docs/native-sandbox-contract.md)
+alpha.74 提交 `c68cb25` 的 GitHub Actions Run `49065076073` 失败。Ubuntu 必需沙箱测试 24 项通过、1 项失败，取消用例未抛出预期的 `ExecutionException`，后续核心验证跳过。Windows 核心 2,058 项中 2,026 通过、1 失败、31 跳过，Claude 取消用例预期 `CANCELLED`，实际为 `UNKNOWN`。macOS 作业成功，核心 2,015 项通过、43 项跳过。[alpha.74 CI 回执](./docs/qa/alpha74-ci-c68cb25.json)
+
+产品 Workflow 路由、节点工具会话和根 SOURCE 输入准备仍有 API 限制，原生 Workflow 阶段选择与执行继续接入。真实供应商、跨引擎交接和完整 M2 仍待验收。严格 OS 路由由有效 `ENFORCED` 外层包装实施权限，官方第 08 批中的 `strictOsSandboxValidated` 为 false，父 CLI 环境可见性和最终有效配置仍待核验。[沙箱协议](./docs/native-sandbox-contract.md)
 
 alpha.71 沿 T32 增加 v4 职责候选的固定 MCP 试运行。任务详情可明确重新授权固定动作，候选对话框可选择、预览并真实调用本次动作，再核对原结果和完整收尾后发布。原根动作身份、累计预算、模型工具来源和 UNKNOWN 门禁共同约束执行。最终生产 Web **729/729**、最终 JAR 的 HTTP/STDIO 生产浏览器 **19/19**、Markdown HTTP **24/24**、完整原协议集成 **41/41** 与修正后核心兼容定向 **7/7** 通过。alpha.71 准确提交的三平台 CI 暴露 standalone 烟测缺少 v4 `mcpActionKeys` 字段，alpha.72 已修复并在新生产 JAR 上完成本机 standalone 生命周期验收。完整核心测试与准确 alpha.72 提交三平台 CI 仍待验证。完整 T25/T26、T32 与 M0–M3 退出仍未完成，M0–M3 为 **0/4**。范围、原失败和后续工作见[alpha.72 QA](./docs/qa/alpha72-standalone-ci-followup-win32.json)、[实施记录](./docs/implementation-status.md)与[后续实施计划](./docs/m2-iteration-plan-2026-12-04.md)。
 

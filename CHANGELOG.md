@@ -1,5 +1,12 @@
 # 版本记录
 
+## 0.2.0-alpha.75 普通原生根任务阶段输入与取消收尾
+
+- 普通 Codex 和 Claude Code 根任务按阶段领取资料。调查、实现、圆桌各阶段、修复和独立审查用统一的标准输入引导，`stage_input` 逐次核验任务、Worker、路由、权限和输入版本。固定修复问题与审查证据，对嵌套 JSON 文本逐值脱敏。
+- MCP `initialize` 支持 `2025-11-25`。仅完成握手或列出工具时，成功退出的 CLI 仍须核对实际输入消费回执。
+- 修复进程退出与最后一次后代检查期间取消可能被记录为成功的问题。并发停止共用原进程身份和已观察到的后代，无法核验停止事实时保留 `UNKNOWN`。Linux Worker 取消测试同时核对预算、原操作、领取和延迟写入。
+- 两款官方 Windows CLI 通过测试转发启动器连接本地确定性服务。Windows 定向 20/20 通过，Linux 必需沙箱 25/25 通过，同源隔离 JAR 本地 HTTP 与实际 Worker 验收 41/41 通过。版本检查与生产 Web 构建通过，完整核心验证在记录时仍在执行。[验收记录](docs/qa/alpha75-native-root-stage-input-win32.json)
+
 ## 0.2.0-alpha.74 原生阶段输入桥接入 Worker
 
 阶段输入桥接入原生 Codex/Claude 适配器和实际 Worker 协议。核心实际 loopback 地址、短期令牌和阶段输入摘要绑定原调用。Codex 注入固定 MCP 服务及 shell 环境排除配置，Claude 使用内联 JSON、严格 MCP 配置、restricted 模式和工具白名单。核心构造合法工具结果后登记消费回执，缺少回执的原生成功结果保留 `UNKNOWN` 并清空输出。API 保留原授权及回调生命周期。
@@ -10,7 +17,9 @@
 
 完整核心 `verify-02` 于 2026-12-13 09:59:26 至 11:43:05（UTC+08:00）自然结束，退出码 1。143 个测试套件共 **2,058 项，2,021 通过、2 失败、1 错误、34 跳过**，执行期间 336 项输入保持。原错误为 Claude help 预检，原两项失败为 Worker 取消回调预期。随后仅修改 `RuntimeIntegrationTest` 的 Windows 原命令转发夹具及 `WorkerCallbackCancellationTest` 两项预期，生产输入保持。两个测试类完整重跑 **70 项，69 通过、1 跳过、零失败和错误**，自然退出码 0。按原用例身份组合两批报告覆盖 143 套、2,058 项，得到 2,024 通过、34 跳过、零失败和错误，`fullVerifyPassed=false`、`singleCompletePassingRun=false`、`cleanBuild=false`。[alpha.74 QA](docs/qa/alpha74-stage-input-bridge-win32.json)
 
-最终 `mvn -DskipTests package` 自然成功，JAR 为 45,419,675 字节，SHA-256 为 `d8d41d8924d1bc8bf550d9137327183f39cbe63a60c29bc2858ecec3c8a8020d`。461 个应用条目与原全量归档生产产物和当前 classes 逐字节一致。同一 JAR 的本地 HTTP/实际 Worker/API Workflow 验收 **41/41** 通过，运行前后摘要相同，烟测与核心均自然退出码 0。生产 Web 的 TypeScript/Vite 构建、版本与差异检查通过，范围内生产代码审查未发现阻断。产品 Workflow 入口仍只接受 API，真实供应商、官方 Claude、跨引擎交接与严格 OS 沙箱完整验收继续实施，M0–M3 完整退出为 **0/4**。alpha.74 准确提交及 CI 状态为 `PENDING_COMMIT_AND_CI`，原失败、中断及各批独立证据保留在 [alpha.74 QA](docs/qa/alpha74-stage-input-bridge-win32.json)。
+最终 `mvn -DskipTests package` 自然成功，JAR 为 45,419,675 字节，SHA-256 为 `d8d41d8924d1bc8bf550d9137327183f39cbe63a60c29bc2858ecec3c8a8020d`。461 个应用条目与原全量归档生产产物和当前 classes 逐字节一致。同一 JAR 的本地 HTTP/实际 Worker/API Workflow 验收 **41/41** 通过，运行前后摘要相同，烟测与核心均自然退出码 0。生产 Web 的 TypeScript/Vite 构建、版本与差异检查通过，范围内生产代码审查未发现阻断。产品 Workflow 入口仍只接受 API，真实供应商、官方 Claude、跨引擎交接与严格 OS 沙箱完整验收继续实施，M0–M3 完整退出为 **0/4**。原失败、中断及各批独立证据保留在 [alpha.74 QA](docs/qa/alpha74-stage-input-bridge-win32.json)。
+
+alpha.74 提交 `c68cb25` 的 GitHub Actions Run `49065076073` 失败。Ubuntu 必需沙箱测试 24 项通过、1 项失败，取消用例未抛出预期的 `ExecutionException`，后续核心验证跳过。Windows 核心 2,058 项中 2,026 通过、1 失败、31 跳过，Claude 取消用例预期 `CANCELLED`，实际为 `UNKNOWN`。macOS 作业成功，核心 2,015 项通过、43 项跳过。[alpha.74 CI 回执](docs/qa/alpha74-ci-c68cb25.json)
 
 ## 0.2.0-alpha.73 阶段输入桥配置前置校验
 
