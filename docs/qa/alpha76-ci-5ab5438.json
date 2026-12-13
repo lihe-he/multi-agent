@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.76",
+  "recordedAt": "2026-12-13T12:40:56.832Z",
+  "scope": "ORIGINAL_COMMIT_THREE_PLATFORM_CI_PUBLIC_GITHUB_METADATA",
+  "status": "COMPLETED_WITH_NON_SUCCESS_RESULTS",
+  "milestoneAcceptance": false,
+  "identity": {
+    "repository": "lihe-he/multi-agent",
+    "workflow": ".github/workflows/verify.yml",
+    "workflowName": "Verify platform",
+    "event": "push",
+    "branch": "main",
+    "headSha": "5ab54389dbab295b7970c2b35a5a9ae332907f5e",
+    "commitTitle": "feat: route workflow implementation nodes through Codex and Claude Code (alpha.76)",
+    "runId": 49099806145,
+    "runNumber": 137,
+    "attempt": 1,
+    "status": "completed",
+    "conclusion": "failure",
+    "createdAt": "2026-12-13T10:43:44Z",
+    "startedAt": "2026-12-13T10:43:44Z",
+    "updatedAt": "2026-12-13T12:37:17Z",
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/49099806145",
+    "initialObservation": {
+      "commit": "5ab54389dbab295b7970c2b35a5a9ae332907f5e",
+      "runId": 49099806145,
+      "attempt": 1,
+      "observedAt": "2026-12-13T10:48:20.455Z",
+      "source": "https://api.github.com/repos/lihe-he/multi-agent/actions/runs/49099806145/attempts/1/jobs?per_page=100",
+      "status": "in_progress",
+      "completedJobs": 0
+    }
+  },
+  "summary": {
+    "platforms": 3,
+    "successfulJobs": 2,
+    "failedJobs": 1,
+    "cancelledOrTimedOutJobs": 0,
+    "allJobsReachedNaturalTerminalStatus": true,
+    "workflowConclusion": "failure",
+    "lastJobCompletedAt": "2026-12-13T12:37:17Z"
+  },
+  "finalStatusSource": {
+    "binding": "EXACT_COMMIT_RUN_ATTEMPT_AND_ALL_THREE_TERMINAL_JOB_IDS",
+    "run": {
+      "url": "https://api.github.com/repos/lihe-he/multi-agent/actions/runs/49099806145/attempts/1",
+      "capturedAt": "2026-12-13T12:40:56.832Z",
+      "bytes": 12037,
+      "sha256": "a4e368e5e72911188eb42db5def8d83bcb13604e88d82be78e4c66769484749f"
+    },
+    "jobs": {
+      "url": "https://api.github.com/repos/lihe-he/multi-agent/actions/runs/49099806145/attempts/1/jobs?per_page=100",
+      "capturedAt": "2026-12-13T12:40:55.968Z",
+      "bytes": 36224,
+      "sha256": "b2af34cad592a29b0af4938defe8b38eaebac42a14a4177af001568b0999aa47"
+    }
+  },
+  "jobs": [
+    {
+      "platform": "ubuntu-latest",
+      "jobId": 151035094602,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49099806145/job/151035094602",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-13T10:43:46Z",
+      "completedAt": "2026-12-13T11:34:59Z",
+      "workflowStepCounts": {
+        "success": 57,
+        "failure": 0,
+        "skipped": 3,
+        "skippedStepNumbers": [
+          39,
+          46,
+          50
+        ]
+      },
+      "mandatoryLinuxNativeSandboxBoundaries": {
+        "number": 7,
+        "conclusion": "success",
+        "startedAt": "2026-12-13T10:43:57Z",
+        "completedAt": "2026-12-13T10:44:35Z"
+      },
+      "coreTestsAndPackage": {
+        "number": 8,
+        "conclusion": "success",
+        "startedAt": "2026-12-13T10:44:35Z",
+        "completedAt": "2026-12-13T11:02:52Z"
+      }
+    },
+    {
+      "platform": "windows-latest",
+      "jobId": 151035094423,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49099806145/job/151035094423",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-13T10:43:46Z",
+      "completedAt": "2026-12-13T12:37:17Z",
+      "workflowStepCounts": {
+        "success": 55,
+        "failure": 0,
+        "skipped": 5,
+        "skippedStepNumbers": [
+          6,
+          7,
+          40,
+          47,
+          51
+        ]
+      },
+      "mandatoryLinuxNativeSandboxBoundaries": {
+        "number": 7,
+        "conclusion": "skipped",
+        "startedAt": "2026-12-13T10:44:02Z",
+        "completedAt": "2026-12-13T10:44:02Z"
+      },
+      "coreTestsAndPackage": {
+        "number": 8,
+        "conclusion": "success",
+        "startedAt": "2026-12-13T10:44:02Z",
+        "completedAt": "2026-12-13T11:50:19Z"
+      }
+    },
+    {
+      "platform": "macos-latest",
+      "jobId": 151035094246,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49099806145/job/151035094246",
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-13T10:43:47Z",
+      "completedAt": "2026-12-13T11:14:14Z",
+      "workflowStepCounts": {
+        "success": 9,
+        "failure": 1,
+        "skipped": 50,
+        "skippedStepNumbers": [
+          6,
+          7,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          110
+        ]
+      },
+      "mandatoryLinuxNativeSandboxBoundaries": {
+        "number": 7,
+        "conclusion": "skipped",
+        "startedAt": "2026-12-13T10:43:55Z",
+        "completedAt": "2026-12-13T10:43:55Z"
+      },
+      "coreTestsAndPackage": {
+        "number": 8,
+        "conclusion": "failure",
+        "startedAt": "2026-12-13T10:43:55Z",
+        "completedAt": "2026-12-13T11:13:59Z"
+      },
+      "unsuccessfulSteps": [
+        {
+          "name": "Core tests and package",
+          "number": 8,
+          "conclusion": "failure",
+          "startedAt": "2026-12-13T10:43:55Z",
+          "completedAt": "2026-12-13T11:13:59Z"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Job and step conclusions come from public GitHub Actions metadata. Testcase totals and runner logs require separate verification.",
+    "Scope covers public run, job and step metadata for the first attempt."
+  ]
+}

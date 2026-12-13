@@ -40,6 +40,10 @@ final class SourceAnalysisServiceFixture implements AutoCloseable {
     final AtomicInteger physicalCalls = new AtomicInteger();
 
     SourceAnalysisServiceFixture(Path directory) throws Exception {
+        this(directory, "API", "fixture");
+    }
+
+    SourceAnalysisServiceFixture(Path directory, String engine, String model) throws Exception {
         data = Files.createDirectories(directory.resolve("data")).toRealPath();
         source = Files.createDirectories(directory.resolve("source")).toRealPath();
         workspace = Files.createDirectories(data.resolve("workspaces/task/work")).toRealPath();
@@ -51,7 +55,7 @@ final class SourceAnalysisServiceFixture implements AutoCloseable {
         Files.writeString(workspace.getParent().resolve("preparation.json"), JSON.writeValueAsString(obj("taskId", "task", "source", source.toString(), "baseline", "1".repeat(40), "state", "READY", "version", INPUT)));
         nodes.bindImportedProject(obj("id", "project", "name", "fixture", "path", source.toString()));
         Map<String, Object> execution = nodes.snapshot("project", obj(), 1);
-        Map<String, Object> route = store.put("route", obj("id", "route", "version", 1, "engine", "API", "model", "fixture", "provider", "", "enabled", true));
+        Map<String, Object> route = store.put("route", obj("id", "route", "version", 1, "engine", engine, "model", model, "provider", "", "enabled", true));
         Map<String, Object> stage = obj("id", "analysis", "kind", "INVESTIGATE", "title", "fixture", "role", "lead", "readOnly", true, "permissions", List.of("read", "search"), "state", "RUNNING");
         store.put("session", obj("id", "session", "projectId", "project", "version", 1, "isOpen", true));
         store.createTask(obj("id", "task", "projectId", "project", "sessionId", "session", "state", "DRAFT", "outcome", "UNDETERMINED", "workspace", workspace.toString(), "version", INPUT, "baseline", "1".repeat(40),
@@ -83,8 +87,12 @@ final class SourceAnalysisServiceFixture implements AutoCloseable {
     }
 
     List<String> sourceCaptureStates() throws Exception {
+        return sourceCaptureStates(data);
+    }
+
+    static List<String> sourceCaptureStates(Path data) throws Exception {
         List<String> states = new ArrayList<>();
-        try (var database = DriverManager.getConnection("jdbc:sqlite:" + data.resolve("workbench.sqlite")); var query = database.createStatement(); var rows = query.executeQuery("SELECT state FROM source_captures ORDER BY capture_id")) {
+        try (var database = DriverManager.getConnection("jdbc:sqlite:" + data.resolve("workbench.sqlite")); var query = database.createStatement(); var rows = query.executeQuery("SELECT c.state FROM source_captures c ORDER BY c.capture_id")) {
             while (rows.next()) states.add(rows.getString(1));
         }
         return states;

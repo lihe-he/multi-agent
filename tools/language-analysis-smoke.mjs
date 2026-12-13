@@ -48,8 +48,19 @@ const fixtures = Object.freeze([
     'realTaskEngineBindsReadyWorkspaceScopeOwnershipPagesReplayAndRevocation',
     'delayedRealNativeLaunchReceiptKeepsTaskUnknownAndBlocksFurtherAnalysisAcrossReopen'
   ]), skippedMethods: Object.freeze([]) })] : []),
-  ...(sourceMode ? [Object.freeze({ testClass: 'dev.agentworkbench.SourceSnapshotCaptureRoundtrip', expectedMethods: captureMethods,
-    skippedMethods: Object.freeze(process.platform === 'win32' ? [] : [captureWindowsMethod]) })] : [])
+  ...(sourceMode ? [
+    Object.freeze({ testClass: 'dev.agentworkbench.SourceSnapshotCaptureRoundtrip', expectedMethods: captureMethods,
+      skippedMethods: Object.freeze(process.platform === 'win32' ? [] : [captureWindowsMethod]) }),
+    Object.freeze({ testClass: 'dev.agentworkbench.NativeRootSourceRoundtrip', expectedMethods: Object.freeze([
+      ...Array.from({ length: 3 }, (_, index) => `nativeWorkerUsesOnlyTheAuthorizedRegisteredView(String, int)[${index + 1}]`),
+      ...Array.from({ length: 2 }, (_, index) => `singleReadOrSearchPermissionNeverStartsACapture(String)[${index + 1}]`),
+      ...Array.from({ length: 4 }, (_, index) => `registeredViewRejectsRereadsAfterRevocation(String)[${index + 1}]`)
+    ]), skippedMethods: Object.freeze([]) }),
+    Object.freeze({ testClass: 'dev.agentworkbench.NativeRootSourceRepairRoundtrip', expectedMethods: Object.freeze([
+      'pipelineRepairCapturesImplementedSourcesAndKeepsEachStageInputFixed(String)[1]',
+      'pipelineRepairCapturesImplementedSourcesAndKeepsEachStageInputFixed(String)[2]'
+    ]), skippedMethods: Object.freeze([]) })
+  ] : [])
 ]);
 const pins = Object.freeze({
   version: '5.7.2', libraryCount: 95,

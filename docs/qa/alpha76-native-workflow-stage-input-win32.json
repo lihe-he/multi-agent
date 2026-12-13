@@ -406,7 +406,7 @@
   "completeCoreVerification": {
     "attempt": "01",
     "startedAt": "2026-12-13T17:04:15.7732245+08:00",
-    "status": "RUNNING_AT_RECORD_TIME",
+    "status": "FAILED",
     "inputManifestSha256": "15f53f21f4916ec2160cebb8f2b6d71c7645006f8a25b6d12304ab75e76b26a7",
     "interim": {
       "observedAt": "2026-12-13T18:34:58+08:00",
@@ -422,13 +422,131 @@
       ],
       "observation": "3 项均在 CheckpointEngineTest 的基线执行收尾等待 90 秒时超时。",
       "reportSha256": "729da556042f2d3a58f68b48003c91911efa43439d475b090aeb285e00fa805b"
-    }
+    },
+    "summarySha256": "6358aacf8701f87f97b871f330d7c047f2318ccdbc00521e826082de9cdce2fa",
+    "receiptSha256": "b487fd13d513da19b96c8a4ebf04a6fc59131ee9e6cf77bd0ebcbbcff5cabcb8",
+    "logSha256": "24127a6f39da6e2c3a1eeb9aefe8a0bdadd844d0426275b4193c8d83ce77e4a2",
+    "verification": {
+      "attempt": "alpha76-full-core-verify-01",
+      "state": "FAILED",
+      "naturalExit": true,
+      "exitCode": 1,
+      "startedAt": "2026-12-13T17:04:15.7732245+08:00",
+      "finishedAt": "2026-12-13T19:53:54.1606080+08:00",
+      "mavenTerminalMarkers": [
+        "FAILURE"
+      ],
+      "fullVerifyPassed": false,
+      "cleanBuild": false,
+      "suites": 152,
+      "tests": 2130,
+      "failures": 3,
+      "errors": 0,
+      "skipped": 37,
+      "passed": 2090,
+      "inputCount": 349,
+      "inputsUnchanged": true,
+      "surefireExecutions": [
+        "2026-12-13T17-05-43_786"
+      ],
+      "jars": [],
+      "excludedFiles": 0,
+      "issues": [],
+      "manifestSha256": "22cffb3476aa28c899e0b08c32c13a5e53628f276b7c7eab5bf17bf6575af184"
+    },
+    "failedSuites": {
+      "CheckpointEngineTest": {
+        "tests": 21,
+        "failures": [
+          "actualAppliedFilesWithMissingCoreConfirmationKeepOriginalReceiptAndNeverReplay(String)[1]",
+          "actualAppliedFilesWithMissingCoreConfirmationKeepOriginalReceiptAndNeverReplay(String)[3]",
+          "actualFullPlanToolSnapshotsAndUndoRetainOriginalBudgetHistoryAndRootOwnership(String)[2]"
+        ],
+        "skipped": 0,
+        "reportSha256": "729da556042f2d3a58f68b48003c91911efa43439d475b090aeb285e00fa805b"
+      }
+    },
+    "observations": {
+      "CheckpointEngineTest": "3 项均在注入故障前等待基线根执行收尾超过 90 秒。现场保存时 2 个 REVIEW_SNAPSHOT 缺收尾回执，另 1 份现场任务暂停。超时后的清理也可能触发停止。根因待确认。"
+    },
+    "preservedFixtures": [
+      {
+        "case": "[2] strategy=WORKTREE",
+        "completeCopy": true,
+        "files": 91,
+        "preservationSha256": "601c233d7fb281725bfef0ff11121a13dafd379a69caafdc3982a041ef64a261",
+        "databaseSha256": "04616fb2281ea50569af57ce12083778ae3ec5f468e3a3b846ae670b277fa6e7",
+        "quickCheck": "ok",
+        "states": {
+          "task": "UNKNOWN",
+          "taskExecution": "UNKNOWN",
+          "workspaceWriteLease": "UNKNOWN"
+        },
+        "unknownOperations": [
+          "REVIEW_SNAPSHOT"
+        ]
+      },
+      {
+        "case": "[3] fault=ACK_FAULT",
+        "completeCopy": true,
+        "files": 90,
+        "preservationSha256": "95b4c376247598f9eeb2da5a01a970acb9bb14d14cfa6d27b5adc593de1b968d",
+        "databaseSha256": "a62bad4090a877352837d9cec47742ef912ff7c2bd11fcc3d546ccab2883bfe8",
+        "quickCheck": "ok",
+        "states": {
+          "task": "PAUSED",
+          "taskExecution": "PAUSED",
+          "workspaceWriteLease": "RELEASED"
+        },
+        "unknownOperations": []
+      },
+      {
+        "case": "[1] fault=RETURN_LOST",
+        "completeCopy": true,
+        "files": 109,
+        "preservationSha256": "0b04bef615eae9bd05b1d9101d9d29f562060bcaa81a51c4346b202d19be74e3",
+        "databaseSha256": "2a836d74a1fd83daff4add3c843ea745bf0f2b2dc15b5ecb419070b214914dbc",
+        "quickCheck": "ok",
+        "states": {
+          "task": "UNKNOWN",
+          "taskExecution": "UNKNOWN",
+          "workspaceWriteLease": "UNKNOWN"
+        },
+        "unknownOperations": [
+          "REVIEW_SNAPSHOT"
+        ]
+      }
+    ],
+    "sameInputReruns": [
+      {
+        "attempt": "checkpoint-01",
+        "sameTestIdentities": true,
+        "startedAt": "2026-12-13T19:28:52.3505081+08:00",
+        "finishedAt": "2026-12-13T19:44:33.6104729+08:00",
+        "exitCode": 0,
+        "inputsUnchanged": true,
+        "receiptSha256": "8230bbc7b1a6a6761d094d74badd5dd24bd40e8ab66c2ab45ecf0b88fce843b2",
+        "logSha256": "c100860ec554914b9a4f9ef81cdd598de4b96d9ab6dfa02c18081f8dcb7d05e6",
+        "passed": 21,
+        "suites": {
+          "CheckpointEngineTest": {
+            "tests": 21,
+            "failures": [],
+            "skipped": 0,
+            "reportSha256": "2f753ce39006a64008456c0d6b29c03fb29064b6cbccb5a55db2169962caef39"
+          }
+        }
+      }
+    ],
+    "singleCompletePassingRun": false,
+    "allFailedSuitesPassedInLastRerun": true,
+    "pendingRerunResults": []
   },
   "limitations": [
     "两款官方 Windows CLI 通过转发启动器连接本地确定性服务。真实供应商、计费、最终用户配置和实际 CLI 严格系统沙箱仍待验收。",
     "生产 Web 使用静态服务器与 API 夹具，14 个请求返回 404。原 UI 回执缺少构建回执，独立复建使用已安装依赖副本，Vite 提示大分块。",
     "实际 Edge 与 JAR 验证草稿、路由与重启持久化，产生零次模型请求和流程运行。混合运行由独立的核心与官方 CLI 集成测试覆盖。",
-    "普通原生根 SOURCE 输入、长期并发恢复和完整 M2 继续实施。精确提交的三平台 CI 另行核验。"
+    "本机完整核心验证退出 1，检查点定向复验 21 项通过。三平台 CI 中 macOS 核心测试有一次并行 MCP 等待超时。普通原生根 SOURCE 输入、长期并发恢复和完整 M2 另验。"
   ],
   "mainCheckout": {
     "verifiedAt": "2026-12-13T18:29:49+08:00",
@@ -481,5 +599,64 @@
       "largeChunkWarning": true,
       "logSha256": "c75c507ee2537dc245a7a3462bfe072ac8e3aa6fcafcecf29d7f00e455e6f99f"
     }
-  }
+  },
+  "commitCI": {
+    "headSha": "5ab54389dbab295b7970c2b35a5a9ae332907f5e",
+    "runId": 49099806145,
+    "attempt": 1,
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/49099806145",
+    "conclusion": "failure",
+    "successfulPlatforms": 2,
+    "evidence": "alpha76-ci-5ab5438.json",
+    "evidenceSha256": "fd11c5ea965b28ad9d25f44afdd7da7b30b17ef0702ca7693eaab19a41badcdc",
+    "macOSCoreFailure": {
+      "jobId": 151035094246,
+      "step": 8,
+      "logSha256": "6d9b370f545f0cbe5c53f7b78d9abc3f0998011fb74c2383a1c209d00a641c1f",
+      "logBytes": 202743,
+      "tests": 2130,
+      "passed": 2083,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 46,
+      "failedTest": "WorkflowExecutionTest.unknownFirstFixedMcpActionPreventsAnotherNodeFromDispatching",
+      "waitSeconds": 75,
+      "archive": {
+        "sha256": "08eca5196f95945e214af923552301abcc2b049593bfe758f8fe59320e2421a3",
+        "bytes": 11477904,
+        "zipCrcVerified": true,
+        "preservationSha256": "e3ee8934e7c43901c2dd1f390ead3a182b37bb8d48791b34208f22fe1d8c0ada",
+        "files": 280,
+        "completeCopy": false,
+        "copyGaps": [
+          "data/workbench.sqlite-wal changed during preservation"
+        ],
+        "archivedFileDigests": {
+          "workbench.sqlite": "f752156f17a6173c0e17acaba3a7c0c7914706e07db06c496b31ce56e1276a18",
+          "workbench.sqlite-shm": "e4a5988a893e301d6c463054355146cd98dc02e9e7a50bb00f565515b68bdfd1",
+          "workbench.sqlite-wal": "c72174e3ac45453c289fb9b22731afad2601d6da92cf57bd3cf1b15d61db3e9f"
+        }
+      },
+      "readback": {
+        "quickCheck": "ok",
+        "sameRoute": true,
+        "modelCallsByNode": {
+          "first": 0,
+          "second": 1
+        },
+        "request": {
+          "workflowNodeId": "second",
+          "state": "UNKNOWN",
+          "errorType": "LOCAL_CANCEL_WAIT",
+          "remoteOutcome": "UNKNOWN",
+          "createdAt": "2026-12-13T11:01:35.443226Z",
+          "endedAt": "2026-12-13T11:02:34.903816Z"
+        },
+        "requestLease": "UNKNOWN",
+        "mcpOperations": 0
+      },
+      "observation": "单容量路由由 second 先取得，夹具要求它先等 first 调用 MCP，first 又须等待路由释放。75 秒后首个 MCP 仍未到达。归档中的 WAL 在复制时发生变化，数据库读回属于有限现场证据。alpha.77 改按首个实际到达的请求分配工具并复验两种顺序。"
+    }
+  },
+  "followUpAt": "2026-12-13T20:42:16+08:00"
 }

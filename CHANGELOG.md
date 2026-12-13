@@ -1,11 +1,20 @@
 # 版本记录
 
+## 0.2.0-alpha.77 普通原生根任务的源码快照与覆盖范围
+
+- Codex 和 Claude Code 根模型阶段按原 Worker 领取、操作身份及读搜索权限登记 TypeScript 快照。阶段输入附带版本引用、项目源码计数与去重后的覆盖缺口。旧策略草稿在批准时复核原策略。[SOURCE 契约](docs/source-analysis-contract.md)
+- 实现写入后，复读仍返回本阶段原输入。流水线审查退回后的修复能获取已修改的 `.ts` 和新增的 `.tsx`。独立审查读取自己的副本。API 的 `source_symbols` 继续核对实际请求与工具身份。
+- 两次 Claude 路由探测等待超时后，调整官方 CLI 夹具的探测时限。两款根任务与混合流程 3/3 通过。Windows 源码分析 40/40、定向打包 352/352 通过。隔离 JAR 首轮协议检查遇到 EOF，测试模型服务按轮关闭连接后，同一 JAR 和主仓 JAR 各通过 41/41。[Windows 验收](docs/qa/alpha77-native-root-source-win32.json)
+- Linux 定向回归去重后 726 项中 713 通过、13 项 Windows 专属跳过，含必需沙箱 25/25。补充回归中一次 Worker 启动或身份核验异常，后续整组通过。[Linux 验收](docs/qa/alpha77-native-root-source-linux.json)
+- 并行 MCP 测试按模型请求实际到达顺序分配两个工具。Windows 正常完成与断连 2/2 通过。Linux 让两个节点分别先取得同一路由，两种顺序共 4/4 通过。断连时仅登记一次工具请求。[顺序复验](docs/qa/alpha77-native-root-source-win32.json)
+
 ## 0.2.0-alpha.76 混合工作流的实现节点与成果交接
 
 - API 根任务可在新建、换版和重新开始时为实现节点指定 Codex 或 Claude Code。预检显示实际接收者和权限要求，互换节点路由或更改范围后需要重新确认。[流程协议](docs/workflow-contract.md)
 - 原生节点消费本次 `stage_input` 并接收祖先文件。待补证据后续跑时，核对成功节点的请求、Worker 领取、尝试、证据与版本。每次原生尝试单独计入开发预算。
 - 修复三种内置流程在实际创建时遇到的委派权限冲突、修改定义时遗漏项目归属造成的失败，以及一个会话缺少终态时误停同 Worker 其他会话的问题。职责移出原项目后，运行中的节点会重新核对授权。
-- Windows 定向打包 129/129、混合流程与取消 24/24，通过官方 CLI 和本地确定性服务核对文件交接。Linux 定向 232 项中 229 通过、3 项 Windows 专属跳过，含 25 项必需沙箱检查。隔离和主仓 JAR 各通过协议 41/41，生产 Web 739/739 通过。本机全量验证记录时已出现 3 项检查点准备超时。[验收记录](docs/qa/alpha76-native-workflow-stage-input-win32.json)
+- Windows 定向打包 129/129、混合流程与取消 24/24，通过官方 CLI 和本地确定性服务核对文件交接。Linux 定向 232 项中 229 通过、3 项 Windows 专属跳过，含 25 项必需沙箱检查。隔离和主仓 JAR 各通过协议 41/41，生产 Web 739/739 通过。[验收记录](docs/qa/alpha76-native-workflow-stage-input-win32.json)
+- 本机完整核心 2,130 项中 2,090 通过、3 项检查点基线准备超时、37 跳过。相同输入与时限下检查点复验 21/21 通过。提交 `5ab5438` 的 Ubuntu 和 Windows CI 通过，macOS 核心有 1 项等待首个 MCP 请求超时。[三平台 CI](docs/qa/alpha76-ci-5ab5438.json)
 
 ## 0.2.0-alpha.75 普通原生根任务阶段输入与取消收尾
 

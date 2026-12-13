@@ -30,7 +30,7 @@ class NativeRootStageInputTest extends NativeStageInputFixture {
 
     @BeforeEach
     void open() throws Exception {
-        openFixture(directory, "import assert from 'node:assert/strict'; import {readFileSync} from 'node:fs'; const text=readFileSync('source.txt','utf8'); assert.ok(text==='base\\n'||/^native-root-goal-[a-f0-9-]{36}\\n$/.test(text)); console.log('native root source verified');\n", "");
+        openRootFixture(directory, "import assert from 'node:assert/strict'; import {readFileSync} from 'node:fs'; const text=readFileSync('source.txt','utf8'); assert.ok(text==='base\\n'||/^native-root-goal-[a-f0-9-]{36}\\n$/.test(text)); console.log('native root source verified');\n", false);
     }
 
     @ParameterizedTest
@@ -42,12 +42,30 @@ class NativeRootStageInputTest extends NativeStageInputFixture {
         assertEquals("DRAFT", task.get("state")); assertFalse(bool(map(task, "contract"), "confirmed", true));
         post("/api/tasks/" + taskId + "/approve", obj());
         Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"));
-        assertEquals(3, assertSuccessfulStages(finished, marker, cliEngine).size());
+        assertEquals(3, assertSuccessfulStages(finished, marker, cliEngine, true).size());
         assertEquals("PASSED", map(finished, "verification").get("status"));
         assertEquals("APPROVED", map(finished, "review").get("status"));
         assertEquals(marker + "\n", Files.readString(Path.of(str(finished, "workspace")).resolve("source.txt"), StandardCharsets.UTF_8));
         assertEquals("base\n", Files.readString(source.resolve("source.txt"), StandardCharsets.UTF_8));
         assertTrue(serverFailures.isEmpty(), serverFailures.toString());
+        assertEquals("COMPLETED", post("/api/tasks/" + taskId + "/accept", obj()).get("state"));
+    }
+
+    @Test
+    void previousPolicyDraftRetainsItsOriginalNativeInputAfterApproval() throws Exception {
+        String marker = "native-root-goal-" + UUID.randomUUID();
+        String taskId = str(createTask("CODEX", "NORMAL", marker), "id");
+        String originalPolicy = "1.1/0.2.0-alpha.76";
+        assertNotEquals(originalPolicy, store.get("task", taskId).get("policyVersion"));
+        store.editTask(taskId, task -> task.put("policyVersion", originalPolicy), null, "");
+        post("/api/tasks/" + taskId + "/approve", obj());
+        Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        assertEquals(3, assertSuccessfulStages(finished, marker, "CODEX", false).size());
+        Map<String, Object> task = store.get("task", taskId);
+        assertEquals(originalPolicy, task.get("policyVersion"));
+        assertEquals(originalPolicy, store.get("taskExecution", str(task, "taskExecutionId")).get("policyVersion"));
+        assertEquals(originalPolicy, map(store.get("dispatchAction", str(task, "dispatchActionId")), "authorization").get("policyVersion"));
+        assertTrue(SourceAnalysisServiceFixture.sourceCaptureStates(store.directory()).isEmpty());
         assertEquals("COMPLETED", post("/api/tasks/" + taskId + "/accept", obj()).get("state"));
     }
 
@@ -134,7 +152,7 @@ class NativeRootStageInputTest extends NativeStageInputFixture {
         post("/api/tasks/" + taskId + "/approve", obj());
         Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"));
         assertEquals(1, num(finished, "repairRounds", -1));
-        List<Map<String, Object>> stages = assertSuccessfulStages(finished, marker, "CODEX");
+        List<Map<String, Object>> stages = assertSuccessfulStages(finished, marker, "CODEX", true);
         assertEquals(5, stages.size());
         Map<String, Object> repair = stages.stream().filter(value -> "REPAIR".equals(str(map(map(value, "snapshot"), "identity"), "kind"))).findFirst().orElseThrow();
         String repairPrompt = str(map(repair, "snapshot"), "prompt");
@@ -157,7 +175,7 @@ class NativeRootStageInputTest extends NativeStageInputFixture {
             "budget", obj("maxCalls", 16, "reserveCalls", 5), "collaboration", obj("enabled", false)));
     }
 
-    private List<Map<String, Object>> assertSuccessfulStages(Map<String, Object> task, String marker, String cliEngine) throws Exception {
+    private List<Map<String, Object>> assertSuccessfulStages(Map<String, Object> task, String marker, String cliEngine, boolean expectsSource) throws Exception {
         String taskId = str(task, "id");
         assertEquals("LOCAL_PROCESS", engine.workerIdentity().get("deployment"));
         assertNotEquals(ProcessHandle.current().pid(), ((Number) engine.workerIdentity().get("pid")).longValue());
@@ -167,8 +185,19 @@ class NativeRootStageInputTest extends NativeStageInputFixture {
         Set<String> observedKinds = new LinkedHashSet<>(), stageDigests = new LinkedHashSet<>(), endpoints = new LinkedHashSet<>();
         for (Map<String, Object> observation : observations) {
             Map<String, Object> snapshot = map(observation, "snapshot"), identity = map(snapshot, "identity");
-            assertEquals(Set.of("identity", "prompt"), snapshot.keySet()); assertEquals(IDENTITY_FIELDS, identity.keySet());
+            assertEquals(IDENTITY_FIELDS, identity.keySet());
             String runId = str(identity, "agentRunId"), kind = str(identity, "kind"); observedKinds.add(kind);
+            if (!expectsSource || "REVIEW".equals(kind)) {
+                assertEquals(Set.of("identity", "prompt"), snapshot.keySet());
+            } else {
+                assertEquals(Set.of("identity", "prompt", "source"), snapshot.keySet());
+                Map<String, Object> facts = map(snapshot, "source");
+                assertEquals(Set.of("schemaVersion", "state", "reason", "authorityDigest"), facts.keySet());
+                assertEquals(2, facts.get("schemaVersion"));
+                assertEquals("UNAVAILABLE", facts.get("state"));
+                assertEquals("SOURCE_RUNTIME_NOT_CONFIGURED", facts.get("reason"));
+                assertTrue(str(facts, "authorityDigest").matches("[0-9a-f]{64}"));
+            }
             Map<String, Object> run = store.get("agentRun", runId), operation = store.get("operation", str(run, "operationId"));
             Map<String, Object> request = store.list("modelRequest").stream().filter(value -> runId.equals(str(value, "agentRunId"))).findFirst().orElseThrow();
             Map<String, Object> evidence = objects(task.get("evidence")).stream().filter(value -> runId.equals(str(value, "agentRunId"))).findFirst().orElseThrow();

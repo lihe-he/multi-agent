@@ -1,6 +1,16 @@
-# API 根阶段 SOURCE 分析契约
+# 根阶段 SOURCE 分析契约
 
-日期：2026-11-30；本文约定 alpha.37 的 SOURCE 集成边界。执行结果、平台覆盖和发布身份以当轮 QA 与[实施记录](implementation-status.md)为准；本契约不签署完整 M1/T31。此前的 [SOURCE 元数据存储契约](source-snapshot-store-contract.md)记录 alpha.36 基础，本增量补上实际捕获、持久 authority/view 与模型工具消费链。
+更新于 2026-12-13。alpha.37 接入 API 根模型查询，alpha.77 为普通 Codex 和 Claude Code 根阶段提供固定快照摘要。执行结果和平台覆盖见[实施记录](implementation-status.md)，持久结构见 [SOURCE 元数据存储契约](source-snapshot-store-contract.md)。
+
+## 原生根任务的阶段输入
+
+普通 `CODEX` 和 `CLAUDE` 根任务使用当前批准策略时，具备 `read` 与 `search` 的 `MODEL` 阶段在派发后准备一次 SOURCE。调查、设计、圆桌提案、互评、综合、实现和修复各自绑定原操作。阶段权限缺少其中任一项时，直接使用原提示与身份。独立 `REVIEW` 在审查副本运行，混合 Workflow 节点沿用各自的输入协议。旧策略批准的原生任务按任务、根尝试和派发授权三方一致的策略继续读取原阶段输入。
+
+`stage_input.source` 为版本 2。`PREPARED` 表示快照和视图已登记。字段含 `snapshotId`、`manifestDigest`、`authorityDigest`、`analysisViewId`、`engine`、`engineVersion`、`projectSourceCount` 与 `captureCoverage`。源码数只计 `CAPTURED` 的 `PROJECT/SOURCE` 文件。覆盖摘要给出状态、枚举、源码集和依赖闭包的完整性、遗漏数及原因。原因来自 `OMITTED` 与 `gaps`，去重后排序。源文件正文和路径留在核心。
+
+显式运行时配置缺失时，交付 `UNAVAILABLE`、`SOURCE_RUNTIME_NOT_CONFIGURED` 和原授权摘要。配置齐全时先检查绝对路径、摘要格式和固定版本，再读取可信库。Node、worker 与编译器实际字节在启动分析进程时校验。原生根通过 `stage_input` 读取登记信息，使用 `CLI_SESSION` 计量。API 查询工具 `source_symbols` 仍要求原成功模型请求和工具调用身份。
+
+同一阶段写入后复读返回阶段开始时的快照引用。每次读取复核原阶段身份、私有领取、权限、快照与视图，任何一项失效即拒绝。`stageInputDigest` 覆盖实际返回的完整对象。新阶段以新操作和当时的现场重新准备，修复能取得实现阶段落盘的改动。[开源依据与复验](research/native-root-source-input-2026-12-13.md)
 
 ## 入口与原宿主身份
 
@@ -22,7 +32,7 @@ schema 15 在原 capture/snapshot 表外新增 `source_authorities`、`source_ca
 
 对象位于可信 data root 下由 snapshot UUID 与 SHA-256 派生的私有目录。写入使用独占创建，完成写入、force、独立重读与长度/摘要核验后才交付引用；DB 后续公布引用前对象不可消费。登记和每次查询均重新验证 PREPARED、原 authority、manifest/view 及对象字节；不能从实时 workspace 补入旧快照遗漏的文件。
 
-已捕获对象不会随现场内容改变而更新，但真实默认 physical verifier 仍要求 `runtime.fingerprint(workspace)` 等于原 run.inputVersion。IMPLEMENT 阶段写入现场后，原 envelope 的输入身份失效，继续查询原快照会被拒绝；不会放松指纹或静默刷新以延续授权。使用显式 physical verifier 夹具的 service 往返不能证明真实 Engine 写入后仍能消费旧快照。当前 Engine 往返的边界是 workspace 保持不变的首个 INVESTIGATE 阶段，不是完整任务验收。
+API 的实际符号查询要求 `runtime.fingerprint(workspace)` 等于原 `run.inputVersion`。IMPLEMENT 写入现场后，原 envelope 的输入身份失效，继续发起符号查询会被拒绝。原生阶段复读只返回派发时登记的引用与覆盖摘要。
 
 ## manifest v2 与 analysis view
 

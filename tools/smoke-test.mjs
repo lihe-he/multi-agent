@@ -64,7 +64,8 @@ async function request(url, body, { expected = 200, method, authorized = true } 
 }
 
 function reply(response, message) {
-  response.writeHead(200, { 'Content-Type': 'application/json', 'x-request-id': `provider-${calls.length}` });
+  // 工具和检查点可能跨过本地服务的空闲期限，每轮模型响应结束后关闭该连接。
+  response.writeHead(200, { 'Content-Type': 'application/json', 'x-request-id': `provider-${calls.length}`, Connection: 'close' });
   response.end(JSON.stringify({ id: `fixture-${calls.length}`, object: 'chat.completion', model: 'smoke-model', choices: [{ index: 0, message: { role: 'assistant', ...message }, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 40, completion_tokens: 20, total_tokens: 60 } }));
 }
 

@@ -1,0 +1,351 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.77",
+  "recordedAt": "2026-12-13T09:56:16.303987+00:00",
+  "status": "PASSED_WITH_RETRIES_AND_WINDOWS_ONLY_SKIPS",
+  "scope": "Linux 定向回归覆盖普通原生根阶段输入、流水线修复、API 根调用、工作流、强制 Linux 沙箱和固定 TypeScript 分析进程。",
+  "source": {
+    "inputCount": 351,
+    "manifestSha256": "ecec15693b782feefd123f07a03c9aadbc8f2c6fadec2caa8d10bd918d160eb7",
+    "format": "SHA-256 of UTF-8 lines <lowercase file SHA-256>  <path relative to core with forward slashes> and LF, sorted by path. Includes pom.xml and src/.",
+    "linuxInputJsonSha256": "b0fcfef110ef52170d340e1087083f7b23b0996773ac21df6c135439abe8a0f3",
+    "matchesIntegrationAt": "2026-12-13T09:51:53.212784+00:00",
+    "matchesIntegration": true,
+    "pipelineFixtureMatches": {
+      "NativeRootStageInputCliFixture.java": "2d1b8ac26a732d48cecff1937d10c6e67823f934063d3ac94bdf94ef70380b0e",
+      "NativeRootSourceRepairRoundtrip.java": "71dcf32913163541b8cfbdd020615ade432de99f3a732849ad8c77649a36c225"
+    }
+  },
+  "environment": {
+    "platform": "Linux x86_64",
+    "jdk": "Temurin 21.0.9",
+    "maven": "3.9.11",
+    "node": "22.14.0",
+    "typescript": "5.7.2",
+    "bubblewrap": "0.9.0",
+    "serial": true
+  },
+  "commandScopes": {
+    "probe": {
+      "scope": "Linux 子进程回收探针",
+      "command": "python -B run-source-linux.py check core-77-probe"
+    },
+    "source": {
+      "scope": "普通根阶段与修复往返、来源授权、分析服务和 API 往返",
+      "runner": "run-source-linux.py",
+      "command": "mvn -B -ntp -o -Dtest=NativeRootSourceRoundtrip,NativeRootStageInputTest,RootStageInputsTest,SourceAnalysisServiceTest,SourceAuthorityResolverTest,SourceEngineRoundtrip,NativeRootSourceRepairRoundtrip test",
+      "suiteCount": 7,
+      "casesBySuite": {
+        "NativeRootSourceRepairRoundtrip": 2,
+        "NativeRootSourceRoundtrip": 9,
+        "NativeRootStageInputTest": 9,
+        "RootStageInputsTest": 37,
+        "SourceAnalysisServiceTest": 50,
+        "SourceAuthorityResolverTest": 158,
+        "SourceEngineRoundtrip": 5
+      }
+    },
+    "sandbox": {
+      "scope": "alpha.76 的 17 类回归，强制 Linux 沙箱，覆盖工作流、取消、进程账本与原生回执",
+      "runner": "run-linux.py",
+      "command": "mvn -B -ntp -o -Dtest=LinuxBubblewrapSandboxPolicyTest,LinuxNativeSandboxWorkerTest,WorkspaceProcessCancellationTest,ManagedProcessLedgerTest,NativeRootStageInputTest,WorkflowNativeStageInputTest,WorkflowCatalogTest,WorkflowReadinessControllerTest,WorkflowStageInputsTest,WorkflowLedgerTest,WorkflowExecutionTest,WorkflowStageMcpExecutionTest,WorkflowNodeStateMachineTest,WorkflowBudgetDrainTest,WorkflowResourceLeasesTest,WorkflowReflectionGateTest,NativeCliReceiptTest test",
+      "suiteCount": 17,
+      "casesBySuite": {
+        "LinuxNativeSandboxWorkerTest": 7,
+        "ManagedProcessLedgerTest": 26,
+        "NativeRootStageInputTest": 9,
+        "WorkflowBudgetDrainTest": 2,
+        "WorkflowCatalogTest": 21,
+        "WorkflowExecutionTest": 14,
+        "WorkflowLedgerTest": 8,
+        "WorkflowNativeStageInputTest": 5,
+        "WorkflowNodeStateMachineTest": 4,
+        "WorkflowReadinessControllerTest": 9,
+        "WorkflowReflectionGateTest": 11,
+        "WorkflowResourceLeasesTest": 6,
+        "WorkflowStageInputsTest": 17,
+        "WorkflowStageMcpExecutionTest": 4,
+        "WorkspaceProcessCancellationTest": 8,
+        "LinuxBubblewrapSandboxPolicyTest": 18,
+        "NativeCliReceiptTest": 64
+      },
+      "requireLinuxSandbox": true,
+      "sandboxPassed": 25
+    },
+    "related": {
+      "scope": "根提示、权限、快照与对象存储、租约、SOURCE 查询、真实固定 TypeScript 分析往返",
+      "runner": "run-related-linux.py",
+      "command": "mvn -B -ntp -o -Dtest=NativeRootPromptIsolationTest,NativeRootPromptRedactionTest,WorkbenchEngineSourceRootTest,SourceRootToolsTest,SourceRetrievalConsumptionTest,SourceCaptureStoreTest,SourceSnapshotMetadataTest,SourceObjectStoreReadSessionTest,SourceObjectStoreTest,SourceAnalysisServiceRoundtrip,SourceSnapshotCaptureRoundtrip,TypeScriptAnalysisLauncherV2Roundtrip,TypeScriptAnalysisLauncherTest,LanguageAnalysisSupervisorTest,PublicSymbolSnapshotCaptureTest,WorkerLeaseTest test",
+      "suiteCount": 16,
+      "casesBySuite": {
+        "LanguageAnalysisSupervisorTest": 30,
+        "NativeRootPromptIsolationTest": 1,
+        "NativeRootPromptRedactionTest": 3,
+        "PublicSymbolSnapshotCaptureTest": 7,
+        "SourceAnalysisServiceRoundtrip": 1,
+        "SourceCaptureStoreTest": 22,
+        "SourceRetrievalConsumptionTest": 29,
+        "SourceRootToolsTest": 1,
+        "SourceSnapshotCaptureRoundtrip": 24,
+        "SourceSnapshotMetadataTest": 22,
+        "TypeScriptAnalysisLauncherTest": 36,
+        "TypeScriptAnalysisLauncherV2Roundtrip": 1,
+        "WorkbenchEngineSourceRootTest": 1,
+        "WorkerLeaseTest": 16,
+        "SourceObjectStoreReadSessionTest": 13,
+        "SourceObjectStoreTest": 25
+      },
+      "requireRealTypeScript": true
+    }
+  },
+  "attempts": [
+    {
+      "batch": "core-77-probe",
+      "commandScope": "probe",
+      "startedAt": "2026-12-13T09:24:46.609042+00:00",
+      "finishedAt": "2026-12-13T09:24:55.003817+00:00",
+      "runnerPassed": true,
+      "dockerExitCode": 0,
+      "remainingChildren": false,
+      "artifactCount": 8,
+      "archiveMatches": true,
+      "sha256": {
+        "runner": "633377ea333fcea5de32ac8ba8411a614ecd75b7a530a9c701b20f3f2bdee7ac",
+        "log": "f1496a26e377fae8f22f68205b6464f68e7fd410785658fd714e00cc7c89061e",
+        "receipt": "dd2fc866143dc8852bed99a48de06c69d3da7eb03c0efd561b227227a588c276",
+        "artifactManifest": "4481035838730e872dcb2e38a0f59c4be860653cb8dd583c35e7f986af998155",
+        "archiveReceipt": "4caafc3616d421312d6c49919ec3fa1b0d6e2d1e2b158460ccb9f5742aaa04bf"
+      },
+      "probeExitCode": 29,
+      "expectedExitCode": 29,
+      "adoptedExitCodes": [
+        23
+      ],
+      "counted": false
+    },
+    {
+      "batch": "core-77-source-01",
+      "commandScope": "source",
+      "startedAt": "2026-12-13T09:25:36.258353+00:00",
+      "finishedAt": "2026-12-13T09:28:56.977855+00:00",
+      "runnerPassed": true,
+      "dockerExitCode": 0,
+      "remainingChildren": false,
+      "artifactCount": 1400,
+      "archiveMatches": true,
+      "sha256": {
+        "runner": "633377ea333fcea5de32ac8ba8411a614ecd75b7a530a9c701b20f3f2bdee7ac",
+        "log": "9dddced279ab6346b45bba07be5af48417996a37d911d889a7e3ad39aafd7c87",
+        "receipt": "f1f8b04966dcfaf247db3bec21635a2674844dfe78276f2dcf1c361c3302cefb",
+        "artifactManifest": "cb73d6516f589a8fef1f427db14bd8c263821a551842c7a47948e619f9efd36a",
+        "archiveReceipt": "71dca48b48a01cb4161814a83c41066b1e6b69987d2682a3a5837f55c54fd96d",
+        "inputJson": "b0fcfef110ef52170d340e1087083f7b23b0996773ac21df6c135439abe8a0f3",
+        "typescriptInputJson": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e"
+      },
+      "typescriptAssetCount": 96,
+      "assetsUnchanged": true,
+      "counted": true,
+      "mavenExitCode": 0,
+      "inputsUnchanged": true,
+      "suitesComplete": true,
+      "totals": {
+        "tests": 270,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 270
+      }
+    },
+    {
+      "batch": "core-77-sandbox-01",
+      "commandScope": "sandbox",
+      "startedAt": "2026-12-13T09:30:16.288223+00:00",
+      "finishedAt": "2026-12-13T09:34:23.520142+00:00",
+      "runnerPassed": true,
+      "dockerExitCode": 0,
+      "remainingChildren": false,
+      "artifactCount": 1413,
+      "archiveMatches": true,
+      "sha256": {
+        "runner": "f8a6e154cc4d4fe363736248a16d810d1625b5e9208d25d00ecd34a43fed8bf9",
+        "log": "19470694f3c790e3b9e85f241dc28e8dcb6472e8bc63d10733a6d723b45b4add",
+        "receipt": "8455bd3f07aaa1d6ac607b747aacc6a1029013b584696581a16577828abfada7",
+        "artifactManifest": "6c63af585fd380d0ab26e00d89b082b97c43de37284dbb245911bca41b89c79a",
+        "archiveReceipt": "044f899a4c3815aed5130c2bbbfe0b417da38fc7817e777ebf861ecc880e43ee",
+        "inputJson": "b0fcfef110ef52170d340e1087083f7b23b0996773ac21df6c135439abe8a0f3"
+      },
+      "counted": true,
+      "mavenExitCode": 0,
+      "inputsUnchanged": true,
+      "suitesComplete": true,
+      "totals": {
+        "tests": 233,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 3,
+        "passed": 230
+      }
+    },
+    {
+      "batch": "core-77-related-01",
+      "commandScope": "related",
+      "startedAt": "2026-12-13T09:39:05.433921+00:00",
+      "finishedAt": "2026-12-13T09:40:53.937447+00:00",
+      "runnerPassed": false,
+      "dockerExitCode": 1,
+      "remainingChildren": false,
+      "artifactCount": 1436,
+      "archiveMatches": true,
+      "sha256": {
+        "runner": "339465d90cbf9073af594c7d20cd014d14a015d8b49cc3bbf68fd0d6ddd7f0e1",
+        "log": "c6ccf9851b51b327033584e4ce7edbe22d0863805d4520ab8bdc8200ca771f42",
+        "receipt": "1f5901f92da18c9d4779c11fe28e27b81a2f655df0e192284d628c8d7bb01713",
+        "artifactManifest": "93425b14d382b8df1d191b3b4b4c780b3f8f832fb65cf23ce9b0396d3d7e7725",
+        "archiveReceipt": "cfe4d574285e87d39dc48876952f081f3a64be9b9333c58f7a4a13bce6d4fd4b",
+        "inputJson": "b0fcfef110ef52170d340e1087083f7b23b0996773ac21df6c135439abe8a0f3",
+        "typescriptInputJson": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e",
+        "linuxTar": "ca9486d0ea28deb1fce84e49a88a1425bc0424ee64e6b97bfd419d75e6834b2b",
+        "transferReceipt": "531d57c537f64fdaefa415224df300f600231ee739f6a1994fd8cd3e55af9f1a"
+      },
+      "typescriptAssetCount": 96,
+      "assetsUnchanged": true,
+      "preservedSymlinks": 1,
+      "counted": false,
+      "mavenExitCode": 0,
+      "inputsUnchanged": true,
+      "suitesComplete": true,
+      "totals": {
+        "tests": 232,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 10,
+        "passed": 222
+      },
+      "archiveReceiptType": "recovery",
+      "archiveRecovered": true,
+      "skipNamesMatchWindowsSource": true,
+      "issue": "Maven 退出 0。原验收脚本漏计 9 个仅适用于 Windows 的用例，宿主复制 Linux 符号链接时权限不足。",
+      "resolution": "取回保留符号链接的原始 tar，核验目录内目标和 1436 项文件哈希。随后按测试源码确认 10 个 Windows 专属跳过项。"
+    },
+    {
+      "batch": "core-77-related-02",
+      "commandScope": "related",
+      "startedAt": "2026-12-13T09:44:38.593046+00:00",
+      "finishedAt": "2026-12-13T09:46:10.780980+00:00",
+      "runnerPassed": false,
+      "dockerExitCode": 1,
+      "remainingChildren": false,
+      "artifactCount": 1436,
+      "archiveMatches": true,
+      "sha256": {
+        "runner": "48b6fd172167df17e2c5a0ac0df065142f127af2e2443de0c95d712084d6a0f3",
+        "log": "9ef9a0743dfcdd1180b7b750f8fc13c3666ed9bbe669b4986eb8afaf11bb9143",
+        "receipt": "c2f0954e856629a93f3f9b0b701265d390cfd24b82ced2ae7679b9adf48ad4c0",
+        "artifactManifest": "fa93f561bf678ccd5d3f2583ad6a63cf71deec0905ae0e70eae3123880196e80",
+        "archiveReceipt": "7aba88db582139333321139195d8d02a0715f73924437ccf876677d51c79c03f",
+        "inputJson": "b0fcfef110ef52170d340e1087083f7b23b0996773ac21df6c135439abe8a0f3",
+        "typescriptInputJson": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e",
+        "linuxTar": "723378b721118a35352b6bec2c0db937d0b335fba539de02d9561c502125de28",
+        "transferReceipt": "d7154ac1fca90edefb144ef05db73366e004ed63abc8ad080f2f29d810fa8b72"
+      },
+      "typescriptAssetCount": 96,
+      "assetsUnchanged": true,
+      "preservedSymlinks": 1,
+      "counted": false,
+      "mavenExitCode": 1,
+      "inputsUnchanged": true,
+      "suitesComplete": true,
+      "totals": {
+        "tests": 232,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 10,
+        "passed": 221
+      },
+      "issue": "SourceRootToolsTest.prepare 在独立 Worker 启动或身份核验时异常，原因尚未确定。",
+      "affectedSuite": "SourceRootToolsTest"
+    },
+    {
+      "batch": "core-77-related-03",
+      "commandScope": "related",
+      "startedAt": "2026-12-13T09:49:13.576001+00:00",
+      "finishedAt": "2026-12-13T09:50:44.384254+00:00",
+      "runnerPassed": true,
+      "dockerExitCode": 0,
+      "remainingChildren": false,
+      "artifactCount": 1436,
+      "archiveMatches": true,
+      "sha256": {
+        "runner": "48b6fd172167df17e2c5a0ac0df065142f127af2e2443de0c95d712084d6a0f3",
+        "log": "b7d41de54c950e4e0f440497eb3edb2ac40997b6cae0423974b1143d0db5d038",
+        "receipt": "2c7a56f673f2f81f0f8c9c02832cc11bc371e30ce1947c082e27d4dc60ba4b9e",
+        "artifactManifest": "5d3104cbb8a40391786f2050ce18b04961e75ae0edbfa22b72833ee56179ae15",
+        "archiveReceipt": "1859e065bd77a8ba8b83400b5645dd046a29ba0ba05c361591db25cc16fe656c",
+        "inputJson": "b0fcfef110ef52170d340e1087083f7b23b0996773ac21df6c135439abe8a0f3",
+        "typescriptInputJson": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e",
+        "linuxTar": "abe2aaa0a5c34a15ff4fc51814c32b8a738bc72c7cb28540b51fbc00660027e0",
+        "transferReceipt": "ff2d311adab820b9b5c4458ced05c053f5108c3c250487c237aca0f3e75eeb8a"
+      },
+      "typescriptAssetCount": 96,
+      "assetsUnchanged": true,
+      "preservedSymlinks": 1,
+      "counted": true,
+      "mavenExitCode": 0,
+      "inputsUnchanged": true,
+      "suitesComplete": true,
+      "totals": {
+        "tests": 232,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 10,
+        "passed": 222
+      },
+      "resolution": "沿用上次脚本和相同输入全量复跑 16 类。SourceRootToolsTest 在第一次和第三次通过。"
+    }
+  ],
+  "results": {
+    "allMavenAttempts": {
+      "tests": 1199,
+      "failures": 0,
+      "errors": 1,
+      "skipped": 33,
+      "passed": 1165
+    },
+    "acceptedRuns": [
+      "core-77-related-03",
+      "core-77-sandbox-01",
+      "core-77-source-01"
+    ],
+    "acceptedExecutions": {
+      "tests": 735,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 13,
+      "passed": 722
+    },
+    "deduplication": "按 Surefire 测试类与用例名去重，保留参数化用例序号。重试采用每组最后一次完整验收结果。",
+    "duplicateTestExecutions": {
+      "NativeRootStageInputTest": 9
+    },
+    "distinctSuites": 39,
+    "distinctCases": {
+      "tests": 726,
+      "passed": 713,
+      "skipped": 13,
+      "failures": 0,
+      "errors": 0
+    },
+    "windowsOnlySkipsBySuite": {
+      "ManagedProcessLedgerTest": 3,
+      "SourceSnapshotCaptureRoundtrip": 1,
+      "SourceObjectStoreReadSessionTest": 7,
+      "SourceObjectStoreTest": 2
+    }
+  },
+  "limitations": [
+    "仅覆盖所列定向测试。13 项 Windows 专属测试在 Linux 跳过。",
+    "普通原生往返使用独立 Worker 和确定性 CLI 夹具。官方 CLI 二进制、真实供应商和实际计费需另行验收。",
+    "补充回归中有一次独立 Worker 启动或身份核验异常。再次完整运行通过，异常原因尚未确定。",
+    "命令只列离线 Maven 目标和测试类范围，运行时资产与原始日志保留在独立归档。"
+  ]
+}

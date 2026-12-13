@@ -81,6 +81,7 @@ class SourceAnalysisServiceTest {
         try (var fixture = new SourceAnalysisServiceFixture(directory)) {
             var service = new SourceAnalysisService(fixture.store, fixture.resolver, fixture.objects, null, null, null, mapper);
             var prepared = service.unavailable(fixture.operationId, "MISSING_CONFIGURATION");
+            assertThrows(ApiException.class, () -> prepared.nativeStageInputFacts(fixture.operationId));
             var current = new AtomicReference<>(""); var tools = prepared.wrap(null, current::get, () -> fail("Unavailable tool cannot release capacity or launch"));
             int physical = fixture.physicalCalls.get();
             synchronized (fixture.store) { assertEquals("UNAVAILABLE", prepared.stageInputFacts().get("state")); }
@@ -94,6 +95,77 @@ class SourceAnalysisServiceTest {
             assertEquals("UNAVAILABLE", tools.invoke("source_symbols", obj("query", obj("name", "x")), request, "tool-1").get("state"));
             Map<String, Object> record = fixture.store.get("modelRequest", request); record.put("requestKind", "CONTEXT_COMPACTION"); fixture.store.put("modelRequest", record);
             assertEquals("REJECTED", tools.invoke("source_symbols", obj("query", obj("name", "x")), request, "tool-1").get("state"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CODEX", "CLAUDE"})
+    void defaultNativeModelExposesOnlyTheOriginalUnavailableReceiptAndRejectsApiTools(String engine) throws Exception {
+        try (var fixture = new SourceAnalysisServiceFixture(directory, engine, "")) {
+            var service = new SourceAnalysisService(fixture.store, fixture.resolver, fixture.objects, null, null, null, mapper);
+            ApiException missing = assertThrows(ApiException.class, () -> service.prepare(fixture.operationId));
+            assertTrue(SourceAnalysisService.isAvailabilityFailure(missing));
+            var prepared = service.unavailable(fixture.operationId, "SOURCE_RUNTIME_NOT_CONFIGURED");
+            int physicalCalls = fixture.physicalCalls.get();
+            Map<String, Object> facts;
+            synchronized (fixture.store) {
+                facts = prepared.nativeStageInputFacts(fixture.operationId);
+            }
+            assertEquals(Set.of("schemaVersion", "state", "reason", "authorityDigest"), facts.keySet());
+            assertEquals(2, facts.get("schemaVersion"));
+            assertEquals("UNAVAILABLE", facts.get("state"));
+            assertEquals("SOURCE_RUNTIME_NOT_CONFIGURED", facts.get("reason"));
+            assertTrue(str(facts, "authorityDigest").matches("[a-f0-9]{64}"));
+            assertEquals(physicalCalls, fixture.physicalCalls.get());
+            assertThrows(ApiException.class, () -> prepared.nativeStageInputFacts("other-operation"));
+            assertThrows(ApiException.class, () -> prepared.wrap(null, () -> "request", () -> { }));
+            var invalid = service.unavailable(fixture.operationId, "UNTRUSTED_CONFIGURATION");
+            assertThrows(ApiException.class, () -> invalid.nativeStageInputFacts(fixture.operationId));
+            fixture.claimLive.set(false);
+            assertThrows(ApiException.class, () -> prepared.nativeStageInputFacts(fixture.operationId));
+            assertTrue(fixture.sourceCaptureStates().isEmpty());
+        }
+    }
+
+    @Test
+    void matchingOldPolicyStillCannotAuthorizeApiSource() throws Exception {
+        try (var fixture = new SourceAnalysisServiceFixture(directory)) {
+            var service = new SourceAnalysisService(fixture.store, fixture.resolver, fixture.objects, null, null, null, mapper);
+            Map<String, Object> task = fixture.store.get("task", "task");
+            Map<String, Object> root = fixture.store.get("taskExecution", str(task, "taskExecutionId"));
+            Map<String, Object> action = fixture.store.get("dispatchAction", str(task, "dispatchActionId"));
+            String oldPolicy = "1.1/0.2.0-alpha.75";
+            task.put("policyVersion", oldPolicy);
+            root.put("policyVersion", oldPolicy);
+            map(action, "authorization").put("policyVersion", oldPolicy);
+            fixture.store.put("task", task);
+            fixture.store.put("taskExecution", root);
+            fixture.store.put("dispatchAction", action);
+            ApiException denied = assertThrows(ApiException.class, () -> service.prepare(fixture.operationId));
+            assertFalse(SourceAnalysisService.isAvailabilityFailure(denied));
+            assertThrows(ApiException.class, () -> service.unavailable(fixture.operationId, "SOURCE_RUNTIME_NOT_CONFIGURED"));
+            assertTrue(fixture.sourceCaptureStates().isEmpty());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"engine", "model", "callUnit", "agentDefinitionTrialId", "permissions", "state"})
+    void nativeSourceRequiresOriginalActorAndReadSearchAtEveryConsumption(String field) throws Exception {
+        try (var fixture = new SourceAnalysisServiceFixture(directory, "CODEX", "fixed-model")) {
+            var service = new SourceAnalysisService(fixture.store, fixture.resolver, fixture.objects, null, null, null, mapper);
+            var prepared = service.unavailable(fixture.operationId, "SOURCE_RUNTIME_NOT_CONFIGURED");
+            Map<String, Object> run = fixture.store.get("agentRun", fixture.runId);
+            switch (field) {
+                case "engine" -> run.put("engine", "CLAUDE");
+                case "model" -> run.put("model", "");
+                case "callUnit" -> run.put("callUnit", "API_REQUEST");
+                case "agentDefinitionTrialId" -> run.put("agentDefinitionTrialId", "other-trial");
+                case "permissions" -> map(run, "permissions").put("capabilities", List.of("read"));
+                case "state" -> run.put("state", "WAITING_TOOL");
+                default -> throw new IllegalArgumentException(field);
+            }
+            fixture.store.put("agentRun", run);
+            assertThrows(ApiException.class, () -> prepared.nativeStageInputFacts(fixture.operationId));
         }
     }
 

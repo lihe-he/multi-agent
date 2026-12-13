@@ -41,8 +41,10 @@ import static dev.agentworkbench.Json.*;
  */
 @Service
 public class WorkbenchEngine {
+    private static final String SOURCE_POLICY_VERSION = "1.1/" + WorkbenchVersion.CURRENT;
     private static final String NATIVE_STAGE_PROMPT = "你是多 Agent 研发工作台中的执行者。行动前必须调用 stage_input MCP 工具并使用空参数，"
         + "读取本次阶段的固定输入。返回的 prompt 包含任务目标、完成约定、项目规则、职责和交接资料。"
+        + "如有 source，PREPARED 仅表示阶段开始时的 TypeScript 快照已登记。覆盖不完整或快照不可用时，按授权核对实际文件。"
         + "按其中要求执行，并遵守返回的阶段权限。阶段输入无法读取时立即停止，不得推测或重建任务资料。";
     private final ExecutionStore store;
     private final WorkbenchCatalog catalog;
@@ -104,7 +106,7 @@ public class WorkbenchEngine {
         this.languageAnalysis = new LanguageAnalysisSupervisor(store, catalog.nodes(), processLedger, resources, mapper);
         if (sourceFactory == null) {
             var sourceResolver = new SourceAuthorityResolver(store, executionWorker::requireSourceClaim,
-                SourceAuthorityResolver.physicalVerifier(runtime), Clock.systemUTC(), "1.1/" + WorkbenchVersion.CURRENT,
+                SourceAuthorityResolver.physicalVerifier(runtime), Clock.systemUTC(), SOURCE_POLICY_VERSION,
                 new SourceAuthorityResolver.View(2, SourceAnalysisService.optionsDigest(mapper), TypeScriptAnalysisLauncher.LIBRARY_MANIFEST_SHA256));
             this.sourceAnalysis = SourceAnalysisService.fromConfiguration(store, sourceResolver, sourceObjects(store),
                 languageAnalysis, mapper, TypeScriptAnalysisLauncher.Configuration.fromSystem());
@@ -1363,7 +1365,14 @@ public class WorkbenchEngine {
      * SOURCE 只为当前有 read/search 能力的 API 根阶段准备；仅明确缺配置可以降级。
      */
     private SourceAnalysisService.Prepared prepareSource(String operationId, Map<String, Object> route) {
-        if (sourceAnalysis == null || !"API".equals(str(route, "engine"))) return null;
+        return "API".equals(str(route, "engine")) ? prepareStageSource(operationId) : null;
+    }
+
+    /**
+     * 原操作派发后固定 SOURCE 快照。原生根只读取阶段输入，API 根另有模型查询工具。
+     */
+    private SourceAnalysisService.Prepared prepareStageSource(String operationId) {
+        if (sourceAnalysis == null) return null;
         Map<String, Object> operation = store.get("operation", operationId);
         Map<String, Object> permissions = map(store.get("agentRun", str(operation, "agentRunId")), "permissions");
         if (!AgentPermissions.has(permissions, "read") || !AgentPermissions.has(permissions, "search")) return null;
@@ -1601,12 +1610,19 @@ public class WorkbenchEngine {
      * 原生根阶段复用统一提示组装器，额外审查和修复资料保持本次派发快照。
      */
     private RootStageInputs nativeStageInput(String taskId, String runId, Map<String, Object> stage, String extra, String fullPrompt, Callable<String> nativeExtra) {
-        if (!Set.of("CODEX", "CLAUDE").contains(str(store.get("agentRun", runId), "engine"))) return null;
+        Map<String, Object> run = store.get("agentRun", runId);
+        if (!Set.of("CODEX", "CLAUDE").contains(str(run, "engine"))) return null;
+        // 旧策略批准的原生任务沿用原阶段输入，审查副本也不读取主工作区快照。
+        boolean currentPolicy = SOURCE_POLICY_VERSION.equals(store.get("task", taskId).get("policyVersion"));
+        SourceAnalysisService.Prepared source = null;
+        if (currentPolicy && !"REVIEW".equals(str(stage, "kind"))) {
+            source = prepareStageSource(str(run, "operationId"));
+        }
         Map<String, Object> fixedStage = new LinkedHashMap<>(stage);
         fixedStage.put("permissions", List.copyOf(strings(stage.get("permissions"))));
-        return new RootStageInputs(store, catalog, mapper, taskId, runId, fixedStage, fullPrompt,
+        return new RootStageInputs(store, mapper, taskId, runId, fixedStage, fullPrompt,
             () -> prompt(store.get("task", taskId), fixedStage, extra),
-            () -> prompt(store.get("task", taskId), fixedStage, nativeExtra.call(), true));
+            () -> prompt(store.get("task", taskId), fixedStage, nativeExtra.call(), true), source);
     }
 
     private void checkResult(Map<String, Object> result, Control control, boolean denied) {

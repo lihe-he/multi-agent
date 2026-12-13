@@ -4,7 +4,13 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前工作版本为 **0.2.0-alpha.76**。新建任务时先选 API 根路由和已发布流程，再为符合条件的实现节点选择 Codex 或 Claude Code。确认页会显示各节点的接收路由和声明输入。任务、职责和节点都须允许读取、搜索和写入整个隔离工作区。更换流程版本和重新开始也可重新选择节点路由。[流程协议](./docs/workflow-contract.md)
+当前工作版本为 **0.2.0-alpha.77**。使用普通 Codex 或 Claude Code 根任务时，具备读取和搜索权限的模型阶段可通过 `stage_input.source` 查看 TypeScript 快照、项目源码数量和覆盖缺口。需在核心配置可信的 Node、分析脚本、编译器和标准库。配置缺失时，阶段会收到明确的不可用原因，可在授权范围内核对实际文件。[运行时配置](./docs/source-analysis-contract.md#显式运行时配置)
+
+实现过程中复读同一阶段的输入仍指向开始时的版本。审查退回后，修复阶段会重新捕获已修改和新增的源码。独立审查使用单独副本。两款 Windows 官方 CLI 在本地确定性模型服务上完成根任务和混合工作流，修复重捕获由确定性 CLI 夹具验证。[Windows 验收记录](./docs/qa/alpha77-native-root-source-win32.json) [Linux 验收记录](./docs/qa/alpha77-native-root-source-linux.json)
+
+**alpha.76 混合工作流**
+
+新建任务时先选 API 根路由和已发布流程，再为符合条件的实现节点选择 Codex 或 Claude Code。确认页会显示各节点的接收路由和声明输入。任务、职责和节点都须允许读取、搜索和写入整个隔离工作区。更换流程版本和重新开始也可重新选择节点路由。[流程协议](./docs/workflow-contract.md)
 
 实现节点通过 `stage_input` 取得授权资料，还可以读取已合并的上游文件。根任务负责整合、验证和独立审查，最终由用户验收。Windows 官方 Codex 0.177.1 和 Claude Code 2.1.319 已通过本地确定性服务完成同一任务的文件与文字交接，API 节点核对两份成果。生产 Web **739/739** 通过，实际浏览器与核心联测覆盖三种内置模板、路由互换和重启恢复。[alpha.76 验收记录](./docs/qa/alpha76-native-workflow-stage-input-win32.json)
 
@@ -24,7 +30,7 @@
 
 alpha.74 提交 `c68cb25` 的 GitHub Actions Run `49065076073` 失败。Ubuntu 必需沙箱测试 24 项通过、1 项失败，取消用例未抛出预期的 `ExecutionException`，后续核心验证跳过。Windows 核心 2,058 项中 2,026 通过、1 失败、31 跳过，Claude 取消用例预期 `CANCELLED`，实际为 `UNKNOWN`。macOS 作业成功，核心 2,015 项通过、43 项跳过。[alpha.74 CI 回执](./docs/qa/alpha74-ci-c68cb25.json)
 
-流程根任务、默认节点、固定 MCP 动作和 SOURCE 工具查询使用 API。真实供应商、原生根 SOURCE 输入、父 CLI 的最终有效配置和完整 M2 仍待验收。严格 OS 路由由有效 `ENFORCED` 外层包装实施权限，官方 Windows CLI 样本的 `strictOsSandboxValidated` 为 false。[沙箱协议](./docs/native-sandbox-contract.md)
+流程根任务、默认节点、固定 MCP 动作和 SOURCE 工具查询使用 API。真实供应商、父 CLI 的最终有效配置和完整 M2 仍待验收。严格 OS 路由由有效 `ENFORCED` 外层包装实施权限，官方 Windows CLI 样本的 `strictOsSandboxValidated` 为 false。[沙箱协议](./docs/native-sandbox-contract.md)
 
 alpha.71 沿 T32 增加 v4 职责候选的固定 MCP 试运行。任务详情可明确重新授权固定动作，候选对话框可选择、预览并真实调用本次动作，再核对原结果和完整收尾后发布。原根动作身份、累计预算、模型工具来源和 UNKNOWN 门禁共同约束执行。最终生产 Web **729/729**、最终 JAR 的 HTTP/STDIO 生产浏览器 **19/19**、Markdown HTTP **24/24**、完整原协议集成 **41/41** 与修正后核心兼容定向 **7/7** 通过。alpha.71 准确提交的三平台 CI 暴露 standalone 烟测缺少 v4 `mcpActionKeys` 字段，alpha.72 已修复并在新生产 JAR 上完成本机 standalone 生命周期验收。完整核心测试与准确 alpha.72 提交三平台 CI 仍待验证。完整 T25/T26、T32 与 M0–M3 退出仍未完成，M0–M3 为 **0/4**。范围、原失败和后续工作见[alpha.72 QA](./docs/qa/alpha72-standalone-ci-followup-win32.json)、[实施记录](./docs/implementation-status.md)与[后续实施计划](./docs/m2-iteration-plan-2026-12-04.md)。
 

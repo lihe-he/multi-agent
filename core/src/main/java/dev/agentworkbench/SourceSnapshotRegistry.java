@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeSet;
 import java.util.UUID;
 import static dev.agentworkbench.Json.*;
 
@@ -137,6 +138,32 @@ final class SourceSnapshotRegistry {
             requirePrepared(record, binding, snapshot.authority());
             return snapshot.reference();
         }
+    }
+
+    /**
+     * 原生输入只统计已捕获的项目源码，覆盖缺口按原因归并，避免传出被排除的文件路径。
+     */
+    Map<String, Object> nativeSourceSummary(Snapshot snapshot) {
+        outsideStore();
+        Map<String, Object> manifest = manifest(snapshot.manifestJson());
+        Map<String, Object> coverage = map(manifest, "coverage");
+        TreeSet<String> reasons = new TreeSet<>();
+        int projectSourceCount = 0;
+        for (Map<String, Object> file : objects(manifest.get("files"))) {
+            if ("OMITTED".equals(file.get("state"))) {
+                reasons.add(str(file, "reason"));
+            } else if ("CAPTURED".equals(file.get("state")) && "PROJECT".equals(file.get("namespace")) && "SOURCE".equals(file.get("role"))) {
+                projectSourceCount++;
+            }
+        }
+        for (Map<String, Object> gap : objects(coverage.get("gaps"))) {
+            reasons.add(str(gap, "reason"));
+        }
+        Map<String, Object> view = snapshot.authority().view();
+        return obj("engine", view.get("engine"), "engineVersion", view.get("engineVersion"), "projectSourceCount", projectSourceCount,
+            "captureCoverage", obj("status", coverage.get("status"), "enumerationComplete", coverage.get("enumerationComplete"),
+                "sourceSetComplete", coverage.get("sourceSetComplete"), "dependencyClosureComplete", coverage.get("dependencyClosureComplete"),
+                "omissionCount", coverage.get("omissionCount"), "reasons", List.copyOf(reasons)));
     }
 
     /**

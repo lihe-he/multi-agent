@@ -22,6 +22,7 @@ import static dev.agentworkbench.Json.obj;
 
 /**
  * 候选：只从本核心仍在执行的 API MODEL 原操作重解算 SOURCE 根阶段权限。
+ * 普通原生根 MODEL 沿用同一宿主校验，仅向当前阶段提供固定快照引用与覆盖摘要。
  */
 final class SourceAuthorityResolver {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -219,7 +220,7 @@ final class SourceAuthorityResolver {
         equal(text(operation, "stage"), text(run, "stage"));
         equal(text(stage, "kind"), text(run, "kind")); equal(text(stage, "role"), text(run, "role"));
         equal(bool(stage, "readOnly"), bool(run, "readOnly"));
-        if (!MODEL_KINDS.contains(text(run, "kind"))) throw denied("SOURCE 仅支持 API MODEL ROOT_STAGE");
+        if (!MODEL_KINDS.contains(text(run, "kind"))) throw denied("SOURCE 仅支持 MODEL ROOT_STAGE");
         Map<String, Object> root = store.get("taskExecution", text(task, "taskExecutionId"));
         Map<String, Object> action = store.get("dispatchAction", text(task, "dispatchActionId"));
         for (Map<String, Object> record : List.of(root, action)) {
@@ -258,9 +259,23 @@ final class SourceAuthorityResolver {
         requireScopes(contract.get("scope"));
         equal(canonical(optionalMap(task, "workspaceSelection")), canonical(optionalMap(root, "workspaceSelection")));
         Map<String, Object> route = store.get("route", text(task, "routeId")), routeSnapshot = map(task, "routeSnapshot");
-        equal(bool(route, "enabled"), true); equal(text(route, "engine"), "API"); equal(text(routeSnapshot, "engine"), "API"); equal(text(run, "engine"), "API");
+        equal(bool(route, "enabled"), true);
+        String engine = text(route, "engine");
+        equal(text(routeSnapshot, "engine"), engine);
+        equal(text(run, "engine"), engine);
         equal(canonical(routeAuthorization(route)), canonical(routeAuthorization(routeSnapshot)));
-        equal(text(run, "model"), text(route, "model")); equal(string(run, "provider"), string(route, "provider"));
+        if ("API".equals(engine)) {
+            equal(text(run, "model"), text(route, "model"));
+        } else {
+            if (!Set.of("CODEX", "CLAUDE").contains(engine) || !teamReference.isEmpty() || bool(collaboration, "enabled")
+                    || task.containsKey("retrievalSelection") || run.containsKey("agentDefinitionTrialId") || operation.containsKey("agentDefinitionTrialId")) {
+                throw denied("原生 SOURCE 输入仅支持普通根模型阶段");
+            }
+            equal(text(run, "callUnit"), "CLI_SESSION");
+            equal(text(run, "state"), "RUNNING");
+            equal(string(run, "model"), string(route, "model"));
+        }
+        equal(string(run, "provider"), string(route, "provider"));
         for (Map<String, Object> record : List.of(routeSnapshot, run, operation)) {
             String idField = record == routeSnapshot ? "id" : "routeId";
             String versionField = record == routeSnapshot ? "version" : "routeVersion";

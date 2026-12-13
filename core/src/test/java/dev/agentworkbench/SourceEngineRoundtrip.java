@@ -105,7 +105,7 @@ class SourceEngineRoundtrip {
     private void prepare(boolean available, boolean team) throws Exception {
         configured = available; collaborative = team;
         directory = directory.toRealPath();
-        configure(available);
+        configureSourceRuntime(directory, available, previousProperties);
         source = Files.createDirectories(directory.resolve("actual-source"));
         Files.createDirectories(source.resolve("src"));
         Files.writeString(source.resolve("src/main.ts"), SOURCE, StandardCharsets.UTF_8);
@@ -317,7 +317,7 @@ class SourceEngineRoundtrip {
         } catch (Exception failure) { return "SOURCE Engine evidence failed: " + failure.getClass().getSimpleName() + "; errors=" + errors; }
     }
 
-    private void configure(boolean available) throws Exception {
+    static void configureSourceRuntime(Path directory, boolean available, Map<String, String> previousProperties) throws Exception {
         for (String key : CONFIGURATION) {
             String name = "workbench.analysis.typescript." + key;
             previousProperties.put(name, System.getProperty(name)); System.setProperty(name, "");
@@ -326,7 +326,7 @@ class SourceEngineRoundtrip {
         Path node = explicitPath("workbench.source.test.node"), compiler = explicitPath("workbench.source.test.compiler");
         assertEquals(TypeScriptAnalysisLauncher.COMPILER_SHA256, sha(Files.readAllBytes(compiler)));
         Path worker = directory.resolve("trusted-worker.cjs");
-        try (var resource = getClass().getResourceAsStream("/symbols/typescript-worker.cjs")) {
+        try (var resource = SourceEngineRoundtrip.class.getResourceAsStream("/symbols/typescript-worker.cjs")) {
             assertNotNull(resource); Files.write(worker, resource.readAllBytes());
         }
         assertEquals(TypeScriptAnalysisLauncher.WORKER_SHA256, sha(Files.readAllBytes(worker)));
@@ -336,7 +336,7 @@ class SourceEngineRoundtrip {
         values.forEach((name, value) -> System.setProperty("workbench.analysis.typescript." + name, value));
     }
 
-    private static Path explicitPath(String property) throws Exception {
+    static Path explicitPath(String property) throws Exception {
         String value = System.getProperty(property); assertNotNull(value, "Required explicit trusted path: " + property); assertFalse(value.isBlank(), property);
         Path path = Path.of(value); assertTrue(path.isAbsolute(), property); return path.toRealPath();
     }

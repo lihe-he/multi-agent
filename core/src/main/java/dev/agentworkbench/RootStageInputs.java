@@ -28,17 +28,19 @@ final class RootStageInputs {
     private final String originalPrompt;
     private final Callable<String> currentPrompt;
     private final Callable<String> safePrompt;
+    private final SourceAnalysisService.Prepared source;
 
     RootStageInputs(ExecutionStore store, WorkbenchCatalog catalog, ObjectMapper mapper, String taskId, String runId,
                     Map<String, Object> stage, String originalPrompt, Callable<String> currentPrompt) {
-        this(store, catalog, mapper, taskId, runId, stage, originalPrompt, currentPrompt, () -> catalog.redact(originalPrompt));
+        this(store, mapper, taskId, runId, stage, originalPrompt, currentPrompt, () -> catalog.redact(originalPrompt), null);
     }
 
-    RootStageInputs(ExecutionStore store, WorkbenchCatalog catalog, ObjectMapper mapper, String taskId, String runId,
-                    Map<String, Object> stage, String originalPrompt, Callable<String> currentPrompt, Callable<String> safePrompt) {
+    RootStageInputs(ExecutionStore store, ObjectMapper mapper, String taskId, String runId, Map<String, Object> stage,
+                    String originalPrompt, Callable<String> currentPrompt, Callable<String> safePrompt, SourceAnalysisService.Prepared source) {
         this.store = store; this.mapper = mapper; this.taskId = taskId; this.runId = runId;
         this.stage = copy(stageIdentity(stage)); this.originalPrompt = originalPrompt; this.currentPrompt = currentPrompt;
         this.safePrompt = safePrompt;
+        this.source = source;
         synchronized (store) {
             this.taskAuthority = copy(taskAuthority(store.get("task", taskId)));
             this.runAuthority = copy(runAuthority(store.get("agentRun", runId)));
@@ -114,7 +116,9 @@ final class RootStageInputs {
                 "stageId", stage.get("id"), "kind", stage.get("kind"), "role", stage.get("role"), "readOnly", stage.get("readOnly"),
                 "inputVersion", text(run, "inputVersion"), "routeId", run.get("routeId"), "routeVersion", run.get("routeVersion"),
                 "engine", run.get("engine"), "permissions", run.get("permissions"));
-            return copy(obj("identity", identity, "prompt", renderedPrompt));
+            Map<String, Object> input = obj("identity", identity, "prompt", renderedPrompt);
+            if (source != null) input.put("source", source.nativeStageInputFacts(text(operation, "id")));
+            return copy(input);
         }
     }
 
@@ -140,9 +144,15 @@ final class RootStageInputs {
     }
 
     private Map<String, Object> taskAuthority(Map<String, Object> task) {
+        // 旧任务也必须与原根尝试和派发时冻结的策略一致。
+        Map<String, Object> execution = store.get("taskExecution", text(task, "taskExecutionId"));
+        Map<String, Object> action = store.get("dispatchAction", text(task, "dispatchActionId"));
+        Object policyVersion = task.getOrDefault("policyVersion", "");
+        if (!(policyVersion instanceof String) || !policyVersion.equals(execution.get("policyVersion"))
+                || !policyVersion.equals(map(action, "authorization").getOrDefault("policyVersion", ""))) throw invalid();
         Map<String, Object> value = obj("projectId", task.get("projectId"), "workspace", task.get("workspace"), "mode", task.get("mode"),
             "routeId", task.get("routeId"), "routeSnapshot", task.get("routeSnapshot"), "locks", task.get("locks"),
-            "contract", task.get("contract"), "profiles", profiles(task));
+            "contract", task.get("contract"), "profiles", profiles(task), "policyVersion", policyVersion);
         for (String field : EXECUTION_SOURCE) value.put(field, task.get(field));
         return value;
     }

@@ -305,27 +305,33 @@ class WorkflowExecutionTest {
         List<Map<String, Object>> bindings = objects(map(created, "mcpAuthorization").get("bindings"));
         String firstAlias = str(bindings.getFirst(), "alias");
         String secondAlias = str(bindings.getLast(), "alias");
+        AtomicReference<String> firstNode = new AtomicReference<>();
         try {
             fixture.set((prompt, results, names) -> {
-                boolean secondNode = node(prompt, "second");
-                if (!secondNode && !node(prompt, "first")) return ordinary(prompt);
-                String alias = secondNode ? secondAlias : firstAlias;
+                if (!node(prompt, "first") && !node(prompt, "second")) return ordinary(prompt);
+                // 两个并行节点共用单容量路由，先收到的模型请求必须先返回，另一节点才能取得路由。
+                String nodeId = node(prompt, "first") ? "first" : "second";
+                firstNode.compareAndSet(null, nodeId);
+                boolean leading = nodeId.equals(firstNode.get());
+                String alias = leading ? firstAlias : secondAlias;
                 assertTrue(names.contains(alias), names.toString());
                 if (results.isEmpty()) {
-                    if (secondNode) assertTrue(first.firstCallEntered.await(75, TimeUnit.SECONDS));
+                    if (!leading) assertTrue(first.firstCallEntered.await(75, TimeUnit.SECONDS));
                     return call(alias, obj());
                 }
                 assertEquals("ACKNOWLEDGED", str(result(results, 0), "state"));
                 return answer("Original fixed MCP receipt for " + alias);
             });
             engine.action(taskId, "approve", obj());
-            awaitWorkflowModelDispatch(taskId, "first");
+            awaitWorkflowModelDispatch(taskId);
             assertTrue(first.firstCallEntered.await(75, TimeUnit.SECONDS), () -> "First MCP request missing: " + errors
                 + " / " + store.list("workflowNodeAttempt"));
-            awaitMcpToolSource("second", secondAlias);
+            String otherNode = "first".equals(firstNode.get()) ? "second" : "first";
+            awaitMcpToolSource(firstNode.get(), firstAlias);
+            awaitMcpToolSource(otherNode, secondAlias);
             Map<String, Object> dispatched = store.list("mcpOperation").getFirst();
             assertEquals("DISPATCHED", str(dispatched, "state"));
-            assertEquals("first", str(dispatched, "workflowNodeId"));
+            assertEquals(firstNode.get(), str(dispatched, "workflowNodeId"));
             assertEquals(1, store.list("mcpOperation").size(), "The second fixed action must wait before registration");
             assertEquals(0, second.externalCalls.get());
             assertEquals("RUNNING", str(store.get("task", taskId), "state"));
@@ -350,6 +356,7 @@ class WorkflowExecutionTest {
             assertEquals(2, num(map(finished, "mcpBudget"), "usedCalls", -1));
             List<Map<String, Object>> operations = store.list("mcpOperation");
             assertEquals(2, operations.size());
+            assertTrue(operations.stream().anyMatch(operation -> otherNode.equals(operation.get("workflowNodeId"))));
             assertEquals(2, operations.stream().map(operation -> str(operation, "serverId")).distinct().count());
             assertTrue(operations.stream().allMatch(operation ->
                 "ACKNOWLEDGED".equals(str(operation, "state")) && "CONFIRMED".equals(str(operation, "stopState"))));
@@ -372,17 +379,15 @@ class WorkflowExecutionTest {
         fail("Missing original MCP tool call from " + nodeId + " / " + errors);
     }
 
-    private void awaitWorkflowModelDispatch(String taskId, String nodeId) throws InterruptedException {
+    private void awaitWorkflowModelDispatch(String taskId) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
         while (System.nanoTime() < deadline) {
-            Map<String, Object> attempt = store.list("workflowNodeAttempt").stream()
-                .filter(value -> taskId.equals(str(value, "taskId")) && nodeId.equals(str(value, "nodeId")))
-                .findFirst().orElse(null);
-            if (attempt != null && store.list("operation").stream().anyMatch(operation -> str(attempt, "id").equals(str(operation, "workflowNodeAttemptId"))
+            if (store.list("operation").stream().anyMatch(operation -> taskId.equals(str(operation, "taskId"))
+                    && !str(operation, "workflowNodeAttemptId").isBlank()
                     && "WORKFLOW_MODEL".equals(str(operation, "kind")) && "DISPATCHED".equals(str(operation, "state")))) return;
             Thread.sleep(25);
         }
-        fail("Workflow model dispatch did not start for " + nodeId + " / attempts=" + store.list("workflowNodeAttempt"));
+        fail("Workflow model dispatch did not start for task " + taskId + " / attempts=" + store.list("workflowNodeAttempt"));
     }
 
     @Test

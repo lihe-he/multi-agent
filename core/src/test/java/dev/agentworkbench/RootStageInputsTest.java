@@ -261,6 +261,28 @@ class RootStageInputsTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"task", "taskExecution", "dispatchAction", "all"})
+    void changedPolicyCannotReplaceTheOriginalNativeInput(String target) throws Exception {
+        try (var fixture = new Fixture()) {
+            assertFalse(fixture.read().containsKey("source"));
+            String anotherPolicy = "1.1/another-build";
+            if (target.equals("all") || target.equals("task")) {
+                fixture.changeTask("policyVersion", anotherPolicy);
+            }
+            if (target.equals("all") || target.equals("taskExecution")) {
+                fixture.change("taskExecution", fixture.executionId, "policyVersion", anotherPolicy);
+            }
+            if (target.equals("all") || target.equals("dispatchAction")) {
+                Map<String, Object> action = fixture.store.get("dispatchAction", fixture.actionId);
+                map(action, "authorization").put("policyVersion", anotherPolicy);
+                fixture.store.put("dispatchAction", action);
+            }
+            fixture.rejected();
+            if (!target.equals("all")) assertThrows(ApiException.class, () -> fixture.freeze());
+        }
+    }
+
     @Test
     void runPermissionsMustStillMatchTheFrozenRootIntersection() throws Exception {
         try (var fixture = new Fixture()) {

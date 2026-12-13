@@ -143,6 +143,8 @@ final class SourceAnalysisService {
         private final SourceSnapshotRegistry.Snapshot snapshot;
         private final SourceSnapshotRegistry.AnalysisView view;
         private final Map<String, Object> permissions;
+        private final boolean nativeRoot;
+        private final Map<String, Object> nativeSummary;
         private final String unavailableReason;
         private final Map<String, Invocation> invocations = new LinkedHashMap<>();
         private final Map<String, Invocation> recordedInvocations = new LinkedHashMap<>();
@@ -151,8 +153,11 @@ final class SourceAnalysisService {
             this.authority = authority; this.snapshot = snapshot; this.view = view; this.unavailableReason = unavailableReason;
             synchronized (store) {
                 resolver.requireCurrentFacts(authority);
-                permissions = freezeMap(map(store.get("agentRun", str(map(authority.fields(), "references"), "agentRunId")), "permissions"));
+                Map<String, Object> run = store.get("agentRun", str(map(authority.fields(), "references"), "agentRunId"));
+                permissions = freezeMap(map(run, "permissions"));
+                nativeRoot = !"API".equals(run.get("engine"));
             }
+            nativeSummary = nativeRoot && snapshot != null ? freezeMap(registry.nativeSourceSummary(snapshot)) : Map.of();
         }
 
         /**
@@ -169,7 +174,23 @@ final class SourceAnalysisService {
             }
         }
 
+        /**
+         * 原生阶段仅能读取原操作已登记的固定输入，写入后的工作区由后续阶段重新捕获。
+         */
+        Map<String, Object> nativeStageInputFacts(String operationId) {
+            if (!nativeRoot || !authority.operationId().equals(operationId)) {
+                throw new ApiException(403, "SOURCE 输入不属于本次原生根操作");
+            }
+            if (snapshot == null && !"SOURCE_RUNTIME_NOT_CONFIGURED".equals(unavailableReason)) {
+                throw new ApiException(403, "原生 SOURCE 输入缺少有效的运行时状态");
+            }
+            Map<String, Object> facts = stageInputFacts();
+            facts.putAll(nativeSummary);
+            return facts;
+        }
+
         AgentToolSession wrap(AgentToolSession delegate, Supplier<String> currentModelRequestId, Runnable beforeSourceAnalysis) {
+            if (nativeRoot) throw new ApiException(403, "SOURCE 查询工具仅支持 API 根阶段");
             Objects.requireNonNull(currentModelRequestId); Objects.requireNonNull(beforeSourceAnalysis);
             return new AgentToolSession() {
                 @Override public List<Map<String, Object>> definitions() {

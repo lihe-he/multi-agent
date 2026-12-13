@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,6 +37,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import static dev.agentworkbench.Json.map;
 import static dev.agentworkbench.Json.obj;
 import static dev.agentworkbench.Json.str;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -66,6 +68,19 @@ abstract class NativeStageInputFixture {
     String origin;
     Map<String, Object> project;
 
+    void openRootFixture(Path testDirectory, String verificationScript, boolean sourceConfigured) throws Exception {
+        Map<String, String> previousProperties = new LinkedHashMap<>();
+        try {
+            SourceEngineRoundtrip.configureSourceRuntime(testDirectory.toRealPath(), sourceConfigured, previousProperties);
+            openFixture(testDirectory, verificationScript, "");
+        } finally {
+            previousProperties.forEach((name, value) -> {
+                if (value == null) System.clearProperty(name);
+                else System.setProperty(name, value);
+            });
+        }
+    }
+
     void openFixture(Path testDirectory, String verificationScript, String projectRule) throws Exception {
         fixtureDirectory = testDirectory.toRealPath();
         source = Files.createDirectories(fixtureDirectory.resolve("原生根任务 中文项目"));
@@ -73,6 +88,7 @@ abstract class NativeStageInputFixture {
         Files.writeString(source.resolve("source.txt"), "base\n", StandardCharsets.UTF_8);
         Files.writeString(source.resolve("verify.mjs"), verificationScript, StandardCharsets.UTF_8);
         if (!projectRule.isBlank()) Files.writeString(source.resolve("AGENTS.md"), projectRule, StandardCharsets.UTF_8);
+        prepareProjectFiles();
         git(source, "init", "--initial-branch=main"); git(source, "config", "user.name", "Native Root Fixture");
         git(source, "config", "user.email", "native-root@example.invalid"); git(source, "config", "core.autocrlf", "false");
         git(source, "add", "."); git(source, "commit", "-m", "native root stage input fixture");
@@ -93,6 +109,32 @@ abstract class NativeStageInputFixture {
         origin = "http://127.0.0.1:" + server.getAddress().getPort(); registry.origin = origin;
         project = post("/api/projects", obj("name", "Native root stage inputs", "path", source.toString()));
         post("/api/memories", obj("projectId", project.get("id"), "kind", "FACT", "content", "native-root-context-evidence", "source", "User fixture source"));
+    }
+
+    void prepareProjectFiles() throws Exception { }
+
+    /**
+     * 两款官方 CLI 在调查和实现时读取同一格式的快照摘要，独立审查使用自己的工作副本。
+     */
+    static void assertOfficialSourceInput(String kind, Map<String, Object> snapshot) {
+        if ("REVIEW".equals(kind)) {
+            assertFalse(snapshot.containsKey("source"));
+            return;
+        }
+        Map<String, Object> facts = map(snapshot, "source");
+        assertEquals(2, facts.get("schemaVersion"));
+        assertTrue(str(facts, "authorityDigest").matches("[a-f0-9]{64}"));
+        if ("UNAVAILABLE".equals(facts.get("state"))) {
+            assertFalse(Boolean.getBoolean("workbench.analysis.typescript.real.required"));
+            assertEquals("SOURCE_RUNTIME_NOT_CONFIGURED", facts.get("reason"));
+            return;
+        }
+        assertEquals("PREPARED", facts.get("state"));
+        assertEquals(1, facts.get("projectSourceCount"));
+        assertFalse(str(facts, "analysisViewId").isBlank());
+        assertTrue(str(facts, "manifestDigest").matches("[a-f0-9]{64}"));
+        assertFalse(facts.toString().contains("entry.ts"));
+        assertFalse(facts.toString().contains("privateSourceMarker"));
     }
 
     @AfterEach
@@ -133,7 +175,11 @@ abstract class NativeStageInputFixture {
     }
 
     Map<String, Object> awaitTask(String taskId, Set<String> states) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(150);
+        return awaitTask(taskId, states, 150);
+    }
+
+    Map<String, Object> awaitTask(String taskId, Set<String> states, int timeoutSeconds) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
         while (System.nanoTime() < deadline) {
             Map<String, Object> current = get("/api/tasks/" + taskId);
             if (states.contains(str(current, "state"))) {
@@ -209,10 +255,15 @@ abstract class NativeStageInputFixture {
     static final class CapturingRegistry extends StageInputMcpRegistry {
         final List<Handle> handles = new CopyOnWriteArrayList<>();
         final List<Map<String, Object>> identities = new CopyOnWriteArrayList<>();
+        final Map<String, Map<String, Object>> snapshots = new ConcurrentHashMap<>();
         private String origin;
 
         @Override public Handle open(Map<String, Object> identity, Supplier<Map<String, Object>> read, Duration lifetime) {
-            Handle handle = super.open(identity, read, lifetime);
+            Handle handle = super.open(identity, () -> {
+                Map<String, Object> input = read.get();
+                snapshots.put(str(identity, "agentRunId"), input);
+                return input;
+            }, lifetime);
             identities.add(new LinkedHashMap<>(identity)); handles.add(handle);
             return handle;
         }

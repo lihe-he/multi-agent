@@ -158,6 +158,7 @@ class OfficialClaudeRootStageInputTest {
         directory = directory.toRealPath();
         source = Files.createDirectories(directory.resolve("官方 Claude 中文项目"));
         launcherEvidence = Files.createDirectories(directory.resolve("launcher-evidence"));
+        Files.writeString(source.resolve("entry.ts"), "export const privateSourceMarker = 7;\n", StandardCharsets.UTF_8);
         Files.writeString(source.resolve("source.txt"), "base\n", StandardCharsets.UTF_8);
         Files.writeString(source.resolve("verify.mjs"), "import assert from 'node:assert/strict'; import {readFileSync} from 'node:fs'; const text=readFileSync('source.txt','utf8'); assert.ok(text==='base\\n'||/^official-claude-goal-[a-f0-9-]{36}\\n$/.test(text)); console.log('official Claude source verified');\n", StandardCharsets.UTF_8);
         git("init", "--initial-branch=main");
@@ -173,8 +174,7 @@ class OfficialClaudeRootStageInputTest {
         WorkbenchCatalog catalog = new WorkbenchCatalog(store, runtime, validator);
         catalog.defaults();
         ResourceManager resources = new ResourceManager();
-        engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, null,
-            Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
+        engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper);
         queries = new PublicQueryService(store, runtime);
         mvc = MockMvcBuilders.standaloneSetup(new WorkbenchController(store, catalog, engine, runtime, resources, validator, mapper, null, queries),
                 new StageInputMcpController(registry, mapper)).setControllerAdvice(new ApiErrors())
@@ -207,6 +207,7 @@ class OfficialClaudeRootStageInputTest {
             String runId = str(run, "id"), kind = str(run, "kind");
             kinds.add(kind);
             Map<String, Object> snapshot = registry.snapshots.get(runId), identity = map(snapshot, "identity");
+            NativeStageInputFixture.assertOfficialSourceInput(kind, snapshot);
             Map<String, Object> claim = registry.identities.stream().filter(value -> runId.equals(str(value, "agentRunId"))).findFirst().orElseThrow();
             Map<String, Object> operation = store.get("operation", str(run, "operationId"));
             Map<String, Object> lease = store.get("workerLease", str(claim, "id"));
@@ -474,14 +475,18 @@ class OfficialClaudeRootStageInputTest {
     }
 
     private Map<String, Object> post(String path, Map<String, Object> body) throws Exception {
-        return exchange(HttpRequest.newBuilder(URI.create(origin + path)).header("Content-Type", "application/json")
+        // 路由探测依次执行版本与帮助命令，按工作台界面的 30 秒请求期限等待。
+        Duration timeout = Duration.ofSeconds(path.endsWith("/probe") ? 30 : 10);
+        return exchange(HttpRequest.newBuilder(URI.create(origin + path)).timeout(timeout).header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(body))));
     }
 
-    private Map<String, Object> get(String path) throws Exception { return exchange(HttpRequest.newBuilder(URI.create(origin + path)).GET()); }
+    private Map<String, Object> get(String path) throws Exception {
+        return exchange(HttpRequest.newBuilder(URI.create(origin + path)).timeout(Duration.ofSeconds(10)).GET());
+    }
 
     private Map<String, Object> exchange(HttpRequest.Builder request) throws Exception {
-        HttpResponse<byte[]> response = http.send(request.timeout(Duration.ofSeconds(10)).header("Authorization", "Bearer " + DESKTOP_TOKEN).build(), HttpResponse.BodyHandlers.ofByteArray());
+        HttpResponse<byte[]> response = http.send(request.header("Authorization", "Bearer " + DESKTOP_TOKEN).build(), HttpResponse.BodyHandlers.ofByteArray());
         assertEquals(200, response.statusCode(), () -> safe(new String(response.body(), StandardCharsets.UTF_8)));
         return mapper.readValue(response.body(), new TypeReference<>() { });
     }

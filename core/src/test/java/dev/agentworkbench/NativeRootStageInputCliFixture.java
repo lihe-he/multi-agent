@@ -72,8 +72,27 @@ public final class NativeRootStageInputCliFixture {
             observation.put("snapshot", snapshot);
             String prompt = str(snapshot, "prompt"), kind = str(map(snapshot, "identity"), "kind");
             String marker = capture(prompt, "(native-root-goal-[a-f0-9-]{36})");
+            boolean sourceRepair = "SOURCE_REPAIR".equals(mode);
+            if (sourceRepair && "DESIGN".equals(kind)) {
+                output = "design-view=" + str(map(snapshot, "source"), "analysisViewId");
+            }
             if (List.of("IMPLEMENT", "REPAIR").contains(kind)) {
                 Files.writeString(Path.of("source.txt"), marker + "\n", StandardCharsets.UTF_8);
+                if ("SOURCE".equals(mode) || sourceRepair) {
+                    Map<String, Object> source = map(snapshot, "source");
+                    if (!"PREPARED".equals(source.get("state"))) throw new IllegalStateException("Expected a registered SOURCE view");
+                    String receipt = str(source, "analysisViewId") + "\n" + source.get("projectSourceCount") + "\n";
+                    String file = sourceRepair && "REPAIR".equals(kind) ? "source-repair-view.txt" : "source-view.txt";
+                    Files.writeString(Path.of(file), receipt, StandardCharsets.UTF_8);
+                }
+                if (sourceRepair) {
+                    if ("IMPLEMENT".equals(kind)) {
+                        Files.writeString(Path.of("calculation.ts"), "export const privateImplementationValue = 2;\n");
+                        Files.writeString(Path.of("component.tsx"), "export const privateComponent = () => <span />;\n");
+                    } else {
+                        Files.writeString(Path.of("calculation.ts"), "export const privateRepairValue = 3;\n");
+                    }
+                }
                 observation.put("stageInputAfterWrite", stageInput(endpoint, token, methods));
             }
             if ("REVIEW".equals(kind)) {
@@ -81,7 +100,7 @@ public final class NativeRootStageInputCliFixture {
                     throw new IllegalStateException("The independent review copy does not contain the implementation result");
                 }
                 Path firstReview = evidenceDirectory.resolve("first-review-rejected");
-                if ("REPAIR".equals(mode) && !Files.exists(firstReview)) {
+                if (("REPAIR".equals(mode) || sourceRepair) && !Files.exists(firstReview)) {
                     Files.writeString(firstReview, "Original review rejected once", StandardCharsets.UTF_8);
                     output = JSON.writeValueAsString(obj("approved", false, "issues", List.of(obj("title", "Native fixture requires one repair",
                         "severity", "blocking", "evidence", "native-root-review-blocker"))));
