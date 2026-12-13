@@ -113,7 +113,7 @@ class OfficialCodexRootStageInputTest {
         String outcome = "FAILED";
         try {
             Map<String, Object> project = open();
-            Path launcher = launcher(executable, expiresAt);
+            Path launcher = launcher(directory, origin, executable, expiresAt);
             Map<String, Object> route = post("/api/routes", obj("name", "Official Codex local protocol fixture", "engine", "CODEX",
                 "model", "gpt-5.1-codex", "provider", "local-fixture", "executable", launcher.toString(), "enabled", true));
             versionProbe = post("/api/routes/" + route.get("id") + "/probe", obj());
@@ -323,28 +323,28 @@ class OfficialCodexRootStageInputTest {
             Map<String, Object> operation = store.get("operation", str(currentTask, "activeOperation"));
             Map<String, Object> run = store.get("agentRun", str(operation, "agentRunId"));
             Map<String, Object> observation = obj("agentRunId", run.get("id"), "request", request);
-            JsonNode snapshot = stageSnapshot(request);
+            JsonNode snapshot = stageSnapshot(request, mapper);
             if (snapshot != null) observation.put("snapshot", mapper.convertValue(snapshot, new TypeReference<Map<String, Object>>() { }));
             providerRequests.add(observation);
             Map<String, Object> item = assistantItem(request, snapshot, run, sequence);
-            String responseId = "root-response-" + sequence;
-            String events = event(obj("type", "response.created", "response", obj("id", responseId)))
-                + event(obj("type", "response.output_item.done", "item", item))
-                + event(obj("type", "response.completed", "response", obj("id", responseId,
-                    "usage", obj("input_tokens", 32, "output_tokens", 8, "total_tokens", 40))));
-            send(exchange, 200, "text/event-stream", events);
+            sendResponse(exchange, item, sequence, mapper);
         } catch (Exception failure) {
             serverFailures.add("Provider fixture " + failure.getClass().getSimpleName() + " " + safe(failure.getMessage()));
             try { send(exchange, 500, "application/json", "{}"); } catch (IOException ignored) { }
         } finally { exchange.close(); }
     }
 
+    static void sendResponse(HttpExchange exchange, Map<String, Object> item, int sequence, ObjectMapper mapper) throws IOException {
+        String responseId = "root-response-" + sequence;
+        String events = event(obj("type", "response.created", "response", obj("id", responseId)), mapper)
+            + event(obj("type", "response.output_item.done", "item", item), mapper)
+            + event(obj("type", "response.completed", "response", obj("id", responseId,
+                "usage", obj("input_tokens", 32, "output_tokens", 8, "total_tokens", 40))), mapper);
+        send(exchange, 200, "text/event-stream", events);
+    }
+
     private Map<String, Object> assistantItem(JsonNode request, JsonNode snapshot, Map<String, Object> run, int sequence) throws Exception {
-        if (snapshot == null) {
-            Map<String, Object> item = new LinkedHashMap<>(stageToolCall(request.path("tools")));
-            item.putAll(obj("type", "function_call", "call_id", "stage-read-" + sequence, "arguments", "{}"));
-            return item;
-        }
+        if (snapshot == null) return stageRead(request, sequence);
         if (!str(run, "id").equals(snapshot.path("identity").path("agentRunId").asText())) {
             throw new IOException("The official CLI returned a stage input for a different original run");
         }
@@ -353,25 +353,38 @@ class OfficialCodexRootStageInputTest {
             Matcher marker = GOAL_MARKER.matcher(snapshot.path("prompt").asText());
             if (!marker.find()) throw new IOException("The consumed stage input has no goal marker");
             Path target = Path.of(str(run, "workspace")).resolve("source.txt");
-            boolean writeCalled = false;
-            for (JsonNode input : request.path("input")) {
-                if ("function_call_output".equals(input.path("type").asText()) && input.path("call_id").asText().startsWith("stage-write-")) writeCalled = true;
-            }
-            if (!writeCalled) {
-                String command = WINDOWS
-                    ? "if (Test-Path Env:WORKBENCH_STAGE_INPUT_TOKEN) { throw 'stage token inherited by shell' }; [System.IO.File]::WriteAllText('source.txt', '" + marker.group() + "' + [char]10)"
-                    : "test -z \"${WORKBENCH_STAGE_INPUT_TOKEN+x}\" && printf '%s\\n' '" + marker.group() + "' > source.txt";
-                return obj("type", "function_call", "call_id", "stage-write-" + sequence, "name", "exec_command", "arguments",
-                    mapper.writeValueAsString(obj("cmd", command, "login", false)));
-            }
-            if (!Files.readString(target, StandardCharsets.UTF_8).equals(marker.group() + "\n")) throw new IOException("The official shell did not produce the consumed marker");
+            Map<String, Object> write = writeSource(request, target, marker.group(), sequence, mapper);
+            if (!write.isEmpty()) return write;
         }
         return obj("type", "message", "id", "stage-complete-" + sequence, "role", "assistant",
             "content", List.of(obj("type", "output_text", "text", "REVIEW".equals(kind)
                 ? "{\"approved\":true,\"issues\":[]}" : "The current stage input has been consumed and the stage is complete.")));
     }
 
-    private Map<String, Object> stageToolCall(JsonNode tools) throws IOException {
+    static Map<String, Object> stageRead(JsonNode request, int sequence) throws IOException {
+        Map<String, Object> item = new LinkedHashMap<>(stageToolCall(request.path("tools")));
+        item.putAll(obj("type", "function_call", "call_id", "stage-read-" + sequence, "arguments", "{}"));
+        return item;
+    }
+
+    static Map<String, Object> writeSource(JsonNode request, Path target, String marker, int sequence, ObjectMapper mapper) throws IOException {
+        if (!marker.matches("[a-z0-9-]+")) throw new IOException("Invalid fixture marker");
+        boolean writeCalled = false;
+        for (JsonNode input : request.path("input")) {
+            if ("function_call_output".equals(input.path("type").asText()) && input.path("call_id").asText().startsWith("stage-write-")) writeCalled = true;
+        }
+        if (!writeCalled) {
+            String command = WINDOWS
+                ? "if (Test-Path Env:WORKBENCH_STAGE_INPUT_TOKEN) { throw 'stage token inherited by shell' }; [System.IO.File]::WriteAllText('source.txt', '" + marker + "' + [char]10)"
+                : "test -z \"${WORKBENCH_STAGE_INPUT_TOKEN+x}\" && printf '%s\\n' '" + marker + "' > source.txt";
+            return obj("type", "function_call", "call_id", "stage-write-" + sequence, "name", "exec_command", "arguments",
+                mapper.writeValueAsString(obj("cmd", command, "login", false)));
+        }
+        if (!Files.readString(target, StandardCharsets.UTF_8).equals(marker + "\n")) throw new IOException("The official shell did not produce the consumed marker");
+        return Map.of();
+    }
+
+    private static Map<String, Object> stageToolCall(JsonNode tools) throws IOException {
         for (JsonNode tool : tools) {
             if ("namespace".equals(tool.path("type").asText())) {
                 for (JsonNode function : tool.path("tools")) {
@@ -383,32 +396,32 @@ class OfficialCodexRootStageInputTest {
         throw new IOException("The official model request did not advertise stage_input");
     }
 
-    private JsonNode stageSnapshot(JsonNode request) throws IOException {
+    static JsonNode stageSnapshot(JsonNode request, ObjectMapper mapper) throws IOException {
         for (JsonNode input : request.path("input")) {
             if ("function_call_output".equals(input.path("type").asText()) && input.path("call_id").asText().startsWith("stage-read-")) {
-                JsonNode result = findSnapshot(input.get("output"), 0);
+                JsonNode result = findSnapshot(input.get("output"), 0, mapper);
                 if (result != null) return result;
             }
         }
         return null;
     }
 
-    private JsonNode findSnapshot(JsonNode value, int depth) throws IOException {
+    private static JsonNode findSnapshot(JsonNode value, int depth, ObjectMapper mapper) throws IOException {
         if (value == null || depth > 8) return null;
-        if (value.isObject() && value.has("identity") && value.has("prompt")) return value;
+        if (value.isObject() && value.has("identity") && (value.has("prompt") || value.has("node") && value.has("inputs"))) return value;
         if (value.isTextual()) {
             String text = value.asText().strip();
-            if (text.startsWith("{") || text.startsWith("[")) return findSnapshot(mapper.readTree(text), depth + 1);
+            if (text.startsWith("{") || text.startsWith("[")) return findSnapshot(mapper.readTree(text), depth + 1, mapper);
         } else if (value.isContainerNode()) {
             for (JsonNode child : value) {
-                JsonNode found = findSnapshot(child, depth + 1);
+                JsonNode found = findSnapshot(child, depth + 1, mapper);
                 if (found != null) return found;
             }
         }
         return null;
     }
 
-    private String event(Map<String, Object> value) throws IOException {
+    private static String event(Map<String, Object> value, ObjectMapper mapper) throws IOException {
         return "event: " + value.get("type") + "\ndata: " + mapper.writeValueAsString(value) + "\n\n";
     }
 
@@ -440,7 +453,7 @@ class OfficialCodexRootStageInputTest {
         } finally { exchange.close(); }
     }
 
-    private static void send(HttpExchange exchange, int status, String contentType, String body) throws IOException {
+    static void send(HttpExchange exchange, int status, String contentType, String body) throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", contentType);
         exchange.sendResponseHeaders(status, bytes.length);
@@ -476,14 +489,15 @@ class OfficialCodexRootStageInputTest {
         return mapper.readValue(response.body(), new TypeReference<>() { });
     }
 
-    private Path launcher(Path executable, long expiresAt) throws Exception {
+    static Path launcher(Path directory, String origin, Path executable, long expiresAt) throws Exception {
+        Path launcherEvidence = Files.createDirectories(directory.resolve("launcher-evidence"));
         Path userDirectory = Files.createDirectories(directory.resolve("isolated-user"));
         Path configDirectory = Files.createDirectories(directory.resolve("isolated-codex"));
         Path cliTemp = Files.createDirectories(directory.resolve("cli-temp"));
         Files.createDirectories(userDirectory.resolve("AppData/Local"));
         Files.createDirectories(userDirectory.resolve("AppData/Roaming"));
         Path config = directory.resolve("forwarder.json");
-        Files.write(config, mapper.writeValueAsBytes(obj("executable", executable.toString(), "origin", origin, "userDirectory", userDirectory.toString(),
+        Files.write(config, new ObjectMapper().writeValueAsBytes(obj("executable", executable.toString(), "origin", origin, "userDirectory", userDirectory.toString(),
             "configDirectory", configDirectory.toString(), "cliTemp", cliTemp.toString(), "evidenceDirectory", launcherEvidence.toString(), "expiresAt", expiresAt)));
         List<String> locations = new ArrayList<>();
         for (Class<?> type : List.of(ForwardingLauncher.class, ProcessWorkspaceRuntime.class, ObjectMapper.class, JsonFactory.class, JsonProperty.class)) {

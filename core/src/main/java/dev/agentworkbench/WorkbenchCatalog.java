@@ -20,6 +20,7 @@ import static dev.agentworkbench.Json.*;
  */
 @Service
 public class WorkbenchCatalog {
+    private static final List<String> CONTRACT_PERMISSIONS = List.of("read", "search", "write", "verify");
     private final ExecutionStore store;
     private final WorkspaceRuntime runtime;
     private final PlanValidator validator;
@@ -451,14 +452,11 @@ public class WorkbenchCatalog {
         Map<String, Object> requested = map(body, "contract");
         List<String> acceptance = strings(requested.get("acceptance")).stream().filter(item -> !item.isBlank()).toList();
         List<String> commands = strings(requested.get("commands")).stream().filter(item -> !item.isBlank()).toList();
-        if (requested.containsKey("scope") && (!(requested.get("scope") instanceof List<?> values) || values.stream().anyMatch(value -> !(value instanceof String)))) throw new ApiException(400, "修改范围必须为相对路径清单");
-        List<String> scope = strings(requested.get("scope"));
+        List<String> scope = contractScope(requested);
         if (acceptance.isEmpty() || commands.isEmpty()) { throw new ApiException(400, "请至少填写一项验收条件和一条必要验证命令"); }
-        if (acceptance.size() > 30 || commands.size() > 12 || scope.size() > 100) { throw new ApiException(400, "完成约定过大，请拆分任务"); }
-        if (scope.isEmpty()) { scope = List.of("**"); }
-        scope = AgentPermissions.scope(scope);
+        if (acceptance.size() > 30 || commands.size() > 12) { throw new ApiException(400, "完成约定过大，请拆分任务"); }
         Map<String, Object> contract = obj("id", id(), "version", 1, "scope", scope, "acceptance", acceptance, "commands", commands,
-            "permissions", List.of("read", "search", "write", "verify"), "createdAt", now(), "confirmed", false);
+            "permissions", CONTRACT_PERMISSIONS, "createdAt", now(), "confirmed", false);
         int max = num(map(body, "budget"), "maxCalls", 128), reserve = num(map(body, "budget"), "reserveCalls", 6);
         if (max < 2 || max > 1000 || reserve < 1 || reserve >= max) { throw new ApiException(400, "调用上限应为 2 至 1000，验证预留必须大于 0 且小于总额度"); }
         String mode = str(body, "mode").toUpperCase(), reason = "由用户指定协作模式";
@@ -491,9 +489,7 @@ public class WorkbenchCatalog {
         task.put("mcpBudget", McpTaskPolicy.budget(map(body, "mcpBudget"), Map.of()));
         task.put("collaboration", CollaborationPolicy.snapshot(store, str(project, "id"), route, locks, map(body, "collaboration")));
         if (body.containsKey("workflow")) {
-            List<String> permissions = new ArrayList<>(strings(contract.get("permissions")));
-            if (bool(map(task, "collaboration"), "enabled", false)) permissions.add("delegate");
-            if (!objects(map(task, "mcpAuthorization").get("bindings")).isEmpty()) permissions.add("mcp");
+            List<String> permissions = WorkflowCatalog.selectionPermissions(task);
             contract.put("permissions", permissions);
             Map<String, Object> workflow = workflows.snapshot(task, map(body, "workflow")); task.put("workflow", workflow);
             task.put("plan", workflowPlan(workflow));
@@ -512,8 +508,17 @@ public class WorkbenchCatalog {
         return store.createTask(task);
     }
 
+    private List<String> contractScope(Map<String, Object> input) {
+        if (!input.containsKey("scope")) return List.of("**");
+        if (!(input.get("scope") instanceof List<?> values) || values.stream().anyMatch(value -> !(value instanceof String))) {
+            throw new ApiException(400, "修改范围必须为相对路径清单");
+        }
+        if (values.size() > 100) throw new ApiException(400, "完成约定过大，请拆分任务");
+        return values.isEmpty() ? List.of("**") : AgentPermissions.scope(values);
+    }
+
     Map<String, Object> workflowReadiness(Map<String, Object> body) {
-        if (!Set.of("projectId", "routeId", "locks", "selection").containsAll(body.keySet())
+        if (!Set.of("projectId", "routeId", "locks", "selection", "scope").containsAll(body.keySet())
                 || !(body.get("selection") instanceof Map<?, ?>)
                 || body.containsKey("locks") && !(body.get("locks") instanceof Map<?, ?>)) {
             throw new ApiException(400, "流程路由检查需要项目、根路由与固定流程版本");
@@ -521,7 +526,8 @@ public class WorkbenchCatalog {
         String projectId = required(body, "projectId", 100);
         store.get("project", projectId);
         Map<String, Object> route = store.get("route", required(body, "routeId", 100));
-        return workflows.readiness(obj("projectId", projectId, "routeSnapshot", route, "locks", map(body, "locks")), map(body, "selection"));
+        Map<String, Object> contract = obj("permissions", CONTRACT_PERMISSIONS, "scope", contractScope(body));
+        return workflows.readiness(obj("projectId", projectId, "routeSnapshot", route, "locks", map(body, "locks"), "contract", contract), map(body, "selection"));
     }
 
     List<Map<String, Object>> workflowPlan(Map<String, Object> workflow) {

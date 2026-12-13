@@ -68,7 +68,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class OfficialClaudeRootStageInputTest {
     private static final boolean WINDOWS = System.getProperty("os.name", "").startsWith("Windows");
     private static final String DESKTOP_TOKEN = "official-claude-root-desktop-fixture-over-24-characters";
-    private static final String LOCAL_PROVIDER_KEY = "local-deterministic-anthropic-messages-fixture";
+    static final String LOCAL_PROVIDER_KEY = "local-deterministic-anthropic-messages-fixture";
     private static final String CONTEXT = "official-claude-root-context-marker";
     private static final Pattern GOAL_MARKER = Pattern.compile("official-claude-goal-[a-f0-9-]{36}");
     private static final int MAX_PROVIDER_CALLS = 24;
@@ -113,7 +113,7 @@ class OfficialClaudeRootStageInputTest {
         String outcome = "FAILED";
         try {
             Map<String, Object> project = open();
-            Path launcher = launcher(executable, expiresAt);
+            Path launcher = launcher(directory, origin, executable, expiresAt);
             Map<String, Object> route = post("/api/routes", obj("name", "Official Claude local protocol fixture", "engine", "CLAUDE",
                 "model", "claude-sonnet-4-6", "provider", "local-fixture", "executable", launcher.toString(), "enabled", true));
             versionProbe = post("/api/routes/" + route.get("id") + "/probe", obj());
@@ -321,30 +321,27 @@ class OfficialClaudeRootStageInputTest {
             Map<String, Object> operation = store.get("operation", str(currentTask, "activeOperation"));
             Map<String, Object> run = store.get("agentRun", str(operation, "agentRunId"));
             Map<String, Object> observation = obj("agentRunId", run.get("id"), "request", request);
-            JsonNode snapshot = stageSnapshot(request);
+            JsonNode snapshot = stageSnapshot(request, mapper);
             if (snapshot != null) observation.put("snapshot", mapper.convertValue(snapshot, new TypeReference<Map<String, Object>>() { }));
             providerRequests.add(observation);
             Map<String, Object> block = assistantBlock(request, snapshot, run, sequence);
-            Map<String, Object> response = obj("id", "fixture-message-" + sequence, "type", "message", "role", "assistant",
-                "model", request.path("model").asText(), "content", List.of(block), "stop_reason", "tool_use".equals(block.get("type")) ? "tool_use" : "end_turn",
-                "stop_sequence", null, "usage", obj("input_tokens", 32, "output_tokens", 8));
-            send(exchange, 200, request.path("stream").asBoolean() ? "text/event-stream" : "application/json",
-                request.path("stream").asBoolean() ? messageEvents(response, block) : mapper.writeValueAsString(response));
+            sendResponse(exchange, request, block, sequence, mapper);
         } catch (Exception failure) {
             serverFailures.add("Provider fixture " + failure.getClass().getSimpleName() + " " + safe(failure.getMessage()));
             try { send(exchange, 500, "application/json", "{}"); } catch (IOException ignored) { }
         } finally { exchange.close(); }
     }
 
+    static void sendResponse(HttpExchange exchange, JsonNode request, Map<String, Object> block, int sequence, ObjectMapper mapper) throws IOException {
+        Map<String, Object> response = obj("id", "fixture-message-" + sequence, "type", "message", "role", "assistant",
+            "model", request.path("model").asText(), "content", List.of(block), "stop_reason", "tool_use".equals(block.get("type")) ? "tool_use" : "end_turn",
+            "stop_sequence", null, "usage", obj("input_tokens", 32, "output_tokens", 8));
+        send(exchange, 200, request.path("stream").asBoolean() ? "text/event-stream" : "application/json",
+            request.path("stream").asBoolean() ? messageEvents(response, block, mapper) : mapper.writeValueAsString(response));
+    }
+
     private Map<String, Object> assistantBlock(JsonNode request, JsonNode snapshot, Map<String, Object> run, int sequence) throws Exception {
-        List<String> tools = new ArrayList<>();
-        for (JsonNode tool : request.path("tools")) tools.add(tool.path("name").asText());
-        if (snapshot == null) {
-            for (String name : tools) if (name.endsWith("stage_input")) return obj("type", "tool_use", "id", "stage-read-" + sequence, "name", name, "input", obj());
-            if (tools.contains("ToolSearch")) return obj("type", "tool_use", "id", "stage-search-" + sequence, "name", "ToolSearch",
-                "input", obj("query", "+workbench_stage stage_input", "max_results", 1));
-            throw new IOException("The official schema advertises neither stage_input nor ToolSearch");
-        }
+        if (snapshot == null) return stageRead(request, sequence);
         if (!str(run, "id").equals(snapshot.path("identity").path("agentRunId").asText())) {
             throw new IOException("The official CLI returned a stage input for a different original run");
         }
@@ -353,27 +350,44 @@ class OfficialClaudeRootStageInputTest {
             Matcher marker = GOAL_MARKER.matcher(snapshot.path("prompt").asText());
             if (!marker.find()) throw new IOException("The consumed stage input has no goal marker");
             Path target = Path.of(str(run, "workspace")).resolve("source.txt");
-            boolean writeCalled = false;
-            for (JsonNode message : request.path("messages")) if ("assistant".equals(message.path("role").asText())) {
-                for (JsonNode content : message.path("content")) if ("tool_use".equals(content.path("type").asText()) && "Write".equals(content.path("name").asText())) writeCalled = true;
-            }
-            if (!writeCalled) {
-                if (!tools.contains("Write")) throw new IOException("The writable stage does not advertise Write");
-                return obj("type", "tool_use", "id", "stage-write-" + sequence, "name", "Write", "input", obj("file_path", target.toString(), "content", marker.group() + "\n"));
-            }
-            if (!Files.readString(target, StandardCharsets.UTF_8).equals(marker.group() + "\n")) throw new IOException("The official Write tool did not produce the consumed marker");
+            Map<String, Object> write = writeSource(request, target, marker.group() + "\n", sequence);
+            if (!write.isEmpty()) return write;
         }
         return obj("type", "text", "text", "REVIEW".equals(kind) ? "{\"approved\":true,\"issues\":[]}" : "The current stage input has been consumed and the stage is complete.");
     }
 
-    private JsonNode stageSnapshot(JsonNode request) throws IOException {
+    static Map<String, Object> stageRead(JsonNode request, int sequence) throws IOException {
+        List<String> tools = new ArrayList<>();
+        for (JsonNode tool : request.path("tools")) tools.add(tool.path("name").asText());
+        for (String name : tools) if (name.endsWith("stage_input")) return obj("type", "tool_use", "id", "stage-read-" + sequence, "name", name, "input", obj());
+        if (tools.contains("ToolSearch")) return obj("type", "tool_use", "id", "stage-search-" + sequence, "name", "ToolSearch",
+            "input", obj("query", "+workbench_stage stage_input", "max_results", 1));
+        throw new IOException("The official schema advertises neither stage_input nor ToolSearch");
+    }
+
+    static Map<String, Object> writeSource(JsonNode request, Path target, String text, int sequence) throws IOException {
+        boolean writeCalled = false;
+        for (JsonNode message : request.path("messages")) if ("assistant".equals(message.path("role").asText())) {
+            for (JsonNode content : message.path("content")) if ("tool_use".equals(content.path("type").asText()) && "Write".equals(content.path("name").asText())) writeCalled = true;
+        }
+        if (!writeCalled) {
+            boolean available = false;
+            for (JsonNode tool : request.path("tools")) if ("Write".equals(tool.path("name").asText())) available = true;
+            if (!available) throw new IOException("The writable stage does not advertise Write");
+            return obj("type", "tool_use", "id", "stage-write-" + sequence, "name", "Write", "input", obj("file_path", target.toString(), "content", text));
+        }
+        if (!Files.readString(target, StandardCharsets.UTF_8).equals(text)) throw new IOException("The official Write tool did not produce the consumed marker");
+        return Map.of();
+    }
+
+    static JsonNode stageSnapshot(JsonNode request, ObjectMapper mapper) throws IOException {
         for (JsonNode message : request.path("messages")) if ("user".equals(message.path("role").asText())) {
             for (JsonNode content : message.path("content")) if ("tool_result".equals(content.path("type").asText())) {
                 for (JsonNode block : content.path("content")) {
                     String text = block.path("text").asText().strip();
                     if (text.startsWith("{")) {
                         JsonNode value = mapper.readTree(text);
-                        if (value.has("identity") && value.has("prompt")) return value;
+                        if (value.has("identity") && (value.has("prompt") || value.has("node") && value.has("inputs"))) return value;
                     }
                 }
             }
@@ -381,7 +395,7 @@ class OfficialClaudeRootStageInputTest {
         return null;
     }
 
-    private String messageEvents(Map<String, Object> response, Map<String, Object> block) throws Exception {
+    private static String messageEvents(Map<String, Object> response, Map<String, Object> block, ObjectMapper mapper) throws IOException {
         Map<String, Object> opening = new LinkedHashMap<>(response);
         opening.put("content", List.of()); opening.put("stop_reason", null); opening.put("usage", obj("input_tokens", 32, "output_tokens", 0));
         Map<String, Object> initial = new LinkedHashMap<>(block);
@@ -436,7 +450,7 @@ class OfficialClaudeRootStageInputTest {
         } finally { exchange.close(); }
     }
 
-    private static void send(HttpExchange exchange, int status, String contentType, String body) throws IOException {
+    static void send(HttpExchange exchange, int status, String contentType, String body) throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", contentType);
         exchange.sendResponseHeaders(status, bytes.length);
@@ -472,14 +486,15 @@ class OfficialClaudeRootStageInputTest {
         return mapper.readValue(response.body(), new TypeReference<>() { });
     }
 
-    private Path launcher(Path executable, long expiresAt) throws Exception {
+    static Path launcher(Path directory, String origin, Path executable, long expiresAt) throws Exception {
+        Path launcherEvidence = Files.createDirectories(directory.resolve("launcher-evidence"));
         Path userDirectory = Files.createDirectories(directory.resolve("isolated-user"));
         Path configDirectory = Files.createDirectories(directory.resolve("isolated-claude"));
         Path cliTemp = Files.createDirectories(directory.resolve("cli-temp"));
         Files.createDirectories(userDirectory.resolve("AppData/Local"));
         Files.createDirectories(userDirectory.resolve("AppData/Roaming"));
         Path config = directory.resolve("forwarder.json");
-        Files.write(config, mapper.writeValueAsBytes(obj("executable", executable.toString(), "origin", origin, "userDirectory", userDirectory.toString(),
+        Files.write(config, new ObjectMapper().writeValueAsBytes(obj("executable", executable.toString(), "origin", origin, "userDirectory", userDirectory.toString(),
             "configDirectory", configDirectory.toString(), "cliTemp", cliTemp.toString(), "evidenceDirectory", launcherEvidence.toString(), "expiresAt", expiresAt)));
         List<String> locations = new ArrayList<>();
         for (Class<?> type : List.of(ForwardingLauncher.class, ProcessWorkspaceRuntime.class, ObjectMapper.class, JsonFactory.class, JsonProperty.class)) {

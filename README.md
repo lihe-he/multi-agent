@@ -4,9 +4,15 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前工作版本为 **0.2.0-alpha.75**。创建普通根任务并选择 Codex 或 Claude Code 后，调查、实现、修复和独立审查等阶段通过 `stage_input` 获取本次授权的目标、完成约定、上下文和交接。CLI 的标准输入只提供固定引导。阶段成功需要本次资料消费回执，原任务取消或领取到期后授权失效。[实施记录](./docs/implementation-status.md)
+当前工作版本为 **0.2.0-alpha.76**。新建任务时先选 API 根路由和已发布流程，再为符合条件的实现节点选择 Codex 或 Claude Code。确认页会显示各节点的接收路由和声明输入。任务、职责和节点都须允许读取、搜索和写入整个隔离工作区。更换流程版本和重新开始也可重新选择节点路由。[流程协议](./docs/workflow-contract.md)
 
-官方 Windows Codex 0.177.1 和 Claude Code 2.1.319 分别通过本地确定性服务完成调查、写入、验证、独立审查和验收。Windows 定向 **20/20** 通过，Linux 定向 59 项中 56 通过、3 项 Windows 专属跳过。同源隔离打包的 JAR 通过 **41/41** 项本地协议验收。完整核心验证在记录时仍在执行。[alpha.75 QA](./docs/qa/alpha75-native-root-stage-input-win32.json)
+实现节点通过 `stage_input` 取得授权资料，还可以读取已合并的上游文件。根任务负责整合、验证和独立审查，最终由用户验收。Windows 官方 Codex 0.177.1 和 Claude Code 2.1.319 已通过本地确定性服务完成同一任务的文件与文字交接，API 节点核对两份成果。生产 Web **739/739** 通过，实际浏览器与核心联测覆盖三种内置模板、路由互换和重启恢复。[alpha.76 验收记录](./docs/qa/alpha76-native-workflow-stage-input-win32.json)
+
+**alpha.75 历史结果**
+
+普通 Codex 或 Claude Code 根任务的调查、实现、修复和独立审查等阶段通过 `stage_input` 获取本次授权的目标、完成约定、上下文和交接。CLI 的标准输入只提供固定引导。阶段成功需要本次资料消费回执，原任务取消或领取到期后授权失效。[实施记录](./docs/implementation-status.md)
+
+官方 Windows Codex 0.177.1 和 Claude Code 2.1.319 分别通过本地确定性服务完成调查、写入、验证、独立审查和验收。Windows 定向 **20/20** 通过，Linux 定向 59 项中 56 通过、3 项 Windows 专属跳过。同源隔离打包的 JAR 通过 **41/41** 项本地协议验收。提交 `55ae1ec` 的 Ubuntu、Windows、macOS 作业全部成功。本机完整核心验证 2,114 项中 2,067 通过、11 失败、36 跳过。[alpha.75 QA](./docs/qa/alpha75-native-root-stage-input-win32.json) [三平台 CI](https://github.com/lihe-he/multi-agent/actions/runs/49083505404)
 
 **alpha.74 历史结果**
 
@@ -18,7 +24,7 @@
 
 alpha.74 提交 `c68cb25` 的 GitHub Actions Run `49065076073` 失败。Ubuntu 必需沙箱测试 24 项通过、1 项失败，取消用例未抛出预期的 `ExecutionException`，后续核心验证跳过。Windows 核心 2,058 项中 2,026 通过、1 失败、31 跳过，Claude 取消用例预期 `CANCELLED`，实际为 `UNKNOWN`。macOS 作业成功，核心 2,015 项通过、43 项跳过。[alpha.74 CI 回执](./docs/qa/alpha74-ci-c68cb25.json)
 
-产品 Workflow 路由、节点工具会话和根 SOURCE 输入准备仍有 API 限制，原生 Workflow 阶段选择与执行继续接入。真实供应商、跨引擎交接和完整 M2 仍待验收。严格 OS 路由由有效 `ENFORCED` 外层包装实施权限，官方第 08 批中的 `strictOsSandboxValidated` 为 false，父 CLI 环境可见性和最终有效配置仍待核验。[沙箱协议](./docs/native-sandbox-contract.md)
+流程根任务、默认节点、固定 MCP 动作和 SOURCE 工具查询使用 API。真实供应商、原生根 SOURCE 输入、父 CLI 的最终有效配置和完整 M2 仍待验收。严格 OS 路由由有效 `ENFORCED` 外层包装实施权限，官方 Windows CLI 样本的 `strictOsSandboxValidated` 为 false。[沙箱协议](./docs/native-sandbox-contract.md)
 
 alpha.71 沿 T32 增加 v4 职责候选的固定 MCP 试运行。任务详情可明确重新授权固定动作，候选对话框可选择、预览并真实调用本次动作，再核对原结果和完整收尾后发布。原根动作身份、累计预算、模型工具来源和 UNKNOWN 门禁共同约束执行。最终生产 Web **729/729**、最终 JAR 的 HTTP/STDIO 生产浏览器 **19/19**、Markdown HTTP **24/24**、完整原协议集成 **41/41** 与修正后核心兼容定向 **7/7** 通过。alpha.71 准确提交的三平台 CI 暴露 standalone 烟测缺少 v4 `mcpActionKeys` 字段，alpha.72 已修复并在新生产 JAR 上完成本机 standalone 生命周期验收。完整核心测试与准确 alpha.72 提交三平台 CI 仍待验证。完整 T25/T26、T32 与 M0–M3 退出仍未完成，M0–M3 为 **0/4**。范围、原失败和后续工作见[alpha.72 QA](./docs/qa/alpha72-standalone-ci-followup-win32.json)、[实施记录](./docs/implementation-status.md)与[后续实施计划](./docs/m2-iteration-plan-2026-12-04.md)。
 
@@ -54,7 +60,7 @@ API AgentRun 每 99 个成功 assistant 响应轮自动压缩上下文，达到 
 
 显式要求操作系统沙箱的原生 CLI 路由在 Linux 上使用 bubblewrap：只挂载系统运行目录与当前工作区，隔离用户目录、临时文件和继承环境，强制只读或工作区写入及网络权限。启动前实际验证命名空间与 seccomp；能力缺失、外部 Git 元数据或共享对象依赖会在交付提示及承诺模型预算前拒绝。Windows、macOS 的严格策略仍为 `UNAVAILABLE`。Linux 运行要求和验证边界见[沙箱约定](./docs/native-sandbox-contract.md)与[固定开源研究](./docs/research/linux-native-sandbox-2026-11-26.md)。
 
-原生 CLI 继续根据结构化终态、独立 stdout 和原进程收尾事实判断结果；中间输出、非零退出冲突、截断或缺少终态保持 `UNKNOWN`，原会话预算保留。Workflow 在首次模型请求前收到暂停时使用原 Worker 的取消回执收尾，已有请求或未确认效果继续保留 `UNKNOWN`。真实官方 CLI 登录兼容性和混合阶段仍在实施。
+原生 CLI 根据结构化终态、独立 stdout 和原进程收尾事实判断结果。中间输出、非零退出冲突、截断或缺少终态时保持 `UNKNOWN`，原会话预算保留。Workflow 在首次模型请求前收到暂停时使用原 Worker 的取消回执收尾，已有请求或未确认效果继续保留 `UNKNOWN`。真实用户环境中的官方 CLI 登录兼容性仍待验收。
 
 alpha.25 的内部只读 `stage_input` MCP 桥继续限定在原 Workflow Worker 调用，握手和调用重验任务、流程代次、节点尝试、AgentRun、输入准备回执、固定输入、权限、写入归属与原领取；取消、失联、撤销、过期、输入变化或核心重启后旧令牌失效。桥仍只作为私有 Worker 参数传递，真实 Codex/Claude CLI 消费与混合阶段尚未启用。
 
@@ -170,7 +176,7 @@ npm run start
 Authorization: Bearer <本次启动令牌>
 ```
 
-开发接口包括项目导入与搜索、会话、任务计划与执行控制、版本差异、证据、事件续读、记忆治理和运行器配置，见[接口约定](./docs/implementation-contract.md)与[会话约定](./docs/session-contract.md)。独立 MCP 模块提供 `/api/mcp/servers` 管理接口与 `/api/mcp/rpc/{projectId}` 只读服务端；通过 `/api/mcp/access` 签发或撤销项目专属会话令牌，该令牌只能访问指定项目的只读 RPC。API 任务可使用确认计划中的 MCP 固定动作；原生 CLI 尚未注入 MCP。请勿把启动令牌或 API 密钥提交到仓库。
+开发接口包括项目导入与搜索、会话、任务计划与执行控制、版本差异、证据、事件续读、记忆治理和运行器配置，见[接口约定](./docs/implementation-contract.md)与[会话约定](./docs/session-contract.md)。独立 MCP 模块提供 `/api/mcp/servers` 管理接口与 `/api/mcp/rpc/{projectId}` 只读服务端。通过 `/api/mcp/access` 签发或撤销项目专属会话令牌，该令牌只能访问指定项目的只读 RPC。API 任务可使用确认计划中的 MCP 固定动作。原生 CLI 使用原调用限定的 `/api/mcp/stage-input/{id}` 读取阶段资料。请勿把启动令牌或 API 密钥提交到仓库。
 
 ## 自动化验收
 

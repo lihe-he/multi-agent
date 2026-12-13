@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static dev.agentworkbench.Json.*;
@@ -49,7 +51,23 @@ public final class NativeRootStageInputCliFixture {
             throw new IllegalStateException("The bridge must advertise only stage_input");
         }
         String output = "Native root stage completed";
-        if (!"SKIP".equals(mode)) {
+        if ("WORKFLOW_WAIT".equals(mode)) {
+            ProcessHandle process = ProcessHandle.current();
+            Path pending = evidenceDirectory.resolve("waiting.tmp");
+            Files.writeString(pending, process.pid() + "\n" + process.info().startInstant().orElseThrow());
+            Files.move(pending, evidenceDirectory.resolve("waiting.ready"));
+            new CountDownLatch(1).await(60, TimeUnit.SECONDS);
+            throw new IllegalStateException("The workflow did not cancel the pending CLI session");
+        }
+        if ("WORKFLOW".equals(mode) || "WORKFLOW_NEEDS_EVIDENCE".equals(mode)) {
+            Map<String, Object> snapshot = stageInput(endpoint, token, methods);
+            observation.put("snapshot", snapshot);
+            output = implementNode(engine, map(snapshot, "inputs"));
+            if ("WORKFLOW_NEEDS_EVIDENCE".equals(mode) && !Files.isRegularFile(evidenceDirectory.resolve("confirmed"))) {
+                output = "[NEEDS_EVIDENCE] Missing independent confirmation of " + output;
+            }
+            observation.put("stageInputAfterWrite", stageInput(endpoint, token, methods));
+        } else if (!"SKIP".equals(mode)) {
             Map<String, Object> snapshot = stageInput(endpoint, token, methods);
             observation.put("snapshot", snapshot);
             String prompt = str(snapshot, "prompt"), kind = str(map(snapshot, "identity"), "kind");
@@ -73,7 +91,35 @@ public final class NativeRootStageInputCliFixture {
         observation.put("methods", methods);
         observation.put("output", output);
         Files.writeString(evidenceDirectory.resolve("cli-" + UUID.randomUUID() + ".json"), JSON.writeValueAsString(observation), StandardCharsets.UTF_8);
+        if ("MISSING_TERMINAL".equals(mode)) {
+            if ("CODEX".equals(engine)) {
+                System.out.println(JSON.writeValueAsString(obj("type", "thread.started", "thread_id", SESSION_ID)));
+            } else {
+                System.out.println("{\"type\":\"result\",");
+            }
+            return;
+        }
         emit(engine, output);
+    }
+
+    /**
+     * 首个节点从根目标派生标记，后继节点必须同时取得声明的交接证据和对应文件。
+     */
+    private static String implementNode(String engine, Map<String, Object> inputs) throws Exception {
+        Path source = Path.of("source.txt");
+        String original = Files.readString(source);
+        if ("CODEX".equals(engine)) {
+            String goal = str(inputs, "goal");
+            if (goal.isBlank() || !"base\n".equals(original)) throw new IllegalStateException("Missing declared goal or clean baseline");
+            UUID marker = UUID.nameUUIDFromBytes(goal.getBytes(StandardCharsets.UTF_8));
+            Files.writeString(source, "codex-" + marker + "\n");
+            return "codex-evidence-" + marker;
+        }
+        String handoff = str(map(inputs, "codex:result"), "output");
+        String marker = capture(handoff, "^codex-evidence-([a-f0-9-]{36})$");
+        if (!original.equals("codex-" + marker + "\n")) throw new IllegalStateException("Codex evidence does not match the prepared file");
+        Files.writeString(source, original + "claude-" + marker + "\n");
+        return "claude-evidence-" + marker;
     }
 
     private static Map<String, Object> stageInput(String endpoint, String token, List<String> methods) throws Exception {

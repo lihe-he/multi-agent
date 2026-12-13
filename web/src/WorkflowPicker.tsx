@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, currentConnection } from './api';
 import type { Connection, Route } from './types';
 import { Field } from './ui';
-import type { WorkflowDefinition, WorkflowDsl, WorkflowPage, WorkflowReadiness, WorkflowRevision, WorkflowRouteIdentity, WorkflowSelection, WorkflowVersion, WorkflowVersionSelection } from './workflow-types';
+import type { WorkflowDefinition, WorkflowDsl, WorkflowNode, WorkflowPage, WorkflowReadiness, WorkflowReadinessNode, WorkflowRevision, WorkflowRouteIdentity, WorkflowSelection, WorkflowVersion, WorkflowVersionSelection } from './workflow-types';
 import { StageResourceBindings } from './StageResourceDetails';
 import { requireStageResourceBindings, stageResourceLifetime } from './stage-resources';
 import './workflow.css';
@@ -28,7 +28,11 @@ function requireReadinessResources(value: WorkflowReadiness, dsl: WorkflowDsl, p
   }
   for (const node of value.nodes) {
     const declared = dsl.nodes.find(item => item.id === node.id);
-    if (!declared || !Array.isArray(node.blockers)) throw new Error('流程检查缺少原节点来源，请重新读取。');
+    if (!declared || !Array.isArray(node.blockers) || node.blockers.some(reason => typeof reason !== 'string')
+        || node.title !== declared.title || JSON.stringify(node.inputs) !== JSON.stringify(declared.inputs)
+        || (node.nativeRouteNote !== undefined && typeof node.nativeRouteNote !== 'string')) {
+      throw new Error('流程检查缺少原节点来源或声明输入，请刷新执行检查。');
+    }
     const resources = declared.resources || [];
     if (resources.length) {
       if (node.resourceScope !== stageResourceLifetime || !Array.isArray(node.resources)) {
@@ -40,7 +44,73 @@ function requireReadinessResources(value: WorkflowReadiness, dsl: WorkflowDsl, p
     }
     if (node.resourceScope !== undefined && node.resourceScope !== stageResourceLifetime) throw new Error('节点资源生命周期回执不受支持，不能确认执行。');
   }
-  return value;
+}
+
+function pinnedActor(workflow: WorkflowVersion, node: WorkflowNode) {
+  return workflow.agentDefinitions.find(actor => actor.id === node.definitionId && actor.version === node.definitionVersion);
+}
+
+function allowsNativeRoute(workflow: WorkflowVersion, node: WorkflowNode) {
+  const actor = pinnedActor(workflow, node);
+  return node.kind === 'IMPLEMENT' && !!actor && !actor.routeId && ['read', 'search', 'write'].every(permission =>
+    node.permissions.includes(permission) && actor.capabilities.includes(permission));
+}
+
+function enabledNativeRoute(route: Route) {
+  return route.enabled === true && (route.engine === 'CODEX' || route.engine === 'CLAUDE');
+}
+
+function restrictedDraftScope({ taskId, scope }: WorkflowReadinessContext) {
+  return !taskId && !!scope?.length && !scope.includes('.') && !scope.includes('**');
+}
+
+function sameRecipient(node: WorkflowRouteIdentity, recipient: WorkflowRouteIdentity) {
+  return node.id === recipient.id && node.version === recipient.version && node.engine === recipient.engine && node.name === recipient.name
+    && node.model === recipient.model && node.provider === recipient.provider && node.baseUrl === recipient.baseUrl
+    && node.requireOsSandbox === recipient.requireOsSandbox && node.osSandboxNetwork === recipient.osSandboxNetwork;
+}
+
+function requireReadinessRoutes(value: WorkflowReadiness, workflow: WorkflowVersion, context: WorkflowReadinessContext, selection: WorkflowVersionSelection) {
+  const { rootRoute, extraRoutes, nodes, blockers } = value;
+  if (!Array.isArray(blockers) || blockers.some(reason => typeof reason !== 'string') || !Array.isArray(extraRoutes)
+      || rootRoute?.id !== context.rootRoute.id || rootRoute.engine !== 'API') {
+    throw new Error('流程检查缺少匹配的根任务路由或接收方，请刷新执行检查。');
+  }
+  const recipients = new Map<string, WorkflowRouteIdentity>();
+  for (const route of [rootRoute, ...extraRoutes]) {
+    if (typeof route?.id !== 'string' || !route.id.trim() || recipients.has(route.id) || !Number.isSafeInteger(route.version) || route.version < 1
+        || typeof route.name !== 'string' || !route.name.trim() || !['API', 'CODEX', 'CLAUDE'].includes(route.engine)
+        || [route.model, route.provider, route.baseUrl].some(field => typeof field !== 'string')) {
+      throw new Error('流程检查中的接收路由重复或版本无效，请刷新执行检查。');
+    }
+    recipients.set(route.id, route);
+  }
+  if (blockers.length || nodes.some(node => node.blockers.length)) return;
+  const selected = new Map(Object.entries(selection.nodeRouteIds || {}));
+  if (selected.size && restrictedDraftScope(context)) throw new Error('原生 CLI 需要读写整个隔离工作区，请核对修改范围或恢复根任务路由。');
+  if (selected.size && (typeof value.nodeRouteDigest !== 'string' || !/^[0-9a-f]{64}$/.test(value.nodeRouteDigest))) {
+    throw new Error('节点路由确认摘要无效，请刷新执行检查。');
+  }
+  if (selected.size && rootRoute.version !== context.rootRoute.version) throw new Error('根任务路由版本已变化，请重新核对。');
+  const usedExtraRoutes = new Set<string>();
+  for (const node of nodes) {
+    const declared = workflow.dsl.nodes.find(item => item.id === node.id)!;
+    const actor = pinnedActor(workflow, declared);
+    const routeId = selected.get(node.id);
+    const recipient = recipients.get(routeId || actor?.routeId || rootRoute.id);
+    if (!actor || !recipient || !node.route || !sameRecipient(node.route, recipient)) {
+      throw new Error('节点与固定职责或接收路由不一致，请刷新执行检查。');
+    }
+    if (routeId) {
+      const route = context.routes.find(item => item.id === routeId);
+      if (node.nativeRouteSelectable !== true || !allowsNativeRoute(workflow, declared) || !route || !enabledNativeRoute(route)
+          || route.engine !== recipient.engine || route.version !== recipient.version) {
+        throw new Error('所选原生节点路由或版本已变化，请重新核对。');
+      }
+    } else if (recipient.engine !== 'API') throw new Error('节点缺少明确的原生路由选择，请刷新执行检查。');
+    if (recipient.id !== rootRoute.id) usedExtraRoutes.add(recipient.id);
+  }
+  if (usedExtraRoutes.size !== extraRoutes.length) throw new Error('流程检查包含未绑定节点的额外路由，请刷新执行检查。');
 }
 
 function readWorkflowReadiness(connection: Connection, instance: symbol, path: string, body: string) {
@@ -67,6 +137,7 @@ export interface WorkflowReadinessContext {
   locks: Record<string, string>;
   routes: Route[];
   taskId?: string;
+  scope?: string[];
 }
 
 export interface ReviewedWorkflowSelection {
@@ -74,9 +145,9 @@ export interface ReviewedWorkflowSelection {
   selection: WorkflowSelection;
 }
 
-function contextKey({ projectId, rootRoute, locks, routes, taskId }: WorkflowReadinessContext) {
-  return JSON.stringify([connectionId(), projectId, taskId, rootRoute.id, rootRoute.version, rootRoute.enabled, Object.entries(locks).sort(),
-    routes.map(route => [route.id, route.version, route.enabled]).sort()]);
+function contextKey({ projectId, rootRoute, locks, routes, taskId, scope }: WorkflowReadinessContext) {
+  return JSON.stringify([connectionId(), projectId, taskId, rootRoute.id, rootRoute.engine, rootRoute.version, rootRoute.enabled, Object.entries(locks).sort(), scope,
+    routes.map(route => [route.id, route.engine, route.version, route.enabled]).sort()]);
 }
 
 export function currentWorkflowSelection(context: WorkflowReadinessContext | null, reviewed: ReviewedWorkflowSelection | null) {
@@ -142,6 +213,8 @@ function WorkflowVersionPicker({ definition, context, invalidation, disabled, on
   const [older, setOlder] = useState(0);
   const [reviewedInvalidation, setReviewedInvalidation] = useState(invalidation);
   const [readinessRefresh, setReadinessRefresh] = useState(0);
+  const [routeNodes, setRouteNodes] = useState<WorkflowReadinessNode[]>([]);
+  const [nodeRoutes, setNodeRoutes] = useState<Map<string, string>>(() => new Map());
   const [error, setError] = useState('');
   const [historyError, setHistoryError] = useState('');
   const connection = currentConnection();
@@ -160,74 +233,131 @@ function WorkflowVersionPicker({ definition, context, invalidation, disabled, on
     return () => controller.abort();
   }, [definition.id, before, connection]);
   const current = version?.definitionId === definition.id && version.version === number ? version : null;
-  const selection = current && { definitionId: current.definitionId, version: current.version, digest: current.digest };
+  const selection = useMemo(() => current && { definitionId: current.definitionId, version: current.version, digest: current.digest,
+    ...(nodeRoutes.size ? { nodeRouteIds: Object.fromEntries(nodeRoutes) } : {}) }, [current, nodeRoutes]);
+  const nativeRoutes = context.routes.filter(enabledNativeRoute);
+  const restricted = restrictedDraftScope(context);
   const source = contextKey(context);
+  // 仅使用 API 的新建任务沿用旧版预检协议。范围变化仍须重新确认接收方。
+  const readinessSource = context.taskId || nodeRoutes.size ? source : contextKey({ ...context, scope: undefined });
   function refreshReadiness() {
     onChange(null);
     setReviewedInvalidation(invalidation);
     setReadinessRefresh(value => value + 1);
   }
+  function selectNodeRoute(nodeId: string, routeId: string) {
+    onChange(null);
+    setNodeRoutes(previous => {
+      const next = new Map(previous);
+      if (routeId) next.set(nodeId, routeId);
+      else next.delete(nodeId);
+      return next;
+    });
+  }
   return <>
-    <div className="workflow-inline"><Field label="流程版本"><select value={number} disabled={disabled} onChange={event => { refreshReadiness(); setNumber(Number(event.target.value)); }}>
+    <div className="workflow-inline"><Field label="流程版本"><select value={number} disabled={disabled} onChange={event => {
+      refreshReadiness(); setRouteNodes([]); setNodeRoutes(new Map()); setNumber(Number(event.target.value));
+    }}>
       {[definition.version, ...revisions.filter(revision => revision.version !== definition.version).map(revision => revision.version)].map(value => <option key={value} value={value}>v{value}{value === definition.version ? ' · 当前' : ''}</option>)}
     </select></Field>{older > 0 && <button type="button" className="text-button" disabled={disabled || older === before} onClick={() => setBefore(older)}>读取更早版本</button>}</div>
     {(error || historyError) && <p className="form-error" role="alert">{error || historyError}</p>}
     {current && selection && <><WorkflowNodes dsl={current.dsl} />
+      {restricted && !nodeRoutes.size && routeNodes.some(node => node.nativeRouteSelectable === true) &&
+        <p className="form-note">当前修改范围仅适用 API 路由。原生 CLI 需要读写整个隔离工作区（. 或 **）。</p>}
+      {routeNodes.map(node => {
+        const declared = current.dsl.nodes.find(item => item.id === node.id);
+        const selectable = !restricted && node.nativeRouteSelectable === true && declared && allowsNativeRoute(current, declared);
+        const selectedId = nodeRoutes.get(node.id);
+        if (!selectable && !selectedId) return null;
+        const available = selectable ? nativeRoutes : [];
+        return <Field key={node.id} label={`${node.title}（${node.id}）· 节点路由`} hint={node.nativeRouteNote}>
+          <select disabled={disabled || (!selectedId && !available.length)} value={selectedId || ''} onChange={event => selectNodeRoute(node.id, event.target.value)}>
+            <option value="">继承根任务路由 · {context.rootRoute.name}</option>
+            {selectedId && !available.some(route => route.id === selectedId) && <option value={selectedId} disabled>当前选择不可用 · {selectedId}</option>}
+            {available.map(route => <option key={route.id} value={route.id}>{route.name} · {route.engine} v{route.version}</option>)}
+          </select>
+        </Field>;
+      })}
+      {nodeRoutes.size > 0 && <p className="form-note">原生 CLI 按会话计入软预算，可读写整个隔离工作区。除命名输入外，还可访问祖先节点写入的文件。路由仅绑定本次任务，已发布的职责保持原样。</p>}
       <div className="workflow-actions"><b>执行前检查</b><button type="button" className="text-button" disabled={disabled} onClick={refreshReadiness}>刷新执行检查</button></div>
       {reviewedInvalidation !== invalidation ? <p className="form-note" role="status">刷新执行检查后再确认当前路由。</p> :
-        <WorkflowReadinessReview key={JSON.stringify([source, selection, readinessRefresh])} context={context} selection={selection} dsl={current.dsl} source={source} disabled={disabled} onChange={onChange} />}
+        <WorkflowReadinessReview key={JSON.stringify([readinessSource, selection, readinessRefresh])} context={context} selection={selection} workflow={current} source={source} disabled={disabled} onNodes={setRouteNodes} onChange={onChange} />}
     </>}
     {!current && !error && <p className="form-note" role="status">正在读取固定版本…</p>}
   </>;
 }
 
-function WorkflowReadinessReview({ context, selection, dsl, source, disabled, onChange }: {
+function WorkflowReadinessReview({ context, selection, workflow, source, disabled, onNodes, onChange }: {
   context: WorkflowReadinessContext;
   selection: WorkflowVersionSelection;
-  dsl: WorkflowDsl;
+  workflow: WorkflowVersion;
   source: string;
   disabled: boolean;
+  onNodes: (nodes: WorkflowReadinessNode[]) => void;
   onChange: (value: ReviewedWorkflowSelection | null) => void;
 }) {
   const [result, setResult] = useState<WorkflowReadiness | null>(null);
   const [error, setError] = useState('');
-  const [confirmed, setConfirmed] = useState<Map<string, number>>(() => new Map());
   const instance = useRef(Symbol());
   const connection = currentConnection();
+  const { dsl } = workflow;
   const path = context.taskId ? `/tasks/${encodeURIComponent(context.taskId)}/workflow-readiness` : '/workflows/readiness';
+  const { scope } = context;
+  const sendScope = selection.nodeRouteIds && scope?.length && !(scope.length === 1 && scope[0] === '**');
   const body = JSON.stringify(context.taskId ? selection : {
     projectId: context.projectId, routeId: context.rootRoute.id, locks: context.locks, selection,
+    ...(sendScope ? { scope } : {}),
   });
-  const blockers = result ? [...new Set([...result.blockers, ...result.nodes.flatMap(node => node.blockers.map(reason => `${node.title}：${reason}`))])] : [];
-  const blocked = blockers.length > 0;
-  const { definitionId, version, digest } = selection;
 
   useEffect(() => {
-    let active = true; setResult(null); setError(''); setConfirmed(new Map());
-    const hide = () => { active = false; setResult(null); setError('检查已暂停，请刷新执行检查。'); onChange(null); };
-    window.addEventListener('pagehide', hide);
-    readWorkflowReadiness(connection, instance.current, path, body).then(value => {
-      if (active && connection === currentConnection()) setResult(requireReadinessResources(value, dsl, context.projectId));
-    }).catch(error => { if (active && connection === currentConnection()) setError((error as Error).message); });
-    return () => { active = false; window.removeEventListener('pagehide', hide); };
-  }, [connection, path, body]);
-
-  useEffect(() => {
-    if (!result || blocked || !result.extraRoutes.every(route => confirmed.get(route.id) === route.version)) {
-      onChange(null);
-      return;
+    let active = true; setResult(null); setError(''); onChange(null);
+    function review() {
+      readWorkflowReadiness(connection, instance.current, path, body).then(value => {
+        if (!active || connection !== currentConnection()) return;
+        requireReadinessResources(value, dsl, context.projectId);
+        requireReadinessRoutes(value, workflow, context, selection);
+        onNodes(value.nodes);
+        setResult(value);
+      }).catch(error => { if (active && connection === currentConnection()) setError((error as Error).message); });
     }
-    onChange({ contextKey: source, selection: { definitionId, version, digest, rootRouteVersion: result.rootRoute.version,
-      allowedRouteVersions: Object.fromEntries(result.extraRoutes.map(route => [route.id, route.version])) } });
-  }, [blocked, result, confirmed, onChange, source, definitionId, version, digest]);
+    const delay = !context.taskId && selection.nodeRouteIds && scope && !(scope.length === 1 && scope[0] === '.') ? 250 : 0;
+    const timer = window.setTimeout(review, delay);
+    const hide = () => { active = false; window.clearTimeout(timer); setResult(null); setError('检查已暂停，请刷新执行检查。'); onChange(null); };
+    window.addEventListener('pagehide', hide);
+    return () => { active = false; window.clearTimeout(timer); window.removeEventListener('pagehide', hide); };
+  }, [connection, path, body]);
 
   if (error) return <p className="form-error" role="alert">{error}</p>;
   if (!result) return <p className="form-note" role="status">正在检查流程与路由…</p>;
+  return <WorkflowConsent key={source} result={result} projectId={context.projectId} dsl={dsl} selection={selection} source={source} disabled={disabled} onChange={onChange} />;
+}
+
+function WorkflowConsent({ result, projectId, dsl, selection, source, disabled, onChange }: {
+  result: WorkflowReadiness;
+  projectId: string;
+  dsl: WorkflowDsl;
+  selection: WorkflowVersionSelection;
+  source: string;
+  disabled: boolean;
+  onChange: (value: ReviewedWorkflowSelection | null) => void;
+}) {
+  const [confirmed, setConfirmed] = useState<Map<string, number>>(() => new Map());
+  const blockers = [...new Set([...result.blockers, ...result.nodes.flatMap(node => node.blockers.map(reason => `${node.title}：${reason}`))])];
+  const blocked = blockers.length > 0;
+  useEffect(() => {
+    if (blocked || !result.extraRoutes.every(route => confirmed.get(route.id) === route.version)) {
+      onChange(null);
+      return;
+    }
+    onChange({ contextKey: source, selection: { ...selection, rootRouteVersion: result.rootRoute.version,
+      ...(selection.nodeRouteIds ? { nodeRouteDigest: result.nodeRouteDigest } : {}),
+      allowedRouteVersions: Object.fromEntries(result.extraRoutes.map(route => [route.id, route.version])) } });
+  }, [blocked, result, confirmed, onChange, source, selection]);
 
   return <div className="workflow-readiness">
     <div className="workflow-route-detail"><b>根任务路由 · {result.rootRoute.name} v{result.rootRoute.version}</b><WorkflowRouteDetail route={result.rootRoute} /></div>
     <p className="form-note">每个节点都会收到固定目标、职责说明和适用的项目规则；声明输入控制自动附加的根任务资料与祖先交接。</p>
-    {result.nodes.filter(node => node.resources?.length).map(node => <div className="workflow-stack" key={node.id}><b>{node.title} · 执行资源</b><StageResourceBindings resources={node.resources} declared={dsl.nodes.find(item => item.id === node.id)?.resources || []} projectId={context.projectId} resourceScope={node.resourceScope} /></div>)}
+    {result.nodes.filter(node => node.resources?.length).map(node => <div className="workflow-stack" key={node.id}><b>{node.title} · 执行资源</b><StageResourceBindings resources={node.resources} declared={dsl.nodes.find(item => item.id === node.id)?.resources || []} projectId={projectId} resourceScope={node.resourceScope} /></div>)}
     {blocked && <ul className="form-error workflow-blockers" aria-label="流程阻塞原因" role="alert">
       {blockers.map(reason => <li key={reason}>{reason}</li>)}
     </ul>}
@@ -259,5 +389,6 @@ function WorkflowRouteDetail({ route }: { route: WorkflowRouteIdentity }) {
   return <div className="workflow-meta">
     <span>{route.engine} · 供应商：{route.provider || '未填写'} · 模型：{route.model || '由运行器选择'}</span>
     <span>端点：<code>{route.baseUrl || '由运行器配置'}</code></span>
+    {route.engine !== 'API' && <span>操作系统沙箱：{route.requireOsSandbox ? `要求启用 · 网络${route.osSandboxNetwork === 'ALLOW' ? '允许' : '禁止'}` : '未要求'}</span>}
   </div>;
 }

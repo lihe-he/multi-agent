@@ -6,7 +6,9 @@
 
 计划书尚未全部完成。已有本地 API 的三种固定协作、独立 Worker、根预算、取消、版本化 Workflow、检索与诊断等基础实现；M0–M3 的完整退出条件仍未全部满足。历史通过项以[实施与验收记录](implementation-status.md)中的实际范围为准，不用测试数量换算产品完成率。
 
-alpha.75 已为普通 Codex、Claude Code 根任务接入本次调用限定的 `stage_input`，并处理原进程与后代收尾时的取消竞态。两款官方 CLI 通过本地确定性服务完成独立根任务，Windows 定向 20/20、Linux 必需沙箱 25/25、同源隔离 JAR 本地协议 41/41 通过。完整核心第 03 批在记录时仍在执行。任务 8 下一步为 API 根下按节点选择原生实现路由，核对接收者、输入交接与实际成果。[alpha.75 QA](qa/alpha75-native-root-stage-input-win32.json)
+alpha.76 已为 API 根下的实现节点接入 Codex 和 Claude Code。两款官方 Windows CLI 连接本地确定性服务，先后完成文件写入、读取、追加和命名交接，再由 API 节点核对。恢复时复核原节点的证据和结果版本。任务 8 下一步为普通原生根任务的 SOURCE 输入，重点核对旧任务恢复、授权范围及修复阶段重新捕获。[流程协议](workflow-contract.md) [alpha.76 QA](qa/alpha76-native-workflow-stage-input-win32.json)
+
+alpha.75 已为普通 Codex、Claude Code 根任务接入本次调用限定的 `stage_input`，并处理原进程与后代收尾时的取消竞态。两款官方 CLI 通过本地确定性服务完成独立根任务，Windows 定向 20/20、Linux 必需沙箱 25/25、同源隔离 JAR 本地协议 41/41 通过。提交 `55ae1ec` 三平台 CI 成功。本机完整核心验证 2,114 项中 11 失败、36 跳过。团队与工作流复验通过，终端基线等待仍有超时。[alpha.75 QA](qa/alpha75-native-root-stage-input-win32.json) [三平台 CI](qa/alpha75-ci-55ae1ec.json)
 
 alpha.74 已将阶段输入桥接入原生 Codex/Claude 适配器和实际 Worker 协议，具有原调用限定的 MCP 配置、消费回执门禁、取消收尾和实际 stdin 输入审计。最终定向第 08 批 **71/71** 通过，官方 Windows Codex 0.177.1 经测试转发 launcher 和本地确定性 Responses provider 完成阶段输入消费及 shell 文件交付，内容和桥令牌继承断言通过。fixture 使用 `workspace/cli-temp` 和明确的 TMPDIR、`/tmp` 排除配置，`strictOsSandboxValidated` 为 false。[alpha.74 QA](qa/alpha74-stage-input-bridge-win32.json)
 
@@ -71,7 +73,7 @@ alpha.69 已完成任务 5 中同机多 DATA_DIR 的共享 API 模型容量、�
 | 5 | T25 等待释放及 T26 运行期资源等待环 | alpha.60–alpha.64 已验真实租约、Team/Workflow 等待、循环拒绝、MCP 持有/等待及真实 stdio 身份与停止门禁；alpha.67 已验单 DATA_DIR 请求预约 10/10；alpha.69 新增同机独立共享账本，三个同时运行核心、三个 DATA_DIR 的共享容量/UNKNOWN 原身份恢复与严格核对 8/8，原模型预约和节点资源各 10/10；完整核心 1,993 项（1,960 通过、33 跳过、零失败/错误）、生产 Web 651/651，详见[发布 QA](qa/alpha69-shared-model-capacity-release-win32.json)；完整 T25/T26 待完成 | 补自然反向资源链路和完整外部等待图。共享容量仅覆盖同一物理共享目录内的同机 API 核心，跨主机、其他用户目录和供应商额度不在本轮范围。当前生产执行路径未证实存在自然可触发的反向资源环，不能用合成线程替代 T26 证据。测试 adapter 延迟停止请求不证明操作系统拒绝终止；供应商执行/计费状态仍未知；新提交的三平台 CI 另验 |
 | 6 | T32 职责模板修订、固定版本、试运行与回退 | alpha.58–alpha.67 已验职责历史、候选实际读写、verify 与单层 delegate，准确历史结论见各版 QA。alpha.71 已实现并验证 v4 根固定 MCP 选择、重新授权、原来源、全选覆盖与明确发布。最终生产 UI 729/729、HTTP/STDIO echo 及生产浏览器 19/19、Markdown HTTP 24/24、原协议集成 41/41、修正后核心兼容定向 7/7 通过，原失败分别保留 | 提交推送及准确三平台 CI 继续执行。补外部业务质量和完整 T32，完整本机核心尝试中断的事实保留 |
 | 7 | T33 MCP 依赖降级与恢复 | alpha.66 已验证本机 Workflow 分支降级、未发送跨代/同代重试、业务错误持续阻塞及重新授权恢复；准确提交 `2e54e04` 的三平台 CI 已通过，真实外部服务与长期运行仍待验收 | 可选故障只影响依赖节点；必要门禁不跳过；存储或授权失败停止新增修改；恢复不重放未知副作用 |
-| 8 | Codex / Claude Code / API 的混合阶段 | alpha.75 普通原生根任务支持阶段输入、固定交接、修复、审查与取消收尾。两款官方 Windows CLI 已连接本地确定性服务各自完成根任务。Windows 定向 20/20，Linux 必需沙箱 25/25，同源隔离 JAR 协议 41/41 通过。[alpha.75 QA](qa/alpha75-native-root-stage-input-win32.json) | 产品 Workflow 按节点选择原生路由与跨引擎接续、失败恢复、根原生 SOURCE 输入、真实供应商、最终有效 MCP 与环境配置、路由和凭据隔离、严格沙箱、完整核心与三平台验收 |
+| 8 | Codex / Claude Code / API 的混合阶段 | alpha.75 普通原生根任务支持阶段输入、修复、审查与取消。alpha.76 已验 API 根下按实现节点选择原生路由、官方 Windows CLI 通过本地服务交接文件与命名输出、补证据后复用上游及未知效果阻止重放。Windows 定向 129/129 和 24/24，Linux 必需沙箱 25/25，生产 Web 739/739。[alpha.76 QA](qa/alpha76-native-workflow-stage-input-win32.json) | 根原生 SOURCE 输入、真实供应商、最终有效 MCP 与环境配置、路由和凭据隔离、实际 CLI 严格沙箱、长时间并发恢复、完整核心与三平台验收 |
 | 9 | 三种模式真实任务与整合门禁 | 确定性协议已有覆盖，完整真实任务待完成 | 主副、圆桌、流水线各实际交付；独立证据、版本绑定、语义冲突与必要质量门禁 |
 | 10 | M3 资源池、凭据及跨账号接管 | 待补齐 | 系统凭据服务、额度组、硬锁定、预算取消归属与真实接管核对 |
 | 11 | M3 日常工作区、备份恢复和生命周期 | alpha.68 增加原仓库文件级部分采纳与未知写入核对；完整闭环待完成 | 用户暂存/未暂存/未跟踪共存、局部采纳、人工接手、组合版本验证与审查、完整备份引用、磁盘治理、休眠及网络恢复 |

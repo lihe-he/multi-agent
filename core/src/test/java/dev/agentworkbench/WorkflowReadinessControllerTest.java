@@ -4,8 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.mcp.McpAccessRegistry;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +50,7 @@ class WorkflowReadinessControllerTest {
         engine = mock(WorkbenchEngine.class); runtime = mock(WorkspaceRuntime.class); resources = mock(ResourceManager.class);
         application = mock(ConfigurableApplicationContext.class); grants = new McpAccessRegistry();
         PlanValidator validator = new PlanValidator(); catalog = new WorkbenchCatalog(store, runtime, validator);
+        catalog.defaults();
         store.put("project", obj("id", "one")); store.put("project", obj("id", "two"));
         Map<String, Object> rootRoute = route("root", 1), otherRoute = route("other", 3);
         store.put("route", rootRoute); store.put("route", otherRoute);
@@ -76,6 +80,25 @@ class WorkflowReadinessControllerTest {
     }
 
     private Map<String, Object> draft() { return obj("projectId", "one", "routeId", "root", "locks", obj(), "selection", selection); }
+
+    private void addNativeRoute() {
+        Map<String, Object> route = route("native", 4);
+        route.putAll(obj("engine", "CLAUDE", "executable", "private executable"));
+        store.put("route", route);
+    }
+
+    private void selectNativeImplementation() {
+        addNativeRoute();
+        Map<String, Object> actor = store.get("agentDefinition", "agent");
+        actor.putAll(obj("id", "implementer", "scope", List.of("**"), "capabilities", List.of("read", "search", "write", "verify", "delegate")));
+        store.put("agentDefinition", actor);
+        Map<String, Object> node = WorkflowDslTest.node("implement", List.of());
+        node.putAll(obj("kind", "IMPLEMENT", "definitionId", actor.get("id"), "scope", actor.get("scope"), "permissions", actor.get("capabilities")));
+        Map<String, Object> version = map(catalog.workflows().save(obj("name", "Native HTTP", "dsl", WorkflowDslTest.graph(List.of(node)))), "version");
+        selection = obj("definitionId", version.get("definitionId"), "version", version.get("version"), "digest", version.get("digest"),
+            "nodeRouteIds", obj("implement", "native"));
+        originalEvent = store.latestEvent();
+    }
 
     private MockHttpServletRequestBuilder local(MockHttpServletRequestBuilder request) {
         return request.with(value -> { value.setRemoteAddr("127.0.0.1"); return value; });
@@ -139,6 +162,153 @@ class WorkflowReadinessControllerTest {
         mvc.perform(authenticated(PATHS.getFirst(), draft())).andExpect(status().isOk()).andExpect(jsonPath("$.rootRoute.version").value(2))
             .andExpect(jsonPath("$.nodes[0].route.model").value("root model v2"));
         assertNoExecutionWrites();
+    }
+
+    @Test
+    void draftUsesItsRequestedScopeAndTaskReadinessOnlyUsesTheStoredContract() throws Exception {
+        selectNativeImplementation();
+        byte[] response = mvc.perform(authenticated(PATHS.getFirst(), draft())).andExpect(status().isOk())
+            .andExpect(jsonPath("$.nodes[0].nativeRouteSelectable").value(true)).andExpect(jsonPath("$.nodes[0].nativeRouteNote").isString())
+            .andExpect(jsonPath("$.nodes[0].route.engine").value("CLAUDE")).andExpect(jsonPath("$.nodes[0].route.executable").doesNotExist())
+            .andExpect(jsonPath("$.extraRoutes[0].id").value("native")).andExpect(jsonPath("$.extraRoutes[0].apiKey").doesNotExist())
+            .andExpect(jsonPath("$.blockers").isEmpty()).andReturn().getResponse().getContentAsByteArray();
+        String digest = mapper.readTree(response).get("nodeRouteDigest").asText();
+        assertTrue(digest.matches("[0-9a-f]{64}"));
+        Map<String, Object> body = draft();
+        for (List<String> scope : List.of(List.<String>of(), List.of("**"))) {
+            body.put("scope", scope);
+            mvc.perform(authenticated(PATHS.getFirst(), body)).andExpect(status().isOk()).andExpect(jsonPath("$.nodeRouteDigest").value(digest));
+        }
+        body.put("scope", List.of("src/**"));
+        mvc.perform(authenticated(PATHS.getFirst(), body)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.nodes[0].nativeRouteSelectable").value(false)).andExpect(jsonPath("$.blockers").isNotEmpty());
+        mvc.perform(authenticated(PATHS.getLast(), selection)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.nodes[0].nativeRouteSelectable").value(false)).andExpect(jsonPath("$.blockers").isNotEmpty());
+        Map<String, Object> override = new LinkedHashMap<>(selection);
+        override.put("scope", List.of("**"));
+        mvc.perform(authenticated(PATHS.getLast(), override)).andExpect(status().isBadRequest());
+        for (Object invalid : List.of("**", List.of(1), List.of("../other"), List.of(""))) {
+            body.put("scope", invalid);
+            mvc.perform(authenticated(PATHS.getFirst(), body)).andExpect(status().isBadRequest());
+        }
+        assertNoExecutionWrites();
+        map(originalTask, "contract").putAll(obj("scope", List.of("**"), "permissions", List.of("read", "search", "write", "verify")));
+        store.put("task", originalTask);
+        originalEvent = store.latestEvent();
+        mvc.perform(authenticated(PATHS.getLast(), selection)).andExpect(status().isOk()).andExpect(jsonPath("$.nodeRouteDigest").value(digest))
+            .andExpect(jsonPath("$.nodes[0].nativeRouteSelectable").value(true)).andExpect(jsonPath("$.blockers").isEmpty());
+        Map<String, Object> confirmed = new LinkedHashMap<>(selection);
+        confirmed.putAll(obj("rootRouteVersion", 1, "allowedRouteVersions", obj("native", 4), "nodeRouteDigest", digest));
+        assertDoesNotThrow(() -> catalog.workflows().snapshot(store.get("task", "task"), confirmed));
+        mvc.perform(authenticated(PATHS.getLast(), confirmed)).andExpect(status().isBadRequest());
+        assertNoExecutionWrites();
+    }
+
+    @Test
+    void nativeNodeRechecksProjectBeforeQueueAndDuringSessionWhileKeepingItsPinnedActor() throws Exception {
+        selectNativeImplementation();
+        Map<String, Object> task = store.get("task", "task");
+        map(task, "contract").putAll(obj("scope", List.of("**"), "permissions", List.of("read", "search", "write"), "confirmed", true));
+        map(task, "budget").put("maxCalls", 12);
+        task.put("state", "RUNNING");
+        Map<String, Object> preview = catalog.workflows().readiness(task, selection);
+        Map<String, Object> confirmed = new LinkedHashMap<>(selection);
+        confirmed.putAll(obj("rootRouteVersion", 1, "allowedRouteVersions", obj("native", 4), "nodeRouteDigest", preview.get("nodeRouteDigest")));
+        Map<String, Object> workflow = catalog.workflows().snapshot(task, confirmed);
+        task.put("workflow", workflow);
+        store.put("task", task);
+        WorkflowLedger ledger = new WorkflowLedger(store, catalog.workflows(), mapper);
+        String workflowId = str(ledger.start("task", "baseline"), "id");
+        store.put("operation", obj("id", "prepare", "taskId", "task", "kind", "WORKFLOW_ROOT_SNAPSHOT", "state", "ACKNOWLEDGED"));
+        ledger.prepared(workflowId, "base-copy", "baseline", "prepare");
+        Map<String, Object> node = objects(map(workflow, "dsl").get("nodes")).getFirst();
+        Map<String, Object> actor = store.get("agentDefinition", "implementer");
+        actor.putAll(obj("version", 2, "projectId", "two", "instructions", "New instructions"));
+        store.put("agentDefinition", actor);
+        mvc.perform(authenticated(PATHS.getLast(), selection)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.nodes[0].nativeRouteSelectable").value(false)).andExpect(jsonPath("$.blockers").isNotEmpty());
+        assertEquals(409, assertThrows(ApiException.class, () -> ledger.queue(workflowId, node, List.of())).status());
+        assertTrue(store.list("workflowNodeAttempt").isEmpty());
+        assertTrue(store.list("agentRun").isEmpty());
+
+        actor.putAll(obj("version", 3, "projectId", "one"));
+        store.put("agentDefinition", actor);
+        Map<String, Object> attempt = ledger.queue(workflowId, node, List.of());
+        assertEquals(1, attempt.get("definitionVersion"));
+        Map<String, Object> binding = catalog.workflows().binding(map(store.get("task", "task"), "workflow"), "implement");
+        assertEquals("Inspect assigned source", map(binding, "actor").get("instructions"));
+        ExecutionWorker worker = mock(ExecutionWorker.class);
+        when(worker.current("task")).thenReturn(true);
+        try (var workers = Executors.newSingleThreadExecutor()) {
+            TeamCoordinator.Session session = new TeamCoordinator(store, catalog, runtime, resources, mapper, null, workers, worker)
+                .session("task", str(attempt, "agentRunId"), "node-copy", map(binding, "routeSnapshot"), () -> false);
+            assertDoesNotThrow(session::checkCurrent);
+            actor.putAll(obj("version", 4, "projectId", "two"));
+            store.put("agentDefinition", actor);
+            assertTrue(session.stopRequested());
+            assertThrows(CancellationException.class, session::checkCurrent);
+            assertThrows(CancellationException.class, session::acquireModel);
+        }
+        assertTrue(store.list("modelRequest").isEmpty());
+        assertEquals(2, map(store.get("task", "task"), "budget").get("usedCalls"));
+        verifyNoInteractions(resources, runtime);
+    }
+
+    @Test
+    void createBuiltinTaskRequiresConfirmedRoutesAndNarrowsOnlyTheNativeNodeWithDelegationAndMcp() throws Exception {
+        addNativeRoute();
+        store.put("project", obj("id", "one", "name", "HTTP fixture", "path", directory.toString()));
+        Map<String, Object> version = catalog.workflows().version(WorkflowTemplates.id("LEAD"), 2);
+        selection = obj("definitionId", version.get("definitionId"), "version", version.get("version"), "digest", version.get("digest"),
+            "nodeRouteIds", obj("implement", "native"));
+        Map<String, Object> preview = draft();
+        preview.put("scope", List.of("."));
+        byte[] response = mvc.perform(authenticated(PATHS.getFirst(), preview)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.nodes[1].nativeRouteSelectable").value(true)).andExpect(jsonPath("$.blockers").isEmpty())
+            .andReturn().getResponse().getContentAsByteArray();
+        Map<String, Object> confirmed = new LinkedHashMap<>(selection);
+        confirmed.putAll(obj("rootRouteVersion", 1, "allowedRouteVersions", obj("native", 4)));
+        Map<String, Object> contract = obj("scope", List.of("."), "acceptance", List.of("Tests pass"), "commands", List.of("run tests"));
+        store.put("mcpServer", obj("id", "server", "name", "Fixture", "identity", "fixture", "version", 1, "enabled", true,
+            "projectIds", List.of("one"), "allowedTools", List.of("report"), "health", "AVAILABLE",
+            "discovery", obj("definitionVersion", "v1", "tools", List.of(obj("name", "report", "inputSchema", obj("type", "object"))))));
+        Map<String, Object> action = obj("serverId", "server", "name", "report", "configVersion", 1, "definitionVersion", "v1", "fixedArguments", obj());
+        Map<String, Object> collaboration = obj("enabled", true, "definitionIds", List.of("agent-research", "agent-developer", "agent-reviewer"),
+            "definitionVersions", obj("agent-research", 1, "agent-developer", 1, "agent-reviewer", 1));
+        Map<String, Object> body = obj("projectId", "one", "routeId", "root", "title", "Native task", "goal", "Implement the agreed changes",
+            "contract", contract, "workflow", confirmed, "collaboration", collaboration, "mcpBindings", List.of(action));
+        mvc.perform(authenticated("/api/tasks", body)).andExpect(status().isConflict());
+        confirmed.put("nodeRouteDigest", mapper.readTree(response).get("nodeRouteDigest").asText());
+        confirmed.remove("allowedRouteVersions");
+        mvc.perform(authenticated("/api/tasks", body)).andExpect(status().isForbidden());
+        confirmed.put("allowedRouteVersions", obj("native", 4));
+        contract.put("scope", List.of("src/**"));
+        mvc.perform(authenticated("/api/tasks", body)).andExpect(status().isConflict());
+        assertEquals(List.of(originalTask), store.list("task"));
+        contract.put("scope", List.of("."));
+        byte[] result = mvc.perform(authenticated("/api/tasks", body)).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("DRAFT"))
+            .andExpect(jsonPath("$.workflow.bindings[1].routeSnapshot.id").value("native"))
+            .andExpect(jsonPath("$.workflow.bindings[1].routeSnapshot.version").value(4))
+            .andExpect(jsonPath("$.plan[2].kind").value("VERIFY")).andReturn().getResponse().getContentAsByteArray();
+        Map<String, Object> saved = store.get("task", mapper.readTree(result).get("id").asText());
+        assertEquals(true, map(saved, "collaboration").get("enabled"));
+        assertEquals("report", objects(map(saved, "mcpAuthorization").get("bindings")).getFirst().get("name"));
+        assertTrue(strings(map(saved, "contract").get("permissions")).containsAll(List.of("delegate", "mcp", "verify")));
+        Map<String, Object> workflow = map(saved, "workflow");
+        assertEquals(version.get("dsl"), workflow.get("dsl"));
+        assertEquals(version.get("agentDefinitions"), workflow.get("agentDefinitions"));
+        Map<String, Object> analysis = catalog.workflows().binding(workflow, "analysis");
+        assertEquals("API", map(analysis, "routeSnapshot").get("engine"));
+        assertEquals(List.of("delegate", "read", "search"), map(analysis, "permissions").get("capabilities"));
+        Map<String, Object> binding = catalog.workflows().binding(workflow, "implement");
+        assertTrue(strings(map(binding, "actor").get("capabilities")).containsAll(List.of("delegate", "mcp", "verify")));
+        assertEquals(List.of("read", "search", "write"), map(binding, "permissions").get("capabilities"));
+        assertEquals(contract.get("commands"), map(saved, "contract").get("commands"));
+        mvc.perform(authenticated("/api/tasks/" + saved.get("id") + "/workflow-readiness", selection)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.nodeRouteDigest").value(confirmed.get("nodeRouteDigest"))).andExpect(jsonPath("$.blockers").isEmpty());
+        assertTrue(store.list("modelRequest").isEmpty());
+        assertTrue(store.list("workflowRun").isEmpty());
+        verifyNoInteractions(engine, runtime, resources, application);
     }
 
     @Test

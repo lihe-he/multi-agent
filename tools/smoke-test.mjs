@@ -564,6 +564,7 @@ try {
       assert.ok(Number.isInteger(value.rootRoute.version) && value.rootRoute.version > 0);
       assert.deepEqual(value, { rootRoute, blockers: [], extraRoutes: [], nodes: first.version.dsl.nodes.map(node => ({
         id: node.id, title: node.title, inputs: node.inputs, rootInputs: node.inputs.filter(input => first.version.dsl.inputs.includes(input)), blockers: [], route: rootRoute,
+        nativeRouteSelectable: false,
       })) });
       const stale = await request('/tasks', { ...definition, title: 'SMOKE stale Workflow root route', goal: `${definition.goal}\nSMOKE_WORKFLOW_STALE_ROOT`, workflow: { ...workflowSelection,
         rootRouteVersion: value.rootRoute.version + 1, allowedRouteVersions: {} } }, { expected: 409 });

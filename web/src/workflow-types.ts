@@ -29,22 +29,27 @@ export interface WorkflowSnapshot {
 }
 export interface WorkflowVersionSelection {
   definitionId: string; version: number; digest: string;
+  nodeRouteIds?: Record<string, string>;
 }
 export interface WorkflowSelection extends WorkflowVersionSelection {
   rootRouteVersion: number; allowedRouteVersions: Record<string, number>;
+  nodeRouteDigest?: string;
 }
 export interface WorkflowRouteIdentity {
   id: string; version: number; name: string; engine: Route['engine'];
   model: string; provider: string; baseUrl: string;
+  requireOsSandbox?: boolean; osSandboxNetwork?: Route['osSandboxNetwork'];
 }
 export interface WorkflowReadinessNode {
   id: string; title: string; rootInputs: string[]; inputs: string[]; blockers: string[];
   route?: WorkflowRouteIdentity;
+  nativeRouteSelectable?: boolean; nativeRouteNote?: string;
   resources?: StageResourceBinding[]; resourceScope?: 'WORKFLOW_NODE_ATTEMPT';
 }
 export interface WorkflowReadiness {
   rootRoute: WorkflowRouteIdentity; blockers: string[];
   nodes: WorkflowReadinessNode[]; extraRoutes: WorkflowRouteIdentity[];
+  nodeRouteDigest?: string;
 }
 export interface WorkflowRun {
   id: string; taskId: string; generation: number; state: string;

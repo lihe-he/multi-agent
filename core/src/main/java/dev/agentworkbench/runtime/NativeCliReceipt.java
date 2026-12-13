@@ -13,6 +13,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -108,6 +109,16 @@ public final class NativeCliReceipt {
         if ("SUCCEEDED".equals(processState) && protocolState != null) return protocolState.name();
         if ("FAILED".equals(processState) && protocolState == State.FAILED) return "FAILED";
         return "UNKNOWN";
+    }
+
+    /**
+     * 根阶段和流程节点共用原生终态与本次输入消费事实。
+     */
+    public static void copyEvidence(Map<String, Object> result, Map<String, Object> evidence) {
+        if (result.containsKey("nativeReceipt")) evidence.put("nativeReceipt", metadata(result.get("nativeReceipt")));
+        for (String field : List.of("stageInputRequired", "stageInputConsumed", "stageInputDigest")) {
+            if (result.containsKey(field)) evidence.put(field, result.get(field));
+        }
     }
 
     /**

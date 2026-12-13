@@ -270,6 +270,9 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                         "stageInputRequired", true, "stageInputConsumed", false, "stageInputDigest", call.stageInputDigest));
                     nativeResult.put("nativeReceipt", NativeCliReceipt.metadata(nativeReceipt));
                 }
+                if (unknownSessionAfterCleanExit(nativeResult, str(map(parameters, "route"), "engine"), call.stageInputDigest, consumed)) {
+                    return nativeResult;
+                }
                 value = nativeResult;
             }
             if (value instanceof Map<?, ?> outcome && "UNKNOWN".equals(outcome.get("status")) && process.childrenRunning()) process.fence("WORKER_COMMAND_STOP_UNKNOWN");
@@ -309,6 +312,21 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                 }
             } finally { call.callbackLock.unlock(); }
         }
+    }
+
+    /**
+     * 原进程与已观察后代均正常收尾时，输入或协议回执缺失只影响该会话，其他任务仍可持有活跃子进程。
+     */
+    private static boolean unknownSessionAfterCleanExit(Map<String, Object> result, String engine, String stageInputDigest, boolean consumed) {
+        if (!"UNKNOWN".equals(result.get("status")) || num(result, "exitCode", -1) != 0 || !Boolean.TRUE.equals(result.get("outputComplete"))) {
+            return false;
+        }
+        Map<String, Object> receipt = NativeCliReceipt.metadata(result.get("nativeReceipt"));
+        return engine.equals(receipt.get("engine")) && "UNKNOWN".equals(receipt.get("state"))
+            && "UNKNOWN".equals(receipt.get("executionState")) && "SUCCEEDED".equals(receipt.get("processState"))
+            && num(receipt, "processExitCode", -1) == 0 && Boolean.TRUE.equals(receipt.get("outputComplete"))
+            && Boolean.TRUE.equals(receipt.get("streamsComplete")) && Boolean.TRUE.equals(receipt.get("stageInputRequired"))
+            && Boolean.valueOf(consumed).equals(receipt.get("stageInputConsumed")) && stageInputDigest.equals(receipt.get("stageInputDigest"));
     }
 
     private void requireCurrent(Claim claim, BooleanSupplier cancelled) {

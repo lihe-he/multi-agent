@@ -1,115 +1,36 @@
 package dev.agentworkbench;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
-import dev.agentworkbench.mcp.McpAccessRegistry;
-import dev.agentworkbench.mcp.StageInputMcpController;
-import dev.agentworkbench.mcp.StageInputMcpRegistry;
-import java.io.File;
-import java.net.InetSocketAddress;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.http.HttpMethod;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /**
  * 普通根任务从本机 HTTP 创建和批准，原 Worker 的每个 CLI 会话必须消费自己的阶段输入。
  */
 @ExtendWith(CheckpointFailureEvidence.class)
-class NativeRootStageInputTest {
-    private static final String DESKTOP_TOKEN = "native-root-stage-input-desktop-token-over-24-characters";
+class NativeRootStageInputTest extends NativeStageInputFixture {
     private static final Set<String> IDENTITY_FIELDS = Set.of("taskId", "projectId", "agentRunId", "taskExecutionId", "dispatchActionId",
         "stageId", "kind", "role", "readOnly", "inputVersion", "routeId", "routeVersion", "engine", "permissions");
     @TempDir Path directory;
-    private final ObjectMapper mapper = new ObjectMapper();
-    private final HttpClient http = HttpClient.newHttpClient();
-    private final CapturingRegistry registry = new CapturingRegistry();
-    private final List<String> serverFailures = new CopyOnWriteArrayList<>();
-    private ExecutionStore store;
-    private ProcessWorkspaceRuntime runtime;
-    private WorkbenchCatalog catalog;
-    private WorkbenchEngine engine;
-    private ResourceManager resources;
-    private PublicQueryService queries;
-    private HttpServer server;
-    private ExecutorService httpWorkers;
-    private MockMvc mvc;
-    private Path source, cliEvidence;
-    private String origin;
-    private Map<String, Object> project;
 
     @BeforeEach
     void open() throws Exception {
-        directory = directory.toRealPath();
-        source = Files.createDirectories(directory.resolve("原生根任务 中文项目"));
-        cliEvidence = Files.createDirectories(directory.resolve("cli-evidence"));
-        Files.writeString(source.resolve("source.txt"), "base\n", StandardCharsets.UTF_8);
-        Files.writeString(source.resolve("verify.mjs"), "import assert from 'node:assert/strict'; import {readFileSync} from 'node:fs'; const text=readFileSync('source.txt','utf8'); assert.ok(text==='base\\n'||/^native-root-goal-[a-f0-9-]{36}\\n$/.test(text)); console.log('native root source verified');\n", StandardCharsets.UTF_8);
-        git(source, "init", "--initial-branch=main"); git(source, "config", "user.name", "Native Root Fixture");
-        git(source, "config", "user.email", "native-root@example.invalid"); git(source, "config", "core.autocrlf", "false");
-        git(source, "add", "."); git(source, "commit", "-m", "native root stage input fixture");
-        Path data = directory.resolve("data");
-        store = new ExecutionStore(mapper, data.toString());
-        runtime = new ProcessWorkspaceRuntime(mapper, data.toString(), registry);
-        PlanValidator validator = new PlanValidator();
-        catalog = new WorkbenchCatalog(store, runtime, validator); catalog.defaults();
-        resources = new ResourceManager();
-        engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper);
-        queries = new PublicQueryService(store, runtime);
-        mvc = MockMvcBuilders.standaloneSetup(new WorkbenchController(store, catalog, engine, runtime, resources, validator, mapper, null, queries),
-                new StageInputMcpController(registry, mapper)).setControllerAdvice(new ApiErrors())
-            .addFilters(new LocalAccessFilter(DESKTOP_TOKEN, new McpAccessRegistry(), registry)).build();
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        httpWorkers = Executors.newVirtualThreadPerTaskExecutor(); server.setExecutor(httpWorkers);
-        server.createContext("/", this::serve); server.start();
-        origin = "http://127.0.0.1:" + server.getAddress().getPort(); registry.origin = origin;
-        project = post("/api/projects", obj("name", "Native root stage inputs", "path", source.toString()));
-        post("/api/memories", obj("projectId", project.get("id"), "kind", "FACT", "content", "native-root-context-evidence", "source", "User fixture source"));
-    }
-
-    @AfterEach
-    void close() throws Exception {
-        if (engine != null) engine.shutdown();
-        if (server != null) server.stop(0);
-        if (httpWorkers != null) httpWorkers.shutdownNow();
-        if (queries != null) queries.close();
-        if (store != null) store.close();
+        openFixture(directory, "import assert from 'node:assert/strict'; import {readFileSync} from 'node:fs'; const text=readFileSync('source.txt','utf8'); assert.ok(text==='base\\n'||/^native-root-goal-[a-f0-9-]{36}\\n$/.test(text)); console.log('native root source verified');\n", "");
     }
 
     @ParameterizedTest
@@ -149,6 +70,61 @@ class NativeRootStageInputTest {
         assertEquals("base\n", Files.readString(Path.of(str(stopped, "workspace")).resolve("source.txt"), StandardCharsets.UTF_8));
         assertEquals(1, registry.handles.size()); assertRevokedAndNoPublishedToken(taskId);
         assertTrue(serverFailures.isEmpty(), serverFailures.toString());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "CLAUDE, CODEX, SKIP, false, STAGE_INPUT_RECEIPT_MISSING",
+        "CLAUDE, CODEX, MISSING_TERMINAL, true, MISSING_TURN_TERMINAL",
+        "CODEX, CLAUDE, MISSING_TERMINAL, true, MALFORMED_JSON"
+    })
+    void unknownSessionAfterCleanExitKeepsAnotherTasksNativeProcessAlive(String waitingEngine, String endingEngine,
+            String mode, boolean consumed, String reason) throws Exception {
+        String waiting = str(createTask(waitingEngine, "WORKFLOW_WAIT", "native-root-goal-" + UUID.randomUUID()), "id");
+        String ended = str(createTask(endingEngine, mode, "native-root-goal-" + UUID.randomUUID()), "id");
+        post("/api/tasks/" + waiting + "/approve", obj());
+        Path ready = cliEvidence.resolve("waiting.ready");
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45);
+        while (!Files.isRegularFile(ready)) {
+            if (System.nanoTime() >= deadline) fail("Pending CLI did not start, state " + store.get("task", waiting).get("state"));
+            Thread.sleep(40);
+        }
+        List<String> process = Files.readAllLines(ready);
+        long pid = Long.parseLong(process.getFirst());
+        String startedAt = process.get(1);
+        try {
+            Map<String, Object> active = store.list("modelRequest").getFirst();
+            assertEquals(waiting, active.get("taskId"));
+            assertEquals("DISPATCHING", active.get("state"));
+            assertFalse(ManagedProcessLedger.observedProcessStopped(pid, startedAt));
+
+            post("/api/tasks/" + ended + "/approve", obj());
+            awaitTask(ended, Set.of("UNKNOWN"));
+            Map<String, Object> unknown = store.list("modelRequest").stream()
+                .filter(request -> ended.equals(request.get("taskId"))).findFirst().orElseThrow();
+            assertEquals(active.get("workerId"), unknown.get("workerId"));
+            assertEquals("UNKNOWN", unknown.get("state"));
+            Map<String, Object> receipt = map(unknown, "nativeReceipt");
+            assertEquals(reason, receipt.get("reason"));
+            assertEquals(consumed, receipt.get("stageInputConsumed"));
+            assertEquals("UNKNOWN", receipt.get("executionState"));
+            assertEquals(true, receipt.get("outputComplete"));
+            assertEquals("SUCCEEDED", receipt.get("processState"));
+            assertEquals(0, num(receipt, "processExitCode", -1));
+            assertFalse(ManagedProcessLedger.observedProcessStopped(pid, startedAt), "The other task still owns its original CLI process");
+            assertEquals("DISPATCHING", store.get("modelRequest", str(active, "id")).get("state"));
+            assertEquals("ACTIVE", store.get("workerLease", str(active, "workerLeaseId")).get("state"));
+
+            post("/api/tasks/" + waiting + "/cancel", obj());
+            awaitTask(waiting, Set.of("CANCELLED"));
+            assertTrue(ManagedProcessLedger.observedProcessStopped(pid, startedAt));
+            assertEquals("CANCELLED", store.get("modelRequest", str(active, "id")).get("state"));
+            assertEquals("UNKNOWN", store.get("task", ended).get("state"));
+            assertEquals(2, store.list("modelRequest").size());
+            assertRevokedAndNoPublishedToken(waiting);
+        } finally {
+            if (!ManagedProcessLedger.observedProcessStopped(pid, startedAt)) ManagedProcessLedger.stopObservedProcess(pid, startedAt);
+        }
     }
 
     @Test
@@ -232,124 +208,5 @@ class NativeRootStageInputTest {
         assertTrue(observedKinds.containsAll(Set.of("INVESTIGATE", "IMPLEMENT", "REVIEW")));
         assertEquals(observations.size(), stageDigests.size()); assertRevokedAndNoPublishedToken(taskId);
         return observations;
-    }
-
-    private int handleIndex(String endpoint) {
-        for (int index = 0; index < registry.handles.size(); index++) if (endpoint.endsWith(registry.handles.get(index).endpoint())) return index;
-        throw new AssertionError("The fixture endpoint does not belong to an original stage grant");
-    }
-
-    private void assertRevokedAndNoPublishedToken(String taskId) throws Exception {
-        String published = mapper.writeValueAsString(obj("task", get("/api/tasks/" + taskId), "requests", store.list("modelRequest"),
-            "operations", store.list("operation"), "events", store.events(taskId, 0, 200)));
-        for (StageInputMcpRegistry.Handle handle : registry.handles) {
-            assertFalse(published.contains(handle.token()));
-            HttpRequest request = HttpRequest.newBuilder(URI.create(origin + handle.endpoint())).timeout(Duration.ofSeconds(10))
-                .header("Authorization", "Bearer " + handle.token()).header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}")).build();
-            int status = http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
-            assertTrue(status == 401 || status == 403, "The completed original claim must revoke its stage grant");
-        }
-    }
-
-    private List<Map<String, Object>> cliObservations() throws Exception {
-        List<Map<String, Object>> observations = new ArrayList<>();
-        try (var files = Files.list(cliEvidence)) {
-            for (Path file : files.filter(value -> value.getFileName().toString().startsWith("cli-")).toList()) {
-                observations.add(mapper.readValue(Files.readAllBytes(file), new TypeReference<>() { }));
-            }
-        }
-        return observations;
-    }
-
-    private Map<String, Object> awaitTask(String taskId, Set<String> states) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(150);
-        while (System.nanoTime() < deadline) {
-            Map<String, Object> current = get("/api/tasks/" + taskId);
-            if (states.contains(str(current, "state"))) {
-                try { engine.requireExecutionSettled(taskId); return current; }
-                catch (ApiException pending) { if (pending.status() != 409) throw pending; }
-            } else if (Set.of("FAILED", "UNKNOWN", "WAITING_INPUT", "PAUSED").contains(str(current, "state"))) {
-                fail("Unexpected native root state " + current + ", HTTP failures " + serverFailures);
-            }
-            Thread.sleep(40);
-        }
-        fail("Native root did not settle, task " + store.get("task", taskId) + ", HTTP failures " + serverFailures);
-        return obj();
-    }
-
-    private Map<String, Object> post(String path, Map<String, Object> body) throws Exception {
-        return exchange(HttpRequest.newBuilder(URI.create(origin + path)).header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(body))));
-    }
-
-    private Map<String, Object> get(String path) throws Exception { return exchange(HttpRequest.newBuilder(URI.create(origin + path)).GET()); }
-
-    private Map<String, Object> exchange(HttpRequest.Builder request) throws Exception {
-        HttpResponse<byte[]> response = http.send(request.timeout(Duration.ofSeconds(20)).header("Authorization", "Bearer " + DESKTOP_TOKEN).build(), HttpResponse.BodyHandlers.ofByteArray());
-        assertEquals(200, response.statusCode(), new String(response.body(), StandardCharsets.UTF_8));
-        return mapper.readValue(response.body(), new TypeReference<>() { });
-    }
-
-    private void serve(HttpExchange exchange) {
-        try {
-            MockHttpServletRequestBuilder request = request(HttpMethod.valueOf(exchange.getRequestMethod()), exchange.getRequestURI())
-                .with(value -> { value.setRemoteAddr("127.0.0.1"); return value; }).content(exchange.getRequestBody().readAllBytes());
-            exchange.getRequestHeaders().forEach((name, values) -> request.header(name, values.toArray()));
-            MvcResult result = mvc.perform(request).andReturn();
-            exchange.getResponseHeaders().set("Content-Type", "application/json;charset=UTF-8");
-            byte[] body = result.getResponse().getContentAsByteArray();
-            exchange.sendResponseHeaders(result.getResponse().getStatus(), body.length == 0 ? -1 : body.length);
-            if (body.length > 0) exchange.getResponseBody().write(body);
-        } catch (Exception failure) {
-            serverFailures.add(failure.toString());
-            try { exchange.sendResponseHeaders(500, -1); } catch (Exception ignored) { }
-        } finally { exchange.close(); }
-    }
-
-    private Path launcher(String cliEngine, String mode) throws Exception {
-        boolean windows = System.getProperty("os.name", "").startsWith("Windows");
-        Path script = directory.resolve("native-root-" + cliEngine + (windows ? ".ps1" : ".sh"));
-        Path java = Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java");
-        List<String> locations = new ArrayList<>();
-        for (Class<?> type : List.of(NativeRootStageInputCliFixture.class, ProcessWorkspaceRuntime.class, ObjectMapper.class, JsonFactory.class, JsonProperty.class)) {
-            locations.add(Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toString());
-        }
-        String classPath = String.join(File.pathSeparator, locations);
-        if (windows) {
-            Files.writeString(script, "\uFEFF$ErrorActionPreference = 'Stop'\n& '" + java.toString().replace("'", "''")
-                + "' '-Dfile.encoding=UTF-8' -cp '" + classPath.replace("'", "''") + "' dev.agentworkbench.NativeRootStageInputCliFixture '"
-                + cliEngine + "' '" + cliEvidence.toString().replace("'", "''") + "' '" + mode + "' @args\nexit $LASTEXITCODE\n", StandardCharsets.UTF_8);
-        } else {
-            Files.writeString(script, "#!/bin/sh\nexec '" + java.toString().replace("'", "'\\''") + "' '-Dfile.encoding=UTF-8' -cp '"
-                + classPath.replace("'", "'\\''") + "' dev.agentworkbench.NativeRootStageInputCliFixture '" + cliEngine + "' '"
-                + cliEvidence.toString().replace("'", "'\\''") + "' '" + mode + "' \"$@\"\n", StandardCharsets.UTF_8);
-            Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------"));
-        }
-        return script;
-    }
-
-    private static void git(Path workspace, String... arguments) throws Exception {
-        List<String> command = new ArrayList<>(List.of("git")); command.addAll(List.of(arguments));
-        Process process = new ProcessBuilder(command).directory(workspace.toFile()).redirectErrorStream(true).start();
-        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        assertEquals(0, process.waitFor(), output);
-    }
-
-    private static final class CapturingRegistry extends StageInputMcpRegistry {
-        private final List<Handle> handles = new CopyOnWriteArrayList<>();
-        private final List<Map<String, Object>> identities = new CopyOnWriteArrayList<>();
-        private String origin;
-
-        @Override public Handle open(Map<String, Object> identity, Supplier<Map<String, Object>> read, Duration lifetime) {
-            Handle handle = super.open(identity, read, lifetime);
-            identities.add(new LinkedHashMap<>(identity)); handles.add(handle);
-            return handle;
-        }
-
-        @Override public String absoluteEndpoint(String id) {
-            super.absoluteEndpoint(id);
-            return origin + "/api/mcp/stage-input/" + id;
-        }
     }
 }

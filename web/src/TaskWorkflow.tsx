@@ -81,7 +81,7 @@ export function TaskWorkflow({ task, project, routes, onChanged, onSelectionSave
       <div className="workflow-stack workflow-list">
         {task.workflow?.dsl && <WorkflowNodes dsl={task.workflow.dsl} />}
         {!!task.workflow?.bindings?.length && <details className="workflow-record"><summary>实际节点授权与路由</summary><div className="workflow-stack">{task.workflow.bindings.map(binding => <div className="workflow-meta" key={binding.nodeId}>
-          <b>{binding.nodeId}</b> · {binding.actor.name} v{binding.actor.version} · {binding.routeSnapshot.name} · {binding.permissions.capabilities.join('、')}
+          <b>{binding.nodeId}</b> · {binding.actor.name} v{binding.actor.version} · {binding.routeSnapshot.name}{binding.routeSnapshot.version && ` v${binding.routeSnapshot.version}`} · {binding.routeSnapshot.engine} · {binding.permissions.capabilities.join('、')}
           <br />读取范围：{binding.permissions.readScopeLayers.map(layer => layer.join('、')).join(' ∩ ')} · 写入范围：{binding.permissions.writeScopeLayers.map(layer => layer.join('、')).join(' ∩ ') || '无'}
           {(binding.resources !== undefined || task.workflow?.dsl?.nodes.find(node => node.id === binding.nodeId)?.resources?.length) && <StageResourceBindings resources={binding.resources} declared={task.workflow?.dsl?.nodes.find(node => node.id === binding.nodeId)?.resources || []} projectId={task.projectId} resourceScope={task.workflow?.projectId === task.projectId ? binding.resourceScope : undefined} />}
         </div>)}</div></details>}
@@ -148,7 +148,7 @@ function SelectWorkflow({ task, route, routes, restart, onClose, onSaved }: {
   const [reviewed, setReviewed] = useState<ReviewedWorkflowSelection | null>(null);
   const [invalidation, setInvalidation] = useState(0);
   const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
-  const context = { projectId: task.projectId, rootRoute: route, locks: task.locks || {}, routes, taskId: task.id };
+  const context = { projectId: task.projectId, rootRoute: route, locks: task.locks || {}, routes, taskId: task.id, scope: task.contract?.scope };
   const selection = currentWorkflowSelection(context, reviewed);
   async function submit(event: FormEvent) {
     event.preventDefault(); if (!selection || (restart && !note.trim()) || busy) return;

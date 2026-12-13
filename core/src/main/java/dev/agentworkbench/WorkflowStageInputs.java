@@ -89,8 +89,8 @@ final class WorkflowStageInputs {
             for (Map<String, Object> source : List.of(attempt, run)) {
                 if (!text(actor, "id").equals(text(source, "definitionId")) || num(actor, "version", -1) != num(source, "definitionVersion", -2)) throw invalid();
             }
-            Map<String, Object> liveActor = store.get("agentDefinition", text(actor, "id")), liveRoute = store.get("route", text(route, "id"));
-            if (!bool(liveActor, "enabled", false) || !str(liveActor, "projectId").isBlank() && !text(task, "projectId").equals(str(liveActor, "projectId"))
+            Map<String, Object> liveRoute = store.get("route", text(route, "id"));
+            if (!catalog.workflows().actorAvailable(text(actor, "id"), text(task, "projectId"))
                     || !bool(liveRoute, "enabled", false) || !BudgetPolicy.matchesLocks(route, map(task, "locks"))
                     || !text(route, "id").equals(text(run, "routeId")) || num(route, "version", -1) != num(run, "routeVersion", -2)
                     || !Objects.equals(route.get("engine"), run.get("engine")) || !Objects.equals(route.get("model"), run.get("model"))
@@ -130,11 +130,33 @@ final class WorkflowStageInputs {
                 "node", obj("id", node.get("id"), "kind", node.get("kind"), "role", node.get("role"), "goal", node.get("goal"),
                     "outputs", node.get("outputs"), "acceptance", node.get("acceptance"), "termination", node.get("termination")),
                 "inputs", attempt.get("inputs"), "projectRules", rules);
+            if (!"API".equals(str(route, "engine"))) {
+                requireNativeBinding(task, node, binding, liveRoute);
+                if (!"CLI_SESSION".equals(str(run, "callUnit")) || !"RUNNING".equals(str(run, "state"))) throw invalid();
+                projection.put("actor", obj("id", actor.get("id"), "version", actor.get("version"), "instructions", actor.get("instructions")));
+                projection.put("permissions", permissions);
+            }
             try {
                 JsonNode redacted = redactValues(mapper.valueToTree(projection));
                 return mapper.convertValue(redacted, new TypeReference<Map<String, Object>>() { });
             } catch (Exception exception) { throw new ApiException(409, "阶段输入无法安全投影，停止读取"); }
         }
+    }
+
+    /**
+     * 原生会话在排队和读取输入时均须满足整项目读写授权与本次接收路由约束。
+     */
+    static void requireNativeBinding(Map<String, Object> task, Map<String, Object> node, Map<String, Object> binding, Map<String, Object> current) {
+        Map<String, Object> route = map(binding, "routeSnapshot");
+        if (!"API".equals(str(map(task, "routeSnapshot"), "engine")) || !Set.of("CODEX", "CLAUDE").contains(str(route, "engine"))
+                || current == null || !bool(current, "enabled", false) || !str(route, "id").equals(str(current, "id"))
+                || !str(route, "engine").equals(str(current, "engine")) || num(route, "version", -1) != num(current, "version", -2)
+                || !BudgetPolicy.matchesLocks(route, map(task, "locks"))
+                || bool(route, "requireOsSandbox", false) && !"ALLOW".equals(route.get("osSandboxNetwork"))) {
+            throw new ApiException(409, "原生节点运行路由或沙箱条件已变化，请重新核对流程路由");
+        }
+        String blocker = WorkflowCatalog.nativeNodeBlocker(node, map(binding, "actor"), map(binding, "permissions"));
+        if (!blocker.isBlank()) throw new ApiException(403, blocker);
     }
 
     /**

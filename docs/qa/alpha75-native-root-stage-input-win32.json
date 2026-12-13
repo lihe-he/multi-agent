@@ -201,12 +201,193 @@
   "completeCoreVerification": {
     "attempt": "03",
     "startedAt": "2026-12-13T15:08:16.1628312+08:00",
-    "status": "RUNNING_AT_RECORD_TIME",
-    "inputManifestSha256": "c4df4f6dc6f44267adeb90b8c451edafeb5008a4e62ab8a50f114c86820b78c5"
+    "status": "FAILED",
+    "inputManifestSha256": "c4df4f6dc6f44267adeb90b8c451edafeb5008a4e62ab8a50f114c86820b78c5",
+    "summarySha256": "b63117b69f38907fa6d79384e173b723e188075058910cca014d7da8df3e64ea",
+    "receiptSha256": "fab6b9ad6cf02cc73c851cbf8df6966961b56dd138eef28356d3ed6fb170c8c0",
+    "logSha256": "364bcc3fb63c8f40631398cf480ee7a9507e7eab4b28bf36c3f2d365608118fd",
+    "verification": {
+      "attempt": "alpha75-full-core-verify-03",
+      "state": "FAILED",
+      "naturalExit": true,
+      "exitCode": 1,
+      "startedAt": "2026-12-13T15:08:16.1628312+08:00",
+      "finishedAt": "2026-12-13T18:05:08.3916409+08:00",
+      "mavenTerminalMarkers": [
+        "FAILURE"
+      ],
+      "fullVerifyPassed": false,
+      "cleanBuild": false,
+      "suites": 150,
+      "tests": 2114,
+      "failures": 11,
+      "errors": 0,
+      "skipped": 36,
+      "passed": 2067,
+      "inputCount": 345,
+      "inputsUnchanged": true,
+      "surefireExecutions": [
+        "2026-12-13T15-08-34_462"
+      ],
+      "jars": [],
+      "excludedFiles": 45,
+      "issues": [],
+      "manifestSha256": "bab86d0ab0f8fda34df479a6360e919e39f2b5491faf415106a8533639816ce5"
+    },
+    "failedSuites": {
+      "TeamExecutionTest": {
+        "tests": 14,
+        "failures": [
+          "fixedStageWithoutDynamicTeamPreservesOriginalMcpSourceAndCapacity",
+          "workerLossDuringChildPreparationPreservesUnknownAndDoesNotReplay(String)[2]",
+          "draftBindingSwitchReplacesRulesAndExecutesTheConfirmedSource",
+          "independentProposalsCannotReceiveBroadcastsOrPublishThroughHiddenTeamTools",
+          "actualDelegationSharesRootBudgetAndDependencySnapshotBeforeGuardedAdoption",
+          "twoParentsWaitingForChildrenMakeProgressAtCapacityTwo",
+          "actualRecursiveDelegationStopsAtDepthAndCumulativeLimits"
+        ],
+        "skipped": 0,
+        "reportSha256": "570e9373c3cc9d5769edda76b37f1270ff5282c54af17e1ca32b5501ea0fb58a"
+      },
+      "TerminalEngineTest": {
+        "tests": 10,
+        "failures": [
+          "lostNativeInputAcknowledgmentKeepsOneActualWriteAndUnknownHistoryAfterReconciliation",
+          "originalWorkerDrainsAndStopsTheStartedShellWhenStartupAcknowledgmentIsLost(String)[1]"
+        ],
+        "skipped": 0,
+        "reportSha256": "940c9edc0ffba4be794437a2040f61ccd900e04d178d133665c67092632bbfda"
+      },
+      "WorkflowExecutionTest": {
+        "tests": 14,
+        "failures": [
+          "forwardDiamondRunsTwoActualModelsAndJoinsOnlyOriginalAncestorEvidence"
+        ],
+        "skipped": 0,
+        "reportSha256": "40e0d80566084198e02c26eda2d0aee8a5929df1df50d16ad80e0876b9c7bb0b"
+      },
+      "WorkspaceWriteEngineTest": {
+        "tests": 8,
+        "failures": [
+          "realGrantedLockWithMissingSqliteAckRequiresReconciliationBeforeANewRoot(String)[2]"
+        ],
+        "skipped": 0,
+        "reportSha256": "1bc146ac4b5ab08db86853d82f4d26854b9bfd1fe289b5bec81275babfbd5f52"
+      }
+    },
+    "observations": {
+      "TeamExecutionTest": "7 个用例等待任务完成达到 60 秒，最后状态 RUNNING。",
+      "TerminalEngineTest": "全量的 2 个用例与首次定向复验的 1 个用例在终端启动前等待基线根执行收尾达到 45 秒。检查点在超时取样后约 1.4 至 3.2 秒落盘，随后写入租约释放。第二次定向复验有 2 个用例在同一基线准备等待点超时。",
+      "WorkflowExecutionTest": "菱形图并发断言在约定时间内未观察到两个就绪节点同时进入 HTTP 夹具。",
+      "WorkspaceWriteEngineTest": "WORKTREE 演练已完成缺失写锁确认的人工核对，在 resume 后等待新根收尾达到 90 秒。"
+    },
+    "pendingRerunResults": [],
+    "sameInputReruns": [
+      {
+        "attempt": "team-01",
+        "startedAt": "2026-12-13T17:21:03.3438601+08:00",
+        "finishedAt": "2026-12-13T17:29:51.9893998+08:00",
+        "exitCode": 0,
+        "inputsUnchanged": true,
+        "sameTestIdentities": true,
+        "receiptSha256": "d548caf0e187eecf48532e6e8143ffa798a0e283ece07ab8c0f695b7291d9bc6",
+        "logSha256": "565786b12eeb5a890254e17a87a928099e1c4f647ef77782f07afd22ed7f1ab4",
+        "passed": 14,
+        "suites": {
+          "TeamExecutionTest": {
+            "tests": 14,
+            "failures": [],
+            "skipped": 0,
+            "reportSha256": "db7053d455071b29d92d63c8c8f88e2dea149185104ddbea16175f9cc1ed39e5"
+          }
+        }
+      },
+      {
+        "attempt": "terminal-01",
+        "startedAt": "2026-12-13T17:32:32.6930984+08:00",
+        "finishedAt": "2026-12-13T17:41:32.3647074+08:00",
+        "exitCode": 1,
+        "inputsUnchanged": true,
+        "sameTestIdentities": true,
+        "receiptSha256": "c786c97ae29b7dc12bf1be1fc567d4c40527bd6561890202106a17d791214f2e",
+        "logSha256": "a88a62bfd6545eab759328399f212d37edede6a4c72cabf10400ef99bf5a1dd5",
+        "passed": 9,
+        "suites": {
+          "TerminalEngineTest": {
+            "tests": 10,
+            "failures": [
+              "lostOriginalOutputPublicationAcknowledgmentRetainsDurableCursorWithoutReplayOrRepair(String)[2]"
+            ],
+            "skipped": 0,
+            "reportSha256": "4394552ffccd829e1e4c83af65fe42b59059ad2a81fb9b28fd97d17ef40f9b34"
+          }
+        }
+      },
+      {
+        "attempt": "remaining-02",
+        "startedAt": "2026-12-13T17:51:20.3658420+08:00",
+        "finishedAt": "2026-12-13T18:25:15.5263363+08:00",
+        "exitCode": 1,
+        "inputsUnchanged": true,
+        "sameTestIdentities": true,
+        "receiptSha256": "2dd60a5bccc7f0487bebe3c645472967eb45bafd8eb33eef9f705df3fa06c7fe",
+        "logSha256": "7800d333fbf9d9f62c743a4d56c6d5ebb475ea5d6ce3012f9fbe61e8e9b57179",
+        "passed": 22,
+        "suites": {
+          "TerminalEngineTest": {
+            "tests": 10,
+            "failures": [
+              "lostNativeInputAcknowledgmentKeepsOneActualWriteAndUnknownHistoryAfterReconciliation",
+              "lostOriginalOutputPublicationAcknowledgmentRetainsDurableCursorWithoutReplayOrRepair(String)[1]"
+            ],
+            "skipped": 0,
+            "reportSha256": "fec4209babf7e42286a299279292f6b0e06c533902c4c781e6f69d7856146a89"
+          },
+          "WorkflowExecutionTest": {
+            "tests": 14,
+            "failures": [],
+            "skipped": 0,
+            "reportSha256": "c35b4e48972d4d884bd44a8af116f66cae3ebae0c8b4f8bd92555268663fcf38"
+          }
+        }
+      },
+      {
+        "attempt": "write-01",
+        "startedAt": "2026-12-13T18:31:31.7666484+08:00",
+        "finishedAt": "2026-12-13T18:37:42.8676347+08:00",
+        "exitCode": 0,
+        "inputsUnchanged": true,
+        "sameTestIdentities": true,
+        "receiptSha256": "6812c84816a74e58e93be1169d3537a5b73881d7c48d5e358a28ae1ceb50e78d",
+        "logSha256": "af3447e88731b42ec24797dd58a278057de9f0becf94bc05cada7a16d5e64728",
+        "passed": 8,
+        "suites": {
+          "WorkspaceWriteEngineTest": {
+            "tests": 8,
+            "failures": [],
+            "skipped": 0,
+            "reportSha256": "6a32901cc44d47dbf667037536cfd6d803ee487d2633094ef474588055f57e57"
+          }
+        }
+      }
+    ],
+    "singleCompletePassingRun": false,
+    "allFailedSuitesPassedInLastRerun": false
   },
   "limitations": [
     "两款官方 Windows CLI 经测试转发启动器连接本地确定性服务，真实供应商和严格操作系统沙箱仍需验收。",
     "原生 Workflow 逐节点接续、根原生 SOURCE、最终有效配置和跨平台长期运行待验证。",
-    "完整核心和对应提交的三平台 CI 结果另行记录。"
-  ]
+    "本机第 03 批完整核心验证退出码 1，定向复验保留原时限。GitHub Actions 按原提交和三个作业的公开元数据核对。"
+  ],
+  "commitCI": {
+    "headSha": "55ae1ec2087f856fb8e47bc3ca95fc4c8b8ff695",
+    "runId": 49083505404,
+    "attempt": 1,
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/49083505404",
+    "conclusion": "success",
+    "successfulPlatforms": 3,
+    "evidence": "alpha75-ci-55ae1ec.json",
+    "evidenceSha256": "0ac813d5ea2dbc3d0dfcf63c0f27af2f0c1a629a4cf637705544f51a1a27ae50"
+  },
+  "followUpAt": "2026-12-13T18:38:18+08:00"
 }

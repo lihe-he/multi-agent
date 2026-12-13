@@ -54,7 +54,7 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
   const route = routes.find(r => r.id === routeId);
   const locks = { ...(lockRoute ? { routeId } : {}), ...(lockModel && route?.model ? { model: route.model } : {}),
     ...(lockEngine && route ? { engine: route.engine } : {}), ...(lockProvider && route?.provider ? { provider: route.provider } : {}) };
-  const workflowContext = projectId && route?.engine === 'API' ? { projectId, rootRoute: route, locks, routes } : null;
+  const workflowContext = projectId && route?.engine === 'API' ? { projectId, rootRoute: route, locks, routes, scope: lines(scope) } : null;
   const workflow = currentWorkflowSelection(workflowContext, reviewedWorkflow);
   const project = projects.find(p => p.id === projectId);
   const [bindingId, setBindingId] = useState('');

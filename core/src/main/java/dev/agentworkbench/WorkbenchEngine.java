@@ -386,9 +386,8 @@ public class WorkbenchEngine {
             if (!(body.get("expectedVersion") instanceof String) || !str(body, "expectedVersion").equals(version)) throw new ApiException(409, "原根现场已变化，请重新核对当前版本");
         }
         Map<String, Object> candidate = new LinkedHashMap<>(task), contract = new LinkedHashMap<>(map(task, "contract")); candidate.put("contract", contract);
-        List<String> permissions = new ArrayList<>(strings(contract.get("permissions")));
-        if (bool(map(task, "collaboration"), "enabled", false) && !permissions.contains("delegate")) permissions.add("delegate");
-        if (!objects(map(task, "mcpAuthorization").get("bindings")).isEmpty() && !permissions.contains("mcp")) permissions.add("mcp"); contract.put("permissions", permissions);
+        List<String> permissions = WorkflowCatalog.selectionPermissions(task);
+        contract.put("permissions", permissions);
         Map<String, Object> snapshot = catalog.workflows().snapshot(candidate, map(body, "selection")); List<Map<String, Object>> plan = catalog.workflowPlan(snapshot);
         Map<String, Object> validation = new PlanValidator().validate(obj("stages", plan, "permissions", permissions, "maxRoles", 6, "inputs", List.of("contract")));
         if (!bool(validation, "valid", false)) throw new ApiException(409, "流程根门禁无法满足，请核对完成约定与授权");
@@ -1626,10 +1625,7 @@ public class WorkbenchEngine {
         else if (!Set.of("CANCELLED", "UNKNOWN").contains(status)) { status = "FAILED"; }
         Map<String, Object> evidence = obj("id", id(), "stage", stage, "kind", kind, "version", version, "command", command, "exitCode", num(result, "exitCode", -1),
             "output", catalog.redact(str(result, "output")), "status", status, "usage", result.getOrDefault("usage", obj()), "createdAt", now());
-        if (result.containsKey("nativeReceipt")) evidence.put("nativeReceipt", NativeCliReceipt.metadata(result.get("nativeReceipt")));
-        for (String field : List.of("stageInputRequired", "stageInputConsumed", "stageInputDigest")) {
-            if (result.containsKey(field)) evidence.put(field, result.get(field));
-        }
+        NativeCliReceipt.copyEvidence(result, evidence);
         return evidence;
     }
 

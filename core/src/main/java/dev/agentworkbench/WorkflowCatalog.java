@@ -23,7 +23,10 @@ import static dev.agentworkbench.Json.strings;
 final class WorkflowCatalog {
     private static final Set<String> EDIT_FIELDS = Set.of("id", "expectedVersion", "name", "projectId", "enabled", "dsl");
     private static final Set<String> VERSION_FIELDS = Set.of("definitionId", "version", "digest");
-    private static final Set<String> SELECTION_FIELDS = Set.of("definitionId", "version", "digest", "rootRouteVersion", "allowedRouteVersions", "allowedRouteIds");
+    private static final Set<String> READINESS_FIELDS = Set.of("definitionId", "version", "digest", "nodeRouteIds");
+    private static final Set<String> SELECTION_FIELDS = Set.of("definitionId", "version", "digest", "rootRouteVersion", "allowedRouteVersions",
+        "allowedRouteIds", "nodeRouteIds", "nodeRouteDigest");
+    private static final Set<String> NATIVE_CAPABILITIES = Set.of("read", "search", "write");
     private final ExecutionStore store;
     private final StageResourceCatalog stageResources;
     private final ObjectMapper mapper = new ObjectMapper();
@@ -125,9 +128,13 @@ final class WorkflowCatalog {
         Map<String, Object> previous = store.find("workflowDefinition", definitionId);
         int expected = expected(input, previous == null ? 0 : -1);
         if ((previous == null ? 0 : num(previous, "version", -1)) != expected) throw new ApiException(409, "Workflow 已变化，请刷新并核对版本");
-        String projectId = input.containsKey("projectId") ? str(input, "projectId") : previous == null ? "" : str(previous, "projectId");
         if (input.containsKey("projectId") && !(input.get("projectId") instanceof String)) throw new ApiException(400, "projectId 必须为项目身份文字");
-        if (!projectId.isBlank()) { identifier(input, "projectId"); store.get("project", projectId); }
+        Map<String, Object> owner = input.containsKey("projectId") || previous == null ? input : previous;
+        String projectId = str(owner, "projectId");
+        if (!projectId.isBlank()) {
+            identifier(owner, "projectId");
+            store.get("project", projectId);
+        }
         if (previous != null && !projectId.equals(str(previous, "projectId"))) throw new ApiException(409, "Workflow 的项目归属不能改写，请复制为新流程");
         String name = requiredText(input, "name", 160);
         Map<String, Object> normalized = WorkflowDsl.normalize(map(record));
@@ -173,8 +180,10 @@ final class WorkflowCatalog {
                     || routes.stream().anyMatch(route -> !(route instanceof String id) || id.isBlank() || id.length() > 100)) throw new ApiException(400, "流程数据发送路由需要明确身份清单");
         }
         Map<String, Integer> confirmed = confirmedRoutes(selection);
-        Map<String, Object> rootRoute = map(task, "routeSnapshot"), contract = map(task, "contract");
-        RoutePlan plan = resolveRoutes(task, version);
+        Map<String, Object> rootRoute = map(task, "routeSnapshot");
+        Map<String, String> nodeRouteIds = nodeRouteIds(selection, version);
+        if (nodeRouteIds.isEmpty() && selection.containsKey("nodeRouteDigest")) throw new ApiException(400, "节点路由摘要需要对应的节点选择");
+        RoutePlan plan = resolveRoutes(task, version, nodeRouteIds);
         if (!plan.rootBlocker().isEmpty()) throw new ApiException(409, plan.rootBlocker());
         if (selection.containsKey("rootRouteVersion") && positiveVersion(selection.get("rootRouteVersion")) != num(rootRoute, "version", -1)) {
             throw new ApiException(409, "根运行路由版本已变化，请重新检查流程路由");
@@ -188,17 +197,14 @@ final class WorkflowCatalog {
         if (!confirmed.keySet().equals(plan.extraRoutes().keySet()) || !confirmed.isEmpty() && (!selection.containsKey("rootRouteVersion") || !selection.containsKey("digest"))) {
             throw new ApiException(409, "流程版本或发送路由清单已变化，请重新检查并确认");
         }
-        Map<String, Object> root = obj("capabilities", AgentPermissions.capabilities(contract.get("permissions")),
-            "readScopeLayers", List.of(List.of("**")), "writeScopeLayers", List.of(AgentPermissions.scope(contract.get("scope"))));
+        if (!nodeRouteIds.isEmpty() && !nodeRouteDigest(task, version, nodeRouteIds, plan).equals(selection.get("nodeRouteDigest"))) {
+            throw new ApiException(409, "节点路由选择缺少匹配的确认摘要，请重新检查节点接收者和修改范围");
+        }
         List<Map<String, Object>> bindings = new ArrayList<>();
         for (NodeRoute resolved : plan.nodes()) {
             Map<String, Object> node = resolved.node(), actor = resolved.actor(), route = resolved.route();
-            Map<String, Object> permissions = AgentPermissions.narrow(root, actor, obj("capabilities", node.get("permissions"), "scope", node.get("scope")));
-            List<String> actual = new ArrayList<>(strings(permissions.get("capabilities")));
-            if (!bool(map(task, "collaboration"), "enabled", false)) actual.remove("delegate");
-            if (objects(map(task, "mcpAuthorization").get("bindings")).isEmpty()) actual.remove("mcp");
-            permissions.put("capabilities", actual);
-            if (!actual.contains("read")) throw new ApiException(403, "节点没有根授权允许的读取能力");
+            Map<String, Object> permissions = resolved.permissions();
+            if (!AgentPermissions.has(permissions, "read")) throw new ApiException(403, "节点没有根授权允许的读取能力");
             Map<String, Object> binding = obj("nodeId", node.get("id"), "actor", actor, "routeSnapshot", new LinkedHashMap<>(route), "permissions", permissions);
             List<String> resourceIds = resources(node);
             if (!resourceIds.isEmpty()) {
@@ -223,8 +229,12 @@ final class WorkflowCatalog {
     }
 
     private Map<String, Object> readinessLocked(Map<String, Object> task, Map<String, Object> selection) {
-        if (!selection.keySet().equals(VERSION_FIELDS)) throw new ApiException(400, "流程路由检查需要固定版本及摘要");
-        RoutePlan plan = resolveRoutes(task, selectedVersion(task, selection));
+        if (!selection.keySet().equals(VERSION_FIELDS) && !selection.keySet().equals(READINESS_FIELDS)) {
+            throw new ApiException(400, "流程路由检查需要固定版本及摘要");
+        }
+        Map<String, Object> version = selectedVersion(task, selection);
+        Map<String, String> nodeRouteIds = nodeRouteIds(selection, version);
+        RoutePlan plan = resolveRoutes(task, version, nodeRouteIds);
         List<String> blockers = new ArrayList<>();
         if (!plan.rootBlocker().isEmpty()) blockers.add(plan.rootBlocker());
         List<Map<String, Object>> nodes = new ArrayList<>();
@@ -234,7 +244,11 @@ final class WorkflowCatalog {
             List<String> nodeBlockers = new ArrayList<>();
             if (!resolved.blocker().isEmpty()) nodeBlockers.add(resolved.blocker());
             Map<String, Object> preview = obj("id", node.get("id"), "title", node.get("title"), "inputs", inputs,
-                "rootInputs", inputs.stream().filter(WorkflowDsl.ROOT_INPUTS::contains).toList(), "blockers", nodeBlockers);
+                "rootInputs", inputs.stream().filter(WorkflowDsl.ROOT_INPUTS::contains).toList(), "blockers", nodeBlockers,
+                "nativeRouteSelectable", resolved.nativeRouteSelectable());
+            if (resolved.nativeRouteSelectable()) {
+                preview.put("nativeRouteNote", "原生 CLI 需要文件读写和搜索权限。根验证阶段执行必要的验证命令。委派和固定 MCP 动作仅供已获授权的 API 节点使用。");
+            }
             List<String> resourceIds = resources(node);
             if (!resourceIds.isEmpty()) {
                 preview.putAll(obj("resources", List.of(), "resourceScope", "WORKFLOW_NODE_ATTEMPT"));
@@ -247,8 +261,10 @@ final class WorkflowCatalog {
             if (resolved.route() != null) preview.put("route", routeIdentity(resolved.route()));
             nodes.add(preview);
         }
-        return obj("rootRoute", routeIdentity(map(task, "routeSnapshot")), "blockers", blockers, "nodes", nodes,
+        Map<String, Object> result = obj("rootRoute", routeIdentity(map(task, "routeSnapshot")), "blockers", blockers, "nodes", nodes,
             "extraRoutes", plan.extraRoutes().values().stream().map(this::routeIdentity).toList());
+        if (!nodeRouteIds.isEmpty()) result.put("nodeRouteDigest", nodeRouteDigest(task, version, nodeRouteIds, plan));
+        return result;
     }
 
     private Map<String, Object> selectedVersion(Map<String, Object> task, Map<String, Object> selection) {
@@ -261,31 +277,118 @@ final class WorkflowCatalog {
         return version;
     }
 
-    private RoutePlan resolveRoutes(Map<String, Object> task, Map<String, Object> version) {
+    private Map<String, String> nodeRouteIds(Map<String, Object> selection, Map<String, Object> version) {
+        if (!selection.containsKey("nodeRouteIds")) return Map.of();
+        if (!(selection.get("nodeRouteIds") instanceof Map<?, ?> requested) || requested.size() > 64) {
+            throw new ApiException(400, "节点路由需要至多 64 项节点到路由的对应关系");
+        }
+        Map<String, Map<String, Object>> nodes = WorkflowDsl.byId(objects(map(version, "dsl").get("nodes")));
+        Map<String, String> selected = new LinkedHashMap<>();
+        for (var entry : requested.entrySet()) {
+            if (!(entry.getKey() instanceof String nodeId) || !nodes.containsKey(nodeId)) throw new ApiException(400, "所选流程版本中没有对应节点");
+            if (!(entry.getValue() instanceof String routeId) || routeId.isBlank() || routeId.length() > 100 || routeId.indexOf('\0') >= 0) {
+                throw new ApiException(400, "节点路由需要明确的路由身份");
+            }
+            selected.put(nodeId, routeId);
+        }
+        return selected;
+    }
+
+    /**
+     * 发送确认同时绑定节点归属，避免同一批接收路由之间交换节点后复用原确认。
+     */
+    private String nodeRouteDigest(Map<String, Object> task, Map<String, Object> version, Map<String, String> nodeRouteIds, RoutePlan plan) {
+        Map<String, Object> root = map(task, "routeSnapshot");
+        Map<String, String> recipients = new LinkedHashMap<>();
+        for (NodeRoute resolved : plan.nodes()) {
+            recipients.put(str(resolved.node(), "id"), resolved.route() == null ? "" : str(resolved.route(), "id"));
+        }
+        Map<String, Integer> extraVersions = new LinkedHashMap<>();
+        plan.extraRoutes().forEach((routeId, route) -> extraVersions.put(routeId, num(route, "version", -1)));
+        return WorkflowDsl.digest(obj("projectId", task.get("projectId"), "scope", AgentPermissions.scope(map(task, "contract").get("scope")),
+            "definitionId", version.get("definitionId"), "version", version.get("version"), "digest", version.get("digest"),
+            "rootRouteId", root.get("id"), "rootRouteVersion", root.get("version"), "allowedRouteVersions", extraVersions,
+            "nodeRouteIds", nodeRouteIds, "recipients", recipients), mapper);
+    }
+
+    /**
+     * 创建和换版按当前已确认的协作与 MCP 授权计算根能力。
+     */
+    static List<String> selectionPermissions(Map<String, Object> task) {
+        List<String> permissions = new ArrayList<>(strings(map(task, "contract").get("permissions")));
+        permissions.removeAll(List.of("delegate", "mcp"));
+        if (bool(map(task, "collaboration"), "enabled", false)) permissions.add("delegate");
+        if (!objects(map(task, "mcpAuthorization").get("bindings")).isEmpty()) permissions.add("mcp");
+        return permissions;
+    }
+
+    /**
+     * 任务沿用固定职责版本，启停状态和项目归属以当前发布的职责为准。
+     */
+    boolean actorAvailable(String definitionId, String projectId) {
+        Map<String, Object> live = store.find("agentDefinition", definitionId);
+        if (live == null || !bool(live, "enabled", false)) return false;
+        String owner = str(live, "projectId");
+        return owner.isBlank() || owner.equals(projectId);
+    }
+
+    private RoutePlan resolveRoutes(Map<String, Object> task, Map<String, Object> version, Map<String, String> nodeRouteIds) {
         Map<String, Object> root = map(task, "routeSnapshot"), locks = map(task, "locks");
         String rootId = str(root, "id"), projectId = str(task, "projectId");
         Map<String, Object> liveRoot = store.find("route", rootId);
+        String rootBlocker = routeBlocker(root, liveRoot, locks, false);
+        Map<String, Object> rootPermissions = obj("capabilities", AgentPermissions.capabilities(selectionPermissions(task)),
+            "readScopeLayers", List.of(List.of("**")), "writeScopeLayers", List.of(AgentPermissions.scope(map(task, "contract").get("scope"))));
         Map<String, Map<String, Object>> routes = new LinkedHashMap<>(), extraRoutes = new LinkedHashMap<>();
         List<NodeRoute> nodes = new ArrayList<>();
         for (Map<String, Object> node : objects(map(version, "dsl").get("nodes"))) {
-            Map<String, Object> actor = actor(version, node), live = store.find("agentDefinition", str(actor, "id"));
-            if (live == null || !bool(live, "enabled", false) || !str(live, "projectId").isBlank() && !projectId.equals(str(live, "projectId"))) {
-                nodes.add(new NodeRoute(node, actor, null, "节点职责已停用或项目归属变化"));
+            Map<String, Object> actor = actor(version, node);
+            if (!actorAvailable(str(actor, "id"), projectId)) {
+                nodes.add(new NodeRoute(node, actor, null, Map.of(), false, "节点职责已停用或项目归属变化"));
                 continue;
             }
-            String routeId = str(actor, "routeId");
+            Map<String, Object> permissions = AgentPermissions.narrow(rootPermissions, actor, obj("capabilities", node.get("permissions"), "scope", node.get("scope")));
+            Map<String, Object> nativePermissions = new LinkedHashMap<>(permissions);
+            nativePermissions.put("capabilities", strings(permissions.get("capabilities")).stream().filter(NATIVE_CAPABILITIES::contains).toList());
+            String nativeBlocker = nativeNodeBlocker(node, actor, nativePermissions);
+            String nodeId = str(node, "id"), routeId = nodeRouteIds.getOrDefault(nodeId, str(actor, "routeId"));
+            boolean nativeSelected = nodeRouteIds.containsKey(nodeId);
             boolean rootRecipient = routeId.isBlank() || routeId.equals(rootId);
             if (!rootRecipient && !routes.containsKey(routeId)) routes.put(routeId, store.find("route", routeId));
             Map<String, Object> route = rootRecipient ? root : routes.get(routeId);
-            nodes.add(new NodeRoute(node, actor, route, routeBlocker(route, rootRecipient ? liveRoot : route, locks)));
+            String blocker = nativeSelected && !nativeBlocker.isEmpty() ? nativeBlocker : routeBlocker(route, rootRecipient ? liveRoot : route, locks, nativeSelected);
+            nodes.add(new NodeRoute(node, actor, route, nativeSelected ? nativePermissions : permissions,
+                nativeBlocker.isEmpty() && rootBlocker.isEmpty(), blocker));
             if (!rootRecipient && route != null) extraRoutes.put(routeId, route);
         }
-        return new RoutePlan(routeBlocker(root, liveRoot, locks), nodes, extraRoutes);
+        return new RoutePlan(rootBlocker, nodes, extraRoutes);
     }
 
-    private String routeBlocker(Map<String, Object> route, Map<String, Object> current, Map<String, Object> locks) {
+    /**
+     * 原生实现节点按实际绑定的读写范围运行，平台验证命令由根阶段执行。
+     */
+    static String nativeNodeBlocker(Map<String, Object> node, Map<String, Object> actor, Map<String, Object> permissions) {
+        if (!"IMPLEMENT".equals(node.get("kind"))) return "只有实现节点可以选择原生 CLI";
+        if (!(actor.get("routeId") instanceof String routeId) || !routeId.isBlank()) return "节点职责已固定路由，不能改用原生 CLI";
+        // 两款原生 CLI 的文件工具均能搜索，缺少任一授权时只能沿用 API 路由。
+        if (!strings(permissions.get("capabilities")).containsAll(NATIVE_CAPABILITIES)) return "原生 CLI 需要实际读取、搜索和写入能力";
+        for (String kind : List.of("read", "write")) {
+            if (!(permissions.get(kind + "ScopeLayers") instanceof List<?> layers) || layers.isEmpty()
+                    || layers.stream().anyMatch(layer -> !(layer instanceof List<?>)) || !AgentPermissions.unrestricted(permissions, kind)) {
+                return "原生 CLI 需要任务、职责和节点的读写范围均覆盖整个项目（** 或 .）";
+            }
+        }
+        if (AgentPermissions.has(permissions, "delegate") || AgentPermissions.has(permissions, "mcp")) return "原生 CLI 节点不支持实际委派或 MCP 授权";
+        if (AgentPermissions.has(permissions, "verify")) return "原生 CLI 节点的验证命令须由根验证阶段执行";
+        return "";
+    }
+
+    private String routeBlocker(Map<String, Object> route, Map<String, Object> current, Map<String, Object> locks, boolean nativeSelected) {
         if (route == null || current == null || !bool(current, "enabled", false)) return "运行路由已停用或不存在";
-        if (!"API".equals(str(route, "engine"))) return "此流程阶段需要支持逐请求记录的 API 路由，原生 CLI 阶段暂不可用";
+        if (nativeSelected) {
+            if (!Set.of("CODEX", "CLAUDE").contains(str(route, "engine"))) return "节点路由仅支持 CODEX 或 CLAUDE 原生 CLI";
+            if (bool(route, "requireOsSandbox", false) && !"ALLOW".equals(route.get("osSandboxNetwork"))) return "原生 CLI 路由的严格沙箱禁止网络访问";
+        } else if (!"API".equals(str(route, "engine"))) return "流程根路由和默认节点需要 API 路由，原生 CLI 仅可按实现节点明确选择";
         if (!BudgetPolicy.matchesLocks(route, locks)) return "运行路由不符合根锁定";
         return "";
     }
@@ -312,7 +415,8 @@ final class WorkflowCatalog {
         return version.intValue();
     }
 
-    private record NodeRoute(Map<String, Object> node, Map<String, Object> actor, Map<String, Object> route, String blocker) { }
+    private record NodeRoute(Map<String, Object> node, Map<String, Object> actor, Map<String, Object> route,
+                             Map<String, Object> permissions, boolean nativeRouteSelectable, String blocker) { }
     private record RoutePlan(String rootBlocker, List<NodeRoute> nodes, Map<String, Map<String, Object>> extraRoutes) { }
 
     String snapshotDigest(Map<String, Object> snapshot) {

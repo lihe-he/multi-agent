@@ -1,6 +1,6 @@
 # Workflow 协议（alpha.25 起）
 
-本文说明 `0.2.0-alpha.25` 的版本化流程定义、候选发布、节点运行、内部阶段输入桥和导出边界。该增量提供本地 API 模型路由的基础 DAG 路径及原调用限定的只读输入投影；M0–M3 的完整产品退出条件、真实原生 CLI 混合执行及三端发行验收仍未完成。
+本文说明版本化流程定义、候选发布、节点运行、阶段输入桥和导出边界。alpha.25 引入 API 流程的只读输入投影。alpha.76 起，API 根任务可以按实现节点选择 Codex 或 Claude Code，交接命名产物与授权文件。DSL 和 Worker 协议版本均为 `1`。[开源依据与验证边界](research/native-workflow-stage-handoffs-2026-12-13.md)
 
 alpha.33 补充节点单次调用上限和 API 上下文压缩规则；不改变既有 DSL 版本、固定输入投影或历史节点尝试。
 
@@ -36,7 +36,7 @@ DSL v1 节点可选 `resources`，引用用户明确登记的稳定 UUID，每�
 
 节点的私有 Worker 调用可以在输入准备、原领取和工作区写入归属全部建立后取得短期 `stage_` Bearer。`POST /api/mcp/stage-input/{id}` 只接受固定 MCP 协议的 `initialize`、`ping`、`tools/list` 和 `tools/call`；工具清单只有只读 `stage_input`。每次握手、调用和 GET 方法检查都会重新核验原任务、流程代次、节点尝试、AgentRun、输入准备 ACK、Worker 领取、权限、工作区写入身份、授权版本和输入摘要。返回值仅包含白名单身份、节点描述、声明输入及脱敏仓库规则。
 
-令牌在正常收尾、取消、超时、领取失效、输入或权限投影变化、Worker 失联以及核心重启后均失效；令牌本身不能替代原领取或扩大项目、管理或其他阶段授权。`arguments` 可省略，也可以显式为空对象；非空或非对象参数、额外字段、其他工具名和不适用令牌都会拒绝。alpha.25 的桥仍未由 Worker 启动真实 Codex/Claude CLI 消费，因此不声称原生 CLI、配置层合并、外部沙箱或供应商 MCP 兼容性已经验收。
+令牌在正常收尾、取消、超时、领取失效、输入或权限投影变化、Worker 失联以及核心重启后均失效。`arguments` 可省略或显式为空对象。非空或非对象参数、额外字段、其他工具名和不适用令牌都会被拒绝。原生会话的标准输入只含固定引导。`tools/call` 返回逐值脱敏的资料后，核心按本次输入摘要核对消费回执。仅握手或列出工具无法通过完成检查。
 
 ## 定义与版本
 
@@ -50,11 +50,15 @@ Workflow 使用版本 `1` 的 JSON DSL，仅接受 `dslVersion`、根输入、`m
 
 ## 路由检查与发送确认
 
-`POST /api/workflows/readiness` 在任务创建前接收 `projectId`、`routeId`、可选的 `locks`，以及仅含 `definitionId`、正整数 `version` 和 `digest` 的 `selection`。`POST /api/tasks/{id}/workflow-readiness` 接收同样的三个流程版本字段，使用该任务已经固定的项目、根路由快照和锁定。两种检查返回根路由、节点接收路由、声明输入及其中的根输入、额外路由和阻塞原因；返回路由身份包含版本、引擎、供应商、模型和 API 地址，不返回 API 密钥、任务目标、上下文内容或节点产物。
+`POST /api/workflows/readiness` 在任务创建前接收 `projectId`、`routeId`、可选的 `locks` 和 `scope`，以及 `selection`。`POST /api/tasks/{id}/workflow-readiness` 使用任务已固定的项目、根路由快照、锁定和修改范围。两种预检的流程选择都要求 `definitionId`、正整数 `version` 和 `digest`，可加 `nodeRouteIds` 指定原生实现节点的路由。结果提供根路由、节点接收路由、声明输入及其中的根输入、额外路由和阻塞原因。路由身份含版本、引擎、供应商、模型和 API 地址。
 
-检查和最终选择使用同一路由解析逻辑：空职责路由或显式引用根路由的节点使用根快照，其余节点读取明确的额外路由版本；职责须仍启用且属于当前项目或全局。原生 CLI、停用或缺失路由及不符合根锁定的组合有明确阻塞。检查只读取本地记录，不运行探针、模型或工具，不产生授权和任务快照；无阻塞也不证明凭据、实际端点兼容性或最终权限交集已经验证。创建或替换任务流程时仍须执行完整门禁。
+根与默认节点使用 API。职责路由为空或显式引用根路由时使用根快照，其他固定职责路由按明确版本读取。职责须启用且属于当前项目或全局。只读预检核对本地记录，创建或替换任务流程时复核实际授权。凭据和端点兼容性由执行阶段核对。
 
-新的流程选择使用以下结构，`allowedRouteVersions` 必须与实际额外接收者一一对应，不能多报、少报或使用过期版本：
+`nodes[].nativeRouteSelectable` 表明该节点能否选择原生引擎，可选时 `nativeRouteNote` 说明权限要求。仅职责路由为空的 `IMPLEMENT` 节点可选。任务、职责和节点的权限交集须包含 `read`、`search`、`write`，每层读写范围须覆盖整个项目（`**` 或 `.`）。候选路由必须启用、符合根锁定且引擎为 `CODEX` 或 `CLAUDE`。严格系统沙箱需要 `osSandboxNetwork=ALLOW` 以连接阶段输入服务。原生绑定仅授予上述文件权限。根阶段执行必要验证命令，委派和固定 MCP 动作由获授权的 API 节点执行。
+
+显式选择原生节点时，预检返回 `nodeRouteDigest`，绑定项目、修改范围、流程版本及摘要、根路由及版本、各节点接收者和额外路由版本。提交时携带相同的 `nodeRouteIds` 和预检返回的 `nodeRouteDigest`。交换两个节点的接收者也须重新预检并确认。纯 API 流程省略这两个字段。
+
+下例将 `implement` 节点交给路由 `codex-local`。实际提交时替换流程和节点摘要，`allowedRouteVersions` 须与全部额外接收者一一对应。
 
 ```json
 {
@@ -62,8 +66,12 @@ Workflow 使用版本 `1` 的 JSON DSL，仅接受 `dslVersion`、根输入、`m
   "version": 2,
   "digest": "the-selected-version-digest",
   "rootRouteVersion": 3,
+  "nodeRouteIds": {
+    "implement": "codex-local"
+  },
+  "nodeRouteDigest": "the-digest-returned-by-readiness",
   "allowedRouteVersions": {
-    "explicit-alternate-route": 5
+    "codex-local": 5
   }
 }
 ```
@@ -82,7 +90,11 @@ Workflow 使用版本 `1` 的 JSON DSL，仅接受 `dslVersion`、根输入、`m
 
 每个节点仍接收固定的节点目标、职责说明、节点验收和终止条件、实际权限，以及适用的固定仓库规则。仓库规则是平台从 `AGENTS.md` 建立的专用 `project-rules` 条目，单独提供来源、版本和内容，不提供宿主绝对 `sourcePath`；即使未声明 `context` 也会提供，声明上下文时不重复该规则。普通 `RULE` 类型项目记忆不是这项强制规则，仍需声明 `context` 才会自动注入。路由确认应同时披露这项共同资料和相应节点声明的可选资料。
 
-声明输入控制的是平台主动组装的提示资料，不是独立的数据隔离沙箱。被授权的文件读取和检索仍按实际权限交集执行，祖先文件准备仍按既有范围处理；允许的团队消息、副 Agent 和声明祖先输出也可能携带此前获得的资料。节点输出保留原来源，不因转述成为更高权限或更强证据。本次交接调整不移除已有文件、团队或固定 MCP 权限，也不新增原生 CLI 或任务限定 MCP 桥接。
+声明输入限定平台自动提供的文字资料。`WORKFLOW_INPUTS` 按实际授权合并祖先文件，原生实现节点可以读取整个隔离工作区。允许的团队消息、副 Agent 和声明祖先输出也可能携带此前获得的资料。节点输出保留原来源，转述沿用原证据边界。
+
+每次原生尝试按一次 `CLI_SESSION` 计入根开发预算，模型、进程和路由容量持有至会话收尾。CLI 内部调用次数、令牌量和费用记为未知。原生节点输出 `[NEEDS_EVIDENCE]` 时进入 `WAITING_INPUT`，补充资料后继续执行会建立新的尝试。API 节点的只读追加核查规则见上文。
+
+完成和复用原生节点时，核心逐项核对任务、流程代次、节点尝试、AgentRun、请求、原 Worker、租约、操作类型、阶段输入消费、结果版本和证据。职责的启用状态和项目归属在入队、会话执行和读取阶段输入时复核。进程及已观察后代确认退出、管道完整且退出码为零时，缺少结构化终态或消费证明的会话单独保留 `UNKNOWN`，同一 Worker 上的其他会话可继续执行。
 
 写入节点的变更经过版本核对后才整合到根现场。流程只是阶段编排，不能跳过根任务既有的必要验证、独立审查或人工验收。成功节点通过原输入、请求、证据、Worker 租约、现场版本和摘要复核后才能在同一流程恢复时复用；新的尝试沿用根预算并获得新的尝试编号。
 
@@ -118,7 +130,7 @@ Workflow 使用版本 `1` 的 JSON DSL，仅接受 `dslVersion`、根输入、`m
 
 ## 未完成验收
 
-alpha.25 不代表流程调度完整满足计划书 M2：远程 Worker 节点、跨核心持久租约/资源等待环、Worker 消费 `stageInputBridge` 的原生 CLI 阶段、真实 Codex/Claude CLI 配置与工具兼容性、全平台发行验收、长期负载、完整数据库备份恢复及 F01–F21 整体退出条件仍需单独完成。开发期的固定版本 OSS 参考、内容校验记录见任务运行目录，不进入产品依赖。
+alpha.76 已在 Windows 通过本地确定性服务使用官方 Codex 和 Claude Code 完成混合流程。真实供应商、最终有效 MCP 配置与用户环境、跨系统严格沙箱、远程 Worker、跨核心持久租约与资源等待环、长期负载、数据库备份恢复、全平台发行和 F01–F21 整体退出仍待验收。[alpha.76 验收记录](qa/alpha76-native-workflow-stage-input-win32.json)
 
 2026-11-20 的路由检查、版本确认及提示输入调整已由本机 Windows 清洁核心 **633 项（623 通过、10 项条件跳过）**、`WorkflowExecutionTest` 8/8、生产 UI **272/272** 和最终 alpha.24 Jar 本机协议 **33/33** 覆盖；本机 JAR/class 逐字节核对通过。命令、逐套件报告、跳过项与源码、build、UI、Jar 摘要见[alpha.24 本机验收回执](./qa/alpha24-workflow-route-inputs-win32.json)。准确实现提交 `26b8ded` 的三端 CI 首次运行成功，每端核心 633 项零失败/错误、Workflow 执行 8/8、生产 UI 272/272、实际 Jar 协议 33/33，平台跳过、发行步骤及 artifact 元数据限定见[CI 终态回执](./qa/alpha24-ci-final-26b8ded.json)。真实 CLI/外部服务及完整 M2 尚未验收；固定开源来源和实施边界见[研究记录](./research/workflow-route-inputs-2026-11-20.md)。
 

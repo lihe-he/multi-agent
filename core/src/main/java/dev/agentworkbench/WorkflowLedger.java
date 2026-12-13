@@ -3,6 +3,7 @@ package dev.agentworkbench;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.mcp.McpManager;
 import dev.agentworkbench.mcp.McpTaskPolicy;
+import dev.agentworkbench.runtime.NativeCliReceipt;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -90,6 +91,9 @@ final class WorkflowLedger {
             Map<String, Object> binding = catalog.binding(map(task, "workflow"), str(node, "id")), actor = map(binding, "actor"), route = map(binding, "routeSnapshot");
             Map<String, Object> declared = WorkflowDsl.byId(objects(map(map(task, "workflow"), "dsl").get("nodes"))).get(str(node, "id"));
             if (declared == null || !WorkflowDsl.digest(declared, mapper).equals(WorkflowDsl.digest(node, mapper))) throw new ApiException(409, "节点内容不属于任务固定流程");
+            if (!catalog.actorAvailable(str(actor, "id"), str(task, "projectId"))) throw new ApiException(409, "节点职责已停用或项目归属变化");
+            boolean nativeCli = !"API".equals(str(route, "engine"));
+            if (nativeCli) WorkflowStageInputs.requireNativeBinding(task, node, binding, store.find("route", str(route, "id")));
             int number = num(state, "attempt", 0) + 1, sequence = num(workflow, "nodeSequence", 0) + 1;
             String attemptId = id(), agentId = id(), stage = "workflow-node-" + str(node, "id");
             Map<String, Object> attempt = obj("id", attemptId, "protocolVersion", 1, "taskId", task.get("id"), "projectId", task.get("projectId"),
@@ -104,8 +108,8 @@ final class WorkflowLedger {
                 "permissions", binding.get("permissions"), "readOnly", !AgentPermissions.has(map(binding, "permissions"), "write"), "scope", node.get("scope"),
                 "definitionId", actor.get("id"), "definitionVersion", actor.get("version"), "workflowRunId", runId, "workflowNodeId", node.get("id"),
                 "workflowNodeAttemptId", attemptId, "workflowAncestorNodeIds", ancestors, "routeId", route.get("id"), "routeVersion", route.get("version"),
-                "routeName", route.get("name"), "engine", "API", "model", route.get("model"), "provider", route.get("provider"),
-                "reserved", false, "calls", 0, "callUnit", "API_REQUEST", "usage", obj("cost", "UNKNOWN"));
+                "routeName", route.get("name"), "engine", route.get("engine"), "model", route.get("model"), "provider", route.get("provider"),
+                "reserved", false, "calls", 0, "callUnit", nativeCli ? "CLI_SESSION" : "API_REQUEST", "usage", obj("cost", "UNKNOWN"));
             store.fixSharedModelCapacity(agent, route);
             ExecutionStore.copyTaskExecutionSource(attempt, task); ExecutionStore.copyTaskExecutionSource(agent, task);
             state.putAll(obj("state", "WAITING_RESOURCE", "attempt", number, "attemptId", attemptId, "agentRunId", agentId));
@@ -170,7 +174,7 @@ final class WorkflowLedger {
             }
             if ("SUCCEEDED".equals(state)) {
                 if (!unresolvedMcpDependency(attempt).isEmpty()) throw new ApiException(409, "节点仍有未解决的固定 MCP 动作");
-                proof(attempt, false);
+                proof(workflow, attempt, false);
                 attempt.putAll(obj("evidenceId", agent.get("evidenceId"), "resultVersion", agent.get("resultVersion"), "proofDigest", proofDigest(attempt)));
                 nodeState.remove("mcpDependency");
                 nodeState.remove("mcpBusinessError");
@@ -292,7 +296,8 @@ final class WorkflowLedger {
     Map<String, Object> completed(String runId, String nodeId) {
         Map<String, Object> workflow = current(runId), state = map(map(workflow, "nodes"), nodeId);
         if (!"SUCCEEDED".equals(str(state, "state"))) throw new ApiException(409, "流程节点未完成：" + nodeId);
-        Map<String, Object> attempt = store.get("workflowNodeAttempt", str(state, "attemptId")); proof(attempt, true);
+        Map<String, Object> attempt = store.get("workflowNodeAttempt", str(state, "attemptId"));
+        proof(workflow, attempt, true);
         if (!runId.equals(str(attempt, "workflowRunId")) || !nodeId.equals(str(attempt, "nodeId"))
                 || !str(workflow, "inputDigest").equals(str(attempt, "inputDigest")) || !str(state, "agentRunId").equals(str(attempt, "agentRunId"))) throw new ApiException(409, "完成节点引用不属于原流程、输入或节点");
         validateAttempt(attempt);
@@ -406,13 +411,18 @@ final class WorkflowLedger {
         store.requireActiveTaskExecution(task, task);
     }
 
-    private void proof(Map<String, Object> attempt, boolean ended) {
+    private void proof(Map<String, Object> workflow, Map<String, Object> attempt, boolean ended) {
+        Map<String, Object> task = store.get("task", str(attempt, "taskId"));
         Map<String, Object> agent = store.get("agentRun", str(attempt, "agentRunId"));
         Map<String, Object> evidence = store.find("evidence", str(agent, "evidenceId"));
-        Map<String, Object> node = map(attempt, "node"), binding = catalog.binding(map(store.get("task", str(attempt, "taskId")), "workflow"), str(attempt, "nodeId"));
+        Map<String, Object> node = map(attempt, "node"), binding = catalog.binding(map(task, "workflow"), str(attempt, "nodeId"));
         Map<String, Object> route = map(binding, "routeSnapshot");
         List<Map<String, Object>> requests = store.list("modelRequest").stream().filter(request -> str(agent, "id").equals(str(request, "agentRunId"))).toList();
-        if ((ended && !"SUCCEEDED".equals(str(agent, "state"))) || !str(attempt, "workflowRunId").equals(str(agent, "workflowRunId"))
+        if (ended && (!"SUCCEEDED".equals(str(agent, "state")) || !"SUCCEEDED".equals(str(attempt, "state"))
+                || !str(agent, "evidenceId").equals(attempt.get("evidenceId")) || !str(agent, "resultVersion").equals(attempt.get("resultVersion")))) {
+            throw new ApiException(409, "已完成节点指向的成果版本或证据与原运行不一致");
+        }
+        if (!str(attempt, "workflowRunId").equals(str(agent, "workflowRunId"))
                 || !str(attempt, "id").equals(str(agent, "workflowNodeAttemptId")) || evidence == null || !"PASSED".equals(str(evidence, "status"))
                 || !str(agent, "id").equals(str(evidence, "agentRunId")) || !str(attempt, "inputVersion").equals(str(evidence, "inputVersion"))
                 || str(agent, "resultVersion").isBlank() || !str(agent, "resultVersion").equals(str(evidence, "resultVersion"))
@@ -433,12 +443,58 @@ final class WorkflowLedger {
                 || !str(agent, "id").equals(str(operation, "agentRunId")) || !str(evidence, "id").equals(str(operation, "evidenceId"))
                 || !"RELEASED".equals(str(lease, "state")) || !"CONFIRMED".equals(str(lease, "stopState"))
                 || !str(operation, "id").equals(str(lease, "operationId")) || !str(evidence, "workerId").equals(str(lease, "workerId"))) throw new ApiException(409, "节点缺少原 Worker 完整执行回执");
+        if (!"API".equals(str(route, "engine"))) {
+            requireNativeProof(agent, requests, evidence, operation, lease);
+            String projectId = str(task, "projectId");
+            for (Map<String, Object> source : List.of(workflow, attempt, agent, requests.getFirst(), lease)) {
+                if (projectId.isBlank() || !projectId.equals(source.get("projectId")) || !str(task, "id").equals(source.get("taskId"))) {
+                    throw new ApiException(409, "原生会话的项目或任务归属不一致");
+                }
+            }
+        }
         for (String key : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId")) if (!str(attempt, key).equals(str(agent, key))
                 || !str(attempt, key).equals(str(evidence, key)) || requests.stream().anyMatch(request -> !str(attempt, key).equals(str(request, key)))) throw new ApiException(409, "节点原根执行来源不完整");
         Map<String, Object> inputs = store.get("operation", str(attempt, "inputOperationId"));
         if (!"ACKNOWLEDGED".equals(str(inputs, "state")) || !"WORKFLOW_INPUTS".equals(str(inputs, "kind"))
                 || !str(agent, "id").equals(str(inputs, "agentRunId")) || !str(attempt, "inputVersion").equals(str(inputs, "inputVersion"))
                 || !str(attempt, "baseWorkspace").equals(str(inputs, "baseWorkspace"))) throw new ApiException(409, "节点原输入准备回执不完整");
+    }
+
+    /**
+     * 原生节点每次尝试只允许一个完整会话。请求与成果必须来自同一次领取并确认消费了同一份输入。
+     */
+    private void requireNativeProof(Map<String, Object> agent, List<Map<String, Object>> requests, Map<String, Object> evidence,
+                                    Map<String, Object> operation, Map<String, Object> lease) {
+        if (requests.size() != 1 || !"CLI_SESSION".equals(agent.get("callUnit"))) throw new ApiException(409, "原生节点缺少唯一的 CLI 会话");
+        Map<String, Object> request = requests.getFirst();
+        String engine = str(agent, "engine");
+        if (!Set.of("CODEX", "CLAUDE").contains(engine) || !engine.equals(request.get("engine"))
+                || !str(agent, "model").equals(str(request, "model")) || !"CLI_SESSION".equals(request.get("unit"))
+                || !"CLI_SESSION".equals(request.get("requestKind")) || !str(agent, "id").equals(lease.get("agentRunId"))
+                || !"operation".equals(lease.get("operationKind")) || !"WORKFLOW_MODEL".equals(lease.get("operationType"))
+                || !str(agent, "inputVersion").equals(operation.get("inputVersion"))) {
+            throw new ApiException(409, "原生会话来源与固定执行不一致");
+        }
+        for (String field : List.of("taskId", "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId")) {
+            String expected = str(agent, field);
+            if (expected.isBlank() || !expected.equals(operation.get(field)) || !expected.equals(lease.get(field))) {
+                throw new ApiException(409, "原生会话操作或领取偏离原任务和节点尝试");
+            }
+        }
+        for (Map<String, Object> source : List.of(agent, request, evidence, operation)) {
+            if (!str(lease, "id").equals(source.get("workerLeaseId")) || !str(lease, "workerId").equals(source.get("workerId"))
+                    || num(lease, "epoch", -1) != num(source, "workerEpoch", -2)) throw new ApiException(409, "原生会话的 Worker 领取不一致");
+        }
+        Map<String, Object> receipt = NativeCliReceipt.metadata(evidence.get("nativeReceipt"));
+        if (!receipt.equals(NativeCliReceipt.metadata(request.get("nativeReceipt"))) || !engine.equals(receipt.get("engine"))
+                || !"SUCCEEDED".equals(receipt.get("executionState")) || !"SUCCEEDED".equals(receipt.get("processState"))
+                || num(receipt, "processExitCode", -1) != 0 || num(evidence, "exitCode", -1) != 0
+                || !Boolean.TRUE.equals(receipt.get("outputPresent")) || !Boolean.TRUE.equals(receipt.get("outputComplete"))
+                || str(evidence, "output").isBlank() || !Boolean.TRUE.equals(receipt.get("stageInputRequired"))
+                || !Boolean.TRUE.equals(receipt.get("stageInputConsumed")) || !Boolean.TRUE.equals(evidence.get("stageInputRequired"))
+                || !Boolean.TRUE.equals(evidence.get("stageInputConsumed")) || !str(receipt, "stageInputDigest").equals(evidence.get("stageInputDigest"))) {
+            throw new ApiException(409, "原生会话缺少成功终态或相符的阶段输入消费回执");
+        }
     }
 
     private String proofDigest(Map<String, Object> attempt) {

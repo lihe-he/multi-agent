@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import static dev.agentworkbench.Json.*;
@@ -112,6 +113,11 @@ class WorkflowCatalogTest {
         Map<String, Object> moved = edit("Moved", "two"); moved.putAll(obj("id", definitionId, "expectedVersion", 1));
         assertEquals(409, assertThrows(ApiException.class, () -> workflows.save(moved)).status());
         assertEquals("one", str(store.get("workflowDefinition", definitionId), "projectId")); assertEquals(1, workflows.versions(definitionId).size());
+        moved.remove("projectId");
+        Map<String, Object> updated = workflows.save(moved);
+        assertEquals("one", map(updated, "definition").get("projectId"));
+        assertEquals("one", map(updated, "version").get("projectId"));
+        assertEquals(2, workflows.versions(definitionId).size());
     }
 
     private Map<String, Object> root() {
@@ -155,6 +161,206 @@ class WorkflowCatalogTest {
         store.put("workflowDefinition", definition);
         store.put("workflowVersion", version);
         return store.get("workflowVersion", str(version, "id"));
+    }
+
+    private Map<String, Object> nativeTask() {
+        Map<String, Object> task = root();
+        map(task, "contract").put("scope", List.of("**"));
+        for (String engine : List.of("CODEX", "CLAUDE")) {
+            store.put("route", obj("id", engine, "version", 2, "name", engine, "engine", engine, "enabled", true,
+                "executable", "private-executable", "requireOsSandbox", false, "osSandboxNetwork", "DENY"));
+        }
+        return task;
+    }
+
+    private Map<String, Object> implementation(String nodeId) {
+        Map<String, Object> node = WorkflowDslTest.node(nodeId, List.of());
+        node.putAll(obj("kind", "IMPLEMENT", "scope", List.of("**"), "permissions", List.of("read", "search", "write", "verify")));
+        return node;
+    }
+
+    private Map<String, Object> implementationSelection() {
+        Map<String, Object> actor = definition(1, "", "Implement the assigned changes");
+        actor.putAll(obj("scope", List.of("**"), "capabilities", List.of("read", "search", "write", "verify")));
+        store.put("agentDefinition", actor);
+        Map<String, Object> dsl = WorkflowDslTest.graph(List.of(implementation("left"), implementation("right")));
+        return versionSelection(map(workflows.save(obj("name", "Two recipients", "dsl", dsl)), "version"));
+    }
+
+    @Test
+    void builtinsNarrowOnlyNativeImplementationsWhenDelegationAndMcpAreAuthorized() {
+        Map<String, Object> task = nativeTask();
+        map(task, "collaboration").put("enabled", true);
+        map(task, "mcpAuthorization").put("bindings", List.of(obj("id", "tool")));
+        Map<String, Map<String, Object>> actors = builtinActors();
+        actors.get("agent-developer").put("scope", List.of("**"));
+        store.put("agentDefinition", actors.get("agent-developer"));
+        workflows.defaults();
+        for (String mode : WorkflowTemplates.MODES) {
+            Map<String, Object> version = workflows.version(WorkflowTemplates.id(mode), 2);
+            Map<String, Object> selection = versionSelection(version);
+            Map<String, Object> defaults = workflows.readiness(task, selection);
+            assertFalse(defaults.containsKey("nodeRouteDigest"));
+            for (Map<String, Object> node : objects(defaults.get("nodes"))) {
+                assertEquals("implement".equals(node.get("id")), node.get("nativeRouteSelectable"));
+            }
+            selection.put("nodeRouteIds", obj("implement", "CODEX"));
+            Map<String, Object> preview = workflows.readiness(task, selection);
+            assertEquals(List.of(), preview.get("blockers"));
+            Map<String, Object> node = WorkflowDsl.byId(objects(preview.get("nodes"))).get("implement");
+            assertEquals(true, node.get("nativeRouteSelectable"));
+            String note = str(node, "nativeRouteNote");
+            assertTrue(note.contains("读写和搜索"));
+            assertTrue(note.contains("根验证阶段"));
+            assertTrue(note.contains("委派和固定 MCP 动作"));
+            assertEquals("CODEX", map(node, "route").get("engine"));
+            assertFalse(preview.toString().contains("private-executable"));
+            assertTrue(str(preview, "nodeRouteDigest").matches("[0-9a-f]{64}"));
+            selection.putAll(obj("rootRouteVersion", 1, "allowedRouteVersions", obj("CODEX", 2), "nodeRouteDigest", preview.get("nodeRouteDigest")));
+            Map<String, Object> snapshot = workflows.snapshot(task, selection);
+            Map<String, Object> binding = workflows.binding(snapshot, "implement");
+            assertEquals(List.of("read", "search", "write"), map(binding, "permissions").get("capabilities"));
+            assertEquals("CODEX", map(binding, "routeSnapshot").get("engine"));
+            assertEquals(actors.get("agent-developer").get("capabilities"), map(binding, "actor").get("capabilities"));
+            assertEquals(version.get("agentDefinitions"), snapshot.get("agentDefinitions"));
+            assertEquals(version.get("dsl"), snapshot.get("dsl"));
+            Map<String, Object> reset = versionSelection(version);
+            reset.put("nodeRouteIds", obj());
+            assertEquals(defaults, workflows.readiness(task, reset));
+            Map<String, Object> api = workflows.binding(workflows.snapshot(task, reset), "implement");
+            assertEquals("API", map(api, "routeSnapshot").get("engine"));
+            assertEquals(List.of("delegate", "mcp", "read", "search", "verify", "write"), map(api, "permissions").get("capabilities"));
+            reset.put("nodeRouteDigest", preview.get("nodeRouteDigest"));
+            assertEquals(400, assertThrows(ApiException.class, () -> workflows.snapshot(task, reset)).status());
+        }
+    }
+
+    @Test
+    void nodeConfirmationBindsEachRecipientToItsNodeProjectScopeAndPinnedRevisions() {
+        Map<String, Object> task = nativeTask(), selection = implementationSelection();
+        selection.put("nodeRouteIds", obj("left", "CODEX", "right", "CLAUDE"));
+        String digest = str(workflows.readiness(task, selection), "nodeRouteDigest");
+        selection.put("nodeRouteIds", obj("right", "CLAUDE", "left", "CODEX"));
+        assertEquals(digest, workflows.readiness(task, selection).get("nodeRouteDigest"));
+        Map<String, Object> confirmed = new LinkedHashMap<>(selection);
+        confirmed.putAll(obj("rootRouteVersion", 1, "nodeRouteDigest", digest));
+        assertEquals(403, assertThrows(ApiException.class, () -> workflows.snapshot(task, confirmed)).status());
+        confirmed.put("allowedRouteVersions", obj("CODEX", 2, "CLAUDE", 2));
+        Map<String, Object> pinned = workflows.snapshot(task, confirmed);
+        for (String field : List.of("digest", "nodeRouteDigest", "rootRouteVersion")) {
+            Object value = confirmed.remove(field);
+            assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, confirmed)).status());
+            confirmed.put(field, value);
+        }
+        confirmed.put("nodeRouteIds", obj("left", "CLAUDE", "right", "CODEX"));
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, confirmed)).status());
+        confirmed.put("nodeRouteIds", selection.get("nodeRouteIds"));
+        task.put("projectId", "two");
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, confirmed)).status());
+        task.put("projectId", "one");
+        map(task, "contract").put("scope", List.of("**", "src/**"));
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, confirmed)).status());
+        map(task, "contract").put("scope", List.of("**"));
+        map(task, "routeSnapshot").put("version", 3);
+        confirmed.put("rootRouteVersion", 3);
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, confirmed)).status());
+        map(task, "routeSnapshot").put("version", 1);
+        confirmed.put("rootRouteVersion", 1);
+        Map<String, Object> changed = store.get("route", "CLAUDE");
+        changed.put("version", 4);
+        store.put("route", changed);
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, confirmed)).status());
+        map(confirmed, "allowedRouteVersions").put("CLAUDE", 4);
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, confirmed)).status());
+        confirmed.put("nodeRouteDigest", workflows.readiness(task, selection).get("nodeRouteDigest"));
+        assertEquals(4, map(workflows.binding(workflows.snapshot(task, confirmed), "right"), "routeSnapshot").get("version"));
+        assertEquals(2, map(workflows.binding(pinned, "right"), "routeSnapshot").get("version"));
+    }
+
+    @Test
+    void malformedNodeMapsAndUnsupportedRoutesCannotEnableNativeExecution() {
+        Map<String, Object> task = nativeTask(), selection = implementationSelection();
+        for (Object invalid : List.of(42, List.of(), obj("unknown", "CODEX"), obj("left", false), obj("left", " "), obj("left", "x".repeat(101)))) {
+            selection.put("nodeRouteIds", invalid);
+            assertEquals(400, assertThrows(ApiException.class, () -> workflows.readiness(task, selection)).status());
+            assertEquals(400, assertThrows(ApiException.class, () -> workflows.snapshot(task, selection)).status());
+        }
+        for (String route : List.of("missing", "route", "CODEX")) {
+            selection.put("nodeRouteIds", obj("left", route));
+            task.put("locks", "CODEX".equals(route) ? obj("engine", "API") : obj());
+            assertFalse(strings(workflows.readiness(task, selection).get("blockers")).isEmpty());
+            assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, selection)).status());
+        }
+        task.put("locks", obj());
+        Map<String, Object> codex = store.get("route", "CODEX");
+        codex.put("requireOsSandbox", true);
+        store.put("route", codex);
+        assertTrue(strings(workflows.readiness(task, selection).get("blockers")).getFirst().contains("沙箱"));
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, selection)).status());
+        codex.put("osSandboxNetwork", "ALLOW");
+        store.put("route", codex);
+        assertEquals(List.of(), workflows.readiness(task, selection).get("blockers"));
+        codex.put("enabled", false);
+        store.put("route", codex);
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, selection)).status());
+        task.put("routeSnapshot", store.get("route", "CLAUDE"));
+        selection.remove("nodeRouteIds");
+        assertFalse(strings(workflows.readiness(task, selection).get("blockers")).isEmpty());
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, selection)).status());
+    }
+
+    @Test
+    void nativeSelectionRequiresReadSearchWriteAndRejectsFixedActorRoutesAndInvalidRuntimeGrants() {
+        Map<String, Object> task = nativeTask();
+        Map<String, Map<String, Object>> actors = builtinActors();
+        Map<String, Object> developer = actors.get("agent-developer");
+        developer.put("scope", List.of("**"));
+        store.put("agentDefinition", developer);
+        Map<String, Object> selection = versionSelection(builtinFirstVersion("LEAD", actors));
+        selection.put("nodeRouteIds", obj("analysis", "CODEX"));
+        assertTrue(strings(workflows.readiness(task, selection).get("blockers")).getFirst().contains("实现节点"));
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, selection)).status());
+        selection.put("nodeRouteIds", obj("implement", "CODEX"));
+        Map<String, Object> contract = map(task, "contract");
+        contract.put("permissions", List.of("read", "write"));
+        Map<String, Object> withoutSearch = workflows.readiness(task, selection);
+        assertEquals(false, WorkflowDsl.byId(objects(withoutSearch.get("nodes"))).get("implement").get("nativeRouteSelectable"));
+        assertTrue(strings(withoutSearch.get("blockers")).getFirst().contains("搜索"));
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, selection)).status());
+        contract.put("permissions", List.of("read", "search", "write"));
+        contract.put("scope", List.of("src/**"));
+        assertTrue(strings(workflows.readiness(task, selection).get("blockers")).getFirst().contains("**"));
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, selection)).status());
+        contract.put("scope", List.of("."));
+        Map<String, Object> allFiles = workflows.readiness(task, selection);
+        assertEquals(List.of(), allFiles.get("blockers"));
+        Map<String, Object> confirmed = new LinkedHashMap<>(selection);
+        confirmed.putAll(obj("rootRouteVersion", 1, "allowedRouteVersions", obj("CODEX", 2), "nodeRouteDigest", allFiles.get("nodeRouteDigest")));
+        Map<String, Object> snapshot = workflows.snapshot(task, confirmed);
+        Map<String, Object> binding = workflows.binding(snapshot, "implement");
+        Map<String, Object> node = WorkflowDsl.byId(objects(map(snapshot, "dsl").get("nodes"))).get("implement");
+        Map<String, Object> permissions = map(binding, "permissions");
+        assertEquals(List.of("read", "search", "write"), permissions.get("capabilities"));
+        assertEquals("", WorkflowCatalog.nativeNodeBlocker(node, map(binding, "actor"), permissions));
+        Map<String, Object> missingSearch = new LinkedHashMap<>(permissions);
+        missingSearch.put("capabilities", List.of("read", "write"));
+        assertTrue(WorkflowCatalog.nativeNodeBlocker(node, map(binding, "actor"), missingSearch).contains("搜索"));
+        for (String grant : List.of("delegate", "mcp", "verify")) {
+            Map<String, Object> invalid = new LinkedHashMap<>(permissions);
+            invalid.put("capabilities", List.of("read", "search", "write", grant));
+            assertFalse(WorkflowCatalog.nativeNodeBlocker(node, map(binding, "actor"), invalid).isBlank(), grant);
+        }
+        contract.put("scope", List.of("**"));
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, confirmed)).status());
+        contract.put("permissions", List.of("read"));
+        assertTrue(strings(workflows.readiness(task, selection).get("blockers")).getFirst().contains("写入"));
+        contract.put("permissions", List.of("read", "search", "write"));
+        developer.put("routeId", "route");
+        store.put("agentDefinition", developer);
+        Map<String, Object> fixed = versionSelection(builtinFirstVersion("PIPELINE", actors));
+        fixed.put("nodeRouteIds", obj("implement", "CODEX"));
+        assertTrue(strings(workflows.readiness(task, fixed).get("blockers")).getFirst().contains("固定路由"));
+        assertEquals(409, assertThrows(ApiException.class, () -> workflows.snapshot(task, fixed)).status());
     }
 
     @Test

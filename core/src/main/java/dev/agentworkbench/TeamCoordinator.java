@@ -144,15 +144,30 @@ final class TeamCoordinator {
         boolean stopRequested() {
             if (closing.get() || cancelled.getAsBoolean() || System.nanoTime() >= deadline || !store.healthy() || !executionWorker.current(taskId)) return true;
             Map<String, Object> current = store.find("route", str(route, "id"));
-            if (current == null || !bool(current, "enabled", false)) return true;
-            String definitionId = str(store.get("agentRun", runId), "definitionId");
-            if (!definitionId.isBlank()) { Map<String, Object> definition = store.find("agentDefinition", definitionId); if (definition == null || !bool(definition, "enabled", true)) return true; }
-            try {
-                String host = URI.create(str(route, "baseUrl")).getHost();
-                if (!Set.of("localhost", "127.0.0.1", "::1", "[::1]").contains(host) && catalog.credential(str(route, "id"), num(route, "version", 1)).isBlank()) return true;
-            } catch (IllegalArgumentException exception) { return true; }
+            if (current == null || !bool(current, "enabled", false) || !definitionAvailable()) return true;
+            String engine = str(route, "engine");
+            if ("API".equals(engine)) {
+                try {
+                    String host = URI.create(str(route, "baseUrl")).getHost();
+                    if (host == null || !Set.of("localhost", "127.0.0.1", "::1", "[::1]").contains(host)
+                            && catalog.credential(str(route, "id"), num(route, "version", 1)).isBlank()) return true;
+                } catch (IllegalArgumentException exception) { return true; }
+            } else if (!Set.of("CODEX", "CLAUDE").contains(engine) || !engine.equals(str(current, "engine"))
+                    || num(route, "version", -1) != num(current, "version", -2)) return true;
             return store.hasUnknownEffects(taskId);
         }
+
+        private boolean definitionAvailable() {
+            Map<String, Object> run = store.get("agentRun", runId);
+            String definitionId = str(run, "definitionId");
+            if (!str(run, "workflowNodeAttemptId").isBlank()) {
+                return catalog.workflows().actorAvailable(definitionId, str(run, "projectId"));
+            }
+            if (definitionId.isBlank()) return true;
+            Map<String, Object> live = store.find("agentDefinition", definitionId);
+            return live != null && bool(live, "enabled", true);
+        }
+
         void stopChildren() { closing.set(true); }
 
         @Override
@@ -161,11 +176,7 @@ final class TeamCoordinator {
             if (stopped()) throw new CancellationException("根任务停止或副 Agent 达到执行时限");
             Map<String, Object> current = store.find("route", str(route, "id"));
             if (current == null || !bool(current, "enabled", false) || !BudgetPolicy.matchesLocks(route, map(store.get("task", taskId), "locks"))) throw new CancellationException("Agent 路由撤回或不符合根锁定");
-            String definitionId = str(store.get("agentRun", runId), "definitionId");
-            if (!definitionId.isBlank()) {
-                Map<String, Object> live = store.find("agentDefinition", definitionId);
-                if (live == null || !bool(live, "enabled", true)) throw new CancellationException("Agent 定义已停用");
-            }
+            if (!definitionAvailable()) throw new CancellationException("Agent 定义已停用或项目归属变化");
         }
 
         @Override

@@ -1,0 +1,485 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.76",
+  "recordedAt": "2026-12-13T17:07:34+08:00",
+  "parentCommit": "55ae1ec2087f856fb8e47bc3ca95fc4c8b8ff695",
+  "status": "DIRECTED_AND_PACKAGED_ACCEPTANCE_PASSED",
+  "scope": "API 根任务的 Codex 与 Claude Code 实现节点、逐节点接收者确认、文件和命名输入交接、恢复与取消。各批次含重复用例。",
+  "source": {
+    "inputCount": 349,
+    "manifestSha256": "4806fb9fcd431f36921fab050a78bce84281e5720546b89b1b9543ea4fce6102",
+    "format": "SHA-256 of UTF-8 lines <lowercase file SHA-256>  <path relative to core with forward slashes> and LF, sorted by path. Includes pom.xml and src/.",
+    "matchesWindowsLinuxPackageAndCoreVerifyInputs": true
+  },
+  "references": [
+    {
+      "source": "https://github.com/openai/codex/blob/68bee04c62461278e97c4b88a9b04770aaa8539b/codex-rs/exec/src/exec_events.rs",
+      "bytes": 11000,
+      "sha256": "36384bc7bbf707d469e953d7c383baaca45edcc1e6fa9900783ce62d00fb9932",
+      "gitBlob": "af8569acfba8c31077a3b8ebdd704f309a4b0aee"
+    },
+    {
+      "source": "https://github.com/langchain-ai/langgraph/blob/3a1796ecf072b9f3bb429d5835179c15e92d719a/libs/langgraph/langgraph/types.py",
+      "bytes": 37441,
+      "sha256": "15dcd6933555818c289de14b7f79866d3a9e77387052b6d805ae2263d3dbb9f4",
+      "gitBlob": "54510c8fc4ab9eb46ac76ef671fc610df18f819c"
+    },
+    {
+      "source": "https://github.com/openai/codex/blob/68bee04c62461278e97c4b88a9b04770aaa8539b/codex-rs/config/src/mcp_types.rs",
+      "bytes": 29056,
+      "sha256": "6042df3fb88f729fedab9c4cb56ef8b01b4953eae21636526b3473bc0f0844d5",
+      "gitBlob": "03ffd2041d41f5a226cd4fd3f18d8e3886ef6f06"
+    },
+    {
+      "source": "https://github.com/langchain-ai/langgraph/blob/3a1796ecf072b9f3bb429d5835179c15e92d719a/libs/langgraph/langgraph/pregel/_runner.py",
+      "bytes": 37090,
+      "sha256": "437f4cdf1fa619055b4ea4ff5fcd9ec7c7ee6491725bf6aa36ba37f7db669b42",
+      "gitBlob": "5e283716ff8c0f7f517c45f57f97458b06d1b26c"
+    }
+  ],
+  "windows": {
+    "package": {
+      "startedAt": "2026-12-13T16:40:43.3051200+08:00",
+      "finishedAt": "2026-12-13T16:41:14.9741178+08:00",
+      "exitCode": 0,
+      "inputCount": 349,
+      "changedInputs": [],
+      "addedInputs": [],
+      "receiptSha256": "6ff31102138e1f7796c0909d6ba1ff001578c5d499625a036ab1261f8a03b39f",
+      "logSha256": "e9d4f4bfff7815fb772217ffea9ebced522cd5cedebfdb5e8394a369a23c37ee",
+      "passed": 129,
+      "passedBySuite": {
+        "NativeCliReceiptTest": 64,
+        "WorkflowCatalogTest": 21,
+        "WorkflowLedgerTest": 8,
+        "WorkflowNodeStateMachineTest": 4,
+        "WorkflowReadinessControllerTest": 9,
+        "WorkflowResourceLeasesTest": 6,
+        "WorkflowStageInputsTest": 17
+      }
+    },
+    "mixed": {
+      "startedAt": "2026-12-13T16:43:09.1609577+08:00",
+      "finishedAt": "2026-12-13T16:56:02.6489118+08:00",
+      "exitCode": 0,
+      "inputCount": 349,
+      "changedInputs": [],
+      "addedInputs": [],
+      "receiptSha256": "62c4f751942ea0ee61cba63a74a134134aef150e8d7c5422635df1c20ba295af",
+      "logSha256": "59696f88d4fe253e9be0c48845af45e0b792a8950e7269eb2ce0da724163a160",
+      "passed": 24,
+      "passedBySuite": {
+        "NativeRootStageInputTest": 8,
+        "OfficialClaudeRootStageInputTest": 1,
+        "OfficialCodexRootStageInputTest": 1,
+        "OfficialWorkflowNativeStageInputTest": 1,
+        "WorkflowNativeStageInputTest": 5,
+        "WorkspaceProcessCancellationTest": 8
+      }
+    },
+    "officialRootCli": {
+      "codex": {
+        "recordedAt": "2026-12-13T08:49:41.081001200Z",
+        "outcome": "PASSED",
+        "provider": "LOCAL_DETERMINISTIC_RESPONSES",
+        "providerBinding": "TEST_FORWARDING_LAUNCHER",
+        "strictOsSandboxValidated": false,
+        "supplierCredentialsConfigured": false,
+        "testLauncherWindowsArgumentSerialization": "JDK_WIN32_SAFE",
+        "executableSha256": "c30054e1e11e6362f1f4f30ae50b0100cfc37fc5c5ff47a81ba541532fbbd8ef",
+        "providerCalls": 7,
+        "taskState": "COMPLETED",
+        "version": "codex-cli 0.177.1",
+        "evidenceSha256": "5b1ec0329fe27d92a7cf2ab65ebbd891fa8397a06248db0631268aa4ed7c8e95",
+        "sessionExitCodes": [
+          0,
+          0,
+          0
+        ],
+        "stages": [
+          "INVESTIGATE",
+          "IMPLEMENT",
+          "REVIEW"
+        ],
+        "tokenSeenInArgumentsStdinOrCapturedOutput": false,
+        "mcpResponseCounts": {
+          "initialize 200": 3,
+          "notifications/initialized 202": 3,
+          "tools/list 200": 3,
+          "tools/call 200": 3,
+          "ping 401": 3
+        }
+      },
+      "claude": {
+        "recordedAt": "2026-12-13T08:48:44.681733700Z",
+        "outcome": "PASSED",
+        "provider": "LOCAL_DETERMINISTIC_ANTHROPIC_MESSAGES",
+        "providerBinding": "TEST_FORWARDING_LAUNCHER",
+        "strictOsSandboxValidated": false,
+        "supplierCredentialsConfigured": false,
+        "testLauncherWindowsArgumentSerialization": "JDK_WIN32_SAFE",
+        "executableSha256": "2e055732c9d03d22700d9046251a8370b673607bfcc9e4d16a1b0e8fb1345cbd",
+        "providerCalls": 7,
+        "taskState": "COMPLETED",
+        "version": "2.1.319 (Claude Code)",
+        "evidenceSha256": "b612ed7b09aec5d5df53a66b478ca2c8a950a650595ac98535be13b4ce13d872",
+        "sessionExitCodes": [
+          0,
+          0,
+          0
+        ],
+        "stages": [
+          "INVESTIGATE",
+          "IMPLEMENT",
+          "REVIEW"
+        ],
+        "tokenSeenInArgumentsStdinOrCapturedOutput": false,
+        "mcpResponseCounts": {
+          "server/discover 400": 3,
+          "initialize 200": 3,
+          "notifications/initialized 202": 3,
+          "tools/list 200": 3,
+          "tools/call 200": 3,
+          "ping 401": 3
+        }
+      }
+    },
+    "officialMixedWorkflow": {
+      "test": "officialCodexAndClaudeHandOffDeclaredEvidenceAndSourceToApiReview",
+      "reportSha256": "8801ce6245aec01778c71d41c67ee901104415fb0a2f261ee9e4bdda98bbb950",
+      "providerBinding": "TEST_FORWARDING_LAUNCHER",
+      "provider": "LOCAL_DETERMINISTIC_SERVICES",
+      "steps": [
+        "Codex 写入 source.txt 并交接带标识的输出",
+        "Claude 读取上一节点的文件、核对声明输入并追加第二行",
+        "API 检查两份成果",
+        "根整合、验证、独立审查及验收接口",
+        "Worker 进程树停止确认"
+      ],
+      "passed": true
+    }
+  },
+  "linux": {
+    "startedAt": "2026-12-13T08:42:34.160394+00:00",
+    "finishedAt": "2026-12-13T08:46:55.717640+00:00",
+    "mavenExitCode": 0,
+    "inputsUnchanged": true,
+    "inputCount": 349,
+    "sandboxCount": 25,
+    "onlyWindowsSkips": true,
+    "remainingChildren": false,
+    "totals": {
+      "tests": 232,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 3
+    },
+    "logSha256": "3f410028ee4f298925807ea16d6027c88abe95e4e8f0c7e1efd7881b78c7d46b",
+    "environment": "Docker on WSL2, privileged container, Maven without SYS_ADMIN, Python subreaper, Node 22.14.0",
+    "requireLinuxSandbox": true,
+    "passedBySuite": {
+      "LinuxNativeSandboxWorkerTest": 7,
+      "ManagedProcessLedgerTest": 23,
+      "NativeRootStageInputTest": 8,
+      "WorkflowBudgetDrainTest": 2,
+      "WorkflowCatalogTest": 21,
+      "WorkflowExecutionTest": 14,
+      "WorkflowLedgerTest": 8,
+      "WorkflowNativeStageInputTest": 5,
+      "WorkflowNodeStateMachineTest": 4,
+      "WorkflowReadinessControllerTest": 9,
+      "WorkflowReflectionGateTest": 11,
+      "WorkflowResourceLeasesTest": 6,
+      "WorkflowStageInputsTest": 17,
+      "WorkflowStageMcpExecutionTest": 4,
+      "WorkspaceProcessCancellationTest": 8,
+      "LinuxBubblewrapSandboxPolicyTest": 18,
+      "NativeCliReceiptTest": 64
+    },
+    "receiptSha256": "a94fb7dd5b0b21293edb5312086317024268754476c95f0617e911b5011b9be5",
+    "artifactCount": 1405,
+    "archiveMatches": true,
+    "hostMatchesCopy": true,
+    "runnerMatches": true,
+    "dockerExitCode": 0
+  },
+  "isolatedJarSmoke": {
+    "startedAt": "2026-12-13T08:51:35.251Z",
+    "finishedAt": "2026-12-13T08:56:50.263Z",
+    "command": "WORKBENCH_PRESERVE_QA=1 node tools/ci-smoke.mjs",
+    "jarSha256Before": "7f438dbb06b42049d4fb6bbb0926bf7a7c81f836569b5ef88a422ff954f43797",
+    "jarSha256After": "7f438dbb06b42049d4fb6bbb0926bf7a7c81f836569b5ef88a422ff954f43797",
+    "jarBytesBefore": 45439801,
+    "jarUnchanged": true,
+    "status": "PASSED",
+    "exitCode": 0,
+    "signalCode": null,
+    "checks": 41,
+    "passed": 41,
+    "coreExitCode": 0,
+    "coreSignalCode": null,
+    "receiptSha256": "d29e43df83909dc331c70628186e9468120fec62dc246224f02f95200d158294",
+    "reportSha256": "2280d8c9045e50cbe428540a3f0a5feea716d2bf764f9005fb774e964921307b"
+  },
+  "web": {
+    "auditSha256": "145ec1d48f81202c246210e6f64a65e558afc6ce8bb2f537d722eba1a42be9b0",
+    "ui": {
+      "baseCommit": "55ae1ec2087f856fb8e47bc3ca95fc4c8b8ff695",
+      "startedAt": "2026-12-13T08:17:17.522Z",
+      "recordedAt": "2026-12-13T08:27:15.054Z",
+      "receiptSha256": "cc421bcfc6259a4685386a2b93d8200048964b318548713301a9ce4e12381a3d",
+      "runnerSha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9",
+      "playwrightSha256": "d33018f1fa6e6cc3a1c2134e8b22a87505a3081c2bc84fd0915d6a7f399aa4b8",
+      "staticRequestsSha256": "ddf6bfb7deb77cddcdef9dc9454d3f7daf10c0e4eac01f03da453415cdd64231",
+      "manifestFormat": "SHA-256 of UTF-8 JSON.stringify(receipt.sources) or JSON.stringify(receipt.assets)",
+      "sources": 156,
+      "sourcesSha256": "6b4ca55a9f6622f6a88628387baadbed2695c05eb4c0067e6424a8c234df090b",
+      "assets": 20,
+      "assetsSha256": "de3205b49b38758ba3663a96ebd737319e9cf100f4566a3cd9cd56824ad1fc45",
+      "browserChannel": "msedge",
+      "dependencies": {
+        "@xterm/xterm": "6.0.0",
+        "@xterm/addon-fit": "0.11.0",
+        "@playwright/test": "1.64.1",
+        "playwright": "1.64.1",
+        "playwright-core": "1.64.1",
+        "react": "19.0.0",
+        "react-dom": "19.0.0"
+      },
+      "stats": {
+        "startTime": "2026-12-13T08:17:18.141Z",
+        "duration": 596208.775,
+        "expected": 739,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "specFiles": 38,
+      "uniqueFirstTryPasses": 739,
+      "workflowSpecPasses": 32,
+      "verifiedResponses": 2831,
+      "distinctFilesServed": 7,
+      "api404": {
+        "/api/mcp/task-tools": 2,
+        "/api/stage-resources": 4,
+        "/api/resources": 4,
+        "/api/resources/external-waits": 4
+      }
+    },
+    "independentBuild": {
+      "startedAt": "2026-12-13T08:47:43.778Z",
+      "finishedAt": "2026-12-13T08:47:54.757Z",
+      "command": "npm.cmd run build",
+      "exitCode": 0,
+      "sourceMatch": true,
+      "assetMatch": true,
+      "node": "v24.18.0",
+      "dependencyLockSha256": "1e9be990635e4f0769db8352e484861ae56a06c1d7debbf2e86e7113f69c01e9",
+      "chunkSizeWarning": true,
+      "typescript": "5.7.2",
+      "vite": "8.3.6",
+      "buildLogSha256": "78e11c6844d98b0627db0adab36311c3d9df43f768691a504abd876151258586",
+      "sourcesVerified": 156,
+      "exactDistMatches": 20
+    },
+    "primary": {
+      "receiptSha256": "535e7793e16bba241688e33852f66c1f047f219fa6230de967dea7e289a6599d",
+      "startedAt": "2026-12-13T08:44:39.444Z",
+      "finishedAt": "2026-12-13T08:45:41.745Z",
+      "packageStartedAt": "2026-12-13T08:40:43.305Z",
+      "packageFinishedAt": "2026-12-13T08:41:14.974Z",
+      "packageManifestSha256": "6567f4b1a1a37f247c9411231e45d171cb224f1ffbeb31a87ee77f09fbfbeb82",
+      "packageInputsVerified": 349,
+      "candidateDifferences": 0,
+      "jarSha256": "7f438dbb06b42049d4fb6bbb0926bf7a7c81f836569b5ef88a422ff954f43797",
+      "webSha256": "92599fdf150fe66b289e59719b65a6d821e1c8a68c8ab68813fb1ab003b75852",
+      "browser": "159.0.4402.55",
+      "steps": 12,
+      "writes": 21,
+      "errors": 0,
+      "healthyCores": 2,
+      "builtinV2Implement": {
+        "workflow-lead": "CODEX",
+        "workflow-pipeline": "CLAUDE",
+        "workflow-roundtable": "CODEX"
+      },
+      "scopeBlockers": 2,
+      "scopeRestored": true,
+      "nodeSwapPreservedVersions": true,
+      "staleRouteHttp": 409,
+      "staleSnapshotHttp": 409,
+      "historyAfterRestart": 1,
+      "sqlite": {
+        "integrity": "ok",
+        "drafts": 4,
+        "workflowRuns": 0,
+        "modelRequests": 0,
+        "nodeAttempts": 0,
+        "databaseSha256": {
+          "workbench.sqlite": "f5cefc6b6bc0e57b30fddc25bdaf2fd848dea2b0dd25be8425cdb3a1bccd1efd",
+          "workbench.sqlite-wal": "478bed83d80d29606bdfd3981e1841db14aa498d11f14ec72df9c51d5eb87fb2"
+        }
+      }
+    }
+  },
+  "priorResults": [
+    {
+      "scope": "草稿 v2 省略 projectId 返回 400，官方 Codex 根任务超过 120 秒。发布时沿用原项目并拒绝跨项目改写。",
+      "tests": 7,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "logSha256": "720b63e25b52e1050a3517ef654c795fe8e0a7430a46ed11035cf63da68c08e2"
+    },
+    {
+      "scope": "官方 Codex 单独复验，保留原超时门限。",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "logSha256": "d03af8e88153e261512674db3578f0215897700430c5a76e3508a62c0ee37a4a"
+    },
+    {
+      "scope": "测试漏计 API 检查节点的授权，补齐断言后在后续批次复验。",
+      "tests": 228,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 3,
+      "logSha256": "140d18f0848e181ba7d00ca28ba183446ef4e88a1e712d27c1a2289a4ba833f1"
+    },
+    {
+      "scope": "会话未消费输入时误停同 Worker 的其他会话。",
+      "tests": 1,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "logSha256": "e09d8d2cae513972cd8ef2ff49f70be18bb2cda8feb1a87d286f144d7ce24d14"
+    },
+    {
+      "scope": "未消费输入的并发用例与相关检查通过。",
+      "tests": 67,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "logSha256": "f8a55ad4301fc416f1c59f055fddd7571c2eb743beee1d80aac113a2475e1a6a"
+    },
+    {
+      "scope": "仅有 Codex 线程启动事件或 Claude 残缺 JSON 时误停并发会话。",
+      "tests": 3,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "logSha256": "623c45cd0bbc37cbbb8f1052b2c8893d02c99e4e827005927c9530eb6fabec05"
+    },
+    {
+      "scope": "并发三项通过，修改 workerLease.operationKind 后复用仍成功。增加租约与原操作归属复核。",
+      "tests": 4,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "logSha256": "758ec11b7dc914ab1505da43e2c093aae130cc34daff788181c7cbef09ff2e36"
+    },
+    {
+      "scope": "内置模板的原生节点在预检后创建返回 409，按真实协作和 MCP 授权计算交集后，三种模板均可创建。",
+      "receiptSha256": "9e15d2061ac620305cab6567cf8a86de5ba059b6ee87e11303f8019f95d106d9"
+    },
+    {
+      "scope": "只读预检的精确断言漏列 nativeRouteSelectable=false，连带上层检查失败。修正该行后原 JAR 复验通过。",
+      "startedAt": "2026-12-13T08:47:16.884Z",
+      "finishedAt": "2026-12-13T08:48:07.910Z",
+      "command": "WORKBENCH_PRESERVE_QA=1 node tools/ci-smoke.mjs",
+      "jarSha256Before": "7f438dbb06b42049d4fb6bbb0926bf7a7c81f836569b5ef88a422ff954f43797",
+      "jarSha256After": "7f438dbb06b42049d4fb6bbb0926bf7a7c81f836569b5ef88a422ff954f43797",
+      "jarBytesBefore": 45439801,
+      "jarUnchanged": true,
+      "status": "FAILED",
+      "exitCode": 1,
+      "signalCode": null,
+      "checks": 30,
+      "passed": 28,
+      "coreExitCode": 0,
+      "coreSignalCode": null,
+      "receiptSha256": "9dd9f3f25f974ab1fab24471ad4499c38fca8491f0b1bed5a3ca089122203b12",
+      "reportSha256": "3244b91db56e2dd77d1165cf79f219e098c0fbc1deb6c89bd2f82afe16e967dd"
+    }
+  ],
+  "completeCoreVerification": {
+    "attempt": "01",
+    "startedAt": "2026-12-13T17:04:15.7732245+08:00",
+    "status": "RUNNING_AT_RECORD_TIME",
+    "inputManifestSha256": "15f53f21f4916ec2160cebb8f2b6d71c7645006f8a25b6d12304ab75e76b26a7",
+    "interim": {
+      "observedAt": "2026-12-13T18:34:58+08:00",
+      "completedSuites": 39,
+      "tests": 430,
+      "failures": 3,
+      "errors": 0,
+      "skipped": 11,
+      "failedTests": [
+        "dev.agentworkbench.CheckpointEngineTest.actualAppliedFilesWithMissingCoreConfirmationKeepOriginalReceiptAndNeverReplay(String)[1]",
+        "dev.agentworkbench.CheckpointEngineTest.actualAppliedFilesWithMissingCoreConfirmationKeepOriginalReceiptAndNeverReplay(String)[3]",
+        "dev.agentworkbench.CheckpointEngineTest.actualFullPlanToolSnapshotsAndUndoRetainOriginalBudgetHistoryAndRootOwnership(String)[2]"
+      ],
+      "observation": "3 项均在 CheckpointEngineTest 的基线执行收尾等待 90 秒时超时。",
+      "reportSha256": "729da556042f2d3a58f68b48003c91911efa43439d475b090aeb285e00fa805b"
+    }
+  },
+  "limitations": [
+    "两款官方 Windows CLI 通过转发启动器连接本地确定性服务。真实供应商、计费、最终用户配置和实际 CLI 严格系统沙箱仍待验收。",
+    "生产 Web 使用静态服务器与 API 夹具，14 个请求返回 404。原 UI 回执缺少构建回执，独立复建使用已安装依赖副本，Vite 提示大分块。",
+    "实际 Edge 与 JAR 验证草稿、路由与重启持久化，产生零次模型请求和流程运行。混合运行由独立的核心与官方 CLI 集成测试覆盖。",
+    "普通原生根 SOURCE 输入、长期并发恢复和完整 M2 继续实施。精确提交的三平台 CI 另行核验。"
+  ],
+  "mainCheckout": {
+    "verifiedAt": "2026-12-13T18:29:49+08:00",
+    "verifiedReleaseVersions": "0.2.0-alpha.76",
+    "package": {
+      "startedAt": "2026-12-13T18:12:11.176+08:00",
+      "manifestSha256": "4806fb9fcd431f36921fab050a78bce84281e5720546b89b1b9543ea4fce6102",
+      "finishedAt": "2026-12-13T18:14:32.419+08:00",
+      "exitCode": 0,
+      "inputsUnchanged": true,
+      "logSha256": "fd1d5efb6fbe8c913e1ab814a1b6be9f91c26437df88ef18fe3bb5c84275d33d",
+      "passedBySuite": {
+        "NativeCliReceiptTest": 64,
+        "WorkflowCatalogTest": 21,
+        "WorkflowLedgerTest": 8,
+        "WorkflowNodeStateMachineTest": 4,
+        "WorkflowReadinessControllerTest": 9,
+        "WorkflowResourceLeasesTest": 6,
+        "WorkflowStageInputsTest": 17
+      },
+      "passed": 129,
+      "jarBytes": 45439801,
+      "jarSha256": "eea5bb83f4de9194b0b677e02fde5c4bc643f90b3a1e4e4ae7f48194700775ec",
+      "receiptSha256": "982459357871efbeaab830c95d827d9fe266e9c29572f78ae987a018acf4e2bc",
+      "matchedIsolatedJarEntries": 605,
+      "matchedApplicationEntries": 465
+    },
+    "jarSmoke": {
+      "startedAt": "2026-12-13T10:14:55.199Z",
+      "finishedAt": "2026-12-13T10:21:05.614Z",
+      "command": "WORKBENCH_PRESERVE_QA=1 node tools/ci-smoke.mjs",
+      "jarSha256Before": "eea5bb83f4de9194b0b677e02fde5c4bc643f90b3a1e4e4ae7f48194700775ec",
+      "jarSha256After": "eea5bb83f4de9194b0b677e02fde5c4bc643f90b3a1e4e4ae7f48194700775ec",
+      "jarBytesBefore": 45439801,
+      "jarUnchanged": true,
+      "status": "PASSED",
+      "exitCode": 0,
+      "signalCode": null,
+      "checks": 41,
+      "passed": 41,
+      "coreExitCode": 0,
+      "coreSignalCode": null,
+      "receiptSha256": "409fcb15cbbcbbb1f7e08f0d4e54708e5fe895e67be510c475b9b79b750e0670",
+      "reportSha256": "62cc5b5d068ea44b0ff2b05aedbe32e140bc70e521d46664d649bbf1d503ffb7"
+    },
+    "webBuild": {
+      "command": "npm.cmd run build --prefix web",
+      "matchedAssets": 20,
+      "entrySha256": "92599fdf150fe66b289e59719b65a6d821e1c8a68c8ab68813fb1ab003b75852",
+      "largeChunkWarning": true,
+      "logSha256": "c75c507ee2537dc245a7a3462bfe072ac8e3aa6fcafcecf29d7f00e455e6f99f"
+    }
+  }
+}

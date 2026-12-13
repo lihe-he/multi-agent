@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.75",
+  "recordedAt": "2026-12-13T09:39:55.630Z",
+  "scope": "ORIGINAL_COMMIT_THREE_PLATFORM_CI_PUBLIC_GITHUB_METADATA",
+  "status": "COMPLETED_WITH_ALL_THREE_PLATFORMS_SUCCESS",
+  "milestoneAcceptance": false,
+  "identity": {
+    "repository": "lihe-he/multi-agent",
+    "workflow": ".github/workflows/verify.yml",
+    "workflowName": "Verify platform",
+    "event": "push",
+    "branch": "main",
+    "headSha": "55ae1ec2087f856fb8e47bc3ca95fc4c8b8ff695",
+    "commitTitle": "feat: bind native root stage inputs to Worker sessions and reconcile cancellation (alpha.75)",
+    "runId": 49083505404,
+    "runNumber": 136,
+    "attempt": 1,
+    "status": "completed",
+    "conclusion": "success",
+    "createdAt": "2026-12-13T07:46:02Z",
+    "startedAt": "2026-12-13T07:46:02Z",
+    "updatedAt": "2026-12-13T09:39:22Z",
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/49083505404",
+    "initialObservation": {
+      "commit": "55ae1ec2087f856fb8e47bc3ca95fc4c8b8ff695",
+      "runId": 49083505404,
+      "attempt": 1,
+      "observedAt": "2026-12-13T08:00:55.690Z",
+      "source": "https://github.com/lihe-he/multi-agent/actions/runs/49083505404",
+      "status": "in_progress",
+      "completedJobs": 0
+    }
+  },
+  "summary": {
+    "platforms": 3,
+    "successfulJobs": 3,
+    "failedJobs": 0,
+    "cancelledOrTimedOutJobs": 0,
+    "allJobsReachedNaturalTerminalStatus": true,
+    "workflowConclusion": "success",
+    "lastJobCompletedAt": "2026-12-13T09:39:21Z"
+  },
+  "finalStatusSource": {
+    "binding": "EXACT_COMMIT_RUN_ATTEMPT_AND_ALL_THREE_TERMINAL_JOB_IDS",
+    "run": {
+      "url": "https://api.github.com/repos/lihe-he/multi-agent/actions/runs/49083505404/attempts/1",
+      "capturedAt": "2026-12-13T09:39:54.811Z",
+      "bytes": 12047,
+      "sha256": "963236cde7cd48721efaaaf1d15dc4e7cce18939047a3f03ca75ed072c870cf8"
+    },
+    "jobs": {
+      "url": "https://api.github.com/repos/lihe-he/multi-agent/actions/runs/49083505404/attempts/1/jobs?per_page=100",
+      "capturedAt": "2026-12-13T09:39:52.920Z",
+      "bytes": 36224,
+      "sha256": "9d5105899d4f1646bb8ceedae0749dd847b3f82d5b205f29db968dba3aca6d37"
+    },
+    "artifacts": {
+      "url": "https://api.github.com/repos/lihe-he/multi-agent/actions/runs/49083505404/artifacts?per_page=100",
+      "capturedAt": "2026-12-13T09:39:55.630Z",
+      "bytes": 4180,
+      "sha256": "3b6b949474891c34395284931effc7be9426f8ec1d86bf35b3d7d1a20213eb9e"
+    }
+  },
+  "jobs": [
+    {
+      "platform": "ubuntu-latest",
+      "jobId": 150983598702,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49083505404/job/150983598702",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-13T07:46:05Z",
+      "completedAt": "2026-12-13T08:33:37Z",
+      "workflowStepCounts": {
+        "success": 57,
+        "failure": 0,
+        "skipped": 3,
+        "skippedStepNumbers": [
+          39,
+          46,
+          50
+        ]
+      },
+      "mandatoryLinuxNativeSandboxBoundaries": {
+        "number": 7,
+        "conclusion": "success",
+        "startedAt": "2026-12-13T07:46:16Z",
+        "completedAt": "2026-12-13T07:46:53Z"
+      },
+      "coreTestsAndPackage": {
+        "number": 8,
+        "conclusion": "success",
+        "startedAt": "2026-12-13T07:46:53Z",
+        "completedAt": "2026-12-13T08:04:45Z"
+      },
+      "artifactMetadata": {
+        "id": 16664719279,
+        "name": "evidence-ubuntu-latest",
+        "bytes": 403730474,
+        "digest": "sha256:ccc1a734acfc01907fca5e94d06b586c7808b456409d4e20015b1043f9d1bda0",
+        "url": "https://api.github.com/repos/lihe-he/multi-agent/actions/artifacts/16664719279",
+        "downloadedForByteVerification": false
+      }
+    },
+    {
+      "platform": "windows-latest",
+      "jobId": 150983598755,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49083505404/job/150983598755",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-13T07:46:05Z",
+      "completedAt": "2026-12-13T09:39:21Z",
+      "workflowStepCounts": {
+        "success": 55,
+        "failure": 0,
+        "skipped": 5,
+        "skippedStepNumbers": [
+          6,
+          7,
+          40,
+          47,
+          51
+        ]
+      },
+      "mandatoryLinuxNativeSandboxBoundaries": {
+        "number": 7,
+        "conclusion": "skipped",
+        "startedAt": "2026-12-13T07:46:23Z",
+        "completedAt": "2026-12-13T07:46:23Z"
+      },
+      "coreTestsAndPackage": {
+        "number": 8,
+        "conclusion": "success",
+        "startedAt": "2026-12-13T07:46:23Z",
+        "completedAt": "2026-12-13T08:50:19Z"
+      },
+      "artifactMetadata": {
+        "id": 16668075432,
+        "name": "evidence-windows-latest",
+        "bytes": 404624693,
+        "digest": "sha256:b869aa5a1f136d32b0f8269a74bb96415d89b8869766b8894dfd6af167cce762",
+        "url": "https://api.github.com/repos/lihe-he/multi-agent/actions/artifacts/16668075432",
+        "downloadedForByteVerification": false
+      }
+    },
+    {
+      "platform": "macos-latest",
+      "jobId": 150983598540,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49083505404/job/150983598540",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-13T07:46:06Z",
+      "completedAt": "2026-12-13T08:55:20Z",
+      "workflowStepCounts": {
+        "success": 55,
+        "failure": 0,
+        "skipped": 5,
+        "skippedStepNumbers": [
+          6,
+          7,
+          40,
+          47,
+          51
+        ]
+      },
+      "mandatoryLinuxNativeSandboxBoundaries": {
+        "number": 7,
+        "conclusion": "skipped",
+        "startedAt": "2026-12-13T07:46:14Z",
+        "completedAt": "2026-12-13T07:46:14Z"
+      },
+      "coreTestsAndPackage": {
+        "number": 8,
+        "conclusion": "success",
+        "startedAt": "2026-12-13T07:46:14Z",
+        "completedAt": "2026-12-13T08:13:24Z"
+      },
+      "artifactMetadata": {
+        "id": 16666330829,
+        "name": "evidence-macos-latest",
+        "bytes": 393965394,
+        "digest": "sha256:f0ad8548ceb82859164c62b3db1d99ca3670c058b47c3a5aa904a5e3e507f84c",
+        "url": "https://api.github.com/repos/lihe-he/multi-agent/actions/artifacts/16666330829",
+        "downloadedForByteVerification": false
+      }
+    }
+  ],
+  "limitations": [
+    "Job and step conclusions come from public GitHub Actions metadata. Testcase totals and runner logs require separate verification.",
+    "Artifact sizes and digests, where listed, are GitHub metadata. Archive contents and bytes were not independently checked."
+  ]
+}
