@@ -1555,9 +1555,25 @@ public class ExecutionStore implements AutoCloseable {
         Map<String, Object> task = get("task", taskId), run = get("agentRun", agentRunId);
         if (!taskId.equals(str(run, "taskId")) || !"RUNNING".equals(str(run, "state"))) throw new ApiException(409, "Agent 运行不可继续调用");
         if (!BudgetPolicy.acquire(map(task, "budget"), reserved)) return false;
+        consumePendingRepair(task, run);
         run.put("calls", num(run, "calls", 0) + 1); task.put("updatedAt", now());
         transaction(() -> { write("task", task); write("agentRun", run); appendEvent(taskId, "MODEL_CALL", str(run, "stage") + " · AgentRun " + agentRunId + "：已计入根任务" + (reserved ? "验证预留" : "开发额度")); });
         return true;
+    }
+
+    /**
+     * 首个修复请求与根预算同事务消费待发轮次。旧任务没有待发记录，按原调用路径计费。
+     */
+    private void consumePendingRepair(Map<String, Object> task, Map<String, Object> run) {
+        if (!task.containsKey("pendingRepair") || !"REPAIR".equals(run.get("kind"))) return;
+        Map<String, Object> repair = map(task, "pendingRepair");
+        requireActiveTaskExecution(task, run);
+        if (!str(task, "id").equals(run.get("rootTaskId")) || !str(run, "parentRunId").isBlank() || !str(run, "subtaskId").isBlank()
+                || !("repair-" + task.get("repairRounds")).equals(run.get("stage")) || !str(run, "stage").equals(repair.get("stage"))
+                || !str(run, "inputVersion").equals(repair.get("inputVersion")) || num(run, "calls", -1) != 0) {
+            throw new ApiException(409, "当前请求与原待修复轮次或输入版本不符");
+        }
+        task.remove("pendingRepair");
     }
 
     public synchronized void finishAgentRun(String runId, String state, String reason) {
@@ -1684,6 +1700,7 @@ public class ExecutionStore implements AutoCloseable {
             if (metadata.containsKey(key)) request.put(key, metadata.get(key));
         }
         Map<String, Object> reservation = grant == null ? null : modelRequestLeases().prepare(request, run, grant);
+        consumePendingRepair(task, run);
         run.put("calls", num(run, "calls", 0) + 1); task.put("updatedAt", now());
         transaction(() -> {
             write("task", task); write("agentRun", run); write("modelRequest", request);

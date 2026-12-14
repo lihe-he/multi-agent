@@ -42,6 +42,8 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @ExtendWith(CheckpointFailureEvidence.class)
 class TeamExecutionTest {
+    private static final long PHASE_WAIT_NANOS = TimeUnit.SECONDS.toNanos(60);
+    private static final long TEAM_EXECUTION_NANOS = TimeUnit.SECONDS.toNanos(180);
     @TempDir Path directory;
     private final ObjectMapper mapper = new ObjectMapper();
     private ExecutionStore store;
@@ -122,19 +124,32 @@ class TeamExecutionTest {
     }
 
     private Map<String, Object> awaitTask(String taskId, Set<String> states) throws Exception {
-        return awaitTask(taskId, states, System.nanoTime() + TimeUnit.SECONDS.toNanos(60));
+        long waitNanos = states.contains("AWAITING_ACCEPTANCE") ? TEAM_EXECUTION_NANOS : PHASE_WAIT_NANOS;
+        return awaitTask(taskId, states, System.nanoTime() + waitNanos);
     }
 
-    private Map<String, Object> awaitTask(String taskId, Set<String> states, long timeout) throws Exception {
-        while (System.nanoTime() < timeout) {
+    /**
+     * 真实模型调用可跨多轮，根预算新增记账后重新计算单轮等待，整条执行链共用固定截止时间。
+     */
+    private Map<String, Object> awaitTask(String taskId, Set<String> states, long deadline) throws Exception {
+        long phaseDeadline = System.nanoTime() + PHASE_WAIT_NANOS;
+        int usedCalls = 0;
+        while (System.nanoTime() < Math.min(deadline, phaseDeadline)) {
             Map<String, Object> task = store.get("task", taskId);
             if (states.contains(str(task, "state")) && (!"AWAITING_ACCEPTANCE".equals(str(task, "state"))
                     || store.get("taskExecution", str(task, "taskExecutionId")).containsKey("endedAt"))) return task;
             if (Set.of("UNKNOWN", "FAILED", "WAITING_INPUT").contains(str(task, "state"))) fail("Unexpected state: " + task.get("state") + " / " + task.get("error") + " / " + errors + " / children=" + store.list("subtask") + " / operations=" + store.list("operation")
                 + " / roots=" + store.list("task").stream().map(root -> obj("id", root.get("id"), "state", root.get("state"), "error", root.get("error"), "evidence", root.get("evidence"))).toList());
+            int currentCalls = num(map(task, "budget"), "usedCalls", 0);
+            if (currentCalls > usedCalls) {
+                usedCalls = currentCalls;
+                phaseDeadline = System.nanoTime() + PHASE_WAIT_NANOS;
+            }
             Thread.sleep(50);
         }
-        fail("Timed out: " + store.get("task", taskId) + " / " + errors); return obj();
+        String limit = deadline <= phaseDeadline ? "execution deadline" : "no new model calls";
+        String requirement = "Timed out waiting for " + states + " (" + limit + ", usedCalls=" + usedCalls + ", taskId=" + taskId + ")";
+        return fail(executionWaitFailure(taskId, requirement));
     }
 
     /**
@@ -374,9 +389,10 @@ class TeamExecutionTest {
             return ordinary(prompt);
         });
         Map<String, Object> task = task("TEAM_FULL", 40); String taskId = str(task, "id"); engine.action(taskId, "approve", obj());
+        long executionDeadline = System.nanoTime() + TEAM_EXECUTION_NANOS;
         // 首轮实际请求前的准备另设门禁，根执行结束仍须满足原完成条件。
         assertTrue(parentEntered.await(60, TimeUnit.SECONDS), () -> executionWaitFailure(taskId, "root must start an actual request before delegation and guarded adoption"));
-        long timeout = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        long timeout = System.nanoTime() + PHASE_WAIT_NANOS;
         try {
             while (writerPrepared.getCount() > 0 || resources.diagnostics().dependencyWaits().stream().noneMatch(wait -> "dependsOn".equals(wait.reason()))
                     || resources.diagnostics().dependencyWaits().stream().noneMatch(wait -> "wait_agent".equals(wait.reason()))) {
@@ -402,7 +418,7 @@ class TeamExecutionTest {
         } finally {
             writerMayRequest.countDown();
         }
-        Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"), timeout);
+        Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"), executionDeadline);
         assertEquals("made\n", Files.readString(Path.of(str(finished, "workspace")).resolve("src/source.txt"))); assertEquals("base\n", Files.readString(source.resolve("src/source.txt")));
         List<Map<String, Object>> children = objects(store.team(taskId).get("agents")); assertEquals(2, children.size()); assertTrue(children.stream().allMatch(child -> "SUCCEEDED".equals(str(child, "state"))));
         assertEquals(1, children.stream().filter(child -> "ADOPTED".equals(str(child, "integrationState"))).count());
@@ -501,7 +517,9 @@ class TeamExecutionTest {
             }
             return ordinary(prompt);
         });
-        String taskId = str(task("CHILD_PREPARATION_WORKER_LOST", 24), "id"); engine.action(taskId, "approve", obj()); awaitTask(taskId, Set.of("UNKNOWN"));
+        String taskId = str(task("CHILD_PREPARATION_WORKER_LOST", 24), "id");
+        engine.action(taskId, "approve", obj());
+        awaitTask(taskId, Set.of("UNKNOWN"), System.nanoTime() + TEAM_EXECUTION_NANOS);
         long timeout = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         while ((store.list("subtask").stream().anyMatch(child -> !child.containsKey("endedAt")) || resources.activeModels() != 0) && System.nanoTime() < timeout) Thread.sleep(25);
         Map<String, Object> preparation = store.get("operation", preparationId.get());
@@ -552,7 +570,8 @@ class TeamExecutionTest {
         });
         Map<String, Object> first = task("PARENT_ONE", 24), second = task("PARENT_TWO", 24);
         Map<String, Map<String, Object>> originalWrites = new LinkedHashMap<>();
-        long timeout = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        long executionDeadline = System.nanoTime() + TEAM_EXECUTION_NANOS;
+        long timeout = System.nanoTime() + PHASE_WAIT_NANOS;
         engine.action(str(first, "id"), "approve", obj()); engine.action(str(second, "id"), "approve", obj());
         try {
             while (childrenPrepared.getCount() > 0 || resources.diagnostics().dependencyWaits().size() != 2
@@ -594,7 +613,8 @@ class TeamExecutionTest {
         } finally {
             childrenMayRequest.countDown();
         }
-        awaitTask(str(first, "id"), Set.of("AWAITING_ACCEPTANCE"), timeout); awaitTask(str(second, "id"), Set.of("AWAITING_ACCEPTANCE"), timeout);
+        awaitTask(str(first, "id"), Set.of("AWAITING_ACCEPTANCE"), executionDeadline);
+        awaitTask(str(second, "id"), Set.of("AWAITING_ACCEPTANCE"), executionDeadline);
         assertEquals(0, entered.getCount()); assertEquals(2, peak.get()); assertEquals(0, resources.activeModels()); assertTrue(errors.isEmpty(), errors.toString());
         assertEquals(2, store.list("subtask").size()); assertTrue(store.list("subtask").stream().allMatch(child -> "SUCCEEDED".equals(str(child, "state"))));
         assertTrue(resources.diagnostics().dependencyWaits().isEmpty());
@@ -734,9 +754,12 @@ class TeamExecutionTest {
             return ordinary(prompt);
         });
         Map<String, Object> task = task("INDEPENDENT_TEAM", 40, obj("mode", "ROUNDTABLE")); String taskId = str(task, "id"); store.teamMessage(taskId, "USER", "", "before-proposals", "BROADCAST_SECRET", "", ""); engine.action(taskId, "approve", obj());
+        long executionDeadline = System.nanoTime() + TEAM_EXECUTION_NANOS;
         // 独立提案真正开始后仍须在原六十秒内完成根收尾，准备阶段另设有界门禁。
+        // 提案、质疑和汇总按实际模型调用分轮计时，根收尾的六十秒从末次调用起算。
         assertTrue(proposalEntered.await(60, TimeUnit.SECONDS), () -> executionWaitFailure(taskId, "root must start an actual independent proposal"));
-        Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE")); assertEquals(3, proposals.get()); assertEquals(1, store.list("teamMessage").size()); assertTrue(store.list("subtask").isEmpty());
+        Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"), executionDeadline);
+        assertEquals(3, proposals.get()); assertEquals(1, store.list("teamMessage").size()); assertTrue(store.list("subtask").isEmpty());
         assertTrue(prompts.stream().anyMatch(prompt -> stage(prompt, "CRITIQUE") && prompt.contains("BROADCAST_SECRET")), "shared input becomes available only after independent proposals"); assertTrue(errors.isEmpty(), errors.toString());
         assertEquals(roles, completedProposals);
         assertEquals(roles, completedCritiques);

@@ -7,6 +7,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,8 +28,20 @@ public final class StageInputNativeCliFixture {
         Path evidence = Path.of(arguments[1]);
         List<String> cliArguments = List.of(arguments).subList(2, arguments.length);
         String prompt = new String(System.in.readAllBytes(), StandardCharsets.UTF_8);
+        if ("CLAUDE_ENVIRONMENT".equals(engine)) {
+            Files.writeString(evidence, "help=" + cliArguments.contains("--help")
+                + " dirs=" + (System.getenv("CLAUDE_CODE_PLUGIN_DIRS") != null)
+                + " seed=" + (System.getenv("CLAUDE_CODE_PLUGIN_SEED_DIR") != null)
+                + " token=" + (System.getenv("WORKBENCH_STAGE_INPUT_TOKEN") != null) + "\n",
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            if (!cliArguments.contains("--help")) {
+                System.out.println("{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"session_id\":\"" + IDENTITY + "\",\"result\":\"fixture complete\"}");
+                return;
+            }
+        }
         if (cliArguments.contains("--help")) {
-            System.out.println("--ignore-user-config --ignore-rules --safe-mode --config --mcp-config --strict-mcp-config --restricted --allowedTools");
+            System.out.println("  -c, --config <key=value>\n      --disable <FEATURE>\n      --ignore-user-config\n      --ignore-rules");
+            System.out.println("  --safe-mode\n  --mcp-config <configs...>\n  --strict-mcp-config\n  --restricted\n  --allowedTools, --allowed-tools <tools...>");
             return;
         }
         Files.writeString(evidence.resolveSibling(evidence.getFileName() + ".stdin"), prompt, StandardCharsets.UTF_8);

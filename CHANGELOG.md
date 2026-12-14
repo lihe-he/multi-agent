@@ -1,5 +1,13 @@
 # 版本记录
 
+## 0.2.0-alpha.78 恢复待发修复与核对预算
+
+- 验证或审查退回时保存轮次、原版本和交接范围。首个修复请求计费前暂停或预算耗尽，重启后可按原问题继续。任务详情显示待发轮次和触发原因，重新验证保留历史和两轮上限。[派发协议](docs/task-dispatch-contract.md#待发修复与预算)
+- 调额后立即按累计用量与剩余预留刷新余额。Edge 与主仓 JAR 联调中，已用 3 次、其中预留 1 次，总额调整到 9、预留调整到 3，接口与页面均显示剩余 6 次、开发可用 4 次。验收时共用 7 次，保留原 3 次请求。
+- Codex 阶段关闭插件、应用与钩子，Claude Code 阶段移除继承的插件目录。用官方 Windows CLI 和本地模型服务核对普通根及混合工作流，3/3 通过。两款 CLI 的确定性夹具覆盖等待容量时暂停和预算耗尽后更换 Worker 的恢复。[配置与开源依据](docs/research/pending-repair-and-native-config-2026-12-13.md)
+- Windows 定向打包 273/273、源码分析 44/44、主仓协议 41/41、生产 Web 752/752 通过。Linux 定向 1,038 项中 1,023 通过、15 项 Windows 专属跳过，含必需沙箱 25/25。[Windows 验收](docs/qa/alpha78-pending-repair-win32.json) [Linux 验收](docs/qa/alpha78-pending-repair-linux.json)
+- 工作区写入验收在根执行结束后核对同一租约，进程启动时间暂缺时按原身份只读复查一次。首轮进程检查失败后，复验 22/22 通过。Windows 完整核心 2,176 项中 2,139 通过、37 跳过，零失败和错误。[实施记录](docs/implementation-status.md)
+
 ## 0.2.0-alpha.77 普通原生根任务的源码快照与覆盖范围
 
 - Codex 和 Claude Code 根模型阶段按原 Worker 领取、操作身份及读搜索权限登记 TypeScript 快照。阶段输入附带版本引用、项目源码计数与去重后的覆盖缺口。旧策略草稿在批准时复核原策略。[SOURCE 契约](docs/source-analysis-contract.md)
@@ -7,6 +15,7 @@
 - 两次 Claude 路由探测等待超时后，调整官方 CLI 夹具的探测时限。两款根任务与混合流程 3/3 通过。Windows 源码分析 40/40、定向打包 352/352 通过。隔离 JAR 首轮协议检查遇到 EOF，测试模型服务按轮关闭连接后，同一 JAR 和主仓 JAR 各通过 41/41。[Windows 验收](docs/qa/alpha77-native-root-source-win32.json)
 - Linux 定向回归去重后 726 项中 713 通过、13 项 Windows 专属跳过，含必需沙箱 25/25。补充回归中一次 Worker 启动或身份核验异常，后续整组通过。[Linux 验收](docs/qa/alpha77-native-root-source-linux.json)
 - 并行 MCP 测试按模型请求实际到达顺序分配两个工具。Windows 正常完成与断连 2/2 通过。Linux 让两个节点分别先取得同一路由，两种顺序共 4/4 通过。断连时仅登记一次工具请求。[顺序复验](docs/qa/alpha77-native-root-source-win32.json)
+- 本机按打包输入完整验证 2,144 项，2,107 通过、37 跳过。提交 `7bd68a1` 的 Ubuntu 和 macOS CI 成功。Windows 核心验证通过，第 44 步在 WORKTREE 重新验证时读取到 `HELD`，作业失败。[三平台 CI](docs/qa/alpha77-ci-7bd68a1.json)
 
 ## 0.2.0-alpha.76 混合工作流的实现节点与成果交接
 

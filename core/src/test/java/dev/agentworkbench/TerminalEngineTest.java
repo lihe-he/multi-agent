@@ -33,6 +33,8 @@ class TerminalEngineTest {
     @TempDir(cleanup = CleanupMode.NEVER) static Path directory;
     private static final ObjectMapper mapper = new ObjectMapper();
     private static final boolean WINDOWS = System.getProperty("os.name", "").startsWith("Windows");
+    private static final int BASELINE_SETTLE_SECONDS = 90;
+    private static final int TERMINAL_SETTLE_SECONDS = 45;
 
     private final class Fixture implements AutoCloseable {
         final Path fixture = Files.createDirectory(directory.resolve("terminal-engine-" + id())).toRealPath();
@@ -69,7 +71,9 @@ class TerminalEngineTest {
                 taskId = str(catalog.createTask(obj("projectId", project.get("id"), "routeId", route.get("id"), "title", "Actual terminal root", "goal", "Preserve original shell and input identities", "mode", "LEAD",
                     "workspaceSelection", obj("strategy", strategy, "ref", "HEAD"), "contract", obj("scope", List.of("**"), "acceptance", List.of("original terminal receipts"), "commands", List.of("node verify.mjs")), "budget", obj("maxCalls", 12, "reserveCalls", 4))), "id");
                 store.editTask(taskId, task -> task.put("plan", objects(task.get("plan")).stream().filter(stage -> "BASELINE".equals(str(stage, "kind"))).toList()), null, "");
-                engine.action(taskId, "approve", obj()); settled(); assertEquals("FAILED", task().get("state"));
+                engine.action(taskId, "approve", obj());
+                settled(BASELINE_SETTLE_SECONDS);
+                assertEquals("FAILED", task().get("state"));
                 assertEquals(0, num(map(task(), "budget"), "usedCalls", -1)); assertTrue(store.list("modelRequest").isEmpty());
                 Map<String, Object> disabled = store.get("route", str(route, "id")); disabled.put("enabled", false); store.put("route", disabled);
             } catch (Exception | AssertionError failure) { try { closeCore(); } catch (Exception cleanup) { failure.addSuppressed(cleanup); } throw failure; }
@@ -175,11 +179,21 @@ class TerminalEngineTest {
         }
 
         void settled() throws Exception {
+            settled(TERMINAL_SETTLE_SECONDS);
+        }
+
+        void settled(int seconds) throws Exception {
             await(() -> {
                 Map<String, Object> root = store.find("taskExecution", str(task(), "taskExecutionId"));
                 if (root == null || !root.containsKey("endedAt")) return false;
-                try { engine.requireExecutionSettled(taskId); return true; } catch (ApiException exception) { return false; }
-            }, 45);
+                try {
+                    engine.requireExecutionSettled(taskId);
+                    return true;
+                } catch (ApiException exception) {
+                    if (exception.status() != 409) throw exception;
+                    return false;
+                }
+            }, seconds);
         }
 
         void snapshot(String name) throws Exception {

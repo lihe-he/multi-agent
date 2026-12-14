@@ -584,7 +584,7 @@
   "limitations": [
     "两款官方 CLI 使用测试转发启动器与本地确定性服务。实际供应商、计费、最终用户配置和官方 CLI 严格操作系统沙箱待验。",
     "两种流水线修复采用确定性 CLI 夹具，覆盖同一根尝试内审查退回后重新捕获。暂停、重启、预算不足时的待修复轮次另验。",
-    "完整核心验证使用打包时的输入。提交前仅额外调整 WorkflowExecutionTest 的并行 MCP 夹具，单独验证 Windows 和 Linux。三平台 CI 待核对。Web 本轮验证生产构建。"
+    "本机完整核心验证使用打包时的输入。提交前仅额外调整 WorkflowExecutionTest 的并行 MCP 夹具，单独验证 Windows 和 Linux。Ubuntu 和 macOS CI 通过，Windows 工作区写入保护复验在第 44 步失败。Web 本轮验证生产构建。"
   ],
   "parallelMcpFixture": {
     "reason": "alpha.76 macOS 单容量模型路由由 second 先取得时，夹具要求它在响应前等待 first 调用 MCP。改为按实际到达顺序绑定工具，分别核对两个节点的原调用来源。",
@@ -733,7 +733,6 @@
   "completeCoreVerification": {
     "attempt": "01",
     "startedAt": "2026-12-13T19:48:03.4583079+08:00",
-    "status": "RUNNING_AT_RECORD_TIME",
     "inputManifestSha256": "939303237cf2a311ed00e0aef07843ac15f5e6b61820312d1721b97fffd39c1b",
     "manifestSha256": "8e14acce318c7471ddbc96960401e159be69a00725092e8f4f0378921afb87d6",
     "interim": {
@@ -745,7 +744,111 @@
       "skipped": 0,
       "failedTests": [],
       "reportManifestSha256": "7d8eda279a673482aebaff4fe1046a7eac0120e812a248ff7db908eab4cb66a1"
-    }
+    },
+    "status": "SUCCEEDED",
+    "verification": {
+      "attempt": "alpha77-full-core-verify-01",
+      "state": "SUCCEEDED",
+      "naturalExit": true,
+      "exitCode": 0,
+      "startedAt": "2026-12-13T19:48:03.4583079+08:00",
+      "finishedAt": "2026-12-13T22:10:42.7726801+08:00",
+      "mavenTerminalMarkers": [
+        "SUCCESS"
+      ],
+      "fullVerifyPassed": true,
+      "cleanBuild": false,
+      "suites": 152,
+      "tests": 2144,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 37,
+      "passed": 2107,
+      "inputCount": 351,
+      "inputsUnchanged": true,
+      "surefireExecutions": [
+        "2026-12-13T19-48-26_404"
+      ],
+      "jars": [
+        {
+          "path": "agent-workbench-core-0.2.0-alpha.77.jar",
+          "bytes": 45441767,
+          "mtimeNs": 1797171042649115400,
+          "sha256": "fa54966aef6d940b0314a389bc810fd13d9f3876763001f108512ce564ea38ad"
+        },
+        {
+          "path": "agent-workbench-core-0.2.0-alpha.77.jar.original",
+          "bytes": 1818148,
+          "mtimeNs": 1797171041916144300,
+          "sha256": "6e385cb3868646c19f6ead442f01307bade3b03c397e196952cbef71bc74c6cd"
+        }
+      ],
+      "excludedFiles": 0,
+      "issues": [],
+      "manifestSha256": "784a5babe49b07c3148ee680958d8252e75c5c2d6908da313748028480e77045"
+    },
+    "archiveFilesVerified": 312,
+    "summarySha256": "8d109a0a37a89ae8be20cf80381c337ee12837149cc0c3f12898461552fa2097",
+    "receiptSha256": "07e76b5e5a36a13d941c05d347ee79606d1d14a4847e1c21d37239d189bb08f0",
+    "logSha256": "aa75268c2379dc7443eacca4e24300529d0f3f565c69600f3475cc8a9233a6ae",
+    "reportManifestSha256": "d33a51fa9c160d01e76462d79360a1a3fd33b49756890af10cf70bed37d4e2ba",
+    "failedTests": [],
+    "singleCompletePassingRun": true
   },
-  "followUpAt": "2026-12-13T20:43:12+08:00"
+  "followUpAt": "2026-12-13T22:59:49+08:00",
+  "commitCI": {
+    "headSha": "7bd68a1d1de4cef6e5ff987f7b9c292abff067af",
+    "runId": 49111173519,
+    "attempt": 1,
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/49111173519",
+    "conclusion": "failure",
+    "successfulPlatforms": 2,
+    "evidence": "alpha77-ci-7bd68a1.json",
+    "evidenceSha256": "0048b2464f54a9a81067db0a285e066849851f3264184c65141c05281702678c",
+    "windowsWorkspaceWriteFailure": {
+      "jobId": 151071048719,
+      "step": 44,
+      "logSha256": "af4e33e8368720acc9fd8f45409b3273b202fe3da931092d5a6a0c1e937fb3d6",
+      "windowsCore": {
+        "tests": 2144,
+        "passed": 2110,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 34
+      },
+      "archive": {
+        "artifactId": 16679752422,
+        "sha256": "0326371c18cc7a411a72ee3d8d3a7c1e818e21ed36c72c4c73597be22f95f39b",
+        "bytes": 260750427,
+        "zipCrcVerified": true,
+        "verifiedReports": {
+          "WORKTREE-revalidated-root.json": "eaae339190b015cc291c19791c93352d590fa720abbc790dfec5b8196a9fe8f8",
+          "failure-before-cleanup.json": "c6cd5d26ef55d3ef662798237770a9820ae3bea1729a98baf1f2f76387f75989",
+          "fixture-stop-after-failure.json": "129b7f18c348635f6293a56f4dec2d9c0b5d6615d5215064247361f2bef318ab"
+        }
+      },
+      "phase": "WORKTREE real in-flight writer",
+      "scriptSha256": "e5fb297848872247039036bd632a9fa107dc78f1ac215fd275854cad31457c28",
+      "passedBeforeFailure": 6,
+      "attempt": 2,
+      "sameExecutionAndWriteLease": true,
+      "usedCalls": 6,
+      "originalRead": {
+        "execution": "SUCCEEDED",
+        "workspaceWriteStateAtEnd": "RELEASED",
+        "lease": "HELD",
+        "protectionReleased": false
+      },
+      "readBeforeCleanup": {
+        "execution": "SUCCEEDED",
+        "lease": "RELEASED",
+        "protectionReleased": true,
+        "leaseReleasedAt": "2026-12-13T14:36:14.005717800Z",
+        "executionEndedAt": "2026-12-13T14:36:14.007753Z",
+        "failureRecordedAt": "2026-12-13T14:36:14.019Z"
+      },
+      "originalProcessesReportedStopped": 181,
+      "observation": "并行请求跨过写入保护释放，旧租约快照与根成功回执出现在同一批结果。清理前读回同一原租约已释放。alpha.78 在原根结束后读取整组回执，再核对原身份及释放事实。"
+    }
+  }
 }

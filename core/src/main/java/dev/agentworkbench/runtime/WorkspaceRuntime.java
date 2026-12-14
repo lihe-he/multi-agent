@@ -94,6 +94,7 @@ public class WorkspaceRuntime {
     private static final int MAX_OUTPUT = 512_000;
     private static final int MAX_FILE = 256_000;
     private static final boolean WINDOWS = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win");
+    private static final Set<String> CLAUDE_PLUGIN_DIRECTORIES = Set.of("CLAUDE_CODE_PLUGIN_DIRS", "CLAUDE_CODE_PLUGIN_SEED_DIR");
     private static final Set<String> EXCLUDED = Set.of(".git", "node_modules", "target", "dist", "build", ".idea", ".vscode", ".runtime", ".workbench", "__pycache__", ".gradle", "vendor");
     private final ObjectMapper json;
     private final Path data;
@@ -1052,7 +1053,7 @@ public class WorkspaceRuntime {
             Path workingDirectory = sandboxRequest == null ? Path.of(workspace) : sandboxRequest.workspace();
             log.accept("原生 CLI 已启动；进程输出不会写入任务日志。");
             Map<String, Object> run = executeNative(sandboxDecision, command, workingDirectory, nativePrompt, cancelled, Duration.ofMinutes(15), true,
-                nativeStageInput == null ? Map.of() : nativeStageInput.environment());
+                nativeStageInput == null ? Map.of() : nativeStageInput.environment(), nativeStageInput != null && "CLAUDE".equals(engine));
             if (sandboxDecision != null) run.put("osSandbox", sandboxReceipt(sandboxRequest, sandboxDecision));
             String processState = run.get("status").toString();
             NativeCliReceipt.Receipt terminal = nativeCliReceipt.parse(engine, Objects.toString(run.get("stdout"), ""),
@@ -1104,6 +1105,7 @@ public class WorkspaceRuntime {
         if ("CODEX".equals(engine)) {
             String endpoint = bridge.endpoint().toString();
             List<String> arguments = List.of(
+                "--disable", "plugins", "--disable", "apps", "--disable", "hooks",
                 "-c", "mcp_servers.workbench_stage.url=" + tomlString(endpoint),
                 "-c", "mcp_servers.workbench_stage.bearer_token_env_var=" + tomlString("WORKBENCH_STAGE_INPUT_TOKEN"),
                 "-c", "mcp_servers.workbench_stage.required=true",
@@ -1155,13 +1157,34 @@ public class WorkspaceRuntime {
             probeDecision = requireSandboxDecision(probeRequest, command);
             cwd = sandboxRequest.workspace();
         }
-        Map<String, Object> help = executeNative(probeDecision, command, cwd, "", cancelled, Duration.ofSeconds(15), false);
+        Map<String, Object> help = executeNative(probeDecision, command, cwd, "", cancelled, Duration.ofSeconds(15), false,
+            Map.of(), stageInputBridge && "CLAUDE".equals(engine));
         List<String> flags = engine.equals("CODEX")
-            ? stageInputBridge ? List.of("--ignore-user-config", "--ignore-rules", "--config") : List.of("--ignore-user-config", "--ignore-rules")
+            ? stageInputBridge ? List.of("--ignore-user-config", "--ignore-rules", "--config", "--disable") : List.of("--ignore-user-config", "--ignore-rules")
             : stageInputBridge ? List.of("--mcp-config", "--strict-mcp-config", "--restricted", "--allowedTools") : List.of("--safe-mode");
-        if (!"SUCCEEDED".equals(help.get("status")) || flags.stream().anyMatch(flag -> !help.get("output").toString().contains(flag))) {
+        boolean supported = stageInputBridge
+            ? !Boolean.TRUE.equals(help.get("stdoutTruncated")) && nativeBridgeOptions(str(help, "stdout", "")).containsAll(flags)
+            : flags.stream().allMatch(help.get("output").toString()::contains);
+        if (!"SUCCEEDED".equals(help.get("status")) || !supported) {
             throw new IllegalArgumentException("运行器缺少必要配置隔离能力，请升级 CLI 或使用 API 运行器：" + String.join(", ", flags));
         }
+    }
+
+    /**
+     * 两款 CLI 的选项声明最多缩进六列。说明续行也可能以选项名开头，例如 Claude 对严格 MCP 模式的说明。
+     */
+    private static Set<String> nativeBridgeOptions(String help) {
+        Set<String> options = new HashSet<>();
+        for (String line : help.lines().toList()) {
+            String declaration = line.stripLeading();
+            if (!declaration.startsWith("-") || line.length() - declaration.length() > 6) continue;
+            String names = declaration.split("\\s{2,}|\\t", 2)[0];
+            for (String option : names.split("[,\\s]+")) {
+                if (!option.startsWith("-")) break;
+                options.add(option);
+            }
+        }
+        return options;
     }
 
     private NativeSandboxPolicy.Request requestedSandbox(Map<String, Object> route, String workspace, boolean readOnly) {
@@ -1202,17 +1225,17 @@ public class WorkspaceRuntime {
      * 帮助预检和任务进程都应用同一策略环境，不继承宿主凭据或运行时注入参数。
      */
     private Map<String, Object> executeNative(NativeSandboxPolicy.Decision decision, List<String> command, Path workspace,
-                                              String input, BooleanSupplier cancelled, Duration timeout, boolean receipt) {
-        return executeNative(decision, command, workspace, input, cancelled, timeout, receipt, Map.of());
-    }
-
-    private Map<String, Object> executeNative(NativeSandboxPolicy.Decision decision, List<String> command, Path workspace,
                                               String input, BooleanSupplier cancelled, Duration timeout, boolean receipt,
-                                              Map<String, String> environmentOverrides) {
+                                              Map<String, String> environmentOverrides, boolean claudeStageBridge) {
+        ProcessBuilder builder = new ProcessBuilder(decision == null ? command : decision.command());
+        if (decision != null && !decision.inheritEnvironment()) builder.environment().clear();
+        if (claudeStageBridge) {
+            // 插件目录可通过继承环境单独加载，帮助预检和阶段会话使用相同的来源约束。
+            builder.environment().keySet().removeIf(name -> CLAUDE_PLUGIN_DIRECTORIES.contains(WINDOWS ? name.toUpperCase(Locale.ROOT) : name));
+        }
         Map<String, String> environment = new LinkedHashMap<>(decision == null ? Map.of() : decision.environment());
         environment.putAll(environmentOverrides);
-        return execute(decision == null ? command : decision.command(), workspace, input, cancelled, ignored -> {}, timeout, receipt,
-            null, 0, null, environment, decision == null || decision.inheritEnvironment());
+        return execute(builder, workspace, input, cancelled, ignored -> {}, timeout, receipt, null, 0, null, environment);
     }
 
     private Map<String, Object> apiRun(Map<String, Object> route, String key, Path root, String prompt, boolean readOnly,
@@ -2195,11 +2218,11 @@ public class WorkspaceRuntime {
 
     private Map<String, Object> execute(List<String> argv, Path cwd, String input, BooleanSupplier cancelled,
                                          Consumer<String> log, Duration timeout, boolean receipt, ByteArrayOutputStream binaryOutput, int maximumBytes, byte[] binaryInput, Map<String, String> environmentOverrides) {
-        return execute(argv, cwd, input, cancelled, log, timeout, receipt, binaryOutput, maximumBytes, binaryInput, environmentOverrides, true);
+        return execute(new ProcessBuilder(argv), cwd, input, cancelled, log, timeout, receipt, binaryOutput, maximumBytes, binaryInput, environmentOverrides);
     }
 
-    private Map<String, Object> execute(List<String> argv, Path cwd, String input, BooleanSupplier cancelled,
-                                          Consumer<String> log, Duration timeout, boolean receipt, ByteArrayOutputStream binaryOutput, int maximumBytes, byte[] binaryInput, Map<String, String> environmentOverrides, boolean inheritEnvironment) {
+    private Map<String, Object> execute(ProcessBuilder builder, Path cwd, String input, BooleanSupplier cancelled,
+                                          Consumer<String> log, Duration timeout, boolean receipt, ByteArrayOutputStream binaryOutput, int maximumBytes, byte[] binaryInput, Map<String, String> environmentOverrides) {
         RunningCommand command = null;
         Path receiptFile = null;
         StringBuilder output = new StringBuilder();
@@ -2211,8 +2234,7 @@ public class WorkspaceRuntime {
         AtomicReference<IOException> streamFailure = new AtomicReference<>();
         try {
             Files.createDirectories(cwd);
-            ProcessBuilder builder = new ProcessBuilder(argv).directory(cwd.toFile());
-            if (!inheritEnvironment) builder.environment().clear();
+            builder.directory(cwd.toFile());
             // 子执行者不能继承桌面控制令牌，否则可绕过任务权限调用核心接口。
             builder.environment().keySet().removeIf(key -> key.toUpperCase(Locale.ROOT).startsWith("WORKBENCH_"));
             builder.environment().put("GIT_TERMINAL_PROMPT", "0");

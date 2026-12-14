@@ -12,9 +12,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.net.InetSocketAddress;
+import java.sql.DriverManager;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -534,6 +537,584 @@ class WorkbenchEngineTest {
         assertEquals("WAITING_INPUT", str(result, "state")); assertEquals(2, num(result, "repairRounds", -1));
         assertEquals("CHANGES_REQUESTED", str(map(result, "review"), "status"));
         assertEquals(3, objects(result.get("evidence")).stream().filter(item -> "REVIEW".equals(str(item, "kind"))).count());
+    }
+
+    @Test
+    void repairAndReviewExcludeInvalidatedAndRestrictedEvidenceWithoutChangingHistory() throws Exception {
+        String taskId = str(task(16, 5), "id");
+        List<Map<String, Object>> history = List.of(
+            obj("id", "old-agent", "kind", "AGENT", "output", "withdrawn-agent-output"),
+            obj("id", "old-check", "kind", "VERIFICATION", "output", "withdrawn-verification-output"),
+            obj("id", "restricted", "kind", "BASELINE", "output", "restricted-check-output", "handoffRestricted", true));
+        store.editTask(taskId, task -> {
+            task.put("evidence", history);
+            task.put("invalidatedEvidence", List.of("old-agent", "old-check"));
+        }, "TEST_HISTORY", "保留已失效和受限的历史证据");
+        failVerificationBeforeRepair();
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "UNKNOWN", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        assertEquals(history, objects(ready.get("evidence")).subList(0, history.size()));
+        ArgumentCaptor<String> prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, times(4)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        String repair = prompts.getAllValues().get(2);
+        String review = prompts.getAllValues().get(3);
+        assertTrue(repair.contains("kind=REPAIR") && repair.contains("original-check-failure"));
+        assertTrue(review.contains("kind=REVIEW") && review.contains("check passed"));
+        for (var item : history) {
+            assertFalse(repair.contains(str(item, "output")));
+            assertFalse(review.contains(str(item, "output")));
+        }
+    }
+
+    private void failVerificationBeforeRepair() {
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(ignored -> "version-2".equals(version.get())
+            ? obj("status", "FAILED", "exitCode", 1, "output", "original-check-failure") : success("check passed"));
+    }
+
+    private String waitForUnsentRepair() throws Exception {
+        return waitForUnsentRepair(false);
+    }
+
+    private String waitForUnsentRepair(boolean team) throws Exception {
+        failVerificationBeforeRepair();
+        var created = catalog.createTask(obj("projectId", project.get("id"), "title", "make sample work", "goal", "implement sample behavior",
+            "mode", "LEAD", "routeId", route.get("id"), "collaboration", obj("enabled", team),
+            "contract", obj("scope", List.of("**"), "acceptance", List.of("sample works"), "commands", List.of("node check.js")),
+            "budget", obj("maxCalls", 3, "reserveCalls", 1)));
+        String taskId = str(created, "id");
+        engine.action(taskId, "approve", obj());
+        var waiting = await(taskId, Set.of("WAITING_INPUT", "FAILED", "UNKNOWN"));
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        assertEquals(1, waiting.get("repairRounds"));
+        assertEquals(2, map(waiting, "budget").get("usedCalls"));
+        assertEquals(2, objects(waiting.get("evidence")).stream().filter(item -> "VERIFICATION".equals(item.get("kind"))).count());
+        var first = store.list("agentRun").getFirst();
+        assertEquals("repair-1", first.get("stage"));
+        assertEquals("BUDGET_EXHAUSTED", first.get("state"));
+        assertEquals(0, first.get("calls"));
+        return taskId;
+    }
+
+    @Test
+    void newTaskReportsBothBalances() {
+        var created = task(8, 3);
+        var budget = map(created, "budget");
+        assertEquals(8, budget.get("remainingCalls"));
+        assertEquals(5, budget.get("developmentAvailable"));
+        assertEquals(budget, store.get("task", str(created, "id")).get("budget"));
+    }
+
+    @Test
+    void changingBudgetKeepsChargesAndRecalculatesAvailableCalls() {
+        String taskId = str(task(8, 3), "id");
+        var original = store.editTask(taskId, task -> {
+            task.put("state", "PAUSED");
+            var budget = map(task, "budget");
+            assertTrue(BudgetPolicy.acquire(budget, false));
+            assertTrue(BudgetPolicy.acquire(budget, false));
+            assertTrue(BudgetPolicy.acquire(budget, true));
+            assertTrue(BudgetPolicy.acquire(budget, true));
+        }, null, "");
+        long event = store.latestEvent();
+        assertEquals(400, assertThrows(ApiException.class, () -> engine.action(taskId, "budget", obj("maxCalls", 3, "reserveCalls", 1))).status());
+        assertEquals(400, assertThrows(ApiException.class, () -> engine.action(taskId, "budget", obj("maxCalls", 8, "reserveCalls", 8))).status());
+        assertEquals(original, store.get("task", taskId));
+        assertEquals(event, store.latestEvent());
+
+        var exhausted = engine.action(taskId, "budget", obj("maxCalls", 4, "reserveCalls", 3));
+        var empty = map(exhausted, "budget");
+        assertEquals(0, empty.get("developmentAvailable"));
+        assertEquals(0, empty.get("remainingCalls"));
+        assertFalse(BudgetPolicy.acquire(empty, false));
+        assertFalse(BudgetPolicy.acquire(empty, true));
+        assertEquals(empty, store.get("task", taskId).get("budget"));
+
+        var raised = engine.action(taskId, "budget", obj("maxCalls", 7, "reserveCalls", 3));
+        var budget = map(raised, "budget");
+        assertEquals(3, budget.get("remainingCalls"));
+        assertEquals(2, budget.get("developmentAvailable"));
+        var available = new LinkedHashMap<>(budget);
+        assertTrue(BudgetPolicy.acquire(available, false));
+        assertTrue(BudgetPolicy.acquire(available, false));
+        assertFalse(BudgetPolicy.acquire(available, false));
+        assertTrue(BudgetPolicy.acquire(available, true));
+        assertEquals(0, available.get("remainingCalls"));
+        assertEquals(0, available.get("developmentAvailable"));
+
+        var reducedReserve = engine.action(taskId, "budget", obj("maxCalls", 7, "reserveCalls", 1));
+        var updated = map(reducedReserve, "budget");
+        assertEquals(3, updated.get("remainingCalls"));
+        assertEquals(3, updated.get("developmentAvailable"));
+        assertEquals(4, updated.get("usedCalls"));
+        assertEquals(2, updated.get("usedDevelopmentCalls"));
+        assertEquals(2, updated.get("usedReservedCalls"));
+        var history = objects(reducedReserve.get("budgetChanges"));
+        assertEquals(3, history.size());
+        assertEquals(original.get("budget"), history.getFirst().get("previous"));
+        assertEquals(empty, history.get(1).get("previous"));
+        assertEquals(budget, history.getLast().get("previous"));
+    }
+
+    @Test
+    void legacyBudgetViewsUseRecordedChargesWithoutRewritingHistory() {
+        String taskId = str(task(8, 3), "id");
+        var original = store.editTask(taskId, task -> {
+            var budget = map(task, "budget");
+            budget.put("usedCalls", 2);
+            budget.put("usedDevelopmentCalls", 2);
+            budget.remove("usedReservedCalls");
+            budget.remove("remainingCalls");
+            budget.put("developmentAvailable", 0);
+        }, null, "");
+        var controller = new WorkbenchController(store, catalog, engine, runtime, resources, new PlanValidator(), new ObjectMapper(), null);
+        var detail = map(controller.task(taskId), "budget");
+        assertEquals(6, detail.get("remainingCalls"));
+        assertEquals(3, detail.get("developmentAvailable"));
+        assertEquals(detail, objects(controller.state().get("tasks")).getFirst().get("budget"));
+        assertEquals(original, store.get("task", taskId));
+        var adjusted = controller.action(taskId, "budget", obj("maxCalls", 5, "reserveCalls", 2));
+        assertEquals(3, map(adjusted, "budget").get("remainingCalls"));
+        assertEquals(1, map(adjusted, "budget").get("developmentAvailable"));
+        assertEquals(original.get("budget"), objects(adjusted.get("budgetChanges")).getFirst().get("previous"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void budgetChangeRequiresRecordedUsage(boolean missingBudget) {
+        String taskId = str(task(8, 3), "id");
+        var original = store.editTask(taskId, task -> {
+            if (missingBudget) {
+                task.remove("budget");
+            } else {
+                map(task, "budget").remove("usedCalls");
+            }
+        }, null, "");
+        long event = store.latestEvent();
+        var error = assertThrows(ApiException.class, () -> engine.action(taskId, "budget", obj("maxCalls", 5, "reserveCalls", 1)));
+        assertEquals(409, error.status());
+        assertEquals(original, store.get("task", taskId));
+        assertEquals(event, store.latestEvent());
+    }
+
+    @Test
+    void budgetDeniedRepairResumesOriginalRoundAndInputAfterRestart() throws Exception {
+        String taskId = waitForUnsentRepair();
+        var first = store.list("agentRun").getFirst();
+        engine.shutdown();
+        store.close();
+        ObjectMapper mapper = new ObjectMapper();
+        store = new ExecutionStore(mapper, directory.resolve("data").toString());
+        catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
+        engine.recover();
+        var waiting = store.get("task", taskId);
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        assertFalse(map(waiting, "pendingRepair").isEmpty());
+        var adjusted = engine.action(taskId, "budget", obj("maxCalls", 4, "reserveCalls", 1));
+        assertEquals(waiting.get("pendingRepair"), adjusted.get("pendingRepair"));
+        assertEquals(1, map(adjusted, "budget").get("developmentAvailable"));
+        assertEquals(2, map(adjusted, "budget").get("remainingCalls"));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "UNKNOWN", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        assertEquals(1, ready.get("repairRounds"));
+        assertFalse(ready.containsKey("pendingRepair"));
+        assertEquals(4, map(ready, "budget").get("usedCalls"));
+        assertEquals(1, map(ready, "budget").get("usedReservedCalls"));
+        assertEquals(first, store.get("agentRun", str(first, "id")));
+        var retried = store.list("agentRun").stream().filter(run -> "REPAIR".equals(run.get("kind"))).findFirst().orElseThrow();
+        assertEquals("repair-1", retried.get("stage"));
+        assertEquals(2, retried.get("attempt"));
+        assertEquals(1, retried.get("calls"));
+        assertNotEquals(first.get("taskExecutionId"), retried.get("taskExecutionId"));
+        ArgumentCaptor<String> prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, times(5)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        assertEquals(prompts.getAllValues().get(2), prompts.getAllValues().get(3));
+        verify(runtime, times(4)).verify(anyString(), anyString(), any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"workspace", "evidence"})
+    void changedRepairInputRequiresExplicitRevalidation(String change) throws Exception {
+        String taskId = waitForUnsentRepair();
+        if ("workspace".equals(change)) {
+            version.set("external-change");
+        } else {
+            store.editTask(taskId, task -> task.put("invalidatedEvidence", List.of(objects(task.get("evidence")).getFirst().get("id"))),
+                "TEST_INVALIDATED", "修复派发前原始证据已失效");
+        }
+        engine.action(taskId, "budget", obj("maxCalls", 8, "reserveCalls", 1));
+        engine.action(taskId, "resume", obj());
+        var stopped = await(taskId, Set.of("AWAITING_ACCEPTANCE", "WAITING_INPUT", "FAILED", "UNKNOWN"));
+        assertEquals("WAITING_INPUT", stopped.get("state"));
+        assertTrue(str(stopped, "error").contains("重新验证"));
+        assertEquals(1, stopped.get("repairRounds"));
+        assertEquals(2, store.list("modelRequest").size());
+        assertFalse(engine.action(taskId, "revalidate", obj()).containsKey("pendingRepair"));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "UNKNOWN", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        assertEquals("workspace".equals(change) ? 1 : 2, ready.get("repairRounds"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void changedRepairWorkspaceDuringApiWaitReleasesGrantWithoutCharging(boolean team) throws Exception {
+        String taskId = waitForUnsentRepair(team);
+        var leases = store.list("modelRequestLease");
+        var lockHeld = new AtomicBoolean();
+        doAnswer(ignored -> {
+            if (Thread.holdsLock(catalog) || Thread.holdsLock(store)) lockHeld.set(true);
+            return version.get();
+        }).when(runtime).fingerprint(anyString());
+        engine.action(taskId, "budget", obj("maxCalls", 4, "reserveCalls", 1));
+        try (var held = resources.acquire(Map.of("model", 2), () -> false)) {
+            engine.action(taskId, "resume", obj());
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+            while (!"WAITING_RESOURCE".equals(store.list("agentRun").getFirst().get("state")) && System.nanoTime() < deadline) {
+                Thread.sleep(20);
+            }
+            var run = store.list("agentRun").getFirst();
+            assertEquals("WAITING_RESOURCE", run.get("state"));
+            assertEquals("repair-1", run.get("stage"));
+            assertEquals(2, run.get("attempt"));
+            version.set("changed-while-waiting");
+        }
+        var waiting = await(taskId, Set.of("WAITING_INPUT", "UNKNOWN", "FAILED", "AWAITING_ACCEPTANCE"));
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        assertTrue(str(waiting, "error").contains("重新验证"));
+        assertEquals("repair-1", map(waiting, "pendingRepair").get("stage"));
+        assertEquals(2, map(waiting, "budget").get("usedCalls"));
+        assertEquals(2, store.list("modelRequest").size());
+        assertEquals(leases, store.list("modelRequestLease"));
+        assertTrue(resources.diagnostics().holders().isEmpty());
+        assertFalse(lockHeld.get());
+    }
+
+    @Test
+    void changedRepairAfterExplicitApiGrantIsRejectedBeforeFirstRequest() throws Exception {
+        String taskId = waitForUnsentRepair();
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            try (var grant = observer.acquireApiRequest()) {
+                version.set("changed-after-grant");
+                if (!observer.begin(obj())) return obj("status", "FAILED", "exitCode", 1, "output", "request denied");
+                completeModelResponse(observer);
+                return success("stale repair");
+            }
+        }).when(runtime).run(anyMap(), anyString(), anyString(), contains("kind=REPAIR"), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "budget", obj("maxCalls", 4, "reserveCalls", 1));
+        engine.action(taskId, "resume", obj());
+        var waiting = await(taskId, Set.of("WAITING_INPUT", "UNKNOWN", "FAILED", "AWAITING_ACCEPTANCE"));
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        assertTrue(str(waiting, "error").contains("重新验证"));
+        assertEquals(2, store.list("modelRequest").size());
+        assertTrue(resources.diagnostics().holders().isEmpty());
+    }
+
+    @Test
+    void firstRepairCallCanModifyWorkspaceBeforeTheNextCall() throws Exception {
+        String taskId = waitForUnsentRepair();
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            for (int call = 0; call < 2; call++) {
+                try (var grant = observer.acquireApiRequest()) {
+                    if (!observer.begin(obj())) return obj("status", "FAILED", "exitCode", 1, "output", "request denied");
+                    completeModelResponse(observer);
+                }
+                version.set("repaired-" + call);
+            }
+            return success("fixed");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), contains("kind=REPAIR"), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "budget", obj("maxCalls", 5, "reserveCalls", 1));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("WAITING_INPUT", "UNKNOWN", "FAILED", "AWAITING_ACCEPTANCE"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        assertEquals(5, map(ready, "budget").get("usedCalls"));
+        assertEquals(1, ready.get("repairRounds"));
+        assertFalse(ready.containsKey("pendingRepair"));
+    }
+
+    @Test
+    void zeroCallSuccessCannotConsumePendingRepair() throws Exception {
+        String taskId = waitForUnsentRepair();
+        doReturn(success("missing model call")).when(runtime).run(anyMap(), anyString(), anyString(), contains("kind=REPAIR"), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "budget", obj("maxCalls", 5, "reserveCalls", 1));
+        engine.action(taskId, "resume", obj());
+        var waiting = await(taskId, Set.of("WAITING_INPUT", "UNKNOWN", "FAILED", "AWAITING_ACCEPTANCE"));
+        assertEquals("UNKNOWN", waiting.get("state"));
+        assertEquals("repair-1", map(waiting, "pendingRepair").get("stage"));
+        assertEquals(1, waiting.get("repairRounds"));
+        assertEquals(2, store.list("modelRequest").size());
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "resume", obj())).status());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void cancellationSettlesRepairOnlyAfterWorkspaceProtection(boolean releaseFailure) throws Exception {
+        String taskId = waitForUnsentRepair();
+        doAnswer(invocation -> {
+            if (releaseFailure) persistedWriteProtection(taskId);
+            engine.action(taskId, "cancel", obj());
+            return obj("status", "CANCELLED", "exitCode", -1, "output", "cancel before model dispatch");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), contains("kind=REPAIR"), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "budget", obj("maxCalls", 4, "reserveCalls", 1));
+        engine.action(taskId, "resume", obj());
+        var stopped = await(taskId, Set.of("CANCELLED", "UNKNOWN", "FAILED", "PAUSED"));
+        assertEquals(releaseFailure ? "UNKNOWN" : "CANCELLED", stopped.get("state"));
+        assertEquals(!releaseFailure, "CANCELLED".equals(stopped.get("outcome")));
+        assertEquals(releaseFailure, stopped.containsKey("pendingRepair"));
+        assertEquals(2, map(stopped, "budget").get("usedCalls"));
+        assertEquals(2, store.list("modelRequest").size());
+    }
+
+    @Test
+    void restartBetweenCancellationAndRootFinishRequiresReconciliationBeforeRepair() throws Exception {
+        String taskId = waitForUnsentRepair();
+        engine.shutdown();
+        var queue = new TaskDispatchQueue(store);
+        var action = queue.enqueue(taskId, "USER_RESUME", ignored -> {});
+        assertFalse(queue.claim(str(action, "id"), 1, ignored -> {}).isEmpty());
+        store.editTask(taskId, task -> task.putAll(obj("state", "CANCELLED", "outcome", "CANCELLED")), "STOPPED", "停止回执先于根执行收尾");
+        store.close();
+        var mapper = new ObjectMapper();
+        store = new ExecutionStore(mapper, directory.resolve("data").toString());
+        catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
+        engine.recover();
+        var unknown = store.get("task", taskId);
+        assertEquals("UNKNOWN", unknown.get("state"));
+        assertNotEquals("CANCELLED", unknown.get("outcome"));
+        assertEquals("repair-1", map(unknown, "pendingRepair").get("stage"));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "resume", obj())).status());
+        engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true, "note", "fixture checked",
+            "modelRequestReconciliations", List.of()));
+        engine.action(taskId, "budget", obj("maxCalls", 4, "reserveCalls", 1));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("WAITING_INPUT", "UNKNOWN", "FAILED", "AWAITING_ACCEPTANCE"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        assertEquals(1, ready.get("repairRounds"));
+        assertEquals(4, map(ready, "budget").get("usedCalls"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void cancelledChargedRepairWithoutRootReceiptReconcilesWithoutReplay(boolean resumed) throws Exception {
+        String taskId = resumed ? waitForUnsentRepair() : str(task(4, 1), "id");
+        if (resumed) engine.action(taskId, "budget", obj("maxCalls", 4, "reserveCalls", 1));
+        else failVerificationBeforeRepair();
+        var execution = new AtomicReference<Map<String, Object>>();
+        var action = new AtomicReference<Map<String, Object>>();
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            if (!observer.begin(obj())) return obj("status", "FAILED", "exitCode", 1, "output", "request denied");
+            completeModelResponse(observer);
+            version.set("repaired-before-cancel");
+            var task = store.get("task", taskId);
+            execution.set(store.get("taskExecution", str(task, "taskExecutionId")));
+            action.set(store.get("dispatchAction", str(task, "dispatchActionId")));
+            engine.action(taskId, "cancel", obj());
+            return obj("status", "CANCELLED", "exitCode", -1, "output", "cancel after model response");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), contains("kind=REPAIR"), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, resumed ? "resume" : "approve", obj());
+        var cancelled = await(taskId, Set.of("CANCELLED", "UNKNOWN", "FAILED", "WAITING_INPUT"));
+        assertEquals("CANCELLED", cancelled.get("state"));
+        assertFalse(cancelled.containsKey("pendingRepair"));
+        assertEquals(3, map(cancelled, "budget").get("usedCalls"));
+        engine.shutdown();
+        // 还原原根收尾事务提交前的领取记录，保留真实模型请求、预算与停止回执。
+        store.commitRecords(Map.of("taskExecution", List.of(execution.get()), "dispatchAction", List.of(action.get())),
+            taskId, "TEST_MISSING_ROOT_RECEIPT", "已计费修复取消，缺根执行收尾回执");
+        store.close();
+        var mapper = new ObjectMapper();
+        store = new ExecutionStore(mapper, directory.resolve("data").toString());
+        catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+        engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
+        engine.recover();
+        var unknown = store.get("task", taskId);
+        assertEquals("UNKNOWN", unknown.get("state"));
+        assertNotEquals("CANCELLED", unknown.get("outcome"));
+        assertFalse(unknown.containsKey("pendingRepair"));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "resume", obj())).status());
+        engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true, "note", "checked repair effects",
+            "modelRequestReconciliations", List.of()));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("WAITING_INPUT", "UNKNOWN", "FAILED", "AWAITING_ACCEPTANCE"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        assertEquals(1, ready.get("repairRounds"));
+        assertEquals(4, map(ready, "budget").get("usedCalls"));
+        assertEquals(1, store.list("modelRequest").stream().filter(request -> "repair-1".equals(request.get("stage"))).count());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"review", "verify"})
+    void blockedStageAndRepairShareOneCommitAndPreserveTriggerAfterLongHistory(String trigger) throws Exception {
+        String taskId = str(task(16, 5), "id");
+        var history = obj("id", "long-history", "kind", "BASELINE", "output", "x".repeat(70001));
+        store.editTask(taskId, task -> task.put("evidence", List.of(history)), "TEST_HISTORY", "长日志早于阻断问题");
+        String event = "verify".equals(trigger) ? "VERIFICATION_RECORDED" : "REVIEW_RECORDED";
+        if ("verify".equals(trigger)) {
+            failVerificationBeforeRepair();
+        } else {
+            var first = new AtomicBoolean(true);
+            doAnswer(invocation -> {
+                ModelCallObserver observer = invocation.getArgument(8);
+                if (!observer.begin(obj())) return obj("status", "FAILED", "exitCode", 1, "output", "request denied");
+                completeModelResponse(observer);
+                return success(first.getAndSet(false) ? "{\"approved\":false,\"issues\":[{\"title\":\"original-check-failure\",\"severity\":\"blocking\"}]}"
+                    : "{\"approved\":true,\"issues\":[]}");
+            }).when(runtime).run(anyMap(), anyString(), anyString(), contains("kind=REVIEW"), anyBoolean(), anyList(), any(), any(), any());
+        }
+        try (var db = DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("data/workbench.sqlite"));
+             var statement = db.createStatement()) {
+            statement.execute("CREATE TABLE stage_receipts(body TEXT)");
+            statement.execute("CREATE TRIGGER capture_result AFTER INSERT ON events WHEN NEW.type='" + event + "' BEGIN "
+                + "INSERT INTO stage_receipts SELECT body FROM entities WHERE kind='task' AND id=NEW.task_id; END");
+            engine.action(taskId, "approve", obj());
+            var ready = await(taskId, Set.of("WAITING_INPUT", "UNKNOWN", "FAILED", "AWAITING_ACCEPTANCE"));
+            assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+            assertEquals(history, objects(ready.get("evidence")).getFirst());
+            ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+            verify(runtime, times("verify".equals(trigger) ? 4 : 5)).run(anyMap(), anyString(), anyString(), prompt.capture(), anyBoolean(), anyList(), any(), any(), any());
+            String repair = prompt.getAllValues().stream().filter(input -> input.contains("kind=REPAIR")).findFirst().orElseThrow();
+            try (var result = statement.executeQuery("SELECT body FROM stage_receipts ORDER BY rowid LIMIT 1")) {
+                assertTrue(result.next());
+                var task = new ObjectMapper().readTree(result.getString(1));
+                assertAll(() -> assertEquals("repair-1", task.path("pendingRepair").path("stage").asText()),
+                    () -> assertEquals(trigger, task.path("pendingRepair").path("trigger").asText()),
+                    () -> assertTrue(repair.contains("original-check-failure")));
+            }
+        }
+    }
+
+    @Test
+    void resumeCannotSkipPausedReviewRepair() throws Exception {
+        String taskId = str(task(16, 5), "id");
+        AtomicBoolean firstReview = new AtomicBoolean(true);
+        AtomicReference<String> repairInput = new AtomicReference<>();
+        doAnswer(invocation -> {
+            String prompt = invocation.getArgument(3);
+            if (prompt.contains("kind=REPAIR") && repairInput.compareAndSet(null, prompt)) {
+                engine.action(taskId, "pause", obj());
+                return obj("status", "CANCELLED", "exitCode", -1, "output", "stopped before model request");
+            }
+            ModelCallObserver observer = invocation.getArgument(8);
+            assertTrue(observer.begin(obj()));
+            completeModelResponse(observer);
+            if (prompt.contains("kind=REVIEW")) {
+                return success(firstReview.getAndSet(false) ? "{\"approved\":false,\"issues\":[{\"title\":\"missing-check\"}]}" : "{\"approved\":true,\"issues\":[]}");
+            }
+            if (prompt.contains("kind=REPAIR")) version.set("repaired");
+            return success("done");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "approve", obj());
+        var stopped = await(taskId, Set.of("PAUSED", "UNKNOWN", "FAILED"));
+        assertEquals("PAUSED", stopped.get("state"));
+        assertEquals(3, map(stopped, "budget").get("usedCalls"));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "UNKNOWN", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        assertEquals("repaired", ready.get("version"));
+        assertEquals(1, ready.get("repairRounds"));
+        assertTrue(repairInput.get().contains("missing-check"));
+        ArgumentCaptor<String> prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, times(6)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        assertEquals(repairInput.get(), prompts.getAllValues().get(4));
+    }
+
+    @Test
+    void unknownAfterFirstRepairCallBlocksResumeAndDoesNotReplayAfterReconciliation() throws Exception {
+        String taskId = waitForUnsentRepair();
+        engine.action(taskId, "budget", obj("maxCalls", 8, "reserveCalls", 1));
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            assertTrue(observer.begin(obj()));
+            completeModelResponse(observer);
+            version.set("observed-change");
+            return obj("status", "UNKNOWN", "exitCode", -1, "output", "repair result unavailable");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), contains("kind=REPAIR"), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "resume", obj());
+        var unknown = await(taskId, Set.of("UNKNOWN", "FAILED", "WAITING_INPUT"));
+        assertEquals("UNKNOWN", unknown.get("state"));
+        assertFalse(unknown.containsKey("pendingRepair"));
+        assertEquals(1, unknown.get("repairRounds"));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "resume", obj())).status());
+        engine.action(taskId, "reconcile", obj("processesStopped", true, "sideEffectsChecked", true, "note", "fixture checked",
+            "modelRequestReconciliations", List.of()));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "UNKNOWN", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        assertEquals(1, store.list("modelRequest").stream().filter(request -> "repair-1".equals(request.get("stage"))).count());
+    }
+
+    @Test
+    void secondUnsentRepairCanFinishWithoutIncreasingTheLimit() throws Exception {
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(ignored -> Set.of("version-2", "version-3").contains(version.get())
+            ? obj("status", "FAILED", "exitCode", 1, "output", "failure at " + version.get()) : success("check passed"));
+        String taskId = str(task(4, 1), "id");
+        engine.action(taskId, "approve", obj());
+        var waiting = await(taskId, Set.of("WAITING_INPUT", "FAILED", "UNKNOWN"));
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        assertEquals(2, waiting.get("repairRounds"));
+        assertEquals(3, map(waiting, "budget").get("usedCalls"));
+        engine.action(taskId, "budget", obj("maxCalls", 5, "reserveCalls", 1));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "UNKNOWN", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        assertEquals(2, ready.get("repairRounds"));
+        assertEquals(5, map(ready, "budget").get("usedCalls"));
+        assertEquals(1, store.list("modelRequest").stream().filter(request -> "repair-2".equals(request.get("stage"))).count());
+    }
+
+    @Test
+    void historicalTaskWithoutPendingRepairContinuesFromVerification() throws Exception {
+        String taskId = waitForUnsentRepair();
+        store.editTask(taskId, task -> task.remove("pendingRepair"), "TEST_HISTORY", "历史任务仅保留已占用轮次");
+        version.set("manual-fix");
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "UNKNOWN", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        assertEquals(1, ready.get("repairRounds"));
+        assertEquals(3, map(ready, "budget").get("usedCalls"));
+        assertTrue(store.list("modelRequest").stream().noneMatch(request -> "repair-1".equals(request.get("stage"))));
+    }
+
+    @Test
+    void revokedMemoryInvalidatesPreviousReviewAndAgentHandoffDuringRepair() throws Exception {
+        var memory = catalog.saveMemory(obj("projectId", project.get("id"), "kind", "RULE", "content", "withdrawn rule", "source", "operator"));
+        String taskId = str(task(16, 5), "id");
+        engine.action(taskId, "approve", obj());
+        var original = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        List<String> obsolete = objects(original.get("evidence")).stream().filter(item -> Set.of("REVIEW", "AGENT").contains(item.get("kind")))
+            .map(item -> str(item, "id")).toList();
+        assertEquals(3, obsolete.size());
+        catalog.editMemory(str(memory, "id"), obj("status", "DISABLED"));
+        engine.action(taskId, "revalidate", obj());
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(ignored -> "version-3".equals(version.get())
+            ? obj("status", "FAILED", "exitCode", 1, "output", "current failure") : success("check passed"));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "UNKNOWN", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        ArgumentCaptor<String> prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, times(7)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        String repair = prompts.getAllValues().get(5);
+        assertTrue(repair.contains("kind=REPAIR") && repair.contains("current failure"));
+        assertFalse(repair.contains("withdrawn rule"));
+        for (String id : obsolete) {
+            assertTrue(strings(ready.get("invalidatedEvidence")).contains(id));
+            assertFalse(repair.contains(id));
+        }
+    }
+
+    @Test
+    void cancellationEndsUnsentRepairWithoutChargingAnExtraCall() throws Exception {
+        String taskId = waitForUnsentRepair();
+        var cancelled = engine.action(taskId, "cancel", obj());
+        assertEquals("CANCELLED", cancelled.get("state"));
+        assertFalse(cancelled.containsKey("pendingRepair"));
+        assertEquals(2, map(cancelled, "budget").get("usedCalls"));
+        assertThrows(ApiException.class, () -> engine.action(taskId, "resume", obj()));
     }
 
     @Test

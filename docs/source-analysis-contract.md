@@ -12,6 +12,8 @@
 
 同一阶段写入后复读返回阶段开始时的快照引用。每次读取复核原阶段身份、私有领取、权限、快照与视图，任何一项失效即拒绝。`stageInputDigest` 覆盖实际返回的完整对象。新阶段以新操作和当时的现场重新准备，修复能取得实现阶段落盘的改动。[开源依据与复验](research/native-root-source-input-2026-12-13.md)
 
+alpha.78 的待发修复保留触发本轮的版本、问题与交接依据。首笔请求因预算不足或暂停未发出时，重启后由新 Worker 重新领取，检查原版本并登记本次修复的 SOURCE 视图。两款确定性 CLI 夹具均核对原三次调用、实现后两份源码和新修复回执。独立复审使用新的审查副本。[待发修复](task-dispatch-contract.md#待发修复与预算) [验收记录](qa/alpha78-pending-repair-win32.json)
+
 ## 入口与原宿主身份
 
 新增工具别名为 `source_symbols`，只接入使用 API 路由、具备显式 read/search 权限的 Engine 根模型阶段。普通根与团队根使用同一 SOURCE 服务；团队工具、权限、资源租用及收尾能力仍由原 session 透传。子 Agent、workflow、review 操作、CLI 和任意外部调用者不能凭 taskId、snapshotId 或摘要建立 SOURCE 授权。本轮没有独立的公共 HTTP 查询端点、Catalog 搜索页或 MCP 工具。

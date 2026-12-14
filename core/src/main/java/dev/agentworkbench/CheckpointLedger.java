@@ -189,6 +189,7 @@ final class CheckpointLedger {
             for (Map<String, Object> evidence : objects(task.get("evidence"))) if (!kept.contains(str(evidence, "id"))) invalidated.add(str(evidence, "id"));
             task.putAll(obj("state", "PAUSED", "version", result.get("resultVersion"), "verification", obj("status", "NOT_RUN"), "review", obj("status", "NOT_RUN"),
                 "issues", List.of(), "invalidatedEvidence", invalidated.stream().distinct().toList(), "lastCheckpointRestoreId", preview.get("id")));
+            task.remove("pendingRepair");
             task.remove("pendingCheckpointRestoreId"); task.remove("activeOperation"); task.remove("error"); task.remove("outcome");
             point(task, checkpoint);
             preview.putAll(obj("state", "APPLIED", "completedAt", now(), "result", result));

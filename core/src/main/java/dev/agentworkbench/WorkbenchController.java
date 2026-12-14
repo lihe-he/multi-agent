@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -400,7 +401,13 @@ public class WorkbenchController {
      * 读取时核对已有准备记录，空任务回执不能被界面误作可替换现场。
      */
     private Map<String, Object> taskSnapshot(Map<String, Object> task) {
-        Map<String, Object> snapshot = new java.util.LinkedHashMap<>(task);
+        Map<String, Object> snapshot = new LinkedHashMap<>(task);
+        // 旧任务可能缺少余额或保留了调整前的数值，展示时按原计数重算。
+        Map<String, Object> budget = new LinkedHashMap<>(map(task, "budget"));
+        if (num(budget, "usedCalls", -1) >= 0) {
+            BudgetPolicy.refreshBalances(budget);
+            snapshot.put("budget", budget);
+        }
         snapshot.put("diffViewProtocolVersion", 1);
         snapshot.put("checkpointProtocolVersion", 1);
         snapshot.put("integrationQueueProtocolVersion", 1);

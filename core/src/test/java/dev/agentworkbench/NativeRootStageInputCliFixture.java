@@ -34,7 +34,7 @@ public final class NativeRootStageInputCliFixture {
         Path evidenceDirectory = Path.of(arguments[1]);
         List<String> cliArguments = List.of(arguments).subList(3, arguments.length);
         if (cliArguments.contains("--help")) {
-            System.out.println("--ignore-user-config --ignore-rules --safe-mode --config --mcp-config --strict-mcp-config --restricted --allowedTools");
+            System.out.println("--ignore-user-config --ignore-rules --safe-mode --config --disable --mcp-config --strict-mcp-config --restricted --allowedTools");
             return;
         }
         String stdin = new String(System.in.readAllBytes(), StandardCharsets.UTF_8);

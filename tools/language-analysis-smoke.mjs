@@ -58,7 +58,11 @@ const fixtures = Object.freeze([
     ]), skippedMethods: Object.freeze([]) }),
     Object.freeze({ testClass: 'dev.agentworkbench.NativeRootSourceRepairRoundtrip', expectedMethods: Object.freeze([
       'pipelineRepairCapturesImplementedSourcesAndKeepsEachStageInputFixed(String)[1]',
-      'pipelineRepairCapturesImplementedSourcesAndKeepsEachStageInputFixed(String)[2]'
+      'pipelineRepairCapturesImplementedSourcesAndKeepsEachStageInputFixed(String)[2]',
+      'pipelineRepairSurvivesBudgetExhaustionAndRestart(String)[1]',
+      'pipelineRepairSurvivesBudgetExhaustionAndRestart(String)[2]',
+      'pipelineRepairSurvivesPauseAndRestart(String)[1]',
+      'pipelineRepairSurvivesPauseAndRestart(String)[2]'
     ]), skippedMethods: Object.freeze([]) })
   ] : [])
 ]);

@@ -4,7 +4,13 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前工作版本为 **0.2.0-alpha.77**。使用普通 Codex 或 Claude Code 根任务时，具备读取和搜索权限的模型阶段可通过 `stage_input.source` 查看 TypeScript 快照、项目源码数量和覆盖缺口。需在核心配置可信的 Node、分析脚本、编译器和标准库。配置缺失时，阶段会收到明确的不可用原因，可在授权范围内核对实际文件。[运行时配置](./docs/source-analysis-contract.md#显式运行时配置)
+当前工作版本为 **0.2.0-alpha.78**。验证失败或独立审查退回后，如果预算不足或任务在发出首个修复请求前暂停，可在任务详情的“恢复与继续”查看待发轮次和原因。按需调整预算，再选择“核验并继续”。核心重启后仍可处理原问题，自动修复最多两轮。[恢复与预算](./docs/task-dispatch-contract.md#待发修复与预算)
+
+工作区或授权发生变化时，选择“重新验证当前成果”，再继续任务。历史证据、已用轮次与调用消耗保留。Windows 上已用生产 Web、Edge 和实际核心验证调额、重启续跑、独立复审与验收。两款原生 CLI 的暂停和预算耗尽场景使用确定性夹具。[Windows 验收](./docs/qa/alpha78-pending-repair-win32.json) [Linux 验收](./docs/qa/alpha78-pending-repair-linux.json)
+
+**alpha.77 原生根任务的源码快照**
+
+使用普通 Codex 或 Claude Code 根任务时，具备读取和搜索权限的模型阶段可通过 `stage_input.source` 查看 TypeScript 快照、项目源码数量和覆盖缺口。需在核心配置可信的 Node、分析脚本、编译器和标准库。配置缺失时，阶段会收到明确的不可用原因，可在授权范围内核对实际文件。[运行时配置](./docs/source-analysis-contract.md#显式运行时配置)
 
 实现过程中复读同一阶段的输入仍指向开始时的版本。审查退回后，修复阶段会重新捕获已修改和新增的源码。独立审查使用单独副本。两款 Windows 官方 CLI 在本地确定性模型服务上完成根任务和混合工作流，修复重捕获由确定性 CLI 夹具验证。[Windows 验收记录](./docs/qa/alpha77-native-root-source-win32.json) [Linux 验收记录](./docs/qa/alpha77-native-root-source-linux.json)
 

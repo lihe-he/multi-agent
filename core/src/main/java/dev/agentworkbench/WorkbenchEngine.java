@@ -18,6 +18,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +44,10 @@ import static dev.agentworkbench.Json.*;
 @Service
 public class WorkbenchEngine {
     private static final String SOURCE_POLICY_VERSION = "1.1/" + WorkbenchVersion.CURRENT;
+    private static final int REPAIR_LIMIT = 2;
+    private static final Map<String, String> REPAIR_REASONS = Map.of(
+        "verify", "必要验证未通过，请根据平台验证证据修复，不得删除必要检查。",
+        "review", "独立审查未批准，请修复平台记录的审查问题，并保留完成约定。");
     private static final String NATIVE_STAGE_PROMPT = "你是多 Agent 研发工作台中的执行者。行动前必须调用 stage_input MCP 工具并使用空参数，"
         + "读取本次阶段的固定输入。返回的 prompt 包含任务目标、完成约定、项目规则、职责和交接资料。"
         + "如有 source，PREPARED 仅表示阶段开始时的 TypeScript 快照已登记。覆盖不完整或快照不可用时，按授权核对实际文件。"
@@ -268,12 +274,23 @@ public class WorkbenchEngine {
             case "reconcile" -> reconcile(taskId, task, body);
             case "budget" -> {
                 requireState(state, Set.of("DRAFT", "PAUSED", "WAITING_INPUT", "FAILED"));
-                int maximum = num(body, "maxCalls", -1), reserve = num(body, "reserveCalls", -1);
-                if (maximum < 2 || maximum > 1000 || maximum < num(map(task, "budget"), "usedCalls", 0) || reserve < 1 || reserve >= maximum) { throw new ApiException(400, "新预算不得低于已发生调用，且必须保留必要验证额度"); }
+                int maximum = num(body, "maxCalls", -1);
+                int reserve = num(body, "reserveCalls", -1);
                 store.editTask(taskId, value -> {
+                    Map<String, Object> budget = map(value, "budget");
+                    int used = num(budget, "usedCalls", -1);
+                    if (used < 0) {
+                        throw new ApiException(409, "无法核对根任务已用调用次数，不能调整预算");
+                    }
+                    if (maximum < 2 || maximum > 1000 || maximum < used || reserve < 1 || reserve >= maximum) {
+                        throw new ApiException(400, "新预算不得低于已发生调用，且必须保留必要验证额度");
+                    }
                     List<Map<String, Object>> changes = new ArrayList<>(objects(value.get("budgetChanges")));
-                    changes.add(obj("previous", new LinkedHashMap<>(map(value, "budget")), "actor", "USER", "createdAt", now())); value.put("budgetChanges", changes);
-                    map(value, "budget").put("maxCalls", maximum); map(value, "budget").put("reserveCalls", reserve);
+                    changes.add(obj("previous", new LinkedHashMap<>(budget), "actor", "USER", "createdAt", now()));
+                    value.put("budgetChanges", changes);
+                    budget.put("maxCalls", maximum);
+                    budget.put("reserveCalls", reserve);
+                    BudgetPolicy.refreshBalances(budget);
                 }, "BUDGET_CHANGED", "用户显式调整了根预算；历史消耗与根计数保持不变");
             }
             case "mcp-authorization" -> reauthorizeMcp(taskId, task, body);
@@ -287,6 +304,7 @@ public class WorkbenchEngine {
                 refreshContext(taskId);
                 store.editTask(taskId, value -> {
                     value.put("state", "PAUSED"); value.remove("error");
+                    value.remove("pendingRepair");
                     for (Map<String, Object> stage : objects(value.get("plan"))) { if (Set.of("verify", "review", "delivery").contains(str(stage, "id"))) { stage.put("state", "PENDING"); } }
                     value.put("verification", obj("status", "NOT_RUN")); value.put("review", obj("status", "NOT_RUN"));
                 }, "REVALIDATION_REQUESTED", "保留旧证据，对当前版本重新执行必要验证与独立审查；请恢复任务以执行");
@@ -398,6 +416,7 @@ public class WorkbenchEngine {
             List<Map<String, Object>> history = new ArrayList<>(objects(value.get("workflowHistory")));
             if (!map(value, "workflow").isEmpty()) history.add(obj("snapshot", value.get("workflow"), "runId", value.getOrDefault("workflowRunId", ""), "actor", "USER", "note", str(body, "note"), "createdAt", now()));
             value.put("workflowHistory", history); value.put("workflow", snapshot); value.put("plan", plan); value.put("planValidation", validation);
+            value.remove("pendingRepair");
             map(value, "contract").put("permissions", permissions); value.put("workflowRestartRequested", started || restart);
             value.put("state", "DRAFT"); map(value, "contract").put("confirmed", false); value.put("version", version); value.remove("error");
             if (str(value, "teamId").isBlank()) value.put("teamId", id());
@@ -549,7 +568,14 @@ public class WorkbenchEngine {
             if ("UNKNOWN".equals(state)) throw new ApiException(409, "执行结果未知，请先核对停止状态；取消请求不能证明外部效果已撤销");
             if (control == null) {
                 if (dispatchQueue.withdraw(taskId, "cancel".equals(action) ? "CANCELLED" : "PAUSED", "任务已" + ("cancel".equals(action) ? "取消" : "暂停"))) return;
-                store.editTask(taskId, value -> { value.put("state", "cancel".equals(action) ? "CANCELLED" : "PAUSED"); value.put("userStopRequestId", id()); if ("cancel".equals(action)) value.put("outcome", "CANCELLED"); }, "CONTROL", "任务已" + ("cancel".equals(action) ? "取消" : "暂停"));
+                store.editTask(taskId, value -> {
+                    value.put("state", "cancel".equals(action) ? "CANCELLED" : "PAUSED");
+                    value.put("userStopRequestId", id());
+                    if ("cancel".equals(action)) {
+                        value.put("outcome", "CANCELLED");
+                        value.remove("pendingRepair");
+                    }
+                }, "CONTROL", "任务已" + ("cancel".equals(action) ? "取消" : "暂停"));
             } else {
                 control.reason = "用户请求" + ("cancel".equals(action) ? "取消" : "暂停");
                 control.request = "cancel".equals(action) ? "CANCEL" : "PAUSE";
@@ -698,7 +724,7 @@ public class WorkbenchEngine {
         if (hasUnknownOperation(taskId)) throw new ApiException(409, "存在未确认操作或根执行，核对前不能建立新尝试");
         dispatchQueue.enqueue(taskId, trigger, value -> {
             if ("USER_APPROVAL".equals(trigger)) { map(value, "contract").put("confirmed", true); value.put("confirmedAt", now()); }
-            else refreshContext(value);
+            if ("USER_RESUME".equals(trigger) || value.containsKey("pendingRepair")) refreshContext(value);
             resetRunningStages(value);
         });
         startDispatcher();
@@ -833,26 +859,29 @@ public class WorkbenchEngine {
             while (true) {
                 checkStopped(control);
                 task = store.get("task", taskId);
+                if (task.containsKey("pendingRepair")) {
+                    runPendingRepair(task, control);
+                    continue;
+                }
                 Map<String, Object> next = objects(task.get("plan")).stream().filter(stage -> !"COMPLETED".equals(str(stage, "state"))).findFirst().orElse(null);
                 if (next == null) { finish(taskId); return; }
                 String stageId = str(next, "id"), kind = str(next, "kind");
                 stageState(taskId, stageId, "RUNNING");
                 automaticCheckpoint(taskId, "STAGE_START", stageId);
+                boolean repairAllowed = num(task, "repairRounds", 0) < REPAIR_LIMIT;
                 switch (kind) {
-                    case "BASELINE" -> verification(taskId, stageId, true, control);
+                    case "BASELINE" -> verification(taskId, stageId, true, control, false);
                     case "VERIFY" -> {
-                        boolean passed = verification(taskId, stageId, false, control);
+                        boolean passed = verification(taskId, stageId, false, control, repairAllowed);
                         if (!passed) {
-                            if (num(store.get("task", taskId), "repairRounds", 0) >= 2) { waitInput(taskId, "必要验证仍有失败或不稳定结果，已达到两轮自动修复上限"); return; }
-                            repair(taskId, control, "必要验证未通过，请根据平台验证证据修复，不得删除必要检查。");
+                            if (!repairAllowed) { waitInput(taskId, "必要验证仍有失败或不稳定结果，已达到两轮自动修复上限"); return; }
                             continue;
                         }
                     }
                     case "REVIEW" -> {
-                        boolean approved = review(taskId, stageId, control);
+                        boolean approved = review(taskId, stageId, control, repairAllowed);
                         if (!approved) {
-                            if (num(store.get("task", taskId), "repairRounds", 0) >= 2) { waitInput(taskId, "独立审查仍有阻断问题或审查结果无法解析，已达到两轮修复上限"); return; }
-                            repair(taskId, control, "独立审查未批准，请修复平台记录的审查问题，并保留完成约定。");
+                            if (!repairAllowed) { waitInput(taskId, "独立审查仍有阻断问题或审查结果无法解析，已达到两轮修复上限"); return; }
                             continue;
                         }
                     }
@@ -885,8 +914,8 @@ public class WorkbenchEngine {
                 boolean generating = !str(current, "pendingWorkflowGenerationId").isBlank();
                 if (!generating && !trialRunning && !str(current, "workspace").isBlank() && !"review".equals(str(current, "currentStage")) && !cancelled(control)) {
                     store.event(taskId, "VERIFICATION_RESERVE", "开发额度不足，停止新增开发并尝试使用剩余预留完成验证与独立审查");
-                    boolean verified = verification(taskId, "verify", false, control);
-                    if (verified && num(map(store.get("task", taskId), "budget"), "usedCalls", 0) < num(map(current, "budget"), "maxCalls", 0)) { review(taskId, "review", control); }
+                    boolean verified = verification(taskId, "verify", false, control, false);
+                    if (verified && num(map(store.get("task", taskId), "budget"), "usedCalls", 0) < num(map(current, "budget"), "maxCalls", 0)) { review(taskId, "review", control, false); }
                 }
                 String budgetMessage = trialRunning ? "；职责试运行已停止，验证预留保留" : generating ? "；只读生成已停止，验证预留保留" : "；预留内可执行的验证已记录，未完成部分保持未验证";
                 waitInput(taskId, exception.getMessage() + budgetMessage);
@@ -1241,6 +1270,9 @@ public class WorkbenchEngine {
         String workspace = str(task, "workspace");
         boolean readOnly = bool(stage, "readOnly", true);
         String before = runtime.fingerprint(workspace);
+        if ("REPAIR".equals(stage.get("kind")) && !str(stage, "inputVersion").equals(before)) {
+            throw new NeedsInput("待修复现场已变化，请核对当前文件并重新验证");
+        }
         String prompt = prompt(task, stage, extra);
         trackedAgent(task, stage, workspace, before, reserved, control, runId -> {
             if (bool(map(task, "collaboration"), "enabled", false)) {
@@ -1249,6 +1281,9 @@ public class WorkbenchEngine {
             try (var capacity = new ModelCapacity(taskId, runId, str(task, "routeId"), control)) {
                 capacity.acquire();
                 checkStopped(control);
+                if ("REPAIR".equals(stage.get("kind")) && !"API".equals(route.get("engine")) && !before.equals(runtime.fingerprint(workspace))) {
+                    throw new NeedsInput("等待修复容量时现场已变化，请核对当前文件并重新验证");
+                }
                 store.editTask(taskId, value -> value.put("state", "RUNNING"), "ROUTE_SELECTED", "使用已固定路由 " + str(route, "name") + "；遵守锁定、根预算与阶段权限");
                 Map<String, Object> operation = store.beginOperation(taskId, stageId, "MODEL", workspace, runId);
                 executionWorker.dispatch(str(operation, "id"), workspace, obj("routeId", task.get("routeId"), "routeVersion", route.get("version")));
@@ -1268,6 +1303,7 @@ public class WorkbenchEngine {
                 var observer = new RequestObservation(store, catalog, taskId, runId, reserved, () -> cancelled(control), denied,
                     beforeRequest, tools, 0, checkpoints, nativeInput != null ? nativeInput::read : source == null ? null : ignored -> obj("source", source.stageInputFacts()),
                     task.containsKey("retrievalSelection") && "analysis".equals(stageId) ? consume -> selectedForAnalysis(taskId, runId, consume) : null);
+                if ("REPAIR".equals(stage.get("kind"))) observer.verifyPendingRepair(() -> before.equals(runtime.fingerprint(workspace)));
                 observation.set(observer);
                 String executionPrompt = nativeInput == null ? prompt : NATIVE_STAGE_PROMPT;
                 Map<String, Object> result;
@@ -1288,6 +1324,7 @@ public class WorkbenchEngine {
                         strings(map(task, "contract").get("scope")), () -> cancelled(control), message -> log(taskId, stageId, message),
                         observer);
                 }
+                result = checkedRepairResult(stage, runId, observer, result);
                 String version = runtime.fingerprint(workspace);
                 Map<String, Object> evidence = evidence(stageId, "AGENT", version, "", result);
                 evidence.put("role", stage.get("role")); evidence.put("inputVersion", before); evidence.put("independent", "PROPOSAL".equals(str(stage, "kind")));
@@ -1340,6 +1377,7 @@ public class WorkbenchEngine {
         AgentToolSession tools = source == null ? session : source.wrap(session, () -> observation.get().lastRequestId(), () -> { });
         var observer = new RequestObservation(store, catalog, taskId, runId, reserved, session::stopped, denied, session::checkCurrent,
             tools, 0, checkpoints, source == null ? null : ignored -> obj("source", source.stageInputFacts()));
+        if ("REPAIR".equals(stage.get("kind"))) observer.verifyPendingRepair(() -> before.equals(runtime.fingerprint(workspace)));
         observation.set(observer);
         String definitionInfo = mapper.writeValueAsString(objects(map(task, "collaboration").get("definitions")).stream().map(definition -> obj("id", definition.get("id"), "name", definition.get("name"), "capabilities", definition.get("capabilities"), "scope", definition.get("scope"), "maxCalls", definition.get("maxCalls"))).toList());
         String actualPrompt = Set.of("PROPOSAL", "REVIEW").contains(str(stage, "kind")) ? prompt
@@ -1351,6 +1389,7 @@ public class WorkbenchEngine {
                 : runtime.runWithMcp(route, catalog.credential(str(task, "routeId"), num(route, "version", 1)), workspace, actualPrompt, bool(stage, "readOnly", true), strings(map(task, "contract").get("scope")),
                     session::stopped, message -> log(taskId, stageId, message), observer, bindings,
                     teams.fixedTools(taskId, runId, str(stage, "kind"), session::stopped));
+            result = checkedRepairResult(stage, runId, observer, result);
             String version = runtime.fingerprint(workspace); Map<String, Object> evidence = evidence(stageId, "AGENT", version, "", result);
             evidence.put("role", stage.get("role")); evidence.put("inputVersion", before); evidence.put("independent", "PROPOSAL".equals(str(stage, "kind"))); executionWorker.evidence(taskId, str(operation, "id"), evidence);
             store.editTask(taskId, value -> recordStageCheckpoint(value, version, stageId, workspace), "CHECKPOINT", "已保存团队父运行记录与内容标识");
@@ -1383,7 +1422,21 @@ public class WorkbenchEngine {
         }
     }
 
-    private boolean verification(String taskId, String stageId, boolean baseline, Control control) {
+    /**
+     * 拒发与已执行结果分别留证。零调用的成功回执缺少预算和请求身份，须由用户核对效果。
+     */
+    private Map<String, Object> checkedRepairResult(Map<String, Object> stage, String runId, RequestObservation observer, Map<String, Object> result) {
+        if (!"REPAIR".equals(stage.get("kind")) || Set.of("UNKNOWN", "CANCELLED").contains(str(result, "status"))) return result;
+        if (observer.repairInputRejected()) {
+            return obj("status", "WAITING_INPUT", "exitCode", -1, "output", "待修复现场已变化，请核对当前文件并重新验证");
+        }
+        if ("SUCCEEDED".equals(result.get("status")) && num(store.get("agentRun", runId), "calls", 0) == 0) {
+            return obj("status", "UNKNOWN", "exitCode", -1, "output", "修复成功回执缺少原模型调用，需核对实际效果");
+        }
+        return result;
+    }
+
+    private boolean verification(String taskId, String stageId, boolean baseline, Control control, boolean repairAllowed) {
         Map<String, Object> task = store.get("task", taskId);
         String workspace = str(task, "workspace");
         String version = runtime.fingerprint(workspace);
@@ -1414,13 +1467,14 @@ public class WorkbenchEngine {
             boolean baselinePassed = passed;
             store.editTask(taskId, value -> { value.put("baselineCheck", baselinePassed ? "PASSED" : "FAILED"); value.put("baselineVersion", version); }, "BASELINE_RECORDED", passed ? "原基线必要检查通过" : "原基线存在失败，原始结果已保留用于归因");
         } else {
-            boolean finalPassed = passed;
-            store.editTask(taskId, value -> { value.put("version", version); value.put("verification", obj("status", finalPassed ? "PASSED" : "FAILED", "version", version, "createdAt", now())); }, "VERIFICATION_RECORDED", passed ? "当前版本必要验证全部通过" : "必要验证有失败或同版本先前失败，不能由偶然成功覆盖");
+            var verification = obj("status", passed ? "PASSED" : "FAILED", "version", version, "createdAt", now());
+            recordStageResult(taskId, stageId, obj("version", version, "verification", verification), !passed && repairAllowed,
+                "VERIFICATION_RECORDED", passed ? "当前版本必要验证全部通过" : "必要验证有失败或同版本先前失败，不能由偶然成功覆盖");
         }
         return passed;
     }
 
-    private boolean review(String taskId, String stageId, Control control) throws Exception {
+    private boolean review(String taskId, String stageId, Control control, boolean repairAllowed) throws Exception {
         Map<String, Object> task = store.get("task", taskId);
         String workspace = str(task, "workspace"), version = runtime.fingerprint(workspace);
         if (!version.equals(str(map(task, "verification"), "version")) || !"PASSED".equals(str(map(task, "verification"), "status"))) { throw new ApiException(409, "审查前版本不再匹配必要验证，请重新验证"); }
@@ -1434,7 +1488,8 @@ public class WorkbenchEngine {
         route.put("allowedCommands", List.of());
         Map<String, Object> stage = objects(task.get("plan")).stream().filter(value -> stageId.equals(str(value, "id"))).findFirst().orElseThrow();
         String diff = runtime.diff(workspace);
-        List<Map<String, Object>> verificationEvidence = objects(task.get("evidence")).stream().filter(item -> Set.of("BASELINE", "VERIFICATION").contains(str(item, "kind"))).toList();
+        List<Map<String, Object>> verificationEvidence = handoffEvidence(task, stage).stream()
+            .filter(item -> Set.of("BASELINE", "VERIFICATION").contains(str(item, "kind"))).toList();
         String extra = reviewExtra(diff, verificationEvidence, false);
         return trackedAgent(task, stage, copy, reviewVersion, true, control, runId -> {
             Map<String, Object> run = store.get("agentRun", runId);
@@ -1465,10 +1520,10 @@ public class WorkbenchEngine {
                 if (!version.equals(runtime.fingerprint(workspace))) { throw new ApiException(409, "审查期间交付内容变化，必须重新验证和审查"); }
                 Map<String, Object> parsed = parseReview(catalog.redact(str(result, "output")));
                 boolean approved = bool(parsed, "approved", false) && objects(parsed.get("issues")).stream().noneMatch(issue -> "blocking".equalsIgnoreCase(str(issue, "severity")));
-                store.editTask(taskId, value -> {
-                    value.put("review", obj("status", approved ? "APPROVED" : "CHANGES_REQUESTED", "output", catalog.redact(str(result, "output")), "version", version, "workspace", copy, "createdAt", now()));
-                    value.put("issues", parsed.getOrDefault("issues", List.of()));
-                }, "REVIEW_RECORDED", approved ? "独立审查通过，等待最终版本核验" : "独立审查请求修改或未提供有效批准证据");
+                var review = obj("status", approved ? "APPROVED" : "CHANGES_REQUESTED", "output", catalog.redact(str(result, "output")),
+                    "version", version, "workspace", copy, "createdAt", now());
+                recordStageResult(taskId, stageId, obj("review", review, "issues", parsed.getOrDefault("issues", List.of())), !approved && repairAllowed,
+                    "REVIEW_RECORDED", approved ? "独立审查通过，等待最终版本核验" : "独立审查请求修改或未提供有效批准证据");
                 return approved;
             }
         });
@@ -1484,15 +1539,67 @@ public class WorkbenchEngine {
         } catch (Exception exception) { return obj("approved", false, "issues", List.of(obj("title", "审查结果不是有效的结构化批准", "severity", "blocking", "evidence", cap(output, 2000)))); }
     }
 
-    private void repair(String taskId, Control control, String reason) throws Exception {
-        Map<String, Object> task = store.editTask(taskId, value -> {
-            value.put("repairRounds", num(value, "repairRounds", 0) + 1);
-            for (Map<String, Object> stage : objects(value.get("plan"))) { if (Set.of("verify", "review", "delivery").contains(str(stage, "id"))) { stage.put("state", "PENDING"); } }
-        }, "REPAIR", reason);
-        Map<String, Object> details = obj("evidence", handoffEvidence(task), "issues", task.get("issues"));
-        String detail = repairExtra(reason, details, false);
-        Map<String, Object> stage = obj("id", "repair-" + task.get("repairRounds"), "kind", "REPAIR", "title", "有限修复", "role", "developer", "readOnly", false);
-        modelStage(taskId, stage, control, false, detail, () -> repairExtra(reason, details, true));
+    /**
+     * 修复轮次和原交接范围同时落库。等待资源或预算拒绝产生的回执只追加到历史。
+     */
+    private void recordStageResult(String taskId, String stageId, Map<String, Object> result, boolean scheduleRepair, String type, String message) {
+        synchronized (store) {
+            Map<String, Object> task = store.get("task", taskId);
+            task.putAll(result);
+            task.put("updatedAt", now());
+            List<Map<String, Object>> events = new ArrayList<>();
+            events.add(obj("type", type, "message", message));
+            if (scheduleRepair) {
+                schedulePendingRepair(task, stageId);
+                events.add(obj("type", "REPAIR", "message", REPAIR_REASONS.get(stageId)));
+            }
+            store.commitRecords(Map.of("task", List.of(task)), taskId, events);
+        }
+    }
+
+    private void schedulePendingRepair(Map<String, Object> task, String trigger) {
+        int round = num(task, "repairRounds", 0) + 1;
+        Map<String, Object> repair = obj("stage", "repair-" + round, "trigger", trigger, "inputVersion", task.get("version"),
+            "repairEvidenceCount", objects(task.get("evidence")).size());
+        repair.put("inputDigest", repairInputDigest(task, repair, repairDetails(task, repair)));
+        task.put("repairRounds", round);
+        task.put("pendingRepair", repair);
+        for (Map<String, Object> stage : objects(task.get("plan"))) {
+            if (Set.of("verify", "review", "delivery").contains(str(stage, "id"))) stage.put("state", "PENDING");
+        }
+    }
+
+    /**
+     * 同一轮只重建尚未计费的尝试，修复输入变化时由用户选择重新验证。
+     */
+    private void runPendingRepair(Map<String, Object> task, Control control) throws Exception {
+        Map<String, Object> repair = map(task, "pendingRepair");
+        int round = num(task, "repairRounds", 0);
+        String reason = REPAIR_REASONS.get(str(repair, "trigger"));
+        if (round < 1 || round > REPAIR_LIMIT || !("repair-" + round).equals(repair.get("stage")) || reason == null
+                || !(repair.get("repairEvidenceCount") instanceof Integer) || str(repair, "inputVersion").isBlank()
+                || !str(repair, "inputVersion").equals(task.get("version"))) {
+            throw new NeedsInput("待修复轮次或现场版本已变化，请重新验证");
+        }
+        Map<String, Object> details = repairDetails(task, repair);
+        if (!repairInputDigest(task, repair, details).equals(repair.get("inputDigest"))) {
+            throw new NeedsInput("待修复的原始交接资料已失效，请重新验证");
+        }
+        Map<String, Object> stage = obj("id", repair.get("stage"), "kind", "REPAIR", "title", "有限修复", "role", "developer", "readOnly", false,
+            "inputVersion", repair.get("inputVersion"), "repairEvidenceCount", repair.get("repairEvidenceCount"));
+        modelStage(str(task, "id"), stage, control, false, repairExtra(reason, details, false), () -> repairExtra(reason, details, true));
+    }
+
+    private Map<String, Object> repairDetails(Map<String, Object> task, Map<String, Object> repair) {
+        Object issues = "review".equals(repair.get("trigger")) ? task.get("issues") : List.of();
+        return obj("evidence", handoffEvidence(task, repair), "issues", issues);
+    }
+
+    private String repairInputDigest(Map<String, Object> task, Map<String, Object> repair, Map<String, Object> details) {
+        return WorkflowDsl.digest(obj("taskId", task.get("id"), "workspace", task.get("workspace"), "inputVersion", repair.get("inputVersion"),
+            "stage", repair.get("stage"), "trigger", repair.get("trigger"), "repairEvidenceCount", repair.get("repairEvidenceCount"),
+            "goal", task.get("goal"), "authorization", TaskDispatchQueue.authorization(task), "context", task.get("context"),
+            "profiles", task.get("profileSnapshot"), "details", details), mapper);
     }
 
     private String reviewExtra(String diff, List<Map<String, Object>> verificationEvidence, boolean redact) throws Exception {
@@ -1502,7 +1609,34 @@ public class WorkbenchEngine {
     }
 
     private String repairExtra(String reason, Map<String, Object> details, boolean redact) throws Exception {
-        return reason + "\n平台最新证据与审查：\n" + cap(promptJson(details, redact), 70000);
+        String input = promptJson(details, redact);
+        if (input.length() > 70000) {
+            // 长历史优先保留阻断问题及最近失败，原证据和摘要校验仍使用完整内容。
+            var issues = objects(details.get("issues")).stream()
+                .sorted(Comparator.comparing(issue -> !"blocking".equalsIgnoreCase(str(issue, "severity"))))
+                .limit(8).map(issue -> obj("severity", repairExcerpt(issue, "severity", 32, redact), "title", repairExcerpt(issue, "title", 500, redact),
+                    "evidence", repairExcerpt(issue, "evidence", 1400, redact))).toList();
+            var evidence = objects(details.get("evidence")).reversed().stream()
+                .sorted(Comparator.comparing(item -> !"FAILED".equals(item.get("status"))))
+                .limit(8).map(item -> obj("stage", repairExcerpt(item, "stage", 80, redact), "status", repairExcerpt(item, "status", 32, redact),
+                    "version", repairExcerpt(item, "version", 128, redact),
+                    "command", repairExcerpt(item, "command", 512, redact), "output", repairExcerpt(item, "output", 2800, redact))).toList();
+            // 转义字符可能扩大 JSON，只能舍弃末尾的历史条目，保留可解析的完整记录。
+            int count = Math.max(issues.size(), evidence.size());
+            do {
+                input = promptJson(obj("issues", issues.subList(0, Math.min(count, issues.size())),
+                    "evidence", evidence.subList(0, Math.min(count, evidence.size())), "truncated", true), false);
+                count--;
+            } while (input.length() > 70000 && count > 0);
+        }
+        return reason + "\n平台最新证据与审查：\n" + input;
+    }
+
+    private String repairExcerpt(Map<String, Object> item, String field, int length, boolean redact) {
+        String text = str(item, field);
+        if (redact) text = catalog.redact(text);
+        if (text.length() <= length) return text;
+        return text.substring(0, length / 2) + "\n[中间内容省略]\n" + text.substring(text.length() - length / 2);
     }
 
     private void finish(String taskId) {
@@ -1660,8 +1794,9 @@ public class WorkbenchEngine {
         if (bool(stage, "readOnly", true)) { text.append("\n本阶段只读，不得修改交付代码。区分事实、假设、偏好与未知，结论必须保留来源。\n"); }
         if ("PROPOSAL".equals(kind)) { text.append("独立提出方案，此轮不会提供其他角色提案。共识不能代替证据。\n"); }
         else if (!"REVIEW".equals(kind)) {
-            Set<String> invalidated = new java.util.HashSet<>(strings(task.get("invalidatedEvidence")));
-            List<Map<String, Object>> handoffs = handoffEvidence(task).stream().filter(item -> "AGENT".equals(str(item, "kind")) && !invalidated.contains(str(item, "id"))).map(item -> obj("stage", item.get("stage"), "output", cap(redact ? catalog.redact(str(item, "output")) : str(item, "output"), 12000), "version", item.get("version"))).toList();
+            List<Map<String, Object>> handoffs = handoffEvidence(task, stage).stream()
+                .filter(item -> "AGENT".equals(str(item, "kind")))
+                .map(item -> obj("stage", item.get("stage"), "output", cap(redact ? catalog.redact(str(item, "output")) : str(item, "output"), 12000), "version", item.get("version"))).toList();
             text.append("\n已完成阶段交接资料：").append(promptJson(handoffs, redact));
         }
         if ("CRITIQUE".equals(kind)) { text.append("\n对各提案交叉质疑，追溯原始证据，不把重复引用当独立支持。\n"); }
@@ -1691,8 +1826,13 @@ public class WorkbenchEngine {
     /**
      * 选中资料仅授权原分析阶段，模型有可能在回复中回显摘录。
      */
-    private List<Map<String, Object>> handoffEvidence(Map<String, Object> task) {
-        return objects(task.get("evidence")).stream().filter(item -> !bool(item, "handoffRestricted", false)).toList();
+    private List<Map<String, Object>> handoffEvidence(Map<String, Object> task, Map<String, Object> stage) {
+        List<Map<String, Object>> evidence = objects(task.get("evidence"));
+        int count = num(stage, "repairEvidenceCount", evidence.size());
+        if (count < 0 || count > evidence.size()) throw new NeedsInput("待修复的原始证据不完整，请重新验证");
+        Set<String> invalidated = new HashSet<>(strings(task.get("invalidatedEvidence")));
+        return evidence.subList(0, count).stream()
+            .filter(item -> !invalidated.contains(str(item, "id")) && !bool(item, "handoffRestricted", false)).toList();
     }
 
     private void checkScope(String taskId) {
@@ -1741,8 +1881,12 @@ public class WorkbenchEngine {
             task.put("context", refreshed);
             if (changed) {
                 List<String> invalidated = new ArrayList<>(strings(task.get("invalidatedEvidence")));
-                for (Map<String, Object> evidence : objects(task.get("evidence"))) { if ("AGENT".equals(str(evidence, "kind"))) { invalidated.add(str(evidence, "id")); } }
+                for (Map<String, Object> evidence : objects(task.get("evidence"))) {
+                    if (Set.of("AGENT", "REVIEW").contains(str(evidence, "kind"))) invalidated.add(str(evidence, "id"));
+                }
                 task.put("invalidatedEvidence", invalidated.stream().distinct().toList());
+                task.remove("pendingRepair");
+                task.put("issues", List.of());
                 for (Map<String, Object> stage : objects(task.get("plan"))) { if (!"baseline".equals(str(stage, "id"))) { stage.put("state", "PENDING"); } }
                 task.put("verification", obj("status", "NOT_RUN")); task.put("review", obj("status", "NOT_RUN"));
                 task.put("contextGeneration", num(task, "contextGeneration", 1) + 1);
@@ -1785,8 +1929,10 @@ public class WorkbenchEngine {
             boolean unknown = hasUnknownOperation(control.taskId);
             task.put("state", unknown ? "UNKNOWN" : "CANCEL".equals(control.request) ? "CANCELLED" : "PAUSED");
             task.put("error", unknown ? "仍有未确认操作，保留写入现场供核对" : control.reason);
-            if ("CANCEL".equals(control.request) && !unknown) { task.put("outcome", "CANCELLED"); }
-            else if (unknown && "CANCELLED".equals(str(task, "outcome"))) task.remove("outcome");
+            if ("CANCEL".equals(control.request) && !unknown) {
+                // 写入保护和根执行的最终回执共同确认取消后，待发轮次才可关闭。
+                task.put("outcome", "CANCELLED");
+            } else if (unknown && "CANCELLED".equals(str(task, "outcome"))) task.remove("outcome");
             task.put("stoppedAt", now());
             if (str(task, "pendingWorkflowGenerationId").isBlank() && str(task, "pendingAgentDefinitionTrialId").isBlank()) resetRunningStages(task);
         }, "STOPPED", "运行器已返回，已记录实际停止状态与未确认操作");

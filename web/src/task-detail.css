@@ -7,3 +7,16 @@
 .task-detail-tabs > button {
   flex-shrink: 0;
 }
+
+.pending-repair {
+  display: grid;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.pending-repair > strong {
+  color: var(--text);
+  font-size: 13px;
+}

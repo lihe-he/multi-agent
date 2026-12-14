@@ -3,6 +3,7 @@ package dev.agentworkbench;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -10,6 +11,7 @@ import dev.agentworkbench.mcp.McpAccessRegistry;
 import dev.agentworkbench.mcp.StageInputMcpController;
 import dev.agentworkbench.mcp.StageInputMcpRegistry;
 import java.io.File;
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -51,10 +53,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  */
 abstract class NativeStageInputFixture {
     private static final String DESKTOP_TOKEN = "native-root-stage-input-desktop-token-over-24-characters";
+    static final String STAGE_MCP_NAMESPACE = "mcp__workbench_stage";
+    static final String STAGE_MCP_TOOL = STAGE_MCP_NAMESPACE + "__stage_input";
     private Path fixtureDirectory;
     final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient http = HttpClient.newHttpClient();
-    final CapturingRegistry registry = new CapturingRegistry();
+    CapturingRegistry registry = new CapturingRegistry();
+    ResourceManager resources = new ResourceManager();
     final List<String> serverFailures = new CopyOnWriteArrayList<>();
     ExecutionStore store;
     WorkbenchCatalog catalog;
@@ -69,10 +74,36 @@ abstract class NativeStageInputFixture {
     Map<String, Object> project;
 
     void openRootFixture(Path testDirectory, String verificationScript, boolean sourceConfigured) throws Exception {
+        prepareNativeProject(testDirectory, verificationScript, "");
+        openConfiguredRootCore(sourceConfigured);
+        registerNativeProject();
+    }
+
+    void openFixture(Path testDirectory, String verificationScript, String projectRule) throws Exception {
+        prepareNativeProject(testDirectory, verificationScript, projectRule);
+        startNativeCore();
+        registerNativeProject();
+    }
+
+    /**
+     * 用原数据目录恢复核心和独立 Worker。旧授权只保留测试记录，新的注册表从空授权开始。
+     */
+    void restartSourceFixture() throws Exception {
+        close();
+        CapturingRegistry previous = registry;
+        registry = new CapturingRegistry();
+        registry.handles.addAll(previous.handles);
+        registry.identities.addAll(previous.identities);
+        resources = new ResourceManager();
+        openConfiguredRootCore(true);
+        engine.recover();
+    }
+
+    private void openConfiguredRootCore(boolean sourceConfigured) throws Exception {
         Map<String, String> previousProperties = new LinkedHashMap<>();
         try {
-            SourceEngineRoundtrip.configureSourceRuntime(testDirectory.toRealPath(), sourceConfigured, previousProperties);
-            openFixture(testDirectory, verificationScript, "");
+            SourceEngineRoundtrip.configureSourceRuntime(fixtureDirectory, sourceConfigured, previousProperties);
+            startNativeCore();
         } finally {
             previousProperties.forEach((name, value) -> {
                 if (value == null) System.clearProperty(name);
@@ -81,7 +112,7 @@ abstract class NativeStageInputFixture {
         }
     }
 
-    void openFixture(Path testDirectory, String verificationScript, String projectRule) throws Exception {
+    private void prepareNativeProject(Path testDirectory, String verificationScript, String projectRule) throws Exception {
         fixtureDirectory = testDirectory.toRealPath();
         source = Files.createDirectories(fixtureDirectory.resolve("原生根任务 中文项目"));
         cliEvidence = Files.createDirectories(fixtureDirectory.resolve("cli-evidence"));
@@ -92,12 +123,14 @@ abstract class NativeStageInputFixture {
         git(source, "init", "--initial-branch=main"); git(source, "config", "user.name", "Native Root Fixture");
         git(source, "config", "user.email", "native-root@example.invalid"); git(source, "config", "core.autocrlf", "false");
         git(source, "add", "."); git(source, "commit", "-m", "native root stage input fixture");
+    }
+
+    private void startNativeCore() throws Exception {
         Path data = fixtureDirectory.resolve("data");
         store = new ExecutionStore(mapper, data.toString());
         ProcessWorkspaceRuntime runtime = new ProcessWorkspaceRuntime(mapper, data.toString(), registry);
         PlanValidator validator = new PlanValidator();
         catalog = new WorkbenchCatalog(store, runtime, validator); catalog.defaults();
-        ResourceManager resources = new ResourceManager();
         engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper);
         queries = new PublicQueryService(store, runtime);
         mvc = MockMvcBuilders.standaloneSetup(new WorkbenchController(store, catalog, engine, runtime, resources, validator, mapper, null, queries),
@@ -107,11 +140,53 @@ abstract class NativeStageInputFixture {
         httpWorkers = Executors.newVirtualThreadPerTaskExecutor(); server.setExecutor(httpWorkers);
         server.createContext("/", this::serve); server.start();
         origin = "http://127.0.0.1:" + server.getAddress().getPort(); registry.origin = origin;
+    }
+
+    private void registerNativeProject() throws Exception {
         project = post("/api/projects", obj("name", "Native root stage inputs", "path", source.toString()));
         post("/api/memories", obj("projectId", project.get("id"), "kind", "FACT", "content", "native-root-context-evidence", "source", "User fixture source"));
     }
 
     void prepareProjectFiles() throws Exception { }
+
+    /**
+     * 用户和项目各有独立的回环地址，先确认两个入口均可观测，再统计官方 CLI 的连接。
+     */
+    static void observeAmbientMcp(HttpServer server, HttpClient http, String origin, List<String> requests) throws Exception {
+        server.createContext("/ambient-mcp/", exchange -> {
+            try (exchange) {
+                requests.add(exchange.getRequestURI().getPath());
+                exchange.sendResponseHeaders(404, -1);
+            }
+        });
+        List<String> paths = List.of("/ambient-mcp/user", "/ambient-mcp/project");
+        for (String path : paths) {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(origin + path)).timeout(Duration.ofSeconds(5)).GET().build();
+            assertEquals(404, http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
+        }
+        assertEquals(paths, requests);
+        requests.clear();
+    }
+
+    /**
+     * 模型请求可直接声明阶段工具，也可使用 Codex 的 MCP 命名空间。
+     */
+    static void requireOnlyStageMcp(JsonNode request) throws IOException {
+        for (JsonNode tool : request.path("tools")) {
+            String name = tool.path("name").asText();
+            if ("namespace".equals(tool.path("type").asText())) {
+                if (name.startsWith("mcp__") && !STAGE_MCP_NAMESPACE.equals(name)) throw new IOException("Unexpected MCP namespace");
+                for (JsonNode function : tool.path("tools")) {
+                    String functionName = function.path("name").asText();
+                    if (functionName.startsWith("mcp__") || STAGE_MCP_NAMESPACE.equals(name) && !"stage_input".equals(functionName)) {
+                        throw new IOException("Unexpected namespaced MCP tool");
+                    }
+                }
+            } else if (name.startsWith("mcp__") && !STAGE_MCP_TOOL.equals(name)) {
+                throw new IOException("Unexpected MCP tool");
+            }
+        }
+    }
 
     /**
      * 两款官方 CLI 在调查和实现时读取同一格式的快照摘要，独立审查使用自己的工作副本。

@@ -225,6 +225,7 @@ final class TerminalLedger {
             if (!complete) terminal.put("outputIntegrity", "COMPLETE".equals(str(terminal, "outputIntegrity")) ? "COMPLETE_WITH_UNCONFIRMED_INPUT_OR_NATIVE_RESULT" : "UNCONFIRMED");
             boolean taskCancelled = complete && Set.of("CANCELLING", "CANCELLED").contains(str(task, "state"));
             task.putAll(obj("state", complete ? taskCancelled ? "CANCELLED" : "PAUSED" : "UNKNOWN", "version", version, "verification", obj("status", "NOT_RUN"), "review", obj("status", "NOT_RUN"), "lastTerminalId", terminalId));
+            if (complete && !taskCancelled) task.remove("pendingRepair");
             if (taskCancelled) { task.put("outcome", "CANCELLED"); terminal.put("taskStopDisposition", "CANCELLED"); }
             if (complete) { task.remove("pendingTerminalId"); task.remove("activeOperation"); task.remove("error"); }
             else task.put("error", "原终端进程、输入或输出缺少完整回执；保留历史和累计预算，需核对原效果");

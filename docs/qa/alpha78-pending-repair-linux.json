@@ -1,0 +1,759 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.78",
+  "scope": "Linux x86_64，Temurin 21、离线 Maven、本地确定性服务和独立进程。各开发轮次与两个整合批次存在重复用例。",
+  "repair": {
+    "reportSha256": "093a4c1b5347795cbc03f7d92203f54a3a666cf20f1d5a28d1091888c4a135d5",
+    "totalRunnerSeconds": 1297.909,
+    "runs": [
+      {
+        "attempt": "repair-red-01",
+        "seconds": 52.226,
+        "totals": {
+          "tests": 7,
+          "failures": 6,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "c2c973ebe1112f676e44205d43d62d98f56d2e0a3dee17ebedf807d31d0ae07f",
+        "verifiedFiles": 1413,
+        "reapedChildren": 0,
+        "remainingChildren": false,
+        "unsuccessful": [
+          {
+            "id": "WorkbenchEngineTest#repairAndReviewExcludeInvalidatedAndRestrictedEvidenceWithoutChangingHistory",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#budgetDeniedRepairResumesOriginalRoundAndInputAfterRestart",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#resumeCannotSkipPausedReviewRepair",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairInputRequiresExplicitRevalidation(String)[1]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairInputRequiresExplicitRevalidation(String)[2]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#unknownAfterFirstRepairCallBlocksResumeAndDoesNotReplayAfterReconciliation",
+            "outcome": "failure"
+          }
+        ]
+      },
+      {
+        "attempt": "repair-green-01",
+        "seconds": 46.938,
+        "totals": {
+          "tests": 7,
+          "failures": 0,
+          "errors": 1,
+          "skipped": 0
+        },
+        "receiptSha256": "420a7d427545508bad397986ac7f9396b9cbdf398d7dc7cadb23b0211f00bc40",
+        "verifiedFiles": 1388,
+        "reapedChildren": 0,
+        "remainingChildren": false,
+        "unsuccessful": [
+          {
+            "id": "WorkbenchEngineTest#unknownAfterFirstRepairCallBlocksResumeAndDoesNotReplayAfterReconciliation",
+            "outcome": "error"
+          }
+        ]
+      },
+      {
+        "attempt": "repair-red-02",
+        "seconds": 52.573,
+        "totals": {
+          "tests": 10,
+          "failures": 8,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "be8cbc7d6925c5f4b90728ac282eb7eaedf374c35efee2731ebc11cd09b07153",
+        "verifiedFiles": 1423,
+        "reapedChildren": 0,
+        "remainingChildren": false,
+        "unsuccessful": [
+          {
+            "id": "WorkbenchEngineTest#repairAndReviewExcludeInvalidatedAndRestrictedEvidenceWithoutChangingHistory",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#budgetDeniedRepairResumesOriginalRoundAndInputAfterRestart",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#resumeCannotSkipPausedReviewRepair",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairInputRequiresExplicitRevalidation(String)[1]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairInputRequiresExplicitRevalidation(String)[2]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#secondUnsentRepairCanFinishWithoutIncreasingTheLimit",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#unknownAfterFirstRepairCallBlocksResumeAndDoesNotReplayAfterReconciliation",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#revokedMemoryInvalidatesPreviousReviewAndAgentHandoffDuringRepair",
+            "outcome": "failure"
+          }
+        ]
+      },
+      {
+        "attempt": "repair-green-02",
+        "seconds": 52.451,
+        "totals": {
+          "tests": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "80cc104609c970f2b25f0c620520f8faba9fd1e0f90b31c8b37822e8412a1a6e",
+        "verifiedFiles": 1383,
+        "reapedChildren": 0,
+        "remainingChildren": false
+      },
+      {
+        "attempt": "repair-related-01",
+        "seconds": 382.715,
+        "totals": {
+          "tests": 430,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "7c1f8f67620c71dbf6e8994618ce502a7ef8ab1b88ccf1620ff96d4243635676",
+        "verifiedFiles": 2370,
+        "reapedChildren": 3,
+        "remainingChildren": false
+      },
+      {
+        "attempt": "repair-precheck-01",
+        "seconds": 58.665,
+        "totals": {
+          "tests": 20,
+          "failures": 8,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "076331caa412b13ca211bbec1563f29e9b0ab21fb78c24d67cc78c88cd2575c7",
+        "verifiedFiles": 1423,
+        "reapedChildren": 0,
+        "remainingChildren": false,
+        "unsuccessful": [
+          {
+            "id": "WorkbenchEngineTest#zeroCallSuccessCannotConsumePendingRepair",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#blockedStageAndRepairShareOneCommitAndPreserveTriggerAfterLongHistory(String)[1]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#blockedStageAndRepairShareOneCommitAndPreserveTriggerAfterLongHistory(String)[2]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairAfterExplicitApiGrantIsRejectedBeforeFirstRequest",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairWorkspaceDuringApiWaitReleasesGrantWithoutCharging(boolean)[1]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairWorkspaceDuringApiWaitReleasesGrantWithoutCharging(boolean)[2]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#restartBetweenCancellationAndRootFinishRequiresReconciliationBeforeRepair",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#cancellationSettlesRepairOnlyAfterWorkspaceProtection(boolean)[2]",
+            "outcome": "failure"
+          }
+        ]
+      },
+      {
+        "attempt": "repair-red-03",
+        "seconds": 58.177,
+        "totals": {
+          "tests": 20,
+          "failures": 17,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "d91df07eaf1709423d0b29ca32214ccf0e4b03bc7cecb05424edab5c75827c25",
+        "verifiedFiles": 1468,
+        "reapedChildren": 0,
+        "remainingChildren": false,
+        "unsuccessful": [
+          {
+            "id": "WorkbenchEngineTest#firstRepairCallCanModifyWorkspaceBeforeTheNextCall",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#repairAndReviewExcludeInvalidatedAndRestrictedEvidenceWithoutChangingHistory",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#budgetDeniedRepairResumesOriginalRoundAndInputAfterRestart",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#resumeCannotSkipPausedReviewRepair",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairInputRequiresExplicitRevalidation(String)[1]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairInputRequiresExplicitRevalidation(String)[2]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#secondUnsentRepairCanFinishWithoutIncreasingTheLimit",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#zeroCallSuccessCannotConsumePendingRepair",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#blockedStageAndRepairShareOneCommitAndPreserveTriggerAfterLongHistory(String)[1]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#blockedStageAndRepairShareOneCommitAndPreserveTriggerAfterLongHistory(String)[2]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#unknownAfterFirstRepairCallBlocksResumeAndDoesNotReplayAfterReconciliation",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairAfterExplicitApiGrantIsRejectedBeforeFirstRequest",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairWorkspaceDuringApiWaitReleasesGrantWithoutCharging(boolean)[1]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#changedRepairWorkspaceDuringApiWaitReleasesGrantWithoutCharging(boolean)[2]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#restartBetweenCancellationAndRootFinishRequiresReconciliationBeforeRepair",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#revokedMemoryInvalidatesPreviousReviewAndAgentHandoffDuringRepair",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#cancellationSettlesRepairOnlyAfterWorkspaceProtection(boolean)[2]",
+            "outcome": "failure"
+          }
+        ]
+      },
+      {
+        "attempt": "repair-green-03",
+        "seconds": 58.388,
+        "totals": {
+          "tests": 20,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "39941e35bbea27d3240bfe693ef4980a9ef64e0d3b33e7df0af1ba903d509daf",
+        "verifiedFiles": 1383,
+        "reapedChildren": 0,
+        "remainingChildren": false
+      },
+      {
+        "attempt": "repair-related-02",
+        "seconds": 410.106,
+        "totals": {
+          "tests": 440,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "1ef17002df659f1b7c244f1902a4a477ae45a8cb58a92c41ab6953d207e5cc16",
+        "verifiedFiles": 2372,
+        "reapedChildren": 3,
+        "remainingChildren": false
+      },
+      {
+        "attempt": "repair-cancel-precheck-01",
+        "seconds": 54.308,
+        "totals": {
+          "tests": 22,
+          "failures": 2,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "be8ccc35e95a4534e75a6e98040bf473336705d175989bfcbbbf6627a2b42e0c",
+        "verifiedFiles": 1393,
+        "reapedChildren": 0,
+        "remainingChildren": false,
+        "unsuccessful": [
+          {
+            "id": "WorkbenchEngineTest#cancelledChargedRepairWithoutRootReceiptReconcilesWithoutReplay(boolean)[1]",
+            "outcome": "failure"
+          },
+          {
+            "id": "WorkbenchEngineTest#cancelledChargedRepairWithoutRootReceiptReconcilesWithoutReplay(boolean)[2]",
+            "outcome": "failure"
+          }
+        ]
+      },
+      {
+        "attempt": "repair-focused-01",
+        "seconds": 71.362,
+        "totals": {
+          "tests": 142,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "4ed411f24d3615b71e91d800779099511596f313e567c2bd4e1122a9b20f2969",
+        "verifiedFiles": 1393,
+        "reapedChildren": 0,
+        "remainingChildren": false
+      }
+    ]
+  },
+  "restart": {
+    "reportSha256": "4c362924b60aeca8f22eac5d5ce5069276dd532e55070fb5edcbab6c538ca627",
+    "totalRunnerSeconds": 512.946,
+    "runs": [
+      {
+        "attempt": "restart-01",
+        "seconds": 143.776,
+        "totals": {
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "5f378a0e73c86a5cabadc05b5d21c3119855d817c7cd9e2317e0ffecb7691fb0",
+        "verifiedFiles": 1385,
+        "reapedChildren": 0,
+        "remainingChildren": false
+      },
+      {
+        "attempt": "smoke-01",
+        "seconds": 190.366,
+        "totals": {
+          "tests": 44,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1
+        },
+        "receiptSha256": "5869ef913e9a874768021a14345e2f3ceb616f73033c0e18a47fe0659898d5ec",
+        "verifiedFiles": 1510,
+        "reapedChildren": 0,
+        "remainingChildren": false
+      },
+      {
+        "attempt": "fixture-01",
+        "seconds": 178.804,
+        "totals": {
+          "tests": 20,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "ce4900e8130983d295b30e7fc5c0a0fe89e9e57c3fe5319ed6ca7ac2fce94dd8",
+        "verifiedFiles": 1390,
+        "reapedChildren": 0,
+        "remainingChildren": false
+      }
+    ]
+  },
+  "budget": {
+    "reportSha256": "2f98854309e1de5c7dd7892c427a7de5d59a941d11b99268af146928a7aa6242",
+    "totalRunnerSeconds": 487.973,
+    "runs": [
+      {
+        "attempt": "red-01",
+        "seconds": 44.517,
+        "totals": {
+          "tests": 4,
+          "failures": 4,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "205749c10c65afd248731c980afc0d4f7f6d995632324a45c9bba530495a0527",
+        "verifiedFiles": 1404,
+        "reapedChildren": 0,
+        "remainingChildren": false
+      },
+      {
+        "attempt": "green-01",
+        "seconds": 49.281,
+        "totals": {
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "acf5269f6b3fd4b85edc929d1562a9ec1b35db24fb1fd705f2319a1656b524c9",
+        "verifiedFiles": 1384,
+        "reapedChildren": 0,
+        "remainingChildren": false
+      },
+      {
+        "attempt": "red-02",
+        "seconds": 47.633,
+        "totals": {
+          "tests": 6,
+          "failures": 6,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "2296c4cad39cd9fc4613e4fd1e5f5a7f3ed64c08fca7ce9e88dbbcb37d24ef0e",
+        "verifiedFiles": 1414,
+        "reapedChildren": 0,
+        "remainingChildren": false
+      },
+      {
+        "attempt": "green-02",
+        "seconds": 60.147,
+        "totals": {
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "3395e40757b15cba75f53e9e6ea49c0daad80cdce369b56e8d4d98bbae9f26c5",
+        "verifiedFiles": 1384,
+        "reapedChildren": 0,
+        "remainingChildren": false
+      },
+      {
+        "attempt": "related-01",
+        "seconds": 286.395,
+        "totals": {
+          "tests": 179,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "receiptSha256": "8c4947216f630789a62ec6f8e160e7a915468dacd44c4b977ef3ef1239c5c9a8",
+        "verifiedFiles": 1402,
+        "reapedChildren": 0,
+        "remainingChildren": false
+      }
+    ]
+  },
+  "earlier": {
+    "observedAt": "2026-12-13T12:34:11.585299+00:00",
+    "integrationStillMatches": true,
+    "acceptedRuns": {
+      "sandbox": {
+        "attempt": "core-78-sandbox-01",
+        "startedAt": "2026-12-13T12:16:09.079225+00:00",
+        "finishedAt": "2026-12-13T12:21:02.603146+00:00",
+        "suiteCount": 18,
+        "totals": {
+          "tests": 302,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 5
+        },
+        "sandboxCount": 25,
+        "remainingChildren": false,
+        "archivedFiles": 1418,
+        "receiptSha256": "fbfb6986c9c269cf2fe19a5ff8b8d2a25f93539901cfa4b0fdad066f7ef40118",
+        "mavenLogSha256": "c0437ae42446e5879a60bc2bd103c61f9b0a82a0144c12d311a8bd5910bdca87",
+        "manifestSha256": "6992c975522119979564046b81040d5c18d6f30058b4ec0796c0558e87ef6f44",
+        "archiveReceiptSha256": "d56035d3a1bb349945335c4f35352d65fd0a2049c12116414a3855ce46b993c0",
+        "typescriptAssetCount": 96,
+        "typescriptInputSha256": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e"
+      },
+      "repair": {
+        "attempt": "core-78-repair-01",
+        "startedAt": "2026-12-13T12:21:17.416792+00:00",
+        "finishedAt": "2026-12-13T12:27:10.156080+00:00",
+        "suiteCount": 11,
+        "totals": {
+          "tests": 234,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "sandboxCount": 0,
+        "remainingChildren": false,
+        "archivedFiles": 2355,
+        "receiptSha256": "5f0befcac016f8f4e0b85db2deb81dac896372c34f456c3eda8f01bf2785ad06",
+        "mavenLogSha256": "41a1ec40a0efde76541738fab8916bb9f585fc90434f129f46fb813db39d8f24",
+        "manifestSha256": "c8fc0213a4ba60ecf78aacd578087d0eb6782429f5078750aa4d1d712ee2e75a",
+        "archiveReceiptSha256": "bd2e5567cbf6ebba94db16aab3a995bf65d3d287d23be46ed8cc512e292a277d",
+        "typescriptAssetCount": 96,
+        "typescriptInputSha256": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e"
+      },
+      "source": {
+        "attempt": "core-78-source-01",
+        "startedAt": "2026-12-13T12:28:08.100413+00:00",
+        "finishedAt": "2026-12-13T12:30:26.888762+00:00",
+        "suiteCount": 6,
+        "totals": {
+          "tests": 261,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "sandboxCount": 0,
+        "remainingChildren": false,
+        "archivedFiles": 1399,
+        "receiptSha256": "85c778073576a8aa5b047742d7432a7c6db2d743c2604f175b9dea1d050a1d2e",
+        "mavenLogSha256": "0c6d6cdba9cf0d5424654a0874805a179f21350d2f1aaca9392ba13e2f3147d8",
+        "manifestSha256": "1e3913a009ef9752d0c1011c0acb180cffa7ced708e7968c52288340c387993c",
+        "archiveReceiptSha256": "05e862b77fcf492863b5d8853188a2c1eb72471362ec40f32c871d492466add2",
+        "typescriptAssetCount": 96,
+        "typescriptInputSha256": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e"
+      },
+      "related": {
+        "attempt": "core-78-related-01",
+        "startedAt": "2026-12-13T12:32:17.488941+00:00",
+        "finishedAt": "2026-12-13T12:33:34.012951+00:00",
+        "suiteCount": 16,
+        "totals": {
+          "tests": 232,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 10
+        },
+        "sandboxCount": 0,
+        "remainingChildren": false,
+        "archivedFiles": 1437,
+        "receiptSha256": "821faecb68f478e17dd871e52cff6f671001d23e686f1591af42b7b234010baf",
+        "mavenLogSha256": "ebdcf1e64910e431c4a01ddd94e32749b044e70c171d87a5b7d395eb60119331",
+        "manifestSha256": "a93f0845be52b176a50cf279d6e3794527ce1646a4ac99dd6b84aa5ed1ce4aef",
+        "archiveReceiptSha256": "6f6ff9e798f59303a390e718f7c2ff3a6a198a86c3fa887ed82d81313b07161e",
+        "typescriptAssetCount": 96,
+        "typescriptInputSha256": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e"
+      }
+    },
+    "distinctSuites": 51,
+    "distinctCases": 1029,
+    "distinctStatuses": {
+      "passed": 1014,
+      "skipped": 15
+    },
+    "skippedCases": [
+      "ManagedProcessLedgerTest.actualRestrictedWindowsPidReuseLeavesTheReplacementRunning",
+      "ManagedProcessLedgerTest.failedWindowsSnapshotStillRejectsAnUnverifiableLivePid",
+      "ManagedProcessLedgerTest.missingWindowsHandleBirthUsesTheActualNativeBirthWithoutChangingHistory",
+      "RuntimeIntegrationTest.persistentWindowsReceiptLockKeepsEffectUnknownWithoutReplay",
+      "RuntimeIntegrationTest.transientWindowsReceiptLockDoesNotReplayCompletedFileTool",
+      "SourceObjectStoreReadSessionTest.actualInPlaceReparseChangeIsRejectedAtTheNextOriginalVerificationPoint",
+      "SourceObjectStoreReadSessionTest.attributeAccessIsNotMistakenForExclusiveWriteProtection",
+      "SourceObjectStoreReadSessionTest.closeFailureStillClosesEveryOtherNativeGuardAndFencesWriter",
+      "SourceObjectStoreReadSessionTest.existingJunctionCannotBecomeABatchReadRoot",
+      "SourceObjectStoreReadSessionTest.guardedWriterBlocksRenameWhileStillAllowingCreateAndForce",
+      "SourceObjectStoreReadSessionTest.partialGuardAcquisitionFailureClosesEarlierAncestors",
+      "SourceObjectStoreReadSessionTest.readGuardBlocksAncestorRenameAndReleasesAllHandlesOnClose",
+      "SourceObjectStoreTest.windowsJunctionDataRootIsRejectedByConstructor",
+      "SourceObjectStoreTest.windowsJunctionInObjectAncestorIsRejected",
+      "SourceSnapshotCaptureRoundtrip.windowsJunctionIsActuallyCreatedAndCannotExposeExternalSource"
+    ],
+    "passed": true,
+    "manifestSha256": "7484722a8f9e6f150c61bb84551fbab1350da815c5cd2428a09b56f2d8406237",
+    "snapshot": {
+      "at": "2026-12-13T12:15:45.967522+00:00",
+      "version": "0.2.0-alpha.78",
+      "inputs": 351,
+      "sha256": "78a9f37bd5ba4046f9e8926b12afcf1b2efe669069e76d925014e87e3be6055d",
+      "runnerSha256": "cc16908a75c7a6c103313017b302400b2d7bdda129d427786cc2ac19e7dc53dc",
+      "frozenManifestSha256": "a77eed199c526c0ecf40044af226bca4961db8774f61eb712ac96e0c1ed1fb87"
+    },
+    "reportSha256": "dbaaada5cee412346dee2f4653d42d34a986ab14c718278d662b9d965d1533b2",
+    "reapedChildExitCodes": {
+      "0": 70,
+      "-9": 9,
+      "-15": 6
+    }
+  },
+  "final": {
+    "observedAt": "2026-12-13T13:41:25.557976+00:00",
+    "integrationStillMatches": true,
+    "acceptedRuns": {
+      "sandbox": {
+        "attempt": "final-sandbox-01",
+        "startedAt": "2026-12-13T13:21:08.464454+00:00",
+        "finishedAt": "2026-12-13T13:26:14.112592+00:00",
+        "suiteCount": 18,
+        "totals": {
+          "tests": 302,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 5
+        },
+        "sandboxCount": 25,
+        "remainingChildren": false,
+        "archivedFiles": 1420,
+        "receiptSha256": "1960c258ee22b875312f7a893ba20259f00aa352fc11d513350aafcc82ea4cc8",
+        "mavenLogSha256": "3ec9555a9827d5283f18f0de9820a3e7697c3396152cf01e943575a421113200",
+        "manifestSha256": "8e54a6a9379b9d0d3e0655bc913828bf659274d14bd8a2ba9fb370cc645139c6",
+        "archiveReceiptSha256": "8ef8d230a7c8c65c774a904eed1cf7d7279e681effa29c0492f6527afeb40c96",
+        "typescriptAssetCount": 96,
+        "typescriptInputSha256": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e"
+      },
+      "repair": {
+        "attempt": "final-repair-01",
+        "startedAt": "2026-12-13T13:26:18.860448+00:00",
+        "finishedAt": "2026-12-13T13:31:52.606984+00:00",
+        "suiteCount": 11,
+        "totals": {
+          "tests": 239,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "sandboxCount": 0,
+        "remainingChildren": false,
+        "archivedFiles": 2357,
+        "receiptSha256": "9c88ac7b5c900fa6a3c38284f68e0dbb02ec3f33246b72be73813bf7df66d01e",
+        "mavenLogSha256": "665dd7c1758a9229523b7ba5fd5acb94eb21efa4d043596ee10981c68efb110b",
+        "manifestSha256": "4bb0cf997daab2399ba84b0c53fd2887511fba60a364de61fb2e7be7d88a281d",
+        "archiveReceiptSha256": "9c0c0f22f82623066801340d4a0b9beba825fe27bfae0f05f279adccbf830e00",
+        "typescriptAssetCount": 96,
+        "typescriptInputSha256": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e"
+      },
+      "source": {
+        "attempt": "final-source-01",
+        "startedAt": "2026-12-13T13:32:00.584461+00:00",
+        "finishedAt": "2026-12-13T13:35:04.061148+00:00",
+        "suiteCount": 6,
+        "totals": {
+          "tests": 265,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "sandboxCount": 0,
+        "remainingChildren": false,
+        "archivedFiles": 1401,
+        "receiptSha256": "d8e2fcfe9513c8b164750124343b88742d00f6c73bab23ecbdac7fbad4e4d75f",
+        "mavenLogSha256": "57bddb351b3eb16fbc492ae27d23727622d762dbfd692abcf1cc73b7fbabda92",
+        "manifestSha256": "6dcf201b74bdffc33fcfb200d26b0583127bb774477a92faadba022c75fce95e",
+        "archiveReceiptSha256": "4aa0bc596cb8e42416588ce5745e97c9dfc2a435da1e6937768d2b78e8b0ee61",
+        "typescriptAssetCount": 96,
+        "typescriptInputSha256": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e"
+      },
+      "related": {
+        "attempt": "final-related-01",
+        "startedAt": "2026-12-13T13:35:08.864853+00:00",
+        "finishedAt": "2026-12-13T13:36:32.174617+00:00",
+        "suiteCount": 16,
+        "totals": {
+          "tests": 232,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 10
+        },
+        "sandboxCount": 0,
+        "remainingChildren": false,
+        "archivedFiles": 1439,
+        "receiptSha256": "38dc974506e017a6add3976ad4f43ab7c207affe0159855747227a2b2e413eea",
+        "mavenLogSha256": "9c976ba36f260c94b42f780d5182cca61a4cdd8578663777e773b66fd0002d15",
+        "manifestSha256": "ad7afb0793d046daf2073441b9c849b6d9f7c0cec49244a8759af851cbb0e52e",
+        "archiveReceiptSha256": "290ef4e728b4b438d4c11b30fc99b7c831fea66ce68357ea328037acd48a9849",
+        "typescriptAssetCount": 96,
+        "typescriptInputSha256": "c1ab264bf09cd17706ff53c4cb3bbf9454d4dc13d7e520d29ff8199075715b7e"
+      }
+    },
+    "distinctSuites": 51,
+    "distinctCases": 1038,
+    "distinctStatuses": {
+      "passed": 1023,
+      "skipped": 15
+    },
+    "skippedCases": [
+      "ManagedProcessLedgerTest.actualRestrictedWindowsPidReuseLeavesTheReplacementRunning",
+      "ManagedProcessLedgerTest.failedWindowsSnapshotStillRejectsAnUnverifiableLivePid",
+      "ManagedProcessLedgerTest.missingWindowsHandleBirthUsesTheActualNativeBirthWithoutChangingHistory",
+      "RuntimeIntegrationTest.persistentWindowsReceiptLockKeepsEffectUnknownWithoutReplay",
+      "RuntimeIntegrationTest.transientWindowsReceiptLockDoesNotReplayCompletedFileTool",
+      "SourceObjectStoreReadSessionTest.actualInPlaceReparseChangeIsRejectedAtTheNextOriginalVerificationPoint",
+      "SourceObjectStoreReadSessionTest.attributeAccessIsNotMistakenForExclusiveWriteProtection",
+      "SourceObjectStoreReadSessionTest.closeFailureStillClosesEveryOtherNativeGuardAndFencesWriter",
+      "SourceObjectStoreReadSessionTest.existingJunctionCannotBecomeABatchReadRoot",
+      "SourceObjectStoreReadSessionTest.guardedWriterBlocksRenameWhileStillAllowingCreateAndForce",
+      "SourceObjectStoreReadSessionTest.partialGuardAcquisitionFailureClosesEarlierAncestors",
+      "SourceObjectStoreReadSessionTest.readGuardBlocksAncestorRenameAndReleasesAllHandlesOnClose",
+      "SourceObjectStoreTest.windowsJunctionDataRootIsRejectedByConstructor",
+      "SourceObjectStoreTest.windowsJunctionInObjectAncestorIsRejected",
+      "SourceSnapshotCaptureRoundtrip.windowsJunctionIsActuallyCreatedAndCannotExposeExternalSource"
+    ],
+    "passed": true,
+    "manifestSha256": "3e3205a587f25661115508b1a549fc8d2cb1fd259eb7c4af027443ea5e88261d",
+    "snapshot": {
+      "at": "2026-12-13T13:18:59.270579+00:00",
+      "version": "0.2.0-alpha.78",
+      "inputs": 351,
+      "sha256": "d130cd6ba0076fbc290adaa9336f0a0ae4da915138f48d245677fa19640f2c3e",
+      "runnerSha256": "f724536bbd8873c5dd1a324fd08b5b8d7fd52c16ff83af079ebbdbc8a81eee3f",
+      "frozenManifestSha256": "084e5ff2591469f8ec833557a218e073286aae9ed5e2641a72bef5dc652a5688"
+    },
+    "reportSha256": "05e9a1588d220933f16a3e0ffed73c9b7ec4073e8bd45d680ae317115dbbd56f",
+    "reapedChildExitCodes": {
+      "0": 70,
+      "-9": 8,
+      "-15": 6
+    }
+  },
+  "comparison": {
+    "unchangedFileCount": 344,
+    "retainedCaseCount": 1029,
+    "addedPassingCases": [
+      "NativeRootSourceRepairRoundtrip.pipelineRepairSurvivesBudgetExhaustionAndRestart(String)[1]",
+      "NativeRootSourceRepairRoundtrip.pipelineRepairSurvivesBudgetExhaustionAndRestart(String)[2]",
+      "NativeRootSourceRepairRoundtrip.pipelineRepairSurvivesPauseAndRestart(String)[1]",
+      "NativeRootSourceRepairRoundtrip.pipelineRepairSurvivesPauseAndRestart(String)[2]",
+      "WorkbenchEngineTest.budgetChangeRequiresRecordedUsage(boolean)[1]",
+      "WorkbenchEngineTest.budgetChangeRequiresRecordedUsage(boolean)[2]",
+      "WorkbenchEngineTest.changingBudgetKeepsChargesAndRecalculatesAvailableCalls",
+      "WorkbenchEngineTest.legacyBudgetViewsUseRecordedChargesWithoutRewritingHistory",
+      "WorkbenchEngineTest.newTaskReportsBothBalances"
+    ],
+    "removedCases": [],
+    "changedStatuses": [],
+    "finalProbe": {
+      "receiptSha256": "e459c1e1e17306a6e86ea4405ab186e54de89c91852a5df2c7da6732950692c9",
+      "archiveCount": 8,
+      "probeExitCode": 29,
+      "adoptedExitCodes": [
+        23
+      ],
+      "remainingChildren": false
+    },
+    "reportSha256": "5ee9600a8a07842ff19f1b649dc8eeb184f752646f130879a96d8302d232e5ac"
+  },
+  "observations": [
+    "首轮修复候选有一处核对夹具缺少预约清单，补入显式空清单后扩展覆盖。20 项对照在原版失败 17 项、首版失败 8 项，修正后全过。补充已计费取消时的重启检查后再复现 2 项失败，最终 142 项通过。",
+    "预算最终对照的 6 项在调整前全部失败，调整后全部通过，关联回归 179 项通过。与初始整合版本相比，5 项为新增用例，另 1 项强化已有用例。",
+    "重启夹具使用原目录重建核心组件及 Worker。两款原生 CLI 各包含预算耗尽与等待容量时暂停，均保留原 3 次调用，续跑新增修复和复审各 1 次。"
+  ]
+}

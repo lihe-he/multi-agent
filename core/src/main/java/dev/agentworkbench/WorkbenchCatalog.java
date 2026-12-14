@@ -478,9 +478,12 @@ public class WorkbenchCatalog {
             }
         }
         context.addAll(projectRules(str(execution, "sourcePath"), selection));
+        Map<String, Object> budget = obj("maxCalls", max, "reserveCalls", reserve, "usedCalls", 0,
+            "usedDevelopmentCalls", 0, "usedReservedCalls", 0, "type", route.get("budgetType"));
+        BudgetPolicy.refreshBalances(budget);
         Map<String, Object> task = obj("id", id(), "schemaVersion", 1, "projectId", project.get("id"), "title", title, "goal", goal,
             "mode", mode, "modeReason", reason, "state", "DRAFT", "outcome", "UNDETERMINED", "createdAt", now(), "updatedAt", now(),
-            "contract", contract, "budget", obj("maxCalls", max, "reserveCalls", reserve, "usedCalls", 0, "usedDevelopmentCalls", 0, "usedReservedCalls", 0, "developmentAvailable", max - reserve, "type", route.get("budgetType")),
+            "contract", contract, "budget", budget,
             "locks", locks, "routeId", route.get("id"), "routeSnapshot", route, "profileSnapshot", store.list("profile"), "policyVersion", "1.1/" + WorkbenchVersion.CURRENT,
             "includeChanges", bool(body, "includeChanges", false), "execution", execution, "plan", plan, "context", context, "evidence", new ArrayList<>(), "issues", new ArrayList<>(),
             "review", obj("status", "NOT_RUN"), "planValidation", result, "workspace", "", "baseline", "", "version", "", "repairRounds", 0);

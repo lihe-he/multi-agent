@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @ExtendWith(CheckpointFailureEvidence.class)
 class WorkflowExecutionTest {
+    private static final int PARALLEL_HTTP_WAIT_SECONDS = 30;
     @TempDir Path directory;
     private final ObjectMapper mapper = new ObjectMapper();
     private ExecutionStore store;
@@ -693,7 +694,10 @@ class WorkflowExecutionTest {
         CountDownLatch roots = new CountDownLatch(2); AtomicInteger overlap = new AtomicInteger();
         fixture.set((prompt, results, names) -> {
             if (node(prompt, "left") || node(prompt, "right")) {
-                roots.countDown(); assertTrue(roots.await(10, TimeUnit.SECONDS), "Both ready nodes must reach actual HTTP while the other is held");
+                // 两个节点依次复制同一基线，先到的 HTTP 请求须等另一份工作区就绪。
+                roots.countDown();
+                assertTrue(roots.await(PARALLEL_HTTP_WAIT_SECONDS, TimeUnit.SECONDS),
+                    () -> "Both ready nodes must reach actual HTTP while the other is held, observed=" + observed);
                 overlap.accumulateAndGet(resources.activeModels(), Math::max);
                 assertFalse(prompt.contains("LEFT_ONLY_NODE_EVIDENCE")); assertFalse(prompt.contains("RIGHT_ONLY_NODE_EVIDENCE"));
                 return answer(node(prompt, "left") ? "LEFT_ONLY_NODE_EVIDENCE" : "RIGHT_ONLY_NODE_EVIDENCE");

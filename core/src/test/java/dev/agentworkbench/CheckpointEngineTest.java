@@ -46,6 +46,7 @@ class CheckpointEngineTest {
         final Path data = directory.resolve("data"), source = Files.createDirectories(directory.resolve("中文 原仓库")).toRealPath();
         final Path evidence = Files.createDirectories(Path.of("target", "checkpoint-evidence-" + UUID.randomUUID()));
         final AtomicInteger modelCalls = new AtomicInteger(), restores = new AtomicInteger();
+        final CountDownLatch implementationStarted = new CountDownLatch(1);
         final List<String> errors = new java.util.concurrent.CopyOnWriteArrayList<>();
         final HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         final java.util.concurrent.ExecutorService httpThreads = Executors.newVirtualThreadPerTaskExecutor();
@@ -80,6 +81,7 @@ class CheckpointEngineTest {
                     Map<String, Object> message = obj("role", "assistant", "content", prompt.contains("kind=REVIEW")
                         ? "{\"approved\":true,\"issues\":[{\"title\":\"original review suggestion\",\"severity\":\"suggestion\",\"evidence\":\"app.txt at original reviewed version\"}]}" : "original stage finished");
                     if (prompt.contains("kind=IMPLEMENT") && tools.size() < 2) {
+                        implementationStarted.countDown();
                         String name = tools.isEmpty() ? "read_file" : "write_file"; Map<String, Object> arguments = obj("path", "app.txt");
                         if (!tools.isEmpty()) {
                             Map<String, Object> read = mapper.readValue(str(tools.getFirst(), "content"), new TypeReference<>() {});
@@ -98,7 +100,12 @@ class CheckpointEngineTest {
                 taskId = str(catalog.createTask(obj("projectId", project.get("id"), "routeId", route.get("id"), "title", "Actual checkpoint root", "goal", "Preserve original receipts and file versions", "mode", "LEAD",
                     "workspaceSelection", obj("strategy", strategy, "ref", "HEAD"), "contract", obj("scope", List.of("**"), "acceptance", List.of("original file receipts"), "commands", List.of("node verify.mjs")), "budget", obj("maxCalls", 16, "reserveCalls", 4))), "id");
                 if (!full) store.editTask(taskId, task -> task.put("plan", objects(task.get("plan")).stream().filter(stage -> "BASELINE".equals(str(stage, "kind"))).toList()), null, "");
-                engine.action(taskId, "approve", obj()); settled();
+                engine.action(taskId, "approve", obj());
+                if (full) {
+                    // 完整基线先经历建仓、验证与调查。实现请求到达后，写入、复验和独立审查单独计时。
+                    await(() -> implementationStarted.getCount() == 0 || executionEnded(), 90);
+                }
+                settled();
                 assertEquals(full ? "AWAITING_ACCEPTANCE" : "FAILED", task().get("state")); assertTrue(errors.isEmpty(), errors.toString());
             } catch (Exception | AssertionError failure) {
                 // 构造失败也保存原记录并核对 Worker 停止，原失败继续向测试报告传播。
@@ -164,11 +171,21 @@ class CheckpointEngineTest {
             Map<String, Object> target = save(); Files.writeString(work().resolve("app.txt"), "agent app\n"); Files.delete(work().resolve("binary.dat")); save(); return preview(str(target, "id"));
         }
 
+        boolean executionEnded() {
+            Map<String, Object> execution = store.find("taskExecution", str(task(), "taskExecutionId"));
+            return execution != null && execution.containsKey("endedAt");
+        }
+
         void settled() throws Exception {
             await(() -> {
-                Map<String, Object> execution = store.find("taskExecution", str(task(), "taskExecutionId"));
-                if (execution == null || !execution.containsKey("endedAt")) return false;
-                try { engine.requireExecutionSettled(taskId); return true; } catch (ApiException exception) { return false; }
+                if (!executionEnded()) return false;
+                try {
+                    engine.requireExecutionSettled(taskId);
+                    return true;
+                } catch (ApiException exception) {
+                    if (exception.status() != 409) throw exception;
+                    return false;
+                }
             }, 90);
         }
 

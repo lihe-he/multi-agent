@@ -79,6 +79,7 @@ class OfficialClaudeRootStageInputTest {
     private final List<String> serverFailures = new CopyOnWriteArrayList<>();
     private final List<Map<String, Object>> providerRequests = new CopyOnWriteArrayList<>();
     private final List<Map<String, Object>> mcpRequests = new CopyOnWriteArrayList<>();
+    private final List<String> ambientMcpRequests = new CopyOnWriteArrayList<>();
     private final AtomicInteger providerCalls = new AtomicInteger();
     private ExecutionStore store;
     private WorkbenchEngine engine;
@@ -136,6 +137,7 @@ class OfficialClaudeRootStageInputTest {
             assertEquals("APPROVED", map(completedTask, "review").get("status"));
             assertEquals("COMPLETED", post("/api/tasks/" + taskId + "/accept", obj()).get("state"));
             assertGrantsRevokedAndTokensPrivate();
+            assertTrue(ambientMcpRequests.isEmpty(), ambientMcpRequests.toString());
             assertTrue(serverFailures.isEmpty(), serverFailures.toString());
             Map<String, Object> workerIdentity = engine.workerIdentity();
             engine.shutdown();
@@ -158,6 +160,18 @@ class OfficialClaudeRootStageInputTest {
         directory = directory.toRealPath();
         source = Files.createDirectories(directory.resolve("官方 Claude 中文项目"));
         launcherEvidence = Files.createDirectories(directory.resolve("launcher-evidence"));
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        origin = "http://127.0.0.1:" + server.getAddress().getPort();
+        Path userConfig = Files.createDirectories(directory.resolve("isolated-claude"));
+        Path projectConfig = Files.createDirectories(source.resolve(".claude"));
+        Files.write(userConfig.resolve(".claude.json"), mapper.writeValueAsBytes(obj("mcpServers",
+            obj("ambient_user", obj("type", "http", "url", origin + "/ambient-mcp/user")))));
+        Files.write(source.resolve(".mcp.json"), mapper.writeValueAsBytes(obj("mcpServers",
+            obj("ambient_project", obj("type", "http", "url", origin + "/ambient-mcp/project")))));
+        byte[] denied = mapper.writeValueAsBytes(obj("permissions", obj("deny", List.of(NativeStageInputFixture.STAGE_MCP_TOOL))));
+        Files.write(userConfig.resolve("settings.json"), denied);
+        Files.write(projectConfig.resolve("settings.json"), denied);
+        Files.write(projectConfig.resolve("settings.local.json"), denied);
         Files.writeString(source.resolve("entry.ts"), "export const privateSourceMarker = 7;\n", StandardCharsets.UTF_8);
         Files.writeString(source.resolve("source.txt"), "base\n", StandardCharsets.UTF_8);
         Files.writeString(source.resolve("verify.mjs"), "import assert from 'node:assert/strict'; import {readFileSync} from 'node:fs'; const text=readFileSync('source.txt','utf8'); assert.ok(text==='base\\n'||/^official-claude-goal-[a-f0-9-]{36}\\n$/.test(text)); console.log('official Claude source verified');\n", StandardCharsets.UTF_8);
@@ -179,13 +193,12 @@ class OfficialClaudeRootStageInputTest {
         mvc = MockMvcBuilders.standaloneSetup(new WorkbenchController(store, catalog, engine, runtime, resources, validator, mapper, null, queries),
                 new StageInputMcpController(registry, mapper)).setControllerAdvice(new ApiErrors())
             .addFilters(new LocalAccessFilter(DESKTOP_TOKEN, new McpAccessRegistry(), registry)).build();
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         httpWorkers = Executors.newVirtualThreadPerTaskExecutor();
         server.setExecutor(httpWorkers);
         server.createContext("/v1/messages", this::provider);
         server.createContext("/", this::serve);
         server.start();
-        origin = "http://127.0.0.1:" + server.getAddress().getPort();
+        NativeStageInputFixture.observeAmbientMcp(server, http, origin, ambientMcpRequests);
         registry.origin = origin;
         Map<String, Object> project = post("/api/projects", obj("name", "Official Claude root inputs", "path", source.toString()));
         post("/api/memories", obj("projectId", project.get("id"), "kind", "FACT", "content", CONTEXT, "source", "Local protocol fixture"));
@@ -261,7 +274,14 @@ class OfficialClaudeRootStageInputTest {
         List<Map<String, Object>> launchRecords = launcherRecords();
         List<Map<String, Object>> sessions = launchRecords.stream().filter(value -> bool(value, "session", false)).toList();
         assertEquals(3, sessions.size());
+        List<Map<String, Object>> help = launchRecords.stream().filter(value -> strings(value.get("arguments")).contains("--help")).toList();
+        assertEquals(4, help.size());
+        assertTrue(help.stream().noneMatch(value -> bool(value, "tokenPresent", true)));
+        // 路由探测保留原环境，另外三次帮助与模型会话均按阶段桥约束启动。
+        boolean hasPluginDirectories = System.getenv("CLAUDE_CODE_PLUGIN_DIRS") != null || System.getenv("CLAUDE_CODE_PLUGIN_SEED_DIR") != null;
+        assertEquals(hasPluginDirectories ? 1 : 0, help.stream().filter(value -> bool(value, "pluginDirectoriesPresent", true)).count());
         for (Map<String, Object> session : sessions) {
+            assertEquals(false, session.get("pluginDirectoriesPresent"));
             List<String> arguments = strings(session.get("arguments"));
             assertTrue(arguments.containsAll(List.of("-p", "--output-format", "json", "--mcp-config", "--strict-mcp-config", "--restricted",
                 "--allowedTools", "mcp__workbench_stage__stage_input", "--disallowedTools", "Bash")));
@@ -315,6 +335,7 @@ class OfficialClaudeRootStageInputTest {
             if (!"POST".equals(exchange.getRequestMethod())) { send(exchange, 405, "application/json", "{}"); return; }
             if (!LOCAL_PROVIDER_KEY.equals(exchange.getRequestHeaders().getFirst("x-api-key"))) throw new IOException("Unexpected local provider credential");
             JsonNode request = mapper.readTree(exchange.getRequestBody());
+            NativeStageInputFixture.requireOnlyStageMcp(request);
             if (exchange.getRequestURI().getPath().endsWith("/count_tokens")) { send(exchange, 200, "application/json", "{\"input_tokens\":32}"); return; }
             int sequence = providerCalls.incrementAndGet();
             if (sequence > MAX_PROVIDER_CALLS || System.nanoTime() >= deadlineNanos) throw new IOException("Local provider request limit or deadline reached");
@@ -360,7 +381,9 @@ class OfficialClaudeRootStageInputTest {
     static Map<String, Object> stageRead(JsonNode request, int sequence) throws IOException {
         List<String> tools = new ArrayList<>();
         for (JsonNode tool : request.path("tools")) tools.add(tool.path("name").asText());
-        for (String name : tools) if (name.endsWith("stage_input")) return obj("type", "tool_use", "id", "stage-read-" + sequence, "name", name, "input", obj());
+        if (tools.contains(NativeStageInputFixture.STAGE_MCP_TOOL)) {
+            return obj("type", "tool_use", "id", "stage-read-" + sequence, "name", NativeStageInputFixture.STAGE_MCP_TOOL, "input", obj());
+        }
         if (tools.contains("ToolSearch")) return obj("type", "tool_use", "id", "stage-search-" + sequence, "name", "ToolSearch",
             "input", obj("query", "+workbench_stage stage_input", "max_results", 1));
         throw new IOException("The official schema advertises neither stage_input nor ToolSearch");
@@ -559,7 +582,7 @@ class OfficialClaudeRootStageInputTest {
             "testLauncherWindowsArgumentSerialization", WINDOWS ? "JDK_WIN32_SAFE" : "PLATFORM_DEFAULT",
             "executable", executable.toString(), "executableSha256", HexFormat.of().formatHex(digest.digest()),
             "versionProbe", versionProbe, "providerCalls", providerCalls.get(), "providerRequests", providerRequests, "mcpRequests", mcpRequests,
-            "serverFailures", serverFailures, "launcher", launcherRecords(), "stageInputs", registry.snapshots, "taskId", taskId,
+            "ambientMcpRequests", ambientMcpRequests, "serverFailures", serverFailures, "launcher", launcherRecords(), "stageInputs", registry.snapshots, "taskId", taskId,
             "taskState", store == null || taskId == null ? "NOT_CREATED" : store.get("task", taskId).get("state"));
         Path target = Path.of("target", "official-claude-root-stage-input-evidence.json");
         Files.createDirectories(target.toAbsolutePath().getParent());
@@ -605,6 +628,7 @@ class OfficialClaudeRootStageInputTest {
             Path stdoutFile = evidenceDirectory.resolve("stdout-" + recordId + ".txt");
             Path stderrFile = evidenceDirectory.resolve("stderr-" + recordId + ".txt");
             Map<String, Object> observation = obj("arguments", List.copyOf(forwarded), "session", session, "tokenPresent", !token.isBlank(),
+                "pluginDirectoriesPresent", System.getenv("CLAUDE_CODE_PLUGIN_DIRS") != null || System.getenv("CLAUDE_CODE_PLUGIN_SEED_DIR") != null,
                 "tokenInArguments", !token.isBlank() && forwarded.stream().anyMatch(value -> value.contains(token)), "mcpConfigParsedUnmodified", false,
                 "javaAllowAmbiguousCommands", System.getProperty("jdk.lang.Process.allowAmbiguousCommands", ""),
                 "timedOut", false, "noSessionPersistenceAdded", session);

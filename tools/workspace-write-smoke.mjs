@@ -75,6 +75,21 @@ function stopOriginalIdentities(name) {
   const result = JSON.parse(execFileSync(command[0], command.slice(1), { encoding: 'utf8', windowsHide: true, timeout: 90000, maxBuffer: 8 * 1024 * 1024 }));
   assert.equal(result.length, originals.length);
   for (let index = 0; index < result.length; index++) { assert.equal(result[index].pid, originals[index].pid); assert.equal(Date.parse(result[index].originalStartedAt), Date.parse(originals[index].processStartedAt)); }
+  // PID 枚举和出生时间查询之间进程可能退出。仅复查身份仍未知的项，保留首次观测。
+  const unresolved = result.filter(value => !value.originalStopped && !value.currentStartedAt);
+  if (!unresolved.length) return result;
+  save(`${name}-unresolved.json`, unresolved);
+  const pendingFile = join(evidence, `${name}-readback-identities.tsv`);
+  writeFileSync(pendingFile, unresolved.map(value => `${value.pid}\t${value.originalStartedAt}\n`).join(''));
+  const readback = JSON.parse(execFileSync(java, ['-Dfile.encoding=UTF-8', '-cp', join(directory, 'fixture-classes'), 'ProcessRecoveryProbe', 'inspect-all', pendingFile],
+    { encoding: 'utf8', windowsHide: true, timeout: 90000, maxBuffer: 8 * 1024 * 1024 }));
+  assert.equal(readback.length, unresolved.length);
+  for (const [index, value] of unresolved.entries()) {
+    const checked = readback[index];
+    assert.equal(checked.pid, value.pid);
+    assert.equal(checked.originalStartedAt, value.originalStartedAt);
+    Object.assign(value, checked, { beforeStopAlive: value.beforeStopAlive, stopRequested: value.stopRequested });
+  }
   return result;
 }
 function writeProbe(mode, lease, name) {
@@ -109,8 +124,24 @@ async function createTask(project, route, marker, strategy, blocked = false) {
   tasks.set(marker, task.id); if (blocked) { let release; const promise = new Promise(done => { release = done; }); gates.set(marker, { release, promise }); } return task;
 }
 async function succeeded(taskId) {
-  return until('原根成功结束', async () => { const current = await facts(taskId); assert.ok(!['FAILED', 'UNKNOWN', 'WAITING_INPUT', 'CANCELLED'].includes(current.task.state), `${current.task.state}: ${current.task.error}`);
-    return current.executions[0]?.state === 'SUCCEEDED' && current.task.state === 'AWAITING_ACCEPTANCE' && current; });
+  const finished = await until('原根成功结束', async () => {
+    const task = await api(`/tasks/${taskId}`);
+    assert.ok(!['FAILED', 'UNKNOWN', 'WAITING_INPUT', 'CANCELLED'].includes(task.state), `${task.state}: ${task.error}`);
+    if (task.state !== 'AWAITING_ACCEPTANCE') return;
+    const { executions } = await api(`/tasks/${taskId}/task-executions?limit=1`);
+    const latest = executions[0];
+    if (latest?.id === task.taskExecutionId && latest.state === 'SUCCEEDED') return latest;
+  });
+  // 并发读取可能跨越写入保护的释放事务，确认原根已结束后再读取整组回执。
+  const current = await facts(taskId);
+  assert.equal(current.task.state, 'AWAITING_ACCEPTANCE');
+  assert.equal(current.task.taskExecutionId, finished.id);
+  assert.equal(current.executions[0].id, finished.id);
+  assert.equal(current.writes[0].id, finished.workspaceWriteLeaseId);
+  assert.equal(current.writes[0].taskExecutionId, finished.id);
+  assert.equal(finished.workspaceWriteStateAtEnd, 'RELEASED');
+  assert.equal(finished.workspaceWriteProtectionReleased, true);
+  return current;
 }
 async function archive(taskId, name) {
   const response = await fetch(`${baseUrl}/api/tasks/${taskId}/export`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20000) }); assert.equal(response.status, 200);

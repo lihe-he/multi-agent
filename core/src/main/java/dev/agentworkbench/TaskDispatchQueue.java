@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -57,6 +58,7 @@ final class TaskDispatchQueue {
                 "policyVersion", task.getOrDefault("policyVersion", ""), "budgetAtEnqueue", new LinkedHashMap<>(map(task, "budget")),
                 "contractVersion", num(map(task, "contract"), "version", 1), "authorizationVersion", num(map(task, "execution"), "version", 0));
             if (task.containsKey("workspaceSelection")) execution.put("workspaceSelection", task.get("workspaceSelection"));
+            if (task.containsKey("pendingRepair")) execution.put("pendingRepair", task.get("pendingRepair"));
             Map<String, Object> action = obj("id", actionId, "schemaVersion", 1, "kind", "ROOT_TASK", "taskId", taskId,
                 "projectId", task.get("projectId"), "sessionId", task.getOrDefault("sessionId", ""), "taskExecutionId", executionId,
                 "attempt", attempt, "state", "PENDING", "version", 1, "dispatchCount", 0, "createdAt", time,
@@ -103,7 +105,8 @@ final class TaskDispatchQueue {
             Map<String, Object> action = store.find("dispatchAction", actionId);
             if (action == null || !"PENDING".equals(str(action, "state")) || num(action, "version", 0) != expectedVersion || num(action, "dispatchCount", -1) != 0) return Map.of();
             Map<String, Object> task = store.get("task", str(action, "taskId")), execution = store.get("taskExecution", str(action, "taskExecutionId"));
-            if (!unclaimed(task, execution, action) || !map(action, "authorization").equals(authorization(task))) {
+            if (!unclaimed(task, execution, action) || !map(action, "authorization").equals(authorization(task))
+                    || !Objects.equals(execution.get("pendingRepair"), task.get("pendingRepair"))) {
                 waiting(actionId, "原任务状态或冻结授权已变化，请暂停队列并重新确认"); return Map.of();
             }
             if (!str(action, "terminalId").isBlank() && !queuedTerminal(task, execution, action)) {
@@ -160,7 +163,10 @@ final class TaskDispatchQueue {
             if (trial && !queuedTrial(task, execution, action)) throw new ApiException(409, "原试运行不再是未领取意图");
             Map<String, List<Map<String, Object>>> records = records(task, execution, action);
             task.putAll(obj("state", state, "updatedAt", now(), "stoppedAt", now(), "userStopRequestId", id()));
-            if ("CANCELLED".equals(state)) task.put("outcome", "CANCELLED");
+            if ("CANCELLED".equals(state)) {
+                task.put("outcome", "CANCELLED");
+                if (!generation && !trial) task.remove("pendingRepair");
+            }
             if (generation) closeGeneration(records, task, execution, state, reason);
             if (trial) closeTrial(records, task, execution, state, reason);
             end(execution, task, state, reason); action.putAll(obj("state", "WITHDRAWN", "version", num(action, "version", 1) + 1, "endedAt", now(), "reason", reason));
@@ -217,6 +223,10 @@ final class TaskDispatchQueue {
                 if ("SUCCEEDED".equals(str(originalTrial, "state"))) state = "SUCCEEDED";
                 else if ("SUCCEEDED".equals(state)) state = "UNKNOWN";
             }
+            if (executionId.equals(str(task, "taskExecutionId")) && !generation && !trial) {
+                if ("CANCELLED".equals(state)) task.remove("pendingRepair");
+                if ("UNKNOWN".equals(state)) task.remove("outcome", "CANCELLED");
+            }
             String reason = str(task, "error");
             if (generation) closeGeneration(records, task, execution, state, reason);
             if (trial) closeTrial(records, task, execution, state, reason);
@@ -241,7 +251,12 @@ final class TaskDispatchQueue {
                 String reason = "核心重启，原动作已领取但根结束回执缺失；保留原身份和预算，不自动重放";
                 boolean generation = WORKFLOW_GENERATION.equals(str(execution, "trigger"));
                 boolean trial = AGENT_DEFINITION_TRIAL.equals(str(execution, "trigger"));
-                if (str(execution, "id").equals(str(task, "taskExecutionId")) && (generation || trial || !Set.of("COMPLETED", "CANCELLED").contains(str(task, "state")))) task.putAll(obj("state", "UNKNOWN", "error", reason, "updatedAt", now()));
+                // 已领取的根在最终收尾前可能仅记录了停止回执，取消和计费都需按原根核对。
+                if (str(execution, "id").equals(str(task, "taskExecutionId"))
+                        && (generation || trial || !"COMPLETED".equals(str(task, "state")))) {
+                    task.putAll(obj("state", "UNKNOWN", "error", reason, "updatedAt", now()));
+                    task.remove("outcome", "CANCELLED");
+                }
                 if ("RUNNING".equals(str(execution, "state"))) end(execution, task, "UNKNOWN", reason);
                 action.putAll(obj("state", "UNKNOWN", "version", num(action, "version", 1) + 1, "endedAt", now(), "reason", reason, "executionState", "UNKNOWN"));
                 if (str(execution, "id").equals(str(task, "taskExecutionId"))) summarize(task, execution, action);
@@ -299,7 +314,7 @@ final class TaskDispatchQueue {
             && str(execution, "dispatchActionId").equals(str(action, "id")) && str(action, "taskExecutionId").equals(str(execution, "id")) && !action.containsKey("claimedAt");
     }
 
-    private static Map<String, Object> authorization(Map<String, Object> task) {
+    static Map<String, Object> authorization(Map<String, Object> task) {
         Map<String, Object> authorization = new LinkedHashMap<>();
         for (String field : List.of("contract", "execution", "workspaceSelection", "routeId", "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion", "retrievalSelection")) if (task.containsKey(field)) authorization.put(field, task.get(field));
         if (task.containsKey("workflow")) authorization.put("workflowSnapshotDigest", map(task, "workflow").get("snapshotDigest"));

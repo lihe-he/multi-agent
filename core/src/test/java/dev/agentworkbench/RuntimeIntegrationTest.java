@@ -216,6 +216,7 @@ class RuntimeIntegrationTest {
             String args = Files.readString(captured);
             if (engine.equals("CODEX")) {
                 assertTrue(args.contains("--ignore-user-config")); assertTrue(args.contains("--ignore-rules")); assertTrue(args.contains("read-only"));
+                assertFalse(args.contains("--disable"));
             } else {
                 assertTrue(args.contains("--safe-mode")); assertTrue(args.contains("Read,Glob,Grep")); assertFalse(args.contains("Edit,Write"));
             }
@@ -581,6 +582,45 @@ class RuntimeIntegrationTest {
     }
 
     @Test
+    void claudePluginDirectoriesAreFilteredOnlyForBridgeProcesses() throws Exception {
+        Path evidence = temporary.resolve("claude-environment.txt");
+        Path cli = nativeStageInputFixture("CLAUDE_ENVIRONMENT", evidence);
+        boolean windows = System.getProperty("os.name").startsWith("Windows");
+        Path java = Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java");
+        String classPath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        ProcessBuilder probe = new ProcessBuilder(java.toString(), "-Dfile.encoding=UTF-8", "-cp", classPath,
+            ClaudePluginEnvironmentProbe.class.getName(), temporary.toString(), cli.toString()).inheritIO();
+        probe.environment().keySet().removeIf(key -> key.equalsIgnoreCase("CLAUDE_CODE_PLUGIN_DIRS") || key.equalsIgnoreCase("CLAUDE_CODE_PLUGIN_SEED_DIR"));
+        probe.environment().put(windows ? "Claude_Code_Plugin_Dirs" : "CLAUDE_CODE_PLUGIN_DIRS", Files.createDirectory(temporary.resolve("plugins")).toString());
+        probe.environment().put("CLAUDE_CODE_PLUGIN_SEED_DIR", Files.createDirectory(temporary.resolve("plugin-seed")).toString());
+        Process process = probe.start();
+        try {
+            assertTrue(process.waitFor(45, TimeUnit.SECONDS));
+            assertEquals(0, process.exitValue());
+        } finally {
+            if (process.isAlive()) NativeCommandForwarder.stopTree(process);
+        }
+        assertEquals(List.of("help=true dirs=true seed=true token=false", "help=false dirs=true seed=true token=false",
+            "help=true dirs=false seed=false token=false", "help=false dirs=false seed=false token=true"), Files.readAllLines(evidence));
+    }
+
+    /**
+     * 独立进程提供合成的插件环境，普通会话与阶段桥共用同一运行器。
+     */
+    public static final class ClaudePluginEnvironmentProbe {
+        public static void main(String[] arguments) throws Exception {
+            Path root = Path.of(arguments[0]);
+            WorkspaceRuntime runtime = new WorkspaceRuntime(new ObjectMapper(), root.resolve("state").toString());
+            String workspace = Files.createDirectory(root.resolve("workspace")).toString();
+            Map<String, Object> route = Map.of("engine", "CLAUDE", "executable", arguments[1]);
+            Map<String, Object> bridge = Map.of("endpoint", "http://127.0.0.1:18765/api/mcp/stage-input/fixture-id", "token", "stage_" + "b".repeat(43));
+            runtime.run(route, "", workspace, "fixture", true, List.of("**"), () -> false, ignored -> {}, () -> true);
+            runtime.runWithMcp(route, "", workspace, "fixture", true, List.of("**"), () -> false, ignored -> {}, () -> true,
+                List.of(), alias -> Map.of(), bridge);
+        }
+    }
+
+    @Test
     void oldNativeCliIsRejectedBeforePromptDispatchAndBudgetCharge() throws Exception {
         Path project = Files.createDirectories(temporary.resolve("legacy project"));
         for (String engine : List.of("CODEX", "CLAUDE")) {
@@ -591,6 +631,30 @@ class RuntimeIntegrationTest {
                     List.of("**"), () -> false, ignored -> {}, () -> { calls.incrementAndGet(); return true; }));
             assertEquals(0, calls.get()); assertFalse(Files.exists(captured));
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "CODEX, --ignore-user-config --ignore-rules --config",
+        "CODEX, --ignore-user-config --ignore-rules --config --disable-plugins",
+        "CODEX, --ignore-user-config --ignore-rules --config-file --disable",
+        "CLAUDE, --mcp-config --restricted --allowedTools --strict-mcp-config-extra"
+    })
+    void bridgeRequiresDeclaredOptionsBeforeStartingTheModel(String engine, String options) throws Exception {
+        Path captured = temporary.resolve("unsupported-bridge.json");
+        String help = options + "\n  --other  --disable and --config are examples\n"
+            + "                                        --strict-mcp-config to skip MCP servers";
+        Path cli = nativeFixture("unsupported-bridge", captured, help);
+        ObservedCalls calls = new ObservedCalls();
+        Map<String, Object> bridge = Map.of("endpoint", "http://127.0.0.1:18765/api/mcp/stage-input/fixture-id", "token", "stage_" + "b".repeat(43));
+
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> runtime().runWithMcp(
+            Map.of("engine", engine, "executable", cli.toString()), "", temporary.toString(), "private fixture prompt", true,
+            List.of("**"), () -> false, ignored -> {}, calls, List.of(), alias -> Map.of(), bridge));
+
+        assertTrue(failure.getMessage().contains("缺少必要配置隔离能力"));
+        assertTrue(calls.inputs.isEmpty());
+        assertFalse(Files.exists(captured));
     }
 
     @ParameterizedTest
@@ -678,6 +742,7 @@ class RuntimeIntegrationTest {
             assertFalse(result.toString().contains(token));
             assertFalse(logs.toString().contains(token));
             if ("CODEX".equals(engine)) {
+                assertTrue(invocationEvidence.contains("--disable\nplugins\n--disable\napps\n--disable\nhooks\n"));
                 assertTrue(invocationEvidence.contains("enabled_tools=['stage_input']"));
                 assertTrue(invocationEvidence.contains("shell_environment_policy.exclude=['WORKBENCH_STAGE_INPUT_TOKEN']"));
                 assertFalse(invocationEvidence.contains("mcp_servers.workbench_stage.bearer_token="));
@@ -713,9 +778,13 @@ class RuntimeIntegrationTest {
     }
 
     private Path nativeFixture(String name, Path captured, boolean isolated) throws Exception {
+        String help = isolated ? "--ignore-user-config --ignore-rules --safe-mode --mcp-config --strict-mcp-config --restricted --allowedTools --config" : "legacy options";
+        return nativeFixture(name, captured, help);
+    }
+
+    private Path nativeFixture(String name, Path captured, String help) throws Exception {
         boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
         Path script = temporary.resolve(name + (windows ? ".ps1" : ".sh"));
-        String help = isolated ? "--ignore-user-config --ignore-rules --safe-mode --mcp-config --strict-mcp-config --restricted --allowedTools --config" : "legacy options";
         if (windows) {
             Files.writeString(script, "if ($args -contains '--help') { Write-Output '" + help + "'; exit 0 }\n"
                     + "[System.IO.File]::WriteAllText('" + captured.toString().replace("'", "''") + "', ($args | ConvertTo-Json -Compress))\n"

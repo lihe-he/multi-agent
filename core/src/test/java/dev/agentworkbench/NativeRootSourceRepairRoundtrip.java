@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -53,6 +55,7 @@ class NativeRootSourceRepairRoundtrip extends NativeStageInputFixture {
         }
         """;
     @TempDir Path directory;
+    private final String marker = "native-root-goal-" + UUID.randomUUID();
 
     @Override
     void prepareProjectFiles() throws Exception {
@@ -62,23 +65,173 @@ class NativeRootSourceRepairRoundtrip extends NativeStageInputFixture {
     @ParameterizedTest
     @ValueSource(strings = {"CODEX", "CLAUDE"})
     void pipelineRepairCapturesImplementedSourcesAndKeepsEachStageInputFixed(String cliEngine) throws Exception {
+        String taskId = approveRepairPipeline(cliEngine, 16, 5);
+        assertCompletedRepair(taskId, cliEngine);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CODEX", "CLAUDE"})
+    void pipelineRepairSurvivesBudgetExhaustionAndRestart(String cliEngine) throws Exception {
+        String taskId = approveRepairPipeline(cliEngine, 4, 2);
+        awaitTask(taskId, Set.of("WAITING_INPUT"), 360);
+        assertRestartedRepair(taskId, cliEngine, "BUDGET_EXHAUSTED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CODEX", "CLAUDE"})
+    void pipelineRepairSurvivesPauseAndRestart(String cliEngine) throws Exception {
+        // 独立审查结束后占满模型容量，让首次修复稳定地停在领取前。
+        resources = new ResourceManager() {
+            @Override
+            public Lease acquire(ResourceOwner owner, Map<String, Integer> requested, BooleanSupplier cancelled) {
+                if (!owner.agentRunId().isBlank() && "REPAIR".equals(store.get("agentRun", owner.agentRunId()).get("kind"))) {
+                    try (var held = super.acquire(Map.of("model", 2), cancelled)) {
+                        return super.acquire(owner, requested, cancelled);
+                    }
+                }
+                return super.acquire(owner, requested, cancelled);
+            }
+        };
+        String taskId = approveRepairPipeline(cliEngine, 5, 2);
+        awaitBlockedRepair(taskId);
+        post("/api/tasks/" + taskId + "/pause", obj());
+        awaitTask(taskId, Set.of("PAUSED"));
+        assertTrue(resources.diagnostics().holders().isEmpty());
+        assertTrue(resources.diagnostics().waiters().isEmpty());
+        assertRestartedRepair(taskId, cliEngine, "PAUSED");
+    }
+
+    private String approveRepairPipeline(String cliEngine, int maxCalls, int reserveCalls) throws Exception {
         openRootFixture(directory, VERIFY, true);
         Path executable = launcher(cliEngine, "SOURCE_REPAIR");
         Map<String, Object> route = post("/api/routes", obj("name", "Native pipeline fixture", "engine", cliEngine,
             "executable", executable.toString(), "enabled", true));
-        String marker = "native-root-goal-" + UUID.randomUUID();
         Map<String, Object> task = post("/api/tasks", obj("projectId", project.get("id"), "routeId", route.get("id"),
             "mode", "PIPELINE", "title", "Native repair source capture", "goal", "Record the stage views for " + marker,
             "contract", obj("scope", List.of("**"), "commands", List.of("node verify.mjs"), "acceptance", List.of("Verify both views")),
-            "budget", obj("maxCalls", 16, "reserveCalls", 5), "collaboration", obj("enabled", false)));
+            "budget", obj("maxCalls", maxCalls, "reserveCalls", reserveCalls), "collaboration", obj("enabled", false)));
         String taskId = str(task, "id");
         post("/api/tasks/" + taskId + "/approve", obj());
+        return taskId;
+    }
+
+    private void awaitBlockedRepair(String taskId) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(360);
+        while (System.nanoTime() < deadline) {
+            for (var wait : resources.diagnostics().blocked()) {
+                if (taskId.equals(wait.owner().taskId()) && wait.missing().containsKey("model")) {
+                    var run = store.get("agentRun", wait.owner().agentRunId());
+                    assertEquals("repair-1", run.get("stage"));
+                    assertEquals("WAITING_RESOURCE", run.get("state"));
+                    return;
+                }
+            }
+            String state = str(store.get("task", taskId), "state");
+            assertFalse(Set.of("FAILED", "UNKNOWN", "WAITING_INPUT", "PAUSED", "CANCELLED", "AWAITING_ACCEPTANCE").contains(state), state);
+            Thread.sleep(40);
+        }
+        throw new AssertionError("Repair did not wait for model capacity: " + resources.diagnostics());
+    }
+
+    /**
+     * 修复前的工作版本、首审问题和原调用只能从同一任务恢复，已结束的根保留完整回执。
+     */
+    private void assertRestartedRepair(String taskId, String cliEngine, String stoppedRunState) throws Exception {
+        var stopped = store.get("task", taskId);
+        var pending = map(stopped, "pendingRepair");
+        var first = store.list("agentRun").getFirst();
+        var worker = engine.workerIdentity();
+        var originalRequests = store.list("modelRequest");
+        assertEquals("LOCAL_PROCESS", worker.get("deployment"));
+        assertEquals(1, stopped.get("repairRounds"));
+        assertEquals("repair-1", pending.get("stage"));
+        assertEquals("review", pending.get("trigger"));
+        assertEquals(stopped.get("version"), pending.get("inputVersion"));
+        assertTrue(str(pending, "inputDigest").matches("[a-f0-9]{64}"));
+        assertEquals("CHANGES_REQUESTED", map(stopped, "review").get("status"));
+        assertEquals(stopped.get("version"), map(stopped, "review").get("version"));
+        assertEquals(List.of(obj("title", "Native fixture requires one repair", "severity", "blocking",
+            "evidence", "native-root-review-blocker")), stopped.get("issues"));
+        assertEquals(3, map(stopped, "budget").get("usedCalls"));
+        assertEquals(1, map(stopped, "budget").get("usedReservedCalls"));
+        assertEquals(3, originalRequests.size());
+        assertEquals(3, cliObservations().size());
+        assertEquals("review", originalRequests.getFirst().get("stage"));
+        assertEquals(worker.get("id"), originalRequests.getFirst().get("workerId"));
+        assertEquals(stoppedRunState, first.get("state"));
+        assertEquals("repair-1", first.get("stage"));
+        assertEquals(1, first.get("attempt"));
+        assertEquals(0, first.get("calls"));
+        assertEquals(stopped.get("taskExecutionId"), first.get("taskExecutionId"));
+        assertEquals(stopped.get("dispatchActionId"), first.get("dispatchActionId"));
+        assertEquals(stopped.get("version"), first.get("inputVersion"));
+        assertEquals(IMPLEMENTED, Files.readString(Path.of(str(stopped, "workspace"), "calculation.ts")));
+        List<Map<String, Object>> evidence = objects(stopped.get("evidence"));
+        var review = evidence.get(num(pending, "repairEvidenceCount", 0) - 1);
+        assertEquals("REVIEW", review.get("kind"));
+        assertEquals(originalRequests.getFirst().get("agentRunId"), review.get("agentRunId"));
+        assertEquals(map(stopped, "review").get("output"), review.get("output"));
+        assertRevokedAndNoPublishedToken(taskId);
+
+        restartSourceFixture();
+        assertNotEquals(worker.get("id"), engine.workerIdentity().get("id"));
+        assertTrue(num(engine.workerIdentity(), "epoch", -1) > num(worker, "epoch", -1));
+        var recovered = store.get("task", taskId);
+        for (String key : List.of("state", "taskExecutionId", "dispatchActionId", "pendingRepair", "review", "issues", "evidence", "budget")) {
+            assertEquals(stopped.get(key), recovered.get(key), key);
+        }
+        assertEquals(originalRequests, store.list("modelRequest"));
+        assertEquals(1, store.list("taskExecution").size());
+        if ("BUDGET_EXHAUSTED".equals(stoppedRunState)) {
+            post("/api/tasks/" + taskId + "/budget", obj("maxCalls", 5, "reserveCalls", 2));
+        }
+        post("/api/tasks/" + taskId + "/resume", obj());
+        assertCompletedRepair(taskId, cliEngine);
+        assertResumedRepair(stopped, first, originalRequests);
+    }
+
+    private void assertResumedRepair(Map<String, Object> stopped, Map<String, Object> first, List<Map<String, Object>> originalRequests) throws Exception {
+        var finished = store.get("task", str(stopped, "id"));
+        assertEquals(2, store.list("taskExecution").size());
+        assertEquals(2, store.list("dispatchAction").size());
+        assertEquals(stopped.get("state"), store.get("taskExecution", str(stopped, "taskExecutionId")).get("state"));
+        assertEquals("SUCCEEDED", store.get("taskExecution", str(finished, "taskExecutionId")).get("state"));
+        assertNotEquals(stopped.get("taskExecutionId"), finished.get("taskExecutionId"));
+        assertNotEquals(stopped.get("dispatchActionId"), finished.get("dispatchActionId"));
+        assertNotEquals(map(stopped, "review").get("workspace"), map(finished, "review").get("workspace"));
+        assertEquals(finished.get("version"), map(finished, "review").get("version"));
+        assertEquals(first, store.get("agentRun", str(first, "id")));
+        var requests = store.list("modelRequest");
+        assertEquals(originalRequests, requests.subList(2, 5));
+        assertEquals(List.of("review", "repair-1"), requests.subList(0, 2).stream().map(request -> request.get("stage")).toList());
+        for (var request : requests.subList(0, 2)) {
+            assertEquals(finished.get("taskExecutionId"), request.get("taskExecutionId"));
+            assertEquals(finished.get("dispatchActionId"), request.get("dispatchActionId"));
+            assertEquals(engine.workerIdentity().get("id"), request.get("workerId"));
+        }
+        var repair = store.get("agentRun", str(requests.get(1), "agentRunId"));
+        assertNotEquals(first.get("id"), repair.get("id"));
+        assertEquals(first.get("inputVersion"), repair.get("inputVersion"));
+        assertEquals(2, repair.get("attempt"));
+        assertEquals(1, repair.get("calls"));
+        assertEquals("SUCCEEDED", repair.get("state"));
+        var input = registry.snapshots.get(str(repair, "id"));
+        assertTrue(str(input, "prompt").contains(mapper.writeValueAsString(stopped.get("issues"))));
+        assertFalse(str(input, "prompt").contains(str(first, "id")));
+        assertEquals("repair-1", map(input, "identity").get("stageId"));
+        var retained = objects(stopped.get("evidence"));
+        assertEquals(retained, objects(finished.get("evidence")).subList(0, retained.size()));
+    }
+
+    private void assertCompletedRepair(String taskId, String cliEngine) throws Exception {
         Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"), 360);
         assertEquals("LOCAL_PROCESS", engine.workerIdentity().get("deployment"));
         assertEquals(1, finished.get("repairRounds"));
+        assertFalse(store.get("task", taskId).containsKey("pendingRepair"));
         assertEquals("PASSED", map(finished, "verification").get("status"));
         assertEquals("APPROVED", map(finished, "review").get("status"));
         assertEquals(5, map(finished, "budget").get("usedCalls"));
+        assertEquals(2, map(finished, "budget").get("usedReservedCalls"));
         assertEquals(5, store.list("modelRequest").size());
         assertTrue(store.list("retrievalDiagnostic").isEmpty());
 
@@ -139,6 +292,9 @@ class NativeRootSourceRepairRoundtrip extends NativeStageInputFixture {
         Map<String, Object> evidence = objects(task.get("evidence")).stream()
             .filter(item -> runId.equals(item.get("agentRunId"))).findFirst().orElseThrow();
         String digest = WorkflowDsl.digest(input, mapper);
+        for (String field : List.of("taskExecutionId", "dispatchActionId")) {
+            assertEquals(request.get(field), map(input, "identity").get(field));
+        }
         assertEquals("CLI_SESSION", request.get("requestKind"));
         assertEquals("SUCCEEDED", request.get("state"));
         assertEquals(true, map(request, "nativeReceipt").get("stageInputConsumed"));
@@ -163,6 +319,15 @@ class NativeRootSourceRepairRoundtrip extends NativeStageInputFixture {
         assertEquals(expected.size(), facts.get("projectSourceCount"));
         assertEquals(run.get("operationId"), binding.get("operationId"));
         assertEquals(run.get("inputVersion"), identity.get("inputVersion"));
+        Map<String, Object> authority = mapper.readValue(str(binding, "envelopeJson"), new TypeReference<>() { });
+        var references = map(authority, "references");
+        for (String field : List.of("taskId", "taskExecutionId", "dispatchActionId", "agentRunId")) {
+            assertEquals(identity.get(field), references.get(field), field);
+        }
+        assertEquals(run.get("attempt"), references.get("runAttempt"));
+        assertEquals(run.get("workerId"), references.get("workerId"));
+        assertEquals(run.get("workerLeaseId"), references.get("workerLeaseId"));
+        assertEquals(run.get("inputVersion"), authority.get("inputVersion"));
         assertEquals(binding.get("authorityDigest"), facts.get("authorityDigest"));
         assertEquals(snapshot.get("manifestDigest"), facts.get("manifestDigest"));
         assertEquals(snapshotId, view.get("snapshotId"));

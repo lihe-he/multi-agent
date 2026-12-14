@@ -51,6 +51,8 @@ final class RequestObservation implements ModelCallObserver {
     private String receiptId = "";
     private ModelRequestLeases.GrantScope apiGrant;
     private boolean implicitApiScope;
+    private BooleanSupplier pendingRepairCurrent;
+    private boolean repairInputRejected;
     private String completionOutputDigest = "";
     /**
      * 核心规范摘要只随原成功压缩回执暂存，不进入实体账本。
@@ -134,22 +136,46 @@ final class RequestObservation implements ModelCallObserver {
         return true;
     }
 
+    /**
+     * 同一轮仅在首个计费请求前复核原现场，后续调用可读取本轮工具写入。
+     */
+    void verifyPendingRepair(BooleanSupplier current) {
+        pendingRepairCurrent = current;
+    }
+
+    synchronized boolean repairInputRejected() {
+        return repairInputRejected;
+    }
+
     @Override
     public synchronized boolean begin(Map<String, Object> metadata) {
         if (hasRetrievalSelection() || metadata.containsKey("retrievalContext") || metadata.containsKey("toolRetrievalContext")) throw new ApiException(403, "检索资料只能由原选择派发");
         if (!prepareDispatch()) return false;
         try {
-        synchronized (catalog) { synchronized (store) {
-        Map<String, Object> safeInput = new LinkedHashMap<>(metadata);
-        addSourceBindings(safeInput, str(metadata, "inputPreview"), metadata.get("sourceToolBindings"), 0);
-        if (safeInput.containsKey("inputPreview")) {
-            String redacted = redactPreview(str(safeInput, "inputPreview"));
-            safeInput.put("inputPreview", redacted.substring(0, Math.min(6000, redacted.length()))); safeInput.put("inputTruncated", redacted.length() > 6000);
-        }
-        receiptId = ""; requestId = store.beginModelRequest(taskId, runId, reserved, safeInput, apiGrant);
-        if (requestId.isBlank()) denied.set(true);
-        return !requestId.isBlank();
-        } }
+            // 容量等待结束后再读取工作区文件，避免在配置和账本锁内执行 Git 或磁盘读取。
+            if (pendingRepairCurrent != null) {
+                if (repairInputRejected || !pendingRepairCurrent.getAsBoolean()) {
+                    repairInputRejected = true;
+                    return false;
+                }
+                if (cancelled.getAsBoolean()) return false;
+            }
+            synchronized (catalog) {
+                synchronized (store) {
+                    Map<String, Object> safeInput = new LinkedHashMap<>(metadata);
+                    addSourceBindings(safeInput, str(metadata, "inputPreview"), metadata.get("sourceToolBindings"), 0);
+                    if (safeInput.containsKey("inputPreview")) {
+                        String redacted = redactPreview(str(safeInput, "inputPreview"));
+                        safeInput.put("inputPreview", redacted.substring(0, Math.min(6000, redacted.length())));
+                        safeInput.put("inputTruncated", redacted.length() > 6000);
+                    }
+                    receiptId = "";
+                    requestId = store.beginModelRequest(taskId, runId, reserved, safeInput, apiGrant);
+                    if (requestId.isBlank()) denied.set(true);
+                    else pendingRepairCurrent = null;
+                    return !requestId.isBlank();
+                }
+            }
         } finally { closeUnboundImplicitScope(); }
     }
 

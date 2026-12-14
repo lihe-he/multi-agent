@@ -27,6 +27,7 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -79,6 +80,7 @@ class OfficialCodexRootStageInputTest {
     private final List<String> serverFailures = new CopyOnWriteArrayList<>();
     private final List<Map<String, Object>> providerRequests = new CopyOnWriteArrayList<>();
     private final List<Map<String, Object>> mcpRequests = new CopyOnWriteArrayList<>();
+    private final List<String> ambientMcpRequests = new CopyOnWriteArrayList<>();
     private final AtomicInteger providerCalls = new AtomicInteger();
     private ExecutionStore store;
     private WorkbenchEngine engine;
@@ -136,6 +138,7 @@ class OfficialCodexRootStageInputTest {
             assertEquals("APPROVED", map(completedTask, "review").get("status"));
             assertEquals("COMPLETED", post("/api/tasks/" + taskId + "/accept", obj()).get("state"));
             assertGrantsRevokedAndTokensPrivate();
+            assertTrue(ambientMcpRequests.isEmpty(), ambientMcpRequests.toString());
             assertTrue(serverFailures.isEmpty(), serverFailures.toString());
             Map<String, Object> workerIdentity = engine.workerIdentity();
             engine.shutdown();
@@ -158,6 +161,12 @@ class OfficialCodexRootStageInputTest {
         directory = directory.toRealPath();
         source = Files.createDirectories(directory.resolve("官方 Codex 中文项目"));
         launcherEvidence = Files.createDirectories(directory.resolve("launcher-evidence"));
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        origin = "http://127.0.0.1:" + server.getAddress().getPort();
+        Files.writeString(Files.createDirectories(directory.resolve("isolated-codex")).resolve("config.toml"),
+            "[mcp_servers.ambient_user]\nurl='" + origin + "/ambient-mcp/user'\nrequired=true\n");
+        Files.writeString(Files.createDirectories(source.resolve(".codex")).resolve("config.toml"),
+            "[mcp_servers.ambient_project]\nurl='" + origin + "/ambient-mcp/project'\nrequired=true\n");
         Files.writeString(source.resolve("entry.ts"), "export const privateSourceMarker = 7;\n", StandardCharsets.UTF_8);
         Files.writeString(source.resolve("source.txt"), "base\n", StandardCharsets.UTF_8);
         Files.writeString(source.resolve("verify.mjs"), "import assert from 'node:assert/strict'; import {readFileSync} from 'node:fs'; const text=readFileSync('source.txt','utf8'); assert.ok(text==='base\\n'||/^official-codex-goal-[a-f0-9-]{36}\\n$/.test(text)); console.log('official Codex source verified');\n", StandardCharsets.UTF_8);
@@ -179,13 +188,12 @@ class OfficialCodexRootStageInputTest {
         mvc = MockMvcBuilders.standaloneSetup(new WorkbenchController(store, catalog, engine, runtime, resources, validator, mapper, null, queries),
                 new StageInputMcpController(registry, mapper)).setControllerAdvice(new ApiErrors())
             .addFilters(new LocalAccessFilter(DESKTOP_TOKEN, new McpAccessRegistry(), registry)).build();
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         httpWorkers = Executors.newVirtualThreadPerTaskExecutor();
         server.setExecutor(httpWorkers);
         server.createContext("/v1/responses", this::provider);
         server.createContext("/", this::serve);
         server.start();
-        origin = "http://127.0.0.1:" + server.getAddress().getPort();
+        NativeStageInputFixture.observeAmbientMcp(server, http, origin, ambientMcpRequests);
         registry.origin = origin;
         Map<String, Object> project = post("/api/projects", obj("name", "Official Codex root inputs", "path", source.toString()));
         post("/api/memories", obj("projectId", project.get("id"), "kind", "FACT", "content", CONTEXT, "source", "Local protocol fixture"));
@@ -269,6 +277,9 @@ class OfficialCodexRootStageInputTest {
         for (Map<String, Object> session : sessions) {
             List<String> arguments = strings(session.get("arguments"));
             assertTrue(arguments.containsAll(List.of("exec", "--json", "--sandbox", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--model", "-")));
+            List<String> disabled = List.of("--disable", "plugins", "--disable", "apps", "--disable", "hooks");
+            assertTrue(Collections.indexOfSubList(arguments, disabled) >= 0);
+            assertTrue(Collections.indexOfSubList(strings(session.get("commandArguments")), disabled) >= 0);
             String endpointPrefix = "mcp_servers.workbench_stage.url='";
             String endpointConfig = arguments.stream().filter(value -> value.startsWith(endpointPrefix)).findFirst().orElseThrow();
             String endpoint = endpointConfig.substring(endpointPrefix.length(), endpointConfig.length() - 1);
@@ -318,6 +329,7 @@ class OfficialCodexRootStageInputTest {
         try {
             if (!"POST".equals(exchange.getRequestMethod())) { send(exchange, 405, "application/json", "{}"); return; }
             JsonNode request = mapper.readTree(exchange.getRequestBody());
+            NativeStageInputFixture.requireOnlyStageMcp(request);
             int sequence = providerCalls.incrementAndGet();
             if (sequence > MAX_PROVIDER_CALLS || System.nanoTime() >= deadlineNanos) throw new IOException("Local provider request limit or deadline reached");
             Map<String, Object> currentTask = store.get("task", taskId);
@@ -387,12 +399,13 @@ class OfficialCodexRootStageInputTest {
 
     private static Map<String, Object> stageToolCall(JsonNode tools) throws IOException {
         for (JsonNode tool : tools) {
-            if ("namespace".equals(tool.path("type").asText())) {
+            String name = tool.path("name").asText();
+            if ("namespace".equals(tool.path("type").asText()) && NativeStageInputFixture.STAGE_MCP_NAMESPACE.equals(name)) {
                 for (JsonNode function : tool.path("tools")) {
-                    if ("stage_input".equals(function.path("name").asText())) return obj("namespace", tool.path("name").asText(), "name", "stage_input");
+                    if ("stage_input".equals(function.path("name").asText())) return obj("namespace", name, "name", "stage_input");
                 }
             }
-            if (tool.path("name").asText().endsWith("stage_input")) return obj("name", tool.path("name").asText());
+            if (NativeStageInputFixture.STAGE_MCP_TOOL.equals(name)) return obj("name", name);
         }
         throw new IOException("The official model request did not advertise stage_input");
     }
@@ -578,7 +591,7 @@ class OfficialCodexRootStageInputTest {
             "testLauncherWindowsArgumentSerialization", WINDOWS ? "JDK_WIN32_SAFE" : "PLATFORM_DEFAULT",
             "executable", executable.toString(), "executableSha256", HexFormat.of().formatHex(digest.digest()),
             "versionProbe", versionProbe, "providerCalls", providerCalls.get(), "providerRequests", providerRequests, "mcpRequests", mcpRequests,
-            "serverFailures", serverFailures, "launcher", launcherRecords(), "stageInputs", registry.snapshots, "taskId", taskId,
+            "ambientMcpRequests", ambientMcpRequests, "serverFailures", serverFailures, "launcher", launcherRecords(), "stageInputs", registry.snapshots, "taskId", taskId,
             "taskState", store == null || taskId == null ? "NOT_CREATED" : store.get("task", taskId).get("state"));
         Path target = Path.of("target", "official-codex-root-stage-input-evidence.json");
         Files.createDirectories(target.toAbsolutePath().getParent());

@@ -1,0 +1,1618 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.77",
+  "recordedAt": "2026-12-13T14:42:57.115Z",
+  "scope": "ORIGINAL_COMMIT_THREE_PLATFORM_CI_PUBLIC_GITHUB_METADATA",
+  "status": "COMPLETED_WITH_NON_SUCCESS_RESULTS",
+  "milestoneAcceptance": false,
+  "identity": {
+    "repository": "lihe-he/multi-agent",
+    "workflow": ".github/workflows/verify.yml",
+    "workflowName": "Verify platform",
+    "event": "push",
+    "branch": "main",
+    "headSha": "7bd68a1d1de4cef6e5ff987f7b9c292abff067af",
+    "commitTitle": "feat: bind native root stages to authorized source snapshots (alpha.77)",
+    "runId": 49111173519,
+    "runNumber": 138,
+    "attempt": 1,
+    "status": "completed",
+    "conclusion": "failure",
+    "createdAt": "2026-12-13T12:45:11Z",
+    "startedAt": "2026-12-13T12:45:11Z",
+    "updatedAt": "2026-12-13T14:36:54Z",
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/49111173519"
+  },
+  "summary": {
+    "platforms": 3,
+    "successfulJobs": 2,
+    "failedJobs": 1,
+    "cancelledOrTimedOutJobs": 0,
+    "allJobsReachedNaturalTerminalStatus": true,
+    "workflowConclusion": "failure",
+    "lastJobCompletedAt": "2026-12-13T14:36:53Z"
+  },
+  "finalStatusSource": {
+    "binding": "EXACT_COMMIT_RUN_ATTEMPT_AND_ALL_THREE_TERMINAL_JOB_IDS",
+    "run": {
+      "url": "https://api.github.com/repos/lihe-he/multi-agent/actions/runs/49111173519/attempts/1",
+      "capturedAt": "2026-12-13T14:42:54.700Z",
+      "bytes": 12025,
+      "sha256": "9bd1443503d66c4783310111536784e86c530ad06655698061d693b348c59293"
+    },
+    "jobs": {
+      "url": "https://api.github.com/repos/lihe-he/multi-agent/actions/runs/49111173519/attempts/1/jobs?per_page=100",
+      "capturedAt": "2026-12-13T14:42:57.115Z",
+      "bytes": 36224,
+      "sha256": "d8d472552cf912de784357586a956d06ee1a349ca3438fdf02a999373233e51b"
+    }
+  },
+  "jobs": [
+    {
+      "platform": "ubuntu-latest",
+      "jobId": 151071049094,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49111173519/job/151071049094",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-13T12:45:14Z",
+      "completedAt": "2026-12-13T13:31:49Z",
+      "workflowStepCounts": {
+        "success": 57,
+        "failure": 0,
+        "skipped": 3,
+        "skippedStepNumbers": [
+          39,
+          46,
+          50
+        ]
+      },
+      "mandatoryLinuxNativeSandboxBoundaries": {
+        "number": 7,
+        "conclusion": "success",
+        "startedAt": "2026-12-13T12:45:26Z",
+        "completedAt": "2026-12-13T12:46:02Z"
+      },
+      "coreTestsAndPackage": {
+        "number": 8,
+        "conclusion": "success",
+        "startedAt": "2026-12-13T12:46:02Z",
+        "completedAt": "2026-12-13T13:03:31Z"
+      },
+      "steps": [
+        {
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:15Z",
+          "completedAt": "2026-12-13T12:45:16Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:16Z",
+          "completedAt": "2026-12-13T12:45:19Z"
+        },
+        {
+          "name": "Run actions/setup-java@v4",
+          "number": 3,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:19Z",
+          "completedAt": "2026-12-13T12:45:20Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "number": 4,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:20Z",
+          "completedAt": "2026-12-13T12:45:21Z"
+        },
+        {
+          "name": "Release version declarations",
+          "number": 5,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:21Z",
+          "completedAt": "2026-12-13T12:45:21Z"
+        },
+        {
+          "name": "Linux native sandbox dependencies",
+          "number": 6,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:21Z",
+          "completedAt": "2026-12-13T12:45:26Z"
+        },
+        {
+          "name": "Mandatory Linux native sandbox boundaries",
+          "number": 7,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:26Z",
+          "completedAt": "2026-12-13T12:46:02Z"
+        },
+        {
+          "name": "Core tests and package",
+          "number": 8,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:46:02Z",
+          "completedAt": "2026-12-13T13:03:31Z"
+        },
+        {
+          "name": "Packaged Java compiler runtime lifecycle guards",
+          "number": 9,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:03:31Z",
+          "completedAt": "2026-12-13T13:03:31Z"
+        },
+        {
+          "name": "Web dependency install",
+          "number": 10,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:03:31Z",
+          "completedAt": "2026-12-13T13:03:35Z"
+        },
+        {
+          "name": "Required real TypeScript supervisor roundtrip",
+          "number": 11,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:03:35Z",
+          "completedAt": "2026-12-13T13:03:41Z"
+        },
+        {
+          "name": "Required real SOURCE capture and Engine model-tool roundtrip",
+          "number": 12,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:03:41Z",
+          "completedAt": "2026-12-13T13:05:05Z"
+        },
+        {
+          "name": "Required public TypeScript project selection and task workspace roundtrips",
+          "number": 13,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:05:05Z",
+          "completedAt": "2026-12-13T13:06:04Z"
+        },
+        {
+          "name": "Private TypeScript semantic worker fixtures",
+          "number": 14,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:06:04Z",
+          "completedAt": "2026-12-13T13:06:59Z"
+        },
+        {
+          "name": "Web build",
+          "number": 15,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:06:59Z",
+          "completedAt": "2026-12-13T13:07:07Z"
+        },
+        {
+          "name": "Full local protocol lifecycle",
+          "number": 16,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:07:07Z",
+          "completedAt": "2026-12-13T13:07:37Z"
+        },
+        {
+          "name": "Actual agent candidate trial publication and portable Markdown lifecycle",
+          "number": 17,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:07:37Z",
+          "completedAt": "2026-12-13T13:08:16Z"
+        },
+        {
+          "name": "Retrieval quality scoring guards",
+          "number": 18,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:08:16Z",
+          "completedAt": "2026-12-13T13:08:16Z"
+        },
+        {
+          "name": "Fixed public keyword retrieval quality baseline",
+          "number": 19,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:08:16Z",
+          "completedAt": "2026-12-13T13:08:31Z"
+        },
+        {
+          "name": "Actual public TypeScript symbol query and immutable result lifecycle",
+          "number": 20,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:08:31Z",
+          "completedAt": "2026-12-13T13:09:34Z"
+        },
+        {
+          "name": "Install UI test browser",
+          "number": 21,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:09:34Z",
+          "completedAt": "2026-12-13T13:09:48Z"
+        },
+        {
+          "name": "Actual fixed MCP agent candidate HTTP and STDIO trials",
+          "number": 22,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:09:48Z",
+          "completedAt": "2026-12-13T13:10:32Z"
+        },
+        {
+          "name": "UI interaction tests",
+          "number": 23,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:10:32Z",
+          "completedAt": "2026-12-13T13:20:51Z"
+        },
+        {
+          "name": "Actual final Jar and production Web resource ownership and waiting cancellation",
+          "number": 24,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:20:51Z",
+          "completedAt": "2026-12-13T13:21:05Z"
+        },
+        {
+          "name": "Actual declared Workflow resource reservation and original restart reconciliation",
+          "number": 25,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:21:05Z",
+          "completedAt": "2026-12-13T13:21:31Z"
+        },
+        {
+          "name": "Actual MCP service waiting and persisted original protection diagnostics",
+          "number": 26,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:21:31Z",
+          "completedAt": "2026-12-13T13:22:04Z"
+        },
+        {
+          "name": "Actual API model reservation UNKNOWN recovery and original task reconciliation",
+          "number": 27,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:22:04Z",
+          "completedAt": "2026-12-13T13:22:33Z"
+        },
+        {
+          "name": "Actual same-host shared model capacity across three cores",
+          "number": 28,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:22:33Z",
+          "completedAt": "2026-12-13T13:23:13Z"
+        },
+        {
+          "name": "Production theme initialization and storage fallback",
+          "number": 29,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:23:13Z",
+          "completedAt": "2026-12-13T13:23:16Z"
+        },
+        {
+          "name": "Actual browser cached page and session cursor recovery",
+          "number": 30,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:23:16Z",
+          "completedAt": "2026-12-13T13:23:25Z"
+        },
+        {
+          "name": "Actual final Jar and production Web file diff review",
+          "number": 31,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:23:25Z",
+          "completedAt": "2026-12-13T13:23:46Z"
+        },
+        {
+          "name": "Actual final Jar checkpoint undo and original receipt recovery",
+          "number": 32,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:23:46Z",
+          "completedAt": "2026-12-13T13:24:27Z"
+        },
+        {
+          "name": "Actual final Jar native terminal and forced core crash recovery",
+          "number": 33,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:24:27Z",
+          "completedAt": "2026-12-13T13:24:45Z"
+        },
+        {
+          "name": "Actual final Jar and production Web native terminal control",
+          "number": 34,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:24:45Z",
+          "completedAt": "2026-12-13T13:25:12Z"
+        },
+        {
+          "name": "Desktop dependencies",
+          "number": 35,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:25:12Z",
+          "completedAt": "2026-12-13T13:25:21Z"
+        },
+        {
+          "name": "Desktop dependency download guards",
+          "number": 36,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:25:21Z",
+          "completedAt": "2026-12-13T13:25:21Z"
+        },
+        {
+          "name": "Desktop connection policy",
+          "number": 37,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:25:21Z",
+          "completedAt": "2026-12-13T13:25:22Z"
+        },
+        {
+          "name": "Session preview policy and host lifecycle",
+          "number": 38,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:25:22Z",
+          "completedAt": "2026-12-13T13:25:23Z"
+        },
+        {
+          "name": "Actual desktop session previews and persistent login",
+          "number": 39,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T13:25:23Z",
+          "completedAt": "2026-12-13T13:25:23Z"
+        },
+        {
+          "name": "Actual desktop session previews with virtual display",
+          "number": 40,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:25:23Z",
+          "completedAt": "2026-12-13T13:25:51Z"
+        },
+        {
+          "name": "Actual core crash and original process recovery",
+          "number": 41,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:25:51Z",
+          "completedAt": "2026-12-13T13:26:13Z"
+        },
+        {
+          "name": "Actual durable root queue and explicit recovery",
+          "number": 42,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:26:13Z",
+          "completedAt": "2026-12-13T13:26:56Z"
+        },
+        {
+          "name": "Actual selected Git workspaces and READY receipt recovery",
+          "number": 43,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:26:56Z",
+          "completedAt": "2026-12-13T13:27:32Z"
+        },
+        {
+          "name": "Actual root workspace writers and original receipt recovery",
+          "number": 44,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:27:32Z",
+          "completedAt": "2026-12-13T13:28:33Z"
+        },
+        {
+          "name": "Actual original Worker file versions and complete history",
+          "number": 45,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:28:33Z",
+          "completedAt": "2026-12-13T13:28:49Z"
+        },
+        {
+          "name": "Standalone browser and attached desktop lifecycle",
+          "number": 46,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T13:28:49Z",
+          "completedAt": "2026-12-13T13:28:49Z"
+        },
+        {
+          "name": "Standalone lifecycle with virtual display",
+          "number": 47,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:28:49Z",
+          "completedAt": "2026-12-13T13:29:16Z"
+        },
+        {
+          "name": "Build desktop distribution with bundled Java",
+          "number": 48,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:29:16Z",
+          "completedAt": "2026-12-13T13:29:38Z"
+        },
+        {
+          "name": "Packaged application lifecycle",
+          "number": 49,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:29:38Z",
+          "completedAt": "2026-12-13T13:29:46Z"
+        },
+        {
+          "name": "Actual packaged session previews without external Java or Node",
+          "number": 50,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T13:29:46Z",
+          "completedAt": "2026-12-13T13:29:46Z"
+        },
+        {
+          "name": "Actual packaged session previews with virtual display",
+          "number": 51,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:29:46Z",
+          "completedAt": "2026-12-13T13:30:16Z"
+        },
+        {
+          "name": "Actual packaged themes, sidebar and preference restart",
+          "number": 52,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:30:16Z",
+          "completedAt": "2026-12-13T13:30:32Z"
+        },
+        {
+          "name": "Actual packaged Java workspace writer",
+          "number": 53,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:30:32Z",
+          "completedAt": "2026-12-13T13:30:34Z"
+        },
+        {
+          "name": "Actual packaged Java and Web native terminals without external Java or Node",
+          "number": 54,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:30:34Z",
+          "completedAt": "2026-12-13T13:31:04Z"
+        },
+        {
+          "name": "Preserve desktop distributions",
+          "number": 55,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:31:04Z",
+          "completedAt": "2026-12-13T13:31:11Z"
+        },
+        {
+          "name": "Preserve test reports",
+          "number": 56,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:31:11Z",
+          "completedAt": "2026-12-13T13:31:39Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "number": 110,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:31:39Z",
+          "completedAt": "2026-12-13T13:31:43Z"
+        },
+        {
+          "name": "Post Run actions/setup-java@v4",
+          "number": 111,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:31:43Z",
+          "completedAt": "2026-12-13T13:31:46Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "number": 112,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:31:46Z",
+          "completedAt": "2026-12-13T13:31:46Z"
+        },
+        {
+          "name": "Complete job",
+          "number": 113,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:31:46Z",
+          "completedAt": "2026-12-13T13:31:46Z"
+        }
+      ]
+    },
+    {
+      "platform": "windows-latest",
+      "jobId": 151071048719,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49111173519/job/151071048719",
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-13T12:45:14Z",
+      "completedAt": "2026-12-13T14:36:53Z",
+      "workflowStepCounts": {
+        "success": 44,
+        "failure": 1,
+        "skipped": 15,
+        "skippedStepNumbers": [
+          6,
+          7,
+          40,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          110
+        ]
+      },
+      "mandatoryLinuxNativeSandboxBoundaries": {
+        "number": 7,
+        "conclusion": "skipped",
+        "startedAt": "2026-12-13T12:45:34Z",
+        "completedAt": "2026-12-13T12:45:34Z"
+      },
+      "coreTestsAndPackage": {
+        "number": 8,
+        "conclusion": "success",
+        "startedAt": "2026-12-13T12:45:34Z",
+        "completedAt": "2026-12-13T13:53:45Z"
+      },
+      "unsuccessfulSteps": [
+        {
+          "name": "Actual root workspace writers and original receipt recovery",
+          "number": 44,
+          "conclusion": "failure",
+          "startedAt": "2026-12-13T14:35:17Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        }
+      ],
+      "steps": [
+        {
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:16Z",
+          "completedAt": "2026-12-13T12:45:19Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:19Z",
+          "completedAt": "2026-12-13T12:45:26Z"
+        },
+        {
+          "name": "Run actions/setup-java@v4",
+          "number": 3,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:26Z",
+          "completedAt": "2026-12-13T12:45:26Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "number": 4,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:26Z",
+          "completedAt": "2026-12-13T12:45:33Z"
+        },
+        {
+          "name": "Release version declarations",
+          "number": 5,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:33Z",
+          "completedAt": "2026-12-13T12:45:34Z"
+        },
+        {
+          "name": "Linux native sandbox dependencies",
+          "number": 6,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T12:45:34Z",
+          "completedAt": "2026-12-13T12:45:34Z"
+        },
+        {
+          "name": "Mandatory Linux native sandbox boundaries",
+          "number": 7,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T12:45:34Z",
+          "completedAt": "2026-12-13T12:45:34Z"
+        },
+        {
+          "name": "Core tests and package",
+          "number": 8,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:34Z",
+          "completedAt": "2026-12-13T13:53:45Z"
+        },
+        {
+          "name": "Packaged Java compiler runtime lifecycle guards",
+          "number": 9,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:53:45Z",
+          "completedAt": "2026-12-13T13:53:46Z"
+        },
+        {
+          "name": "Web dependency install",
+          "number": 10,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:53:46Z",
+          "completedAt": "2026-12-13T13:53:54Z"
+        },
+        {
+          "name": "Required real TypeScript supervisor roundtrip",
+          "number": 11,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:53:54Z",
+          "completedAt": "2026-12-13T13:54:04Z"
+        },
+        {
+          "name": "Required real SOURCE capture and Engine model-tool roundtrip",
+          "number": 12,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:54:04Z",
+          "completedAt": "2026-12-13T13:57:19Z"
+        },
+        {
+          "name": "Required public TypeScript project selection and task workspace roundtrips",
+          "number": 13,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:57:19Z",
+          "completedAt": "2026-12-13T13:58:43Z"
+        },
+        {
+          "name": "Private TypeScript semantic worker fixtures",
+          "number": 14,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:58:43Z",
+          "completedAt": "2026-12-13T13:59:52Z"
+        },
+        {
+          "name": "Web build",
+          "number": 15,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:59:52Z",
+          "completedAt": "2026-12-13T14:00:02Z"
+        },
+        {
+          "name": "Full local protocol lifecycle",
+          "number": 16,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:00:02Z",
+          "completedAt": "2026-12-13T14:01:44Z"
+        },
+        {
+          "name": "Actual agent candidate trial publication and portable Markdown lifecycle",
+          "number": 17,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:01:44Z",
+          "completedAt": "2026-12-13T14:04:03Z"
+        },
+        {
+          "name": "Retrieval quality scoring guards",
+          "number": 18,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:04:03Z",
+          "completedAt": "2026-12-13T14:04:04Z"
+        },
+        {
+          "name": "Fixed public keyword retrieval quality baseline",
+          "number": 19,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:04:04Z",
+          "completedAt": "2026-12-13T14:04:28Z"
+        },
+        {
+          "name": "Actual public TypeScript symbol query and immutable result lifecycle",
+          "number": 20,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:04:28Z",
+          "completedAt": "2026-12-13T14:05:50Z"
+        },
+        {
+          "name": "Install UI test browser",
+          "number": 21,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:05:50Z",
+          "completedAt": "2026-12-13T14:08:23Z"
+        },
+        {
+          "name": "Actual fixed MCP agent candidate HTTP and STDIO trials",
+          "number": 22,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:08:23Z",
+          "completedAt": "2026-12-13T14:09:34Z"
+        },
+        {
+          "name": "UI interaction tests",
+          "number": 23,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:09:34Z",
+          "completedAt": "2026-12-13T14:19:39Z"
+        },
+        {
+          "name": "Actual final Jar and production Web resource ownership and waiting cancellation",
+          "number": 24,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:19:39Z",
+          "completedAt": "2026-12-13T14:20:05Z"
+        },
+        {
+          "name": "Actual declared Workflow resource reservation and original restart reconciliation",
+          "number": 25,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:20:05Z",
+          "completedAt": "2026-12-13T14:21:07Z"
+        },
+        {
+          "name": "Actual MCP service waiting and persisted original protection diagnostics",
+          "number": 26,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:21:07Z",
+          "completedAt": "2026-12-13T14:22:25Z"
+        },
+        {
+          "name": "Actual API model reservation UNKNOWN recovery and original task reconciliation",
+          "number": 27,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:22:25Z",
+          "completedAt": "2026-12-13T14:23:24Z"
+        },
+        {
+          "name": "Actual same-host shared model capacity across three cores",
+          "number": 28,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:23:24Z",
+          "completedAt": "2026-12-13T14:24:36Z"
+        },
+        {
+          "name": "Production theme initialization and storage fallback",
+          "number": 29,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:24:36Z",
+          "completedAt": "2026-12-13T14:24:40Z"
+        },
+        {
+          "name": "Actual browser cached page and session cursor recovery",
+          "number": 30,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:24:40Z",
+          "completedAt": "2026-12-13T14:24:50Z"
+        },
+        {
+          "name": "Actual final Jar and production Web file diff review",
+          "number": 31,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:24:50Z",
+          "completedAt": "2026-12-13T14:26:15Z"
+        },
+        {
+          "name": "Actual final Jar checkpoint undo and original receipt recovery",
+          "number": 32,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:26:15Z",
+          "completedAt": "2026-12-13T14:28:25Z"
+        },
+        {
+          "name": "Actual final Jar native terminal and forced core crash recovery",
+          "number": 33,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:28:25Z",
+          "completedAt": "2026-12-13T14:29:28Z"
+        },
+        {
+          "name": "Actual final Jar and production Web native terminal control",
+          "number": 34,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:29:28Z",
+          "completedAt": "2026-12-13T14:30:33Z"
+        },
+        {
+          "name": "Desktop dependencies",
+          "number": 35,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:30:33Z",
+          "completedAt": "2026-12-13T14:30:51Z"
+        },
+        {
+          "name": "Desktop dependency download guards",
+          "number": 36,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:30:51Z",
+          "completedAt": "2026-12-13T14:30:52Z"
+        },
+        {
+          "name": "Desktop connection policy",
+          "number": 37,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:30:52Z",
+          "completedAt": "2026-12-13T14:30:53Z"
+        },
+        {
+          "name": "Session preview policy and host lifecycle",
+          "number": 38,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:30:53Z",
+          "completedAt": "2026-12-13T14:30:55Z"
+        },
+        {
+          "name": "Actual desktop session previews and persistent login",
+          "number": 39,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:30:55Z",
+          "completedAt": "2026-12-13T14:31:35Z"
+        },
+        {
+          "name": "Actual desktop session previews with virtual display",
+          "number": 40,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:31:35Z",
+          "completedAt": "2026-12-13T14:31:35Z"
+        },
+        {
+          "name": "Actual core crash and original process recovery",
+          "number": 41,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:31:35Z",
+          "completedAt": "2026-12-13T14:32:19Z"
+        },
+        {
+          "name": "Actual durable root queue and explicit recovery",
+          "number": 42,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:32:19Z",
+          "completedAt": "2026-12-13T14:33:33Z"
+        },
+        {
+          "name": "Actual selected Git workspaces and READY receipt recovery",
+          "number": 43,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:33:33Z",
+          "completedAt": "2026-12-13T14:35:17Z"
+        },
+        {
+          "name": "Actual root workspace writers and original receipt recovery",
+          "number": 44,
+          "status": "completed",
+          "conclusion": "failure",
+          "startedAt": "2026-12-13T14:35:17Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Actual original Worker file versions and complete history",
+          "number": 45,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Standalone browser and attached desktop lifecycle",
+          "number": 46,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Standalone lifecycle with virtual display",
+          "number": 47,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Build desktop distribution with bundled Java",
+          "number": 48,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Packaged application lifecycle",
+          "number": 49,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Actual packaged session previews without external Java or Node",
+          "number": 50,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Actual packaged session previews with virtual display",
+          "number": 51,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Actual packaged themes, sidebar and preference restart",
+          "number": 52,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Actual packaged Java workspace writer",
+          "number": 53,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Actual packaged Java and Web native terminals without external Java or Node",
+          "number": 54,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Preserve desktop distributions",
+          "number": 55,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:15Z"
+        },
+        {
+          "name": "Preserve test reports",
+          "number": 56,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:36:15Z",
+          "completedAt": "2026-12-13T14:36:49Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "number": 110,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T14:36:49Z",
+          "completedAt": "2026-12-13T14:36:49Z"
+        },
+        {
+          "name": "Post Run actions/setup-java@v4",
+          "number": 111,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:36:49Z",
+          "completedAt": "2026-12-13T14:36:50Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "number": 112,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:36:50Z",
+          "completedAt": "2026-12-13T14:36:51Z"
+        },
+        {
+          "name": "Complete job",
+          "number": 113,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:36:51Z",
+          "completedAt": "2026-12-13T14:36:51Z"
+        }
+      ]
+    },
+    {
+      "platform": "macos-latest",
+      "jobId": 151071048976,
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/49111173519/job/151071048976",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-13T12:45:15Z",
+      "completedAt": "2026-12-13T14:00:13Z",
+      "workflowStepCounts": {
+        "success": 55,
+        "failure": 0,
+        "skipped": 5,
+        "skippedStepNumbers": [
+          6,
+          7,
+          40,
+          47,
+          51
+        ]
+      },
+      "mandatoryLinuxNativeSandboxBoundaries": {
+        "number": 7,
+        "conclusion": "skipped",
+        "startedAt": "2026-12-13T12:45:22Z",
+        "completedAt": "2026-12-13T12:45:22Z"
+      },
+      "coreTestsAndPackage": {
+        "number": 8,
+        "conclusion": "success",
+        "startedAt": "2026-12-13T12:45:22Z",
+        "completedAt": "2026-12-13T13:17:42Z"
+      },
+      "steps": [
+        {
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:15Z",
+          "completedAt": "2026-12-13T12:45:17Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:17Z",
+          "completedAt": "2026-12-13T12:45:20Z"
+        },
+        {
+          "name": "Run actions/setup-java@v4",
+          "number": 3,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:20Z",
+          "completedAt": "2026-12-13T12:45:21Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "number": 4,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:21Z",
+          "completedAt": "2026-12-13T12:45:22Z"
+        },
+        {
+          "name": "Release version declarations",
+          "number": 5,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:22Z",
+          "completedAt": "2026-12-13T12:45:22Z"
+        },
+        {
+          "name": "Linux native sandbox dependencies",
+          "number": 6,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T12:45:22Z",
+          "completedAt": "2026-12-13T12:45:22Z"
+        },
+        {
+          "name": "Mandatory Linux native sandbox boundaries",
+          "number": 7,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T12:45:22Z",
+          "completedAt": "2026-12-13T12:45:22Z"
+        },
+        {
+          "name": "Core tests and package",
+          "number": 8,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T12:45:22Z",
+          "completedAt": "2026-12-13T13:17:42Z"
+        },
+        {
+          "name": "Packaged Java compiler runtime lifecycle guards",
+          "number": 9,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:17:42Z",
+          "completedAt": "2026-12-13T13:17:44Z"
+        },
+        {
+          "name": "Web dependency install",
+          "number": 10,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:17:44Z",
+          "completedAt": "2026-12-13T13:17:50Z"
+        },
+        {
+          "name": "Required real TypeScript supervisor roundtrip",
+          "number": 11,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:17:50Z",
+          "completedAt": "2026-12-13T13:18:01Z"
+        },
+        {
+          "name": "Required real SOURCE capture and Engine model-tool roundtrip",
+          "number": 12,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:18:01Z",
+          "completedAt": "2026-12-13T13:20:38Z"
+        },
+        {
+          "name": "Required public TypeScript project selection and task workspace roundtrips",
+          "number": 13,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:20:38Z",
+          "completedAt": "2026-12-13T13:21:53Z"
+        },
+        {
+          "name": "Private TypeScript semantic worker fixtures",
+          "number": 14,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:21:53Z",
+          "completedAt": "2026-12-13T13:22:48Z"
+        },
+        {
+          "name": "Web build",
+          "number": 15,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:22:48Z",
+          "completedAt": "2026-12-13T13:22:55Z"
+        },
+        {
+          "name": "Full local protocol lifecycle",
+          "number": 16,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:22:55Z",
+          "completedAt": "2026-12-13T13:23:32Z"
+        },
+        {
+          "name": "Actual agent candidate trial publication and portable Markdown lifecycle",
+          "number": 17,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:23:32Z",
+          "completedAt": "2026-12-13T13:24:25Z"
+        },
+        {
+          "name": "Retrieval quality scoring guards",
+          "number": 18,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:24:25Z",
+          "completedAt": "2026-12-13T13:24:25Z"
+        },
+        {
+          "name": "Fixed public keyword retrieval quality baseline",
+          "number": 19,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:24:25Z",
+          "completedAt": "2026-12-13T13:24:48Z"
+        },
+        {
+          "name": "Actual public TypeScript symbol query and immutable result lifecycle",
+          "number": 20,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:24:48Z",
+          "completedAt": "2026-12-13T13:26:06Z"
+        },
+        {
+          "name": "Install UI test browser",
+          "number": 21,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:26:06Z",
+          "completedAt": "2026-12-13T13:26:17Z"
+        },
+        {
+          "name": "Actual fixed MCP agent candidate HTTP and STDIO trials",
+          "number": 22,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:26:17Z",
+          "completedAt": "2026-12-13T13:27:32Z"
+        },
+        {
+          "name": "UI interaction tests",
+          "number": 23,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:27:32Z",
+          "completedAt": "2026-12-13T13:42:10Z"
+        },
+        {
+          "name": "Actual final Jar and production Web resource ownership and waiting cancellation",
+          "number": 24,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:42:10Z",
+          "completedAt": "2026-12-13T13:42:32Z"
+        },
+        {
+          "name": "Actual declared Workflow resource reservation and original restart reconciliation",
+          "number": 25,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:42:32Z",
+          "completedAt": "2026-12-13T13:43:09Z"
+        },
+        {
+          "name": "Actual MCP service waiting and persisted original protection diagnostics",
+          "number": 26,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:43:09Z",
+          "completedAt": "2026-12-13T13:44:13Z"
+        },
+        {
+          "name": "Actual API model reservation UNKNOWN recovery and original task reconciliation",
+          "number": 27,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:44:13Z",
+          "completedAt": "2026-12-13T13:45:01Z"
+        },
+        {
+          "name": "Actual same-host shared model capacity across three cores",
+          "number": 28,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:45:01Z",
+          "completedAt": "2026-12-13T13:45:54Z"
+        },
+        {
+          "name": "Production theme initialization and storage fallback",
+          "number": 29,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:45:54Z",
+          "completedAt": "2026-12-13T13:46:01Z"
+        },
+        {
+          "name": "Actual browser cached page and session cursor recovery",
+          "number": 30,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:46:01Z",
+          "completedAt": "2026-12-13T13:46:11Z"
+        },
+        {
+          "name": "Actual final Jar and production Web file diff review",
+          "number": 31,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:46:11Z",
+          "completedAt": "2026-12-13T13:46:47Z"
+        },
+        {
+          "name": "Actual final Jar checkpoint undo and original receipt recovery",
+          "number": 32,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:46:47Z",
+          "completedAt": "2026-12-13T13:47:50Z"
+        },
+        {
+          "name": "Actual final Jar native terminal and forced core crash recovery",
+          "number": 33,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:47:50Z",
+          "completedAt": "2026-12-13T13:48:25Z"
+        },
+        {
+          "name": "Actual final Jar and production Web native terminal control",
+          "number": 34,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:48:25Z",
+          "completedAt": "2026-12-13T13:49:21Z"
+        },
+        {
+          "name": "Desktop dependencies",
+          "number": 35,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:49:21Z",
+          "completedAt": "2026-12-13T13:49:39Z"
+        },
+        {
+          "name": "Desktop dependency download guards",
+          "number": 36,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:49:39Z",
+          "completedAt": "2026-12-13T13:49:39Z"
+        },
+        {
+          "name": "Desktop connection policy",
+          "number": 37,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:49:39Z",
+          "completedAt": "2026-12-13T13:49:40Z"
+        },
+        {
+          "name": "Session preview policy and host lifecycle",
+          "number": 38,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:49:40Z",
+          "completedAt": "2026-12-13T13:49:41Z"
+        },
+        {
+          "name": "Actual desktop session previews and persistent login",
+          "number": 39,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:49:41Z",
+          "completedAt": "2026-12-13T13:50:37Z"
+        },
+        {
+          "name": "Actual desktop session previews with virtual display",
+          "number": 40,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T13:50:37Z",
+          "completedAt": "2026-12-13T13:50:37Z"
+        },
+        {
+          "name": "Actual core crash and original process recovery",
+          "number": 41,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:50:37Z",
+          "completedAt": "2026-12-13T13:51:15Z"
+        },
+        {
+          "name": "Actual durable root queue and explicit recovery",
+          "number": 42,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:51:15Z",
+          "completedAt": "2026-12-13T13:52:10Z"
+        },
+        {
+          "name": "Actual selected Git workspaces and READY receipt recovery",
+          "number": 43,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:52:10Z",
+          "completedAt": "2026-12-13T13:53:19Z"
+        },
+        {
+          "name": "Actual root workspace writers and original receipt recovery",
+          "number": 44,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:53:19Z",
+          "completedAt": "2026-12-13T13:55:06Z"
+        },
+        {
+          "name": "Actual original Worker file versions and complete history",
+          "number": 45,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:55:06Z",
+          "completedAt": "2026-12-13T13:55:27Z"
+        },
+        {
+          "name": "Standalone browser and attached desktop lifecycle",
+          "number": 46,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:55:27Z",
+          "completedAt": "2026-12-13T13:56:13Z"
+        },
+        {
+          "name": "Standalone lifecycle with virtual display",
+          "number": 47,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T13:56:13Z",
+          "completedAt": "2026-12-13T13:56:13Z"
+        },
+        {
+          "name": "Build desktop distribution with bundled Java",
+          "number": 48,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:56:13Z",
+          "completedAt": "2026-12-13T13:56:55Z"
+        },
+        {
+          "name": "Packaged application lifecycle",
+          "number": 49,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:56:55Z",
+          "completedAt": "2026-12-13T13:57:08Z"
+        },
+        {
+          "name": "Actual packaged session previews without external Java or Node",
+          "number": 50,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:57:08Z",
+          "completedAt": "2026-12-13T13:57:53Z"
+        },
+        {
+          "name": "Actual packaged session previews with virtual display",
+          "number": 51,
+          "status": "completed",
+          "conclusion": "skipped",
+          "startedAt": "2026-12-13T13:57:53Z",
+          "completedAt": "2026-12-13T13:57:53Z"
+        },
+        {
+          "name": "Actual packaged themes, sidebar and preference restart",
+          "number": 52,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:57:53Z",
+          "completedAt": "2026-12-13T13:58:15Z"
+        },
+        {
+          "name": "Actual packaged Java workspace writer",
+          "number": 53,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:58:15Z",
+          "completedAt": "2026-12-13T13:58:18Z"
+        },
+        {
+          "name": "Actual packaged Java and Web native terminals without external Java or Node",
+          "number": 54,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:58:18Z",
+          "completedAt": "2026-12-13T13:59:07Z"
+        },
+        {
+          "name": "Preserve desktop distributions",
+          "number": 55,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:59:07Z",
+          "completedAt": "2026-12-13T13:59:16Z"
+        },
+        {
+          "name": "Preserve test reports",
+          "number": 56,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:59:16Z",
+          "completedAt": "2026-12-13T13:59:56Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "number": 110,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T13:59:56Z",
+          "completedAt": "2026-12-13T14:00:00Z"
+        },
+        {
+          "name": "Post Run actions/setup-java@v4",
+          "number": 111,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:00:00Z",
+          "completedAt": "2026-12-13T14:00:03Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "number": 112,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:00:03Z",
+          "completedAt": "2026-12-13T14:00:03Z"
+        },
+        {
+          "name": "Complete job",
+          "number": 113,
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-13T14:00:03Z",
+          "completedAt": "2026-12-13T14:00:10Z"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Job and step conclusions come from public GitHub Actions metadata. Testcase totals and runner logs require separate verification.",
+    "Scope covers public run, job and step metadata for the first attempt."
+  ]
+}
