@@ -2395,6 +2395,22 @@ public class ExecutionStore implements AutoCloseable {
         return child;
     }
 
+    /**
+     * 工具列表仅引用当前父运行的直接副任务，按根任务和父运行索引读取。
+     */
+    synchronized List<Map<String, Object>> directSubtasks(String taskId, String parentRunId) {
+        String sql = "SELECT body FROM entities WHERE kind='subtask' AND json_extract(body,'$.taskId')=? AND json_extract(body,'$.parentRunId')=? ORDER BY rowid";
+        try (var query = connection.prepareStatement(sql)) {
+            query.setString(1, taskId);
+            query.setString(2, parentRunId);
+            try (var rows = query.executeQuery()) {
+                List<Map<String, Object>> children = new ArrayList<>();
+                while (rows.next()) children.add(decode(rows.getString(1)));
+                return children;
+            }
+        } catch (Exception exception) { throw failure(exception); }
+    }
+
     public synchronized Map<String, Object> subtask(String taskId, String subtaskId) {
         Map<String, Object> child = get("subtask", subtaskId);
         if (!taskId.equals(str(child, "taskId"))) throw new ApiException(404, "副任务不属于此根任务");

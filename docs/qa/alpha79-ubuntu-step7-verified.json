@@ -1,0 +1,166 @@
+{
+  "version": "0.2.0-alpha.79",
+  "headSha": "4f343ff94544bd8105adfcf0e7d1587b8174a1e4",
+  "runId": 49263838693,
+  "runNumber": 140,
+  "attempt": 1,
+  "jobId": 151564351470,
+  "step": 7,
+  "githubPage": {
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/49263838693",
+    "capturedAt": "2026-12-14T10:31:07.614Z",
+    "bytes": 163210,
+    "sha256": "0d9573fff34b4ef235176141bb5bcf05263762da998f42791a0988b763f7a526"
+  },
+  "jobPage": {
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/49263838693/job/151564351470",
+    "capturedAt": "2026-12-14T10:31:09.126Z",
+    "bytes": 191749,
+    "sha256": "937e2baacc2714add7686aa233548260fd60525f0107d8bcc4051fc56c259b5e"
+  },
+  "artifact": {
+    "name": "evidence-ubuntu-latest",
+    "artifactId": 16739342058,
+    "publicDownload": "https://nightly.link/lihe-he/multi-agent/actions/runs/49263838693/evidence-ubuntu-latest.zip",
+    "capturedAt": "2026-12-14T10:29:05.770Z",
+    "bytes": 6381910,
+    "sha256": "619370da6fcf51b96c40a5213a490509ae1472b3ea60011f42f32e4bcf8f661c",
+    "githubDigestVerified": true,
+    "crcVerified": true,
+    "files": 73,
+    "qaFilesMatchingSourceCommit": 72
+  },
+  "files": [
+    {
+      "file": ".runtime/linux-sandbox-system-paths.json",
+      "bytes": 2255,
+      "sha256": "a168b86d8bb0f2ab85ced22a85ab7c925b46c86a4b56e9c1c7d32e5859eecbd3"
+    }
+  ],
+  "observation": {
+    "failedStep": {
+      "name": "Mandatory Linux native sandbox boundaries",
+      "number": 7,
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-14T10:20:48Z",
+      "completedAt": "2026-12-14T10:20:54Z"
+    },
+    "annotation": "Process completed with exit code 1.",
+    "systemPathReport": [
+      {
+        "requested": "/etc/resolv.conf",
+        "resolved": "/run/systemd/resolve/stub-resolv.conf",
+        "chain": [
+          {
+            "path": "/run/systemd/resolve/stub-resolv.conf",
+            "uid": 989,
+            "gid": 989,
+            "mode": "0o644",
+            "owner": "systemd-resolve",
+            "failsRootOnlyPathCheck": true
+          },
+          {
+            "path": "/run/systemd/resolve",
+            "uid": 989,
+            "gid": 989,
+            "mode": "0o755",
+            "owner": "systemd-resolve",
+            "failsRootOnlyPathCheck": true
+          },
+          {
+            "path": "/run/systemd",
+            "uid": 0,
+            "gid": 0,
+            "mode": "0o755",
+            "owner": "root",
+            "failsRootOnlyPathCheck": false
+          },
+          {
+            "path": "/run",
+            "uid": 0,
+            "gid": 0,
+            "mode": "0o755",
+            "owner": "root",
+            "failsRootOnlyPathCheck": false
+          },
+          {
+            "path": "/",
+            "uid": 0,
+            "gid": 0,
+            "mode": "0o755",
+            "owner": "root",
+            "failsRootOnlyPathCheck": false
+          }
+        ]
+      },
+      {
+        "requested": "/etc/hosts",
+        "resolved": "/etc/hosts",
+        "chain": [
+          {
+            "path": "/etc/hosts",
+            "uid": 0,
+            "gid": 0,
+            "mode": "0o644",
+            "owner": "root",
+            "failsRootOnlyPathCheck": false
+          },
+          {
+            "path": "/etc",
+            "uid": 0,
+            "gid": 0,
+            "mode": "0o755",
+            "owner": "root",
+            "failsRootOnlyPathCheck": false
+          },
+          {
+            "path": "/",
+            "uid": 0,
+            "gid": 0,
+            "mode": "0o755",
+            "owner": "root",
+            "failsRootOnlyPathCheck": false
+          }
+        ]
+      },
+      {
+        "requested": "/etc/nsswitch.conf",
+        "resolved": "/etc/nsswitch.conf",
+        "chain": [
+          {
+            "path": "/etc/nsswitch.conf",
+            "uid": 0,
+            "gid": 0,
+            "mode": "0o644",
+            "owner": "root",
+            "failsRootOnlyPathCheck": false
+          },
+          {
+            "path": "/etc",
+            "uid": 0,
+            "gid": 0,
+            "mode": "0o755",
+            "owner": "root",
+            "failsRootOnlyPathCheck": false
+          },
+          {
+            "path": "/",
+            "uid": 0,
+            "gid": 0,
+            "mode": "0o755",
+            "owner": "root",
+            "failsRootOnlyPathCheck": false
+          }
+        ]
+      }
+    ],
+    "coreFiles": 0,
+    "surefireReports": 0,
+    "mavenLogs": 0
+  },
+  "limitations": [
+    "The archive contains one system path report from the runner and 72 files matching existing Git blobs in docs/qa and web/qa.",
+    "The public annotation and the archive do not identify why Maven exited with code 1 or whether any test ran."
+  ]
+}

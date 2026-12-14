@@ -115,6 +115,36 @@ class TeamRecordsTest {
     }
 
     @Test
+    void delegationProjectionUsesTheRemainingReserveAndTheStoreChecksTheChargedBudget() throws Exception {
+        try (var store = new ExecutionStore(new ObjectMapper(), directory.toString()); var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            WorkbenchCatalog catalog = catalog(store);
+            Map<String, Object> root = root(store, catalog, 6, 24, 3);
+            String taskId = str(map(root, "task"), "id"), runId = str(map(root, "run"), "id");
+            var coordinator = new TeamCoordinator(store, catalog, mock(WorkspaceRuntime.class), new ResourceManager(), new ObjectMapper(), null, workers, recordWorker());
+            var session = coordinator.session(taskId, runId, "workspace", map(store.get("task", taskId), "routeSnapshot"), () -> false);
+            // 旧任务的派生余额可能过期，真实额度来自根预算和累计调用。
+            store.editTask(taskId, task -> map(task, "budget").put("maxCalls", 6), null, "");
+            assertFalse(session.definitions().stream().anyMatch(tool -> "delegate_agent".equals(map(tool, "function").get("name"))));
+            store.editTask(taskId, task -> map(task, "budget").putAll(obj("maxCalls", 7, "usedCalls", 2, "usedReservedCalls", 1)), null, "");
+            assertTrue(session.definitions().stream().anyMatch(tool -> "delegate_agent".equals(map(tool, "function").get("name"))));
+            String receipt = store.beginModelRequest(taskId, runId, false, obj());
+            store.finishModelRequest(receipt, obj("state", "SUCCEEDED"));
+            assertEquals(1, map(store.get("task", taskId), "budget").get("developmentAvailable"));
+            Map<String, Object> child = store.enqueueSubtask(taskId, runId, receipt, "create", request("agent-research"));
+            assertFalse(str(child, "id").isBlank());
+            List<String> tools = session.definitions().stream().map(tool -> str(map(tool, "function"), "name")).toList();
+            assertFalse(tools.contains("delegate_agent"));
+            assertTrue(tools.contains("wait_agent"));
+            assertEquals(3, map(store.get("task", taskId), "budget").get("usedCalls"));
+            String last = store.beginModelRequest(taskId, runId, false, obj());
+            store.finishModelRequest(last, obj("state", "SUCCEEDED"));
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> store.enqueueSubtask(taskId, runId, last, "extra", request("agent-research"))).status());
+            assertEquals(1, map(store.get("task", taskId), "collaboration").get("spawned"));
+        }
+    }
+
+    @Test
     void failedEnqueueRollsBackChildRunAndCumulativeRootCounter() throws Exception {
         String taskId;
         try (var store = new ExecutionStore(new ObjectMapper(), directory.toString())) {

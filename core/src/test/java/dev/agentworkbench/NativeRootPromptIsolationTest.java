@@ -27,6 +27,7 @@ class NativeRootPromptIsolationTest {
     private static final String GOAL = "roundtable-goal-marker-75";
     private static final String CONTEXT = "roundtable-context-marker-75";
     private static final String ACCEPTANCE = "roundtable-acceptance-marker-75";
+    private static final String BASELINE = "roundtable-failing-baseline";
     private static final List<String> ROLES = List.of("architect", "developer", "tester");
     private static final Map<String, String> PROPOSALS = Map.of(
         "architect", "architect-proposal-marker-75",
@@ -68,7 +69,8 @@ class NativeRootPromptIsolationTest {
         when(runtime.fingerprint(anyString())).thenAnswer(ignored -> version.get());
         when(runtime.diff(anyString())).thenReturn("diff --git a/app.js b/app.js\n+working\n");
         when(runtime.reviewCopy(anyString(), anyString(), anyString())).thenReturn(review.toString());
-        when(runtime.verify(anyString(), anyString(), any(), any())).thenReturn(success("check passed"));
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(ignored -> "version-1".equals(version.get())
+            ? obj("status", "FAILED", "exitCode", 1, "output", BASELINE) : success("check passed"));
 
         WorkbenchCatalog catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
         catalog.defaults();
@@ -132,7 +134,10 @@ class NativeRootPromptIsolationTest {
         assertEquals(9, requests.size());
         for (Map<String, Object> request : requests) assertEquals("SUCCEEDED", request.get("state"));
 
-        List<String> privateMarkers = new ArrayList<>(List.of(GOAL, CONTEXT, ACCEPTANCE, SYNTHESIS, IMPLEMENTATION));
+        List<String> privateMarkers = new ArrayList<>(List.of(GOAL, CONTEXT, ACCEPTANCE, SYNTHESIS, IMPLEMENTATION, BASELINE));
+        Map<String, Object> baseline = objects(completed.get("evidence")).getFirst();
+        String expectedBaseline = mapper.writeValueAsString(List.of(obj("id", baseline.get("id"), "command", "node check.js",
+            "status", "FAILED", "output", BASELINE)));
         privateMarkers.addAll(PROPOSALS.values());
         privateMarkers.addAll(CRITIQUES.values());
         Map<String, StageObservation> byStage = new LinkedHashMap<>();
@@ -155,6 +160,8 @@ class NativeRootPromptIsolationTest {
             assertTrue(prompt.contains(GOAL));
             assertTrue(prompt.contains(CONTEXT));
             assertTrue(prompt.contains(ACCEPTANCE));
+            if ("REVIEW".equals(identity.get("kind"))) assertFalse(prompt.contains(BASELINE));
+            else assertTrue(prompt.contains(expectedBaseline), str(identity, "stageId"));
         }
         assertEquals(Set.of("proposal-architect", "proposal-developer", "proposal-tester", "critique-architect",
             "critique-developer", "critique-tester", "synthesis", "implement", "review"), byStage.keySet());

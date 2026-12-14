@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.net.InetSocketAddress;
 import java.sql.DriverManager;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -842,6 +843,127 @@ class WorkbenchEngineTest {
     }
 
     @Test
+    void pipelineUsesTheRunInputVersionAndReadPermissionForBaselineChecks() throws Exception {
+        version.set("checked-workspace");
+        var created = catalog.createTask(obj("projectId", project.get("id"), "title", "pipeline", "goal", "implement sample behavior",
+            "mode", "PIPELINE", "routeId", route.get("id"), "contract", obj("scope", List.of("app.js"),
+                "acceptance", List.of("sample works"), "commands", List.of("node check.js", "node stable.js"))));
+        String taskId = str(created, "id");
+        store.editTask(taskId, task -> objects(task.get("plan")).stream().filter(stage -> "IMPLEMENT".equals(stage.get("kind")))
+            .findFirst().orElseThrow().put("permissions", List.of("write")), "TEST_STAGE_PERMISSIONS", "写入阶段没有读取能力");
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(invocation -> {
+            if (!"checked-workspace".equals(version.get())) return success("after implementation");
+            return "node check.js".equals(invocation.getArgument(1))
+                ? obj("status", "FAILED", "exitCode", 1, "output", "initial assertion") : success("initial regression");
+        });
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        var prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, times(3)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        String design = prompts.getAllValues().getFirst();
+        String implementation = prompts.getAllValues().get(1);
+        assertTrue(design.contains("kind=DESIGN"));
+        assertTrue(design.contains("initial assertion") && design.contains("initial regression"));
+        assertFalse(implementation.contains("initial assertion") || implementation.contains("initial regression"));
+        assertFalse(implementation.contains("写入前"));
+        assertTrue(implementation.contains("保留已有注释"));
+        assertFalse(implementation.contains("Java 文档注释"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"README.md,update the documentation,false", "src/App.java,fix the implementation,true"})
+    void writingGuidanceRespectsTheTaskAndScope(String path, String goal, boolean javaScope) throws Exception {
+        var created = catalog.createTask(obj("projectId", project.get("id"), "title", "write", "goal", goal, "mode", "LEAD",
+            "routeId", route.get("id"), "contract", obj("scope", List.of(path), "acceptance", List.of("sample works"),
+                "commands", List.of("node check.js"))));
+        String taskId = str(created, "id");
+        engine.action(taskId, "approve", obj());
+        assertEquals("AWAITING_ACCEPTANCE", await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "WAITING_INPUT")).get("state"));
+        var prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, times(3)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        String implementation = prompts.getAllValues().get(1);
+        assertTrue(implementation.contains("授权读取范围"));
+        assertTrue(implementation.contains("涉及程序行为时"));
+        assertTrue(implementation.contains("保留已有注释"));
+        assertEquals(javaScope, implementation.contains("Java 文档注释"));
+    }
+
+    @Test
+    void implementationExcludesWithdrawnRestrictedAndSubstitutedBaselineChecks() throws Exception {
+        var created = catalog.createTask(obj("projectId", project.get("id"), "title", "baseline", "goal", "implement sample behavior",
+            "mode", "LEAD", "routeId", route.get("id"), "contract", obj("acceptance", List.of("sample works"),
+                "commands", List.of("check withdrawn", "check restricted", "check substituted", "check valid"))));
+        String taskId = str(created, "id");
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(invocation -> success("receipt for " + invocation.getArgument(1)));
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            assertTrue(observer.begin(obj()));
+            completeModelResponse(observer);
+            store.editTask(taskId, task -> {
+                var checks = objects(task.get("evidence"));
+                task.put("invalidatedEvidence", List.of(checks.get(0).get("id")));
+                checks.get(1).put("handoffRestricted", true);
+                store.put("evidence", checks.get(1));
+                checks.get(2).put("output", "substituted task copy");
+            }, "TEST_BASELINE", "只允许交接仍有效并与原件一致的检查");
+            return success("investigation finished");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), contains("kind=INVESTIGATE"), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        var prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, times(3)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        String implementation = prompts.getAllValues().get(1);
+        assertTrue(implementation.contains("receipt for check valid"));
+        assertFalse(implementation.contains("receipt for check withdrawn"));
+        assertFalse(implementation.contains("receipt for check restricted"));
+        assertFalse(implementation.contains("substituted task copy"));
+    }
+
+    @Test
+    void implementationKeepsOnlyBaselineChecksFromConfirmedWorkerLeases() throws Exception {
+        var changes = obj("workerId", id(), "epoch", 999, "workingDirectory", directory.resolve("other").toString(),
+            "operationKind", "teamOperation", "operationType", "REVIEW", "agentRunId", id(), "receiptState", "UNKNOWN");
+        var commands = new ArrayList<>(changes.keySet());
+        commands.addAll(List.of("missing", "valid"));
+        var created = catalog.createTask(obj("projectId", project.get("id"), "title", "baseline", "goal", "implement sample behavior",
+            "mode", "LEAD", "routeId", route.get("id"), "contract", obj("acceptance", List.of("sample works"), "commands", commands)));
+        String taskId = str(created, "id");
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(invocation -> "version-1".equals(version.get())
+            ? obj("status", "FAILED", "exitCode", 1, "output", "original failure for " + invocation.getArgument(1))
+            : success("current version passed"));
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            assertTrue(observer.begin(obj()));
+            completeModelResponse(observer);
+            for (var item : objects(store.get("task", taskId).get("evidence"))) {
+                String field = str(item, "command"), leaseId = str(item, "workerLeaseId");
+                if ("missing".equals(field)) store.delete("workerLease", leaseId);
+                if (changes.containsKey(field)) {
+                    var lease = store.get("workerLease", leaseId);
+                    assertNotEquals(changes.get(field), lease.put(field, changes.get(field)));
+                    store.put("workerLease", lease);
+                }
+            }
+            return success("investigation finished");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), contains("kind=INVESTIGATE"), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        var prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, times(3)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        String investigation = prompts.getAllValues().getFirst(), implementation = prompts.getAllValues().get(1);
+        assertAll(commands.stream().map(command -> () -> {
+            String output = "original failure for " + command;
+            assertTrue(investigation.contains(output), command);
+            assertEquals("valid".equals(command), implementation.contains(output), command);
+        }));
+        assertEquals(3, num(map(ready, "budget"), "usedCalls", -1));
+        assertEquals("COMPLETED", engine.action(taskId, "accept", obj()).get("state"));
+    }
+
+    @Test
     void reviewSeparatesBaselineAndEarlierFailuresFromTheDeliveredVersion() throws Exception {
         when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(ignored -> switch (version.get()) {
             case "version-1" -> obj("status", "FAILED", "exitCode", 1, "output", "historical baseline assertion");
@@ -858,6 +980,9 @@ class WorkbenchEngineTest {
         assertEquals(List.of("FAILED", "FAILED", "PASSED"), checks.stream().map(item -> item.get("status")).toList());
         ArgumentCaptor<String> prompts = ArgumentCaptor.forClass(String.class);
         verify(runtime, times(4)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        String repair = prompts.getAllValues().get(2);
+        assertFalse(repair.contains("historical baseline assertion"));
+        assertTrue(repair.contains("previous implementation failure"));
         String review = prompts.getAllValues().getLast();
         assertTrue(review.contains("待审版本：version-3"));
         assertTrue(review.contains("只读文件工具"));
@@ -1613,6 +1738,12 @@ class WorkbenchEngineTest {
         assertEquals(2, num(result, "repairRounds", -1));
         assertTrue(objects(result.get("evidence")).stream().anyMatch(item -> "BASELINE".equals(str(item, "kind")) && "FAILED".equals(str(item, "status"))));
         assertTrue(objects(result.get("evidence")).stream().anyMatch(item -> "UNSTABLE_SAME_VERSION_BASELINE_FAILED".equals(str(item, "attribution"))));
+        var prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, times(4)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        for (String prompt : prompts.getAllValues()) {
+            assertEquals(1, prompt.split("flaky baseline assertion", -1).length - 1);
+            if (prompt.contains("kind=REPAIR")) assertTrue(prompt.contains("later happened to pass"));
+        }
         assertFalse(objects(result.get("evidence")).stream().anyMatch(item -> "REVIEW".equals(str(item, "kind"))));
         assertThrows(ApiException.class, () -> engine.action(id, "accept", obj()));
     }

@@ -95,6 +95,7 @@ public class WorkspaceRuntime {
     }
     private static final int MAX_OUTPUT = 512_000;
     private static final int MAX_FILE = 256_000;
+    private static final Set<String> TEAM_TOOLS = Set.of("delegate_agent", "wait_agent", "adopt_agent_changes", "send_team_message", "list_team_agents");
     private static final boolean WINDOWS = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win");
     private static final Set<String> CLAUDE_PLUGIN_DIRECTORIES = Set.of("CLAUDE_CODE_PLUGIN_DIRS", "CLAUDE_CODE_PLUGIN_SEED_DIR");
     private static final Set<String> EXCLUDED = Set.of(".git", "node_modules", "target", "dist", "build", ".idea", ".vscode", ".runtime", ".workbench", "__pycache__", ".gradle", "vendor");
@@ -1291,9 +1292,7 @@ public class WorkspaceRuntime {
                 }
                 return false;
             });
-            definitions.addAll(session.definitions());
         }
-        Set<String> sessionAliases = session == null ? Set.of() : session.definitions().stream().map(tool -> Objects.toString(((Map<?, ?>) tool.get("function")).get("name"), "")).collect(Collectors.toSet());
         Map<String, Map<String, Object>> mcpByAlias = new HashMap<>();
         for (Map<String, Object> binding : mcpBindings) mcpByAlias.put(str(binding, "alias", ""), binding);
         int requestRound = 0, responseTurns = 0, turnsSinceCompaction = 0;
@@ -1326,9 +1325,12 @@ public class WorkspaceRuntime {
                         if (ContextCompaction.messageBytes(json, compactionMessages) + selectedSize.addedMessageBytes > ContextCompaction.HARD_LIMIT_BYTES) {
                             throw new IllegalArgumentException("压缩指令加入后超过本地硬上限");
                         }
-                        Map<String, Object> compactionBody = apiRequest(url, key,
-                            object("model", model, "messages", compactionMessages), ++requestRound, cancelled, log, acquireCall, observedUsage, session,
-                            object("requestKind", "CONTEXT_COMPACTION", "contextCompaction", compaction), selectedSize);
+                        Map<String, Object> compactionBody;
+                        try (var lease = acquireRequestLease(acquireCall, session)) {
+                            compactionBody = apiExchange(url, key, object("model", model, "messages", compactionMessages),
+                                ++requestRound, cancelled, log, acquireCall, observedUsage,
+                                object("requestKind", "CONTEXT_COMPACTION", "contextCompaction", compaction), selectedSize);
+                        }
                         Map<?, ?> choice = (Map<?, ?>) ((List<?>) compactionBody.get("choices")).getFirst();
                         Map<String, Object> summaryMessage = (Map<String, Object>) choice.get("message");
                         if (summaryMessage.get("tool_calls") instanceof List<?> calls && !calls.isEmpty()) throw new IllegalArgumentException("压缩响应不能包含工具调用");
@@ -1364,8 +1366,20 @@ public class WorkspaceRuntime {
                         return result(-1, "上下文压缩失败，保留原上下文并停止后续模型请求：" + failure.getClass().getSimpleName(), "FAILED");
                     }
                 }
-                Map<String, Object> payload = object("model", model, "messages", messages, "tools", definitions, "tool_choice", "auto");
-                Map<String, Object> body = apiRequest(url, key, payload, ++requestRound, cancelled, log, acquireCall, observedUsage, session, Map.of(), selectedSize);
+                // 等待容量时其他运行可能消耗根预算，取得容量后再生成本轮工具清单。
+                Set<String> sessionAliases = new HashSet<>();
+                Map<String, Object> body;
+                try (var lease = acquireRequestLease(acquireCall, session)) {
+                    List<Map<String, Object>> tools = new ArrayList<>(definitions);
+                    if (session != null) {
+                        for (var definition : session.definitions()) {
+                            tools.add(definition);
+                            sessionAliases.add(str(map(definition, "function"), "name", ""));
+                        }
+                    }
+                    Map<String, Object> payload = object("model", model, "messages", messages, "tools", tools, "tool_choice", "auto");
+                    body = apiExchange(url, key, payload, ++requestRound, cancelled, log, acquireCall, observedUsage, Map.of(), selectedSize);
+                }
                 List<Map<String, Object>> choices = (List<Map<String, Object>>) body.get("choices");
                 if (choices == null || choices.isEmpty()) return result(-1, "API 响应缺少 choices，工具协议不兼容。", "FAILED");
                 Map<String, Object> message = (Map<String, Object>) choices.getFirst().get("message");
@@ -1401,7 +1415,6 @@ public class WorkspaceRuntime {
                                 return !AgentPermissions.has(permissions, "search_files".equals(name) ? "search" : "read");
                             });
                         }
-                        sessionAliases = Set.of();
                         mcpByAlias.clear();
                         messages.add(object("role", "user", "content", "接下来只允许读取和检索原授权范围内的资料，禁止修改、命令、团队委派和外部 MCP。\n" + followup));
                         continue;
@@ -1411,6 +1424,7 @@ public class WorkspaceRuntime {
                 }
                 if (toolCalls.size() > 16) return result(-1, "单轮工具数量超限", "FAILED");
                 int toolOrdinal = 0;
+                boolean childStateChanged = false;
                 for (Map<String, Object> call : toolCalls) {
                     if (mcpBusinessError) {
                         Map<String, Object> blocked = result(-1, "MCP 动作返回业务错误；停止本轮剩余工具调用。", "WAITING_INPUT");
@@ -1423,7 +1437,18 @@ public class WorkspaceRuntime {
                     String name = Objects.toString(function.get("name"), "");
                     String toolResult;
                     if (session != null) session.checkCurrent();
-                    if (sessionAliases.contains(name)) {
+                    boolean sessionTool = sessionAliases.contains(name);
+                    if (!sessionTool && TEAM_TOOLS.contains(name)) {
+                        // 同一批次的前序委派或等待可能刚刚产生可用的直接副任务。
+                        sessionTool = childStateChanged && session != null && ("wait_agent".equals(name) || "adopt_agent_changes".equals(name))
+                            && session.definitions().stream().anyMatch(tool -> name.equals(map(tool, "function").get("name")));
+                        if (!sessionTool) {
+                            Map<String, Object> rejection = object("state", "REJECTED", "error", "本轮没有可用的团队工具：" + name);
+                            messages.add(object("role", "tool", "tool_call_id", call.get("id"), "content", json.writeValueAsString(rejection)));
+                            continue;
+                        }
+                    }
+                    if (sessionTool) {
                         Map<String, Object> observation;
                         try {
                             Map<String, Object> args = json.readValue(Objects.toString(function.get("arguments"), "{}"), new TypeReference<>() {});
@@ -1431,6 +1456,7 @@ public class WorkspaceRuntime {
                         } catch (IllegalArgumentException exception) { observation = object("state", "REJECTED", "error", "团队工具参数无效"); }
                         String state = Objects.toString(observation.get("state"), "");
                         if (Set.of("UNKNOWN", "CANCELLED", "WAITING_INPUT").contains(state)) return result(-1, json.writeValueAsString(observation), state);
+                        if ("ACKNOWLEDGED".equals(state) && ("delegate_agent".equals(name) || "wait_agent".equals(name))) childStateChanged = true;
                         Map<String, Object> toolMessage = object("role", "tool", "tool_call_id", call.get("id"), "content", sessionToolResult(name, observation));
                         messages.add(toolMessage);
                         if ("source_symbols".equals(name) && observation.get(SourceToolMessage.DELIVERY) instanceof Map<?, ?> delivery) {
@@ -1620,19 +1646,12 @@ public class WorkspaceRuntime {
     /**
      * 仅围住一次传输和协议回执，工具执行失败不会改写已经成功收到的模型请求。
      */
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> apiRequest(URI url, String key, Map<String, Object> payload, int round, BooleanSupplier cancelled,
-            Consumer<String> log, BooleanSupplier acquireCall, List<Map<String, Object>> observedUsage, AgentToolSession session,
-            Map<String, Object> requestAttributes, SelectionSize selectedSize) throws Exception {
-        AutoCloseable lease;
+    private AutoCloseable acquireRequestLease(BooleanSupplier acquireCall, AgentToolSession session) throws Exception {
         try {
-            lease = acquireCall instanceof ModelCallObserver observer ? observer.acquireApiRequest() : session == null ? () -> {} : session.acquireModel();
+            return acquireCall instanceof ModelCallObserver observer ? observer.acquireApiRequest() : session == null ? () -> {} : session.acquireModel();
         } catch (ApiException exception) {
             if (exception.status() < 400 || exception.status() >= 500) throw exception;
             throw new ModelCallFailure(result(-1, "模型资源申请被拒绝，尚未发送本次请求；请核对资源等待及权限后重新安排。", "WAITING_INPUT"));
-        }
-        try (lease) {
-            return apiExchange(url, key, payload, round, cancelled, log, acquireCall, observedUsage, requestAttributes, selectedSize);
         }
     }
 

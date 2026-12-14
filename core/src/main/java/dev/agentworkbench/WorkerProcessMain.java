@@ -444,7 +444,10 @@ public final class WorkerProcessMain {
             private String modelRequestId = "";
             private String modelRequestLeaseId = "";
             private final AgentToolSession tools = new AgentToolSession() {
-                @Override public List<Map<String, Object>> definitions() { return objects(parameters.get("definitions")); }
+                @Override public List<Map<String, Object>> definitions() {
+                    if (!bool(parameters, "refreshToolDefinitions", false)) return objects(parameters.get("definitions"));
+                    return objects(callback("TOOL_DEFINITIONS", obj()));
+                }
                 @Override public Map<String, Object> permissions() { return map(parameters, "permissions"); }
                 @Override public boolean usesRootBuiltinTools() { return bool(parameters, "usesRootBuiltinTools", false); }
                 @Override public List<Map<String, Object>> inbox() { return objects(callback("INBOX", obj())); }

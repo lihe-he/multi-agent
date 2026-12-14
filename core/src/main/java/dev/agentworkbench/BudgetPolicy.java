@@ -26,9 +26,15 @@ public final class BudgetPolicy {
      * 根余额按累计调用计算，开发额度只扣除尚未使用的验证预留。
      */
     static void refreshBalances(Map<String, Object> budget) {
-        int remaining = remainingCalls(budget);
-        budget.put("remainingCalls", remaining);
-        budget.put("developmentAvailable", Math.max(0, remaining - unusedReserve(budget)));
+        budget.put("remainingCalls", remainingCalls(budget));
+        budget.put("developmentAvailable", developmentAvailable(budget));
+    }
+
+    /**
+     * 按实际调用重算开发余额，兼容未保存派生余额的历史任务。
+     */
+    static int developmentAvailable(Map<String, Object> budget) {
+        return Math.max(0, remainingCalls(budget) - unusedReserve(budget));
     }
 
     private static int remainingCalls(Map<String, Object> budget) {

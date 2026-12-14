@@ -2,6 +2,28 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-14。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.80 同版基线与逐轮团队工具
+
+固定模式的根模型阶段按实际输入版本与授权接收必要检查基线。原生阶段重建提示时复核同一份输入。独立审查读取自己的副本，修复阶段只从同版摘要取得基线。首次独立复查发现 8 种错配或缺失租约仍可交接，补齐关联核对后，隔离回归 115/115、原生输入夹具 4/4 通过。[根阶段输入](task-dispatch-contract.md#根阶段的基线与团队工具)
+
+工具列表按每轮实际上下文重算，剩余次数依据累计消耗。执行端核对根任务、父运行、深度、权限和实际副任务状态。独立 Worker 在三次调用扣费后开发余额分别为 2、1、0，委派工具从三次均可见变为仅前两次可见。首轮修订遇到旧 Git 测试目录清理失败，保留现场后同输入回归 18/18 通过。[OpenAI Agents 逐轮工具](https://github.com/openai/openai-agents-python/blob/bad1b666776cb63989639ea02151fdad612818fb/src/agents/run_internal/run_loop.py#L2611-L2628) [交接过滤](https://github.com/openai/openai-agents-python/blob/bad1b666776cb63989639ea02151fdad612818fb/src/agents/handoffs/__init__.py#L159-L173) [LangGraph 剩余额度](https://github.com/langchain-ai/langgraph/blob/5bb7f06ed48dbf032e1d072de27cbcf4f2c6d5a1/libs/langgraph/langgraph/managed/is_last_step.py#L18-L24) [Codex 深度限制](https://github.com/openai/codex/blob/8b7448bd1489ccff187abb4d59a35809f9fd020d/codex-rs/core/src/tools/handlers/multi_agents/spawn.rs#L76-L85)
+
+Windows 源码分析首轮 43/44，团队场景第三轮的委派断言仍按是否开启协作判断。实际已消耗开发额度 3 次，剩余 1 次为审查预留。修正这项测试后，真实 TypeScript 5.7.2、独立 Worker 和模型工具往返 44/44 通过。场景候选和提交候选的 353 项核心输入仅这份测试文件不同，两个 Windows JAR 的 467 个应用文件逐字节相同。两个候选各自完成 Windows 定向构建 191/191、确定性协议 41/41 和 Linux 完整构建。Linux 每次 153 类共 2,276 项，2,247 通过、29 跳过，零失败和错误，含必需沙箱 25/25。归档均核对 163 项文件。[构建与任务回执](qa/alpha80-baseline-team.json)
+
+真实模型使用场景候选，与 alpha.79 第三批使用同一 Qwen3 模型和 v6 脚本，分三份隔离项目执行。自动断言核对写前读取、独立审查、补丁重放和任务验收。共 74 次请求，29 份 Worker 租约、64 份物理工具日志及 9 份审查必读原件核对一致。三个模式都在首轮写入完成修复，补丁逐字节相同，在干净项目中重放各通过 14 项检查。[SWE-bench 断言分组](https://github.com/SWE-bench/SWE-bench/blob/02e7a74ffd0b707aab73d203fe87bdc7c76afc8e/swebench/harness/grading.py#L378-L391)
+
+| 模式 | 请求 | v6 场景结果 | 额外复核 |
+| --- | ---: | --- | --- |
+| 流水线 | 18 | 已验收，生成一个整合候选 | 实施者在平台发起本轮验证前宣称全部 14 项通过，稍后平台取得成功回执。 |
+| 圆桌 | 42 | 待验收，七段分析均超过 150 字 | 六个结构化字段均正确。各质疑者收到三份完整提案，后两位还能看到先前质疑。输出集中复述原始缺陷，缺少逐项反例和同源辨识，汇总遗漏异议与未知。 |
+| 主副 | 14 | 已验收，生成一个整合候选 | 委派和等待各一次，主调查所引证据编号和子任务原文一致。副任务额外查看一次团队成员。 |
+
+三个实施阶段均有约定三步以外的工具调用。v6 允许写入前后额外调用。v7 保留 188 项原断言，加查实际调用顺序、提前宣称验证成功和副任务额外操作。对上表同一批归档离线重算，三种模式均有缺项，严格口径 0/3。原场景验收事件和后续复核结果分别保留。下一轮核对每位质疑者的提案来源、反证及汇总中的分歧处置。
+
+alpha.79 早期 `reviewFiles` 快照的本机 Windows 全量构建共 153 类 2,241 项，2,202 通过、37 跳过、1 失败、1 错误。STDIO 等待调用超时，定向复验 2/2 通过，超时原因待查。根派发测试夹具缺少原 Worker 租约，alpha.79 提交版已补齐。[首次与定向复验](qa/alpha79-review-evidence.json) [全量结束记录](qa/alpha80-baseline-team.json)
+
+alpha.79 提交 `4f343ff` 的 Ubuntu 作业在第 7 步启动 6 秒后退出 1。公开归档 73 项中，72 项与该提交的文件相同，新增一份系统路径报告。缺少 Maven 输出和 Surefire 原件，失败原因待确定。macOS 作业成功，55 步通过、5 步按条件跳过，包含上次出错的第 27 步。alpha.80 为两项 Maven 检查显式选用带 `pipefail` 的 Bash，并通过 `tee` 同步保留控制台和文件日志。Windows Git Bash 和 Linux 实测 16/16，覆盖模拟退出 0、37 和 Maven 实际退出 0、1。首轮日志断言把 `Non-readable` 预期为 `Non-parseable`，已按原文修正。[Ubuntu 归档](qa/alpha79-ubuntu-step7-verified.json) [GitHub Actions](https://github.com/lihe-he/multi-agent/actions/runs/49263838693) [Runner Shell 参数](https://github.com/actions/runner/blob/75697f7df6b1104a47f8109b276e38f700fd921f/src/Runner.Worker/Handlers/ScriptHandlerHelpers.cs#L13-L20)
+
 ## alpha.79 独立审查必读文件与提案来源核对
 
 API 根任务和定时计划可指定最多 12 个必读文件。独立审查在只读副本中获取每个文件的完整文本。缺项时允许补读一次，仍缺项则保留修复次数并等待输入。交付与人工确认均核对必需命令的顺序和次数、最新独立批准、原操作、Worker 租约及代次。缺失双向关联的历史回执可经重新验证补齐。历史记录留存。[任务协议](task-dispatch-contract.md#独立审查必读文件)

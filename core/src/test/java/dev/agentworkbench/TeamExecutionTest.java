@@ -369,6 +369,8 @@ class TeamExecutionTest {
                 assertEquals("made\n", result(results, 0).get("content"), "dependent reader sees the actual prior result"); return answer("Verified dependency source content and version.");
             }
             if (stage(prompt, "IMPLEMENT")) {
+                assertEquals(!results.isEmpty(), names.contains("wait_agent"), "only this parent's direct children can be awaited");
+                assertEquals(results.size() == 3, names.contains("adopt_agent_changes"), "only a completed, unadopted writer can be adopted");
                 if (results.isEmpty()) return call("delegate_agent", obj("definitionId", "agent-developer", "title", "bounded writer", "goal", "CHILD_WRITE", "scope", List.of("src/")));
                 Map<String, Object> first = map(result(results, 0), "agent");
                 if (results.size() == 1) return call("delegate_agent", obj("definitionId", "agent-reviewer", "title", "dependent reader", "goal", "CHILD_READ", "scope", List.of("src/"), "dependsOn", List.of(str(first, "subtaskId"))));
@@ -691,23 +693,62 @@ class TeamExecutionTest {
     }
 
     @Test
+    void lastDevelopmentRequestHidesDelegationWithoutSpendingTheReviewReserve() throws Exception {
+        String taskId = str(task("LAST_DEVELOPMENT_REQUEST", 7), "id");
+        List<Boolean> offered = new CopyOnWriteArrayList<>();
+        List<Integer> available = new CopyOnWriteArrayList<>();
+        fixture.set((prompt, results, names) -> {
+            if (stage(prompt, "INVESTIGATE") || stage(prompt, "IMPLEMENT")) {
+                offered.add(names.contains("delegate_agent"));
+                available.add(num(map(store.get("task", taskId), "budget"), "developmentAvailable", -1));
+                assertTrue(names.contains("list_team_agents"));
+                if (stage(prompt, "IMPLEMENT") && results.isEmpty()) return call("list_team_agents", obj());
+            }
+            return ordinary(prompt);
+        });
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        assertEquals(List.of(2, 1, 0), available);
+        assertEquals(List.of(true, true, false), offered);
+        assertEquals(3, map(finished, "budget").get("usedDevelopmentCalls"));
+        assertEquals(1, map(finished, "budget").get("usedReservedCalls"));
+        assertTrue(store.list("subtask").isEmpty());
+        assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    @Test
     void actualRecursiveDelegationStopsAtDepthAndCumulativeLimits() throws Exception {
         AtomicInteger rejected = new AtomicInteger();
         fixture.set((prompt, results, names) -> {
             if (stage(prompt, "SUBAGENT") && prompt.contains("委派目标：DEPTH_TWO")) {
+                assertFalse(names.contains("delegate_agent"));
+                assertFalse(names.contains("wait_agent"));
                 if (results.isEmpty()) return call("delegate_agent", obj("definitionId", "agent-research", "title", "blocked depth three", "goal", "DEPTH_THREE", "scope", List.of("src/")));
                 assertEquals("REJECTED", str(result(results, 0), "state")); rejected.incrementAndGet(); return answer("depth bound confirmed");
             }
             if (stage(prompt, "SUBAGENT") && prompt.contains("委派目标：DEPTH_ONE")) {
+                assertEquals(results.isEmpty(), names.contains("delegate_agent"));
+                assertEquals(!results.isEmpty(), names.contains("wait_agent"));
                 if (results.isEmpty()) return call("delegate_agent", obj("definitionId", "agent-research", "title", "depth two", "goal", "DEPTH_TWO", "scope", List.of("src/")));
                 if (results.size() == 1) return call("wait_agent", obj("subtaskId", map(result(results, 0), "agent").get("subtaskId")));
                 assertEquals("SUCCEEDED", str(result(results, 1), "agentState")); return answer("observed actual grandchild evidence");
             }
             if (stage(prompt, "INVESTIGATE")) {
+                assertFalse(prompt.contains("adopt_agent_changes"));
+                assertFalse(names.contains("adopt_agent_changes"));
+                assertEquals(!results.isEmpty(), names.contains("wait_agent"));
+                if (results.size() >= 2) assertFalse(names.contains("delegate_agent"));
                 if (results.isEmpty()) return call("delegate_agent", obj("definitionId", "agent-research", "title", "depth one", "goal", "DEPTH_ONE", "scope", List.of("src/")));
                 if (results.size() == 1) return call("wait_agent", obj("subtaskId", map(result(results, 0), "agent").get("subtaskId")));
                 if (results.size() == 2) return call("delegate_agent", obj("definitionId", "agent-research", "title", "blocked replacement", "goal", "AFTER_END", "scope", List.of("src/")));
                 assertEquals("REJECTED", str(result(results, 2), "state")); rejected.incrementAndGet(); return answer("completed descendants do not reset the root cumulative limit");
+            }
+            if (stage(prompt, "IMPLEMENT")) {
+                assertFalse(names.contains("delegate_agent"));
+                assertFalse(names.contains("wait_agent"));
+                assertFalse(names.contains("adopt_agent_changes"));
+                assertFalse(prompt.contains("delegate_agent"));
+                assertTrue(names.contains("list_team_agents"));
             }
             return ordinary(prompt);
         });

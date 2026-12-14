@@ -64,9 +64,15 @@ jobs:
           PY
       - name: Mandatory Linux native sandbox boundaries
         if: runner.os == 'Linux'
-        run: mvn -B -ntp -f core/pom.xml -Dworkbench.require-linux-sandbox=true -Dtest=LinuxBubblewrapSandboxPolicyTest,LinuxNativeSandboxWorkerTest test
+        shell: bash
+        run: |
+          mkdir -p .runtime
+          mvn -B -ntp -f core/pom.xml -Dworkbench.require-linux-sandbox=true -Dtest=LinuxBubblewrapSandboxPolicyTest,LinuxNativeSandboxWorkerTest test 2>&1 | tee .runtime/maven-linux-sandbox.log
       - name: Core tests and package
-        run: mvn -B -ntp -f core/pom.xml verify
+        shell: bash
+        run: |
+          mkdir -p .runtime
+          mvn -B -ntp -f core/pom.xml verify 2>&1 | tee .runtime/maven-verify.log
       - name: Packaged Java compiler runtime lifecycle guards
         run: node --test tools/packaged-java-runtime.test.mjs
       - name: Web dependency install
@@ -360,6 +366,8 @@ jobs:
             .runtime/checkpoints-*/中文 checkpoint source/
             .runtime/desktop-deps-*.log
             .runtime/linux-sandbox-system-paths.json
+            .runtime/maven-linux-sandbox.log
+            .runtime/maven-verify.log
             .runtime/desktop-deps-verified.json
             .runtime/desktop-package-*.log
             .runtime/desktop-package-verified.json

@@ -35,6 +35,7 @@ class NativeRootPromptRedactionTest {
     private static final String CREDENTIAL = "fixture-\"credential\"\\segment\nfinal";
     private static final String OTHER_CREDENTIAL = "other-\"credential\"\\segment\nfinal";
     private static final String QUOTED_TEXT = "Quoted \"evidence\"\\marker\n";
+    private static final String BASELINE_OUTPUT = "baseline fixture: " + QUOTED_TEXT + CREDENTIAL + "x".repeat(8000) + "assertion tail";
     private static final String DIFF = "diff --git a/app.js b/app.js\n+" + QUOTED_TEXT + CREDENTIAL + "\n";
     @TempDir Path directory;
     private final ObjectMapper mapper = new ObjectMapper();
@@ -125,6 +126,21 @@ class NativeRootPromptRedactionTest {
                 assertFalse(prompt.contains(CREDENTIAL));
                 assertFalse(prompt.contains(encoded.substring(1, encoded.length() - 1)));
             }
+            if (Set.of("INVESTIGATE", "IMPLEMENT").contains(kind)) {
+                JsonNode checks = jsonSection(prompt, "本次输入版本的必要检查基线：\n");
+                assertEquals(1, checks.size());
+                JsonNode check = checks.get(0);
+                assertEquals(4, check.size());
+                assertEquals(objects(ready.get("evidence")).getFirst().get("id"), check.path("id").asText());
+                assertEquals("PASSED", check.path("status").asText());
+                assertEquals("node check.js", check.path("command").asText());
+                String output = check.path("output").asText();
+                assertTrue(output.startsWith("baseline fixture: " + QUOTED_TEXT + "[REDACTED]"));
+                assertTrue(output.endsWith("assertion tail"));
+                assertTrue(output.length() <= 4096);
+            } else {
+                assertFalse(prompt.contains("baseline fixture:"));
+            }
             if (Set.of("IMPLEMENT", "REPAIR").contains(kind)) {
                 JsonNode handoffs = jsonSection(prompt, "已完成阶段交接资料：");
                 assertFalse(handoffs.isEmpty());
@@ -159,6 +175,7 @@ class NativeRootPromptRedactionTest {
             }
         }
         assertEquals(QUOTED_TEXT + CREDENTIAL, strings(map(ready, "contract").get("acceptance")).getFirst());
+        assertEquals(BASELINE_OUTPUT, objects(ready.get("evidence")).getFirst().get("output"));
         assertEquals(QUOTED_TEXT + CREDENTIAL, store.get("memory", memoryId).get("content"));
         assertEquals(QUOTED_TEXT + CREDENTIAL, objects(ready.get("context")).stream().filter(value -> memoryId.equals(str(value, "id"))).findFirst().orElseThrow().get("content"));
         for (Map<String, Object> evidence : objects(ready.get("evidence"))) {
@@ -176,6 +193,7 @@ class NativeRootPromptRedactionTest {
                 // 历史证据可能保留原始诊断字段，读取投影不能回写这些记录。
                 evidence.put("fixtureCredential", QUOTED_TEXT + CREDENTIAL);
                 evidence.put("fixtureNested", List.of(CREDENTIAL, 7, true, obj("deep", CREDENTIAL)));
+                if ("BASELINE".equals(evidence.get("kind"))) evidence.put("output", BASELINE_OUTPUT);
                 if ("AGENT".equals(str(evidence, "kind")) && "analysis".equals(str(evidence, "stage"))) evidence.put("output", QUOTED_TEXT + CREDENTIAL);
                 super.recordWorkerEvidence(id, operationId, evidence, lease);
             }

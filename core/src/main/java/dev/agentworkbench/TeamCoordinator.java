@@ -105,6 +105,7 @@ final class TeamCoordinator {
         private final String workspace;
         private final Map<String, Object> route;
         private final Map<String, Object> permissions;
+        private final int depth;
         private final boolean sharedTeam;
         private final boolean trialDelegation;
         private final BooleanSupplier cancelled;
@@ -120,6 +121,7 @@ final class TeamCoordinator {
             boolean trialActor = "AGENT_DEFINITION_TRIAL".equals(kind) || !trialId.isBlank();
             this.taskExecutionId = str(run, "taskExecutionId");
             this.permissions = map(run, "permissions");
+            this.depth = num(run, "depth", 0);
             this.sharedTeam = !trialActor && !Set.of("PROPOSAL", "REVIEW", "WORKFLOW_GENERATION").contains(kind);
             this.trialDelegation = "AGENT_DEFINITION_TRIAL".equals(kind) && !trialId.isBlank()
                 && num(store.get("agentDefinitionTrial", trialId), "protocolVersion", 1) >= 3
@@ -229,15 +231,44 @@ final class TeamCoordinator {
         @Override
         public List<Map<String, Object>> definitions() {
             if (!sharedTeam && !trialDelegation) return List.of();
+            Map<String, Object> policy;
+            int developmentAvailable;
+            List<Map<String, Object>> children;
+            synchronized (store) {
+                Map<String, Object> task = store.get("task", taskId);
+                policy = map(task, "collaboration");
+                developmentAvailable = BudgetPolicy.developmentAvailable(map(task, "budget"));
+                children = sharedTeam ? store.directSubtasks(taskId, runId) : List.of();
+            }
+            // 职责候选试运行沿用固定的单层工具协议。共享团队的实际入账由 enqueueSubtask 原子复核。
+            int remaining = num(policy, "maxTotal", 24) - num(policy, "spawned", 0);
+            // 工具清单先于请求计费，当前调用后须至少保留一次副任务开发额度。
+            boolean canDelegate = bool(policy, "enabled", false) && AgentPermissions.has(permissions, "delegate")
+                && developmentAvailable > 1 && remaining > 0 && depth < num(policy, "maxDepth", 3);
             List<Map<String, Object>> tools = new ArrayList<>();
             Map<String, Object> idField = obj("type", "string");
-            if (AgentPermissions.has(permissions, "delegate")) tools.add(tool("delegate_agent", "创建独立副 Agent，可选择同父已创建任务为依赖。权限取交集，全部调用计入根预算。", obj(
-                "definitionId", obj("type", "string", "enum", objects(map(store.get("task", taskId), "collaboration").get("definitions")).stream().map(definition -> str(definition, "id")).toList()),
-                "title", obj("type", "string"), "goal", obj("type", "string"), "scope", obj("type", "array", "items", idField),
-                "capabilities", obj("type", "array", "items", obj("type", "string", "enum", AgentPermissions.CAPABILITIES.stream().sorted().toList())),
-                "dependsOn", obj("type", "array", "items", idField), "maxCalls", obj("type", "integer", "minimum", 1, "maximum", 1000)), List.of("definitionId", "title", "goal", "scope")));
-            tools.add(tool("wait_agent", "等待自己的直接副任务，等待时不占模型容量；返回原始结果和证据，写入成果需另行采纳。", obj("subtaskId", idField), List.of("subtaskId")));
-            if (AgentPermissions.has(permissions, "write")) tools.add(tool("adopt_agent_changes", "核对并采纳成功直接副任务的文件变化；父现场后续修改冲突时拒绝，不覆盖。", obj("subtaskId", idField), List.of("subtaskId")));
+            if (trialDelegation || canDelegate) {
+                var definitions = objects(policy.get("definitions"));
+                String description = "创建独立副 Agent，可选择同父已创建任务为依赖。权限取交集，全部调用计入根预算。";
+                if (sharedTeam) {
+                    var summary = definitions.stream().map(definition -> obj("id", definition.get("id"), "name", definition.get("name"),
+                        "capabilities", definition.get("capabilities"), "scope", definition.get("scope"), "maxCalls", definition.get("maxCalls"))).toList();
+                    description += "根任务剩余委派次数为 " + remaining + "，与其他运行共享。固定定义：" + mapper.valueToTree(summary);
+                }
+                tools.add(tool("delegate_agent", description, obj(
+                    "definitionId", obj("type", "string", "enum", definitions.stream().map(definition -> str(definition, "id")).toList()),
+                    "title", obj("type", "string"), "goal", obj("type", "string"), "scope", obj("type", "array", "items", idField),
+                    "capabilities", obj("type", "array", "items", obj("type", "string", "enum", AgentPermissions.CAPABILITIES.stream().sorted().toList())),
+                    "dependsOn", obj("type", "array", "items", idField), "maxCalls", obj("type", "integer", "minimum", 1, "maximum", 1000)), List.of("definitionId", "title", "goal", "scope")));
+            }
+            if (trialDelegation || !children.isEmpty()) {
+                tools.add(tool("wait_agent", "等待自己的直接副任务，等待时不占模型容量；返回原始结果和证据，写入成果需另行采纳。", obj("subtaskId", idField), List.of("subtaskId")));
+            }
+            boolean canAdopt = trialDelegation || children.stream().anyMatch(child -> "SUCCEEDED".equals(child.get("state"))
+                && AgentPermissions.has(map(child, "permissions"), "write") && !"ADOPTED".equals(child.get("integrationState")));
+            if (AgentPermissions.has(permissions, "write") && canAdopt) {
+                tools.add(tool("adopt_agent_changes", "核对并采纳成功直接副任务的文件变化；父现场后续修改冲突时拒绝，不覆盖。", obj("subtaskId", idField), List.of("subtaskId")));
+            }
             if (sharedTeam) {
                 tools.add(tool("send_team_message", "向团队成员发送带来源的资料；不增加任何权限。空收件人广播。", obj("recipient", idField, "content", obj("type", "string", "maxLength", 6000)), List.of("content")));
                 tools.add(tool("list_team_agents", "查看此根任务的实际副 Agent 状态、依赖和运行身份。", obj(), List.of()));

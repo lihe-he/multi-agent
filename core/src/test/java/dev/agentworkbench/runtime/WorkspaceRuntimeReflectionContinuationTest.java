@@ -139,6 +139,57 @@ class WorkspaceRuntimeReflectionContinuationTest {
     }
 
     @Test
+    void delegationBatchCanWaitAndAdoptBeforeReadOnlyReflection() throws Exception {
+        Path workspace = Files.createDirectories(temporary.resolve("delegation"));
+        List<Map<String, Object>> payloads = new CopyOnWriteArrayList<>();
+        List<Throwable> errors = new CopyOnWriteArrayList<>();
+        List<String> invoked = new ArrayList<>();
+        AgentToolSession session = new AgentToolSession() {
+            @Override public List<Map<String, Object>> definitions() {
+                String name = switch (invoked.size()) {
+                    case 0 -> "delegate_agent";
+                    case 2 -> "adopt_agent_changes";
+                    default -> "wait_agent";
+                };
+                return List.of(Map.of("type", "function", "function", Map.of("name", name, "parameters", Map.of("type", "object"))));
+            }
+            @Override public Map<String, Object> permissions() { return Map.of("capabilities", List.of("read", "write", "delegate")); }
+            @Override public AutoCloseable acquireModel() { return () -> { }; }
+            @Override public Map<String, Object> invoke(String alias, Map<String, Object> arguments) {
+                invoked.add(alias);
+                return Map.of("state", "ACKNOWLEDGED");
+            }
+        };
+        HttpServer server = server(payloads, errors, payload -> switch (payloads.size()) {
+            case 1 -> Map.of("role", "assistant", "tool_calls", List.of(
+                tool("delegate", "delegate_agent", "{}"),
+                tool("wait", "wait_agent", "{\"subtaskId\":\"child\"}"),
+                tool("adopt", "adopt_agent_changes", "{\"subtaskId\":\"child\"}")));
+            case 2 -> assistant("Review the adopted result");
+            case 3 -> toolMessage("hidden", "wait_agent", "{\"subtaskId\":\"child\"}");
+            default -> assistant("Verified");
+        });
+        server.start();
+        try {
+            Map<String, Object> result = runtime().run(route(server), "fixture-key", workspace.toString(), "Delegate and verify", false,
+                List.of("**"), () -> false, ignored -> { }, new ObservedCalls(false, session));
+            assertEquals("SUCCEEDED", result.get("status"), result.toString());
+            assertEquals(List.of("delegate_agent", "wait_agent", "adopt_agent_changes"), invoked);
+            assertTrue(toolNames(payloads.getFirst()).contains("delegate_agent"));
+            assertFalse(toolNames(payloads.getFirst()).contains("wait_agent"));
+            assertTrue(toolNames(payloads.get(1)).contains("wait_agent"));
+            assertFalse(toolNames(payloads.get(1)).contains("delegate_agent"));
+            assertFalse(toolNames(payloads.get(2)).contains("wait_agent"));
+            Map<String, Object> rejected = messages(payloads.getLast()).getLast();
+            assertEquals("hidden", rejected.get("tool_call_id"));
+            assertEquals("REJECTED", json.readTree(rejected.get("content").toString()).path("state").asText());
+            assertTrue(errors.isEmpty(), errors.toString());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void secondFollowupDecisionFailsWithoutIssuingAnotherRequest() throws Exception {
         Path workspace = Files.createDirectories(temporary.resolve("single-pass"));
         List<Map<String, Object>> payloads = new CopyOnWriteArrayList<>();

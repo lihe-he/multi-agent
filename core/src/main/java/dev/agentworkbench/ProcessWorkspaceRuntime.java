@@ -167,7 +167,8 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
         };
         AgentToolSession tools = observer.tools();
         return objectValue(invoke("RUN", obj("route", route, "apiKey", apiKey, "workspace", workspace, "prompt", prompt, "readOnly", readOnly, "scope", scope,
-            "hasTools", tools != null, "usesRootBuiltinTools", tools != null && tools.usesRootBuiltinTools(), "hasCheckpoints", !observer.checkpointContext().isEmpty(), "hasRetrievalSelection", observer.hasRetrievalSelection(), "hasCompletionCheck", observer.hasCompletionCheck(), "definitions", tools == null ? List.of() : tools.definitions(), "permissions", tools == null ? obj() : tools.permissions(), "mcpBindings", mcpBindings),
+            "hasTools", tools != null, "usesRootBuiltinTools", tools != null && tools.usesRootBuiltinTools(), "hasCheckpoints", !observer.checkpointContext().isEmpty(), "hasRetrievalSelection", observer.hasRetrievalSelection(), "hasCompletionCheck", observer.hasCompletionCheck(),
+            "refreshToolDefinitions", tools != null, "definitions", tools == null ? List.of() : tools.definitions(), "permissions", tools == null ? obj() : tools.permissions(), "mcpBindings", mcpBindings),
             cancelled, log, observer, mcpInvoker));
     }
 
@@ -590,6 +591,10 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                     yield true;
                 }
                 case "INBOX" -> { if (tools == null) throw new ApiException(403, "原调用没有团队收件箱"); yield readOnlyContinuation ? List.of() : tools.inbox(); }
+                case "TOOL_DEFINITIONS" -> {
+                    if (tools == null) throw new ApiException(403, "原调用没有附加工具");
+                    yield readOnlyContinuation ? List.of() : tools.definitions();
+                }
                 case "TOOL" -> {
                     requireReceipt(arguments); if (tools == null) throw new ApiException(403, "原调用没有团队工具");
                     if (readOnlyContinuation) throw new ApiException(403, "输出核查不允许团队工具");

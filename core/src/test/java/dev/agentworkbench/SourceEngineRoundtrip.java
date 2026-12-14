@@ -218,8 +218,9 @@ class SourceEngineRoundtrip {
         int round = investigationCalls.incrementAndGet(); assertTrue(round <= 3);
         List<String> aliases = objects(request.get("tools")).stream().map(tool -> str(map(tool, "function"), "name")).toList();
         assertTrue(aliases.contains("source_symbols"));
-        assertEquals(collaborative, aliases.contains("delegate_agent"));
-        assertEquals(collaborative, aliases.contains("wait_agent"));
+        assertEquals(collaborative && round < 3, aliases.contains("delegate_agent"));
+        assertFalse(aliases.contains("wait_agent"), "SOURCE queries do not create child tasks");
+        assertFalse(aliases.contains("adopt_agent_changes"));
         assertEquals(4, resources.snapshot().getOrDefault("process", 0));
         assertEquals(1, resources.activeModels());
         List<Map<String, Object>> tools = messages.stream().filter(message -> "tool".equals(str(message, "role"))).toList();
