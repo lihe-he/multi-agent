@@ -266,6 +266,34 @@ public class ExecutionStore implements AutoCloseable {
         } catch (Exception exception) { throw failure(exception); }
     }
 
+    /**
+     * 按操作创建顺序读取最近一次根审查及其前一轮必要验证。单独重试审查可复用同轮验证。
+     */
+    synchronized List<Map<String, Object>> latestGateOperations(String taskId, int commandCount) {
+        String sql = """
+            SELECT operation.body FROM entities operation
+            WHERE operation.kind='operation' AND json_extract(operation.body,'$.taskId')=?
+              AND (json_extract(operation.body,'$.kind')='REVIEW'
+                   OR (json_extract(operation.body,'$.kind')='VERIFICATION' AND json_extract(operation.body,'$.stage')='verify'))
+            ORDER BY operation.rowid DESC
+            """;
+        try (var query = connection.prepareStatement(sql)) {
+            query.setString(1, taskId);
+            try (var rows = query.executeQuery()) {
+                List<Map<String, Object>> operations = new ArrayList<>();
+                while (operations.size() <= commandCount && rows.next()) {
+                    Map<String, Object> operation = decode(rows.getString(1));
+                    if ("REVIEW".equals(operation.get("kind")) && !operations.isEmpty()) {
+                        if ("VERIFICATION".equals(operations.getFirst().get("kind"))) break;
+                        continue;
+                    }
+                    operations.addFirst(operation);
+                }
+                return operations;
+            }
+        } catch (Exception exception) { throw failure(exception); }
+    }
+
     public synchronized Map<String, Object> find(String kind, String id) {
         try (var query = connection.prepareStatement("SELECT body FROM entities WHERE kind=? AND id=?")) {
             query.setString(1, kind);

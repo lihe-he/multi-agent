@@ -1,12 +1,15 @@
 package dev.agentworkbench;
 
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.agentworkbench.ResourceManager.ResourceOwner;
+import dev.agentworkbench.runtime.WorkspaceContentSnapshot;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
-import dev.agentworkbench.runtime.ModelCallObserver;
 import dev.agentworkbench.runtime.AgentToolSession;
 import dev.agentworkbench.runtime.SourceObjectStore;
 import dev.agentworkbench.runtime.NativeCliReceipt;
@@ -15,6 +18,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -45,6 +49,9 @@ import static dev.agentworkbench.Json.*;
 public class WorkbenchEngine {
     private static final String SOURCE_POLICY_VERSION = "1.1/" + WorkbenchVersion.CURRENT;
     private static final int REPAIR_LIMIT = 2;
+    private static final Set<String> REVIEW_FIELDS = Set.of("approved", "issues", "summary");
+    private static final Set<String> LEGACY_ISSUE_FIELDS = Set.of("title", "severity", "evidence");
+    private static final Set<String> ISSUE_FIELDS = Set.of("title", "severity", "location", "reason", "evidence", "impact", "suggestion", "verification");
     private static final Map<String, String> REPAIR_REASONS = Map.of(
         "verify", "必要验证未通过，请根据平台验证证据修复，不得删除必要检查。",
         "review", "独立审查未批准，请修复平台记录的审查问题，并保留完成约定。");
@@ -1254,7 +1261,11 @@ public class WorkbenchEngine {
             workspaceWrites.released(str(lease, "id"), runtime.releaseWorkspaceWrite(WorkspaceWriteLedger.identity(lease), ""), "");
         } catch (RuntimeException exception) {
             workspaceWrites.unknown(str(lease, "id"), "原现场写入保护未取得完整释放回执：" + safeMessage(exception));
-            store.editTask(taskId, task -> { task.put("state", "UNKNOWN"); task.put("error", "原现场写入保护的收尾需核对：" + safeMessage(exception)); }, "WORKSPACE_WRITE_UNKNOWN", "保留原根归属及实际现场，不自动建立新的写入者");
+            store.editTask(taskId, task -> {
+                task.put("state", "UNKNOWN");
+                task.remove("outcome", "CANCELLED");
+                task.put("error", "原现场写入保护的收尾需核对：" + safeMessage(exception));
+            }, "WORKSPACE_WRITE_UNKNOWN", "保留原根归属及实际现场，不自动建立新的写入者");
         }
     }
 
@@ -1482,15 +1493,27 @@ public class WorkbenchEngine {
         executionWorker.dispatch(str(preparation, "id"), workspace, obj("inputVersion", version));
         String copy = runtime.reviewCopy(workspace, taskId, version);
         executionWorker.finish(str(preparation, "id"), "ACKNOWLEDGED", obj("reviewWorkspace", copy, "inputVersion", version));
-        String reviewVersion = runtime.fingerprint(copy);
+        List<String> reviewFiles = WorkbenchCatalog.reviewFiles(map(task, "contract"), map(task, "routeSnapshot"));
+        WorkspaceContentSnapshot snapshot = reviewFiles.isEmpty() ? null : runtime.contentSnapshot(copy);
+        String reviewVersion = snapshot == null ? runtime.fingerprint(copy) : snapshot.version();
         if (!version.equals(reviewVersion)) { throw new ApiException(409, "独立审查目录与待验收内容不一致，不能执行审查"); }
         Map<String, Object> route = new LinkedHashMap<>(map(task, "routeSnapshot"));
         route.put("allowedCommands", List.of());
         Map<String, Object> stage = objects(task.get("plan")).stream().filter(value -> stageId.equals(str(value, "id"))).findFirst().orElseThrow();
         String diff = runtime.diff(workspace);
-        List<Map<String, Object>> verificationEvidence = handoffEvidence(task, stage).stream()
-            .filter(item -> Set.of("BASELINE", "VERIFICATION").contains(str(item, "kind"))).toList();
-        String extra = reviewExtra(diff, verificationEvidence, false);
+        List<Map<String, Object>> currentChecks = new ArrayList<>();
+        List<Map<String, Object>> historicalChecks = new ArrayList<>();
+        for (var item : handoffEvidence(task, stage)) {
+            if (!Set.of("BASELINE", "VERIFICATION").contains(str(item, "kind"))) continue;
+            if ("VERIFICATION".equals(item.get("kind")) && version.equals(item.get("version")) && version.equals(item.get("resultVersion"))) {
+                currentChecks.add(item);
+            } else {
+                // 历史检查只交接可追溯的摘要，避免旧断言被当成待审版本的执行输出。
+                historicalChecks.add(obj("id", item.get("id"), "kind", item.get("kind"), "version", item.get("version"),
+                    "command", item.get("command"), "status", item.get("status"), "exitCode", item.get("exitCode")));
+            }
+        }
+        String extra = reviewExtra(diff, version, currentChecks, historicalChecks, false);
         return trackedAgent(task, stage, copy, reviewVersion, true, control, runId -> {
             Map<String, Object> run = store.get("agentRun", runId);
             ResourceOwner owner = ResourceOwner.agent(taskId, str(run, "taskExecutionId"), runId, "");
@@ -1500,9 +1523,13 @@ public class WorkbenchEngine {
                 executionWorker.dispatch(str(operation, "id"), copy, obj("version", version));
                 AtomicBoolean denied = new AtomicBoolean();
                 String fullPrompt = prompt(task, stage, extra);
-                RootStageInputs nativeInput = nativeStageInput(taskId, runId, stage, extra, fullPrompt, () -> reviewExtra(diff, verificationEvidence, true));
-                ModelCallObserver observer = nativeInput == null ? observedCalls(taskId, runId, true, control, denied, () -> {})
-                    : new RequestObservation(store, catalog, taskId, runId, true, () -> cancelled(control), denied, () -> {}, null, 0, checkpoints, nativeInput::read);
+                RootStageInputs nativeInput = nativeStageInput(taskId, runId, stage, extra, fullPrompt,
+                    () -> reviewExtra(diff, version, currentChecks, historicalChecks, true));
+                ReviewFileReads requiredReads = snapshot == null ? null : new ReviewFileReads(store, runtime, reviewFiles,
+                    snapshot, store.get("operation", str(operation, "id")));
+                var observer = new RequestObservation(store, catalog, taskId, runId, true, () -> cancelled(control), denied,
+                    () -> {}, null, 0, checkpoints, nativeInput == null ? null : nativeInput::read, null,
+                    requiredReads == null ? null : requiredReads::followup);
                 Map<String, Object> result = runtime.run(route, catalog.credential(str(task, "routeId"), num(route, "version", 1)), copy,
                     nativeInput == null ? fullPrompt : NATIVE_STAGE_PROMPT, true, List.of("**"),
                     () -> cancelled(control), message -> log(taskId, stageId, message), observer);
@@ -1511,6 +1538,17 @@ public class WorkbenchEngine {
                 Map<String, Object> item = evidence(stageId, "REVIEW", version, "", result);
                 item.put("independent", true); item.put("reviewWorkspace", copy); item.put("inputVersion", reviewVersion); item.put("resultVersion", reviewedVersion);
                 if (copyChanged && !Set.of("UNKNOWN", "CANCELLED").contains(str(item, "status"))) { item.put("status", "FAILED"); item.put("integrity", "REVIEW_WORKSPACE_CHANGED"); }
+                List<String> missing = List.of();
+                if (requiredReads != null && "PASSED".equals(item.get("status"))) {
+                    Map<String, Object> reads = requiredReads.verified();
+                    item.put("reviewFileReads", reads);
+                    missing = requiredReads.missing(reads);
+                    if (!missing.isEmpty()) {
+                        item.put("status", "FAILED");
+                        item.put("integrity", "REVIEW_FILES_UNVERIFIED");
+                        item.put("missingReviewFiles", missing);
+                    }
+                }
                 executionWorker.evidence(taskId, str(operation, "id"), item);
                 checkResult(result, control, denied.get());
                 if (copyChanged) {
@@ -1518,8 +1556,11 @@ public class WorkbenchEngine {
                     throw new ApiException(409, "独立审查目录在审查期间被修改，不能将批准绑定到原交付版本");
                 }
                 if (!version.equals(runtime.fingerprint(workspace))) { throw new ApiException(409, "审查期间交付内容变化，必须重新验证和审查"); }
+                if (!missing.isEmpty()) {
+                    throw new NeedsInput("独立审查缺少必读文件的有效 read_file 回执，请核对文件后继续：" + String.join("、", missing));
+                }
                 Map<String, Object> parsed = parseReview(catalog.redact(str(result, "output")));
-                boolean approved = bool(parsed, "approved", false) && objects(parsed.get("issues")).stream().noneMatch(issue -> "blocking".equalsIgnoreCase(str(issue, "severity")));
+                boolean approved = reviewApproved(parsed);
                 var review = obj("status", approved ? "APPROVED" : "CHANGES_REQUESTED", "output", catalog.redact(str(result, "output")),
                     "version", version, "workspace", copy, "createdAt", now());
                 recordStageResult(taskId, stageId, obj("review", review, "issues", parsed.getOrDefault("issues", List.of())), !approved && repairAllowed,
@@ -1532,11 +1573,34 @@ public class WorkbenchEngine {
     private Map<String, Object> parseReview(String output) {
         try {
             String json = output.trim();
-            if (json.startsWith("```")) { int newline = json.indexOf('\n'); int last = json.lastIndexOf("```"); if (newline >= 0 && last > newline) { json = json.substring(newline + 1, last).trim(); } }
-            Map<String, Object> result = mapper.readValue(json, new com.fasterxml.jackson.core.type.TypeReference<>() { });
-            if (!(result.get("approved") instanceof Boolean) || !(result.get("issues") instanceof List<?>)) { throw new IllegalArgumentException(); }
+            if (json.startsWith("```")) {
+                int first = json.indexOf('\n');
+                int last = json.lastIndexOf('\n');
+                if (first < 0 || last <= first || !"```".equals(json.substring(last + 1).trim())) throw new IllegalArgumentException();
+                String fence = json.substring(0, first).trim();
+                if (!"```".equals(fence) && !"```json".equalsIgnoreCase(fence)) throw new IllegalArgumentException();
+                json = json.substring(first + 1, last).trim();
+            }
+            Map<String, Object> result = mapper.readerFor(new TypeReference<Map<String, Object>>() { })
+                .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+                .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .readValue(json);
+            if (!(result.get("approved") instanceof Boolean) || !(result.get("issues") instanceof List<?> issues)
+                || issues.stream().anyMatch(issue -> !(issue instanceof Map<?, ?>))) { throw new IllegalArgumentException(); }
             return result;
         } catch (Exception exception) { return obj("approved", false, "issues", List.of(obj("title", "审查结果不是有效的结构化批准", "severity", "blocking", "evidence", cap(output, 2000)))); }
+    }
+
+    private boolean reviewApproved(Map<String, Object> parsed) {
+        if (!Boolean.TRUE.equals(parsed.get("approved")) || !REVIEW_FIELDS.containsAll(parsed.keySet())) return false;
+        if (parsed.containsKey("summary") && (!(parsed.get("summary") instanceof String summary) || summary.isBlank())) return false;
+        // 批准允许已有的三字段建议，详细建议必须完整。否决意见按原文交给修复阶段。
+        for (var issue : objects(parsed.get("issues"))) {
+            if (!issue.keySet().equals(LEGACY_ISSUE_FIELDS) && !issue.keySet().equals(ISSUE_FIELDS)) return false;
+            if (!"suggestion".equalsIgnoreCase(str(issue, "severity").trim())) return false;
+            if (issue.values().stream().anyMatch(value -> !(value instanceof String text) || text.isBlank())) return false;
+        }
+        return true;
     }
 
     /**
@@ -1602,10 +1666,17 @@ public class WorkbenchEngine {
             "profiles", task.get("profileSnapshot"), "details", details), mapper);
     }
 
-    private String reviewExtra(String diff, List<Map<String, Object>> verificationEvidence, boolean redact) throws Exception {
+    private String reviewExtra(String diff, String version, List<Map<String, Object>> currentChecks,
+                               List<Map<String, Object>> historicalChecks, boolean redact) throws Exception {
         return "\n最终差异（先于实现者说明）：\n" + cap(redact ? catalog.redact(diff) : diff, 60000)
-            + "\n平台独立验证证据：\n" + promptJson(verificationEvidence, redact)
-            + "\n审查必须只输出一个 JSON 对象：{\"approved\":true或false,\"issues\":[{\"title\":\"问题\",\"severity\":\"blocking或suggestion\",\"evidence\":\"位置与证据\"}]}。未验证或无法确认不能 approved:true。";
+            + "\n基线和历史检查摘要（仅供归因，原始输出按证据编号保存在账本）：\n" + promptJson(historicalChecks, redact)
+            + "\n待审版本：" + version + "\n平台独立验证证据：\n" + promptJson(currentChecks, redact)
+            + "\n请先使用只读文件工具依次读取独立审查目录中的需求与规则、实现代码、验证脚本，记录实际读取的路径。"
+            + "再核对待审版本的代码、差异与每条必要命令的结果。历史失败须有当前版本的证据才能认定为遗留问题。"
+            + "\n只输出一个 JSON 对象。确认符合约定且无问题时返回 {\"approved\":true,\"issues\":[]}。"
+            + "有阻断问题、未验证或无法确认时 approved 必须为 false。issues 数组中每项按下列格式填写："
+            + "{\"title\":\"问题\",\"severity\":\"blocking或suggestion\",\"location\":\"位置\",\"reason\":\"原因\",\"evidence\":\"证据\","
+            + "\"impact\":\"影响\",\"suggestion\":\"建议\",\"verification\":\"验证方式\"}。";
     }
 
     private String repairExtra(String reason, Map<String, Object> details, boolean redact) throws Exception {
@@ -1614,8 +1685,14 @@ public class WorkbenchEngine {
             // 长历史优先保留阻断问题及最近失败，原证据和摘要校验仍使用完整内容。
             var issues = objects(details.get("issues")).stream()
                 .sorted(Comparator.comparing(issue -> !"blocking".equalsIgnoreCase(str(issue, "severity"))))
-                .limit(8).map(issue -> obj("severity", repairExcerpt(issue, "severity", 32, redact), "title", repairExcerpt(issue, "title", 500, redact),
-                    "evidence", repairExcerpt(issue, "evidence", 1400, redact))).toList();
+                .limit(8).map(issue -> {
+                    var excerpt = obj("severity", repairExcerpt(issue, "severity", 32, redact), "title", repairExcerpt(issue, "title", 500, redact),
+                        "evidence", repairExcerpt(issue, "evidence", 1400, redact));
+                    for (String field : List.of("location", "reason", "impact", "suggestion", "verification")) {
+                        if (issue.containsKey(field)) excerpt.put(field, repairExcerpt(issue, field, 400, redact));
+                    }
+                    return excerpt;
+                }).toList();
             var evidence = objects(details.get("evidence")).reversed().stream()
                 .sorted(Comparator.comparing(item -> !"FAILED".equals(item.get("status"))))
                 .limit(8).map(item -> obj("stage", repairExcerpt(item, "stage", 80, redact), "status", repairExcerpt(item, "status", 32, redact),
@@ -1640,12 +1717,11 @@ public class WorkbenchEngine {
     }
 
     private void finish(String taskId) {
-        Map<String, Object> task = store.get("task", taskId);
-        enforceGates(task);
         store.editTask(taskId, value -> {
             if (Set.of("PAUSING", "CANCELLING", "UNKNOWN").contains(str(value, "state"))) throw new CancellationException();
             languageAnalysis.requireTaskStopped(taskId);
-            enforceContextCurrent(value); value.put("state", "AWAITING_ACCEPTANCE"); value.put("outcome", "UNDETERMINED"); value.put("readyAt", now());
+            enforceGates(value);
+            value.put("state", "AWAITING_ACCEPTANCE"); value.put("outcome", "UNDETERMINED"); value.put("readyAt", now());
         }, "READY_FOR_ACCEPTANCE", "必要验证和独立审查通过，等待用户验收；尚未写入原项目");
     }
 
@@ -1691,12 +1767,138 @@ public class WorkbenchEngine {
     private void enforceGates(Map<String, Object> task) {
         enforceContextCurrent(task);
         String actual = runtime.fingerprint(str(task, "workspace"));
-        if (!actual.equals(str(task, "version")) || !actual.equals(str(map(task, "verification"), "version")) || !actual.equals(str(map(task, "review"), "version"))) { throw new ApiException(409, "当前内容与验证或审查版本不符，请重新验证"); }
+        if (actual == null || actual.isBlank() || !actual.equals(task.get("version"))
+            || !actual.equals(map(task, "verification").get("version")) || !actual.equals(map(task, "review").get("version"))) {
+            throw new ApiException(409, "当前内容与验证或审查版本不符，请重新验证");
+        }
         if (!"PASSED".equals(str(map(task, "verification"), "status")) || !"APPROVED".equals(str(map(task, "review"), "status"))) { throw new ApiException(409, "必要验证或独立审查尚未通过"); }
-        for (String command : strings(map(task, "contract").get("commands"))) {
+        List<String> commands = strings(map(task, "contract").get("commands"));
+        requireGateEvidence(task, commands, actual);
+        for (String command : commands) {
             if (hasFailureAtVersion(str(task, "id"), command, actual)) { throw new ApiException(409, "同版本仍有失败验证，不能按偶然成功验收"); }
         }
         if (hasUnknownOperation(str(task, "id"))) { throw new ApiException(409, "存在结果未知操作"); }
+    }
+
+    /**
+     * 按完成约定逐次核对操作与任务中的原件，重复命令也要有各自的回执。
+     */
+    private void requireGateEvidence(Map<String, Object> task, List<String> commands, String version) {
+        List<Map<String, Object>> operations = store.latestGateOperations(str(task, "id"), commands.size());
+        List<Map<String, Object>> checks = new ArrayList<>();
+        Map<String, Object> review = Map.of();
+        for (Object raw : objects(task.get("evidence"))) {
+            Map<String, Object> item = map(raw);
+            if (item.isEmpty()) throw new ApiException(409, "任务证据不完整，请重新验证");
+            if ("VERIFICATION".equals(item.get("kind"))) {
+                if (!review.isEmpty()) checks.clear();
+                checks.add(item);
+                review = Map.of();
+            } else if ("REVIEW".equals(item.get("kind"))) {
+                review = item;
+            }
+        }
+        int first = checks.size() - commands.size();
+        if (commands.isEmpty() || first < 0 || review.isEmpty() || operations.size() != commands.size() + 1) {
+            throw new ApiException(409, "缺少必要验证或最新独立审查的操作与证据，请重新验证");
+        }
+        Set<String> unavailable = new HashSet<>(strings(task.get("invalidatedEvidence")));
+        for (int index = 0; index < commands.size(); index++) {
+            String command = commands.get(index);
+            Map<String, Object> check = checks.get(first + index);
+            Map<String, Object> operation = operations.get(index);
+            requireGateReceipt(task, operation, check, version, unavailable);
+            if (command.isBlank() || !command.equals(check.get("command")) || !command.equals(operation.get("target"))
+                || !version.equals(operation.get("version"))
+                || !ExecutionNodes.samePath(str(task, "workspace"), str(operation, "workingDirectory"))
+                || !ExecutionNodes.samePath(str(task, "workspace"), str(map(check, "environment"), "workspace"))) {
+                throw new ApiException(409, "必要验证与约定命令或工作目录不符，请重新验证");
+            }
+        }
+        requireGateReceipt(task, operations.getLast(), review, version, unavailable);
+        if (!version.equals(operations.getLast().get("version"))
+            || !ExecutionNodes.samePath(str(review, "reviewWorkspace"), str(operations.getLast(), "workingDirectory"))) {
+            throw new ApiException(409, "独立审查派发版本或工作目录不符，请重新验证");
+        }
+        requireIndependentApproval(task, operations.getLast(), review, version);
+    }
+
+    private void requireGateReceipt(Map<String, Object> task, Map<String, Object> operation, Map<String, Object> item,
+                                   String version, Set<String> unavailable) {
+        String evidenceId = str(item, "id");
+        if (evidenceId.isBlank() || !unavailable.add(evidenceId) || bool(item, "handoffRestricted", false)
+            || !"PASSED".equals(item.get("status")) || !Integer.valueOf(0).equals(item.get("exitCode"))
+            || !version.equals(item.get("version")) || !version.equals(item.get("resultVersion"))
+            || !item.equals(store.find("evidence", evidenceId))) {
+            throw new ApiException(409, "当前版本的验证或审查原件缺失、失效或未通过，请重新验证");
+        }
+        if (!"ACKNOWLEDGED".equals(operation.get("state")) || !evidenceId.equals(operation.get("evidenceId"))
+            || !item.get("kind").equals(operation.get("kind")) || !str(item, "stage").equals(operation.get("stage"))
+            || !str(operation, "id").equals(item.get("operationId"))) {
+            throw new ApiException(409, "验证或审查原件与执行操作不一致，请重新验证");
+        }
+        String workerLeaseId = str(operation, "workerLeaseId");
+        Map<String, Object> lease = workerLeaseId.isBlank() ? null : store.find("workerLease", workerLeaseId);
+        if (lease == null || !matchesGateWorker(operation, item)
+            || !operation.get("workerId").equals(lease.get("workerId")) || !operation.get("workerEpoch").equals(lease.get("epoch"))
+            || !workerLeaseId.equals(lease.get("id")) || !str(operation, "id").equals(lease.get("operationId"))
+            || !"operation".equals(lease.get("operationKind")) || !operation.get("kind").equals(lease.get("operationType"))
+            || !str(operation, "agentRunId").equals(str(lease, "agentRunId"))
+            || !ExecutionNodes.samePath(str(operation, "workingDirectory"), str(lease, "workingDirectory"))
+            || !str(task, "id").equals(lease.get("taskId")) || !"RELEASED".equals(lease.get("state"))
+            || !"CONFIRMED".equals(lease.get("stopState")) || !"ACKNOWLEDGED".equals(lease.get("receiptState"))) {
+            throw new ApiException(409, "验证或审查缺少已确认的原 Worker 派发租约，请重新验证");
+        }
+    }
+
+    private boolean matchesGateWorker(Map<String, Object> operation, Map<String, Object> record) {
+        return operation.get("workerId") instanceof String workerId && !workerId.isBlank()
+            && operation.get("workerEpoch") instanceof Integer epoch && epoch > 0
+            && workerId.equals(record.get("workerId")) && epoch.equals(record.get("workerEpoch"))
+            && str(operation, "workerLeaseId").equals(record.get("workerLeaseId"));
+    }
+
+    /**
+     * 审查运行成功只说明模型已返回，批准结论来自独立只读运行的原始输出。
+     */
+    private void requireIndependentApproval(Map<String, Object> task, Map<String, Object> operation, Map<String, Object> item, String version) {
+        Map<String, Object> summary = map(task, "review");
+        String workspace = str(item, "reviewWorkspace");
+        String output = str(item, "output");
+        if (!Boolean.TRUE.equals(item.get("independent")) || !version.equals(item.get("inputVersion"))
+            || workspace.isBlank() || ExecutionNodes.samePath(workspace, str(task, "workspace"))
+            || !workspace.equals(operation.get("target")) || !workspace.equals(summary.get("workspace"))
+            || !output.equals(summary.get("output")) || !reviewApproved(parseReview(output))) {
+            throw new ApiException(409, "当前版本缺少有效的独立审查批准，请重新验证");
+        }
+        String runId = str(item, "agentRunId");
+        Map<String, Object> run = store.find("agentRun", runId);
+        if (run == null || runId.isBlank() || !runId.equals(operation.get("agentRunId"))
+            || !matchesGateWorker(operation, run)
+            || !str(task, "id").equals(run.get("taskId")) || !str(task, "id").equals(run.get("rootTaskId"))
+            || !"REVIEW".equals(run.get("kind")) || !"review".equals(run.get("stage")) || !"review".equals(item.get("stage"))
+            || !"SUCCEEDED".equals(run.get("state")) || !Boolean.TRUE.equals(run.get("readOnly"))
+            || !workspace.equals(run.get("workspace")) || !version.equals(run.get("inputVersion")) || !version.equals(run.get("resultVersion"))
+            || !str(operation, "id").equals(run.get("operationId")) || !str(item, "id").equals(run.get("evidenceId"))) {
+            throw new ApiException(409, "独立审查运行与当前版本证据不符，请重新验证");
+        }
+        List<String> files = WorkbenchCatalog.reviewFiles(map(task, "contract"), map(task, "routeSnapshot"));
+        if (!files.isEmpty()) {
+            WorkspaceContentSnapshot snapshot;
+            try {
+                if (!Files.isDirectory(Path.of(workspace), LinkOption.NOFOLLOW_LINKS)) {
+                    throw new ApiException(409, "独立审查目录缺失或已改变，请重新验证");
+                }
+                snapshot = runtime.contentSnapshot(workspace);
+            } catch (IllegalArgumentException | IllegalStateException unavailable) {
+                throw new ApiException(409, "独立审查快照不可用，请重新验证");
+            }
+            var reads = new ReviewFileReads(store, runtime, files, snapshot, operation);
+            Map<String, Object> verified = reads.verified();
+            if (!reads.missing(verified).isEmpty() || !verified.equals(item.get("reviewFileReads"))) {
+                throw new ApiException(409, "独立审查必读文件的原始读取回执缺失或已变化，请重新验证");
+            }
+        }
     }
 
     /**
@@ -1735,10 +1937,6 @@ public class WorkbenchEngine {
 
     @FunctionalInterface
     private interface AgentWork<T> { T execute(String runId) throws Exception; }
-
-    private ModelCallObserver observedCalls(String taskId, String runId, boolean reserved, Control control, AtomicBoolean denied, Runnable before) {
-        return new RequestObservation(store, catalog, taskId, runId, reserved, () -> cancelled(control), denied, before, null, 0, checkpoints);
-    }
 
     /**
      * 原生根阶段复用统一提示组装器，额外审查和修复资料保持本次派发快照。
@@ -1801,6 +1999,9 @@ public class WorkbenchEngine {
         }
         if ("CRITIQUE".equals(kind)) { text.append("\n对各提案交叉质疑，追溯原始证据，不把重复引用当独立支持。\n"); }
         if ("SYNTHESIS".equals(kind)) { text.append("\n汇总推荐、异议、未知和可推翻条件。不能把一致意见标为验证通过。\n"); }
+        if ("REVIEW".equals(kind) && !strings(map(task, "contract").get("reviewFiles")).isEmpty()) {
+            text.append("\n本次审查必须逐个调用 read_file 完整读取完成约定 reviewFiles 中的文件，path 使用清单原路径。\n");
+        }
         if (Set.of("IMPLEMENT", "REPAIR").contains(kind)) { text.append("\n现在实际修改任务目录完成需求，不只给建议。保留已有注释，新增 Java 文档注释必须使用标准多行格式。测试和构建配置变更必须明确说明。\n"); }
         text.append(extra); return redact ? catalog.redact(text.toString()) : text.toString();
     }

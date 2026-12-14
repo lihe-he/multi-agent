@@ -2,6 +2,28 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-14。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.79 独立审查必读文件与提案来源核对
+
+API 根任务和定时计划可指定最多 12 个必读文件。独立审查在只读副本中获取每个文件的完整文本。缺项时允许补读一次，仍缺项则保留修复次数并等待输入。交付与人工确认均核对必需命令的顺序和次数、最新独立批准、原操作、Worker 租约及代次。缺失双向关联的历史回执可经重新验证补齐。历史记录留存。[任务协议](task-dispatch-contract.md#独立审查必读文件)
+
+逐项材料核对参考 in-toto，当前版本检查参考 Prow，原 Worker 关联参考 client-go 和 Temporal 的租约与执行身份。独立提案按声明输入和实际写入追溯来源，排序依赖只控制执行顺序。Workflow 的直接输入、改名中继、只读中继及合并文件均覆盖到恢复路径。[in-toto](https://github.com/in-toto/in-toto/blob/e352b43ad7cb8915d84c36d791aa61346152a0a3/in_toto/verifylib.py#L1190) [Prow](https://github.com/kubernetes-sigs/prow/blob/6e8f2cf1a5987fa09416b26b560c55a5d86408a4/pkg/tide/tide.go#L1041) [client-go](https://github.com/kubernetes/client-go/blob/494d62c5edeff3b84f2e6b3e757554c13bc3648f/tools/leaderelection/leaderelection.go#L621-L643) [Temporal](https://github.com/temporalio/sdk-java/blob/112769ca18aa413758afd6b002aee2390430d435/temporal-sdk/src/main/java/io/temporal/internal/activity/HeartbeatContextImpl.java#L493-L496) [LangGraph](https://github.com/langchain-ai/langgraph/blob/84ced603d3a201ab0f9379936bb35868e243f3f3/libs/langgraph/langgraph/graph/state.py#L1520-L1578)
+
+Windows 原实现中 10 组 Worker 身份错配均能错误完成验收并生成整合候选。修正身份检查并让根测试夹具通过实际派发建立租约后，定向 14/14、扩展 48/48 通过。旧候选完整测试中，STDIO 试运行等待超时，根派发夹具缺少租约。身份修正后 STDIO 定向复验 2/2 通过，首败原因待核对。旧候选与生产 Web 联调的预约详情及重启 10/10 通过。生产 Web 在 Edge 上定向 25/25、完整 756/756 通过，Vite 提示主分块偏大。[预约详情](qa/alpha79-model-request-leases-win32.json) [批次记录](qa/alpha79-review-evidence.json)
+
+Linux 文件交接原先有 3 个用例漏判，修复后 5/5、Workflow 回归 153/153 通过。第一次完整构建因容器退出中止。第二次的 153 份 Surefire 报告共 2,260 项，2,231 通过、29 跳过、零失败和错误，含必需沙箱 25/25。随后 Spring Boot 重新打包因离线仓库缺少 5 项依赖退出 1。补齐独立仓库后单独打包成功，353 项输入、450 个应用类、539 个测试类与原件一致。
+
+在 Linux 完整测试和第三批模型任务结束后，独立复核又发现 8 个租约错配用例可错误完成验收。提交版补充核对工作目录、操作类别、操作类型和运行编号。Windows 定向 160/160、本地确定性协议 41/41 通过。JAR 的 467 个应用文件与编译输出逐一一致。Linux 以相同的 353 项源码输入完成六类定向构建，197/197 通过，JAR 的 450 个类与编译输出一致。
+
+三批真实任务由本地 Ollama Qwen3 执行，样例基线在 4 公里实收 14 元，规则要求 12 元。每批使用独立项目副本，分别保留模型请求、命令、读取、写入和验收记录。各批的 JAR 和场景脚本均有变化，批次间的差异无法单独归因给某项产品改动。[批次摘要](qa/alpha79-review-evidence.json)
+
+| 候选 | 请求 | 协作验收 | 核对结果 |
+| --- | ---: | ---: | --- |
+| 早期 | 87 | 0/3 | 最终实现各通过 14 项业务检查，三次独立审查均缺读取原件。主副另有越域读取被拒、重复委派和 Windows 保存回执失败，32 次请求从 SQLite 核对。 |
+| 加入必读清单后，场景 v5 | 94 | 1/3 | 流水线完成验收。三模式共 9 份必读原件有效。圆桌提案及质疑误判计价。主副首次只加注释，修复一没有写入，修复二漏读规则。 |
+| 核对 Worker 编号和代次后，场景 v6 | 83 | 0/3 | 三份补丁在干净仓库重放，各通过 14 项检查，9 份必读原件有效。流水线误判原始实收金额，圆桌字段缺失、判断有误且部分输出超长。主副调查漏引等待回执，实施阶段重复委派且没有写入，修复后通过业务检查。三个任务都停在待验收。 |
+
+alpha.78 提交 `a3de73a` 的 Ubuntu、Windows 作业通过。macOS 在第 27 步核对预约详情时，本地进程授予编号仍隐藏。alpha.79 的浏览器脚本逐项展开并刷新三组原件后再比对编号。[三平台 CI](qa/alpha78-ci-a3de73a.json) [macOS 记录](qa/alpha78-macos-step27-verified.json)
+
 ## alpha.78 恢复待发修复与核对预算
 
 验证或独立审查退回时，核心在同一事务保存原结论、修复轮次、版本和交接范围。首个修复请求计费前暂停或耗尽预算，可在重启后继续原轮次。请求已领取且取消结果不明时先核对原操作。重新验证清除待发项，保留历史及两轮上限。详情页在「恢复与继续」展示触发原因和轮次。[派发协议](task-dispatch-contract.md#待发修复与预算) [设计依据](research/pending-repair-and-native-config-2026-12-13.md)

@@ -200,7 +200,10 @@ public final class PersistentScheduleService {
         CollaborationPolicy.snapshot(store, projectId, route, map(task.get("locks")), map(task.get("collaboration")));
         McpTaskPolicy.snapshot(store, projectId, route, task.get("mcpBindings"), 1);
         required(task, "title", 180); required(task, "goal", 40000);
-        Map<String, Object> contract = map(task.get("contract"));
+        Map<String, Object> contract = new LinkedHashMap<>(map(task, "contract"));
+        List<String> reviewFiles = WorkbenchCatalog.reviewFiles(contract, route);
+        if (reviewFiles.isEmpty()) contract.remove("reviewFiles");
+        else contract.put("reviewFiles", reviewFiles);
         if (!(contract.get("acceptance") instanceof List<?> acceptanceItems) || acceptanceItems.stream().anyMatch(value -> !(value instanceof String))) throw new ApiException(400, "验收条件必须为字符串清单");
         if (!(contract.get("commands") instanceof List<?> commandItems) || commandItems.stream().anyMatch(value -> !(value instanceof String))) throw new ApiException(400, "必要验证命令必须为字符串清单");
         List<String> acceptance = strings(contract.get("acceptance")).stream().filter(value -> !value.isBlank()).toList();
@@ -220,6 +223,7 @@ public final class PersistentScheduleService {
         String mode = str(task, "mode").toUpperCase();
         if (!mode.isBlank() && !Set.of("AUTO", "LEAD", "ROUNDTABLE", "PIPELINE").contains(mode)) throw new ApiException(400, "未知协作模式");
         Map<String, Object> copy = new LinkedHashMap<>(task);
+        copy.put("contract", contract);
         return obj("id", scheduleId, "schemaVersion", 1, "version", version, "name", name, "timezone", zone, "localTime", localTime,
             "enabled", input.get("enabled"), "state", bool(input, "enabled", false) ? "ACTIVE" : "DISABLED", "task", copy);
     }
@@ -270,7 +274,7 @@ public final class PersistentScheduleService {
     private void validateContractShape(Map<String, Object> task) {
         if (!(task.get("contract") instanceof Map<?, ?> raw)) return;
         Map<String, Object> contract = map(raw);
-        requireKeys(contract, Set.of("scope", "acceptance", "commands"), "完成约定");
+        requireKeys(contract, Set.of("scope", "acceptance", "commands", "reviewFiles"), "完成约定");
     }
 
     private void validateBudgetAndLocksShape(Map<String, Object> task) {

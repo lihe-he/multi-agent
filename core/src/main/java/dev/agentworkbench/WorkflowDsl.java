@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import static dev.agentworkbench.Json.map;
 import static dev.agentworkbench.Json.obj;
+import static dev.agentworkbench.Json.objects;
 import static dev.agentworkbench.Json.str;
 import static dev.agentworkbench.Json.strings;
 
@@ -35,6 +36,15 @@ final class WorkflowDsl {
      * 完整检查后生成独立的规范定义，输入对象后续变化不影响已固定内容。
      */
     static Map<String, Object> normalize(Map<String, Object> input) {
+        Map<String, Object> normalized = normalizeStored(input);
+        requireIndependentProposals(objects(normalized.get("nodes")), 400);
+        return normalized;
+    }
+
+    /**
+     * 历史版本和资源回收按原结构核对摘要，提案隔离在选用和派发时校验。
+     */
+    static Map<String, Object> normalizeStored(Map<String, Object> input) {
         fields(input, ROOT_FIELDS, "Workflow");
         int version = integer(input, "dslVersion", -1, VERSION, VERSION);
         int parallel = integer(input, "maxParallel", 2, 1, 6);
@@ -85,6 +95,42 @@ final class WorkflowDsl {
             for (String name : strings(byId.get(id).get("inputs"))) if (!available.contains(name)) throw bad(id + " 缺少实际前置输入提供方：" + name);
         }
         return obj("dslVersion", version, "inputs", initial, "maxParallel", parallel, "nodes", nodes);
+    }
+
+    /**
+     * 沿声明的逻辑产物追溯直接和间接来源，纯调度依赖不传递提案。
+     */
+    static Set<String> inputSources(Map<String, Object> node, List<Map<String, Object>> providers) {
+        Map<String, Map<String, Object>> byProduct = new LinkedHashMap<>();
+        for (Map<String, Object> provider : providers) {
+            for (String output : strings(provider.get("outputs"))) byProduct.put(output, provider);
+        }
+        Set<String> sources = new LinkedHashSet<>();
+        List<String> pending = new ArrayList<>(strings(node.get("inputs")));
+        for (int index = 0; index < pending.size(); index++) {
+            String input = pending.get(index);
+            if (ROOT_INPUTS.contains(input)) continue;
+            Map<String, Object> source = byProduct.get(input);
+            if (source == null) throw new ApiException(409, "实际祖先没有提供声明输入：" + input);
+            if (sources.add(str(source, "id"))) pending.addAll(strings(source.get("inputs")));
+        }
+        return sources;
+    }
+
+    static void requireIndependentProposals(List<Map<String, Object>> nodes, int status) {
+        Map<String, Map<String, Object>> byId = byId(nodes);
+        for (Map<String, Object> node : nodes) {
+            if (!"PROPOSAL".equals(str(node, "kind"))) continue;
+            for (String source : inputSources(node, nodes)) {
+                if ("PROPOSAL".equals(str(byId.get(source), "kind"))) {
+                    throw new ProposalInputConflict(status, "独立提案 " + str(node, "id") + " 的输入来自另一提案 " + source + "，请调整流程输入");
+                }
+            }
+        }
+    }
+
+    static final class ProposalInputConflict extends ApiException {
+        ProposalInputConflict(int status, String message) { super(status, message); }
     }
 
     /**

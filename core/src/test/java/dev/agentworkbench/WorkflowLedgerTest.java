@@ -52,6 +52,86 @@ class WorkflowLedgerTest {
         return ledger.queue(str(run, "id"), node, List.of());
     }
 
+    /**
+     * 旧流程允许后一份独立提案读取前一份的产物，版本和运行记录均保留当时的摘要。
+     */
+    private Map<String, Object> legacyProposalRun() {
+        Map<String, Object> first = WorkflowDslTest.node("first", List.of());
+        first.put("kind", "PROPOSAL");
+        Map<String, Object> second = WorkflowDslTest.node("second", List.of("first"));
+        second.put("kind", "PROPOSAL");
+        second.put("inputs", List.of());
+        Map<String, Object> version = map(catalog.save(obj("name", "Legacy proposals", "projectId", "project",
+            "dsl", WorkflowDslTest.graph(List.of(first, second)))), "version");
+        Map<String, Object> task = store.get("task", "task");
+        Map<String, Object> selection = obj("definitionId", version.get("definitionId"), "version", 1, "digest", version.get("digest"));
+        task.put("workflow", catalog.snapshot(task, selection));
+        store.put("task", task);
+        Map<String, Object> run = prepared();
+
+        Map<String, Object> dsl = map(version, "dsl");
+        objects(dsl.get("nodes")).getLast().put("inputs", List.of("first:result"));
+        version.put("digest", catalog.digest(dsl, objects(version.get("agentDefinitions"))));
+        store.put("workflowVersion", version);
+        task = store.get("task", "task");
+        Map<String, Object> snapshot = map(task, "workflow");
+        snapshot.put("dsl", dsl);
+        snapshot.put("digest", version.get("digest"));
+        snapshot.put("snapshotDigest", catalog.snapshotDigest(snapshot));
+        store.put("task", task);
+        run.put("definitionDigest", version.get("digest"));
+        run.put("snapshotDigest", snapshot.get("snapshotDigest"));
+        run.put("inputDigest", ledger.inputDigest(task));
+        store.put("workflowRun", run);
+        return run;
+    }
+
+    @Test
+    void legacyProposalHistoryRemainsReadableButCannotBeSelectedOrImported() throws Exception {
+        Map<String, Object> run = legacyProposalRun();
+        store.close();
+        store = new ExecutionStore(mapper, directory.toString());
+        catalog = new WorkflowCatalog(store);
+        ledger = new WorkflowLedger(store, catalog, mapper);
+        Map<String, Object> task = store.get("task", "task");
+        Map<String, Object> snapshot = map(task, "workflow");
+        String definitionId = str(snapshot, "definitionId");
+        Map<String, Object> version = catalog.version(definitionId, 1);
+        Map<String, Object> bundle = catalog.exported(definitionId, 1);
+        assertEquals(snapshot.get("digest"), bundle.get("digest"));
+        assertEquals(snapshot.get("dsl"), bundle.get("dsl"));
+        assertEquals("second", catalog.binding(snapshot, "second").get("nodeId"));
+
+        Map<String, Object> selection = obj("definitionId", definitionId, "version", 1, "digest", snapshot.get("digest"));
+        assertEquals(409, assertThrows(ApiException.class, () -> catalog.snapshot(task, selection)).status());
+        assertEquals(400, assertThrows(ApiException.class, () -> catalog.imported(obj("bundle", bundle, "projectId", "project"))).status());
+        assertEquals(version, catalog.version(definitionId, 1));
+        assertEquals(task, store.get("task", "task"));
+        assertEquals(run, ledger.current(str(run, "id")));
+    }
+
+    @Test
+    void legacyProposalRunBlocksDispatchAndPreservesUnknownOnRecovery() {
+        Map<String, Object> run = legacyProposalRun();
+        assertEquals(409, assertThrows(ApiException.class, () -> queue(run)).status());
+        assertEquals(409, assertThrows(ApiException.class, () -> ledger.start("task", "original-root-version")).status());
+        assertEquals(run, ledger.current(str(run, "id")));
+
+        ledger.recover();
+        Map<String, Object> recovered = ledger.current(str(run, "id"));
+        assertEquals("UNKNOWN", recovered.get("state"));
+        ApiException unknown = assertThrows(ApiException.class, () -> ledger.start("task", "original-root-version"));
+        assertTrue(unknown.getMessage().contains("未确认"));
+        Map<String, Object> task = store.get("task", "task");
+        task.put("workflowRestartRequested", true);
+        store.put("task", task);
+        assertEquals(409, assertThrows(ApiException.class, () -> ledger.start("task", "original-root-version")).status());
+        assertEquals(List.of(recovered), ledger.runs("task"));
+        assertTrue(store.list("workflowNodeAttempt").isEmpty());
+        assertTrue(store.list("agentRun").isEmpty());
+        assertTrue(store.list("modelRequest").isEmpty());
+    }
+
     @Test
     void pauseBeforeBaselinePublicationResumesPreparationWithTheSameGeneration() {
         Map<String, Object> first = ledger.start("task", "original-root-version"); ledger.state(str(first, "id"), "PAUSED", "Stopped before copy dispatch");

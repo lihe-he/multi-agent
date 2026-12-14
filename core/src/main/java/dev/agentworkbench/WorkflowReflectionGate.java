@@ -94,11 +94,21 @@ final class WorkflowReflectionGate {
         return output != null && output.contains(UNVERIFIED_MARKER);
     }
 
+    /**
+     * 模型只接收审计统计，原文和回执编号由节点声明的直接输入提供。
+     */
+    static Map<String, Object> promptAudit(Map<String, Object> audit) {
+        Map<String, Object> summary = new LinkedHashMap<>(audit);
+        summary.remove("validatedAttemptIds");
+        summary.remove("proposalEvidenceIds");
+        return summary;
+    }
+
     private static String buildFollowupPrompt(Map<String, Object> node, String firstOutput, String reason,
             Map<String, Object> ancestorAudit) {
         String clipped = firstOutput.substring(0, Math.min(4000, firstOutput.length()));
         return "\n\n【反思核查轮次】上一轮输出触发证据完整性自检（原因：" + reason + "）。"
-            + "\n前置原始提案回执审计（不证明事实来源独立）：" + ancestorAudit
+            + "\n前置原始提案回执审计（不证明事实来源独立）：" + promptAudit(ancestorAudit)
             + "\n上一轮草稿摘要：\n" + clipped
             + "\n请在不超出当前权限的前提下读取或检索真实项目文件核实未决假设："
             + "\n1. 若找到原始代码或文档依据，给出明确路径与结论，并移除 " + UNVERIFIED_MARKER + " 标记；"

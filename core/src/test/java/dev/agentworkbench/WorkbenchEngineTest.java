@@ -11,8 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.net.InetSocketAddress;
@@ -29,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.stream.IntStream;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -108,6 +111,8 @@ class WorkbenchEngineTest {
                 if (Set.of("AWAITING_ACCEPTANCE", "PAUSED", "CANCELLED", "FAILED", "WAITING_INPUT", "UNKNOWN").contains(str(task, "state"))) {
                     try { engine.requireExecutionSettled(id); }
                     catch (ApiException exception) { if (exception.status() != 409) throw exception; Thread.sleep(20); continue; }
+                    task = store.get("task", id);
+                    if (!states.contains(str(task, "state"))) continue;
                 }
                 return task;
             }
@@ -464,6 +469,303 @@ class WorkbenchEngineTest {
         assertEquals(409, rejected.status()); assertEquals("AWAITING_ACCEPTANCE", str(store.get("task", id), "state"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"LEAD", "ROUNDTABLE", "PIPELINE"})
+    void everyRequiredCommandNeedsItsOwnOriginalReceipt(String mode) throws Exception {
+        var task = catalog.createTask(obj("projectId", project.get("id"), "title", "repeat required check", "goal", "implement sample behavior",
+            "mode", mode, "routeId", route.get("id"), "budget", obj("maxCalls", 32, "reserveCalls", 5),
+            "contract", obj("scope", List.of("**"), "acceptance", List.of("sample works"), "commands", List.of("node check.js", "node check.js"))));
+        String taskId = str(task, "id");
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        var checks = objects(ready.get("evidence")).stream().filter(item -> "VERIFICATION".equals(item.get("kind"))).toList();
+        assertEquals(2, checks.size());
+        store.delete("evidence", str(checks.getFirst(), "id"));
+        assertAcceptanceBlocked(taskId);
+
+        engine.action(taskId, "revalidate", obj());
+        engine.action(taskId, "resume", obj());
+        var retried = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        assertEquals(ready.get("version"), retried.get("version"));
+        assertTrue(objects(retried.get("evidence")).containsAll(checks));
+        assertEquals("COMPLETED", engine.action(taskId, "accept", obj()).get("state"));
+        assertEquals(1, store.list("repositoryIntegrationCandidate").size());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"verify,version", "review,version", "verify,workingDirectory", "review,workingDirectory",
+        "verify,workerLeaseId", "review,workerLeaseId"})
+    void acceptanceRequiresOriginalDispatchForEachGate(String stage, String field) throws Exception {
+        String taskId = str(task(16, 5), "id");
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        var receipt = objects(ready.get("evidence")).stream().filter(item -> stage.equals(item.get("stage"))).findFirst().orElseThrow();
+        var operation = store.get("operation", str(receipt, "operationId"));
+        assertNotNull(operation.put(field, "previous"));
+        store.put("operation", operation);
+        assertAcceptanceBlocked(taskId);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"verify", "review"})
+    void missingOriginalWorkerLeaseBlocksAcceptance(String stage) throws Exception {
+        String taskId = str(task(16, 5), "id");
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        var receipt = objects(ready.get("evidence")).stream().filter(item -> stage.equals(item.get("stage"))).findFirst().orElseThrow();
+        String leaseId = str(receipt, "workerLeaseId");
+        assertEquals("RELEASED", store.get("workerLease", leaseId).get("state"));
+        store.delete("workerLease", leaseId);
+        assertTrue(assertAcceptanceBlocked(taskId).getMessage().contains("Worker 派发租约"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"verify,workerLease,workerId", "verify,workerLease,epoch", "review,workerLease,workerId", "review,workerLease,epoch",
+        "verify,operation,workerId", "review,operation,workerEpoch", "verify,evidence,workerEpoch", "review,evidence,workerId",
+        "review,agentRun,workerId", "review,agentRun,workerEpoch"})
+    void acceptanceRequiresTheOriginalWorkerAndEpoch(String stage, String kind, String field) throws Exception {
+        String taskId = str(task(16, 5), "id");
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        var receipt = objects(ready.get("evidence")).stream().filter(item -> stage.equals(item.get("stage"))).findFirst().orElseThrow();
+        var record = "evidence".equals(kind) ? receipt : store.get(kind, str(receipt, kind + "Id"));
+        assertNotNull(record.put(field, "workerId".equals(field) ? id() : num(record, field, 0) + 1));
+        store.put(kind, record);
+        if ("evidence".equals(kind)) store.put("task", ready);
+        assertAcceptanceBlocked(taskId);
+    }
+
+    @Test
+    void confirmedGateReceiptsRemainValidAfterWorkerRestart() throws Exception {
+        String taskId = str(task(16, 5), "id");
+        engine.action(taskId, "approve", obj());
+        await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        var original = engine.workerIdentity();
+        engine.shutdown();
+        engine = new WorkbenchEngine(store, catalog, runtime, resources, new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
+        assertNotEquals(original.get("id"), engine.workerIdentity().get("id"));
+        assertNotEquals(original.get("epoch"), engine.workerIdentity().get("epoch"));
+        assertEquals("COMPLETED", engine.action(taskId, "accept", obj()).get("state"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"verify,workingDirectory", "review,workingDirectory", "verify,operationKind", "review,operationKind",
+        "verify,operationType", "review,operationType", "verify,agentRunId", "review,agentRunId"})
+    void acceptanceRequiresTheOriginalLeaseAssignment(String stage, String field) throws Exception {
+        String taskId = str(task(16, 5), "id");
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        var receipt = objects(ready.get("evidence")).stream().filter(item -> stage.equals(item.get("stage"))).findFirst().orElseThrow();
+        var lease = store.get("workerLease", str(receipt, "workerLeaseId"));
+        String otherAssignment = switch (field) {
+            case "workingDirectory" -> "review".equals(stage) ? str(ready, "workspace") : str(map(ready, "review"), "workspace");
+            case "operationKind" -> "teamOperation";
+            case "operationType" -> "review".equals(stage) ? "VERIFICATION" : "REVIEW";
+            default -> id();
+        };
+        assertNotEquals(otherAssignment, lease.put(field, otherAssignment));
+        store.put("workerLease", lease);
+        assertTrue(assertAcceptanceBlocked(taskId).getMessage().contains("Worker 派发租约"));
+    }
+
+    @Test
+    void oneWayGateEvidenceRequiresRevalidationAndRetainsTheOriginal() throws Exception {
+        String taskId = str(task(16, 5), "id");
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        var check = objects(ready.get("evidence")).stream().filter(item -> "VERIFICATION".equals(item.get("kind"))).findFirst().orElseThrow();
+        var operation = store.get("operation", str(check, "operationId"));
+        store.delete("workerLease", str(operation, "workerLeaseId"));
+        for (String field : List.of("workerLeaseId", "workerId", "workerEpoch", "executionNodeId", "dispatchCount", "workingDirectory")) {
+            operation.remove(field);
+            check.remove(field);
+        }
+        check.remove("operationId");
+        store.put("operation", operation);
+        store.put("evidence", check);
+        store.put("task", ready);
+        assertAcceptanceBlocked(taskId);
+        engine.action(taskId, "revalidate", obj());
+        engine.action(taskId, "resume", obj());
+        var retried = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        assertTrue(objects(retried.get("evidence")).contains(check));
+        assertEquals(operation, store.get("operation", str(operation, "id")));
+        assertEquals("COMPLETED", engine.action(taskId, "accept", obj()).get("state"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"missingOperation", "missingRun", "changedResult", "sharedWorkspace", "blockingIssue", "invalidated",
+        "nonIndependent", "malformedIssues", "missingLink", "unconfirmedRun", "conflictingConclusions"})
+    void latestReviewRequiresIndependentApprovalForTheDeliveredVersion(String defect) throws Exception {
+        String taskId = str(task(16, 5), "id");
+        engine.action(taskId, "approve", obj());
+        var first = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        engine.action(taskId, "revalidate", obj());
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        assertEquals(first.get("version"), ready.get("version"));
+        var latest = objects(ready.get("evidence")).getLast();
+        assertEquals("REVIEW", latest.get("kind"));
+        switch (defect) {
+            case "missingOperation" -> store.delete("operation", str(latest, "operationId"));
+            case "missingRun" -> store.delete("agentRun", str(latest, "agentRunId"));
+            case "missingLink" -> latest.remove("operationId");
+            case "unconfirmedRun" -> {
+                var run = store.get("agentRun", str(latest, "agentRunId"));
+                run.put("state", "FAILED");
+                store.put("agentRun", run);
+            }
+            case "changedResult" -> latest.put("resultVersion", "edited-after-review");
+            case "sharedWorkspace" -> latest.put("reviewWorkspace", ready.get("workspace"));
+            case "nonIndependent" -> latest.put("independent", false);
+            case "malformedIssues" -> latest.put("output", "{\"approved\":true,\"issues\":[null]}");
+            case "conflictingConclusions" -> latest.put("output", "{\"approved\":true,\"issues\":[]}\n{\"approved\":false,\"issues\":[]}");
+            case "blockingIssue" -> latest.put("output", "{\"approved\":true,\"issues\":[{\"severity\":\"blocking\"}]}");
+            case "invalidated" -> ready.put("invalidatedEvidence", List.of(latest.get("id")));
+            default -> fail(defect);
+        }
+        map(ready, "review").put("output", latest.get("output"));
+        store.put("evidence", latest);
+        store.put("task", ready);
+        assertAcceptanceBlocked(taskId);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{\"approved\":true,\"issues\":[],\"decision\":\"reject\"}",
+        "{\"approved\":true,\"issues\":[],\"summary\":{\"approved\":false}}",
+        "{\"approved\":true,\"issues\":[{\"title\":\"style\",\"severity\":\"suggestion\",\"evidence\":\"app.js\",\"blocking\":true}]}",
+        "{\"approved\":true,\"issues\":[{\"title\":\"style\",\"severity\":\"suggestion\",\"evidence\":\"app.js\",\"location\":\"\"}]}",
+        "{\"approved\":true,\"issues\":[]}\n{\"approved\":false,\"issues\":[]}",
+        "{\"approved\":false,\"approved\":true,\"issues\":[]}",
+        "```json\n{\"approved\":true,\"issues\":[]}\n```\nChanges required",
+        "{\"approved\":true,\"issues\":[{}]}",
+        "{\"approved\":true,\"issues\":[{\"title\":\"missing check\",\"severity\":\"critical\",\"evidence\":\"app.js\"}]}",
+        "{\"approved\":true,\"issues\":[{\"title\":\"missing check\",\"severity\":\"blocking\",\"severity\":\"suggestion\",\"evidence\":\"app.js\"}]}",
+        "{\"approved\":true,\"issues\":[{\"title\":\" \",\"severity\":\"suggestion\",\"evidence\":\"app.js\"}]}",
+        "{\"approved\":true,\"issues\":[{\"title\":\"style\",\"severity\":\"suggestion\",\"evidence\":42}]}"
+    })
+    void ambiguousReviewCannotApproveTheTask(String output) throws Exception {
+        var task = reviewWithoutRepairs(output);
+        assertEquals("WAITING_INPUT", task.get("state"));
+        assertEquals("CHANGES_REQUESTED", map(task, "review").get("status"));
+        assertEquals(output, map(task, "review").get("output"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "```", "```json"})
+    void singleReviewWithAnEvidencedSuggestionCanBeAccepted(String fence) throws Exception {
+        String json = "{\"approved\":true,\"issues\":[{\"title\":\"style\",\"severity\":\"suggestion\",\"evidence\":\"app.js\"}]}";
+        var task = reviewWithoutRepairs(fence.isEmpty() ? json : fence + "\r\n" + json + "\r\n```");
+        assertEquals("AWAITING_ACCEPTANCE", task.get("state"));
+        assertEquals("style", objects(task.get("issues")).getFirst().get("title"));
+        assertEquals("COMPLETED", engine.action(str(task, "id"), "accept", obj()).get("state"));
+    }
+
+    @Test
+    void rejectedReviewRetainsBlockingIssuesAndLegacyTitles() throws Exception {
+        var task = reviewWithoutRepairs("{\"approved\":false,\"issues\":[{\"title\":\"missing check\",\"severity\":\"blocking\",\"evidence\":\"app.js\"},{\"title\":\"legacy issue\"}]}");
+        assertEquals("WAITING_INPUT", task.get("state"));
+        assertEquals(List.of(obj("title", "missing check", "severity", "blocking", "evidence", "app.js"), obj("title", "legacy issue")), task.get("issues"));
+    }
+
+    @Test
+    void detailedSuggestionPreservesTheReviewersVerificationInstructions() throws Exception {
+        var suggestion = obj("title", "naming", "severity", "suggestion", "location", "app.js:5", "reason", "unclear variable",
+            "evidence", "const n = 4", "impact", "readability", "suggestion", "use limit", "verification", "node check.js");
+        String output = new ObjectMapper().writeValueAsString(obj("approved", true, "summary", "checks passed", "issues", List.of(suggestion)));
+        var task = reviewWithoutRepairs(output);
+        assertEquals(List.of(suggestion), task.get("issues"));
+        assertEquals("COMPLETED", engine.action(str(task, "id"), "accept", obj()).get("state"));
+    }
+
+    private Map<String, Object> reviewWithoutRepairs(String output) throws Exception {
+        String taskId = str(task(16, 5), "id");
+        store.editTask(taskId, task -> task.put("repairRounds", 2), null, "");
+        doAnswer(invocation -> {
+            BooleanSupplier acquire = invocation.getArgument(8);
+            assertTrue(acquire.getAsBoolean());
+            completeModelResponse(acquire);
+            return success(output);
+        }).when(runtime).run(anyMap(), anyString(), anyString(), contains("kind=REVIEW"), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "approve", obj());
+        return await(taskId, Set.of("WAITING_INPUT", "AWAITING_ACCEPTANCE"));
+    }
+
+    @Test
+    void retryingOnlyTheReviewRetainsAllTwelveRequiredChecks() throws Exception {
+        List<String> commands = IntStream.rangeClosed(1, 12).mapToObj(index -> "node check-" + index + ".js").toList();
+        var task = catalog.createTask(obj("projectId", project.get("id"), "title", "review retry", "goal", "complete every check",
+            "mode", "LEAD", "routeId", route.get("id"), "contract", obj("scope", List.of("**"), "acceptance", List.of("sample works"), "commands", commands)));
+        String taskId = str(task, "id");
+        AtomicBoolean firstReview = new AtomicBoolean(true);
+        doAnswer(invocation -> {
+            BooleanSupplier acquire = invocation.getArgument(8);
+            assertTrue(acquire.getAsBoolean());
+            completeModelResponse(acquire);
+            if (firstReview.getAndSet(false)) return obj("status", "WAITING_INPUT", "exitCode", -1, "output", "review paused");
+            return success("{\"approved\":true,\"issues\":[]}");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), contains("kind=REVIEW"), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "approve", obj());
+        var paused = await(taskId, Set.of("WAITING_INPUT"));
+        assertEquals("review", paused.get("currentStage"));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        var evidence = objects(ready.get("evidence"));
+        assertEquals(2, evidence.stream().filter(item -> "REVIEW".equals(item.get("kind"))).count());
+        assertEquals(commands, evidence.stream().filter(item -> "VERIFICATION".equals(item.get("kind"))).map(item -> str(item, "command")).toList());
+        assertEquals("COMPLETED", engine.action(taskId, "accept", obj()).get("state"));
+    }
+
+    @Test
+    void missingOriginalDuringReviewPreventsReadyState() throws Exception {
+        doAnswer(invocation -> {
+            var check = store.list("evidence").stream().filter(item -> "VERIFICATION".equals(item.get("kind"))).findFirst().orElseThrow();
+            store.delete("evidence", str(check, "id"));
+            return directory.resolve("review").toString();
+        }).when(runtime).reviewCopy(anyString(), anyString(), anyString());
+        String taskId = str(task(16, 5), "id");
+        engine.action(taskId, "approve", obj());
+        var result = await(taskId, Set.of("FAILED", "AWAITING_ACCEPTANCE"));
+        assertEquals("FAILED", result.get("state"));
+        assertTrue(str(result, "error").contains("重新验证"));
+        assertFalse(result.containsKey("readyAt"));
+    }
+
+    @Test
+    void staleTaskApprovalCannotHideANewerRejectedReview() throws Exception {
+        String taskId = str(task(16, 5), "id");
+        engine.action(taskId, "approve", obj());
+        var approved = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        store.editTask(taskId, task -> task.put("repairRounds", 2), null, "");
+        doAnswer(invocation -> {
+            BooleanSupplier acquire = invocation.getArgument(8);
+            assertTrue(acquire.getAsBoolean());
+            completeModelResponse(acquire);
+            return success("{\"approved\":false,\"issues\":[]}");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "revalidate", obj());
+        engine.action(taskId, "resume", obj());
+        var rejected = await(taskId, Set.of("WAITING_INPUT"));
+        assertEquals(approved.get("version"), rejected.get("version"));
+        assertEquals("CHANGES_REQUESTED", map(rejected, "review").get("status"));
+        assertEquals("PASSED", objects(rejected.get("evidence")).getLast().get("status"));
+        store.editTask(taskId, task -> task.putAll(obj("state", "AWAITING_ACCEPTANCE", "review", approved.get("review"),
+            "evidence", approved.get("evidence"))), null, "");
+        assertAcceptanceBlocked(taskId);
+    }
+
+    private ApiException assertAcceptanceBlocked(String taskId) {
+        ApiException rejected = assertThrows(ApiException.class, () -> engine.action(taskId, "accept", obj()));
+        assertEquals(409, rejected.status());
+        assertTrue(rejected.getMessage().contains("重新验证"));
+        var task = store.get("task", taskId);
+        assertEquals("AWAITING_ACCEPTANCE", task.get("state"));
+        assertFalse(task.containsKey("acceptanceRecord"));
+        assertTrue(store.list("repositoryIntegrationCandidate").isEmpty());
+        return rejected;
+    }
+
     @Test
     void unknownVerificationCannotPassEvenWithZeroExitCode() throws Exception {
         when(runtime.verify(anyString(), anyString(), any(), any())).thenReturn(obj("status", "UNKNOWN", "exitCode", 0, "output", "child process still alive"));
@@ -537,6 +839,37 @@ class WorkbenchEngineTest {
         assertEquals("WAITING_INPUT", str(result, "state")); assertEquals(2, num(result, "repairRounds", -1));
         assertEquals("CHANGES_REQUESTED", str(map(result, "review"), "status"));
         assertEquals(3, objects(result.get("evidence")).stream().filter(item -> "REVIEW".equals(str(item, "kind"))).count());
+    }
+
+    @Test
+    void reviewSeparatesBaselineAndEarlierFailuresFromTheDeliveredVersion() throws Exception {
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(ignored -> switch (version.get()) {
+            case "version-1" -> obj("status", "FAILED", "exitCode", 1, "output", "historical baseline assertion");
+            case "version-2" -> obj("status", "FAILED", "exitCode", 1, "output", "previous implementation failure");
+            default -> success("all current checks passed");
+        });
+        String taskId = str(task(16, 5), "id");
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        assertEquals("FAILED", ready.get("baselineCheck"));
+        var checks = objects(ready.get("evidence")).stream()
+            .filter(item -> Set.of("BASELINE", "VERIFICATION").contains(item.get("kind"))).toList();
+        assertEquals(List.of("FAILED", "FAILED", "PASSED"), checks.stream().map(item -> item.get("status")).toList());
+        ArgumentCaptor<String> prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, times(4)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        String review = prompts.getAllValues().getLast();
+        assertTrue(review.contains("待审版本：version-3"));
+        assertTrue(review.contains("只读文件工具"));
+        assertTrue(review.contains("approved"));
+        assertTrue(review.contains("all current checks passed"));
+        assertFalse(review.contains("historical baseline assertion"));
+        assertFalse(review.contains("previous implementation failure"));
+        for (var check : checks) {
+            assertTrue(review.contains(str(check, "id")));
+            assertEquals(check, store.get("evidence", str(check, "id")));
+        }
+        assertEquals("COMPLETED", engine.action(taskId, "accept", obj()).get("state"));
     }
 
     @Test
@@ -867,6 +1200,28 @@ class WorkbenchEngineTest {
         assertEquals(releaseFailure, stopped.containsKey("pendingRepair"));
         assertEquals(2, map(stopped, "budget").get("usedCalls"));
         assertEquals(2, store.list("modelRequest").size());
+    }
+
+    @Test
+    void failedWriteReleaseClearsCancellationBeforeRootFinish() throws Exception {
+        String taskId = waitForUnsentRepair();
+        var pendingRepair = store.get("task", taskId).get("pendingRepair");
+        var lease = persistedWriteProtection(taskId);
+        store.editTask(taskId, task -> task.putAll(obj("state", "CANCELLED", "outcome", "CANCELLED")),
+            "STOPPED", "已收到取消回执，写入保护尚未释放");
+        var identity = WorkspaceWriteLedger.identity(lease);
+        when(runtime.releaseWorkspaceWrite(identity, "")).thenThrow(new IllegalStateException("missing release receipt"));
+
+        ReflectionTestUtils.invokeMethod(engine, "settleWorkspaceWrite", taskId);
+
+        verify(runtime).releaseWorkspaceWrite(identity, "");
+        var unknown = store.get("task", taskId);
+        assertEquals("UNKNOWN", unknown.get("state"));
+        assertNotEquals("CANCELLED", unknown.get("outcome"));
+        assertEquals(pendingRepair, unknown.get("pendingRepair"));
+        var protection = store.get("workspaceWriteLease", str(lease, "id"));
+        assertEquals("UNKNOWN", protection.get("state"));
+        assertFalse(bool(protection, "protectionReleased", true));
     }
 
     @Test

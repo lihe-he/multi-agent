@@ -257,6 +257,47 @@ class WorkspaceRuntimeContextCompactionTest {
     }
 
     @Test
+    void escapedReadFileAtByteLimitReachesTheModelIntactBeforeCompaction() throws Exception {
+        Path workspace = Files.createDirectories(temporary.resolve("escaped-read-workspace"));
+        String content = "\"".repeat(255_994) + "TAIL42";
+        Files.writeString(workspace.resolve("review.txt"), content);
+        Map<String, Object> read = Map.of("id", "read-review", "type", "function", "function",
+            Map.of("name", "read_file", "arguments", "{\"path\":\"review.txt\"}"));
+        List<Map<String, Object>> httpInputs = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            try {
+                httpInputs.add(json.readValue(exchange.getRequestBody(), new TypeReference<>() { }));
+                Map<String, Object> message = switch (httpInputs.size()) {
+                    case 1 -> Map.of("role", "assistant", "tool_calls", List.of(read));
+                    case 2 -> Map.of("role", "assistant", "content", json.writeValueAsString(validSummary("request-1")));
+                    default -> Map.of("role", "assistant", "content", "Task completed");
+                };
+                byte[] body = json.writeValueAsBytes(Map.of("choices", List.of(Map.of("message", message))));
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            } finally {
+                exchange.close();
+            }
+        });
+        server.start();
+        try {
+            ObservedCalls observed = new ObservedCalls();
+            Map<String, Object> result = runtime().run(route(server), "fixture-key", workspace.toString(), "Review the complete file", true,
+                List.of("**"), () -> false, ignored -> {}, observed);
+            assertEquals("SUCCEEDED", result.get("status"), result.toString());
+            assertEquals("CONTEXT_COMPACTION", observed.inputs.get(1).get("requestKind"));
+            Map<String, Object> tool = messages(httpInputs.get(1)).get(3);
+            assertEquals("read-review", tool.get("tool_call_id"));
+            String receipt = tool.get("content").toString();
+            assertTrue(receipt.contains("TAIL42"), "JSON escaping must not truncate the end of a confirmed read");
+            assertEquals(content, json.readTree(receipt).path("content").asText());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void inboxCrossingSoftLimitCompactsBeforeTheNextOrdinaryRequestAndPreservesPendingMessages() throws Exception {
         Path workspace = Files.createDirectories(temporary.resolve("inbox-byte-limit-workspace"));
         String oldResponseContent = "old-large-turn-" + "x".repeat(900_000);

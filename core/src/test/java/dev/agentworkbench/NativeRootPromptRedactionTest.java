@@ -133,10 +133,19 @@ class NativeRootPromptRedactionTest {
             if ("REVIEW".equals(kind)) {
                 assertTrue(prompt.contains("最终差异（先于实现者说明）：\n" + ("API".equals(selectedEngine) ? DIFF : catalog.redact(DIFF))));
                 JsonNode verification = jsonSection(prompt, "平台独立验证证据：\n");
-                assertTrue(verification.size() >= 2);
+                assertEquals(1, verification.size());
                 for (JsonNode evidence : verification) {
+                    assertEquals("VERIFICATION", evidence.path("kind").asText());
+                    assertEquals(map(map(input, "task"), "verification").get("version"), evidence.path("version").asText());
                     assertEquals(expected, evidence.path("fixtureCredential").asText());
                     assertEquals(expectedEvidenceDetails, evidence.path("fixtureNested"));
+                }
+                JsonNode history = jsonSection(prompt, "基线和历史检查摘要（仅供归因，原始输出按证据编号保存在账本）：\n");
+                assertEquals("BASELINE", history.get(0).path("kind").asText());
+                for (JsonNode item : history) {
+                    assertTrue(item.hasNonNull("id"));
+                    assertFalse(item.has("output"));
+                    assertFalse(item.has("fixtureCredential"));
                 }
             }
             if ("REPAIR".equals(kind)) {

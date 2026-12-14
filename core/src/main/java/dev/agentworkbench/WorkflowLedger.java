@@ -35,21 +35,26 @@ final class WorkflowLedger {
     Map<String, Object> start(String taskId, String rootVersion) {
         synchronized (store) {
             Map<String, Object> task = store.get("task", taskId), snapshot = map(task, "workflow");
-            requireTask(task); catalog.binding(snapshot, str(objects(map(snapshot, "dsl").get("nodes")).getFirst(), "id"));
+            List<Map<String, Object>> fixedNodes = objects(map(snapshot, "dsl").get("nodes"));
+            requireTask(task);
+            if (fixedNodes.isEmpty()) throw new ApiException(409, "任务固定流程缺少节点，请保留原内容核对");
+            catalog.binding(snapshot, str(fixedNodes.getFirst(), "id"));
             Map<String, Object> current = store.find("workflowRun", str(task, "workflowRunId"));
             if (current != null && !bool(task, "workflowRestartRequested", false)) {
                 requireInput(task, current);
                 if (!rootVersion.equals(str(current, "rootVersion"))) throw new ApiException(409, "根现场已变化，原节点输入不能复用；请明确重新开始流程并保留原记录");
                 if ("UNKNOWN".equals(str(current, "state"))) throw new ApiException(409, "原流程有未确认结果，请核对后明确重新开始流程");
+                WorkflowDsl.requireIndependentProposals(fixedNodes, 409);
                 current.putAll(obj("state", str(current, "baseWorkspace").isBlank() ? "PREPARING" : "RUNNING", "resumedAt", now()));
                 store.commitRecords(Map.of("workflowRun", List.of(current)), taskId, "WORKFLOW_RESUMED", "核对原输入和根版本，保留完成节点与累计预算");
                 return current;
             }
             if (current != null && store.list("workflowNodeAttempt").stream().anyMatch(attempt -> str(current, "id").equals(str(attempt, "workflowRunId")) && !attempt.containsKey("endedAt"))) throw new ApiException(409, "原流程仍有未发布停止边界的节点，不能建立新代次");
+            WorkflowDsl.requireIndependentProposals(fixedNodes, 409);
             int generation = store.list("workflowRun").stream().filter(run -> taskId.equals(str(run, "taskId"))).mapToInt(run -> num(run, "generation", 0)).max().orElse(0) + 1;
             if (generation > 1024) throw new ApiException(409, "流程代次达到保留上限，请保留原任务并创建新任务");
             Map<String, Object> nodes = new LinkedHashMap<>();
-            for (Map<String, Object> node : objects(map(snapshot, "dsl").get("nodes"))) nodes.put(str(node, "id"), obj("state", "PENDING", "attempt", 0));
+            for (Map<String, Object> node : fixedNodes) nodes.put(str(node, "id"), obj("state", "PENDING", "attempt", 0));
             Map<String, Object> run = obj("id", id(), "protocolVersion", 1, "taskId", taskId, "projectId", task.get("projectId"),
                 "sessionId", task.getOrDefault("sessionId", ""), "generation", generation, "state", "PREPARING", "createdAt", now(),
                 "definitionId", snapshot.get("definitionId"), "definitionVersion", snapshot.get("version"), "definitionDigest", snapshot.get("digest"),
@@ -82,6 +87,7 @@ final class WorkflowLedger {
             if (Set.of("SUCCEEDED", "UNKNOWN").contains(str(state, "state")) || LIVE.contains(str(state, "state"))) throw new ApiException(409, "原节点已完成、结果未知或仍在执行，不能重新派发");
             List<Map<String, Object>> fixedNodes = objects(map(map(task, "workflow"), "dsl").get("nodes"));
             Map<String, Map<String, Object>> fixedById = WorkflowDsl.byId(fixedNodes);
+            WorkflowDsl.requireIndependentProposals(fixedNodes, 409);
             if (!fixedById.containsKey(str(node, "id")) || !WorkflowDsl.order(fixedNodes).stream().filter(WorkflowDsl.ancestors(str(node, "id"), fixedById)::contains).toList().equals(ancestors)) throw new ApiException(409, "节点祖先来源不属于固定流程");
             for (String dependency : strings(node.get("dependencies"))) if (!"SUCCEEDED".equals(str(map(map(workflow, "nodes"), dependency), "state"))) throw new ApiException(409, "节点依赖尚未成功");
             int active = (int) store.list("agentRun").stream().filter(run -> str(task, "id").equals(str(run, "taskId")) && LIVE.contains(str(run, "state"))).count();
@@ -89,7 +95,7 @@ final class WorkflowLedger {
             if (active >= maximum) throw new CapacityUnavailable();
             if (!BudgetPolicy.acquire(new LinkedHashMap<>(map(task, "budget")), false)) throw new DevelopmentUnavailable();
             Map<String, Object> binding = catalog.binding(map(task, "workflow"), str(node, "id")), actor = map(binding, "actor"), route = map(binding, "routeSnapshot");
-            Map<String, Object> declared = WorkflowDsl.byId(objects(map(map(task, "workflow"), "dsl").get("nodes"))).get(str(node, "id"));
+            Map<String, Object> declared = fixedById.get(str(node, "id"));
             if (declared == null || !WorkflowDsl.digest(declared, mapper).equals(WorkflowDsl.digest(node, mapper))) throw new ApiException(409, "节点内容不属于任务固定流程");
             if (!catalog.actorAvailable(str(actor, "id"), str(task, "projectId"))) throw new ApiException(409, "节点职责已停用或项目归属变化");
             boolean nativeCli = !"API".equals(str(route, "engine"));

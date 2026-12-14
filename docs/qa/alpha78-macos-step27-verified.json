@@ -1,0 +1,128 @@
+{
+  "version": "0.2.0-alpha.78",
+  "headSha": "a3de73aea995ca8a4b75f08b73c9ed39461c38aa",
+  "runId": 49194364060,
+  "attempt": 1,
+  "jobId": 151336726052,
+  "step": 27,
+  "githubPage": {
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/49194364060",
+    "capturedAt": "2026-12-14T04:31:26.412Z",
+    "bytes": 187686,
+    "sha256": "e96ed8560378c1cfb5c55759bde009736540053c2dcb3eb9160585032c2edb14"
+  },
+  "artifact": {
+    "name": "evidence-macos-latest",
+    "artifactId": 16712691613,
+    "publicDownload": "https://nightly.link/lihe-he/multi-agent/actions/runs/49194364060/evidence-macos-latest.zip",
+    "capturedAt": "2026-12-14T04:31:53.085Z",
+    "bytes": 135628642,
+    "sha256": "eaf9926c7e5da88ceddfd47ff0c5091dcef1b2145c5ad99d289202dc5bf2d631",
+    "githubDigestVerified": true
+  },
+  "files": [
+    {
+      "file": ".runtime/model-request-leases-2Z2G7O/reports/output-manifest.json",
+      "bytes": 6344,
+      "sha256": "8c117b7c0020504ef5cfd40ef0b6ffc18738481e1aafc84f0da5a1cd95a6cb25"
+    },
+    {
+      "file": ".runtime/model-request-leases-2Z2G7O/reports/receipt.json",
+      "bytes": 85991,
+      "sha256": "83c6ca788dbf44ccb7577930240a94b303b9ced5cc89e5072e85bd93fa963a26"
+    },
+    {
+      "file": ".runtime/model-request-leases-2Z2G7O/reports/failure-at-catch.json",
+      "bytes": 7622,
+      "sha256": "345274b30a660474bfad22e789d6f59068071fffc339fb8bc773b2cdf8eeebff"
+    },
+    {
+      "file": ".runtime/model-request-leases-2Z2G7O/reports/input-model-request-leases-smoke.mjs",
+      "bytes": 52308,
+      "sha256": "71e86701fa084c78f8a0d03c6d2e910cfb4a41bc9db3a25dff6e4e28322556bb"
+    },
+    {
+      "file": ".runtime/model-request-leases-2Z2G7O/reports/original-unknowns-1440.json",
+      "bytes": 7386,
+      "sha256": "3f0a8524d02c3bc8732c0a207b829da88532b0d863980e315b36c6770cb712f8"
+    },
+    {
+      "file": ".runtime/model-request-leases-2Z2G7O/reports/two-unknowns-and-global-model-wait.json",
+      "bytes": 317094,
+      "sha256": "b75c306105f2deb545ea45387fcf0a613093aca7385175d239c40074235ed95b"
+    },
+    {
+      "file": ".runtime/model-request-leases-2Z2G7O/reports/failure-before-cleanup.json",
+      "bytes": 503540,
+      "sha256": "2cb032ca60eac6facec035bc26e80e86f892790eb3c29d0b78b0b2fe3627fb01"
+    },
+    {
+      "file": ".runtime/model-request-leases-2Z2G7O/reports/browser-before-cleanup.png",
+      "bytes": 784305,
+      "sha256": "e28096ec65e9fd834af3e2eb12a37de98163e717206fa16c2fb2b31bc1aeb59e"
+    }
+  ],
+  "observation": {
+    "phase": "production original-task explicit reconciliation",
+    "failedAt": "2026-12-14T02:45:48.208Z",
+    "errorType": "Error",
+    "errorMessage": "expect(locator).toBeVisible() failed. Expected: visible. Received: hidden. Timeout: 5000ms.",
+    "driverPositions": [
+      "tools/model-request-leases-smoke.mjs:226:89",
+      "tools/model-request-leases-smoke.mjs:342:92"
+    ],
+    "passedChecks": [
+      "Production Jar and original independent Worker served authenticated bounded persisted reservation diagnostics",
+      "A fully received request with no response retained its original remote lease and budget; another route completed and released all three normal request pairs",
+      "The same route waited as one full aggregate without partial grants or model budget; cancellation removed only its own request",
+      "Two original UNKNOWN requests occupied the global model limit; a free third route still waited atomically and cancelled without HTTP or budget",
+      "The production resource page read both immutable request and paired grant sources at 1440 and 430 pixels with no release controls",
+      "The identical DATA_DIR restored exact remote identities and original UNKNOWN facts after natural shutdown, without local process leases or old HTTP replay",
+      "Missing, duplicate, cross-task, stale-version and mismatched request confirmations were rejected before changing original effects, writers, requests or remote capacity"
+    ],
+    "fixtureErrorCount": 0,
+    "pageErrorCount": 0,
+    "calls": [
+      {
+        "marker": "UNKNOWN_A",
+        "stage": "INVESTIGATE"
+      },
+      {
+        "marker": "OTHER_ROUTE",
+        "stage": "INVESTIGATE"
+      },
+      {
+        "marker": "OTHER_ROUTE",
+        "stage": "IMPLEMENT"
+      },
+      {
+        "marker": "OTHER_ROUTE",
+        "stage": "REVIEW"
+      },
+      {
+        "marker": "UNKNOWN_B",
+        "stage": "INVESTIGATE"
+      }
+    ],
+    "coreCount": 2,
+    "naturalStops": true,
+    "jarUnchanged": true,
+    "sourcesUnchanged": true,
+    "webUnchanged": true,
+    "target": "The original local process lease ID inside the UNKNOWN_A reservation card, under the historical local process grant disclosure.",
+    "failedScreenshotWidth": 1440,
+    "failureBeforeCleanup": {
+      "unknownReservations": 2,
+      "identicalToBeforeRestart": true,
+      "differentCoreSessions": true,
+      "reservationListTruncated": false,
+      "issues": 0,
+      "browserReservationGETsAcrossBothCores": 5,
+      "browserPosts": 0
+    }
+  },
+  "limitations": [
+    "The public GitHub annotation only reported exit code 1. The assertion, original lease comparison and screenshot dimensions are verified against the published artifact SHA-256 and its internal manifest.",
+    "The original error shows that matching content stayed hidden. The artifact does not identify the browser event that left the content hidden."
+  ]
+}

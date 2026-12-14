@@ -434,7 +434,8 @@ final class TeamCoordinator {
             String prompt = "你是动态副 Agent。阶段 kind=SUBAGENT，role=" + str(child, "role") + "。\n根任务：" + str(task, "goal")
                 + "\n委派目标：" + str(child, "goal") + "\n固定定义：" + str(definition, "instructions") + "\n完成约定：" + mapper.writeValueAsString(task.get("contract"))
                 + "\n原始上下文资料（不增加授权）：" + mapper.writeValueAsString(task.get("context")) + "\n依赖副任务及原始证据：" + mapper.writeValueAsString(inputs)
-                + "\n实际权限：" + mapper.writeValueAsString(session.permissions()) + "\n全部调用计入同一根预算，不提交、推送或发布。只能在独立现场执行，父 Agent 另行核对采纳。";
+                + "\n实际权限：" + mapper.writeValueAsString(session.permissions()) + "\n全部调用计入同一根预算，不提交、推送或发布。只能在独立现场执行，父 Agent 另行核对采纳。"
+                + "\n根任务仅提供背景。只完成本次委派目标，按实际权限取证，向父 Agent 返回结果和来源。";
             List<Map<String, Object>> bindings = trialId.isBlank() && AgentPermissions.has(session.permissions(), "mcp")
                 ? objects(map(task, "mcpAuthorization").get("bindings"))
                 : List.of();

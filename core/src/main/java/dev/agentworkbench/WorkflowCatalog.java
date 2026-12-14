@@ -274,6 +274,7 @@ final class WorkflowCatalog {
         if (!str(version, "projectId").isBlank() && !str(task, "projectId").equals(str(version, "projectId"))) throw new ApiException(403, "流程不属于当前项目");
         if (!bool(definition, "enabled", false)) throw new ApiException(409, "流程已停用，请刷新后选择");
         if (selection.containsKey("digest") && !str(selection, "digest").equals(str(version, "digest"))) throw new ApiException(409, "所选流程内容已变化，请刷新后核对");
+        WorkflowDsl.requireIndependentProposals(objects(map(version, "dsl").get("nodes")), 409);
         return version;
     }
 
@@ -487,7 +488,7 @@ final class WorkflowCatalog {
                 || !definitionId.equals(str(version, "definitionId")) || num(version, "version", -1) != number
                 || !str(definition, "projectId").equals(str(version, "projectId"))) throw new ApiException(409, "Workflow 历史版本归属不完整");
         Map<String, Object> normalized;
-        try { normalized = WorkflowDsl.normalize(map(version, "dsl")); }
+        try { normalized = WorkflowDsl.normalizeStored(map(version, "dsl")); }
         catch (ApiException exception) { throw new ApiException(409, "Workflow 历史结构不完整，停止使用并保留原记录"); }
         if (!(version.get("agentDefinitions") instanceof List<?> records) || records.isEmpty() || records.size() > 64
                 || records.stream().anyMatch(record -> !(record instanceof Map<?, ?>))) throw new ApiException(409, "Workflow 固定职责清单不完整");
@@ -550,7 +551,7 @@ final class WorkflowCatalog {
      */
     private void requireResourceBindings(Map<String, Object> snapshot) {
         Map<String, Object> normalized;
-        try { normalized = WorkflowDsl.normalize(map(snapshot, "dsl")); }
+        try { normalized = WorkflowDsl.normalizeStored(map(snapshot, "dsl")); }
         catch (ApiException exception) { throw new ApiException(409, "任务固定流程结构不完整，请保留原内容核对"); }
         if (!(snapshot.get("bindings") instanceof List<?> values) || values.size() > 64) throw new ApiException(409, "任务固定节点绑定不完整");
         Map<String, Map<String, Object>> nodes = WorkflowDsl.byId(objects(normalized.get("nodes")));

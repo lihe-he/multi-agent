@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -453,10 +454,12 @@ public class WorkbenchCatalog {
         List<String> acceptance = strings(requested.get("acceptance")).stream().filter(item -> !item.isBlank()).toList();
         List<String> commands = strings(requested.get("commands")).stream().filter(item -> !item.isBlank()).toList();
         List<String> scope = contractScope(requested);
+        List<String> reviewFiles = reviewFiles(requested, route);
         if (acceptance.isEmpty() || commands.isEmpty()) { throw new ApiException(400, "请至少填写一项验收条件和一条必要验证命令"); }
         if (acceptance.size() > 30 || commands.size() > 12) { throw new ApiException(400, "完成约定过大，请拆分任务"); }
         Map<String, Object> contract = obj("id", id(), "version", 1, "scope", scope, "acceptance", acceptance, "commands", commands,
             "permissions", CONTRACT_PERMISSIONS, "createdAt", now(), "confirmed", false);
+        if (!reviewFiles.isEmpty()) contract.put("reviewFiles", reviewFiles);
         int max = num(map(body, "budget"), "maxCalls", 128), reserve = num(map(body, "budget"), "reserveCalls", 6);
         if (max < 2 || max > 1000 || reserve < 1 || reserve >= max) { throw new ApiException(400, "调用上限应为 2 至 1000，验证预留必须大于 0 且小于总额度"); }
         String mode = str(body, "mode").toUpperCase(), reason = "由用户指定协作模式";
@@ -518,6 +521,33 @@ public class WorkbenchCatalog {
         }
         if (values.size() > 100) throw new ApiException(400, "完成约定过大，请拆分任务");
         return values.isEmpty() ? List.of("**") : AgentPermissions.scope(values);
+    }
+
+    /**
+     * 独立审查文件是根 API 路由可选的精确相对路径，不扩展任务读取授权。
+     */
+    static List<String> reviewFiles(Map<String, Object> contract, Map<String, Object> route) {
+        if (contract == null || !contract.containsKey("reviewFiles")) return List.of();
+        Object raw = contract.get("reviewFiles");
+        if (!(raw instanceof List<?> values)) throw new ApiException(400, "审查必读文件必须为相对路径清单");
+        if (values.isEmpty()) return List.of();
+        if (route == null || !"API".equals(str(route, "engine"))) throw new ApiException(400, "审查必读文件只支持根 API 路由");
+        if (values.size() > 12) throw new ApiException(400, "审查必读文件不能超过 12 项");
+        Set<String> paths = new LinkedHashSet<>();
+        for (Object value : values) {
+            if (!(value instanceof String path) || path.isBlank() || path.length() > 300
+                    || !path.equals(path.strip()) || path.indexOf('\\') >= 0 || path.indexOf(':') >= 0
+                    || path.codePoints().anyMatch(Character::isISOControl)
+                    || path.indexOf('*') >= 0 || path.indexOf('?') >= 0
+                    || SourceSnapshotCapture.sensitive(path)) {
+                throw new ApiException(400, "审查必读文件路径无效");
+            }
+            for (String part : path.split("/", -1)) {
+                if (part.isEmpty() || part.equals(".") || part.equals("..")) throw new ApiException(400, "审查必读文件必须为项目内精确文件路径");
+            }
+            if (!paths.add(path)) throw new ApiException(400, "审查必读文件路径不能重复");
+        }
+        return List.copyOf(paths);
     }
 
     Map<String, Object> workflowReadiness(Map<String, Object> body) {

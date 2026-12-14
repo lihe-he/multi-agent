@@ -228,6 +228,113 @@ class WorkflowReflectionGateTest {
     }
 
     @Test
+    void legacyTaskWaitsForCorrectedInputsBeforeAnyDispatchAndPreservesItsSnapshot() throws Exception {
+        Map<String, Object> first = node("first", false, 2, List.of());
+        first.put("kind", "PROPOSAL");
+        Map<String, Object> second = node("second", false, 2, List.of("first"));
+        second.put("kind", "PROPOSAL");
+        second.put("inputs", List.of("goal"));
+        String taskId = str(createTask(List.of(first, second), 16, 4), "id");
+        Map<String, Object> task = store.get("task", taskId);
+        Map<String, Object> snapshot = map(task, "workflow");
+        Map<String, Object> selection = obj("definitionId", snapshot.get("definitionId"), "version", snapshot.get("version"),
+            "digest", snapshot.get("digest"), "rootRouteVersion", rootRoute.get("version"), "allowedRouteVersions", obj());
+        Map<String, Object> dsl = map(snapshot, "dsl");
+        objects(dsl.get("nodes")).getLast().put("inputs", List.of("first:result"));
+        snapshot.put("digest", catalog.workflows().digest(dsl, objects(snapshot.get("agentDefinitions"))));
+        snapshot.put("snapshotDigest", catalog.workflows().snapshotDigest(snapshot));
+        store.put("task", task);
+
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> waiting = awaitTask(taskId, Set.of("WAITING_INPUT", "AWAITING_ACCEPTANCE"));
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        assertTrue(str(waiting, "error").contains("独立提案"));
+        assertEquals(snapshot, waiting.get("workflow"));
+        assertTrue(store.list("workflowRun").isEmpty());
+        assertTrue(store.list("workflowNodeAttempt").isEmpty());
+        assertTrue(store.list("modelRequest").isEmpty());
+        assertEquals(0, calls.get());
+
+        engine.action(taskId, "workflow-restart", obj("selection", selection, "expectedSnapshotDigest", snapshot.get("snapshotDigest"),
+            "expectedRunId", "", "expectedVersion", runtime.fingerprint(str(waiting, "workspace")), "note", "已核对独立提案的输入"));
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> settled = awaitTask(taskId);
+        assertEquals(snapshot, objects(settled.get("workflowHistory")).getFirst().get("snapshot"));
+        assertEquals(1, store.list("workflowRun").size());
+        assertEquals(2, store.list("workflowNodeAttempt").size());
+    }
+
+    @Test
+    void synthesisAuditsRelayedProposalsOnceAndKeepsIndirectEvidenceLocalOnRetry() throws Exception {
+        Map<String, Object> first = node("first", false, 2, List.of());
+        Map<String, Object> second = node("second", false, 2, List.of("first"));
+        second.put("inputs", List.of());
+        Map<String, Object> excluded = node("excluded", false, 2, List.of());
+        for (Map<String, Object> proposal : List.of(first, second, excluded)) {
+            proposal.put("kind", "PROPOSAL");
+        }
+        Map<String, Object> left = node("left", false, 2, List.of("first"));
+        left.put("kind", "CRITIQUE");
+        left.put("outputs", List.of("objections"));
+        Map<String, Object> right = node("right", false, 2, List.of("first", "second"));
+        right.put("kind", "CRITIQUE");
+        Map<String, Object> synthesis = node("synthesis", false, 2, List.of("left", "right", "excluded"));
+        synthesis.put("kind", "SYNTHESIS");
+        synthesis.put("inputs", List.of("objections", "right:result"));
+
+        AtomicInteger followups = new AtomicInteger();
+        fixture.set((prompt, results, tools) -> {
+            if (prompt.contains("阶段 kind=REVIEW")) return answer("{\"approved\":true,\"issues\":[]}");
+            if (prompt.contains("阶段 kind=PROPOSAL")) return answer("proposal-private-text");
+            if (prompt.contains("阶段 kind=CRITIQUE")) return answer("distinct-objection");
+            if (!prompt.contains("【反思核查轮次】")) return answer("汇总两份质疑意见");
+            if (followups.incrementAndGet() == 1) return answer("需要复核 " + WorkflowReflectionGate.UNVERIFIED_MARKER);
+            return answer("同一猜测被重复转述，保留分歧和未决项。");
+        });
+        String taskId = str(createTask(List.of(synthesis, left, right, first, second, excluded), 32, 4), "id");
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> waiting = awaitTask(taskId, Set.of("WAITING_INPUT", "AWAITING_ACCEPTANCE"));
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        engine.action(taskId, "resume", obj());
+        assertEquals(waiting.get("workflowRunId"), awaitTask(taskId).get("workflowRunId"));
+
+        List<Map<String, Object>> attempts = store.list("workflowNodeAttempt");
+        assertEquals(7, attempts.size());
+        Map<String, Map<String, Object>> sources = new LinkedHashMap<>();
+        for (Map<String, Object> attempt : attempts) {
+            if (!"synthesis".equals(str(attempt, "nodeId"))) sources.put(str(attempt, "nodeId"), attempt);
+        }
+        assertEquals(5, sources.size());
+        assertTrue(map(sources.get("second"), "inputs").isEmpty());
+        List<Map<String, Object>> summaries = attempts.stream().filter(attempt -> "synthesis".equals(str(attempt, "nodeId"))).toList();
+        assertEquals(2, summaries.size());
+        assertEquals(Set.of("WAITING_INPUT", "SUCCEEDED"), Set.of(str(summaries.getFirst(), "state"), str(summaries.getLast(), "state")));
+        for (Map<String, Object> attempt : summaries) {
+            assertEquals(Set.of("objections", "right:result"), map(attempt, "inputs").keySet());
+            Map<String, Object> reflection = map(store.get("evidence", str(attempt, "evidenceId")), "reflection");
+            assertEquals("DUPLICATE_PROPOSAL_ECHO_UNADDRESSED", reflection.get("reason"));
+            assertEquals(1, reflection.get("passes"));
+            Map<String, Object> audit = map(reflection, "ancestorAudit");
+            assertEquals(4, audit.get("validatedAncestorCount"));
+            assertEquals(2, audit.get("proposalNodeCount"));
+            assertEquals(1, audit.get("distinctProposalOutputCount"));
+            assertEquals("UNVERIFIED", audit.get("independentSupportStatus"));
+            assertEquals(List.of(sources.get("first").get("evidenceId"), sources.get("second").get("evidenceId")), audit.get("proposalEvidenceIds"));
+        }
+        List<String> summaryPrompts = prompts.stream().filter(prompt -> prompt.contains("阶段 kind=SYNTHESIS")).toList();
+        assertEquals(4, summaryPrompts.size());
+        for (String prompt : summaryPrompts) {
+            assertTrue(prompt.contains("distinct-objection"));
+            assertTrue(prompt.contains("UNVERIFIED"));
+            assertFalse(prompt.contains("proposal-private-text"));
+            for (String id : List.of("first", "second", "excluded")) {
+                assertFalse(prompt.contains(str(sources.get(id), "id")));
+                assertFalse(prompt.contains(str(sources.get(id), "evidenceId")));
+            }
+        }
+    }
+
+    @Test
     void executesReflectNodeWithControlledFollowupAndPersistsStateMachineSummary() throws Exception {
         List<Map<String, Object>> nodes = List.of(
             obj("id", "proposal-one", "kind", "PROPOSAL", "title", "独立提案", "role", "researcher",

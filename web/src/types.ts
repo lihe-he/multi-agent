@@ -32,7 +32,7 @@ export interface Task {
   id: string; projectId: string; sessionId?: string; title: string; goal: string; mode: string; modeReason?: string;
   state: string; outcome?: string; createdAt?: string; updatedAt?: string; routeId?: string;
   routeSnapshot?: Route;
-  contract?: { scope?: string[]; acceptance?: string[]; commands?: string[] };
+  contract?: { scope?: string[]; acceptance?: string[]; commands?: string[]; reviewFiles?: string[] };
   budget?: { maxCalls?: number; reserveCalls?: number; usedCalls?: number; committedCalls?: number; developmentAvailable?: number };
   repairRounds?: number;
   pendingRepair?: { stage: string; trigger: 'verify' | 'review'; inputVersion: string; repairEvidenceCount: number; inputDigest: string };

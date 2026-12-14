@@ -7,6 +7,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
@@ -44,7 +45,7 @@ class RootDispatchEngineTest {
         when(runtime.inspect(anyString())).thenReturn(obj("path", source.toString(), "head", "base", "branch", "main", "dirty", false));
         when(runtime.prepare(anyString(), anyString(), anyBoolean())).thenAnswer(ignored -> { prepared.incrementAndGet(); return obj("workspace", workspace.toString(), "baseline", "base", "version", "v1"); });
         when(runtime.fingerprint(anyString())).thenReturn("v1"); when(runtime.diff(anyString())).thenReturn("");
-        when(runtime.reviewCopy(anyString(), anyString(), anyString())).thenReturn(workspace.toString());
+        when(runtime.reviewCopy(anyString(), anyString(), anyString())).thenReturn(directory.resolve("独立审查").toString());
         when(runtime.verify(anyString(), anyString(), any(), any())).thenReturn(result("verified"));
         when(runtime.run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any())).thenAnswer(invocation -> {
             BooleanSupplier acquire = invocation.getArgument(8); if (!acquire.getAsBoolean()) return obj("status", "FAILED", "exitCode", -1);
@@ -200,8 +201,24 @@ class RootDispatchEngineTest {
         engine = new WorkbenchEngine(store, catalog, runtime, new ResourceManager(), new ObjectMapper(), null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null); String taskId = task();
         TaskDispatchQueue queue = new TaskDispatchQueue(store); Map<String, Object> action = queue.enqueue(taskId, "USER_APPROVAL", task -> map(task, "contract").put("confirmed", true));
         queue.claim(str(action, "id"), 1, ignored -> {});
-        store.editTask(taskId, task -> task.putAll(obj("state", "AWAITING_ACCEPTANCE", "workspace", directory.resolve("任务 现场").toString(), "version", "v1",
-            "verification", obj("status", "PASSED", "version", "v1"), "review", obj("status", "APPROVED", "version", "v1"))), null, "");
+        String workspace = directory.resolve("任务 现场").toString();
+        String copy = directory.resolve("独立审查").toString();
+        String output = "{\"approved\":true,\"issues\":[]}";
+        store.editTask(taskId, task -> task.put("workspace", workspace), null, "");
+        ExecutionWorker worker = assertInstanceOf(ExecutionWorker.class, ReflectionTestUtils.getField(engine, "executionWorker"));
+        String checkId = str(store.beginOperation(taskId, "verify", "VERIFICATION", "node verify.mjs"), "id");
+        worker.dispatch(checkId, workspace, obj("version", "v1"));
+        worker.evidence(taskId, checkId, obj("id", id(), "stage", "verify", "kind", "VERIFICATION", "version", "v1", "resultVersion", "v1",
+            "command", "node verify.mjs", "environment", obj("workspace", workspace), "status", "PASSED", "exitCode", 0));
+        var stage = obj("id", "review", "kind", "REVIEW", "role", "reviewer", "readOnly", true);
+        String runId = str(store.queueAgentRun(taskId, stage, copy, "v1", true), "id");
+        String reviewId = str(store.beginOperation(taskId, "review", "REVIEW", copy, runId), "id");
+        worker.dispatch(reviewId, copy, obj("version", "v1"));
+        worker.evidence(taskId, reviewId, obj("id", id(), "stage", "review", "kind", "REVIEW", "version", "v1", "inputVersion", "v1",
+            "resultVersion", "v1", "reviewWorkspace", copy, "independent", true, "status", "PASSED", "exitCode", 0, "output", output));
+        store.finishAgentRun(runId, "SUCCEEDED", "独立审查已返回");
+        store.editTask(taskId, task -> task.putAll(obj("state", "AWAITING_ACCEPTANCE", "version", "v1",
+            "verification", obj("status", "PASSED", "version", "v1"), "review", obj("status", "APPROVED", "version", "v1", "workspace", copy, "output", output))), null, "");
         WorkbenchController controller = new WorkbenchController(store, catalog, engine, runtime, new ResourceManager(), new PlanValidator(), new ObjectMapper(), null);
         assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "accept", obj())).status());
         assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "revalidate", obj())).status());

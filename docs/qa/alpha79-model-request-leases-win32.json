@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0-alpha.79",
+  "platform": "win32",
+  "scope": "PRODUCTION_JAR_WORKER_LOCAL_MODEL_HTTP_AND_PRODUCTION_WEB",
+  "recordedAt": "2026-12-14T08:49:59.772Z",
+  "status": "passed",
+  "checkedAt": "2026-12-14T08:50:53.790565+00:00",
+  "environment": {
+    "browser": "chromium",
+    "playwright": "1.64.1",
+    "node": "24.18.0",
+    "java": "21.0.13+9",
+    "preserveQa": true
+  },
+  "inputs": {
+    "jar": {
+      "bytes": 45460540,
+      "sha256": "7998ca2d51d0283dcdbf333c18d487711979a607806bd11d0f4757fa97f570e1"
+    },
+    "driverSha256": "8a6ab607f636174146e3151bafcd85d256db92eebbf722d35e87d84c69708a87",
+    "packageReceiptSha256": "913acd198426bc6ff1d88e74f5bddb42630cca25fb12844b7d743d490d6f75ee",
+    "webVerificationSha256": "f9f93fd805c22b091b811ca7c805de23bde48c8dee13db5d6bdaf5f5c4010574",
+    "verifiedPackageInputs": 353,
+    "verifiedSourceFiles": 266,
+    "verifiedProductionWebFiles": 20,
+    "webIndexSha256": "8e453d801e45d9f5df51ac2b5b4f07a86dcbf352d780e3870e61410afff69736",
+    "jarUnchanged": true,
+    "webUnchanged": true,
+    "sourcesUnchanged": true
+  },
+  "checks": [
+    {
+      "name": "Production Jar and original independent Worker served authenticated bounded persisted reservation diagnostics",
+      "status": "passed",
+      "at": "2026-12-14T08:45:43.094Z"
+    },
+    {
+      "name": "A fully received request with no response retained its original remote lease and budget; another route completed and released all three normal request pairs",
+      "status": "passed",
+      "at": "2026-12-14T08:46:55.566Z"
+    },
+    {
+      "name": "The same route waited as one full aggregate without partial grants or model budget; cancellation removed only its own request",
+      "status": "passed",
+      "at": "2026-12-14T08:47:10.539Z"
+    },
+    {
+      "name": "Two original UNKNOWN requests occupied the global model limit; a free third route still waited atomically and cancelled without HTTP or budget",
+      "status": "passed",
+      "at": "2026-12-14T08:47:38.171Z"
+    },
+    {
+      "name": "The production resource page read both immutable request and paired grant sources at 1440 and 430 pixels with no release controls",
+      "status": "passed",
+      "at": "2026-12-14T08:47:44.356Z"
+    },
+    {
+      "name": "The identical DATA_DIR restored exact remote identities and original UNKNOWN facts after natural shutdown, without local process leases or old HTTP replay",
+      "status": "passed",
+      "at": "2026-12-14T08:48:44.041Z"
+    },
+    {
+      "name": "Missing, duplicate, cross-task, stale-version and mismatched request confirmations were rejected before changing original effects, writers, requests or remote capacity",
+      "status": "passed",
+      "at": "2026-12-14T08:48:45.028Z"
+    },
+    {
+      "name": "The actual production task dialog loaded and explicitly confirmed its exact original request, lease and version; only that task released while the other UNKNOWN remained held",
+      "status": "passed",
+      "at": "2026-12-14T08:48:59.460Z"
+    },
+    {
+      "name": "A new task used the explicitly released capacity once; ZIP retained original paired grants and released history, with original UNKNOWN, budget and unknown cost unchanged",
+      "status": "passed",
+      "at": "2026-12-14T08:49:40.477Z"
+    },
+    {
+      "name": "Original source HEAD, index and file bytes stayed fixed; both production cores ended with natural exit and close evidence",
+      "status": "passed",
+      "at": "2026-12-14T08:49:46.069Z"
+    }
+  ],
+  "summary": {
+    "passed": 10,
+    "failed": 0,
+    "coreExitAndCloseCodes": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "forcedStops": 0,
+    "verifiedStoppedIdentities": 4,
+    "modelCalls": {
+      "UNKNOWN_A": 1,
+      "OTHER_ROUTE": 3,
+      "UNKNOWN_B": 1,
+      "AFTER_RECONCILE": 3
+    },
+    "verifiedModelRequestDigests": 8,
+    "verifiedModelResponseDigests": 6,
+    "browserSnapshotReads": 7,
+    "browserReconciliationPosts": 1,
+    "pageErrors": 0,
+    "fixtureErrors": 0,
+    "productionAssetResponses": 10,
+    "oldHttpReplay": false,
+    "unknownRefund": false,
+    "remoteLeaseIdentityRestorationVerified": true,
+    "screenshots": [
+      {
+        "file": "original-unknowns-1440.png",
+        "width": 1440,
+        "coreNumber": 1,
+        "sha256": "4e10c33dcb018d68094611add42f896cc64bf5950f90e4a31768a44643e52989"
+      },
+      {
+        "file": "original-unknowns-430.png",
+        "width": 430,
+        "coreNumber": 1,
+        "sha256": "ea777214312f85f749d2cb73fd5f6a915f347abb2fc04614e096943d6f8be7d9"
+      },
+      {
+        "file": "restored-unknowns-1440.png",
+        "width": 1440,
+        "coreNumber": 2,
+        "sha256": "14cf6e1319226e70488b43a340f799f2d07ce3276e6a8dd3222bebcd579b62eb"
+      },
+      {
+        "file": "restored-unknowns-430.png",
+        "width": 430,
+        "coreNumber": 2,
+        "sha256": "e8717d63a97af0ec19b8da71fac13637825819f1f2a17dc64872d5e0dfcfff45"
+      },
+      {
+        "file": "actual-original-task-confirmation-430.png",
+        "width": 430,
+        "coreNumber": 2,
+        "sha256": "7287d21c88596e1392f8513e1039dfb5f7cdf95d11bdabe3d9a9741219aec60d"
+      }
+    ]
+  },
+  "evidence": {
+    "directory": ".runtime/a79-lf/.runtime/model-request-leases-xw53JA/reports",
+    "receiptSha256": "b64ffc2d14c6c6b072d9eb2d39433f26a72a776ba17d2df5c205074a5f71b349",
+    "manifestSha256": "2ec40a50de880496ce86f88030b75cfaaa829ac8d720c518fc8506097858e3d6",
+    "verifiedFiles": 49,
+    "inputsSha256": "0f4d8357499b1f77d1214e1394c4aed52dbb059e2253499478e53721cb25607b",
+    "runReceiptSha256": "fc60241a53f677686421a66be4e79321d20a048da244dc2eb6a8f38d46cfc76a",
+    "logSha256": "cbd206e56888358bf9f8272e2ee917bb7a706008f88153a057c3201811b2e1db"
+  },
+  "limitations": [
+    "Local HTTP response loss does not prove that provider execution or billing stopped",
+    "Snapshots from separate endpoints are not one atomic store/RM/OS snapshot",
+    "Returned process history is bounded; it does not prove a complete original descendant tree",
+    "Legacy unresolved database admission is covered by core tests, not by mutation of this HTTP fixture database"
+  ]
+}

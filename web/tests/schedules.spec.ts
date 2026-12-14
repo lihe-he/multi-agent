@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 
 const project = { id: 'schedule-project', name: '计划测试项目', path: 'fixture', branch: 'main', fileCount: 0 };
 const route = { id: 'schedule-route', name: '本地测试路由', engine: 'API', model: 'fixture', enabled: true, hasKey: true };
+const cliRoute = { id: 'schedule-cli', name: '测试 CLI', engine: 'CODEX', enabled: true };
 const task = (overrides: Record<string, unknown> = {}) => ({
   projectId: project.id, routeId: route.id, title: '每日代码巡检', goal: '检查项目状态并报告验证结果', mode: 'LEAD',
   contract: { acceptance: ['状态已检查'], commands: ['npm test'] }, budget: { maxCalls: 24, reserveCalls: 6 }, locks: {}, ...overrides,
@@ -23,7 +24,7 @@ async function fixture(page: Page, initialSchedules = [schedule()], initialOccur
     const request = handler.request(), url = new URL(request.url());
     const body = request.postDataJSON?.() as Record<string, any> | undefined;
     requests.push({ method: request.method(), path: url.pathname, body });
-    if (url.pathname === '/api/state') return handler.fulfill({ json: { projects: [project], tasks: [], routes: [route], profiles: [], memories: [], system: { storageHealthy: true } } });
+    if (url.pathname === '/api/state') return handler.fulfill({ json: { projects: [project], tasks: [], routes: [route, cliRoute], profiles: [], memories: [], system: { storageHealthy: true } } });
     if (url.pathname === '/api/schedules' && request.method() === 'GET') return handler.fulfill({ json: schedules });
     if (url.pathname === '/api/schedules' && request.method() === 'POST') {
       const created = { id: 'schedule-new', version: 1, ...body };
@@ -85,12 +86,45 @@ test('创建和编辑计划保留完整任务模板并以版本号保护更新',
   await page.getByRole('button', { name: '新建计划' }).click();
   await page.getByLabel('计划名称').fill('每周项目回顾');
   await page.getByLabel('本地触发时间').fill('17:45');
+  await page.getByLabel('独立审查必读文件').fill('docs/requirements.md\nsrc/service.ts');
   await page.getByRole('button', { name: '创建每日计划' }).click();
   await expect.poll(() => data.requests.find(item => item.path === '/api/schedules' && item.method === 'POST')?.body).toMatchObject({
     name: '每周项目回顾', localTime: '17:45', enabled: true,
-    task: { projectId: project.id, routeId: route.id, contract: { acceptance: ['关键变化已检查并记录', '所有指定验证均通过'], commands: ['npm test'] } },
+    task: { projectId: project.id, routeId: route.id, contract: { acceptance: ['关键变化已检查并记录', '所有指定验证均通过'], commands: ['npm test'], reviewFiles: ['docs/requirements.md', 'src/service.ts'] } },
   });
   await expect(page.getByRole('button', { name: '每周项目回顾' })).toBeVisible();
+});
+
+test('计划编辑保留独立审查清单，切换 CLI 时必须清空或切回 API', async ({ page }) => {
+  const { requests } = await fixture(page, [schedule()], []);
+  const edit = page.getByRole('button', { name: '编辑计划' });
+  const save = page.getByRole('button', { name: '保存计划版本' });
+  const reviewFiles = page.getByLabel('独立审查必读文件');
+  const routeInput = page.getByLabel('执行路由');
+  const patches = () => requests.filter(item => item.method === 'PATCH');
+  await edit.click();
+  await expect(reviewFiles).toHaveValue('');
+  await reviewFiles.fill('../requirements.md');
+  await expect(save).toBeDisabled();
+  await reviewFiles.fill('docs/requirements.md\nsrc/service.ts');
+  await routeInput.selectOption(cliRoute.id);
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('已输入的路径会保留');
+  await expect(save).toBeDisabled();
+  expect(patches()).toHaveLength(0);
+  await routeInput.selectOption(route.id);
+  await expect(reviewFiles).toHaveValue('docs/requirements.md\nsrc/service.ts');
+  await save.click();
+  await expect(page.getByText(/2 个审查必读文件/)).toBeVisible();
+  expect(patches()[0].body?.task.contract.reviewFiles).toEqual(['docs/requirements.md', 'src/service.ts']);
+  await edit.click();
+  await expect(reviewFiles).toHaveValue('docs/requirements.md\nsrc/service.ts');
+  await routeInput.selectOption(cliRoute.id);
+  await reviewFiles.fill('');
+  await save.click();
+  await expect.poll(() => patches().length).toBe(2);
+  expect(patches()[1].body?.task.routeId).toBe(cliRoute.id);
+  expect(patches()[1].body?.task.contract).not.toHaveProperty('reviewFiles');
+  await expect(page.getByText(/2 个审查必读文件/)).toHaveCount(0);
 });
 
 test('启停使用乐观版本并保留已记录触发', async ({ page }) => {

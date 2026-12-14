@@ -66,6 +66,51 @@ class WorkflowDslTest {
     }
 
     @Test
+    void proposalRejectsDirectInputFromAnotherProposalByProductName() {
+        Map<String, Object> first = node("first", List.of());
+        first.put("kind", "PROPOSAL");
+        first.put("outputs", List.of("facts", "choice"));
+        Map<String, Object> second = node("second", List.of("first"));
+        second.put("kind", "PROPOSAL");
+        second.put("inputs", List.of("goal", "choice"));
+
+        ApiException rejected = assertThrows(ApiException.class, () -> WorkflowDsl.normalize(graph(List.of(second, first))));
+        assertEquals(400, rejected.status());
+        assertTrue(rejected.getMessage().contains("独立提案"));
+    }
+
+    @Test
+    void proposalRejectsEarlierProposalRelayedThroughRenamedProducts() {
+        Map<String, Object> first = node("first", List.of());
+        first.put("kind", "PROPOSAL");
+        Map<String, Object> relay = node("relay", List.of("first"));
+        relay.put("outputs", List.of("observation", "summary"));
+        Map<String, Object> second = node("second", List.of("relay"));
+        second.put("kind", "PROPOSAL");
+        second.put("inputs", List.of("summary"));
+
+        ApiException rejected = assertThrows(ApiException.class, () -> WorkflowDsl.normalize(graph(List.of(second, relay, first))));
+        assertEquals(400, rejected.status());
+        assertTrue(rejected.getMessage().contains("独立提案"));
+    }
+
+    @Test
+    void proposalAllowsOrderingDependenciesAndIndependentObservations() {
+        Map<String, Object> first = node("first", List.of());
+        first.put("kind", "PROPOSAL");
+        Map<String, Object> observation = node("observation", List.of("first"));
+        observation.put("inputs", List.of("baseline"));
+        Map<String, Object> second = node("second", List.of("observation"));
+        second.put("kind", "PROPOSAL");
+        Map<String, Object> third = node("third", List.of("second"));
+        third.put("kind", "PROPOSAL");
+        third.put("inputs", List.of());
+
+        Map<String, Object> result = WorkflowDsl.normalize(graph(List.of(third, second, observation, first)));
+        assertEquals(List.of("first", "observation", "second", "third"), WorkflowDsl.order(objects(result.get("nodes"))));
+    }
+
+    @Test
     void normalizedSnapshotAndDigestDoNotFollowLaterInputMutationOrObjectKeyOrdering() {
         Map<String, Object> sourceNode = node("source", List.of()); sourceNode.put("scope", List.of("src\\**"));
         Map<String, Object> normalized = WorkflowDsl.normalize(graph(List.of(sourceNode)));

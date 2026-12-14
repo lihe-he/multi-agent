@@ -32,6 +32,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -165,7 +167,11 @@ class WorkflowExecutionTest {
     }
 
     private Map<String, Object> awaitTask(String taskId, Set<String> states) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(180);
+        return awaitTask(taskId, states, 180);
+    }
+
+    private Map<String, Object> awaitTask(String taskId, Set<String> states, int timeoutSeconds) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
         while (System.nanoTime() < deadline) {
             Map<String, Object> task = store.get("task", taskId);
             if (states.contains(str(task, "state"))) {
@@ -718,6 +724,100 @@ class WorkflowExecutionTest {
         assertTrue(observed.stream().filter(value -> value.get("nodeId") != null).allMatch(value -> !str(store.get("modelRequest", str(value, "requestId")), "workflowNodeAttemptId").isBlank()));
         assertEquals("PASSED", str(map(finished, "verification"), "status")); assertEquals("APPROVED", str(map(finished, "review"), "status"));
         engine.action(taskId, "accept", obj()); assertEquals("COMPLETED", str(store.get("task", taskId), "state")); assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"proposalFile", "noFile", "independentFile"})
+    void proposalChecksActualFileHandoffsAcrossOrderingDependencies(String mode) throws Exception {
+        boolean writesFile = !"noFile".equals(mode);
+        boolean readsProposal = !"independentFile".equals(mode);
+        var first = node("first", "left-actor", List.of(), false);
+        first.put("kind", "PROPOSAL");
+        var writer = node("writer", "writer-actor", List.of("first"), true);
+        if (!readsProposal) writer.put("inputs", List.of("goal"));
+        var next = node("next", "right-actor", List.of("writer"), false);
+        next.put("kind", "PROPOSAL");
+        next.put("inputs", List.of("goal"));
+        AtomicReference<String> observedFile = new AtomicReference<>();
+        fixture.set((prompt, results, names) -> {
+            if (node(prompt, "first")) return answer("proposal-file-marker");
+            if (node(prompt, "writer")) {
+                assertEquals(readsProposal, prompt.contains("proposal-file-marker"));
+                return writesFile ? write(prompt, results) : answer("No file changes");
+            }
+            if (node(prompt, "next")) {
+                assertFalse(prompt.contains("proposal-file-marker"));
+                if (results.isEmpty()) return call("read_file", obj("path", "src/source.txt"));
+                observedFile.set(str(result(results, 0), "content"));
+            }
+            return ordinary(prompt);
+        });
+        String taskId = str(task("PROPOSAL_FILE_" + mode, List.of(first, writer, next)), "id");
+        engine.action(taskId, "approve", obj());
+        var task = awaitTask(taskId, Set.of("WAITING_INPUT", "AWAITING_ACCEPTANCE"), 360);
+        assertTrue(errors.isEmpty(), errors.toString());
+        var attempt = store.list("workflowNodeAttempt").stream().filter(value -> "writer".equals(value.get("nodeId"))).findFirst().orElseThrow();
+        assertEquals("SUCCEEDED", attempt.get("state"));
+        var evidence = store.get("evidence", str(attempt, "evidenceId"));
+        assertEquals(writesFile ? List.of("src/source.txt") : List.of(), evidence.get("changedPaths"));
+        if (readsProposal && writesFile) {
+            assertEquals("done\n", Files.readString(Path.of(str(attempt, "workspace"), "src/source.txt")));
+            assertEquals("WAITING_INPUT", task.get("state"));
+            assertTrue(str(task, "error").contains("独立提案"));
+            assertTrue(observed.stream().noneMatch(request -> "next".equals(request.get("nodeId"))));
+            assertNull(observedFile.get());
+            assertEquals("base\n", Files.readString(Path.of(str(task, "workspace"), "src/source.txt")));
+        } else {
+            assertEquals("AWAITING_ACCEPTANCE", task.get("state"));
+            assertEquals(writesFile ? "done\n" : "base\n", observedFile.get());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void proposalTracksFileSourceThroughReadOnlyNamedProduct(boolean consumesRelay) throws Exception {
+        var first = node("first", "left-actor", List.of(), false);
+        first.put("kind", "PROPOSAL");
+        var same = node("same", "writer-actor", List.of(), true);
+        var writer = node("writer", "writer-actor", List.of("first"), true);
+        var relay = node("relay", "left-actor", List.of("writer"), false);
+        relay.put("inputs", List.of("goal"));
+        var next = node("next", "right-actor", List.of("same", "relay"), false);
+        next.put("kind", "PROPOSAL");
+        next.put("inputs", List.of(consumesRelay ? "relay:result" : "goal"));
+        fixture.set((prompt, results, names) -> {
+            if (node(prompt, "first")) return answer("proposal-file-marker");
+            if (node(prompt, "same") || node(prompt, "writer")) return write(prompt, results);
+            if (node(prompt, "relay")) {
+                assertFalse(prompt.contains("proposal-file-marker"));
+                if (results.isEmpty()) return call("read_file", obj("path", "src/source.txt"));
+                assertEquals("done\n", result(results, 0).get("content"));
+                return answer("relay-from-file");
+            }
+            if (node(prompt, "next")) assertEquals(consumesRelay, prompt.contains("relay-from-file"));
+            return ordinary(prompt);
+        });
+        String taskId = str(task("PROPOSAL_FILE_RELAY", List.of(first, same, writer, relay, next), List.of(), 1), "id");
+        engine.action(taskId, "approve", obj());
+        var task = awaitTask(taskId, Set.of("WAITING_INPUT", "AWAITING_ACCEPTANCE"), 360);
+        assertTrue(errors.isEmpty(), errors.toString());
+        var attempts = store.list("workflowNodeAttempt").stream().collect(Collectors.toMap(value -> str(value, "nodeId"), value -> value));
+        var relayEvidence = store.get("evidence", str(attempts.get("relay"), "evidenceId"));
+        assertEquals(List.of(), relayEvidence.get("changedPaths"));
+        // 独立分支已写入相同内容，writer 只向 relay 的现场实际写入文件。
+        for (String target : List.of("relay", "next")) {
+            var handoff = objects(attempts.get(target).get("inputReceipts")).stream()
+                .filter(item -> attempts.get("writer").get("id").equals(item.get("sourceAttemptId"))).findFirst().orElseThrow();
+            assertEquals(List.of("src/source.txt"), map(handoff, "receipt").get("changedPaths"));
+            assertEquals("relay".equals(target) ? List.of("src/source.txt") : List.of(), map(handoff, "receipt").get("writtenPaths"));
+        }
+        assertEquals(consumesRelay ? "WAITING_INPUT" : "AWAITING_ACCEPTANCE", task.get("state"));
+        assertEquals(consumesRelay, observed.stream().noneMatch(request -> "next".equals(request.get("nodeId"))));
+        if (consumesRelay) {
+            assertTrue(str(task, "error").contains("独立提案"));
+            assertEquals("base\n", Files.readString(Path.of(str(task, "workspace"), "src/source.txt")));
+        }
+        assertEquals(1, map(map(relayEvidence, "reflection"), "ancestorAudit").get("proposalNodeCount"));
     }
 
     @Test

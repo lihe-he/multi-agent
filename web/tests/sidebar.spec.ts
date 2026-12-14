@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { emptyExternalWaits } from './external-waits-fixture';
 import { emptyModelRequestLeases } from './model-request-leases-fixture';
 import { emptySharedModelCapacity } from './shared-model-capacity-fixture';
 
@@ -12,6 +13,15 @@ for (const width of [986, 1280]) for (const projectCount of [0, 8]) {
     await page.route('**/api/state', route => route.fulfill({ json: {
       projects, tasks: [], routes: [], profiles: [], memories: [], system: { storageHealthy: true },
     } }));
+    await page.route('**/api/stage-resources', route => route.fulfill({ json: {
+      protocolVersion: 1, scope: 'LOCAL_CORE_LOGICAL_RESERVATIONS', definitions: [],
+    } }));
+    await page.route('**/api/resources?limit=50', route => route.fulfill({ json: {
+      protocolVersion: 1, scope: 'LOCAL_LEASES_AND_TEAM_DEPENDENCIES', capturedAt: '2026-12-05T12:00:00Z',
+      capacities: { model: 2, tool: 2, process: 4 }, used: {}, holders: { total: 0, items: [] }, waiters: { total: 0, items: [] },
+      dependencyWaits: { total: 0, items: [] }, blocked: { total: 0, items: [] }, rejectedCycles: { total: 0, items: [] },
+    } }));
+    await page.route('**/api/resources/external-waits?limit=50', route => route.fulfill({ json: emptyExternalWaits() }));
     await page.route('**/api/resources/model-request-leases?*', route => route.fulfill({ json: emptyModelRequestLeases() }));
     await page.route('**/api/resources/shared-model-capacity?*', route => route.fulfill({ json: emptySharedModelCapacity() }));
     await page.goto('/');

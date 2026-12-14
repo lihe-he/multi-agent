@@ -203,6 +203,7 @@ for (const width of [1440, 430]) test(`公开 TypeScript 符号按准确条件�
   await page.route('**/api/projects/a/queries', route => {
     posted = route.request().postDataJSON(); return route.fulfill({ json: symbolRecord(posted!.condition) });
   });
+  await page.route('**/api/mcp/task-tools?projectId=a', route => route.fulfill({ json: { tools: [] } }));
   await page.route('**/api/tasks', route => {
     created = route.request().postDataJSON(); return route.fulfill({ status: 409, json: { message: '停止在引用核验，未创建任务' } });
   });

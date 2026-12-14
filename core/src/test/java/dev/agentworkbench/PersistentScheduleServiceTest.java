@@ -76,6 +76,35 @@ class PersistentScheduleServiceTest {
             "budget", obj("maxCalls", 12, "reserveCalls", 4), "locks", obj());
     }
 
+    @Test
+    void scheduledContractValidatesAndPreservesReviewFilesOnlyForApiRoutes() {
+        Map<String, Object> invalidTemplate = taskTemplate();
+        map(invalidTemplate, "contract").put("reviewFiles", List.of("docs//requirements.md"));
+        assertRejectedTemplate(invalidTemplate);
+
+        store.put("route", obj("id", routeId, "engine", "CODEX", "model", "fixture", "enabled", true));
+        Map<String, Object> nativeTemplate = taskTemplate();
+        map(nativeTemplate, "contract").put("reviewFiles", List.of("src/service.java"));
+        assertRejectedTemplate(nativeTemplate);
+
+        Map<String, Object> emptyNativeTemplate = taskTemplate();
+        map(emptyNativeTemplate, "contract").put("reviewFiles", List.of());
+        Map<String, Object> nativeSchedule = service.create(scheduleInput("10:00", emptyNativeTemplate));
+        assertFalse(map(map(nativeSchedule, "task"), "contract").containsKey("reviewFiles"));
+        assertEquals(List.of(), map(emptyNativeTemplate, "contract").get("reviewFiles"));
+    }
+
+    @Test
+    void scheduledReviewFilesSurviveTemplateAndOccurrenceSnapshots() {
+        var template = taskTemplate();
+        List<String> paths = List.of("docs/requirements.md", "src/service.java");
+        map(template, "contract").put("reviewFiles", paths);
+        var schedule = service.create(scheduleInput("09:00", template));
+        assertEquals(paths, map(map(schedule, "task"), "contract").get("reviewFiles"));
+        service.tick(Instant.parse("2026-06-03T09:01:00Z"));
+        verify(catalog).createScheduledTask(argThat(value -> paths.equals(map(value, "contract").get("reviewFiles"))), anyString(), anyString());
+    }
+
     private void assertRejectedTemplate(Map<String, Object> task) {
         ApiException exception = assertThrows(ApiException.class, () -> service.create(scheduleInput("09:00", task)));
         assertEquals(400, exception.status());

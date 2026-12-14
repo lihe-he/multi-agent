@@ -172,7 +172,7 @@ final class FileToolHistory {
         return value;
     }
 
-    private static boolean sameWorkspace(String stored, String actual) {
+    static boolean sameWorkspace(String stored, String actual) {
         if (stored.isBlank()) return false;
         try {
             Path original = Path.of(stored).toAbsolutePath().normalize(), journal = Path.of(actual).toAbsolutePath().normalize();

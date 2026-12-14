@@ -13,6 +13,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -21,6 +22,64 @@ import static org.mockito.Mockito.when;
 
 class WorkbenchCatalogTest {
     @TempDir Path directory;
+
+    @Test
+    void taskCreationStoresOnlyValidApiReviewFiles() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        WorkspaceRuntime runtime = mock(WorkspaceRuntime.class);
+        Path source = Files.createDirectories(directory.resolve("review-files-project"));
+        when(runtime.inspect(anyString())).thenReturn(obj("path", source.toString(), "head", "fixture-head", "branch", "main", "dirty", false,
+            "fileCount", 1, "files", List.of("README.md"), "modules", List.of()));
+
+        try (var store = new ExecutionStore(mapper, directory.resolve("review-files-store").toString())) {
+            WorkbenchCatalog catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+            catalog.defaults();
+            Map<String, Object> project = catalog.importProject(obj("name", "review files project", "path", source.toString()));
+            Map<String, Object> route = catalog.saveRoute(obj("name", "review files route", "engine", "API", "model", "fixture",
+                "provider", "fixture", "baseUrl", "http://127.0.0.1:18902/v1", "enabled", true));
+            Map<String, Object> contract = obj("scope", List.of("src/service.java"), "acceptance", List.of("review evidence"), "commands", List.of("node verify.mjs"),
+                "reviewFiles", List.of("docs/requirements.md", "src/service.java", "verify.mjs"));
+
+            Map<String, Object> task = catalog.createTask(obj("projectId", project.get("id"), "routeId", route.get("id"), "title", "Review files task",
+                "goal", "Read explicitly required review files", "mode", "LEAD", "contract", contract));
+            assertEquals(List.of("docs/requirements.md", "src/service.java", "verify.mjs"), map(task, "contract").get("reviewFiles"));
+            assertEquals(List.of("src/service.java"), map(task, "contract").get("scope"));
+
+            Map<String, Object> emptyTask = catalog.createTask(obj("projectId", project.get("id"), "routeId", route.get("id"), "title", "No review files task",
+                "goal", "Create a task without explicit review files", "mode", "LEAD", "contract",
+                obj("acceptance", List.of("review evidence"), "commands", List.of("node verify.mjs"), "reviewFiles", List.of())));
+            assertFalse(map(emptyTask, "contract").containsKey("reviewFiles"));
+        }
+    }
+
+    @Test
+    void reviewFilesRejectsInvalidPathsAndNativeRoutes() {
+        Map<String, Object> api = obj("engine", "API");
+        assertEquals(List.of(), WorkbenchCatalog.reviewFiles(obj(), api));
+        assertEquals(List.of(), WorkbenchCatalog.reviewFiles(obj("reviewFiles", List.of()), obj("engine", "CODEX")));
+        for (Object value : List.of(1, "", "  rules.md", "rules.md  ", "rules\\guide.md", "C:/rules.md", "/rules.md",
+                "rules//guide.md", "./rules.md", "rules/../guide.md", "rules/*", "rules?.md", "rules\n.md",
+                ".git/config", "src/.ENV.local", "keys/private.pem")) {
+            assertEquals(400, assertThrows(ApiException.class,
+                () -> WorkbenchCatalog.reviewFiles(obj("reviewFiles", List.of(value)), api), String.valueOf(value)).status());
+        }
+        assertEquals(400, assertThrows(ApiException.class,
+            () -> WorkbenchCatalog.reviewFiles(obj("reviewFiles", List.of("rules.md", "rules.md")), api)).status());
+        List<String> tooMany = IntStream.range(0, 13).mapToObj(index -> "docs/rule-" + index + ".md").toList();
+        assertEquals(tooMany.subList(0, 12), WorkbenchCatalog.reviewFiles(obj("reviewFiles", tooMany.subList(0, 12)), api));
+        List<String> exact = List.of("r".repeat(300), "中文 文档/.env.example", "src/[id].ts");
+        assertEquals(exact, WorkbenchCatalog.reviewFiles(obj("reviewFiles", exact), api));
+        assertEquals(400, assertThrows(ApiException.class,
+            () -> WorkbenchCatalog.reviewFiles(obj("reviewFiles", tooMany), api)).status());
+        assertEquals(400, assertThrows(ApiException.class,
+            () -> WorkbenchCatalog.reviewFiles(obj("reviewFiles", List.of("rules.md")), obj("engine", "CLAUDE"))).status());
+        assertEquals(400, assertThrows(ApiException.class,
+            () -> WorkbenchCatalog.reviewFiles(obj("reviewFiles", "rules.md"), api)).status());
+        assertEquals(400, assertThrows(ApiException.class,
+            () -> WorkbenchCatalog.reviewFiles(obj("reviewFiles", null), api)).status());
+        assertEquals(400, assertThrows(ApiException.class,
+            () -> WorkbenchCatalog.reviewFiles(obj("reviewFiles", List.of("r".repeat(301))), api)).status());
+    }
 
     @Test
     void scheduledTasksKeepOccurrenceIdentityAndCreateIndependentSessions() throws Exception {

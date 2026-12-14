@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CalendarClock, Check, Clock3, LoaderCircle, Pause, Pencil, Play, Plus, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
 import { ApiError, api, currentConnection, post } from './api';
 import { startPagePolling } from './page-polling';
+import { parseReviewFiles, ReviewFilesField } from './ReviewFilesField';
 import type { Project, Route } from './types';
 import { Badge, Empty, Field, formatTime, Modal, PageTitle, SaveButton, statusLabel } from './ui';
 import './schedules.css';
 
 type ScheduleTask = {
   projectId: string; routeId: string; title: string; goal: string; mode: string;
-  contract: { acceptance?: string[]; commands?: string[]; [key: string]: unknown };
+  contract: { acceptance?: string[]; commands?: string[]; reviewFiles?: string[]; [key: string]: unknown };
   budget: { maxCalls?: number; reserveCalls?: number; [key: string]: unknown };
   locks: Record<string, string>;
   includeChanges?: boolean;
@@ -98,7 +99,7 @@ export function ScheduleManager(props: Props) {
         <article className="card schedule-summary">
           <div className="schedule-summary-title"><div><div className="eyebrow">SCHEDULE · V{selected.version}</div><h2>{selected.name}</h2><p><Clock3 size={14} />每天 {selected.localTime} · {selected.timezone}</p></div><Badge state={selected.enabled ? 'ACTIVE' : 'DISABLED'} /></div>
           <div className="schedule-summary-project"><span>任务项目</span><b>{props.projects.find(project => project.id === selected.task.projectId)?.name || '项目不可用'}</b><span>执行路由</span><b>{props.routes.find(route => route.id === selected.task.routeId)?.name || '路由不可用'}</b></div>
-          <div className="schedule-template"><b>{selected.task.title}</b><p>{selected.task.goal}</p><small>{selected.task.contract?.acceptance?.length || 0} 项验收条件 · {selected.task.contract?.commands?.length || 0} 条验证命令</small></div>
+          <div className="schedule-template"><b>{selected.task.title}</b><p>{selected.task.goal}</p><small>{selected.task.contract?.acceptance?.length || 0} 项验收条件 · {selected.task.contract?.commands?.length || 0} 条验证命令{selected.task.contract?.reviewFiles?.length ? ` · ${selected.task.contract.reviewFiles.length} 个审查必读文件` : ''}</small></div>
           <footer><button className="button secondary small" onClick={() => openEditor(selected)}><Pencil size={14} />编辑计划</button><button className={`button ${selected.enabled ? 'secondary' : 'primary'} small`} onClick={() => void toggle(selected)}>{selected.enabled ? <><Pause size={14} />暂停计划</> : <><Play size={14} />启用计划</>}</button></footer>
         </article>
         <section className="card schedule-history" aria-label="定时触发历史">
@@ -182,20 +183,28 @@ function ScheduleEditor({ schedule, projects, routes, onClose, onSaved }: {
   const [mode, setMode] = useState(original?.mode || 'LEAD');
   const [acceptance, setAcceptance] = useState(original?.contract?.acceptance?.join('\n') || '关键变化已检查并记录\n所有指定验证均通过');
   const [commands, setCommands] = useState(original?.contract?.commands?.join('\n') || 'npm test');
+  const [reviewFiles, setReviewFiles] = useState(original?.contract?.reviewFiles?.join('\n') || '');
   const [maxCalls, setMaxCalls] = useState(original?.budget?.maxCalls || 128);
   const [reserveCalls, setReserveCalls] = useState(original?.budget?.reserveCalls || 6);
   const [includeChanges, setIncludeChanges] = useState(Boolean(original?.includeChanges));
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const availableRoutes = routes.filter(route => route.enabled !== false || route.id === routeId);
+  const selectedRoute = routes.find(route => route.id === routeId);
+  const reviewFileResult = parseReviewFiles(reviewFiles, selectedRoute);
 
   async function save(event: React.FormEvent) {
-    event.preventDefault(); setBusy(true); setError('');
+    event.preventDefault();
+    if (busy || reviewFileResult.error) return;
+    setBusy(true); setError('');
     try {
       if (!projects.some(project => project.id === projectId)) throw new Error('请选择一个有效项目。');
-      if (!routes.some(route => route.id === routeId)) throw new Error('请选择一个有效执行路由。');
+      if (!selectedRoute) throw new Error('请选择一个有效执行路由。');
+      const contract = { ...(original?.contract || {}), acceptance: lines(acceptance), commands: lines(commands) };
+      if (reviewFileResult.paths.length) contract.reviewFiles = reviewFileResult.paths;
+      else delete contract.reviewFiles;
       const task: ScheduleTask = {
         ...(original || {}), projectId, routeId, title: title.trim(), goal: goal.trim(), mode,
-        contract: { ...(original?.contract || {}), acceptance: lines(acceptance), commands: lines(commands) },
+        contract,
         budget: { ...(original?.budget || {}), maxCalls: Number(maxCalls), reserveCalls: Number(reserveCalls) },
         locks: original?.locks || {}, includeChanges,
       };
@@ -217,10 +226,11 @@ function ScheduleEditor({ schedule, projects, routes, onClose, onSaved }: {
         <div className="form-grid"><Field label="协作模式"><select value={mode} onChange={event => setMode(event.target.value)}><option value="LEAD">主副协作</option><option value="ROUNDTABLE">圆桌讨论</option><option value="PIPELINE">研发流水线</option><option value="AUTO">自动选择</option></select></Field><label className="checkbox-row schedule-enabled"><input type="checkbox" checked={includeChanges} onChange={event => setIncludeChanges(event.target.checked)} />将工作区现有改动纳入任务</label></div>
         <Field label="完成验收条件" hint="每行一项。至少填写一项。"><textarea required rows={3} value={acceptance} onChange={event => setAcceptance(event.target.value)} /></Field>
         <Field label="验证命令" hint="每行一条。至少填写一条。"><textarea required rows={3} className="mono" value={commands} onChange={event => setCommands(event.target.value)} /></Field>
+        <ReviewFilesField value={reviewFiles} onChange={setReviewFiles} error={reviewFileResult.error} />
         <div className="form-grid"><Field label="总模型调用预算"><input type="number" min={2} max={1000} value={maxCalls} onChange={event => setMaxCalls(Number(event.target.value))} /></Field><Field label="验证预留调用"><input type="number" min={1} max={999} value={reserveCalls} onChange={event => setReserveCalls(Number(event.target.value))} /></Field></div>
         {error && <p role="alert" className="form-error">{error}</p>}
       </div>
-      <footer><button type="button" className="button secondary" onClick={onClose} disabled={busy}>取消</button><SaveButton busy={busy} disabled={!projects.length || !routes.length}>{schedule ? '保存计划版本' : '创建每日计划'}</SaveButton></footer>
+      <footer><button type="button" className="button secondary" onClick={onClose} disabled={busy}>取消</button><SaveButton busy={busy} disabled={!!reviewFileResult.error || !projects.length || !routes.length}>{schedule ? '保存计划版本' : '创建每日计划'}</SaveButton></footer>
     </form>
   </Modal>;
 }

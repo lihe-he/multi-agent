@@ -211,17 +211,45 @@ async function openProductionPanel() {
   await page.getByRole('button', { name: '本地核心已连接', exact: true }).waitFor(); await page.getByRole('button', { name: '资源与设置', exact: true }).click(); await page.getByRole('button', { name: '资源与运行状态', exact: true }).click();
   panel = page.getByRole('region', { name: '资源持有与等待', exact: true }); modelPanel = panel.getByRole('region', { name: '未决模型调用', exact: true });
 }
+async function openReservationDetails(card, title) {
+  const details = card.locator('details').filter({ has: page.getByText(title, { exact: true }) });
+  const summary = details.locator('summary');
+  await expect(summary).toBeVisible();
+  if (!await details.evaluate(element => element.open)) await summary.press('Enter');
+  await expect(details).toHaveJSProperty('open', true);
+  return details;
+}
 async function captureReservations(name, expectedRecords) {
+  const refresh = panel.getByRole('button', { name: '刷新资源快照', exact: true });
+  const ledger = modelPanel.getByText(/^模型账本组装时间/);
+  const snapshotUrl = new URL('/service/api/resources/model-request-leases?limit=50', page.url()).href;
+  await expect(ledger).toBeVisible();
+  await expect(refresh).toBeEnabled();
   for (const width of [1440, 430]) {
     await page.setViewportSize({ width, height: 1000 });
-    const response = page.waitForResponse(value => new URL(value.url()).pathname === '/service/api/resources/model-request-leases' && value.status() === 200);
-    await panel.getByRole('button', { name: '刷新资源快照', exact: true }).click(); const snapshot = await (await response).json();
+    const [response] = await Promise.all([
+      page.waitForResponse(value => value.url() === snapshotUrl && value.request().method() === 'GET'),
+      refresh.click(),
+    ]);
+    assert.equal(response.status(), 200);
+    const snapshot = await response.json();
+    assert.equal(snapshot.reservations.hasMore, false);
+    assert.equal(snapshot.reservations.total, expectedRecords.length);
     assert.deepEqual(snapshot.reservations.items.map(item => item.id).sort(), expectedRecords.map(item => item.id).sort());
+    await expect(refresh).toBeEnabled();
+    await expect(ledger).toContainText(snapshot.coreSessionId);
     await expect(modelPanel).toBeVisible(); const section = modelPanel.getByRole('region', { name: '未释放模型预约', exact: true });
     for (const original of expectedRecords) {
+      assert.deepEqual(snapshot.reservations.items.find(item => item.id === original.id), original);
       const card = section.locator('li').filter({ has: page.locator('dd').filter({ hasText: new RegExp(`^${original.id}$`) }) });
       await expect(card).toHaveCount(1); await expect(card.getByText(original.modelRequestId, { exact: true })).toBeVisible();
-      for (const summary of await card.locator('details > summary').all()) if (!await summary.evaluate(element => element.parentElement.open)) await summary.click();
+      const source = await openReservationDetails(card, '执行来源');
+      await expect(source.getByText(original.taskExecutionId, { exact: true })).toBeVisible();
+      const remote = await openReservationDetails(card, '原模型与路由授予');
+      await expect(remote.getByText(original.remoteLease.leaseId, { exact: true })).toBeVisible();
+      await expect(remote.getByText(original.remoteLease.requestId, { exact: true })).toBeVisible();
+      const local = await openReservationDetails(card, '历史本地进程授予');
+      await expect(local.getByText(original.localProcessLease.requestId, { exact: true })).toBeVisible();
       await expect(card.getByText(original.remoteLease.requestId, { exact: true })).toHaveCount(2);
       await expect(card.getByText(original.localProcessLease.leaseId, { exact: true })).toBeVisible();
     }

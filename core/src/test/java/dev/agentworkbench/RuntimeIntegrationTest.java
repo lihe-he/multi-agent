@@ -85,6 +85,10 @@ class RuntimeIntegrationTest {
             assertEquals("SUCCEEDED", result.get("status"), result.toString());
             assertEquals(2, observed.inputs.size()); assertEquals(2, observed.outputs.size()); assertEquals(2, requests.get());
             assertEquals(1, observed.inputs.getFirst().get("round"));
+            String readOnlyInstructions = json.readTree(observed.inputs.getFirst().get("inputPreview").toString())
+                .path("messages").get(0).path("content").asText();
+            assertTrue(readOnlyInstructions.contains("只读"));
+            assertFalse(readOnlyInstructions.contains("approved"), "调查与提案按各自职责交接，审批格式只属于独立审查");
             assertNotEquals(observed.inputs.getFirst().get("inputDigest"), observed.inputs.getLast().get("inputDigest"));
             assertTrue(observed.inputs.toString().contains("private input")); assertFalse(observed.inputs.toString().contains("fixture-secret"));
             assertTrue(observed.outputs.stream().allMatch(value -> value.get("state").equals("SUCCEEDED")));
