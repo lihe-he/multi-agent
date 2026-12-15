@@ -24,10 +24,14 @@ class TeamRecordsTest {
     }
 
     private Map<String, Object> root(ExecutionStore store, WorkbenchCatalog catalog, int active, int total, int depth) {
+        return root(store, catalog, active, total, depth, "LEAD");
+    }
+
+    private Map<String, Object> root(ExecutionStore store, WorkbenchCatalog catalog, int active, int total, int depth, String mode) {
         Map<String, Object> project = catalog.importProject(obj("name", "records", "path", directory.toString()));
         Map<String, Object> route = catalog.saveRoute(obj("name", "records", "engine", "API", "model", "fixture", "baseUrl", "http://127.0.0.1:18901/v1"));
         int number = store.list("task").size();
-        Map<String, Object> task = catalog.createTask(obj("projectId", project.get("id"), "routeId", route.get("id"), "title", "bounded team " + number, "goal", "bounded team execution " + number, "mode", "LEAD",
+        Map<String, Object> task = catalog.createTask(obj("projectId", project.get("id"), "routeId", route.get("id"), "title", "bounded team " + number, "goal", "bounded team execution " + number, "mode", mode,
             "contract", obj("scope", List.of("src/"), "commands", List.of("node verify.mjs"), "acceptance", List.of("actual work")), "budget", obj("maxCalls", 16, "reserveCalls", 4),
             "collaboration", obj("enabled", true, "maxActive", active, "maxTotal", total, "maxDepth", depth)));
         store.editTask(str(task, "id"), value -> value.put("state", "RUNNING"), null, "");
@@ -115,6 +119,45 @@ class TeamRecordsTest {
     }
 
     @Test
+    void reopeningRestoresMissingWorkflowTeamAndPreservesExistingTeamsAndMessages() throws Exception {
+        String sessionId;
+        Map<String, Object> ordinary, existingTeam, existingMessage, historicalMessage;
+        try (var store = new ExecutionStore(new ObjectMapper(), directory.toString())) {
+            store.put("project", obj("id", "project", "name", "Workflow history"));
+            sessionId = str(store.createSession("project", "original session"), "id");
+            ordinary = store.createTask(obj("id", "ordinary", "projectId", "project", "sessionId", sessionId,
+                "title", "ordinary task", "goal", "inspect", "state", "DRAFT"));
+            for (String taskId : List.of("missing", "existing")) {
+                store.createTask(obj("id", taskId, "projectId", "project", "sessionId", sessionId, "title", taskId,
+                    "goal", "inspect", "state", "DRAFT", "teamId", taskId + "-team", "workflow", obj("snapshotDigest", "fixed")));
+            }
+            existingMessage = store.teamMessage("existing", "USER", "", "first", "keep this message", "", "");
+            existingTeam = store.get("team", "existing-team");
+            var first = store.teamMessage("missing", "USER", "", "first", "earlier message", "", "");
+            historicalMessage = store.teamMessage("missing", "USER", "", "second", "preserved message", "", "");
+            store.delete("teamMessage", str(first, "id"));
+            store.delete("team", "missing-team");
+        }
+        try (var reopened = new ExecutionStore(new ObjectMapper(), directory.toString())) {
+            reopened.migrateTaskSessions();
+            var restored = reopened.get("team", "missing-team");
+            assertEquals("missing", restored.get("taskId"));
+            assertEquals("project", restored.get("projectId"));
+            assertEquals(sessionId, restored.get("sessionId"));
+            assertEquals(2, restored.get("messageSequence"));
+            var next = reopened.teamMessage("missing", "USER", "", "third", "next message", "", "");
+            assertEquals(3, next.get("sequence"));
+            reopened.migrateTaskSessions();
+            assertEquals(3, reopened.get("team", "missing-team").get("messageSequence"));
+            assertEquals(List.of(next, historicalMessage), objects(reopened.teamMessages("missing", 0, 0, 10, "").get("messages")));
+            assertEquals(existingTeam, reopened.get("team", "existing-team"));
+            assertEquals(List.of(existingMessage), objects(reopened.teamMessages("existing", 0, 0, 10, "").get("messages")));
+            assertEquals(ordinary, reopened.get("task", "ordinary"));
+            assertEquals(2, reopened.list("team").size());
+        }
+    }
+
+    @Test
     void delegationProjectionUsesTheRemainingReserveAndTheStoreChecksTheChargedBudget() throws Exception {
         try (var store = new ExecutionStore(new ObjectMapper(), directory.toString()); var workers = Executors.newVirtualThreadPerTaskExecutor()) {
             WorkbenchCatalog catalog = catalog(store);
@@ -158,6 +201,46 @@ class TeamRecordsTest {
         try (var reopened = new ExecutionStore(new ObjectMapper(), directory.toString())) {
             assertTrue(reopened.list("subtask").isEmpty()); assertEquals(1, reopened.list("agentRun").size()); assertEquals(0, num(map(reopened.get("task", taskId), "collaboration"), "spawned", -1));
         }
+    }
+
+    @Test
+    void teamMessagesRequireTheSendersActualDelegationPermission() throws Exception {
+        try (var store = new ExecutionStore(new ObjectMapper(), directory.toString())) {
+            var root = root(store, catalog(store), 6, 24, 3);
+            String taskId = str(map(root, "task"), "id");
+            String parent = str(map(root, "run"), "id");
+            String receipt = str(root, "requestId");
+            var readOnly = request("agent-research");
+            readOnly.put("capabilities", List.of("read"));
+            var reader = store.enqueueSubtask(taskId, parent, receipt, "reader", readOnly);
+            String readerRun = str(reader, "agentRunId");
+            String readerRequest = successfulSubagentRequest(store, taskId, readerRun);
+            assertFalse(AgentPermissions.has(map(reader, "permissions"), "delegate"));
+            for (String recipient : List.of("", parent)) {
+                var denied = assertThrows(ApiException.class, () -> store.teamMessage(taskId, readerRun, recipient,
+                    "denied", "read only", readerRequest, "send"));
+                assertEquals(403, denied.status());
+            }
+            assertTrue(store.list("teamMessage").isEmpty());
+
+            var researcher = store.enqueueSubtask(taskId, parent, receipt, "researcher", request("agent-research"));
+            String researcherRun = str(researcher, "agentRunId");
+            String researcherRequest = successfulSubagentRequest(store, taskId, researcherRun);
+            assertFalse(AgentPermissions.has(map(researcher, "permissions"), "write"));
+            assertTrue(AgentPermissions.has(map(researcher, "permissions"), "delegate"));
+            var sent = store.teamMessage(taskId, researcherRun, readerRun, "research", "observed source", researcherRequest, "send");
+            assertEquals(1, sent.get("sequence"));
+            assertEquals(researcherRun, sent.get("sender"));
+            assertEquals(List.of(sent), store.teamInbox(taskId, 0, readerRun));
+        }
+    }
+
+    private String successfulSubagentRequest(ExecutionStore store, String taskId, String runId) {
+        String stage = str(store.get("agentRun", runId), "stage");
+        store.beginOperation(taskId, stage, "SUBAGENT_MODEL", "child-workspace", runId);
+        String requestId = store.beginModelRequest(taskId, runId, false, obj());
+        store.finishModelRequest(requestId, obj("state", "SUCCEEDED"));
+        return requestId;
     }
 
     @Test
@@ -241,6 +324,69 @@ class TeamRecordsTest {
             Map<String, Object> longIdMessage = parentSession.invoke("send_team_message", obj("content", "long tool identity"), str(root, "requestId"), "x".repeat(200));
             assertEquals("ACKNOWLEDGED", str(longIdMessage, "state")); assertEquals("x".repeat(200), map(longIdMessage, "message").get("toolCallId"));
             assertEquals(map(longIdMessage, "message").get("id"), map(parentSession.invoke("send_team_message", obj("content", "long tool identity"), str(root, "requestId"), "x".repeat(200)), "message").get("id"));
+        }
+    }
+
+    @Test
+    void fixedRoundtableCritiqueReceivesOnlyUserMessagesAndCannotUseSharedTeamTools() throws Exception {
+        try (var store = new ExecutionStore(new ObjectMapper(), directory.toString()); var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            WorkbenchCatalog catalog = catalog(store);
+            var root = root(store, catalog, 6, 24, 3, "ROUNDTABLE");
+            var task = map(root, "task");
+            String taskId = str(task, "id"), sender = str(map(root, "run"), "id");
+            var stage = objects(task.get("plan")).stream().filter(value -> "CRITIQUE".equals(value.get("kind"))).findFirst().orElseThrow();
+            var run = store.queueAgentRun(taskId, stage, "workspace", "version", false);
+            String runId = str(run, "id");
+            assertFalse(AgentPermissions.has(map(run, "permissions"), "delegate"));
+            store.beginOperation(taskId, str(stage, "id"), "MODEL", "workspace", runId);
+            String receipt = store.beginModelRequest(taskId, runId, false, obj());
+            store.finishModelRequest(receipt, obj("state", "SUCCEEDED"));
+
+            for (int index = 0; index < 40; index++) {
+                store.teamMessage(taskId, sender, "", "agent-" + index, "other agent", str(root, "requestId"), "send-" + index);
+            }
+            store.teamMessage(taskId, sender, runId, "agent-direct", "other agent", str(root, "requestId"), "direct");
+            store.teamMessage(taskId, "USER", sender, "other", "another recipient", "", "");
+            var broadcast = store.teamMessage(taskId, "USER", "", "broadcast", "user broadcast", "", "");
+            var direct = store.teamMessage(taskId, "USER", runId, "direct", "user direction", "", "");
+            assertEquals(List.of(broadcast, direct), store.teamInbox(taskId, 0, runId));
+
+            var coordinator = new TeamCoordinator(store, catalog, mock(WorkspaceRuntime.class), new ResourceManager(), new ObjectMapper(), null, workers, recordWorker());
+            var session = coordinator.session(taskId, runId, "workspace", map(task, "routeSnapshot"), () -> false);
+            assertEquals(List.of(broadcast, direct), session.inbox());
+            assertTrue(session.inbox().isEmpty());
+            assertTrue(session.definitions().isEmpty());
+            assertEquals("REJECTED", session.invoke("list_team_agents", obj(), receipt, "list").get("state"));
+            assertEquals("REJECTED", session.invoke("send_team_message", obj("content", "other critique"), receipt, "send").get("state"));
+            assertEquals("REJECTED", session.invoke("delegate_agent", request("agent-research"), receipt, "delegate").get("state"));
+            assertEquals(403, assertThrows(ApiException.class, () -> store.enqueueSubtask(taskId, runId, receipt, "delegate", request("agent-research"))).status());
+            assertEquals(403, assertThrows(ApiException.class, () -> store.teamMessage(taskId, runId, "", "critique", "other critique", receipt, "send")).status());
+            assertEquals(403, assertThrows(ApiException.class, () -> store.beginTeamOperation(taskId, runId, receipt, "adopt", "ADOPT_SUBAGENT", "child", obj())).status());
+            assertTrue(store.list("subtask").isEmpty());
+            assertTrue(store.list("teamOperation").isEmpty());
+            assertEquals(44, objects(store.teamMessages(taskId, 0, 0, 100, "").get("messages")).size());
+        }
+    }
+
+    @Test
+    void legacyRoundtableCritiqueKeepsDelegationAndSharedMessages() throws Exception {
+        try (var store = new ExecutionStore(new ObjectMapper(), directory.toString())) {
+            var root = root(store, catalog(store), 6, 24, 3, "ROUNDTABLE");
+            var task = map(root, "task");
+            String taskId = str(task, "id"), sender = str(map(root, "run"), "id");
+            var stage = objects(task.get("plan")).stream().filter(value -> "CRITIQUE".equals(value.get("kind"))).findFirst().orElseThrow();
+            store.editTask(taskId, value -> value.remove("roundtableHandoffVersion"), null, "");
+            var run = store.queueAgentRun(taskId, stage, "workspace", "version", false);
+            String runId = str(run, "id");
+            assertTrue(AgentPermissions.has(map(run, "permissions"), "delegate"));
+            var broadcast = store.teamMessage(taskId, sender, "", "agent", "other agent", str(root, "requestId"), "broadcast");
+            assertEquals(List.of(broadcast), store.teamInbox(taskId, 0, runId));
+            store.beginOperation(taskId, str(stage, "id"), "MODEL", "workspace", runId);
+            String receipt = store.beginModelRequest(taskId, runId, false, obj());
+            store.finishModelRequest(receipt, obj("state", "SUCCEEDED"));
+            var reply = store.teamMessage(taskId, runId, sender, "reply", "legacy reply", receipt, "send");
+            assertEquals(runId, reply.get("sender"));
+            assertEquals(runId, store.enqueueSubtask(taskId, runId, receipt, "delegate", request("agent-research")).get("parentRunId"));
         }
     }
 

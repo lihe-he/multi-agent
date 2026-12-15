@@ -106,7 +106,9 @@ final class TeamCoordinator {
         private final Map<String, Object> route;
         private final Map<String, Object> permissions;
         private final int depth;
+        private final boolean inboxEnabled;
         private final boolean sharedTeam;
+        private final boolean sharedTeamTools;
         private final boolean trialDelegation;
         private final BooleanSupplier cancelled;
         private final long deadline;
@@ -122,7 +124,9 @@ final class TeamCoordinator {
             this.taskExecutionId = str(run, "taskExecutionId");
             this.permissions = map(run, "permissions");
             this.depth = num(run, "depth", 0);
-            this.sharedTeam = !trialActor && !Set.of("PROPOSAL", "REVIEW", "WORKFLOW_GENERATION").contains(kind);
+            this.inboxEnabled = !trialActor && !Set.of("PROPOSAL", "REVIEW", "WORKFLOW_GENERATION").contains(kind);
+            this.sharedTeam = inboxEnabled && !CollaborationPolicy.isolatedRoundtableCritique(store.get("task", taskId), run);
+            this.sharedTeamTools = sharedTeam && AgentPermissions.has(this.permissions, "delegate");
             this.trialDelegation = "AGENT_DEFINITION_TRIAL".equals(kind) && !trialId.isBlank()
                 && num(store.get("agentDefinitionTrial", trialId), "protocolVersion", 1) >= 3
                 && AgentPermissions.has(this.permissions, "delegate");
@@ -221,7 +225,7 @@ final class TeamCoordinator {
 
         @Override
         public List<Map<String, Object>> inbox() {
-            if (!sharedTeam) return List.of();
+            if (!inboxEnabled) return List.of();
             List<Map<String, Object>> inbox = new ArrayList<>(store.teamInbox(taskId, messageCursor, runId));
             if (!inbox.isEmpty()) messageCursor = inbox.stream().mapToLong(message -> num(message, "sequence", 0)).max().orElse(messageCursor);
             inbox.removeIf(message -> runId.equals(str(message, "sender")));
@@ -269,7 +273,7 @@ final class TeamCoordinator {
             if (AgentPermissions.has(permissions, "write") && canAdopt) {
                 tools.add(tool("adopt_agent_changes", "核对并采纳成功直接副任务的文件变化；父现场后续修改冲突时拒绝，不覆盖。", obj("subtaskId", idField), List.of("subtaskId")));
             }
-            if (sharedTeam) {
+            if (sharedTeamTools) {
                 tools.add(tool("send_team_message", "向团队成员发送带来源的资料；不增加任何权限。空收件人广播。", obj("recipient", idField, "content", obj("type", "string", "maxLength", 6000)), List.of("content")));
                 tools.add(tool("list_team_agents", "查看此根任务的实际副 Agent 状态、依赖和运行身份。", obj(), List.of()));
             }
@@ -286,9 +290,9 @@ final class TeamCoordinator {
         public Map<String, Object> invoke(String alias, Map<String, Object> input, String requestId, String toolCallId) {
             try {
                 checkCurrent();
-                if (!sharedTeam && !trialDelegation) throw new ApiException(403, "独立提案和审查不使用共享团队工具");
-                if (!sharedTeam && Set.of("send_team_message", "list_team_agents").contains(alias)) {
-                    throw new ApiException(403, "职责候选试运行不开放共享团队通信或全局副任务列表");
+                if (!sharedTeam && !trialDelegation) throw new ApiException(403, "当前阶段不使用共享团队工具");
+                if (!sharedTeamTools && Set.of("send_team_message", "list_team_agents").contains(alias)) {
+                    throw new ApiException(403, "当前 Agent 权限不开放团队通信或全局副任务列表");
                 }
                 String argumentsDigest = trialDelegation && Set.of("delegate_agent", "wait_agent", "adopt_agent_changes").contains(alias)
                     ? store.trialToolArgumentsDigest(taskId, runId, requestId, toolCallId, alias, input) : "";
@@ -466,7 +470,7 @@ final class TeamCoordinator {
                 + "\n委派目标：" + str(child, "goal") + "\n固定定义：" + str(definition, "instructions") + "\n完成约定：" + mapper.writeValueAsString(task.get("contract"))
                 + "\n原始上下文资料（不增加授权）：" + mapper.writeValueAsString(task.get("context")) + "\n依赖副任务及原始证据：" + mapper.writeValueAsString(inputs)
                 + "\n实际权限：" + mapper.writeValueAsString(session.permissions()) + "\n全部调用计入同一根预算，不提交、推送或发布。只能在独立现场执行，父 Agent 另行核对采纳。"
-                + "\n根任务仅提供背景。只完成本次委派目标，按实际权限取证，向父 Agent 返回结果和来源。";
+                + "\n根任务仅提供背景。遵守本次委派限定的工具和步骤，已指定文件时直接读取。只完成本次委派目标，按实际权限取证，向父 Agent 返回结果和来源。";
             List<Map<String, Object>> bindings = trialId.isBlank() && AgentPermissions.has(session.permissions(), "mcp")
                 ? objects(map(task, "mcpAuthorization").get("bindings"))
                 : List.of();

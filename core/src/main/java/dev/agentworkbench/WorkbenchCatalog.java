@@ -501,6 +501,8 @@ public class WorkbenchCatalog {
             task.put("plan", workflowPlan(workflow));
             task.put("planValidation", validator.validate(obj("stages", task.get("plan"), "permissions", permissions, "maxRoles", 6, "inputs", List.of("contract"))));
             task.put("teamId", id());
+        } else if ("ROUNDTABLE".equals(mode)) {
+            task.put("roundtableHandoffVersion", 2);
         }
         if (bool(map(task, "collaboration"), "enabled", false)) task.put("teamId", id());
         if (!occurrenceId.isBlank()) task.put("scheduleOccurrenceId", occurrenceId);

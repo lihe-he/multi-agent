@@ -1257,10 +1257,12 @@ public class ExecutionStore implements AutoCloseable {
      */
     public synchronized Map<String, Object> editTask(String id, Consumer<Map<String, Object>> edit, String type, String message) {
         Map<String, Object> task = get("task", id);
+        boolean hadTeam = !str(task, "teamId").isBlank();
         edit.accept(task);
         task.put("updatedAt", now());
         transaction(() -> {
             write("task", task);
+            if (!hadTeam && !str(task, "teamId").isBlank()) writeTeam(task, 0);
             if (type != null) { appendEvent(id, type, message); }
         });
         return task;
@@ -1279,13 +1281,18 @@ public class ExecutionStore implements AutoCloseable {
         Map<String, Object> linkedSession = session;
         transaction(() -> {
             write("task", task); appendEvent(str(task, "id"), "TASK_CREATED", "需求、完成约定和策略快照已保存，等待确认计划");
-            if (!str(task, "teamId").isBlank()) write("team", obj("id", task.get("teamId"), "taskId", task.get("id"), "projectId", task.get("projectId"), "sessionId", task.get("sessionId"), "name", task.get("title"), "createdAt", now(), "messageSequence", 0, "version", 1));
+            if (!str(task, "teamId").isBlank()) writeTeam(task, 0);
             if (linkedSession != null) {
                 write("session", linkedSession);
                 writeSessionMessage(linkedSession, "task:" + str(task, "id"), "TASK_GOAL", str(task, "goal"), str(task, "id"));
             }
         });
         return task;
+    }
+
+    private void writeTeam(Map<String, Object> task, int messageSequence) throws Exception {
+        write("team", obj("id", task.get("teamId"), "taskId", task.get("id"), "projectId", task.get("projectId"),
+            "sessionId", task.get("sessionId"), "name", task.get("title"), "createdAt", now(), "messageSequence", messageSequence, "version", 1));
     }
 
     public synchronized Map<String, Object> createSession(String projectId, String title) {
@@ -1452,12 +1459,23 @@ public class ExecutionStore implements AutoCloseable {
      */
     public synchronized void migrateTaskSessions() {
         for (Map<String, Object> task : list("task")) {
-            if (!str(task, "sessionId").isBlank()) continue;
-            String sessionId = "legacy-" + str(task, "id");
-            Map<String, Object> session = obj("id", sessionId, "projectId", task.get("projectId"), "title", task.getOrDefault("title", "历史任务"), "version", 1,
-                "isOpen", false, "createdAt", task.getOrDefault("createdAt", now()), "updatedAt", task.getOrDefault("updatedAt", now()));
-            task.put("sessionId", sessionId);
-            transaction(() -> { write("session", session); write("task", task); writeSessionMessage(session, "task:" + str(task, "id"), "TASK_GOAL", str(task, "goal"), str(task, "id")); });
+            if (str(task, "sessionId").isBlank()) {
+                String sessionId = "legacy-" + str(task, "id");
+                Map<String, Object> session = obj("id", sessionId, "projectId", task.get("projectId"), "title", task.getOrDefault("title", "历史任务"), "version", 1,
+                    "isOpen", false, "createdAt", task.getOrDefault("createdAt", now()), "updatedAt", task.getOrDefault("updatedAt", now()));
+                task.put("sessionId", sessionId);
+                transaction(() -> { write("session", session); write("task", task); writeSessionMessage(session, "task:" + str(task, "id"), "TASK_GOAL", str(task, "goal"), str(task, "id")); });
+            }
+            String teamId = str(task, "teamId");
+            if (teamId.isBlank() || str(map(task, "workflow"), "snapshotDigest").isBlank() || find("team", teamId) != null) continue;
+            transaction(() -> writeTeam(task, lastTeamMessageSequence(teamId)));
+        }
+    }
+
+    private int lastTeamMessageSequence(String teamId) throws SQLException {
+        try (var query = connection.prepareStatement("SELECT MAX(json_extract(body,'$.sequence')) FROM entities WHERE kind='teamMessage' AND json_extract(body,'$.teamId')=?")) {
+            query.setString(1, teamId);
+            try (var rows = query.executeQuery()) { return rows.next() ? rows.getInt(1) : 0; }
         }
     }
 
@@ -2159,7 +2177,9 @@ public class ExecutionStore implements AutoCloseable {
     private Map<String, Object> teamRequest(String taskId, String runId, String requestId) {
         Map<String, Object> run = agentRequest(taskId, runId, requestId);
         if (str(run, "teamId").isBlank()) throw new ApiException(403, "委派操作没有所属团队");
-        if (Set.of("PROPOSAL", "REVIEW").contains(str(run, "kind"))) throw new ApiException(403, "独立提案和审查不能使用共享团队输入输出");
+        if (Set.of("PROPOSAL", "REVIEW").contains(str(run, "kind")) || CollaborationPolicy.isolatedRoundtableCritique(get("task", taskId), run)) {
+            throw new ApiException(403, "当前阶段不能使用共享团队工具");
+        }
         return run;
     }
 
@@ -2528,6 +2548,9 @@ public class ExecutionStore implements AutoCloseable {
             if (!str(senderRun, "agentDefinitionTrialId").isBlank()) {
                 throw new ApiException(403, "职责候选试运行不发送共享团队消息");
             }
+            if (!AgentPermissions.has(map(senderRun, "permissions"), "delegate")) {
+                throw new ApiException(403, "发送团队消息需要委派权限");
+            }
             if (toolCallId.isBlank() || toolCallId.length() > 200) throw new ApiException(400, "团队消息缺少原工具调用身份");
         }
         if (!recipient.isBlank()) {
@@ -2569,7 +2592,9 @@ public class ExecutionStore implements AutoCloseable {
         Map<String, Object> task = get("task", taskId), run = get("agentRun", reader);
         if (after < 0 || !str(task, "teamId").equals(str(run, "teamId")) || str(run, "teamId").isBlank()) throw new ApiException(404, "收件箱不属于此团队");
         if (Set.of("PROPOSAL", "REVIEW").contains(str(run, "kind")) || !str(run, "agentDefinitionTrialId").isBlank()) return List.of();
+        boolean userMessagesOnly = CollaborationPolicy.isolatedRoundtableCritique(task, run);
         return list("teamMessage").stream().filter(message -> str(task, "teamId").equals(str(message, "teamId")) && num(message, "sequence", 0) > after)
+            .filter(message -> !userMessagesOnly || "USER".equals(str(message, "sender")))
             .filter(message -> workflowMessageVisible(run, message))
             .filter(message -> str(message, "recipient").isBlank() || reader.equals(str(message, "recipient")) || reader.equals(str(message, "sender")))
             .sorted(java.util.Comparator.comparingInt(message -> num(message, "sequence", 0))).limit(40).toList();

@@ -51,8 +51,8 @@ final class RequestObservation implements ModelCallObserver {
     private String receiptId = "";
     private ModelRequestLeases.GrantScope apiGrant;
     private boolean implicitApiScope;
-    private BooleanSupplier pendingRepairCurrent;
-    private boolean repairInputRejected;
+    private BooleanSupplier firstRequestInputCurrent;
+    private boolean stageInputRejected;
     private String completionOutputDigest = "";
     /**
      * 核心规范摘要只随原成功压缩回执暂存，不进入实体账本。
@@ -139,12 +139,12 @@ final class RequestObservation implements ModelCallObserver {
     /**
      * 同一轮仅在首个计费请求前复核原现场，后续调用可读取本轮工具写入。
      */
-    void verifyPendingRepair(BooleanSupplier current) {
-        pendingRepairCurrent = current;
+    void verifyFirstRequestInput(BooleanSupplier current) {
+        firstRequestInputCurrent = current;
     }
 
-    synchronized boolean repairInputRejected() {
-        return repairInputRejected;
+    synchronized boolean stageInputRejected() {
+        return stageInputRejected;
     }
 
     @Override
@@ -153,9 +153,9 @@ final class RequestObservation implements ModelCallObserver {
         if (!prepareDispatch()) return false;
         try {
             // 容量等待结束后再读取工作区文件，避免在配置和账本锁内执行 Git 或磁盘读取。
-            if (pendingRepairCurrent != null) {
-                if (repairInputRejected || !pendingRepairCurrent.getAsBoolean()) {
-                    repairInputRejected = true;
+            if (firstRequestInputCurrent != null) {
+                if (stageInputRejected || !firstRequestInputCurrent.getAsBoolean()) {
+                    stageInputRejected = true;
                     return false;
                 }
                 if (cancelled.getAsBoolean()) return false;
@@ -172,7 +172,7 @@ final class RequestObservation implements ModelCallObserver {
                     receiptId = "";
                     requestId = store.beginModelRequest(taskId, runId, reserved, safeInput, apiGrant);
                     if (requestId.isBlank()) denied.set(true);
-                    else pendingRepairCurrent = null;
+                    else firstRequestInputCurrent = null;
                     return !requestId.isBlank();
                 }
             }

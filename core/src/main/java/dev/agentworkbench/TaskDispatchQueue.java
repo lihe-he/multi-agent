@@ -20,6 +20,8 @@ final class TaskDispatchQueue {
     static final String AGENT_DEFINITION_TRIAL = "USER_AGENT_DEFINITION_TRIAL";
     static final Set<String> EXECUTION_STATES = Set.of("QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "UNKNOWN", "PAUSED", "CANCELLED", "WAITING_INPUT");
     static final Set<String> ACTION_STATES = Set.of("PENDING", "CLAIMED", "SETTLED", "WITHDRAWN", "UNKNOWN");
+    private static final List<String> ROOT_AUTHORIZATION_FIELDS = List.of("contract", "execution", "workspaceSelection", "routeId",
+        "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion", "retrievalSelection", "roundtableHandoffVersion");
     static final int MAX_ACTIVE_TERMINALS = 4;
     private final ExecutionStore store;
     private final WorkspaceWriteLedger workspaceWrites;
@@ -314,9 +316,16 @@ final class TaskDispatchQueue {
             && str(execution, "dispatchActionId").equals(str(action, "id")) && str(action, "taskExecutionId").equals(str(execution, "id")) && !action.containsKey("claimedAt");
     }
 
-    static Map<String, Object> authorization(Map<String, Object> task) {
+    static Map<String, Object> rootAuthorization(Map<String, Object> task) {
         Map<String, Object> authorization = new LinkedHashMap<>();
-        for (String field : List.of("contract", "execution", "workspaceSelection", "routeId", "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion", "retrievalSelection")) if (task.containsKey(field)) authorization.put(field, task.get(field));
+        for (String field : ROOT_AUTHORIZATION_FIELDS) {
+            if (task.containsKey(field)) authorization.put(field, task.get(field));
+        }
+        return authorization;
+    }
+
+    static Map<String, Object> authorization(Map<String, Object> task) {
+        Map<String, Object> authorization = rootAuthorization(task);
         if (task.containsKey("workflow")) authorization.put("workflowSnapshotDigest", map(task, "workflow").get("snapshotDigest"));
         if (task.containsKey("pendingWorkflowGenerationId")) authorization.put("pendingWorkflowGenerationId", task.get("pendingWorkflowGenerationId"));
         if (task.containsKey("pendingAgentDefinitionTrialId")) authorization.put("pendingAgentDefinitionTrialId", task.get("pendingAgentDefinitionTrialId"));

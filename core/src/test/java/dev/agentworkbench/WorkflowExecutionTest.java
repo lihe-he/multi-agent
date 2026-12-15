@@ -143,6 +143,10 @@ class WorkflowExecutionTest {
     }
 
     private Map<String, Object> task(String goal, List<Map<String, Object>> nodes, List<Map<String, Object>> mcpSelections, int maxParallel) {
+        return catalog.createTask(taskInput(goal, nodes, mcpSelections, maxParallel));
+    }
+
+    private Map<String, Object> taskInput(String goal, List<Map<String, Object>> nodes, List<Map<String, Object>> mcpSelections, int maxParallel) {
         Map<String, Object> published = catalog.workflows().save(obj("name", goal, "projectId", project.get("id"), "dsl",
             obj("dslVersion", 1, "inputs", List.of("goal", "contract", "context", "baseline"), "maxParallel", maxParallel, "nodes", nodes)));
         Map<String, Object> version = map(published, "version");
@@ -163,7 +167,7 @@ class WorkflowExecutionTest {
             input.put("mcpBindings", mcpSelections);
             input.put("mcpBudget", obj("maxCalls", 4, "maxDurationMs", 120000));
         }
-        return catalog.createTask(input);
+        return input;
     }
 
     private Map<String, Object> awaitTask(String taskId, Set<String> states) throws Exception {
@@ -1079,6 +1083,30 @@ class WorkflowExecutionTest {
         assertEquals("base\n", Files.readString(Path.of(str(finished, "workspace")).resolve("src/source.txt"))); assertEquals("OUTSIDE_PRIVATE_VALUE\n", Files.readString(source.resolve("outside.txt")));
         Map<String, Object> attempt = store.list("workflowNodeAttempt").getFirst(); assertEquals(str(attempt, "inputVersion"), str(attempt, "resultVersion"));
         assertEquals("NOT_INTEGRATED", attempt.get("integrationState")); assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    @Test
+    void selectingWorkflowOnRoundtableDraftClearsHandoffVersionFromTaskAndDispatchAuthorization() throws Exception {
+        fixture.set((prompt, results, names) -> ordinary(prompt));
+        Map<String, Object> input = taskInput("ROUNDTABLE_TO_WORKFLOW", List.of(node("inspect", "left-actor", List.of(), false)), List.of(), 1);
+        Object selection = input.remove("workflow");
+        input.put("mode", "ROUNDTABLE");
+        Map<String, Object> draft = catalog.createTask(input);
+        String taskId = str(draft, "id");
+        assertEquals(2, draft.get("roundtableHandoffVersion"));
+
+        engine.action(taskId, "workflow-selection", obj("selection", selection, "expectedSnapshotDigest", "", "expectedRunId", ""));
+        Map<String, Object> selected = store.get("task", taskId);
+        assertFalse(selected.containsKey("roundtableHandoffVersion"));
+        String snapshotDigest = str(map(selected, "workflow"), "snapshotDigest");
+        assertFalse(snapshotDigest.isBlank());
+
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> completed = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        Map<String, Object> authorization = map(store.get("dispatchAction", str(completed, "dispatchActionId")), "authorization");
+        assertEquals(snapshotDigest, authorization.get("workflowSnapshotDigest"));
+        assertFalse(authorization.containsKey("roundtableHandoffVersion"));
+        assertTrue(errors.isEmpty(), errors.toString());
     }
 
     @Test

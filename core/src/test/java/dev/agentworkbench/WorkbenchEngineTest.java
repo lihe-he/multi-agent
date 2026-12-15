@@ -842,6 +842,323 @@ class WorkbenchEngineTest {
         assertEquals(3, objects(result.get("evidence")).stream().filter(item -> "REVIEW".equals(str(item, "kind"))).count());
     }
 
+    private String roundtableTask() {
+        var task = catalog.createTask(obj("projectId", project.get("id"), "title", "roundtable retry", "goal", "implement sample behavior",
+            "mode", "ROUNDTABLE", "routeId", route.get("id"),
+            "contract", obj("scope", List.of("app.js"), "acceptance", List.of("sample works"), "commands", List.of("node check.js")),
+            "budget", obj("maxCalls", 24, "reserveCalls", 5)));
+        return str(task, "id");
+    }
+
+    @Test
+    void revalidatedRoundtableRepairUsesLatestSuccessfulWriterAfterUnsentRound() throws Exception {
+        String taskId = roundtableTask();
+        failVerificationBeforeRepair();
+        engine.action(taskId, "budget", obj("maxCalls", 9, "reserveCalls", 1));
+        var settled = Set.of("WAITING_INPUT", "FAILED", "UNKNOWN", "AWAITING_ACCEPTANCE");
+        engine.action(taskId, "approve", obj());
+        var waiting = await(taskId, settled);
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        assertEquals("repair-1", map(waiting, "pendingRepair").get("stage"));
+        assertEquals(8, map(waiting, "budget").get("usedCalls"));
+
+        engine.action(taskId, "budget", obj("maxCalls", 12, "reserveCalls", 1));
+        engine.action(taskId, "revalidate", obj());
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, settled);
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"), () -> str(ready, "error"));
+        assertEquals(2, ready.get("repairRounds"));
+        assertTrue(store.list("modelRequest").stream().noneMatch(request -> "repair-1".equals(request.get("stage"))));
+        var prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, atLeastOnce()).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        String repair = prompts.getAllValues().stream().filter(prompt -> prompt.contains("kind=REPAIR")).toList().getLast();
+        assertTrue(repair.contains("\"stage\":\"implement\""), repair);
+        assertFalse(repair.contains("budget stopped"));
+    }
+
+    @Test
+    void revalidationRestartsDiscussionOnTheInterruptedImplementationVersion() throws Exception {
+        String taskId = roundtableTask();
+        var proposals = new ArrayList<String>();
+        var implementations = new ArrayList<String>();
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            assertTrue(observer.getAsBoolean());
+            String prompt = invocation.getArgument(3);
+            String stage = str(store.get("task", taskId), "currentStage");
+            completeModelResponse(observer);
+            if (stage.startsWith("proposal-")) proposals.add(version.get());
+            if ("implement".equals(stage)) {
+                implementations.add(prompt);
+                if (implementations.size() == 1) {
+                    version.set("partial-version");
+                    engine.action(taskId, "pause", obj());
+                    return success("unfinished-writer");
+                }
+                version.set("finished-version");
+            }
+            return success("review".equals(stage) ? "{\"approved\":true,\"issues\":[]}" : stage + "-at-" + version.get());
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+
+        var settled = Set.of("PAUSED", "WAITING_INPUT", "FAILED", "UNKNOWN", "AWAITING_ACCEPTANCE");
+        engine.action(taskId, "approve", obj());
+        assertEquals("PAUSED", await(taskId, settled).get("state"));
+        engine.action(taskId, "resume", obj());
+        var waiting = await(taskId, settled);
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        assertEquals(8, map(waiting, "budget").get("usedCalls"));
+        var paused = engine.action(taskId, "revalidate", obj());
+        assertEquals(waiting.get("evidence"), paused.get("evidence"));
+        assertEquals(waiting.get("budget"), paused.get("budget"));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, settled);
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"), () -> str(ready, "error"));
+        assertEquals(List.of("version-1", "version-1", "version-1", "partial-version", "partial-version", "partial-version"), proposals);
+        assertEquals(2, implementations.size());
+        String second = implementations.getLast();
+        assertTrue(second.contains("synthesis-at-partial-version"));
+        assertFalse(second.contains("-at-version-1"));
+        assertFalse(second.contains("unfinished-writer"));
+    }
+
+    @Test
+    void checkpointUndoRestoresTheLastValidRoundtableDiscussion() throws Exception {
+        String taskId = roundtableTask();
+        Path workspace = Files.createDirectories(store.directory().resolve("workspaces").resolve(taskId).resolve("work"));
+        Path file = Files.writeString(workspace.resolve("app.js"), version.get());
+        when(runtime.prepare(anyString(), eq(taskId), anyBoolean())).thenReturn(obj("workspace", workspace.toString(),
+            "baseline", "baseline-head", "version", version.get()));
+        var snapshots = new LinkedHashMap<String, Map<String, Object>>();
+        when(runtime.captureCheckpoint(eq(workspace.toString()), eq(taskId), anyMap(), anyMap())).thenAnswer(invocation -> {
+            String checkpointId = id();
+            var snapshot = obj("id", checkpointId, "taskId", taskId, "workspace", workspace.toString(), "head", "baseline-head",
+                "version", Files.readString(file), "metadata", invocation.getArgument(2), "manifestSha256", checkpointId);
+            snapshots.put(checkpointId, snapshot);
+            return snapshot;
+        });
+        when(runtime.checkpointManifest(eq(taskId), anyString(), anyString())).thenAnswer(invocation -> snapshots.get(invocation.getArgument(1)));
+        when(runtime.checkpointWorkspaceMatches(workspace.toString(), workspace.toString())).thenReturn(true);
+        when(runtime.previewCheckpointRestore(eq(workspace.toString()), eq(taskId), anyMap(), anyMap())).thenAnswer(invocation ->
+            obj("taskId", taskId, "target", invocation.getArgument(2), "canRestore", true, "changes", List.of(obj("path", "app.js")),
+                "current", runtime.captureCheckpoint(workspace.toString(), taskId, obj("kind", "PREVIEW"), obj())));
+        when(runtime.restoreCheckpoint(eq(workspace.toString()), eq(taskId), anyString(), anyMap(), any())).thenAnswer(invocation -> {
+            Map<String, Object> preview = invocation.getArgument(3);
+            version.set(str(map(preview, "target"), "version"));
+            Files.writeString(file, version.get());
+            return obj("state", "ACKNOWLEDGED", "targetCheckpointId", preview.get("targetCheckpointId"), "resultVersion", version.get(),
+                "resultCheckpoint", runtime.captureCheckpoint(workspace.toString(), taskId, obj("kind", "RESTORED"), obj()));
+        });
+        var implementations = new ArrayList<String>();
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            assertTrue(observer.getAsBoolean());
+            completeModelResponse(observer);
+            String stage = str(store.get("task", taskId), "currentStage");
+            if ("implement".equals(stage)) {
+                implementations.add(invocation.getArgument(3));
+                version.set("version-" + changes.incrementAndGet());
+                Files.writeString(file, version.get());
+                if (implementations.size() == 1) engine.action(taskId, "pause", obj());
+            }
+            return success("review".equals(stage) ? "{\"approved\":true,\"issues\":[]}" : stage + "-at-" + version.get());
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+
+        var settled = Set.of("PAUSED", "WAITING_INPUT", "FAILED", "UNKNOWN", "AWAITING_ACCEPTANCE");
+        engine.action(taskId, "approve", obj());
+        assertEquals("PAUSED", await(taskId, settled).get("state"));
+        var target = store.list("checkpoint").stream().filter(record -> "STAGE_END".equals(map(record, "metadata").get("kind"))
+            && "synthesis".equals(map(record, "metadata").get("stage"))).findFirst().orElseThrow();
+        engine.action(taskId, "revalidate", obj());
+        engine.action(taskId, "resume", obj());
+        var revised = await(taskId, settled);
+        assertEquals("AWAITING_ACCEPTANCE", revised.get("state"), () -> str(revised, "error"));
+        assertTrue(implementations.getLast().contains("synthesis-at-version-2"));
+
+        var preview = engine.previewCheckpointUndo(taskId, obj("checkpointId", target.get("id")));
+        engine.requestCheckpointUndo(taskId, obj("previewId", preview.get("id")));
+        var restored = await(taskId, settled);
+        assertEquals("PAUSED", restored.get("state"), () -> str(restored, "error"));
+        assertEquals("version-1", Files.readString(file));
+        assertEquals(revised.get("budget"), restored.get("budget"));
+        assertEquals(revised.get("evidence"), restored.get("evidence"));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, settled);
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"), () -> str(ready, "error"));
+        assertEquals(3, implementations.size());
+        assertEquals(implementations.getFirst(), implementations.getLast());
+        assertEquals(2, num(map(ready, "budget"), "usedCalls", 0) - num(map(restored, "budget"), "usedCalls", 0));
+    }
+
+    @Test
+    void roundtableRepairExcludesInvalidatedAndFailedReviewsAfterRevalidation() throws Exception {
+        String taskId = roundtableTask();
+        var reviewChanged = new AtomicBoolean();
+        var attempts = new AtomicInteger();
+        List<String> repairs = new ArrayList<>();
+        String reviewDirectory = directory.resolve("review").toString();
+        when(runtime.fingerprint(anyString())).thenAnswer(invocation ->
+            reviewDirectory.equals(invocation.getArgument(0)) && reviewChanged.get() ? "changed-copy" : version.get());
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            assertTrue(observer.getAsBoolean());
+            String prompt = invocation.getArgument(3);
+            if (prompt.contains("kind=REVIEW")) {
+                int attempt = attempts.incrementAndGet();
+                if (attempt == 2) {
+                    observer.end(obj("state", "FAILED", "remoteOutcome", "RESPONSE_RECEIVED"));
+                    return obj("status", "FAILED", "exitCode", 1, "output", "failed-review-answer");
+                }
+                completeModelResponse(observer);
+                if (attempt == 1) {
+                    reviewChanged.set(true);
+                    return success("invalidated-review-answer");
+                }
+                if (attempt == 3) return success("{\"approved\":false,\"issues\":[{\"severity\":\"blocking\",\"title\":\"current-review-blocker\",\"evidence\":\"test\"}]}");
+                return success("{\"approved\":true,\"issues\":[]}");
+            }
+            completeModelResponse(observer);
+            if (prompt.contains("kind=IMPLEMENT")) version.set("version-2");
+            if (prompt.contains("kind=REPAIR")) {
+                repairs.add(prompt);
+                version.set("version-3");
+            }
+            return success("stage completed");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+
+        var settled = Set.of("FAILED", "WAITING_INPUT", "UNKNOWN", "AWAITING_ACCEPTANCE");
+        engine.action(taskId, "approve", obj());
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            assertEquals("FAILED", await(taskId, settled).get("state"));
+            reviewChanged.set(false);
+            engine.action(taskId, "revalidate", obj());
+            engine.action(taskId, "resume", obj());
+        }
+        var ready = await(taskId, settled);
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"), () -> str(ready, "error"));
+        assertEquals(1, repairs.size());
+        var history = objects(ready.get("evidence")).stream().map(item -> item.get("output")).toList();
+        assertTrue(history.containsAll(List.of("invalidated-review-answer", "failed-review-answer")));
+        String repair = repairs.getFirst();
+        assertTrue(repair.contains("current-review-blocker"));
+        assertAll(() -> assertFalse(repair.contains("invalidated-review-answer")),
+            () -> assertFalse(repair.contains("failed-review-answer")));
+    }
+
+    @Test
+    void interruptedProposalMustStayOutOfTheRepairPrompt() throws Exception {
+        String taskId = roundtableTask();
+        AtomicBoolean firstProposal = new AtomicBoolean(true);
+        List<String> repairs = new ArrayList<>();
+        failVerificationBeforeRepair();
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            assertTrue(observer.getAsBoolean());
+            String stage = str(store.get("task", taskId), "currentStage");
+            String prompt = invocation.getArgument(3);
+            if ("proposal-architect".equals(stage) && firstProposal.getAndSet(false)) {
+                observer.end(obj("state", "FAILED", "remoteOutcome", "RESPONSE_RECEIVED"));
+                return obj("status", "FAILED", "exitCode", 1, "output", "first-failed-proposal");
+            }
+            completeModelResponse(observer);
+            if (prompt.contains("kind=IMPLEMENT")) version.set("version-2");
+            if (prompt.contains("kind=REPAIR")) {
+                repairs.add(prompt);
+                version.set("version-" + (2 + repairs.size()));
+                return success("completed-repair-" + repairs.size());
+            }
+            if ("review".equals(stage)) {
+                if (repairs.size() == 1) return success("{\"approved\":false,\"issues\":[{\"severity\":\"blocking\",\"title\":\"review-blocker\",\"evidence\":\"test\"}]}");
+                return success("{\"approved\":true,\"issues\":[]}");
+            }
+            return success("current-" + stage);
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+
+        var settled = Set.of("FAILED", "WAITING_INPUT", "UNKNOWN", "AWAITING_ACCEPTANCE");
+        engine.action(taskId, "approve", obj());
+        assertEquals("FAILED", await(taskId, settled).get("state"));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, settled);
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"), () -> str(ready, "error"));
+        assertEquals(2, repairs.size());
+        assertTrue(repairs.getFirst().contains("original-check-failure"));
+        assertTrue(repairs.getFirst().contains("current-implement"));
+        assertTrue(repairs.getLast().contains("completed-repair-1"));
+        assertTrue(repairs.getLast().contains("review-blocker"));
+        assertFalse(repairs.getLast().contains("original-check-failure"));
+        for (String prompt : repairs) {
+            assertTrue(prompt.contains("平台最新证据与审查"));
+            assertFalse(prompt.contains("first-failed-proposal"));
+            assertFalse(prompt.contains("current-proposal-"));
+        }
+        assertTrue(objects(ready.get("evidence")).stream().anyMatch(item -> "first-failed-proposal".equals(item.get("output"))));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"proposal-tester,2", "critique-architect,3", "synthesis,6", "implement,7"})
+    void roundtableDispatchRechecksVersionAfterGrant(String targetStage, int previousCalls) throws Exception {
+        String taskId = roundtableTask();
+        AtomicBoolean granted = new AtomicBoolean();
+        AtomicBoolean accepted = new AtomicBoolean();
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            String stage = str(store.get("task", taskId), "currentStage");
+            if (!targetStage.equals(stage)) {
+                assertTrue(observer.getAsBoolean());
+                completeModelResponse(observer);
+                return success("earlier stage");
+            }
+            try (var grant = observer.acquireApiRequest()) {
+                granted.set(true);
+                version.set("changed-after-grant");
+                if (!observer.begin(obj())) return obj("status", "FAILED", "exitCode", 1, "output", "request denied");
+                accepted.set(true);
+                completeModelResponse(observer);
+                return success("stale dispatch");
+            }
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+        engine.action(taskId, "approve", obj());
+        var waiting = await(taskId, Set.of("WAITING_INPUT", "UNKNOWN", "FAILED", "AWAITING_ACCEPTANCE"));
+        assertTrue(granted.get());
+        assertFalse(accepted.get());
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        assertEquals(previousCalls, map(waiting, "budget").get("usedCalls"));
+        assertEquals(previousCalls, store.list("modelRequest").size());
+        assertEquals(previousCalls, store.list("modelRequestLease").size());
+        assertTrue(resources.diagnostics().holders().isEmpty());
+        assertEquals(2, map(store.get("dispatchAction", str(waiting, "dispatchActionId")), "authorization").get("roundtableHandoffVersion"));
+    }
+
+    @Test
+    void implementationMustNotReceiveFailedRoundtableAttemptAfterSuccessfulRetry() throws Exception {
+        String taskId = roundtableTask();
+        AtomicBoolean firstProposalAttempt = new AtomicBoolean(true);
+        AtomicReference<String> implementationPrompt = new AtomicReference<>();
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            assertTrue(observer.getAsBoolean());
+            String stage = str(store.get("task", taskId), "currentStage");
+            String prompt = invocation.getArgument(3);
+            if ("proposal-architect".equals(stage) && firstProposalAttempt.getAndSet(false)) {
+                observer.end(obj("state", "FAILED", "remoteOutcome", "RESPONSE_RECEIVED"));
+                return obj("status", "FAILED", "exitCode", 1, "output", "failed-proposal-attempt");
+            }
+            if ("implement".equals(stage)) implementationPrompt.set(prompt);
+            completeModelResponse(observer);
+            return success("review".equals(stage) ? "{\"approved\":true,\"issues\":[]}" : "final-" + stage);
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+
+        engine.action(taskId, "approve", obj());
+        var failed = await(taskId, Set.of("FAILED", "WAITING_INPUT", "UNKNOWN"));
+        assertEquals("FAILED", failed.get("state"));
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "WAITING_INPUT", "UNKNOWN"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"), () -> ready.toString());
+        assertNotNull(implementationPrompt.get());
+        assertTrue(implementationPrompt.get().contains("final-proposal-architect"));
+        assertTrue(implementationPrompt.get().contains("final-synthesis"));
+        assertFalse(implementationPrompt.get().contains("failed-proposal-attempt"));
+    }
+
     @Test
     void pipelineUsesTheRunInputVersionAndReadPermissionForBaselineChecks() throws Exception {
         version.set("checked-workspace");
@@ -869,6 +1186,116 @@ class WorkbenchEngineTest {
         assertFalse(implementation.contains("写入前"));
         assertTrue(implementation.contains("保留已有注释"));
         assertFalse(implementation.contains("Java 文档注释"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "proposal-architect,FAILED,false",
+        "proposal-architect,WAITING_INPUT,false",
+        "proposal-architect,PAUSED,false",
+        "critique-architect,FAILED,false",
+        "proposal-tester,FAILED,true",
+        "critique-architect,FAILED,true"
+    })
+    void resumedRoundtableUsesOnlySuccessfulAttemptsAtTheOriginalVersion(String retriedStage, String stoppedState,
+                                                                        boolean changeWorkspace) throws Exception {
+        String taskId = roundtableTask();
+        var firstAttempt = new AtomicBoolean(true);
+        var critiquePrompts = new ArrayList<String>();
+        var synthesisPrompt = new AtomicReference<String>();
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            assertTrue(observer.getAsBoolean());
+            String stage = str(store.get("task", taskId), "currentStage");
+            if (retriedStage.equals(stage) && firstAttempt.getAndSet(false)) {
+                if ("PAUSED".equals(stoppedState)) {
+                    // 模型已返回成功，根任务在该阶段完成前暂停，旧回执仍是 PASSED。
+                    completeModelResponse(observer);
+                    engine.action(taskId, "pause", obj());
+                    return success("interrupted-roundtable-output");
+                }
+                observer.end(obj("state", "FAILED", "remoteOutcome", "RESPONSE_RECEIVED"));
+                return obj("status", stoppedState, "exitCode", 1, "output", "interrupted-roundtable-output");
+            }
+            String prompt = invocation.getArgument(3);
+            if (stage.startsWith("critique-")) critiquePrompts.add(prompt);
+            if ("synthesis".equals(stage)) synthesisPrompt.set(prompt);
+            if ("implement".equals(stage)) version.set("implemented");
+            completeModelResponse(observer);
+            return success("review".equals(stage) ? "{\"approved\":true,\"issues\":[]}" : "result-" + stage);
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+
+        var settled = Set.of("PAUSED", "WAITING_INPUT", "FAILED", "UNKNOWN", "AWAITING_ACCEPTANCE");
+        engine.action(taskId, "approve", obj());
+        var stopped = await(taskId, settled);
+        assertEquals(stoppedState, stopped.get("state"));
+        if (changeWorkspace) {
+            version.set("changed-workspace");
+            engine.action(taskId, "resume", obj());
+            var waiting = await(taskId, settled);
+            assertEquals("WAITING_INPUT", waiting.get("state"));
+            assertEquals(stopped.get("evidence"), waiting.get("evidence"));
+            assertEquals(map(stopped, "budget").get("usedCalls"), map(waiting, "budget").get("usedCalls"));
+            version.set("version-1");
+        }
+        engine.action(taskId, "resume", obj());
+        var ready = await(taskId, settled);
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"), () -> str(ready, "error"));
+        var attempts = objects(ready.get("evidence")).stream().filter(item -> retriedStage.equals(item.get("stage"))).toList();
+        assertEquals(2, attempts.size());
+        assertEquals("interrupted-roundtable-output", attempts.getFirst().get("output"));
+        assertEquals("PAUSED".equals(stoppedState) ? "PASSED" : "FAILED", attempts.getFirst().get("status"));
+        assertEquals("PASSED", attempts.getLast().get("status"));
+        assertEquals(List.of(stoppedState, "SUCCEEDED"), attempts.stream()
+            .map(item -> store.get("agentRun", str(item, "agentRunId")).get("state")).toList());
+
+        assertEquals(3, critiquePrompts.size());
+        String synthesis = synthesisPrompt.get();
+        assertNotNull(synthesis);
+        assertFalse(synthesis.contains("interrupted-roundtable-output"), "综合阶段只接收已完成的提案和质疑");
+        for (String prompt : critiquePrompts) {
+            assertFalse(prompt.contains("interrupted-roundtable-output"), "质疑阶段只接收已完成的提案");
+            assertFalse(prompt.contains("result-critique-"));
+        }
+        for (String role : List.of("architect", "developer", "tester")) {
+            for (String prompt : critiquePrompts) assertTrue(prompt.contains("result-proposal-" + role));
+            assertTrue(synthesis.contains("result-proposal-" + role));
+            assertTrue(synthesis.contains("result-critique-" + role));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"operation,evidenceId", "operation,agentRunId", "operation,workingDirectory", "agentRun,operationId",
+        "agentRun,workerEpoch", "agentRun,workspace", "workerLease,receiptState", "workerLease,workerId"})
+    void resumedProposalRequiresTheOriginalModelAndWorkerReceipts(String recordType, String field) throws Exception {
+        String taskId = roundtableTask();
+        doAnswer(invocation -> {
+            ModelCallObserver observer = invocation.getArgument(8);
+            assertTrue(observer.getAsBoolean());
+            String stage = str(store.get("task", taskId), "currentStage");
+            if ("proposal-developer".equals(stage)) {
+                observer.end(obj("state", "FAILED", "remoteOutcome", "RESPONSE_RECEIVED"));
+                return obj("status", "FAILED", "exitCode", 1, "output", "interrupted");
+            }
+            completeModelResponse(observer);
+            return success("first proposal");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+
+        var settled = Set.of("FAILED", "WAITING_INPUT", "UNKNOWN", "AWAITING_ACCEPTANCE");
+        engine.action(taskId, "approve", obj());
+        var stopped = await(taskId, settled);
+        assertEquals("FAILED", stopped.get("state"));
+        var proposal = objects(stopped.get("evidence")).stream()
+            .filter(item -> "proposal-architect".equals(item.get("stage"))).findFirst().orElseThrow();
+        var record = store.get(recordType, str(proposal, recordType + "Id"));
+        assertNotNull(record.remove(field));
+        store.put(recordType, record);
+
+        engine.action(taskId, "resume", obj());
+        var waiting = await(taskId, settled);
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        assertEquals(stopped.get("evidence"), waiting.get("evidence"));
+        assertEquals(map(stopped, "budget").get("usedCalls"), map(waiting, "budget").get("usedCalls"));
     }
 
     @ParameterizedTest

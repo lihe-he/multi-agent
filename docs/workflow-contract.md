@@ -48,6 +48,8 @@ Workflow 使用版本 `1` 的 JSON DSL，仅接受 `dslVersion`、根输入、`m
 
 任务创建时通过流程选择固定版本和摘要。对非根模型路由需在任务操作前明确批准；创建任务时还要保留该项批准。运行前会复核路由、根锁定、流程摘要、定义版本、任务授权和工作目录绑定。
 
+从 alpha.81 起，固定圆桌切换 Workflow 时清除 `roundtableHandoffVersion`，后续派发按所选 `workflowSnapshotDigest` 核对。首次分配 `teamId` 时，核心在同一事务中保存任务、团队和选择事件。已有团队继续使用原编号和消息序列。[团队规则](team-contract.md#工作流团队恢复)
+
 ## 路由检查与发送确认
 
 `POST /api/workflows/readiness` 在任务创建前接收 `projectId`、`routeId`、可选的 `locks` 和 `scope`，以及 `selection`。`POST /api/tasks/{id}/workflow-readiness` 使用任务已固定的项目、根路由快照、锁定和修改范围。两种预检的流程选择都要求 `definitionId`、正整数 `version` 和 `digest`，可加 `nodeRouteIds` 指定原生实现节点的路由。结果提供根路由、节点接收路由、声明输入及其中的根输入、额外路由和阻塞原因。路由身份含版本、引擎、供应商、模型和 API 地址。

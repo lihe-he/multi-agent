@@ -16,8 +16,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -53,8 +54,9 @@ class NativeRootPromptIsolationTest {
         if (store != null) store.close();
     }
 
-    @Test
-    void nativeRoundtableKeepsProposalsIndependentAndPassesHandoffsThroughOriginalStageInput() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void nativeRoundtableKeepsProposalsIndependentAndPassesHandoffsThroughOriginalStageInput(boolean legacyPlan) throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         store = new ExecutionStore(mapper, directory.resolve("data").toString());
         WorkspaceRuntime runtime = mock(WorkspaceRuntime.class);
@@ -85,6 +87,10 @@ class NativeRootPromptIsolationTest {
             "contract", obj("scope", List.of("**"), "acceptance", List.of(ACCEPTANCE), "commands", List.of("node check.js")),
             "budget", obj("maxCalls", 24, "reserveCalls", 5), "collaboration", obj("enabled", false)));
         String taskId = str(task, "id");
+        if (legacyPlan) {
+            store.editTask(taskId, value -> value.remove("roundtableHandoffVersion"),
+                "LEGACY_PLAN", "保留原任务的历史交接约定");
+        }
         List<StageObservation> observations = new CopyOnWriteArrayList<>();
         AtomicReference<Exception> fixtureFailure = new AtomicReference<>();
         when(runtime.run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any()))
@@ -180,7 +186,7 @@ class NativeRootPromptIsolationTest {
             assertEquals("CRITIQUE", map(critique.input(), "identity").get("kind"));
             assertEquals(role, map(critique.input(), "identity").get("role"));
             for (String marker : PROPOSALS.values()) assertTrue(str(critique.input(), "prompt").contains(marker), marker);
-            for (String marker : previousCritiques) assertTrue(str(critique.input(), "prompt").contains(marker), marker);
+            for (String marker : previousCritiques) assertEquals(legacyPlan, str(critique.input(), "prompt").contains(marker), marker);
             previousCritiques.add(CRITIQUES.get(role));
         }
         StageObservation synthesis = byStage.get("synthesis");

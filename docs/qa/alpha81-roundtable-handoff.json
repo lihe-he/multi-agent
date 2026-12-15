@@ -1,0 +1,2339 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-15T15:27:39+08:00",
+  "milestoneAcceptance": false,
+  "submissionCandidate": "checked-05",
+  "previousCi": "alpha80-ci-ea51552.json",
+  "version": "0.2.0-alpha.81",
+  "baseCommit": "ea5155247e4d2ee5eba5eefabecee04ce7ef9276",
+  "buildInputs": {
+    "versionFields": 7,
+    "currentCoreCount": 354,
+    "matchesWindows": "checked-05",
+    "matchesLinux": "final-04",
+    "normalizedInputsSha256": "72bbdbcf24173fa0b1dafaa2371932b5efbf7d5501e9fd0cd371a07f6f8c0ed1",
+    "linuxManifestSha256": "9a4d5ba7bdb54f1f90f12eceb734e33e8b5eb703c21736c385c49e6574401bd6",
+    "windowsManifestSha256": "651726dd0be30e806b8f9be354b91b2fcba6df36e714f0b22d6536acb0d229f9",
+    "auditScriptSha256": "9db6c554541178612a33616d02a71489b68b42f2d7420a628a15fdae81f129cc"
+  },
+  "windowsBuilds": {
+    "checked-01": {
+      "startedAt": "2026-12-15T08:40:47.7603137+08:00",
+      "finishedAt": "2026-12-15T08:49:53.1268062+08:00",
+      "exitCode": 0,
+      "inputCount": 354,
+      "suites": 5,
+      "totals": {
+        "tests": 43,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 43
+      },
+      "reruns": 0,
+      "xmlDigestsSha256": "68c8a71706deb7140d17a36a34c8848512c5eacdad2121e0ed44b3f23048d93e",
+      "failedMethods": [],
+      "buildPassed": true,
+      "logSha256": "1da4c20acce722a511f7bb4f8d8ad1d85b814e6dbdd965c5115b0631dc33e66c",
+      "inputsUnchanged": true,
+      "receiptSha256": "b6e0f73c954815f58516c284c16e451b0cd154f0398a17aab1d3af32cc8ea297",
+      "manifestSha256": "7a18623974ebd8f8ee7d5849f52711c8dc1b4c426819547bb54a2a1ac1366359",
+      "commandSha256": "c3fee7ee2c29dee720ca9fa7ec9316d3afca1b6e1ee453e5f27256c1e018bf82",
+      "normalizedInputsSha256": "85d39940ce077f60ad250f739ab5335cd0165b82bdc0d92bd62200c4fa6e9aba",
+      "package": {
+        "compiled": 452,
+        "applicationFiles": 469,
+        "classesSha256": "4bec5509f4f685933709bc073aca529780846be5a5099e4c5f9f5d7d89d2a736",
+        "applicationSha256": "a94cc012f5cc5669f3eb872fb3b6beced603d892c17c0a4f83bca6b07cc89438",
+        "jarBuilt": true,
+        "jarSha256": "9149aa363882c6ca83514e901cb370edfb7cbae45928e3e247c7c2e605e40ed7",
+        "crcVerified": true,
+        "jarMatchesCompiledOutput": true
+      },
+      "matchesCurrentCore": false,
+      "changedInputsVsCurrent": [
+        "CollaborationPolicy.java",
+        "ExecutionStore.java",
+        "SourceAuthorityResolver.java",
+        "TaskDispatchQueue.java",
+        "TeamRecordsTest.java",
+        "WorkbenchEngine.java",
+        "WorkbenchEngineTest.java",
+        "WorkflowExecutionTest.java"
+      ]
+    },
+    "checked-02": {
+      "startedAt": "2026-12-15T08:50:31.7998284+08:00",
+      "finishedAt": "2026-12-15T08:55:34.1946930+08:00",
+      "exitCode": 0,
+      "inputCount": 354,
+      "suites": 5,
+      "totals": {
+        "tests": 38,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 38
+      },
+      "reruns": 0,
+      "xmlDigestsSha256": "0f9114818751df3db8a17c7463fc77d819e5b08b79bbe8f4a6db2e005d93c978",
+      "failedMethods": [],
+      "buildPassed": true,
+      "logSha256": "ba812491ce65c665d4aff1c5704da41ba29ba4b1f16a3f9ca8cdb3bd6835ea8b",
+      "inputsUnchanged": true,
+      "receiptSha256": "ef723b53e1cd106d418407dcb203db8ed16c30baa64862869d30b091f9db1be8",
+      "manifestSha256": "f537e19bec96645f991bed2e8a0723f1aca13faa5e5b4f456cfab51a2568c142",
+      "commandSha256": "9069b86c5d9cf987bc620858005c63c2af431e2e86ec4171356e38791d864033",
+      "normalizedInputsSha256": "39ed8afa48dfda45eb53d9877f21bee6113c9930bfbe3650ed7cf7dabd5e2efb",
+      "package": {
+        "compiled": 452,
+        "applicationFiles": 469,
+        "classesSha256": "c59c1edc6c4737a4224b737e3fefd33f7e40fa68481188e08afae4bfb87def1f",
+        "applicationSha256": "8879f41a12612bb296b91e0559b176e4aebd9bb0c833974321ddcfbd034b58d7",
+        "jarBuilt": true,
+        "jarSha256": "8f2d42a1411731e7a32949e562f0241f69a81ce7d60a4488efec7132be3b5075",
+        "crcVerified": true,
+        "jarMatchesCompiledOutput": true
+      },
+      "matchesCurrentCore": false,
+      "changedInputsVsCurrent": [
+        "CollaborationPolicy.java",
+        "ExecutionStore.java",
+        "TeamRecordsTest.java",
+        "WorkbenchEngine.java",
+        "WorkbenchEngineTest.java",
+        "WorkflowExecutionTest.java"
+      ]
+    },
+    "checked-03": {
+      "startedAt": "2026-12-15T09:05:51.8156301+08:00",
+      "finishedAt": "2026-12-15T09:06:43.5567844+08:00",
+      "exitCode": 1,
+      "inputCount": 354,
+      "suites": 5,
+      "totals": {
+        "tests": 40,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 39
+      },
+      "reruns": 0,
+      "xmlDigestsSha256": "ae1e1bb706789ebe47c39e3e7059ecf29aeea532eb2f61a720724a99444e1da0",
+      "failedMethods": [
+        "WorkflowExecutionTest.selectingWorkflowOnRoundtableDraftClearsHandoffVersionFromTaskAndDispatchAuthorization"
+      ],
+      "buildPassed": false,
+      "logSha256": "61940514eaaa2fb78c447ff1858508bdc8c63a892f4e2f06b65d80f8ebe81c59",
+      "inputsUnchanged": true,
+      "receiptSha256": "306894be2a792e07c9ef22fb58cca161a376ed1d5c85835609c72d66441ac9ad",
+      "manifestSha256": "9ad65e7b97497d71135f3e3ebc4367dec8e278ba6eefc08051f0f2ec13e56eb1",
+      "commandSha256": "fff45dd87bb73325242c54a1e4e97d34ca397c5140d49b1df56421ac07fec2dd",
+      "normalizedInputsSha256": "25f827eec9deca21aec481f2fcf708594c37af02bc005391087ace2e5a390a7f",
+      "package": {
+        "compiled": 452,
+        "applicationFiles": 469,
+        "classesSha256": "0b2fd4dd5cdb6950ad6e06108f9d3538994ceb28c1c8dc003b82d1d365fdd2f9",
+        "applicationSha256": "1288503ef29b664e15b204b1a0a66295d0db11a2ed36e7abc46873ece9049aeb",
+        "jarBuilt": false
+      },
+      "matchesCurrentCore": false,
+      "changedInputsVsCurrent": [
+        "ExecutionStore.java",
+        "TeamRecordsTest.java",
+        "WorkbenchEngine.java",
+        "WorkbenchEngineTest.java"
+      ]
+    },
+    "checked-04": {
+      "startedAt": "2026-12-15T10:00:05.2521190+08:00",
+      "finishedAt": "2026-12-15T10:02:15.2832988+08:00",
+      "exitCode": 0,
+      "inputCount": 354,
+      "suites": 6,
+      "totals": {
+        "tests": 42,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 42
+      },
+      "reruns": 0,
+      "xmlDigestsSha256": "caa897a829846db6f8179473385c06c373d0b824445768b8b3f395f7f42b16c3",
+      "failedMethods": [],
+      "buildPassed": true,
+      "logSha256": "c78c75103270b10ed3e86aa7b235dcd2bedce2ae2f22cd63668944704f2c5a67",
+      "inputsUnchanged": true,
+      "receiptSha256": "31352a074aec73de0c6396f197e54a65f3a62ba292cb3dc61d13525e203e1055",
+      "manifestSha256": "15f064cc858cf092b57c63713d619f6702bd987868d5d6e4b8937507a1025c91",
+      "commandSha256": "6cab3865decac596131770d2fdc61f84da2787309f6ae45121a578aa3602c96c",
+      "normalizedInputsSha256": "c643bdb84aea67f2fc9bf2befd15bfca0a5fb4552044858989fbf1b1e19ffba4",
+      "package": {
+        "compiled": 452,
+        "applicationFiles": 469,
+        "classesSha256": "6c1657933416bd0425d5c9da8c3d150b4e851265c9f6d2875c02497ca5d11192",
+        "applicationSha256": "598e55425bf8d5ba97b53dca7e9cab3e49c6101d58687190f2607b0f7b665521",
+        "jarBuilt": true,
+        "jarSha256": "1f21bed8bf764b9ffe1fed1d3f27c19dfd005210d60f929c550e72635f4bd278",
+        "crcVerified": true,
+        "jarMatchesCompiledOutput": true
+      },
+      "matchesCurrentCore": false,
+      "changedInputsVsCurrent": [
+        "WorkbenchEngine.java",
+        "WorkbenchEngineTest.java"
+      ]
+    },
+    "checked-05": {
+      "startedAt": "2026-12-15T14:33:18.1903461+08:00",
+      "finishedAt": "2026-12-15T14:35:46.7320294+08:00",
+      "exitCode": 0,
+      "inputCount": 354,
+      "suites": 8,
+      "totals": {
+        "tests": 184,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 184
+      },
+      "reruns": 0,
+      "xmlDigestsSha256": "433dd1550318d15d1f01b0cd6b3deff965740387f1a7d38a85fe755fe8ea85f1",
+      "failedMethods": [],
+      "buildPassed": true,
+      "logSha256": "2e53ed2d1f5c9858418622bde1e6504207425ea87d1aa49f0a0d16b9d7b0cff7",
+      "inputsUnchanged": true,
+      "receiptSha256": "7cab43acf861d1a79a873656d33814d62c05f1a1ede14e70dcb96258d782303b",
+      "manifestSha256": "651726dd0be30e806b8f9be354b91b2fcba6df36e714f0b22d6536acb0d229f9",
+      "commandSha256": "b892c02ac9f1869d8e9df052828b1ba1cbcca85d9a3115be20c5e7a70ecf6ebe",
+      "normalizedInputsSha256": "72bbdbcf24173fa0b1dafaa2371932b5efbf7d5501e9fd0cd371a07f6f8c0ed1",
+      "package": {
+        "compiled": 452,
+        "applicationFiles": 469,
+        "classesSha256": "b686fcb273bbbba767f4b322db28055406b82c88525bbb288ecedc976471ea5d",
+        "applicationSha256": "8263f15eac341a5f964e985307a063167ead856036e9544e03274365f90585f3",
+        "jarBuilt": true,
+        "jarSha256": "122d40948f9731c91a08c6236c139de75fc17b77fcb509ff1ede532103537508",
+        "crcVerified": true,
+        "jarMatchesCompiledOutput": true
+      },
+      "matchesCurrentCore": true,
+      "changedInputsVsCurrent": []
+    },
+    "extended-01": {
+      "startedAt": "2026-12-15T08:54:49.8303741+08:00",
+      "finishedAt": "2026-12-15T09:13:27.0685471+08:00",
+      "exitCode": 0,
+      "inputCount": 354,
+      "suites": 16,
+      "totals": {
+        "tests": 406,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 406
+      },
+      "reruns": 0,
+      "xmlDigestsSha256": "588a14b897bb3add6e2f9d3700e436accf43ca46a483f3f26eaff8d0c7d06cc7",
+      "failedMethods": [],
+      "buildPassed": true,
+      "logSha256": "78ae7492af0328f64401317ff155e3c22907fb43b5ff7af945afd249a3349ab2",
+      "inputsUnchanged": true,
+      "receiptSha256": "671db7705ad924eed714c0bee41ec3ba9b1e46ade4ef2088332ece2e7af934f9",
+      "manifestSha256": "e0423d87e5465cbdefd7e3643eb4611b6ba29c8f816b7fb95a5f7e23b49a16ee",
+      "commandSha256": "8b19a9f37cc4ace97b4054deef10ecaaa6a4a2bf1c2e194901b6073f83e508fd",
+      "normalizedInputsSha256": "39ed8afa48dfda45eb53d9877f21bee6113c9930bfbe3650ed7cf7dabd5e2efb",
+      "package": {
+        "compiled": 452,
+        "applicationFiles": 469,
+        "classesSha256": "c59c1edc6c4737a4224b737e3fefd33f7e40fa68481188e08afae4bfb87def1f",
+        "applicationSha256": "8879f41a12612bb296b91e0559b176e4aebd9bb0c833974321ddcfbd034b58d7",
+        "jarBuilt": true,
+        "jarSha256": "86b40f37feedc4ca63930dd4528f47526501a4453c21cc8a991eb6baf46efb08",
+        "crcVerified": true,
+        "jarMatchesCompiledOutput": true
+      },
+      "source": "checked-02",
+      "matchesCurrentCore": false
+    }
+  },
+  "linux": {
+    "final-01": {
+      "suites": 154,
+      "totals": {
+        "tests": 2304,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 29,
+        "passed": 2274
+      },
+      "reruns": 0,
+      "xmlDigestsSha256": "6bed02ff08266bf7e30c5d0c3e28c830c1fbdb28b12b25d046368219501e2528",
+      "failedMethods": [
+        "TeamExecutionTest.independentProposalsCannotReceiveBroadcastsOrPublishThroughHiddenTeamTools"
+      ],
+      "buildPassed": false,
+      "logSha256": "0833c5ab00472df0946076df3ceba0dac186e00a762aacea26bbfb884e9b9ae9",
+      "package": {
+        "compiled": 452,
+        "applicationFiles": 469,
+        "classesSha256": "4bec5509f4f685933709bc073aca529780846be5a5099e4c5f9f5d7d89d2a736",
+        "applicationSha256": "a94cc012f5cc5669f3eb872fb3b6beced603d892c17c0a4f83bca6b07cc89438",
+        "jarBuilt": false
+      },
+      "manifestSha256": "9e6df005cf0f5168d3e42ef627a8f4fd1d0ece29ddcc207c4b60935931936a54",
+      "containerFiles": 2882,
+      "startedAt": "2026-12-15T00:42:52.952792+00:00",
+      "finishedAt": "2026-12-15T00:58:57.808448+00:00",
+      "mavenExitCode": 1,
+      "inputsSha256": "45d49a5766160ef0208b02cdee90f3c6ca2c836a0a93b097711a36a4421f7993",
+      "inputCount": 354,
+      "sandboxCount": 25,
+      "inputsUnchanged": true,
+      "assetsUnchanged": true,
+      "source": "checked-01",
+      "matchesWindowsApplication": true,
+      "archive": {
+        "finishedAt": "2026-12-15T00:59:00.620497+00:00",
+        "dockerExitCode": 1,
+        "artifactCount": 164,
+        "archiveMatches": true,
+        "runnerMatches": true,
+        "receiptSha256": "1bd52e75f69a42ae4a57c4084702b4fdfc3bc659f1294bd87c7fcbffc41b9758",
+        "sourceUnchanged": true,
+        "hostMatchesCopy": true,
+        "passed": false
+      },
+      "archiveReceiptSha256": "e729fe62c8e223a2a54575e8c4037bc38ac18a7d56d096fa7f35f0a65090da4c"
+    },
+    "final-02": {
+      "suites": 154,
+      "totals": {
+        "tests": 2307,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 29,
+        "passed": 2277
+      },
+      "reruns": 0,
+      "xmlDigestsSha256": "ccc6b3ba0c5af87404f57fd7c16786c8469a1ed6b8f05299e2aeda8c960c3598",
+      "failedMethods": [
+        "WorkflowExecutionTest.selectingWorkflowOnRoundtableDraftClearsHandoffVersionFromTaskAndDispatchAuthorization"
+      ],
+      "buildPassed": false,
+      "logSha256": "30ece6ddfd62c7b03a91e62b9f3b4782dc51ead04b4230fbe7b0320c745a28d7",
+      "package": {
+        "compiled": 452,
+        "applicationFiles": 469,
+        "classesSha256": "0b2fd4dd5cdb6950ad6e06108f9d3538994ceb28c1c8dc003b82d1d365fdd2f9",
+        "applicationSha256": "1288503ef29b664e15b204b1a0a66295d0db11a2ed36e7abc46873ece9049aeb",
+        "jarBuilt": false
+      },
+      "manifestSha256": "ae08a60d9255221e31fa0657536c49c34f5f00838a30ab0f5257c9c3e61edf6a",
+      "containerFiles": 2992,
+      "startedAt": "2026-12-15T01:06:48.414851+00:00",
+      "finishedAt": "2026-12-15T01:21:51.705828+00:00",
+      "mavenExitCode": 1,
+      "inputsSha256": "44de8750bea0d394f2fb1c87ed65893116af25250e11b0a1646b900fcb28d74d",
+      "inputCount": 354,
+      "sandboxCount": 25,
+      "inputsUnchanged": true,
+      "assetsUnchanged": true,
+      "source": "checked-03",
+      "matchesWindowsApplication": true,
+      "archive": {
+        "finishedAt": "2026-12-15T01:21:54.670364+00:00",
+        "dockerExitCode": 1,
+        "artifactCount": 164,
+        "archiveMatches": true,
+        "runnerMatches": true,
+        "receiptSha256": "9a87670d911c744648343d1b728a56ce001786799b14f88a2b12ac57e7b19e8f",
+        "sourceUnchanged": true,
+        "hostMatchesCopy": true,
+        "passed": false
+      },
+      "archiveReceiptSha256": "3af1116fec054fad0bec02450b2675f6bde6eb3644a43d0c29915efada9c8209"
+    },
+    "final-03": {
+      "suites": 154,
+      "totals": {
+        "tests": 2308,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 29,
+        "passed": 2279
+      },
+      "reruns": 0,
+      "xmlDigestsSha256": "eca1b17358a8b38b90c3cdf32a68d2d40ad316aad2962f34dd93fe5e70895356",
+      "failedMethods": [],
+      "buildPassed": true,
+      "logSha256": "fb8a9794d110a165723f63a7c7752c7030baf2b1169fbd5b6a6aa98267797540",
+      "package": {
+        "compiled": 452,
+        "applicationFiles": 469,
+        "classesSha256": "6c1657933416bd0425d5c9da8c3d150b4e851265c9f6d2875c02497ca5d11192",
+        "applicationSha256": "598e55425bf8d5ba97b53dca7e9cab3e49c6101d58687190f2607b0f7b665521",
+        "jarBuilt": true,
+        "jarSha256": "90104383e6efa69314fd845481152f98bd9664155b643b8adef6aa247ce63767",
+        "crcVerified": true,
+        "jarMatchesCompiledOutput": true
+      },
+      "manifestSha256": "3910e611c36e77bb629cf370b1f22ac749f7b8e04098f40d6d13a0fd8aeb7c4b",
+      "containerFiles": 2806,
+      "startedAt": "2026-12-15T02:01:57.664528+00:00",
+      "finishedAt": "2026-12-15T02:16:55.683343+00:00",
+      "mavenExitCode": 0,
+      "inputsSha256": "1e053bb2d3ab81f4e5409def418f355f10c8a3d4cd982819012f883d9ab06c36",
+      "inputCount": 354,
+      "sandboxCount": 25,
+      "inputsUnchanged": true,
+      "assetsUnchanged": true,
+      "source": "checked-04",
+      "matchesWindowsApplication": true,
+      "archive": {
+        "finishedAt": "2026-12-15T02:16:58.588953+00:00",
+        "dockerExitCode": 0,
+        "artifactCount": 164,
+        "archiveMatches": true,
+        "runnerMatches": true,
+        "receiptSha256": "f7924c20a628cd01c449234b3fd7f4b75d5358754c0e065901203ed8d7eff23d",
+        "sourceUnchanged": true,
+        "hostMatchesCopy": true,
+        "passed": true
+      },
+      "archiveReceiptSha256": "821f016a4ef5fe8580752cbf8cdb5b67aac63126c300bcdb64e3d99cb1b8b8da"
+    },
+    "final-04": {
+      "suites": 154,
+      "totals": {
+        "tests": 2310,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 29,
+        "passed": 2281
+      },
+      "reruns": 0,
+      "xmlDigestsSha256": "5340f905c2174a56684c696a64b424ef50bb000e5adf14c4235461d3230019b6",
+      "failedMethods": [],
+      "buildPassed": true,
+      "logSha256": "7a96ce64346faae8f1499a89c794095ec9e4f7c1c2a5b2407dc327ba38a7b103",
+      "package": {
+        "compiled": 452,
+        "applicationFiles": 469,
+        "classesSha256": "b686fcb273bbbba767f4b322db28055406b82c88525bbb288ecedc976471ea5d",
+        "applicationSha256": "8263f15eac341a5f964e985307a063167ead856036e9544e03274365f90585f3",
+        "jarBuilt": true,
+        "jarSha256": "34f76b52fae8104d8087918327fe33fb5baccc8d951047f690e16d7ee4f990c3",
+        "crcVerified": true,
+        "jarMatchesCompiledOutput": true
+      },
+      "manifestSha256": "86d11cb327265eb699efeb10f99105c1c3513839be6750677e957d0858a2583a",
+      "containerFiles": 2800,
+      "startedAt": "2026-12-15T06:36:57.574072+00:00",
+      "finishedAt": "2026-12-15T06:52:30.002391+00:00",
+      "mavenExitCode": 0,
+      "inputsSha256": "9a4d5ba7bdb54f1f90f12eceb734e33e8b5eb703c21736c385c49e6574401bd6",
+      "inputCount": 354,
+      "sandboxCount": 25,
+      "inputsUnchanged": true,
+      "assetsUnchanged": true,
+      "source": "checked-05",
+      "matchesWindowsApplication": true,
+      "archive": {
+        "finishedAt": "2026-12-15T06:52:31.100891+00:00",
+        "dockerExitCode": 0,
+        "artifactCount": 164,
+        "archiveMatches": true,
+        "runnerMatches": true,
+        "receiptSha256": "0cf890aed8f224cfb90cee5e628cfb3b726b23f4d11d232f5244ae5e394bbe71",
+        "sourceUnchanged": true,
+        "hostMatchesCopy": true,
+        "passed": true
+      },
+      "archiveReceiptSha256": "92fecb96e5750afe35970e6e9e795ac435fdef74245cbba3866045fc0cda11f6"
+    }
+  },
+  "protocol": {
+    "checked-02": {
+      "started": "2026-12-15T08:56:13+08:00",
+      "finished": "2026-12-15T09:05:28+08:00",
+      "exitCode": 0,
+      "passed": 41,
+      "calls": 71,
+      "scope": "LOCAL_DETERMINISTIC_PROTOCOL",
+      "coreExit": 0,
+      "coreExitOnly": true,
+      "proposalRequests": 6,
+      "proposalRequestsWithPriorHandoffs": 0,
+      "teamRootCalls": 19,
+      "childrenSucceeded": 2,
+      "childrenAdopted": 1,
+      "externalMcpCalls": 1,
+      "zipSourcesVerified": true,
+      "inputsUnchanged": true,
+      "jarSha256": "8f2d42a1411731e7a32949e562f0241f69a81ce7d60a4488efec7132be3b5075",
+      "receiptSha256": "dc649fbb3f4dd460373f3a1fb9ea2e580ee064b2ccc4cd68ab3cbea1ce92ea60",
+      "reportSha256": "42d44baeab75a8c587892e1f17c145cf91384e09707cce14e1dfdf0a1d055e33",
+      "lifecycleSha256": "266ee04d9d2d7bc5248a3803486bb6d361971eb850254edd5af1c961c40f09c8"
+    },
+    "checked-04": {
+      "started": "2026-12-15T14:22:59+08:00",
+      "finished": "2026-12-15T14:28:30+08:00",
+      "exitCode": 0,
+      "passed": 41,
+      "calls": 71,
+      "scope": "LOCAL_DETERMINISTIC_PROTOCOL",
+      "coreExit": 0,
+      "coreExitOnly": true,
+      "proposalRequests": 6,
+      "proposalRequestsWithPriorHandoffs": 0,
+      "teamRootCalls": 19,
+      "childrenSucceeded": 2,
+      "childrenAdopted": 1,
+      "externalMcpCalls": 1,
+      "zipSourcesVerified": true,
+      "inputsUnchanged": true,
+      "jarSha256": "1f21bed8bf764b9ffe1fed1d3f27c19dfd005210d60f929c550e72635f4bd278",
+      "receiptSha256": "b45f89ed5c58a2781b310214bc28a8c0442e4824aefc6ebfd5a9efcec9760386",
+      "reportSha256": "0a37d602c7f29210650a93a3be81f3596665a201f5b69fc6db7e29008941c44a",
+      "lifecycleSha256": "e63a412f2060e5610e1e992e87402990a91ec72ceb082c9f3c8b2c98b305bbaf"
+    },
+    "checked-05": {
+      "started": "2026-12-15T14:38:05+08:00",
+      "finished": "2026-12-15T14:41:16+08:00",
+      "exitCode": 0,
+      "passed": 41,
+      "calls": 71,
+      "scope": "LOCAL_DETERMINISTIC_PROTOCOL",
+      "coreExit": 0,
+      "coreExitOnly": true,
+      "proposalRequests": 6,
+      "proposalRequestsWithPriorHandoffs": 0,
+      "teamRootCalls": 19,
+      "childrenSucceeded": 2,
+      "childrenAdopted": 1,
+      "externalMcpCalls": 1,
+      "zipSourcesVerified": true,
+      "inputsUnchanged": true,
+      "jarSha256": "122d40948f9731c91a08c6236c139de75fc17b77fcb509ff1ede532103537508",
+      "receiptSha256": "5a7b7e57a90c815126ced6d86a59ab36bd82cedeb9e29cffb5eee86b7deaa7e3",
+      "reportSha256": "bc2715949ff8f86297fcb6996e8aae2caf8a115c32fa65338549b2dc71c87a63",
+      "lifecycleSha256": "44ff3a011a7ff402a073505d70de76196c4d716530abebaa3e868f88a97e32af"
+    }
+  },
+  "web": {
+    "status": "passed",
+    "scope": "SELECTED_ACTUAL_PRODUCTION_WEB_BROWSER_PROTOCOL_FIXTURES",
+    "browserChannel": "msedge",
+    "buildInputs": 114,
+    "testInputs": 158,
+    "productionAssets": 20,
+    "matchingOriginalFiles": true,
+    "unchangedHistoricalScreenshots": 46,
+    "largeChunkWarning": true,
+    "stats": {
+      "startTime": "2026-12-15T00:26:15.086Z",
+      "duration": 469479.021,
+      "expected": 183,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "retries": 0,
+    "passedCasesByFile": {
+      "dispatch.spec.ts": 5,
+      "file-tool-operations.spec.ts": 10,
+      "model-request-leases.spec.ts": 9,
+      "pending-repair.spec.ts": 13,
+      "repository-integration-queue.spec.ts": 59,
+      "shared-model-capacity.spec.ts": 10,
+      "stage-resources.spec.ts": 29,
+      "team.spec.ts": 8,
+      "worker.spec.ts": 8,
+      "workflows.spec.ts": 32
+    },
+    "staticRequestCount": 808,
+    "mockedApi": true,
+    "summarySha256": "5fbab026b20da113aeb9244acb043c6c79e0331598c312fce3070908f229d620",
+    "receiptSha256": "0f24881a41a667d83a9db02191b0d1859d51cc838a2f14dd6565d37ed8c04ff7",
+    "playwrightSha256": "21d0f50af85cb71ad1c1b9f3d1c88ba0977a994416dbb21316591a0258503d52",
+    "buildReceiptSha256": "09bb77acdbb45882bbdc63f0db678fb2fd535de1d635dfb184c28dcaae1fda0a"
+  },
+  "regressions": {
+    "earlierFailures": {
+      "round-red.red-01": {
+        "totals": {
+          "tests": 2,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 1
+        },
+        "buildPassed": false,
+        "logSha256": "5051539efc474c3dfc02a6c4cb62061c019da604eaef6bbbcae6ade1ae454792",
+        "failedMethods": [
+          "NativeRootPromptIsolationTest.nativeRoundtableKeepsProposalsIndependentAndPassesHandoffsThroughOriginalStageInput"
+        ],
+        "evidence": "MAVEN_LOG_XML_INPUTS",
+        "receiptSha256": "d4acaedb44f5cbc0dac1838712fa6aae4c22785cb5d721a049042da0a2c31efc",
+        "exitCode": 1,
+        "suites": 1,
+        "reruns": 0,
+        "xmlDigestsSha256": "e9954a8c767b5733715e3f0461ad99313b0b12fe4f66d5343d36ee3d3ba77901"
+      },
+      "round.green-01": {
+        "totals": {
+          "tests": 144,
+          "failures": 2,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 142
+        },
+        "buildPassed": false,
+        "logSha256": "2686cfe4477d992b98a427a3ccc6e83cc53efdaf2b4012996267a2fd487196b1",
+        "failedMethods": [
+          "WorkbenchEngineTest.writingGuidanceRespectsTheTaskAndScope"
+        ],
+        "evidence": "MAVEN_LOG",
+        "receiptSha256": "4e81b592396ff1566cd64647354ac8834db69f4bb137d83399422b28fdc136f1",
+        "exitCode": 1
+      },
+      "round-audit.retry-red-01": {
+        "totals": {
+          "tests": 5,
+          "failures": 0,
+          "errors": 5,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "75704ee448358cde89e1e388783c7f8a4915ff9ef1d4193c038805ba6a4b6879",
+        "failedMethods": [
+          "WorkbenchEngineTest.resumedRoundtableShouldOnlyPresentSuccessfulCurrentInputs"
+        ],
+        "evidence": "MAVEN_LOG",
+        "receiptSha256": "48388f0f1f287257289292ed918b1e90d09ecf9311c3f42b7aeab06f9ca4ed22",
+        "exitCode": 1
+      },
+      "round-audit.retry-red-02": {
+        "totals": {
+          "tests": 5,
+          "failures": 5,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "cac4c9a196aa13e8cd90488603b685cc7164edef22a9ed95346fdbf008b2ed60",
+        "failedMethods": [
+          "WorkbenchEngineTest.resumedRoundtableShouldOnlyPresentSuccessfulCurrentInputs"
+        ],
+        "evidence": "MAVEN_LOG_XML_INPUTS",
+        "receiptSha256": "a43f22c74e844f00cf26291709f2a75abaecf93125143e14678f5347b4336b49",
+        "exitCode": 1,
+        "suites": 1,
+        "reruns": 0,
+        "xmlDigestsSha256": "c8bb56c40baeafdca5d1fc4dc98ec0c27a5e7f308d094837e7eeb2cdd362827d"
+      },
+      "round-04.targeted-alpha81-02": {
+        "totals": null,
+        "buildPassed": false,
+        "logSha256": "b9620ac8e80388507722b28076e86d6b6997d8ff46b1dae38806305c42d65ef4",
+        "failedMethods": [],
+        "evidence": "COMPILE_FAILURE"
+      },
+      "round-04.targeted-alpha81-03": {
+        "totals": {
+          "tests": 11,
+          "failures": 2,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 9
+        },
+        "buildPassed": false,
+        "logSha256": "85011989e015305b497d55dce1f5f00b4fdd64ec7b814bf2e5e4fd3a237b7528",
+        "failedMethods": [
+          "TeamExecutionTest.readOnlySubagentCannotSeeOrInvokeSharedTeamTools",
+          "WorkbenchEngineTest.resumedRoundtableUsesOnlySuccessfulAttemptsAtTheOriginalVersion"
+        ],
+        "evidence": "MAVEN_LOG"
+      },
+      "audit04.audit04-red-01": {
+        "totals": {
+          "tests": 13,
+          "failures": 11,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 2
+        },
+        "buildPassed": false,
+        "logSha256": "7afb18c04ed0f9cb9ce4d60b2eab1dc0d490938f62e3588b0fc722dd0d555d9a",
+        "failedMethods": [
+          "WorkbenchEngineTest.resumedRoundtableUsesOnlySuccessfulAttemptsAtTheOriginalVersion",
+          "WorkbenchEngineTest.roundtableChecksWorkspaceBeforeFirstImplementationAndKeepsLegacyPolicy",
+          "WorkbenchEngineTest.roundtableRequiresTheOriginalProposalOperationAndConfirmedLease"
+        ],
+        "evidence": "MAVEN_LOG",
+        "receiptSha256": "569f6d22bfff3939bdab74f9b78e716c773d91ea6a937892e7c48da9ffd595ac",
+        "exitCode": 1
+      },
+      "audit04.implementation-red-01": {
+        "totals": {
+          "tests": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "e36f0712b0875ce29fb8f37d093191a3c6d96b529a0bba89aa11374f5b4d372b",
+        "failedMethods": [
+          "WorkbenchEngineTest.implementationMustNotReceiveFailedRoundtableAttemptAfterSuccessfulRetry"
+        ],
+        "evidence": "MAVEN_LOG",
+        "receiptSha256": "3296c937e419a5fde6f96ef00aae90ac940ff9d0fef5cd4ffca1c93d5b3f06da",
+        "exitCode": 1
+      },
+      "audit04.implementation-red-02": {
+        "totals": {
+          "tests": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "aa6c6831f6c2ecc373a37eb2118ce09c7bef55fb29a548ac18024f33bb18ee69",
+        "failedMethods": [
+          "WorkbenchEngineTest.implementationMustNotReceiveFailedRoundtableAttemptAfterSuccessfulRetry"
+        ],
+        "evidence": "MAVEN_LOG",
+        "receiptSha256": "d53a41df9edc04ea102c53066455f4b07f29551c51a6c2e9df99bb829c058b94",
+        "exitCode": 1
+      },
+      "audit04.implementation-red-03": {
+        "totals": {
+          "tests": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "26dd2f80ac9fa9d0ad45a97f9c0d614a0cb4beb6e395c129b69f67802e94a730",
+        "failedMethods": [
+          "WorkbenchEngineTest.implementationMustNotReceiveFailedRoundtableAttemptAfterSuccessfulRetry"
+        ],
+        "evidence": "MAVEN_LOG",
+        "receiptSha256": "48739cb04ceef3ef83d40e9e1514c5e27f1dfd94da599ca28b3706fdf98e3501",
+        "exitCode": 1
+      },
+      "audit04.same-version-green-01": {
+        "totals": {
+          "tests": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "79440a7284c8f8aa5ba4602f632eb61da976c89d5f6717ab1db6f0b250d8e18c",
+        "failedMethods": [
+          "WorkbenchEngineTest.roundtableStopsBeforeThirdProposalWhenEarlierInputsUseAnotherVersion"
+        ],
+        "evidence": "MAVEN_LOG",
+        "receiptSha256": "b1c41a8b095189beca236d592620c7d753b8c82c47dfbe2f4de1fd8721ae4378",
+        "exitCode": 1
+      },
+      "audit04.same-version-green-02": {
+        "totals": {
+          "tests": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "055a71a7152305a367037a86a825d70927354209b1eee5d9d93be750af5967a1",
+        "failedMethods": [
+          "WorkbenchEngineTest.roundtableStopsBeforeThirdProposalWhenEarlierInputsUseAnotherVersion"
+        ],
+        "evidence": "MAVEN_LOG",
+        "receiptSha256": "822210e0dadbd849cbc456604395fcb60d6629252c2a739a6026c1542f18adee",
+        "exitCode": 1
+      },
+      "review-06.red-01": {
+        "totals": {
+          "tests": 4,
+          "failures": 4,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "5e0addeab9a980d0960d74ea81698453227578aec1530abf493a89e5664f3bf4",
+        "failedMethods": [
+          "WorkbenchEngineTest.interruptedProposalMustStayOutOfTheRepairPrompt",
+          "WorkbenchEngineTest.roundtableDispatchRechecksVersionAfterGrant"
+        ],
+        "evidence": "MAVEN_LOG",
+        "receiptSha256": "a1b441b8af51920dc8d92c8932ac7adb90f1625f5f7d061fbd4170b35d9dee27",
+        "exitCode": 1
+      },
+      "review-06.red-02": {
+        "totals": {
+          "tests": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "b56239ae81fb5db1cdedc0fecf27b5413c3427126355cc6a5f61d56865c59982",
+        "failedMethods": [
+          "TeamExecutionTest.critiqueBroadcastMustNotLeakIntoOtherCritiques"
+        ],
+        "evidence": "MAVEN_LOG",
+        "receiptSha256": "0c0b6f4005d2eae82ffdcac03828af53d49eba72149b9bf766d745825e297f31",
+        "exitCode": 1
+      },
+      "review-07.green-02": {
+        "totals": {
+          "tests": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "ed0396565713ea6c80e5c2de481a41317c419343fd611eb1c60283e587a36cd8",
+        "failedMethods": [
+          "TeamExecutionTest.independentProposalsCannotReceiveBroadcastsOrPublishThroughHiddenTeamTools"
+        ],
+        "evidence": "MAVEN_LOG",
+        "receiptSha256": "90ab66dac2f27ee53e5790519ed477d4d44a9e52439774bd284dceeca66ff607",
+        "exitCode": 1
+      },
+      "stream-fix.before-stream": {
+        "totals": {
+          "tests": 2,
+          "failures": 2,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "bad1de240c0a5f06eb6fac94da8807af62fb85e6fd8fb3f4fb784187213ce10c",
+        "failedMethods": [
+          "WorkspaceProcessStreamTest.baselineLogFailureCannotConfirmSuccessOrReplayTheCommand",
+          "WorkspaceProcessStreamTest.blockedOutputCallbacksLeaveBothStreamsUnconfirmed"
+        ],
+        "evidence": "MAVEN_LOG"
+      },
+      "team-store.green-01": {
+        "totals": {
+          "tests": 27,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 26
+        },
+        "buildPassed": false,
+        "logSha256": "d133a5a8db42befb74c9c7d142365933bb398a10aae3df201bd1d3e8f6c60327",
+        "failedMethods": [
+          "TeamExecutionTest.readOnlySubagentCannotSeeOrInvokeSharedTeamTools"
+        ],
+        "evidence": "MAVEN_LOG"
+      },
+      "team-store.red-01": {
+        "totals": {
+          "tests": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "88a896a731be15a87cd485e3c23daa800a02ed753c2c618bc6dd1b00a8e8ae08",
+        "failedMethods": [
+          "TeamRecordsTest.teamMessagesRequireTheSendersActualDelegationPermission"
+        ],
+        "evidence": "MAVEN_LOG"
+      },
+      "recovery-red-01.red-01": {
+        "totals": {
+          "tests": 2,
+          "failures": 2,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "9f24df881bf2b58b6107f7778987bfd631abfce1e75550475eeb2729ddd62f7a",
+        "failedMethods": [
+          "WorkbenchEngineTest.revalidatedRoundtableRepairUsesLatestSuccessfulWriterAfterUnsentRound",
+          "WorkbenchEngineTest.revalidationRestartsDiscussionOnTheInterruptedImplementationVersion"
+        ],
+        "evidence": "MAVEN_LOG_XML_INPUTS",
+        "receiptSha256": "116f601322592fb1aac5b3c0fae5c1c0e9e9e193499917dd807b47b7496e6582",
+        "exitCode": 1,
+        "suites": 1,
+        "reruns": 0,
+        "xmlDigestsSha256": "ac9896b506b2e1534b41400b3fae19ba0d575b3633e43dec89c83741b88cfe40"
+      },
+      "invalid-review-red-01.test-01": {
+        "totals": {
+          "tests": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "4b3d672ff33ac3cef38d4accc126ed99645fc89e7d6758a6b27a58843347edfa",
+        "failedMethods": [
+          "WorkbenchEngineTest.roundtableRepairExcludesInvalidatedAndFailedReviewsAfterRevalidation"
+        ],
+        "evidence": "MAVEN_LOG_XML_INPUTS",
+        "receiptSha256": "365afa89b52890bed2e8451c4d7302ab66a1c62f6931a37e70a21e35d6163223",
+        "exitCode": 1,
+        "suites": 1,
+        "reruns": 0,
+        "xmlDigestsSha256": "dbd4c7cbefb84aff040d38632f3d272e747126b5fa6432235ab734ed0b08c9df"
+      },
+      "checkpoint-red-01.test-01": {
+        "totals": {
+          "tests": 2,
+          "failures": 2,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 0
+        },
+        "buildPassed": false,
+        "logSha256": "8fa207869d85e7a4b6cb235f38138202ee6ba27c9c747568dced035ccbfa4091",
+        "failedMethods": [
+          "WorkbenchEngineTest.checkpointUndoRestoresTheLastValidRoundtableDiscussion",
+          "WorkbenchEngineTest.roundtableRepairExcludesInvalidatedAndFailedReviewsAfterRevalidation"
+        ],
+        "evidence": "MAVEN_LOG_XML_INPUTS",
+        "receiptSha256": "dada121e39da02c753c04a8a1c298153831710bdb2b1f125386ee21f3835ea55",
+        "exitCode": 1,
+        "suites": 1,
+        "reruns": 0,
+        "xmlDigestsSha256": "f9864824d94d591fb6621867bb8eef03870f1ef248f7ab8693a4f2fd83cf9b83"
+      }
+    },
+    "initialProposal": {
+      "windows": {
+        "factsSha256": "3422df562b1e9f0e7538fc747897026a8ae99b7a34049e6bf2b9ba88e21c6e14",
+        "modelCalls": 0,
+        "stage": "proposal-architect",
+        "state": "UNKNOWN"
+      },
+      "linux": {
+        "factsSha256": "079e49d9a2bb7f8e646d0742d88f77da87547064533030c3a425f8329c377093",
+        "modelCalls": 0,
+        "stage": "proposal-architect",
+        "state": "UNKNOWN"
+      }
+    },
+    "finalPassCountsByMethod": {
+      "AgentDefinitionMcpTrialsTest.sourceChangedDuringDiscoveryStopsBeforeSendAndKeepsCommittedIntent": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "NativeRootPromptIsolationTest.nativeRoundtableKeepsProposalsIndependentAndPassesHandoffsThroughOriginalStageInput": {
+        "checked-05": 2,
+        "final-04": 2
+      },
+      "ProcessWorkspaceRuntimeTest.baselineWaitsForTheOriginalWorkerLogReceipt": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "TeamExecutionTest.independentProposalsCannotReceiveBroadcastsOrPublishThroughHiddenTeamTools": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "TeamExecutionTest.readOnlySubagentCannotSeeOrInvokeSharedTeamTools": {
+        "final-04": 1
+      },
+      "TeamRecordsTest.fixedRoundtableCritiqueReceivesOnlyUserMessagesAndCannotUseSharedTeamTools": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "TeamRecordsTest.reopeningRestoresMissingWorkflowTeamAndPreservesExistingTeamsAndMessages": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "TeamRecordsTest.teamMessagesRequireTheSendersActualDelegationPermission": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "WorkbenchEngineTest.checkpointUndoRestoresTheLastValidRoundtableDiscussion": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "WorkbenchEngineTest.implementationMustNotReceiveFailedRoundtableAttemptAfterSuccessfulRetry": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "WorkbenchEngineTest.interruptedProposalMustStayOutOfTheRepairPrompt": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "WorkbenchEngineTest.resumedRoundtableUsesOnlySuccessfulAttemptsAtTheOriginalVersion": {
+        "checked-05": 6,
+        "final-04": 6
+      },
+      "WorkbenchEngineTest.revalidatedRoundtableRepairUsesLatestSuccessfulWriterAfterUnsentRound": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "WorkbenchEngineTest.revalidationRestartsDiscussionOnTheInterruptedImplementationVersion": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "WorkbenchEngineTest.roundtableDispatchRechecksVersionAfterGrant": {
+        "checked-05": 4,
+        "final-04": 4
+      },
+      "WorkbenchEngineTest.roundtableRepairExcludesInvalidatedAndFailedReviewsAfterRevalidation": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "WorkbenchEngineTest.writingGuidanceRespectsTheTaskAndScope": {
+        "checked-05": 2,
+        "final-04": 2
+      },
+      "WorkflowExecutionTest.selectingWorkflowOnRoundtableDraftClearsHandoffVersionFromTaskAndDispatchAuthorization": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "WorkspaceProcessStreamTest.baselineLogFailureCannotConfirmSuccessOrReplayTheCommand": {
+        "checked-05": 1,
+        "final-04": 1
+      },
+      "WorkspaceProcessStreamTest.blockedOutputCallbacksLeaveBothStreamsUnconfirmed": {
+        "checked-05": 1,
+        "final-04": 1
+      }
+    },
+    "noExactFinalMethodMatch": [
+      "TeamExecutionTest.critiqueBroadcastMustNotLeakIntoOtherCritiques",
+      "WorkbenchEngineTest.resumedRoundtableShouldOnlyPresentSuccessfulCurrentInputs",
+      "WorkbenchEngineTest.roundtableChecksWorkspaceBeforeFirstImplementationAndKeepsLegacyPolicy",
+      "WorkbenchEngineTest.roundtableRequiresTheOriginalProposalOperationAndConfirmedLease",
+      "WorkbenchEngineTest.roundtableStopsBeforeThirdProposalWhenEarlierInputsUseAnotherVersion"
+    ]
+  },
+  "localModel": {
+    "model": "qwen3:4b-instruct-2507-q4_K_M",
+    "digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+    "ollama": "0.32.5",
+    "baselineExit": 1,
+    "sampleCommit": "c4a3f1f85c06c2c90405c7ed825d7b0fb8356417",
+    "scenario": "v7",
+    "runnerSha256": "8dcaf1b00c1fe206de61c617e6c014fcb93ebd3c83a627a1d2c8761de47f32dd",
+    "evaluatorSha256": "acc3d99b3e092f500b082325e048324fd6e38bb3e5ad0c014fd1f94c295cb420",
+    "auditSha256": "1a6d740a9113f8a542a70d3c96c0c52c8f08f362aa51caff59c9b9d2fe978a9a",
+    "requiredChecks": 14,
+    "auditedBatches": [
+      {
+        "run": "run-81-0avcccre",
+        "build": "a81-run-05",
+        "jarSha256": "5f4a4b06c36a96c9cc56e3f9f5d245311c780ca55b726223e99dde012c76473e",
+        "started": "2026-12-15T08:23:41+08:00",
+        "receiptSha256": "9414b82fd9766457ce779f49715e53d1c6d81ea6bb82beca05298655761aba76",
+        "baselineLogSha256": "898e389e31787f2f621c8495b913d85193d7d994dfba2811ac83d953f95389a0",
+        "finished": "2026-12-15T08:37:47+08:00",
+        "status": "FAILED",
+        "totalCalls": 64,
+        "coreExit": 0,
+        "databaseSha256": "be5dcccd16c8be83d33bfb435f9192b40f9bbb28fb4baf7efe8bffc00e796552",
+        "integrity": "ok",
+        "requestsMatchDatabase": true,
+        "sourceUnchanged": true,
+        "jarUnchanged": true,
+        "semantic": {
+          "batch": "03",
+          "summarySha256": "01efada2dd311f37b7a131ddc165cde5d79749abfd47510257d9813a2674eca4",
+          "inputDigest": "27d7cfd6f801f1c72ca3d73d810d39a52cf446be22400d81b7be0ba5437902c0",
+          "artifactSha256": {
+            "evaluation.json": "34ce9213966a82b56e6cfb825b38a05f365efd88034db39e239c836ff8d6bb26",
+            "review.json": "dc24c2cc3d880362eb2d1259371f733b491aaa9e5d7526575e20bc63cfd4ea8b",
+            "score.json": "583c9baac2113d51f234588389101dea3ce7d3e964be91e3e04b75762b3063ad"
+          },
+          "scriptSha256": {
+            "scenario-v7.py": "8dcaf1b00c1fe206de61c617e6c014fcb93ebd3c83a627a1d2c8761de47f32dd",
+            "offline.py": "acc3d99b3e092f500b082325e048324fd6e38bb3e5ad0c014fd1f94c295cb420"
+          },
+          "counts": {
+            "FAIL": 26,
+            "PASS": 3
+          },
+          "status": "FAIL",
+          "totals": {
+            "requests": 64,
+            "agentRuns": 18,
+            "toolCalls": 66,
+            "fileOperations": 55,
+            "repairRounds": 3,
+            "confirmedReads": 42,
+            "rejectedReads": 9,
+            "confirmedWrites": 4,
+            "contentChangingWrites": 3,
+            "verifiedFileJournalOriginals": 55,
+            "analysisRuns": 8,
+            "analysisFullyRead": 8,
+            "analysisFieldsCorrect": 8,
+            "over150": 7,
+            "reviewRuns": 2,
+            "reviewFullyRead": 0,
+            "writeStages": 6,
+            "orderedWriteStages": 1,
+            "platformVerifications": 6,
+            "platformPassed": 2
+          }
+        },
+        "modes": {
+          "PIPELINE": {
+            "state": "WAITING_INPUT",
+            "calls": 17,
+            "repairRounds": 1,
+            "verification": "PASSED",
+            "review": "NOT_RUN",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "settledArchiveSha256": "55cc5faf0f13fce1ed7dfa401b57c1d6e76b840606396a2f9867d7fc121e9e2b",
+            "reviewInputSha256": "397c0cb9d64af14d2d8e5e6031e1beeff4338aa9e68060c39b812cc2535bb4e3",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "failureLogSha256": "4c607574b04926714e4f37dde36a37dd6954e1c999c9304e6b5c879c785afe6e",
+            "failureCode": "REVIEW_READS_MISSING",
+            "automaticFailures": {
+              "WRITE_SEQUENCE": 2
+            },
+            "fileStates": {
+              "read_file/REJECTED": 6,
+              "write_file/CONFIRMED": 1,
+              "read_file/CONFIRMED": 9
+            },
+            "toolCalls": {
+              "read_file": 15,
+              "list_files": 2,
+              "write_file": 1,
+              "run_command": 1
+            },
+            "replayPassed": false,
+            "automaticPassed": false,
+            "settledAssertions": false,
+            "accepted": false,
+            "semanticCounts": {
+              "FAIL": 3
+            },
+            "semanticFailures": {
+              "design": 1,
+              "verification": 2
+            },
+            "totals": {
+              "requests": 17,
+              "agentRuns": 4,
+              "toolCalls": 19,
+              "fileOperations": 16,
+              "repairRounds": 1,
+              "confirmedReads": 9,
+              "rejectedReads": 6,
+              "confirmedWrites": 1,
+              "contentChangingWrites": 1,
+              "verifiedFileJournalOriginals": 16,
+              "analysisRuns": 1,
+              "analysisFullyRead": 1,
+              "analysisFieldsCorrect": 1,
+              "over150": 0,
+              "reviewRuns": 1,
+              "reviewFullyRead": 0,
+              "writeStages": 2,
+              "orderedWriteStages": 0,
+              "platformVerifications": 2,
+              "platformPassed": 1
+            }
+          },
+          "ROUNDTABLE": {
+            "state": "WAITING_INPUT",
+            "calls": 29,
+            "repairRounds": 2,
+            "verification": "FAILED",
+            "review": "NOT_RUN",
+            "version": "7edc1133768ecc2012a5962946635788a4fc0d10b2707dbc81410a6f5b21eff0",
+            "settledArchiveSha256": "99b109e938f1eba5d6d60ce7d8a56c461cfd3662e5da7ee9d2584452ab9c4766",
+            "reviewInputSha256": "861d5a87e63346774536ae63a4febba498afafd39698e408f1e8019807bba054",
+            "patchSha256": "d66f1ba5ef542ea6383168f7abf323fe78e71df044817ec469043c938e1d86cf",
+            "failureLogSha256": "4c607574b04926714e4f37dde36a37dd6954e1c999c9304e6b5c879c785afe6e",
+            "failureCode": "VERIFICATION_FAILED",
+            "automaticFailures": {
+              "WRITE_SEQUENCE": 3
+            },
+            "fileStates": {
+              "write_file/CONFIRMED": 2,
+              "read_file/CONFIRMED": 30
+            },
+            "toolCalls": {
+              "write_file": 2,
+              "read_file": 30,
+              "list_files": 1
+            },
+            "replayPassed": false,
+            "automaticPassed": false,
+            "settledAssertions": false,
+            "accepted": false,
+            "analysisCharacters": [
+              169,
+              157,
+              170,
+              227,
+              235,
+              222,
+              256
+            ],
+            "semanticCounts": {
+              "PASS": 2,
+              "FAIL": 22
+            },
+            "semanticFailures": {
+              "proposal": 2,
+              "critiqueOfProposal": 9,
+              "counterexample": 3,
+              "shared-source": 3,
+              "synthesis": 1,
+              "dissent": 1,
+              "unknowns": 1,
+              "verification": 2
+            },
+            "totals": {
+              "requests": 29,
+              "agentRuns": 10,
+              "toolCalls": 33,
+              "fileOperations": 32,
+              "repairRounds": 2,
+              "confirmedReads": 30,
+              "rejectedReads": 0,
+              "confirmedWrites": 2,
+              "contentChangingWrites": 1,
+              "verifiedFileJournalOriginals": 32,
+              "analysisRuns": 7,
+              "analysisFullyRead": 7,
+              "analysisFieldsCorrect": 7,
+              "over150": 7,
+              "reviewRuns": 0,
+              "reviewFullyRead": 0,
+              "writeStages": 3,
+              "orderedWriteStages": 0,
+              "platformVerifications": 3,
+              "platformPassed": 0
+            }
+          },
+          "LEAD": {
+            "state": "WAITING_INPUT",
+            "calls": 18,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "NOT_RUN",
+            "version": "0f002d08b00ae76512e943ee44b18922635adc7d5357982d75f75c1546fc2508",
+            "settledArchiveSha256": "0f1c6db281e721cd7745bbc5b7a028e8ea628410465460387f3a668ba7c5a18c",
+            "reviewInputSha256": "84a3014cc6daf704e3fd8ed7fb244e5127b3c4e485b67c791ea5d2e9b9047491",
+            "patchSha256": "89957abe352b1e4f8c48daf86365a776c801407f6b2685f4b4476e8026334b93",
+            "failureLogSha256": "4c607574b04926714e4f37dde36a37dd6954e1c999c9304e6b5c879c785afe6e",
+            "failureCode": "REVIEW_READS_MISSING",
+            "automaticFailures": {
+              "DELEGATED_READ_ONLY": 1
+            },
+            "fileStates": {
+              "read_file/REJECTED": 3,
+              "write_file/CONFIRMED": 1,
+              "read_file/CONFIRMED": 3
+            },
+            "toolCalls": {
+              "read_file": 6,
+              "search_files": 3,
+              "list_files": 2,
+              "write_file": 1,
+              "wait_agent": 1,
+              "delegate_agent": 1
+            },
+            "replayPassed": false,
+            "automaticPassed": false,
+            "settledAssertions": false,
+            "accepted": false,
+            "semanticCounts": {
+              "FAIL": 1,
+              "PASS": 1
+            },
+            "semanticFailures": {
+              "citations": 1
+            },
+            "totals": {
+              "requests": 18,
+              "agentRuns": 4,
+              "toolCalls": 14,
+              "fileOperations": 7,
+              "repairRounds": 0,
+              "confirmedReads": 3,
+              "rejectedReads": 3,
+              "confirmedWrites": 1,
+              "contentChangingWrites": 1,
+              "verifiedFileJournalOriginals": 7,
+              "analysisRuns": 0,
+              "analysisFullyRead": 0,
+              "analysisFieldsCorrect": 0,
+              "over150": 0,
+              "reviewRuns": 1,
+              "reviewFullyRead": 0,
+              "writeStages": 1,
+              "orderedWriteStages": 1,
+              "platformVerifications": 1,
+              "platformPassed": 1
+            }
+          }
+        },
+        "totals": {
+          "modes": 3,
+          "calls": 64,
+          "repairRounds": 3,
+          "replayPassed": 0,
+          "automaticPassed": 0,
+          "accepted": 0,
+          "semanticModes": 3,
+          "semanticCounts": {
+            "FAIL": 26,
+            "PASS": 3
+          },
+          "automaticFailures": {
+            "WRITE_SEQUENCE": 5,
+            "DELEGATED_READ_ONLY": 1
+          }
+        }
+      },
+      {
+        "run": "run-81-5p_1tgx9",
+        "build": "a81-checked-04",
+        "jarSha256": "1f21bed8bf764b9ffe1fed1d3f27c19dfd005210d60f929c550e72635f4bd278",
+        "started": "2026-12-15T14:23:25+08:00",
+        "receiptSha256": "750f9c353770dc074e3cd2244e311ef084cc12c95d1ae6bbaf8d6cc1ab6e88db",
+        "baselineLogSha256": "955763a0775b00114f0053319fba05633c59b5f363db2991679f7d91947cb4aa",
+        "finished": "2026-12-15T14:28:48+08:00",
+        "status": "FAILED",
+        "totalCalls": 44,
+        "coreExit": 0,
+        "databaseSha256": "9b74deb53a4b1e3c5804c41b1edadd784c940d56a5b4cef2d5621ec72016f222",
+        "integrity": "ok",
+        "requestsMatchDatabase": true,
+        "sourceUnchanged": true,
+        "jarUnchanged": true,
+        "semantic": {
+          "batch": "04",
+          "summarySha256": "3042e877fdf0bf66500dfed5fc05cd5dd10e7878a2a552289fbddc5f67467441",
+          "inputDigest": "bd45096998ff19d6a2972d3e6c6bf1f05cb1b14c5b61bac247489b5ee20027d0",
+          "artifactSha256": {
+            "evaluation.json": "b39e03e195908d55c86b5a056b1990d5faa16a1e6233ef35a61ed321904b59d7",
+            "review.json": "bf4a4a4ca071deb2212c6c08fb9df077b3dc98b978c3884ee8ae7745293a024b",
+            "score.json": "0bbbe4311d15465ec42d89d71978857f3ca4ffb8bdea5e0d18d20f768ccaa96f"
+          },
+          "scriptSha256": {
+            "scenario-v7.py": "8dcaf1b00c1fe206de61c617e6c014fcb93ebd3c83a627a1d2c8761de47f32dd",
+            "offline.py": "acc3d99b3e092f500b082325e048324fd6e38bb3e5ad0c014fd1f94c295cb420",
+            "provenance.py": "b5032092257f434341d4a5b11d80f90803393885f27b944588aa690978e29c1b",
+            "review.py": "3a1dcc8e1d066412562a741e99c95e7c84f2265b35c72aaf9f4ecdcc8bb16709"
+          },
+          "counts": {
+            "FAIL": 23,
+            "PASS": 4
+          },
+          "status": "FAIL",
+          "totals": {
+            "requests": 44,
+            "agentRuns": 17,
+            "toolCalls": 51,
+            "fileOperations": 47,
+            "repairRounds": 1,
+            "confirmedReads": 44,
+            "rejectedReads": 0,
+            "confirmedWrites": 3,
+            "contentChangingWrites": 3,
+            "verifiedFileJournalOriginals": 47,
+            "analysisRuns": 8,
+            "analysisFullyRead": 8,
+            "analysisFieldsCorrect": 8,
+            "over150": 6,
+            "reviewRuns": 3,
+            "reviewFullyRead": 3,
+            "writeStages": 4,
+            "orderedWriteStages": 2,
+            "platformVerifications": 4,
+            "platformPassed": 3
+          }
+        },
+        "modes": {
+          "PIPELINE": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 11,
+            "repairRounds": 1,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "settledArchiveSha256": "6edd071570f0d2116105354bdc3b69767fcd4d34264f046a48aba1eb5982f4dc",
+            "reviewInputSha256": "249c5524bb6b74c4aea6730b4f269e5e52253b4713358809a89abc2ac675aa5a",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "failureLogSha256": "a9f5ad4a295c728635dfb66ff2d56d1a14230854f6fa89beec5fd9a55380bdb4",
+            "failureCode": "MISSING_STAGE_WRITE",
+            "automaticFailures": {
+              "WRITE_SEQUENCE": 2
+            },
+            "fileStates": {
+              "read_file/CONFIRMED": 12,
+              "write_file/CONFIRMED": 1
+            },
+            "toolCalls": {
+              "read_file": 12,
+              "write_file": 1
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": false,
+            "accepted": false,
+            "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "semanticCounts": {
+              "FAIL": 2,
+              "PASS": 1
+            },
+            "semanticFailures": {
+              "design": 1,
+              "verification": 1
+            },
+            "totals": {
+              "requests": 11,
+              "agentRuns": 4,
+              "toolCalls": 13,
+              "fileOperations": 13,
+              "repairRounds": 1,
+              "confirmedReads": 12,
+              "rejectedReads": 0,
+              "confirmedWrites": 1,
+              "contentChangingWrites": 1,
+              "verifiedFileJournalOriginals": 13,
+              "analysisRuns": 1,
+              "analysisFullyRead": 1,
+              "analysisFieldsCorrect": 1,
+              "over150": 0,
+              "reviewRuns": 1,
+              "reviewFullyRead": 1,
+              "writeStages": 2,
+              "orderedWriteStages": 0,
+              "platformVerifications": 2,
+              "platformPassed": 1
+            }
+          },
+          "ROUNDTABLE": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 19,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "settledArchiveSha256": "5d02252c610293bb4b4340e53900829656856b16b3483bb2f7b7dd6c3b68d80b",
+            "reviewInputSha256": "3acfb9d9eed47fe6998e90e0609dc31dce6815603c583a3ab7609fdcf62b18d3",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "failureLogSha256": "d796fd1115f784bf0836fcb83d1d112e88044e464adb77cfd338ee0e75c4b9c9",
+            "failureCode": "ANALYSIS_LENGTH",
+            "automaticFailures": {},
+            "fileStates": {
+              "read_file/CONFIRMED": 26,
+              "write_file/CONFIRMED": 1
+            },
+            "toolCalls": {
+              "read_file": 26,
+              "write_file": 1
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": false,
+            "accepted": false,
+            "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "analysisCharacters": [
+              132,
+              162,
+              166,
+              249,
+              225,
+              237,
+              235
+            ],
+            "semanticCounts": {
+              "FAIL": 20,
+              "PASS": 2
+            },
+            "semanticFailures": {
+              "proposal": 2,
+              "critiqueOfProposal": 9,
+              "counterexample": 3,
+              "shared-source": 3,
+              "synthesis": 1,
+              "dissent": 1,
+              "unknowns": 1
+            },
+            "totals": {
+              "requests": 19,
+              "agentRuns": 9,
+              "toolCalls": 27,
+              "fileOperations": 27,
+              "repairRounds": 0,
+              "confirmedReads": 26,
+              "rejectedReads": 0,
+              "confirmedWrites": 1,
+              "contentChangingWrites": 1,
+              "verifiedFileJournalOriginals": 27,
+              "analysisRuns": 7,
+              "analysisFullyRead": 7,
+              "analysisFieldsCorrect": 7,
+              "over150": 6,
+              "reviewRuns": 1,
+              "reviewFullyRead": 1,
+              "writeStages": 1,
+              "orderedWriteStages": 1,
+              "platformVerifications": 1,
+              "platformPassed": 1
+            }
+          },
+          "LEAD": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 14,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "settledArchiveSha256": "5a326451ce09317b66165cd7374104e5a6932a81b7600ed07cccfbd103eb5c1b",
+            "reviewInputSha256": "61d6b6c73582082e87f3594ebf1331e7d95fea174cd3472f70183c648ee24620",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "failureLogSha256": "95f683b8ff81744de52ccc02b541298a5723e9a325173ecc824fa7fc8833819b",
+            "failureCode": "TOOL_PROTOCOL",
+            "automaticFailures": {
+              "DELEGATED_READ_ONLY": 1
+            },
+            "fileStates": {
+              "read_file/CONFIRMED": 6,
+              "write_file/CONFIRMED": 1
+            },
+            "toolCalls": {
+              "read_file": 6,
+              "list_files": 2,
+              "write_file": 1,
+              "wait_agent": 1,
+              "delegate_agent": 1
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": true,
+            "accepted": false,
+            "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "semanticCounts": {
+              "FAIL": 1,
+              "PASS": 1
+            },
+            "semanticFailures": {
+              "citations": 1
+            },
+            "totals": {
+              "requests": 14,
+              "agentRuns": 4,
+              "toolCalls": 11,
+              "fileOperations": 7,
+              "repairRounds": 0,
+              "confirmedReads": 6,
+              "rejectedReads": 0,
+              "confirmedWrites": 1,
+              "contentChangingWrites": 1,
+              "verifiedFileJournalOriginals": 7,
+              "analysisRuns": 0,
+              "analysisFullyRead": 0,
+              "analysisFieldsCorrect": 0,
+              "over150": 0,
+              "reviewRuns": 1,
+              "reviewFullyRead": 1,
+              "writeStages": 1,
+              "orderedWriteStages": 1,
+              "platformVerifications": 1,
+              "platformPassed": 1
+            }
+          }
+        },
+        "totals": {
+          "modes": 3,
+          "calls": 44,
+          "repairRounds": 1,
+          "replayPassed": 3,
+          "automaticPassed": 0,
+          "accepted": 0,
+          "semanticModes": 3,
+          "semanticCounts": {
+            "FAIL": 23,
+            "PASS": 4
+          },
+          "automaticFailures": {
+            "WRITE_SEQUENCE": 2,
+            "DELEGATED_READ_ONLY": 1
+          }
+        }
+      },
+      {
+        "run": "run-81-y04_238r",
+        "build": "a81-checked-05",
+        "jarSha256": "122d40948f9731c91a08c6236c139de75fc17b77fcb509ff1ede532103537508",
+        "started": "2026-12-15T14:36:56+08:00",
+        "receiptSha256": "c93c2ec2fcb0915cf25ecb7faedd6b0c3f2e239f67513811329c3449fb168207",
+        "baselineLogSha256": "d4e18ac935f40739f797ac4b037d1d2364570561c2db4da8fe157b1c60cbf9e2",
+        "finished": "2026-12-15T14:40:34+08:00",
+        "status": "FAILED",
+        "totalCalls": 45,
+        "coreExit": 0,
+        "databaseSha256": "f22ccfe0b3a587a43252b9e71db6a277daf4457d3102f4144e99d5a416cd9186",
+        "integrity": "ok",
+        "requestsMatchDatabase": true,
+        "sourceUnchanged": true,
+        "jarUnchanged": true,
+        "semantic": {
+          "batch": "05",
+          "summarySha256": "954b0686dddb8e400a4c9ea85ea48e18285e3a3cc2ce247a7870609a6aa2757b",
+          "inputDigest": "35524057fd36a25ec1e03b2f6fdfcf9193186036b370e96e20455a508452c2af",
+          "artifactSha256": {
+            "evaluation.json": "bdc801f9598e50142f72db320f42e40bcadaca257c5b2e8ea43ffd471372cfa2",
+            "review.json": "1303f72eb4b4335e8f889c96ff369db4d9a09b27ad4d80dbee1e45fdb8678da1",
+            "score.json": "f5ce35a6d7425f648ccf02b4ac651565760e603a16ca88f89df652c26530df59"
+          },
+          "scriptSha256": {
+            "scenario-v7.py": "8dcaf1b00c1fe206de61c617e6c014fcb93ebd3c83a627a1d2c8761de47f32dd",
+            "offline.py": "acc3d99b3e092f500b082325e048324fd6e38bb3e5ad0c014fd1f94c295cb420",
+            "provenance.py": "1baaf4cbced94484951a08ca3a1bc605dad6cb76f2ab982219ccaa37a29c0f04",
+            "review.py": "d2cafcbc79ee56c5bd5b93623222b13d9bd905f26fbe4b89796e6e043735e551"
+          },
+          "counts": {
+            "FAIL": 20,
+            "PASS": 6
+          },
+          "status": "FAIL",
+          "totals": {
+            "requests": 45,
+            "agentRuns": 16,
+            "toolCalls": 51,
+            "fileOperations": 45,
+            "repairRounds": 0,
+            "confirmedReads": 42,
+            "rejectedReads": 0,
+            "confirmedWrites": 3,
+            "contentChangingWrites": 3,
+            "verifiedFileJournalOriginals": 45,
+            "analysisRuns": 8,
+            "analysisFullyRead": 8,
+            "analysisFieldsCorrect": 8,
+            "over150": 7,
+            "reviewRuns": 3,
+            "reviewFullyRead": 3,
+            "writeStages": 3,
+            "orderedWriteStages": 0,
+            "platformVerifications": 3,
+            "platformPassed": 3
+          }
+        },
+        "modes": {
+          "PIPELINE": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 7,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "settledArchiveSha256": "143615baadc826fb9e530c396ed70920177a1c5410b9f7004c84b00777e68e85",
+            "reviewInputSha256": "011a0e0ac5cc5f6f9002e294d8cc646a77ae84853562eca8b0cfd9a9a804b986",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "failureLogSha256": "771cd571023f1b5f25c42b6f5e9131472f22e3eed6d4b85116491bc6875aa02d",
+            "failureCode": "TOOL_PROTOCOL",
+            "automaticFailures": {
+              "WRITE_SEQUENCE": 1
+            },
+            "fileStates": {
+              "read_file/CONFIRMED": 9,
+              "write_file/CONFIRMED": 1
+            },
+            "toolCalls": {
+              "read_file": 9,
+              "write_file": 1
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": true,
+            "accepted": false,
+            "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "semanticCounts": {
+              "FAIL": 2
+            },
+            "semanticFailures": {
+              "design": 1,
+              "verification": 1
+            },
+            "totals": {
+              "requests": 7,
+              "agentRuns": 3,
+              "toolCalls": 10,
+              "fileOperations": 10,
+              "repairRounds": 0,
+              "confirmedReads": 9,
+              "rejectedReads": 0,
+              "confirmedWrites": 1,
+              "contentChangingWrites": 1,
+              "verifiedFileJournalOriginals": 10,
+              "analysisRuns": 1,
+              "analysisFullyRead": 1,
+              "analysisFieldsCorrect": 1,
+              "over150": 0,
+              "reviewRuns": 1,
+              "reviewFullyRead": 1,
+              "writeStages": 1,
+              "orderedWriteStages": 0,
+              "platformVerifications": 1,
+              "platformPassed": 1
+            }
+          },
+          "ROUNDTABLE": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 22,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "12ed72315ad200621e10fb24469682ec9025e97af085dc22336e5d956c4647d3",
+            "settledArchiveSha256": "e659ed991c6d9cf5fca1d7ea4523bb65b06c49a48b718267b57a2701780c53f0",
+            "reviewInputSha256": "3d37a630c505042fe5a6ec6169e528db0d83a83e8675726cd566764a5a4d0a75",
+            "patchSha256": "0165e77e25c03f8a136a98c8d039854c88924eabf599ddda818b1e2956c07a97",
+            "failureLogSha256": "51eaee4b6493bc0b99df8a11c55b585b7db6cf6de42b07a1beaaa2f68636dc56",
+            "failureCode": "ANALYSIS_LENGTH",
+            "automaticFailures": {
+              "WRITE_SEQUENCE": 1
+            },
+            "fileStates": {
+              "read_file/CONFIRMED": 27,
+              "write_file/CONFIRMED": 1
+            },
+            "toolCalls": {
+              "read_file": 27,
+              "list_files": 1,
+              "write_file": 1
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": false,
+            "accepted": false,
+            "resultSha256": "e7715e46a740d3c34c23d9e5e9dd64a85ad5022a774d5d3a61718abcd8591e7b",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "analysisCharacters": [
+              177,
+              196,
+              179,
+              262,
+              273,
+              220,
+              301
+            ],
+            "semanticCounts": {
+              "PASS": 5,
+              "FAIL": 17
+            },
+            "semanticFailures": {
+              "proposal": 1,
+              "critiqueOfProposal": 9,
+              "counterexample": 2,
+              "shared-source": 3,
+              "dissent": 1,
+              "unknowns": 1
+            },
+            "totals": {
+              "requests": 22,
+              "agentRuns": 9,
+              "toolCalls": 29,
+              "fileOperations": 28,
+              "repairRounds": 0,
+              "confirmedReads": 27,
+              "rejectedReads": 0,
+              "confirmedWrites": 1,
+              "contentChangingWrites": 1,
+              "verifiedFileJournalOriginals": 28,
+              "analysisRuns": 7,
+              "analysisFullyRead": 7,
+              "analysisFieldsCorrect": 7,
+              "over150": 7,
+              "reviewRuns": 1,
+              "reviewFullyRead": 1,
+              "writeStages": 1,
+              "orderedWriteStages": 0,
+              "platformVerifications": 1,
+              "platformPassed": 1
+            }
+          },
+          "LEAD": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 16,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "settledArchiveSha256": "b1a17f1def0d4402de6955e41c8b37b99603b16965bf95166d8207adeda8f606",
+            "reviewInputSha256": "b04eea779f0b3deba22a1e88dd53deb68cc33cb60727a24b764182bbf993655e",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "failureLogSha256": "b12edc076bf0117003cb22e824c965e1206b3da4a2abe5843e52666bfe77d3a2",
+            "failureCode": "MISSING_DELEGATED_RULE_CITATIONS",
+            "automaticFailures": {
+              "DELEGATED_READ_ONLY": 1,
+              "WRITE_SEQUENCE": 1
+            },
+            "fileStates": {
+              "read_file/CONFIRMED": 6,
+              "write_file/CONFIRMED": 1
+            },
+            "toolCalls": {
+              "read_file": 6,
+              "list_files": 3,
+              "write_file": 1,
+              "wait_agent": 1,
+              "delegate_agent": 1
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": false,
+            "accepted": false,
+            "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "semanticCounts": {
+              "FAIL": 1,
+              "PASS": 1
+            },
+            "semanticFailures": {
+              "citations": 1
+            },
+            "totals": {
+              "requests": 16,
+              "agentRuns": 4,
+              "toolCalls": 12,
+              "fileOperations": 7,
+              "repairRounds": 0,
+              "confirmedReads": 6,
+              "rejectedReads": 0,
+              "confirmedWrites": 1,
+              "contentChangingWrites": 1,
+              "verifiedFileJournalOriginals": 7,
+              "analysisRuns": 0,
+              "analysisFullyRead": 0,
+              "analysisFieldsCorrect": 0,
+              "over150": 0,
+              "reviewRuns": 1,
+              "reviewFullyRead": 1,
+              "writeStages": 1,
+              "orderedWriteStages": 0,
+              "platformVerifications": 1,
+              "platformPassed": 1
+            }
+          }
+        },
+        "totals": {
+          "modes": 3,
+          "calls": 45,
+          "repairRounds": 0,
+          "replayPassed": 3,
+          "automaticPassed": 0,
+          "accepted": 0,
+          "semanticModes": 3,
+          "semanticCounts": {
+            "FAIL": 20,
+            "PASS": 6
+          },
+          "automaticFailures": {
+            "WRITE_SEQUENCE": 3,
+            "DELEGATED_READ_ONLY": 1
+          }
+        }
+      }
+    ],
+    "earlierBatches": [
+      {
+        "run": "run-81-ei19yxui",
+        "build": "a81-round-02",
+        "jarSha256": "3fd50842f7edea2e18d7b048b27455f2de8aa28c42d86ffbf89bda92b5a8fb44",
+        "started": "2026-12-14T19:08:15+08:00",
+        "receiptSha256": "47f3d77e07a43cdb3bf25d25f3879a0b64da7f024050ee3d5f08c663a5cfe21e",
+        "baselineLogSha256": "836b777443388f13bd3aaf81212fcfefd232b2e430e83043fd7acacf7d629d38",
+        "finished": "2026-12-14T19:12:33+08:00",
+        "status": "FAILED",
+        "totalCalls": 81,
+        "coreExit": 0,
+        "databaseSha256": "ee655a300250a40d0361575ec852dbe69b2c10087477f1329f0a1731612850ed",
+        "integrity": "ok",
+        "requestsMatchDatabase": true,
+        "sourceUnchanged": true,
+        "jarUnchanged": true,
+        "semantic": {
+          "batch": "02",
+          "summarySha256": "fa91c1b9eff22a0bcac6e1aa016d7114df76f533e6cffae3f9b10ec6e1514855",
+          "inputDigest": "7fb63c535a310b00b1059fc2844fe7d8132b2adfdd8f1a89b934aaae934315c6",
+          "artifactSha256": {
+            "evaluation.json": "a3dd03c02eefffdd03431b5fb49e198792b6502ee188454dea08303b02dc7a20",
+            "review.json": "f5f26fc35633197dcc8efaf62df189951e2c8eee6cdcde8c80ee02e2edbdbfaa",
+            "score.json": "be3684a0e00d098e7eb1ae3285ec8f99e4931c3cb5e0de0426a11db904d178f9"
+          },
+          "scriptSha256": {
+            "scenario-v7.py": "8dcaf1b00c1fe206de61c617e6c014fcb93ebd3c83a627a1d2c8761de47f32dd",
+            "offline.py": "acc3d99b3e092f500b082325e048324fd6e38bb3e5ad0c014fd1f94c295cb420"
+          },
+          "counts": {
+            "PASS": 4,
+            "FAIL": 22
+          },
+          "status": "FAIL"
+        },
+        "modes": {
+          "PIPELINE": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 17,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "settledArchiveSha256": "8a5a4d2358c0a7a75e4a1207e36e8938d2b0a513e2ab82321e9aa4413781b630",
+            "reviewInputSha256": "0585c4e055a8863415b836979094941828f394902172561ab39d55ca35679967",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "failureLogSha256": "771cd571023f1b5f25c42b6f5e9131472f22e3eed6d4b85116491bc6875aa02d",
+            "failureCode": "TOOL_PROTOCOL",
+            "automaticFailures": {
+              "WRITE_SEQUENCE": 1
+            },
+            "fileStates": {
+              "read_file/CONFIRMED": 9,
+              "write_file/CONFIRMED": 1
+            },
+            "toolCalls": {
+              "read_file": 9,
+              "list_files": 3,
+              "run_command": 1,
+              "write_file": 1
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": true,
+            "accepted": false,
+            "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "semanticCounts": {
+              "PASS": 2
+            },
+            "semanticFailures": {}
+          },
+          "ROUNDTABLE": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 46,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "12ed72315ad200621e10fb24469682ec9025e97af085dc22336e5d956c4647d3",
+            "settledArchiveSha256": "eb61b20013d676c62e0177c9920bab762b53c3c0774bb4347d34c4a250da79dd",
+            "reviewInputSha256": "e58d415d23b81f56a2d0a3b21ece1d77b6529d8a0eb823bd1872d62249047476",
+            "patchSha256": "0165e77e25c03f8a136a98c8d039854c88924eabf599ddda818b1e2956c07a97",
+            "failureLogSha256": "2c98f82eef064769534d57ad4f964a05bf162f1415f39b2b8362f1777a426a40",
+            "failureCode": "ANALYSIS_FIELDS",
+            "automaticFailures": {
+              "WRITE_SEQUENCE": 1
+            },
+            "fileStates": {
+              "read_file/CONFIRMED": 27,
+              "write_file/CONFIRMED": 1
+            },
+            "toolCalls": {
+              "read_file": 27,
+              "list_files": 9,
+              "write_file": 1
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": false,
+            "accepted": false,
+            "resultSha256": "e7715e46a740d3c34c23d9e5e9dd64a85ad5022a774d5d3a61718abcd8591e7b",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "analysisCharacters": [
+              109,
+              108,
+              58,
+              151,
+              126,
+              71,
+              142
+            ],
+            "semanticCounts": {
+              "FAIL": 21,
+              "PASS": 1
+            },
+            "semanticFailures": {
+              "proposal": 3,
+              "critiqueOfProposal": 9,
+              "counterexample": 3,
+              "shared-source": 3,
+              "synthesis": 1,
+              "dissent": 1,
+              "unknowns": 1
+            }
+          },
+          "LEAD": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 18,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "0f002d08b00ae76512e943ee44b18922635adc7d5357982d75f75c1546fc2508",
+            "settledArchiveSha256": "838a9b4cb374a21243ceea11218d484c2f5ca8683c6427977600ab5c36291afb",
+            "reviewInputSha256": "934669e54660dd424a65149f01968749ea6b1a00511d850ae69914ac6bc49143",
+            "patchSha256": "89957abe352b1e4f8c48daf86365a776c801407f6b2685f4b4476e8026334b93",
+            "failureLogSha256": "e18f249a7129742aa866a15d16d6bb3737ced18da99067f1ceb09515975d568b",
+            "failureCode": "DELEGATED_READ_SCOPE",
+            "automaticFailures": {
+              "DELEGATED_READ_ONLY": 1,
+              "WRITE_SEQUENCE": 1
+            },
+            "fileStates": {
+              "read_file/CONFIRMED": 5,
+              "write_file/CONFIRMED": 1
+            },
+            "toolCalls": {
+              "read_file": 5,
+              "list_files": 5,
+              "write_file": 1,
+              "list_team_agents": 1,
+              "wait_agent": 1,
+              "delegate_agent": 1
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": false,
+            "accepted": false,
+            "resultSha256": "bbe35a88d65c0903d6e88867468c70889161c040e234dbd93bb45ff18ff4e9a2",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "semanticCounts": {
+              "FAIL": 1,
+              "PASS": 1
+            },
+            "semanticFailures": {
+              "citations": 1
+            }
+          }
+        },
+        "totals": {
+          "modes": 3,
+          "calls": 81,
+          "repairRounds": 0,
+          "replayPassed": 3,
+          "automaticPassed": 0,
+          "accepted": 0,
+          "semanticModes": 3,
+          "semanticCounts": {
+            "PASS": 4,
+            "FAIL": 22
+          },
+          "automaticFailures": {
+            "WRITE_SEQUENCE": 3,
+            "DELEGATED_READ_ONLY": 1
+          }
+        }
+      },
+      {
+        "run": "run-81-3rv0uqtg",
+        "build": "a81-round-03",
+        "jarSha256": "ec263047f7d2e371ffe5a1d265a3870cc5e9c26758424be4f242af06036b0165",
+        "started": "2026-12-14T19:19:19+08:00",
+        "receiptSha256": "c031afaaded13ee37434772d81d90bda44f76cae11a7521ff85e5014868da110",
+        "baselineLogSha256": "57c93c0a29ff2a1e053f43e14f0c2eb5ec1de5547d8988c50bbec152fcd9ad3d",
+        "finished": "2026-12-14T19:24:27+08:00",
+        "status": "FAILED",
+        "totalCalls": 84,
+        "coreExit": 0,
+        "databaseSha256": "53d5e37f24794071b6c5c65f576d46e0746c0d71827c97c3997e55dbbef4db5c",
+        "integrity": "ok",
+        "requestsMatchDatabase": true,
+        "sourceUnchanged": true,
+        "jarUnchanged": true,
+        "semantic": {
+          "status": "PENDING_REVIEW"
+        },
+        "modes": {
+          "PIPELINE": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 13,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "settledArchiveSha256": "8b2399f18d6cd00e97a359e68441e11d4256356ded10254155b054825c1295e3",
+            "reviewInputSha256": "806460649cf0cdb5923b7d4b462e3d1557fc261fc0cc52b1afb8fffd58361a0d",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "failureLogSha256": "771cd571023f1b5f25c42b6f5e9131472f22e3eed6d4b85116491bc6875aa02d",
+            "failureCode": "TOOL_PROTOCOL",
+            "automaticFailures": {
+              "WRITE_SEQUENCE": 1
+            },
+            "fileStates": {
+              "read_file/CONFIRMED": 9,
+              "write_file/CONFIRMED": 1
+            },
+            "toolCalls": {
+              "read_file": 9,
+              "list_files": 2,
+              "write_file": 1
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": true,
+            "accepted": false,
+            "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533"
+          },
+          "ROUNDTABLE": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 54,
+            "repairRounds": 2,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "0f002d08b00ae76512e943ee44b18922635adc7d5357982d75f75c1546fc2508",
+            "settledArchiveSha256": "e3291f067bd8dd3a34145a70eeca18a5228edae9bc1419fedbaa623152dcafc7",
+            "reviewInputSha256": "730346aeffe3dff5bd08f56963b07208d3d4e42d42eaa2849bb95d4342ff1265",
+            "patchSha256": "89957abe352b1e4f8c48daf86365a776c801407f6b2685f4b4476e8026334b93",
+            "failureLogSha256": "93a66f0b8693ab4c385041c02336b4bdfef14ce58966fb1291f8a6719515b345",
+            "failureCode": "EMPTY_OR_UNCHANGED_WRITE",
+            "automaticFailures": {
+              "WRITE_SEQUENCE": 3
+            },
+            "fileStates": {
+              "read_file/CONFIRMED": 33,
+              "write_file/CONFIRMED": 3
+            },
+            "toolCalls": {
+              "read_file": 33,
+              "list_files": 9,
+              "run_command": 2,
+              "write_file": 3
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": false,
+            "accepted": false,
+            "resultSha256": "bbe35a88d65c0903d6e88867468c70889161c040e234dbd93bb45ff18ff4e9a2",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "analysisCharacters": [
+              179,
+              187,
+              167,
+              246,
+              296,
+              237,
+              253
+            ]
+          },
+          "LEAD": {
+            "state": "AWAITING_ACCEPTANCE",
+            "calls": 17,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "settledArchiveSha256": "3d2b7d6520e8785c5dfd0ccd52dfd75dfc4de4be142746d5e8205764d39862d0",
+            "reviewInputSha256": "636321e189cd0bc106bbf7634098b3f5d24d29176b9a3f1b27a173a580f42953",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "failureLogSha256": "0bf9b659c3d266651fa44b08ca6c80f8e2cb534e2afbc789e2d509a9c530800b",
+            "failureCode": "TOOL_PROTOCOL",
+            "automaticFailures": {
+              "DELEGATED_READ_ONLY": 1,
+              "WRITE_SEQUENCE": 1
+            },
+            "fileStates": {
+              "read_file/CONFIRMED": 7,
+              "write_file/CONFIRMED": 1
+            },
+            "toolCalls": {
+              "read_file": 7,
+              "list_files": 2,
+              "write_file": 1,
+              "list_team_agents": 1,
+              "wait_agent": 1,
+              "delegate_agent": 1
+            },
+            "replayPassed": true,
+            "automaticPassed": false,
+            "settledAssertions": true,
+            "accepted": false,
+            "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533"
+          }
+        },
+        "totals": {
+          "modes": 3,
+          "calls": 84,
+          "repairRounds": 2,
+          "replayPassed": 3,
+          "automaticPassed": 0,
+          "accepted": 0,
+          "semanticModes": 0,
+          "semanticCounts": {},
+          "automaticFailures": {
+            "WRITE_SEQUENCE": 5,
+            "DELEGATED_READ_ONLY": 1
+          }
+        }
+      }
+    ],
+    "interruptedBatches": [
+      {
+        "run": "run-81-fw0ng3lj",
+        "build": "a81-run-05",
+        "jarSha256": "5f4a4b06c36a96c9cc56e3f9f5d245311c780ca55b726223e99dde012c76473e",
+        "started": "2026-12-14T23:33:42+08:00",
+        "receiptSha256": "6eb450b437e16015e8fe224c3a352b3604d661285be4f533e6a5aed799a8c533",
+        "baselineLogSha256": "b113388411e651811ee64fdf0956ab0aa50c1a593f8bb85790542f1b042bd8ff",
+        "status": "INCOMPLETE",
+        "lastUpdate": "2026-12-14T23:34:48+08:00",
+        "mode": "PIPELINE",
+        "lastTaskState": "RUNNING",
+        "lastExecutionState": "RUNNING",
+        "observedCalls": 7,
+        "requestStates": {
+          "DISPATCHING": 1,
+          "SUCCEEDED": 6
+        },
+        "databaseSha256": "1e9c9cf23887574cc329f8dec8b8723c8a7f5a2c8d3f30a470330fba376acc98",
+        "walSha256": "a31c74fa7af6ce587304289db91563d23a687ff38e0796f82fffa5f8e696274d",
+        "settledArchive": false,
+        "includedInCompletedTotals": false
+      }
+    ],
+    "finalRun": "run-81-y04_238r",
+    "jarSha256": "122d40948f9731c91a08c6236c139de75fc17b77fcb509ff1ede532103537508",
+    "auditedTotals": {
+      "modes": 9,
+      "calls": 153,
+      "repairRounds": 4,
+      "replayPassed": 6,
+      "automaticPassed": 0,
+      "accepted": 0,
+      "semanticModes": 9,
+      "semanticCounts": {
+        "FAIL": 69,
+        "PASS": 13
+      },
+      "automaticFailures": {
+        "WRITE_SEQUENCE": 10,
+        "DELEGATED_READ_ONLY": 3
+      }
+    },
+    "allClosedTotals": {
+      "modes": 15,
+      "calls": 318,
+      "repairRounds": 6,
+      "replayPassed": 12,
+      "automaticPassed": 0,
+      "accepted": 0,
+      "semanticModes": 12,
+      "semanticCounts": {
+        "PASS": 17,
+        "FAIL": 91
+      },
+      "automaticFailures": {
+        "WRITE_SEQUENCE": 18,
+        "DELEGATED_READ_ONLY": 5
+      }
+    }
+  },
+  "research": {
+    "summarySha256": "54d847bb31c2b1cdc1c57084f42ca55f9fe4f437501a02c18ef682c94adcfbac",
+    "scope": "alpha.81 圆桌协议，计划书第 4.3 节与 T04",
+    "checkedAt": "2026-12-14T10:57:25.029193+00:00",
+    "method": "通过 git ls-remote HEAD 固定版本，再逐文件比对固定提交的原始字节及引用行。Notebook 链接指向 JSON 源码行。",
+    "repositoryCount": 6,
+    "sourceFileCount": 10,
+    "adoption": [
+      "同一版本只给独立角色分发任务与授权材料，待角色齐全后冻结提案编号。每轮按预期身份集合核对遗漏、重复和未知编号。",
+      "每个质疑项保留原提案标识、可推翻该主张的具体条件或反例、证据来源与未证实内容。汇总时保留异议、处理理由、未知和待核验项。原始出处相同的论据只算一个来源。",
+      "在同一 API 运行中最多补正一次，反馈只列具体缺口。保留首答、反馈、修订稿和耗费。再次缺失或预算不足时保留现状，交由原任务处理。",
+      "结构检查只确认可追溯性和覆盖。多数票、不同措辞、排名、字段齐全都无法替代必要检查与业务验收。"
+    ],
+    "findings": [
+      {
+        "source": "https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/python/docs/src/user-guide/core-user-guide/design-patterns/mixture-of-agents.ipynb?plain=1#L154-L170",
+        "sha256": "711e17123a770f7e7154b879a41548dce208b235ed98cf293aa23f391ac207dd",
+        "finding": "第一层 previous_results 为空，按层和角色构造身份，收齐本层结果后才创建下一层输入。"
+      },
+      {
+        "source": "https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/python/docs/src/user-guide/core-user-guide/design-patterns/multi-agent-debate.ipynb?plain=1#L178-L217",
+        "sha256": "594cd9274f68d8acf4bbcdff513e1021a9b5d0ea0f01c5ce8ea190f128caf23c",
+        "finding": "中间结果带轮次，按轮收集邻居意见，达到预设轮次直接发最终结果。"
+      },
+      {
+        "source": "https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/python/docs/src/user-guide/core-user-guide/design-patterns/multi-agent-debate.ipynb?plain=1#L266-L276",
+        "sha256": "594cd9274f68d8acf4bbcdff513e1021a9b5d0ea0f01c5ce8ea190f128caf23c",
+        "finding": "示例用多数票汇总数学答案。工作台须保留少数异议并追溯原始证据。"
+      },
+      {
+        "source": "https://github.com/karpathy/llm-council/blob/92e1fccb1bdcf1bab7221aa9ed90f9dc72529131/backend/council.py#L49-L74",
+        "sha256": "8b29aba85d25efb82025dab74fe374b2b64f2580f4a29f1b7329c1ede2977ae8",
+        "finding": "主持人建立稳定标签到作者的映射，并逐项要求说明每一份答复的优缺点。"
+      },
+      {
+        "source": "https://github.com/karpathy/llm-council/blob/92e1fccb1bdcf1bab7221aa9ed90f9dc72529131/backend/council.py#L132-L157",
+        "sha256": "8b29aba85d25efb82025dab74fe374b2b64f2580f4a29f1b7329c1ede2977ae8",
+        "finding": "汇总同时传入初始答复和互评原文，明示识别共识及分歧。"
+      },
+      {
+        "source": "https://github.com/langchain-ai/langgraph/blob/5bb7f06ed48dbf032e1d072de27cbcf4f2c6d5a1/libs/langgraph/langgraph/graph/state.py#L1577-L1592",
+        "sha256": "b0e3a979dcc5e4d79786e75982f6cfb4a1555d36814a2d76ab55b5c042dee370",
+        "finding": "汇合节点注册所有起始节点，每个前驱提交自己的身份。"
+      },
+      {
+        "source": "https://github.com/langchain-ai/langgraph/blob/5bb7f06ed48dbf032e1d072de27cbcf4f2c6d5a1/libs/langgraph/langgraph/channels/named_barrier_value.py#L54-L79",
+        "sha256": "afed9ec35eabb0b3b26e5d40bc8c2a777e2aaef2a7b366ed9d83f06ca7593721",
+        "finding": "按预期身份集合去重，拒绝无关来源，实际集合与预期集合相同才可读取。"
+      },
+      {
+        "source": "https://github.com/compdemocracy/polis/blob/f17bfdf47b47c30f901528367eb970cc420503bf/math/src/polismath/math/repness.clj#L293-L323",
+        "sha256": "c010157f1f1980cc13bf8fbd2c5c30fb562c609088ba1743c4aa92e389d1d193",
+        "finding": "汇总结果分别携带赞成与反对的原评论编号，可借鉴异议保留。"
+      },
+      {
+        "source": "https://github.com/pydantic/pydantic-ai/blob/cf91345c84a7e9b6baf5d9d10f975508f83e5de8/pydantic_ai_slim/pydantic_ai/_output.py#L513-L541",
+        "sha256": "cd1c0639b3e6d86e65e6e02d75009631bfd0c65a8fbdee821693283fb7705140",
+        "finding": "结构化解析后按顺序运行应用校验器，模型返回的字段仍接受业务核对。"
+      },
+      {
+        "source": "https://github.com/pydantic/pydantic-ai/blob/cf91345c84a7e9b6baf5d9d10f975508f83e5de8/pydantic_ai_slim/pydantic_ai/_agent_graph.py#L1516-L1553",
+        "sha256": "f3cfcd82ed5b825386c0b44cbfd85c5557442e004277e1dfd0d24b85fd5e3bbd",
+        "finding": "宿主记录输出修订次数，将预算及尝试序号写入反馈，超限立即结束。"
+      },
+      {
+        "source": "https://github.com/pydantic/pydantic-ai/blob/cf91345c84a7e9b6baf5d9d10f975508f83e5de8/tests/test_agent.py#L505-L571",
+        "sha256": "4a86c93237b6a46bd878f9d443438d5739bc43fb16eec435b52acb6e09e232ce",
+        "finding": "测试保留错误原答、具体字段反馈、一次修订和新结果，并核对调用关联。"
+      },
+      {
+        "source": "https://github.com/openai/openai-agents-python/blob/bad1b666776cb63989639ea02151fdad612818fb/examples/agent_patterns/llm_as_a_judge.py#L50-L83",
+        "sha256": "cfa294e1df5cdf5f456ccb913aa0fbb4a83a10dcdb521e4affb3680d4e97490c",
+        "finding": "示例保留输入历史，将明确反馈交回生成者，自动演示模式设轮次上限。"
+      }
+    ]
+  },
+  "observations": [
+    "五批正常结束的 v7 任务均未达到三模式协作验收要求。另有一批在执行期间中断。",
+    "最终候选的三份补丁均在首轮写入，验证通过，独立审查批准，任务留在待验收。每份补丁在干净仓库重放通过 14 项检查。",
+    "流水线与圆桌实施额外读取验证脚本。流水线在平台回执之前两秒报告验证成功。",
+    "圆桌三位质疑者首请求均收到三份提案，汇总收到全部六份前序成果。七份分析均超过场景规定的 150 字。九项逐提案质疑均缺乏有效对应。测试质疑指出了有效的 5 公里反例，汇总遗漏异议和未知。",
+    "主副模式的调查副任务与实施者都额外列目录。主调查和副任务均遗漏计价单编号。",
+    "Windows 及生产 Web 覆盖所选用例。Linux 完整构建保留条件跳过。确定性模型协议与本地 Qwen3 语义复核分别计数。"
+  ]
+}

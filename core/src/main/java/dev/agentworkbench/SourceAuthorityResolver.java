@@ -28,7 +28,6 @@ final class SourceAuthorityResolver {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> MODEL_KINDS = Set.of("INVESTIGATE", "DESIGN", "PROPOSAL", "CRITIQUE", "SYNTHESIS", "IMPLEMENT", "REPAIR");
     private static final List<String> NON_ROOT = List.of("subtaskId", "parentRunId", "parentSubtaskId", "definitionId", "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "workflowAncestorNodeIds");
-    private static final List<String> AUTHORIZATION_FIELDS = List.of("contract", "execution", "workspaceSelection", "routeId", "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion", "retrievalSelection");
     private final ExecutionStore store;
     private final ClaimSource claims;
     private final PhysicalVerifier physical;
@@ -241,8 +240,7 @@ final class SourceAuthorityResolver {
             equal(text(record, "taskExecutionId"), text(root, "id")); equal(text(record, "dispatchActionId"), text(action, "id"));
         }
         if (store.hasUnknownEffects(taskId) || store.hasUnknownTaskExecution(taskId)) throw denied("SOURCE 根执行仍有未知效果");
-        Map<String, Object> authorization = new LinkedHashMap<>();
-        for (String field : AUTHORIZATION_FIELDS) if (task.containsKey(field)) authorization.put(field, task.get(field));
+        Map<String, Object> authorization = TaskDispatchQueue.rootAuthorization(task);
         Map<String, Object> collaboration = map(task, "collaboration"), originalCollaboration = map(map(action, "authorization"), "collaboration");
         long spawned = integer(collaboration, "spawned"), originalSpawned = integer(originalCollaboration, "spawned");
         if (spawned < 0 || spawned < originalSpawned || spawned > positive(collaboration, "maxTotal")) throw denied("SOURCE 根委派累计数无效");

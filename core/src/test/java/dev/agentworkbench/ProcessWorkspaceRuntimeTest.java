@@ -184,6 +184,37 @@ class ProcessWorkspaceRuntimeTest {
     }
 
     @Test
+    void baselineWaitsForTheOriginalWorkerLogReceipt() throws Exception {
+        try (var fixture = new Fixture()) {
+            Files.writeString(Path.of(fixture.workspace, "verify.mjs"), "console.log('original verified');\n");
+            String command = "node verify.mjs";
+            String version = fixture.runtime.fingerprint(fixture.workspace);
+            String operation = str(fixture.store.beginOperation("root", "baseline", "VERIFICATION", command), "id");
+            fixture.worker.dispatch(operation, fixture.workspace, obj("version", version));
+            List<String> logs = new CopyOnWriteArrayList<>();
+            Map<String, Object> result = fixture.runtime.verify(fixture.workspace, command, () -> false, chunk -> {
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new CancellationException();
+                }
+                fixture.store.event("root", "LOG", "baseline · " + fixture.catalog.redact(chunk));
+                logs.add(chunk);
+            });
+            assertEquals("SUCCEEDED", result.get("status"), result.toString());
+            assertEquals(true, result.get("outputComplete"));
+            assertEquals(0, result.get("exitCode"));
+            assertEquals("original verified", str(result, "stdout").strip());
+            assertEquals(str(result, "stdout"), String.join("", logs));
+            assertEquals(version, fixture.runtime.fingerprint(fixture.workspace));
+            fixture.worker.evidence("root", operation, obj("id", id(), "stage", "baseline", "kind", "BASELINE",
+                "version", version, "command", command, "status", "PASSED", "output", result.get("output")));
+            assertEquals(0, fixture.httpCalls.get());
+        }
+    }
+
+    @Test
     void actualResourceCycleRejectionKeepsTheOriginalLeaseAcrossTheWorkerPipe() throws Exception {
         try (var fixture = new Fixture()) {
             String runId = fixture.beginRun();

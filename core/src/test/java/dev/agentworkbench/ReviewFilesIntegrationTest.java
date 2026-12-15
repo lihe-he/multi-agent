@@ -200,6 +200,17 @@ class ReviewFilesIntegrationTest {
 
     private Map<String, Object> reply(Map<String, Object> payload, ReviewMode mode) throws IOException {
         List<Map<String, Object>> messages = objects(payload.get("messages"));
+        String instructions = str(messages.getFirst(), "content");
+        assertFalse(instructions.contains(directory.toString()), "系统消息不得暴露本机工作目录");
+        assertTrue(instructions.contains("项目相对路径"));
+        for (Map<String, Object> tool : objects(payload.get("tools"))) {
+            Map<String, Object> function = map(tool, "function");
+            String name = str(function, "name");
+            if (Set.of("list_files", "read_file", "inspect_file", "write_file", "delete_file").contains(name)) {
+                Map<String, Object> properties = map(map(function, "parameters"), "properties");
+                assertTrue(str(map(properties, "path"), "description").contains("项目相对路径"), name);
+            }
+        }
         boolean review = messages.stream().anyMatch(message -> str(message, "content").contains("阶段 kind=REVIEW"));
         boolean design = messages.stream().anyMatch(message -> str(message, "content").contains("阶段 kind=DESIGN"));
         if (!review && !design) return answer("Source preserved.");

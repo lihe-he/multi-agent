@@ -760,6 +760,49 @@ class TeamExecutionTest {
     }
 
     @Test
+    void readOnlySubagentCannotSeeOrInvokeSharedTeamTools() throws Exception {
+        AtomicBoolean readConfirmed = new AtomicBoolean();
+        fixture.set((prompt, results, names) -> {
+            if (stage(prompt, "SUBAGENT")) {
+                assertFalse(names.contains("send_team_message"));
+                assertFalse(names.contains("list_team_agents"));
+                assertFalse(names.contains("delegate_agent"));
+                if (results.isEmpty()) return call("list_team_agents", obj());
+                if (results.size() == 1) return call("send_team_message", obj("content", "unauthorized broadcast"));
+                if (results.size() == 2) return call("read_file", obj("path", "src/source.txt"));
+                assertEquals(3, results.size());
+                assertEquals("REJECTED", str(result(results, 0), "state"));
+                assertEquals("REJECTED", str(result(results, 1), "state"));
+                assertEquals("base\n", result(results, 2).get("content"));
+                readConfirmed.set(true);
+                return answer("read-only work completed without team access");
+            }
+            if (stage(prompt, "INVESTIGATE")) {
+                assertTrue(names.contains("delegate_agent"));
+                assertFalse(names.contains("adopt_agent_changes"));
+                if (results.isEmpty()) return call("delegate_agent", obj("definitionId", "agent-research", "title", "read-only team audit",
+                    "goal", "READ_ONLY_TEAM_TOOLS", "scope", List.of("src/"), "capabilities", List.of("read")));
+                if (results.size() == 1) return call("wait_agent", obj("subtaskId", map(result(results, 0), "agent").get("subtaskId")));
+                assertEquals("SUCCEEDED", str(result(results, 1), "agentState"));
+                return answer("read-only child result received");
+            }
+            return ordinary(prompt);
+        });
+
+        Map<String, Object> task = task("READ_ONLY_TEAM_TOOLS", 24);
+        String taskId = str(task, "id");
+        engine.action(taskId, "approve", obj());
+        Map<String, Object> finished = awaitTask(taskId, Set.of("AWAITING_ACCEPTANCE"));
+
+        Map<String, Object> child = store.list("subtask").getFirst();
+        assertEquals(List.of("read"), strings(map(child, "permissions").get("capabilities")));
+        assertTrue(readConfirmed.get());
+        assertTrue(store.list("teamMessage").isEmpty());
+        assertEquals("AWAITING_ACCEPTANCE", str(finished, "state"));
+        assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    @Test
     void independentProposalsCannotReceiveBroadcastsOrPublishThroughHiddenTeamTools() throws Exception {
         AtomicInteger proposals = new AtomicInteger(); CountDownLatch proposalEntered = new CountDownLatch(1);
         List<String> roles = List.of("architect", "developer", "tester");
@@ -781,13 +824,18 @@ class TeamExecutionTest {
             if (stage(prompt, "CRITIQUE")) {
                 String role = roles.stream().filter(value -> prompt.contains("阶段 kind=CRITIQUE，role=" + value + "。")).findFirst().orElseThrow();
                 assertEquals(3, proposals.get());
+                assertTrue(prompt.contains("BROADCAST_SECRET"));
+                assertTrue(names.stream().noneMatch(Set.of("delegate_agent", "wait_agent", "adopt_agent_changes", "send_team_message", "list_team_agents")::contains));
                 roles.forEach(value -> assertTrue(prompt.contains("PROPOSAL_ORIGINAL_" + value)));
+                roles.forEach(value -> assertFalse(prompt.contains("CRITIQUE_ORIGINAL_" + value)));
                 assertFalse(completedCritiques.contains(role));
                 completedCritiques.add(role);
                 return answer("CRITIQUE_ORIGINAL_" + role);
             }
             if (stage(prompt, "SYNTHESIS")) {
                 assertEquals(3, completedCritiques.size());
+                assertTrue(names.containsAll(List.of("delegate_agent", "send_team_message", "list_team_agents")));
+                roles.forEach(value -> assertTrue(prompt.contains("PROPOSAL_ORIGINAL_" + value)));
                 roles.forEach(value -> assertTrue(prompt.contains("CRITIQUE_ORIGINAL_" + value)));
                 syntheses.incrementAndGet();
                 return answer("synthesis preserves observed proposals, disagreements and unknowns");

@@ -49,6 +49,7 @@ import static dev.agentworkbench.Json.*;
 public class WorkbenchEngine {
     private static final String SOURCE_POLICY_VERSION = "1.1/" + WorkbenchVersion.CURRENT;
     private static final int REPAIR_LIMIT = 2;
+    private static final Set<String> ROUNDTABLE_STAGES = Set.of("PROPOSAL", "CRITIQUE", "SYNTHESIS", "IMPLEMENT");
     private static final Set<String> REVIEW_FIELDS = Set.of("approved", "issues", "summary");
     private static final Set<String> LEGACY_ISSUE_FIELDS = Set.of("title", "severity", "evidence");
     private static final Set<String> ISSUE_FIELDS = Set.of("title", "severity", "location", "reason", "evidence", "impact", "suggestion", "verification");
@@ -309,12 +310,19 @@ public class WorkbenchEngine {
                 requireState(state, Set.of("PAUSED", "WAITING_INPUT", "FAILED", "AWAITING_ACCEPTANCE"));
                 if (hasUnknownOperation(taskId)) { throw new ApiException(409, "未知操作必须先核对"); }
                 refreshContext(taskId);
+                // 实施中断可能留下新版本。用户选择重新验证时，从当前文件重新讨论，避免跨版本沿用旧方案。
+                boolean restartDiscussion = CollaborationPolicy.fixedRoundtableHandoff(task) && objects(task.get("plan")).stream()
+                    .anyMatch(stage -> "IMPLEMENT".equals(stage.get("kind")) && !"COMPLETED".equals(stage.get("state")));
                 store.editTask(taskId, value -> {
                     value.put("state", "PAUSED"); value.remove("error");
                     value.remove("pendingRepair");
-                    for (Map<String, Object> stage : objects(value.get("plan"))) { if (Set.of("verify", "review", "delivery").contains(str(stage, "id"))) { stage.put("state", "PENDING"); } }
+                    for (Map<String, Object> stage : objects(value.get("plan"))) {
+                        if (Set.of("verify", "review", "delivery").contains(str(stage, "id"))
+                            || (restartDiscussion && ROUNDTABLE_STAGES.contains(str(stage, "kind")))) stage.put("state", "PENDING");
+                    }
                     value.put("verification", obj("status", "NOT_RUN")); value.put("review", obj("status", "NOT_RUN"));
-                }, "REVALIDATION_REQUESTED", "保留旧证据，对当前版本重新执行必要验证与独立审查；请恢复任务以执行");
+                }, "REVALIDATION_REQUESTED", restartDiscussion ? "保留当前文件与历史证据，恢复后从独立提案重新讨论，再实施、验证和审查"
+                    : "保留旧证据，对当前版本重新执行必要验证与独立审查；请恢复任务以执行");
             }
             default -> throw new ApiException(404, "不支持的任务操作");
         }
@@ -424,6 +432,7 @@ public class WorkbenchEngine {
             if (!map(value, "workflow").isEmpty()) history.add(obj("snapshot", value.get("workflow"), "runId", value.getOrDefault("workflowRunId", ""), "actor", "USER", "note", str(body, "note"), "createdAt", now()));
             value.put("workflowHistory", history); value.put("workflow", snapshot); value.put("plan", plan); value.put("planValidation", validation);
             value.remove("pendingRepair");
+            value.remove("roundtableHandoffVersion");
             map(value, "contract").put("permissions", permissions); value.put("workflowRestartRequested", started || restart);
             value.put("state", "DRAFT"); map(value, "contract").put("confirmed", false); value.put("version", version); value.remove("error");
             if (str(value, "teamId").isBlank()) value.put("teamId", id());
@@ -1292,8 +1301,8 @@ public class WorkbenchEngine {
             try (var capacity = new ModelCapacity(taskId, runId, str(task, "routeId"), control)) {
                 capacity.acquire();
                 checkStopped(control);
-                if ("REPAIR".equals(stage.get("kind")) && !"API".equals(route.get("engine")) && !before.equals(runtime.fingerprint(workspace))) {
-                    throw new NeedsInput("等待修复容量时现场已变化，请核对当前文件并重新验证");
+                if (!"API".equals(route.get("engine")) && requiresOriginalInput(task, stage) && !before.equals(runtime.fingerprint(workspace))) {
+                    throw new NeedsInput(changedStageInput(stage));
                 }
                 store.editTask(taskId, value -> value.put("state", "RUNNING"), "ROUTE_SELECTED", "使用已固定路由 " + str(route, "name") + "；遵守锁定、根预算与阶段权限");
                 Map<String, Object> operation = store.beginOperation(taskId, stageId, "MODEL", workspace, runId);
@@ -1314,7 +1323,7 @@ public class WorkbenchEngine {
                 var observer = new RequestObservation(store, catalog, taskId, runId, reserved, () -> cancelled(control), denied,
                     beforeRequest, tools, 0, checkpoints, nativeInput != null ? nativeInput::read : source == null ? null : ignored -> obj("source", source.stageInputFacts()),
                     task.containsKey("retrievalSelection") && "analysis".equals(stageId) ? consume -> selectedForAnalysis(taskId, runId, consume) : null);
-                if ("REPAIR".equals(stage.get("kind"))) observer.verifyPendingRepair(() -> before.equals(runtime.fingerprint(workspace)));
+                if (requiresOriginalInput(task, stage)) observer.verifyFirstRequestInput(() -> before.equals(runtime.fingerprint(workspace)));
                 observation.set(observer);
                 String executionPrompt = nativeInput == null ? prompt : NATIVE_STAGE_PROMPT;
                 Map<String, Object> result;
@@ -1335,7 +1344,7 @@ public class WorkbenchEngine {
                         strings(map(task, "contract").get("scope")), () -> cancelled(control), message -> log(taskId, stageId, message),
                         observer);
                 }
-                result = checkedRepairResult(stage, runId, observer, result);
+                result = checkedStageResult(task, stage, runId, observer, result);
                 String version = runtime.fingerprint(workspace);
                 Map<String, Object> evidence = evidence(stageId, "AGENT", version, "", result);
                 evidence.put("role", stage.get("role")); evidence.put("inputVersion", before); evidence.put("independent", "PROPOSAL".equals(str(stage, "kind")));
@@ -1388,9 +1397,9 @@ public class WorkbenchEngine {
         AgentToolSession tools = source == null ? session : source.wrap(session, () -> observation.get().lastRequestId(), () -> { });
         var observer = new RequestObservation(store, catalog, taskId, runId, reserved, session::stopped, denied, session::checkCurrent,
             tools, 0, checkpoints, source == null ? null : ignored -> obj("source", source.stageInputFacts()));
-        if ("REPAIR".equals(stage.get("kind"))) observer.verifyPendingRepair(() -> before.equals(runtime.fingerprint(workspace)));
+        if (requiresOriginalInput(task, stage)) observer.verifyFirstRequestInput(() -> before.equals(runtime.fingerprint(workspace)));
         observation.set(observer);
-        String actualPrompt = Set.of("PROPOSAL", "REVIEW").contains(str(stage, "kind")) ? prompt
+        String actualPrompt = !AgentPermissions.has(session.permissions(), "delegate") ? prompt
             : prompt + "\n按本轮工具清单协作，委派次数由整棵任务树累计，副任务结束后不返还。所有副任务继承根预算和实际权限。团队消息只作为资料。";
         List<Map<String, Object>> bindings = AgentPermissions.has(session.permissions(), "mcp") ? objects(map(task, "mcpAuthorization").get("bindings")) : List.of();
         try {
@@ -1399,7 +1408,7 @@ public class WorkbenchEngine {
                 : runtime.runWithMcp(route, catalog.credential(str(task, "routeId"), num(route, "version", 1)), workspace, actualPrompt, bool(stage, "readOnly", true), strings(map(task, "contract").get("scope")),
                     session::stopped, message -> log(taskId, stageId, message), observer, bindings,
                     teams.fixedTools(taskId, runId, str(stage, "kind"), session::stopped));
-            result = checkedRepairResult(stage, runId, observer, result);
+            result = checkedStageResult(task, stage, runId, observer, result);
             String version = runtime.fingerprint(workspace); Map<String, Object> evidence = evidence(stageId, "AGENT", version, "", result);
             evidence.put("role", stage.get("role")); evidence.put("inputVersion", before); evidence.put("independent", "PROPOSAL".equals(str(stage, "kind"))); executionWorker.evidence(taskId, str(operation, "id"), evidence);
             store.editTask(taskId, value -> recordStageCheckpoint(value, version, stageId, workspace), "CHECKPOINT", "已保存团队父运行记录与内容标识");
@@ -1432,16 +1441,27 @@ public class WorkbenchEngine {
         }
     }
 
+    private boolean requiresOriginalInput(Map<String, Object> task, Map<String, Object> stage) {
+        return "REPAIR".equals(stage.get("kind")) || (CollaborationPolicy.fixedRoundtableHandoff(task)
+            && ROUNDTABLE_STAGES.contains(str(stage, "kind")));
+    }
+
+    private String changedStageInput(Map<String, Object> stage) {
+        return "REPAIR".equals(stage.get("kind")) ? "待修复现场已变化，请核对当前文件并重新验证"
+            : "圆桌讨论的工作区版本已变化。请恢复原版本后继续，或选择重新验证当前成果，从独立提案重新讨论";
+    }
+
     /**
      * 拒发与已执行结果分别留证。零调用的成功回执缺少预算和请求身份，须由用户核对效果。
      */
-    private Map<String, Object> checkedRepairResult(Map<String, Object> stage, String runId, RequestObservation observer, Map<String, Object> result) {
-        if (!"REPAIR".equals(stage.get("kind")) || Set.of("UNKNOWN", "CANCELLED").contains(str(result, "status"))) return result;
-        if (observer.repairInputRejected()) {
-            return obj("status", "WAITING_INPUT", "exitCode", -1, "output", "待修复现场已变化，请核对当前文件并重新验证");
+    private Map<String, Object> checkedStageResult(Map<String, Object> task, Map<String, Object> stage, String runId,
+                                                   RequestObservation observer, Map<String, Object> result) {
+        if (!requiresOriginalInput(task, stage) || Set.of("UNKNOWN", "CANCELLED").contains(str(result, "status"))) return result;
+        if (observer.stageInputRejected()) {
+            return obj("status", "WAITING_INPUT", "exitCode", -1, "output", changedStageInput(stage));
         }
         if ("SUCCEEDED".equals(result.get("status")) && num(store.get("agentRun", runId), "calls", 0) == 0) {
-            return obj("status", "UNKNOWN", "exitCode", -1, "output", "修复成功回执缺少原模型调用，需核对实际效果");
+            return obj("status", "UNKNOWN", "exitCode", -1, "output", "阶段成功回执缺少原模型调用，需核对实际效果");
         }
         return result;
     }
@@ -1650,7 +1670,34 @@ public class WorkbenchEngine {
         }
         Map<String, Object> stage = obj("id", repair.get("stage"), "kind", "REPAIR", "title", "有限修复", "role", "developer", "readOnly", false,
             "inputVersion", repair.get("inputVersion"), "repairEvidenceCount", repair.get("repairEvidenceCount"));
+        if (CollaborationPolicy.fixedRoundtableHandoff(task)) {
+            // 完整历史已参与摘要核验。模型答复只从阶段交接进入提示，平台证据仅列本版检查和审查。
+            String version = str(repair, "inputVersion");
+            var checks = objects(details.get("evidence")).stream()
+                .filter(item -> currentRoundtableCheck(task, item, version)).toList();
+            details.put("evidence", checks);
+        }
         modelStage(str(task, "id"), stage, control, false, repairExtra(reason, details, false), () -> repairExtra(reason, details, true));
+    }
+
+    private boolean currentRoundtableCheck(Map<String, Object> task, Map<String, Object> item, String version) {
+        if (!version.equals(item.get("version")) || !version.equals(item.get("resultVersion"))) return false;
+        if ("VERIFICATION".equals(item.get("kind"))) {
+            return "verify".equals(item.get("stage")) && Set.of("PASSED", "FAILED").contains(str(item, "status"))
+                && strings(map(task, "contract").get("commands")).contains(str(item, "command")) && originalCommandReceipt(task, item);
+        }
+        if (!"REVIEW".equals(item.get("kind")) || !"PASSED".equals(item.get("status")) || !Integer.valueOf(0).equals(item.get("exitCode"))
+            || !Boolean.TRUE.equals(item.get("independent")) || !version.equals(item.get("inputVersion"))) return false;
+        String workspace = str(item, "reviewWorkspace"), evidenceId = str(item, "id");
+        var operation = store.find("operation", str(item, "operationId"));
+        return !workspace.isBlank() && !ExecutionNodes.samePath(workspace, str(task, "workspace"))
+            && !evidenceId.isBlank() && item.equals(store.find("evidence", evidenceId))
+            && operation != null && "REVIEW".equals(operation.get("kind")) && "review".equals(operation.get("stage"))
+            && "ACKNOWLEDGED".equals(operation.get("state")) && evidenceId.equals(operation.get("evidenceId"))
+            && str(task, "id").equals(operation.get("taskId")) && str(item, "operationId").equals(operation.get("id"))
+            && version.equals(operation.get("version")) && workspace.equals(operation.get("target"))
+            && ExecutionNodes.samePath(workspace, str(operation, "workingDirectory")) && hasConfirmedWorkerLease(task, operation, item)
+            && matchesIndependentReviewRun(task, operation, item, version);
     }
 
     private Map<String, Object> repairDetails(Map<String, Object> task, Map<String, Object> repair) {
@@ -1881,15 +1928,7 @@ public class WorkbenchEngine {
             || !output.equals(summary.get("output")) || !reviewApproved(parseReview(output))) {
             throw new ApiException(409, "当前版本缺少有效的独立审查批准，请重新验证");
         }
-        String runId = str(item, "agentRunId");
-        Map<String, Object> run = store.find("agentRun", runId);
-        if (run == null || runId.isBlank() || !runId.equals(operation.get("agentRunId"))
-            || !matchesGateWorker(operation, run)
-            || !str(task, "id").equals(run.get("taskId")) || !str(task, "id").equals(run.get("rootTaskId"))
-            || !"REVIEW".equals(run.get("kind")) || !"review".equals(run.get("stage")) || !"review".equals(item.get("stage"))
-            || !"SUCCEEDED".equals(run.get("state")) || !Boolean.TRUE.equals(run.get("readOnly"))
-            || !workspace.equals(run.get("workspace")) || !version.equals(run.get("inputVersion")) || !version.equals(run.get("resultVersion"))
-            || !str(operation, "id").equals(run.get("operationId")) || !str(item, "id").equals(run.get("evidenceId"))) {
+        if (!matchesIndependentReviewRun(task, operation, item, version)) {
             throw new ApiException(409, "独立审查运行与当前版本证据不符，请重新验证");
         }
         List<String> files = WorkbenchCatalog.reviewFiles(map(task, "contract"), map(task, "routeSnapshot"));
@@ -1909,6 +1948,18 @@ public class WorkbenchEngine {
                 throw new ApiException(409, "独立审查必读文件的原始读取回执缺失或已变化，请重新验证");
             }
         }
+    }
+
+    private boolean matchesIndependentReviewRun(Map<String, Object> task, Map<String, Object> operation, Map<String, Object> item, String version) {
+        String runId = str(item, "agentRunId");
+        Map<String, Object> run = store.find("agentRun", runId);
+        return run != null && !runId.isBlank() && runId.equals(operation.get("agentRunId")) && runId.equals(run.get("id"))
+            && matchesGateWorker(operation, run)
+            && str(task, "id").equals(run.get("taskId")) && str(task, "id").equals(run.get("rootTaskId"))
+            && "REVIEW".equals(run.get("kind")) && "review".equals(run.get("stage")) && "review".equals(item.get("stage"))
+            && "SUCCEEDED".equals(run.get("state")) && Boolean.TRUE.equals(run.get("readOnly"))
+            && str(item, "reviewWorkspace").equals(run.get("workspace")) && version.equals(run.get("inputVersion")) && version.equals(run.get("resultVersion"))
+            && str(operation, "id").equals(run.get("operationId")) && str(item, "id").equals(run.get("evidenceId"));
     }
 
     /**
@@ -2002,8 +2053,14 @@ public class WorkbenchEngine {
             var baseline = baselineChecks(task, run, evidence);
             if (!baseline.isEmpty()) {
                 text.append("\n本次输入版本的必要检查基线：\n").append(promptJson(baseline, redact));
-                text.append("\n先核对基线输出中的实际结果，再在授权范围内对照需求、规则、实现与验证脚本确认期望。"
-                    + "引用证据编号并保留原始状态，区分修改前的事实、期望和修改后的复验结果。正文与结构化字段须一致。\n");
+                text.append("\n先核对基线输出中的实际结果，再在授权范围内确认期望。引用证据编号并保留原始状态，区分修改前的事实、期望和修改后的复验结果。正文与结构化字段须一致。\n");
+            }
+            if (CollaborationPolicy.fixedRoundtableHandoff(task)) {
+                if (ROUNDTABLE_STAGES.contains(kind)) {
+                    evidence = roundtableInputs(task, stage, str(run, "inputVersion"), evidence);
+                } else if ("REPAIR".equals(kind)) {
+                    evidence = roundtableRepairInputs(task, str(run, "inputVersion"), evidence);
+                }
             }
             if ("PROPOSAL".equals(kind)) {
                 text.append("独立提出方案，此轮不会提供其他角色提案。共识不能代替证据。\n");
@@ -2014,23 +2071,107 @@ public class WorkbenchEngine {
                 text.append("\n已完成阶段交接资料：").append(promptJson(handoffs, redact));
             }
         }
-        if ("CRITIQUE".equals(kind)) { text.append("\n对各提案交叉质疑，追溯原始证据，不把重复引用当独立支持。\n"); }
-        if ("SYNTHESIS".equals(kind)) { text.append("\n汇总推荐、异议、未知和可推翻条件。不能把一致意见标为验证通过。\n"); }
+        if ("CRITIQUE".equals(kind)) {
+            text.append("\n逐项评议收到的提案。分别点名角色并指出各方案的遗漏或成立条件。再给一个能推翻方案的具体反例，标出哪些引用同源。\n");
+        }
+        if ("SYNTHESIS".equals(kind)) {
+            text.append("\n综合提案和质疑，用短句分列依据、推荐改法、能推翻推荐的反例、异议及处理、未知及验证方法。缺项明确写明。共识不能代替验证。\n");
+        }
+        if (Set.of("PROPOSAL", "CRITIQUE", "SYNTHESIS").contains(kind)) {
+            text.append("输出前逐一对照根任务目标，按原字段名和类型填全所有必填字段，再写本阶段的简短判断。已有字段中的数值无需重复，字数须在目标限制内。\n");
+        }
         if ("REVIEW".equals(kind) && !strings(map(task, "contract").get("reviewFiles")).isEmpty()) {
             text.append("\n本次审查必须逐个调用 read_file 完整读取完成约定 reviewFiles 中的文件，path 使用清单原路径。\n");
         }
         if (Set.of("IMPLEMENT", "REPAIR").contains(kind) && AgentPermissions.has(map(run, "permissions"), "write")) {
             if (AgentPermissions.has(map(run, "permissions"), "read")) {
-                text.append("\n写入前先在授权读取范围内核对相关需求与规则、目标文件及验证脚本。\n");
+                text.append("\n先在授权读取范围内按目标指定的步骤和顺序读取资料、核对目标文件。已明确路径时直接读取，避免额外调用。\n");
             }
             text.append("\n请在授权写入范围内实际修改任务要求的文件，保留已有注释。涉及程序行为时，定位实际结果与期望的差异并修改实现逻辑。"
-                + "测试和构建配置变更必须明确说明。\n");
+                + "测试和构建配置变更必须明确说明。目标要求交平台验证时，写完即结束本阶段，并注明待验证。只有本轮实际执行成功的检查可报告为通过。\n");
             List<String> scope = strings(map(task, "contract").get("scope"));
             if (!scope.isEmpty() && scope.stream().allMatch(path -> path.endsWith(".java"))) {
                 text.append("新增 Java 文档注释必须使用标准多行格式。\n");
             }
         }
         text.append(extra); return redact ? catalog.redact(text.toString()) : text.toString();
+    }
+
+    /**
+     * 各角色基于同一版本讨论。提案互不可见，质疑仅接收提案，汇总再接收全部质疑。
+     */
+    private List<Map<String, Object>> roundtableInputs(Map<String, Object> task, Map<String, Object> stage,
+                                                       String version, List<Map<String, Object>> evidence) {
+        Map<String, Map<String, Object>> latest = new LinkedHashMap<>();
+        Set<String> invalidated = new HashSet<>(strings(task.get("invalidatedEvidence")));
+        for (var item : objects(task.get("evidence"))) {
+            if ("AGENT".equals(item.get("kind")) && !invalidated.contains(str(item, "id"))) latest.put(str(item, "stage"), item);
+        }
+        List<Map<String, Object>> inputs = new ArrayList<>();
+        String kind = str(stage, "kind");
+        Set<String> acceptedKinds = switch (kind) {
+            case "PROPOSAL", "CRITIQUE" -> Set.of("PROPOSAL");
+            case "SYNTHESIS" -> Set.of("PROPOSAL", "CRITIQUE");
+            case "IMPLEMENT" -> Set.of("PROPOSAL", "CRITIQUE", "SYNTHESIS");
+            default -> Set.of();
+        };
+        for (var source : objects(task.get("plan"))) {
+            if (str(stage, "id").equals(source.get("id"))) break;
+            if (!acceptedKinds.contains(str(source, "kind"))) continue;
+            String stageId = str(source, "id");
+            var item = latest.get(stageId);
+            if (!"COMPLETED".equals(source.get("state")) || item == null || !evidence.contains(item)
+                || !currentRoundtableResult(task, source, item, version, version)) {
+                throw new NeedsInput("圆桌阶段 " + stageId + " 缺少同版本的成功原件。请核对原件并恢复原版本后继续，或选择重新验证当前成果，从独立提案重新讨论");
+            }
+            if (!"PROPOSAL".equals(kind)) inputs.add(item);
+        }
+        return inputs;
+    }
+
+    /**
+     * 实施和修复可以改变文件。只交接最近一次产出当前版本的成功写入阶段，讨论基于修改前的版本。
+     */
+    private List<Map<String, Object>> roundtableRepairInputs(Map<String, Object> task, String version, List<Map<String, Object>> evidence) {
+        // 已占用但未发出的修复轮次没有产出，仍可交接同版本的最近成功实施结果。
+        Set<String> writers = new HashSet<>(Set.of("implement"));
+        for (int round = 1; round < num(task, "repairRounds", 0); round++) writers.add("repair-" + round);
+        for (var item : evidence.reversed()) {
+            String stage = str(item, "stage");
+            if (!"AGENT".equals(item.get("kind")) || !writers.contains(stage) || !version.equals(item.get("version"))) continue;
+            var source = obj("id", stage, "kind", "implement".equals(stage) ? "IMPLEMENT" : "REPAIR", "role", "developer", "readOnly", false);
+            if (currentRoundtableResult(task, source, item, str(item, "inputVersion"), version)) return List.of(item);
+        }
+        return List.of();
+    }
+
+    /**
+     * 暂停与成功回执可能同时到达，阶段交接还需核对原运行是否成功结束。
+     */
+    private boolean currentRoundtableResult(Map<String, Object> task, Map<String, Object> source, Map<String, Object> item,
+                                            String inputVersion, String version) {
+        String runId = str(item, "agentRunId"), evidenceId = str(item, "id"), operationId = str(item, "operationId");
+        if (runId.isBlank() || evidenceId.isBlank() || operationId.isBlank() || version.isBlank()
+            || !"PASSED".equals(item.get("status")) || !Integer.valueOf(0).equals(item.get("exitCode"))
+            || inputVersion.isBlank() || !inputVersion.equals(item.get("inputVersion")) || !version.equals(item.get("version"))
+            || !item.equals(store.find("evidence", evidenceId))) return false;
+        String taskId = str(task, "id"), workspace = str(task, "workspace");
+        var operation = store.find("operation", operationId);
+        if (operation == null || !"MODEL".equals(operation.get("kind")) || !"ACKNOWLEDGED".equals(operation.get("state"))
+            || !taskId.equals(operation.get("taskId")) || !str(source, "id").equals(operation.get("stage"))
+            || !operationId.equals(operation.get("id")) || !evidenceId.equals(operation.get("evidenceId"))
+            || !runId.equals(operation.get("agentRunId")) || !workspace.equals(operation.get("target"))
+            || !ExecutionNodes.samePath(workspace, str(operation, "workingDirectory"))
+            || !hasConfirmedWorkerLease(task, operation, item)) return false;
+        var run = store.find("agentRun", runId);
+        return run != null && "SUCCEEDED".equals(run.get("state")) && runId.equals(run.get("id"))
+            && taskId.equals(run.get("taskId")) && taskId.equals(run.get("rootTaskId"))
+            && operationId.equals(run.get("operationId")) && evidenceId.equals(run.get("evidenceId"))
+            && matchesGateWorker(operation, run) && run.get("readOnly") instanceof Boolean && run.get("readOnly").equals(source.get("readOnly"))
+            && workspace.equals(run.get("workspace")) && num(run, "calls", 0) > 0
+            && str(source, "id").equals(run.get("stage")) && str(source, "kind").equals(run.get("kind"))
+            && str(source, "role").equals(run.get("role")) && str(source, "role").equals(item.get("role"))
+            && inputVersion.equals(run.get("inputVersion")) && version.equals(run.get("resultVersion"));
     }
 
     /**
@@ -2048,7 +2189,7 @@ public class WorkbenchEngine {
             if (!"BASELINE".equals(item.get("kind")) || !"baseline".equals(item.get("stage"))
                 || !version.equals(item.get("version")) || !version.equals(item.get("resultVersion"))
                 || command.isBlank() || !commands.contains(command) || !Set.of("PASSED", "FAILED").contains(status)
-                || !originalBaseline(task, item)) continue;
+                || !originalCommandReceipt(task, item)) continue;
             checks.put(List.of(command, status), item);
         }
         if (checks.isEmpty()) return List.of();
@@ -2060,13 +2201,13 @@ public class WorkbenchEngine {
     /**
      * 基线允许真实失败，原件必须来自同一任务已确认的验证操作。
      */
-    private boolean originalBaseline(Map<String, Object> task, Map<String, Object> item) {
+    private boolean originalCommandReceipt(Map<String, Object> task, Map<String, Object> item) {
         String id = str(item, "id"), operationId = str(item, "operationId");
         if (id.isBlank() || operationId.isBlank() || !item.equals(store.find("evidence", id))) return false;
         var operation = store.find("operation", operationId);
         return operation != null && str(task, "id").equals(operation.get("taskId"))
             && operationId.equals(operation.get("id")) && id.equals(operation.get("evidenceId"))
-            && "VERIFICATION".equals(operation.get("kind")) && "baseline".equals(operation.get("stage"))
+            && "VERIFICATION".equals(operation.get("kind")) && str(item, "stage").equals(operation.get("stage"))
             && "ACKNOWLEDGED".equals(operation.get("state")) && item.get("version").equals(operation.get("version"))
             && item.get("command").equals(operation.get("target"))
             && ExecutionNodes.samePath(str(task, "workspace"), str(operation, "workingDirectory"))

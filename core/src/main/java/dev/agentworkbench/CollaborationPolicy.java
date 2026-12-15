@@ -57,6 +57,18 @@ public final class CollaborationPolicy {
         return strings(input.get(key)).stream().distinct().toList();
     }
 
+    static boolean fixedRoundtableHandoff(Map<String, Object> task) {
+        return "ROUNDTABLE".equals(task.get("mode")) && Integer.valueOf(2).equals(task.get("roundtableHandoffVersion"))
+            && map(task, "workflow").isEmpty();
+    }
+
+    /**
+     * 固定圆桌的质疑者共享已核验的提案，团队收件箱只接收用户资料。
+     */
+    static boolean isolatedRoundtableCritique(Map<String, Object> task, Map<String, Object> stage) {
+        return "CRITIQUE".equals(stage.get("kind")) && fixedRoundtableHandoff(task);
+    }
+
     public static Map<String, Object> rootPermissions(Map<String, Object> task, Map<String, Object> stage) {
         List<String> phase = strings(stage.get("permissions"));
         if (phase.isEmpty()) phase = bool(stage, "readOnly", true) ? List.of("read", "search") : List.of("read", "search", "write", "verify");
@@ -68,7 +80,11 @@ public final class CollaborationPolicy {
             if ("WORKFLOW_GENERATION".equals(str(stage, "kind"))) actual.removeIf(capability -> !List.of("read", "search").contains(capability));
             return obj("capabilities", actual, "readScopeLayers", List.of(List.of("**")), "writeScopeLayers", List.of(AgentPermissions.scope(map(task, "contract").get("scope"))));
         }
-        if (!"REVIEW".equals(str(stage, "kind")) && !"PROPOSAL".equals(str(stage, "kind")) && bool(map(task, "collaboration"), "enabled", false)) actual.add("delegate");
+        if (isolatedRoundtableCritique(task, stage)) {
+            actual.removeIf("delegate"::equals);
+        } else if (!"REVIEW".equals(str(stage, "kind")) && !"PROPOSAL".equals(str(stage, "kind")) && bool(map(task, "collaboration"), "enabled", false)) {
+            actual.add("delegate");
+        }
         if (actual.contains("write") && !objects(map(task, "mcpAuthorization").get("bindings")).isEmpty()) actual.add("mcp");
         return obj("capabilities", actual.stream().distinct().toList(), "readScopeLayers", List.of(List.of("**")), "writeScopeLayers", List.of(AgentPermissions.scope(map(task, "contract").get("scope"))));
     }
