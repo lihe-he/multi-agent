@@ -21,9 +21,30 @@ export interface Profile {
 export interface Stage {
   id: string; title: string; role?: string; dependencies?: string[]; state?: string;
 }
+export interface RoundtableTarget {
+  label: string; role: string; evidenceId: string; agentRunId: string;
+  inputVersion: string; outputSha256: string; truncated: boolean;
+}
+export interface RoundtableOpinions {
+  assessments?: { proposal: string; quote: string; test: string; source: string; evidenceId: string }[];
+  decisions?: { critique: string; reason: string; evidenceId: string }[];
+  recommendation?: string; counterexample?: string; unknowns?: string;
+}
+export interface RoundtableRecord extends RoundtableOpinions {
+  schemaVersion: 1;
+  phase: 'PROPOSAL' | 'CRITIQUE' | 'SYNTHESIS';
+  coverage: 'RECORDED' | 'COMPLETE' | 'INCOMPLETE';
+  independentSupportStatus: 'UNVERIFIED';
+  targets?: RoundtableTarget[];
+  sources?: { label: string; kind: 'FILE' | 'BASELINE'; path?: string; sha256?: string; evidenceId?: string; proposals: string[] }[];
+  gaps?: string[]; pending?: string[]; feedback?: string; unresolvedDraft?: RoundtableOpinions;
+  initialGaps?: string[]; initialOutput?: string; finalOutput?: string;
+  initialRequestId?: string; finalRequestId?: string; followupCalls?: number;
+}
 export interface Evidence {
   id: string; kind?: string; stage?: string; version?: string; command?: string;
   exitCode?: number; output?: string; createdAt?: string; status?: string;
+  role?: string; roundtable?: RoundtableRecord;
   workerId?: string; workerLeaseId?: string; workerEpoch?: number; executionNodeId?: string; repositoryBindingId?: string; bindingVersion?: number; observedStatus?: string;
   deployment?: string; executorPid?: number; corePid?: number; processStartedAt?: string;
   workspaceWriteLeaseId?: string;

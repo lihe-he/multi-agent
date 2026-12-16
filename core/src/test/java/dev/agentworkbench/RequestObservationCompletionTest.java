@@ -28,6 +28,58 @@ class RequestObservationCompletionTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
+    void ordinaryTextInsideAnEscapedReplyKeepsTheEntireOriginalLayout() throws Exception {
+        try (Fixture fixture = new Fixture(true)) {
+            String original = "  {\n  \"answer\" : \"[待核实] 保留原文\\n第二行 😀\",\n"
+                + "  \"quote\" : \"{片段} 先核实\", \"note\": \"\\\"问题\\\" 待核实\", \"weight\": 1.0000e+2\n}\n";
+            assertEquals(original, fixture.observer.redactCompletion(original));
+            String plain = "[异议] 资料路径 C:\\项目\\答复 记录 fixture-session-credential";
+            assertEquals("[异议] 资料路径 C:\\项目\\答复 记录 [REDACTED]", fixture.observer.redactCompletion(plain));
+            fixture.finish("SUCCEEDED", obj("role", "assistant", "content", original));
+            var request = fixture.store.get("modelRequest", fixture.observer.lastRequestId());
+            assertEquals("[REDACTED_PREVIEW]", request.get("outputPreview"));
+        }
+    }
+
+    @Test
+    void escapedCredentialsInEveryOccurrenceAreRedactedWithoutCollapsingDuplicateKeys() throws Exception {
+        try (Fixture fixture = new Fixture(true)) {
+            String escaped = "fixture\\u002dsession-credential";
+            String original = "{\n  \"answer\": \"" + escaped + "\", \"answer\": \"[异议] 原答复\\n保留\",\n"
+                + "  \"" + escaped + "\": [\"fixture-session-credential\", \"" + escaped + "\"], \"count\": 1.00\n}";
+            String expected = original.replace(escaped, "[REDACTED]").replace("fixture-session-credential", "[REDACTED]");
+            assertEquals(expected, fixture.observer.redactCompletion(original));
+            assertEquals(mapper.writeValueAsString(expected), fixture.observer.redactCompletion(mapper.writeValueAsString(original)));
+            String quotedKey = "键名\"片段\\结束";
+            fixture.catalog.saveRoute(obj("name", "Quoted fixture", "engine", "API", "model", "fixture",
+                "baseUrl", "http://127.0.0.1:1", "apiKey", quotedKey));
+            String nested = mapper.writeValueAsString(obj("answer", List.of(quotedKey, "原话[未决]")));
+            assertEquals(mapper.writeValueAsString(obj("answer", List.of("[REDACTED]", "原话[未决]"))),
+                fixture.observer.redactCompletion(nested));
+        }
+    }
+
+    @Test
+    void discussionRedactsModelDetailsAndKeepsEvidenceBindingsAndOriginalFields() throws Exception {
+        try (Fixture fixture = new Fixture(true)) {
+            String nested = "[\"fixture\\u002dsession-credential\"]";
+            String redacted = "[\"[REDACTED]\"]";
+            var assessment = obj("proposal", "P1", "quote", nested, "test", "[未知] fixture-session-credential",
+                "source", "UNKNOWN", "evidenceId", "original-proposal");
+            var decision = obj("critique", "C3", "reason", nested, "evidenceId", "original-critique");
+            var fields = obj("assessments", List.of(assessment), "decisions", List.of(decision), "unknowns", nested);
+            var safe = fixture.observer.redactDiscussion(fields);
+            assertEquals(obj("assessments", List.of(obj("proposal", "P1", "quote", redacted, "test", "[未知] [REDACTED]",
+                    "source", "UNKNOWN", "evidenceId", "original-proposal")),
+                "decisions", List.of(obj("critique", "C3", "reason", redacted, "evidenceId", "original-critique")),
+                "unknowns", redacted), safe);
+            assertEquals(nested, assessment.get("quote"));
+            assertEquals(nested, decision.get("reason"));
+            assertEquals(nested, fields.get("unknowns"));
+        }
+    }
+
+    @Test
     void completeUnicodeOutputIsCheckedOnceWithoutRereadingTheTruncatedRedactedPreview() throws Exception {
         try (Fixture fixture = new Fixture(true)) {
             String output = "原始依据😀\nfixture-session-credential " + "x".repeat(1050000) + " 保留完整尾部";

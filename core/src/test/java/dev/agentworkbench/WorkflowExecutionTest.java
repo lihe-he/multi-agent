@@ -1093,7 +1093,7 @@ class WorkflowExecutionTest {
         input.put("mode", "ROUNDTABLE");
         Map<String, Object> draft = catalog.createTask(input);
         String taskId = str(draft, "id");
-        assertEquals(2, draft.get("roundtableHandoffVersion"));
+        assertEquals(3, draft.get("roundtableHandoffVersion"));
 
         engine.action(taskId, "workflow-selection", obj("selection", selection, "expectedSnapshotDigest", "", "expectedRunId", ""));
         Map<String, Object> selected = store.get("task", taskId);

@@ -310,6 +310,70 @@ final class RequestObservation implements ModelCallObserver {
         catch (JsonProcessingException exception) { return "[REDACTED_PREVIEW]"; }
     }
 
+    /**
+     * 普通正文保留原有排版。结构化字段中的转义文本在解码后再核对脱敏值。
+     */
+    String redactCompletion(String output) {
+        return redactCompletion(output, 0);
+    }
+
+    /**
+     * 逐个处理带转义的字符串，保留重复键、数值与空白。仅嵌套编码的文本需要再次解码。
+     */
+    private String redactCompletion(String output, int depth) {
+        if (output == null || !output.contains("\\") || !output.contains("\"")) return catalog.redact(output);
+        if (depth >= 16) return "[REDACTED_PREVIEW]";
+        StringBuilder result = new StringBuilder();
+        int copiedUntil = 0;
+        for (int start = output.indexOf('"'); start >= 0; ) {
+            int end = start + 1;
+            boolean hasEscapes = false;
+            while (end < output.length() && output.charAt(end) != '"') {
+                if (output.charAt(end) == '\\') {
+                    hasEscapes = true;
+                    end++;
+                }
+                end++;
+            }
+            if (end >= output.length()) break;
+            if (hasEscapes) {
+                String encoded = output.substring(start, end + 1);
+                try {
+                    String decoded = CONTEXT_JSON.readValue(encoded, String.class);
+                    String safe = redactCompletion(decoded, depth + 1);
+                    if (!safe.equals(decoded)) {
+                        result.append(output, copiedUntil, start).append(CONTEXT_JSON.writeValueAsString(safe));
+                        copiedUntil = end + 1;
+                    }
+                } catch (JsonProcessingException malformedString) {
+                    // 普通正文也可能含有引号和反斜线，非 JSON 片段仅按原文脱敏。
+                }
+            }
+            start = output.indexOf('"', end + 1);
+        }
+        if (copiedUntil > 0) output = result.append(output, copiedUntil, output.length()).toString();
+        return catalog.redact(output);
+    }
+
+    Map<String, Object> redactDiscussion(Map<String, Object> fields) {
+        var safe = new LinkedHashMap<String, Object>();
+        fields.forEach((key, value) -> {
+            if (value instanceof String text) {
+                safe.put(key, redactCompletion(text));
+                return;
+            }
+            // 标签和证据编号由引擎绑定，仅对模型返回的正文脱敏。
+            safe.put(key, objects(value).stream().map(entry -> {
+                var item = new LinkedHashMap<>(entry);
+                for (String name : List.of("quote", "test", "reason")) {
+                    if (item.get(name) instanceof String text) item.put(name, redactCompletion(text));
+                }
+                return item;
+            }).toList());
+        });
+        return safe;
+    }
+
     private JsonNode redactPreviewValue(JsonNode value, int depth) throws JsonProcessingException {
         if (depth >= 16) return TextNode.valueOf("[REDACTED_PREVIEW]");
         if (value.isTextual()) {

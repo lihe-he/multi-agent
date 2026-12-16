@@ -1013,7 +1013,7 @@ class WorkbenchEngineTest {
                     reviewChanged.set(true);
                     return success("invalidated-review-answer");
                 }
-                if (attempt == 3) return success("{\"approved\":false,\"issues\":[{\"severity\":\"blocking\",\"title\":\"current-review-blocker\",\"evidence\":\"test\"}]}");
+                if (attempt == 3) return success("{\"approved\":false,\"summary\":\"current-review-summary\",\"issues\":[{\"severity\":\"blocking\",\"title\":\"current-review-blocker\",\"evidence\":\"test\"}]}");
                 return success("{\"approved\":true,\"issues\":[]}");
             }
             completeModelResponse(observer);
@@ -1040,6 +1040,7 @@ class WorkbenchEngineTest {
         assertTrue(history.containsAll(List.of("invalidated-review-answer", "failed-review-answer")));
         String repair = repairs.getFirst();
         assertTrue(repair.contains("current-review-blocker"));
+        assertTrue(repair.contains("current-review-summary"));
         assertAll(() -> assertFalse(repair.contains("invalidated-review-answer")),
             () -> assertFalse(repair.contains("failed-review-answer")));
     }
@@ -1125,7 +1126,7 @@ class WorkbenchEngineTest {
         assertEquals(previousCalls, store.list("modelRequest").size());
         assertEquals(previousCalls, store.list("modelRequestLease").size());
         assertTrue(resources.diagnostics().holders().isEmpty());
-        assertEquals(2, map(store.get("dispatchAction", str(waiting, "dispatchActionId")), "authorization").get("roundtableHandoffVersion"));
+        assertEquals(3, map(store.get("dispatchAction", str(waiting, "dispatchActionId")), "authorization").get("roundtableHandoffVersion"));
     }
 
     @Test

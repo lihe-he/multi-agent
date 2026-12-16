@@ -1,6 +1,24 @@
 # 实施与验收记录
 
-产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-15。[计划书](./多Agent智能研发工作台计划书.md)
+产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-16。[计划书](./多Agent智能研发工作台计划书.md)
+
+## alpha.82 圆桌逐项质疑、同源归并与一次只读补证
+
+新建固定 API 圆桌默认启用 `roundtableHandoffVersion=3`（原生 CLI 保持 2，旧任务兼容）。`RoundtableHandoff`、`RoundtableAnswer` 与 `RoundtableCompletion` 将质疑阶段按 `P1/P2/P3` 原文短引与 `evidenceId` 绑定，汇总阶段按 `C1/C2/C3` 记录决策理由及 `recommendation`、`counterexample`、`unknowns`，并按任务、版本、规范路径与内容摘要去重生成同源 `S` 编号。结构缺项时触发最多一次只读补证，二次仍缺项保留 `INCOMPLETE` 与 `unresolvedDraft`，实施阶段精简重复引文。[圆桌阶段交接](task-dispatch-contract.md#圆桌阶段交接) [OpenReview 逐篇回应](https://github.com/openreview/openreview-py/blob/bd7f7f3c94615df1e7003843a60aad6538f6cefb/openreview/venue/invitation.py#L1187-L1212) [STORM 同源归并](https://github.com/stanford-oval/storm/blob/fb951af7744dab086e34962e9bc6fe878e145f83/knowledge_storm/storm_wiki/modules/storm_dataclass.py#L188-L207) [Haystack 字段定位](https://github.com/deepset-ai/haystack/blob/7d51ac80d8248fcb15b51059d76a3672c602059f/haystack/components/validators/json_schema.py#L194-L207) [PydanticAI 追问上限](https://github.com/pydantic/pydantic-ai/blob/cf91345c84a7e9b6baf5d9d10f975508f83e5de8/tests/test_agent.py#L505-L571)
+
+独立审查复现两项问题并已修复。恢复交接时通过 `RoundtableFileReads.originalsMatch` 定点复核原文件操作回执、模型请求与当前快照，并核对 `initialRequestId` 与 `finalRequestId`。非团队 API 圆桌讨论经 `DiscussionTools` 传入当前运行权限，角色能力收窄为只读时首答与补证均不暴露多余内置工具。候选 `checked-04` 修改实施提示词导致 Windows 与 Linux 上 `WorkbenchEngineTest.writingGuidanceRespectsTheTaskAndScope` 各两条断言失败，恢复“授权读取范围”精确措辞并保留原断言后在最终候选 `checked-05` 全部通过。
+
+最终候选 `checked-05` 的 363 份核心输入与主仓逐项一致。Windows 定向构建 236/236 通过，产出 461 个已编译类，同一 JAR 完成确定性协议烟测 41/41（71 次请求，核心退出码 0）。隔离探针回归 4/4 通过（覆盖旧版 v2 兼容、正文 `[P1]/[P2]` 脱敏保留、初稿异议保留且 `INCOMPLETE`、独立 Worker 移走首份读取回执后首次与续跑均进入 `WAITING_INPUT` 且续跑 0 新增请求）。Linux 离线完整构建 `final-02` 覆盖 158 类 2,347 项，2,318 项通过、29 项 Windows 专属跳过、0 失败与错误，含必需沙箱 25/25，461 个已编译类与 Windows 一致。因最终收尾核验时 Docker Desktop 守护进程未运行，未再次进入容器执行 `--inside` 复查，已完整核验宿主机回收的 `evidence/` 清单、回执、日志与 158 份 Surefire XML。生产 Web 在 Edge 和模拟 API 下定向验证 92/92（含圆桌 10 项，426 次静态请求，46 张历史截图不变，Vite 主 JS 804.26 kB 超过 500 kB 告警），两份真实 Java 归档脱敏回放 4/4（28 次展开检查中重复初稿由 20 降至 0、末稿缺失由 16 降至 0）。[构建与场景回执](qa/alpha82-roundtable-handoff.json)
+
+前三轮候选（`checked-01` 至 `checked-03`）在本地 Qwen3 4B 执行单模式圆桌共 83 次请求，其中第三轮 `run-82-ria06l_u` 绑定 21 项文件读取与 9 条逐字引文，v7 严格验收 0/1、语义复核 2/24 通过。最终候选 `checked-05` 使用同一模型执行完整三模式 `run-82-driky3f_`（仅调整本地脚本 `model_service()` 按时间倒序发现就绪 `serve-04`，未改提示词与评分规则），共 46 次请求、17 次 Agent 运行与 49 份物理文件工具日志均与 SQLite 逐项一致。三模式均通过平台验证、独立审查与补丁重放（3/3，各通过 14 项检查），均停在待验收。v7 严格自动验收 0/3，人工语义复核 2/27 通过。
+
+| 最终候选（`run-82-driky3f_`） | 请求 | 修复轮 | 语义通过 | 核对结果 |
+| --- | ---: | ---: | ---: | --- |
+| 流水线 | 10 | 0 | 0/2 | 实施阶段多读 `verify.mjs` 触发 `WRITE_SEQUENCE`。分析未给出修改建议，实施者在 01:54:39 UTC 提前宣称已通过同版本验证，早于 01:54:41 UTC 平台回执。 |
+| 圆桌 | 25 | 1 | 2/23 | 绑定 21 项文件读取、15 项目标引用、5 条逐字短引并触发 3 次有界只读补证。`proposal-architect` 与 `repair-1` 通过语义复核，其余质疑与汇总存在信封尾部附加文本、错误恒定 12 建议、算术错误与非法小数反例。 |
+| 主副 | 11 | 0 | 0/2 | 委派与等待链路完整，主调查准确引用证据标识、计价单编号与完整规则。子任务额外调用 `list_files` 触发 `DELEGATED_READ_ONLY`，实施者在 02:00:50 UTC 提前宣称 14 项断言通过，早于 02:00:56 UTC 平台回执。 |
+
+alpha.81 提交 `176dd18` 的三平台 CI（Actions #142）全部通过，Ubuntu、Windows 与 macOS 三个作业自然完成，共 167 步成功、13 步平台跳过。[alpha.81 三平台 CI](qa/alpha81-ci-176dd18.json) [原始作业](https://github.com/lihe-he/multi-agent/actions/runs/49488530973)
 
 ## alpha.81 圆桌阶段隔离与同版恢复
 

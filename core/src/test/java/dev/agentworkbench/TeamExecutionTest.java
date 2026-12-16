@@ -20,6 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.net.InetSocketAddress;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -806,6 +807,14 @@ class TeamExecutionTest {
     void independentProposalsCannotReceiveBroadcastsOrPublishThroughHiddenTeamTools() throws Exception {
         AtomicInteger proposals = new AtomicInteger(); CountDownLatch proposalEntered = new CountDownLatch(1);
         List<String> roles = List.of("architect", "developer", "tester");
+        List<String> tests = List.of("Changing outside.txt exceeds the allowed scope.", "The baseline still passes for the old value.", "A missing final newline fails verification.");
+        List<String> reasons = List.of("Keep the change in src/ to respect scope.", "Check the exact source value because the baseline permits both.", "Preserve the newline required by verification.");
+        List<Map<String, Object>> assessments = new ArrayList<>(), decisions = new ArrayList<>();
+        for (int index = 0; index < roles.size(); index++) {
+            assessments.add(obj("proposal", "P" + (index + 1), "quote", "PROPOSAL_ORIGINAL_" + roles.get(index),
+                "test", tests.get(index), "source", "UNKNOWN"));
+            decisions.add(obj("critique", "C" + (index + 1), "reason", reasons.get(index)));
+        }
         List<String> completedProposals = new CopyOnWriteArrayList<>(), completedCritiques = new CopyOnWriteArrayList<>();
         AtomicInteger syntheses = new AtomicInteger();
         fixture.set((prompt, results, names) -> {
@@ -830,7 +839,7 @@ class TeamExecutionTest {
                 roles.forEach(value -> assertFalse(prompt.contains("CRITIQUE_ORIGINAL_" + value)));
                 assertFalse(completedCritiques.contains(role));
                 completedCritiques.add(role);
-                return answer("CRITIQUE_ORIGINAL_" + role);
+                return answer(mapper.writeValueAsString(obj("roundtable", "CRITIQUE", "answer", "CRITIQUE_ORIGINAL_" + role, "assessments", assessments)));
             }
             if (stage(prompt, "SYNTHESIS")) {
                 assertEquals(3, completedCritiques.size());
@@ -838,7 +847,9 @@ class TeamExecutionTest {
                 roles.forEach(value -> assertTrue(prompt.contains("PROPOSAL_ORIGINAL_" + value)));
                 roles.forEach(value -> assertTrue(prompt.contains("CRITIQUE_ORIGINAL_" + value)));
                 syntheses.incrementAndGet();
-                return answer("synthesis preserves observed proposals, disagreements and unknowns");
+                return answer(mapper.writeValueAsString(obj("roundtable", "SYNTHESIS", "answer", "synthesis preserves observed proposals, disagreements and unknowns",
+                    "decisions", decisions, "recommendation", "Compare the scoped file against the exact expected content.",
+                    "counterexample", "The old value also passes verification.", "unknowns", "Read the resulting file to check whether it changed.")));
             }
             return ordinary(prompt);
         });
@@ -853,6 +864,7 @@ class TeamExecutionTest {
         assertEquals(roles, completedProposals);
         assertEquals(roles, completedCritiques);
         assertEquals(1, syntheses.get());
+        assertEquals(3, finished.get("roundtableHandoffVersion"));
         List<String> requestStages = httpRequests.stream().map(observation -> str(store.get("modelRequest", observation.requestId()), "stage")).toList();
         assertEquals(List.of("proposal-architect", "proposal-architect", "proposal-developer", "proposal-developer", "proposal-tester", "proposal-tester",
             "critique-architect", "critique-developer", "critique-tester", "synthesis", "implement", "review"), requestStages);
@@ -868,6 +880,8 @@ class TeamExecutionTest {
         }
         List<Map<String, Object>> roundRuns = store.list("agentRun").stream().filter(run -> Set.of("PROPOSAL", "CRITIQUE", "SYNTHESIS").contains(str(run, "kind"))).toList();
         assertEquals(7, roundRuns.size());
+        Map<String, Object> evidenceIds = new LinkedHashMap<>();
+        for (var item : objects(finished.get("evidence"))) evidenceIds.put(str(item, "stage"), item.get("id"));
         for (Map<String, Object> run : roundRuns) {
             assertEquals("SUCCEEDED", run.get("state"));
             assertTrue(run.containsKey("endedAt"));
@@ -875,6 +889,28 @@ class TeamExecutionTest {
             assertEquals(run.get("inputVersion"), evidence.get("inputVersion"));
             assertEquals(run.get("role"), evidence.get("role"));
             assertEquals(run.get("id"), evidence.get("agentRunId"));
+            Map<String, Object> roundtable = map(evidence, "roundtable");
+            assertEquals(1, roundtable.get("schemaVersion"));
+            assertEquals(run.get("kind"), roundtable.get("phase"));
+            assertEquals("UNVERIFIED", roundtable.get("independentSupportStatus"));
+            assertEquals("PROPOSAL".equals(run.get("kind")) ? "RECORDED" : "COMPLETE", roundtable.get("coverage"));
+            if ("CRITIQUE".equals(run.get("kind"))) {
+                var recorded = objects(roundtable.get("assessments"));
+                assertEquals(roles.size(), recorded.size());
+                for (int index = 0; index < roles.size(); index++) {
+                    var expected = new LinkedHashMap<>(assessments.get(index));
+                    expected.put("evidenceId", evidenceIds.get("proposal-" + roles.get(index)));
+                    assertEquals(expected, recorded.get(index));
+                }
+            } else if ("SYNTHESIS".equals(run.get("kind"))) {
+                var recorded = objects(roundtable.get("decisions"));
+                assertEquals(roles.size(), recorded.size());
+                for (int index = 0; index < roles.size(); index++) {
+                    var expected = new LinkedHashMap<>(decisions.get(index));
+                    expected.put("evidenceId", evidenceIds.get("critique-" + roles.get(index)));
+                    assertEquals(expected, recorded.get(index));
+                }
+            }
             Map<String, Object> operation = store.get("operation", str(run, "operationId"));
             assertEquals("ACKNOWLEDGED", operation.get("state"));
             assertEquals("RELEASED", store.get("workerLease", str(operation, "workerLeaseId")).get("state"));

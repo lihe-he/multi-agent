@@ -1,0 +1,217 @@
+import { createHash } from 'node:crypto';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openWorkspaceTask, workspaceFixture } from './fixtures/workspaces';
+
+const version = 'a'.repeat(64);
+const receipt = { kind: 'AGENT', status: 'PASSED', exitCode: 0, version, inputVersion: version };
+const audit = { schemaVersion: 1, independentSupportStatus: 'UNVERIFIED' };
+const baseline = { ...receipt, kind: 'BASELINE', id: 'check-01', command: 'node verify.mjs', output: '基线原始回执' };
+const roles = [
+  { role: 'architect', quote: '只改问候文件', test: '检查差异范围', reason: '采纳文件范围限制' },
+  { role: 'developer', quote: '替换旧值', test: '核对完整内容', reason: '旧值也能通过基线，需逐字比对' },
+  { role: 'tester', quote: '保留换行', test: '检查最后一个字符', reason: '将换行符计入预期内容' },
+];
+const proposals = roles.map(({ role, quote }) => ({
+  ...receipt, id: `proposal-receipt-${role}`, role, stage: `proposal-${role}`, output: `建议${quote}。`,
+  roundtable: { ...audit, phase: 'PROPOSAL', coverage: 'RECORDED' },
+}));
+const file = { label: 'S2', kind: 'FILE', path: `src/${'long-name-'.repeat(18)}greeting.txt`, proposals: ['P1', 'P2', 'P3'],
+  sha256: createHash('sha256').update('hello\n').digest('hex') };
+const sources = [{ label: 'S1', kind: 'BASELINE', evidenceId: baseline.id, proposals: [] }, file];
+
+function target(item: { id: string; role: string; output: string }, label: string) {
+  return { label, role: item.role, evidenceId: item.id, agentRunId: `run-${item.id}`, inputVersion: version,
+    outputSha256: createHash('sha256').update(item.output).digest('hex'), truncated: false };
+}
+
+const proposalTargets = proposals.map((item, index) => ({ ...target(item, `P${index + 1}`), truncated: index === 0 }));
+const assessments = roles.map(({ quote, test }, index) => ({
+  proposal: `P${index + 1}`, quote, test, source: index === 2 ? 'UNKNOWN' : 'S2', evidenceId: proposals[index].id,
+}));
+const critiques = roles.map(({ role }) => ({
+  ...receipt, id: `critique-receipt-${role}`, role, stage: `critique-${role}`, output: `${role} 核对了三份提案。`,
+  roundtable: { ...audit, phase: 'CRITIQUE', coverage: 'COMPLETE', targets: proposalTargets, assessments, sources },
+}));
+const synthesis = {
+  ...receipt, id: 'synthesis-01', role: 'lead', stage: 'synthesis', output: '保留差异并重新验证。',
+  roundtable: {
+    ...audit, phase: 'SYNTHESIS', coverage: 'COMPLETE', sources,
+    targets: [...proposalTargets, ...critiques.map((item, index) => target(item, `C${index + 1}`))],
+    decisions: roles.map(({ reason }, index) => ({ critique: `C${index + 1}`, reason, evidenceId: critiques[index].id })),
+    recommendation: '仅替换正文', counterexample: '对旧内容的校验也能通过', unknowns: '需在新版本重跑命令',
+    pending: ['需在新版本重跑命令', '核对交接原件'],
+  },
+};
+
+async function openEvidence(page: Page, width: number, evidence: unknown[], invalidatedEvidence: string[] = []) {
+  await page.setViewportSize({ width, height: 1100 });
+  const { task, errors } = await workspaceFixture(page);
+  Object.assign(task, { mode: 'ROUNDTABLE', version, evidence, invalidatedEvidence });
+  await openWorkspaceTask(page);
+  await page.getByRole('button', { name: /验证与审查/ }).click();
+  const cards = page.locator('.evidence-card');
+  await expect(cards).toHaveCount(evidence.length);
+  await expect(page.locator('.roundtable-evidence')).toHaveCount(0);
+  return { cards, errors };
+}
+
+async function openReference(panel: Locator, label: string) {
+  const summary = panel.locator('.roundtable-reference > summary').filter({ hasText: new RegExp(`^\\s*${label}\\b`) });
+  await summary.click();
+  return summary.locator('..');
+}
+
+for (const width of [1440, 430]) {
+  test(`同一请求合并重复答复，保留与正文不同的原文 ${width}px`, async ({ page }) => {
+    const raw = JSON.stringify({ answer: critiques[0].output, roundtable: 'CRITIQUE', assessments });
+    const single = { followupCalls: 0, initialRequestId: 'one-request', finalRequestId: 'one-request' };
+    const proposal = { ...proposals[0], roundtable: { ...proposals[0].roundtable, ...single,
+      initialOutput: proposals[0].output, finalOutput: proposals[0].output } };
+    const critique = { ...critiques[0], roundtable: { ...critiques[0].roundtable, ...single,
+      initialOutput: raw, finalOutput: raw } };
+    const { cards, errors } = await openEvidence(page, width, [proposal, critique]);
+    await cards.first().locator('.evidence-toggle').click();
+    await expect(cards.first().locator('.roundtable-initial, .roundtable-final')).toHaveCount(0);
+    await expect(cards.first().locator('.evidence-output')).toHaveText(proposal.output);
+    await cards.last().locator('.evidence-toggle').click();
+    const panel = cards.last().locator('.roundtable-evidence');
+    await expect(panel.locator('.roundtable-initial')).toHaveCount(0);
+    await expect(panel.getByText('one-request', { exact: true })).toHaveCount(1);
+    const original = panel.locator('.roundtable-final');
+    await expect(original).toHaveJSProperty('open', false);
+    await original.locator('summary').click();
+    await expect(original.locator('pre')).toHaveText(raw);
+    await expect(cards.last().locator('.evidence-output')).toHaveText(critique.output);
+    expect(errors).toEqual([]);
+  });
+
+  test(`圆桌提案、质疑与取舍可追溯到同版基线和共用文件 ${width}px`, async ({ page }) => {
+    const { cards, errors } = await openEvidence(page, width, [baseline, ...proposals, ...critiques, synthesis]);
+    const proposal = cards.filter({ has: page.getByRole('heading', { name: '独立提案 · 架构' }) });
+    const critique = cards.filter({ has: page.getByRole('heading', { name: '交叉质疑 · 架构' }) });
+    const decision = cards.filter({ has: page.getByRole('heading', { name: /汇总取舍与分歧/ }) });
+    await proposal.locator('.evidence-toggle').click();
+    await expect(proposal.locator('.roundtable-evidence')).toContainText('提案已记录');
+    await expect(proposal.locator('.evidence-output')).toHaveText(proposals[0].output);
+    await critique.locator('.evidence-toggle').click();
+    const panel = critique.locator('.roundtable-evidence');
+    await expect(panel).toContainText('结构覆盖完整');
+    await expect(panel).toContainText('独立支持尚未核实');
+    await expect(panel).toContainText('引用与来源由模型自述');
+    for (const assessment of assessments) {
+      const entry = panel.locator('.roundtable-entry').filter({ hasText: assessment.proposal });
+      await expect(entry).toContainText(assessment.source === 'UNKNOWN' ? '来源未知' : '来源 S2');
+      await expect(entry).toContainText(assessment.quote);
+      await expect(entry).toContainText(assessment.test);
+    }
+    const reference = await openReference(panel, 'P1');
+    await expect(reference).toContainText('交接内容已截断');
+    const first = proposalTargets[0];
+    for (const text of [first.evidenceId, first.agentRunId, first.inputVersion, first.outputSha256, proposals[0].output]) {
+      await expect(reference).toContainText(text);
+    }
+    const check = await openReference(panel, 'S1');
+    await expect(check).toContainText(baseline.id);
+    await expect(check).toContainText(baseline.output);
+    const shared = await openReference(panel, 'S2');
+    for (const text of [file.path, file.sha256, ...file.proposals]) await expect(shared).toContainText(text);
+    await decision.locator('.evidence-toggle').click();
+    const result = decision.locator('.roundtable-evidence');
+    const { recommendation, counterexample, unknowns, decisions } = synthesis.roundtable;
+    await expect(result.getByText(unknowns)).toHaveCount(1);
+    await expect(result).toContainText('核对交接原件');
+    for (const text of ['结构覆盖完整', '独立支持尚未核实', recommendation, counterexample, unknowns]) {
+      await expect(result).toContainText(text, { useInnerText: true });
+    }
+    for (const { critique, reason } of decisions) {
+      await expect(result.locator('.roundtable-entry').filter({ hasText: critique })).toContainText(reason);
+    }
+    const dissent = await openReference(result, 'C2');
+    await expect(dissent).toContainText(critiques[1].id);
+    await expect(dissent).toContainText(critiques[1].output);
+    await expect(decision.locator('.evidence-output')).toHaveText(synthesis.output);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test(`圆桌历史记录缺少目标清单时仍能按质疑和取舍的证据编号查阅原件 ${width}px`, async ({ page }) => {
+    const critique = { ...critiques[1], roundtable: { ...audit, phase: 'CRITIQUE', coverage: 'INCOMPLETE', assessments: [assessments[2]] } };
+    const decision = { ...synthesis, roundtable: { ...audit, phase: 'SYNTHESIS', coverage: 'INCOMPLETE', decisions: [synthesis.roundtable.decisions[1]] } };
+    const { cards, errors } = await openEvidence(page, width, [proposals[2], critique, decision]);
+    await cards.nth(1).locator('.evidence-toggle').click();
+    const proposal = await openReference(cards.nth(1), 'P3');
+    await expect(proposal).toContainText(proposals[2].id);
+    await expect(proposal).toContainText(proposals[2].output);
+    await cards.last().locator('.evidence-toggle').click();
+    const dissent = await openReference(cards.last(), 'C2');
+    await expect(dissent).toContainText(critique.id);
+    await expect(dissent).toContainText(critique.output);
+    expect(errors).toEqual([]);
+  });
+
+  test(`圆桌补证保留初稿和缺项，失效与缺失原件按证据编号区分 ${width}px`, async ({ page }) => {
+    const historical = { ...receipt, id: 'old-developer', role: 'developer', stage: 'proposal-developer', output: '同一阶段的历史提案' };
+    const roundtable = { ...critiques[0].roundtable, coverage: 'INCOMPLETE', assessments: assessments.slice(0, 1),
+      gaps: ['缺少 P2 引用'], pending: ['待核对 P3 的反例'], feedback: '补充核对依据 <img src=x>',
+      initialOutput: '首次答复 <script>literal</script>', initialGaps: ['初稿缺少 P1 引用'], initialRequestId: 'request-first',
+      finalOutput: '复答原文 <img src=x>', finalRequestId: 'request-final', followupCalls: 1,
+      unresolvedDraft: { assessments: [assessments[1]] } };
+    const revised = { ...critiques[0], roundtable, output: '补证后仍缺两项 <script>literal</script>' };
+    const { cards, errors } = await openEvidence(page, width, [historical, proposals[0], revised], [proposals[0].id, revised.id]);
+    await cards.first().locator('.evidence-toggle').click();
+    await expect(cards.first().locator('.roundtable-evidence')).toHaveCount(0);
+    await expect(cards.first().locator('.evidence-output')).toHaveText(historical.output);
+    const card = cards.last(), panel = card.locator('.roundtable-evidence');
+    await expect(card.locator('.evidence-invalidated')).toBeVisible();
+    await card.locator('.evidence-toggle').click();
+    await expect(card.locator('.evidence-output')).toHaveText(revised.output);
+    for (const text of ['结构有缺项', '补证调用 · 1 次', ...roundtable.gaps, ...roundtable.pending, roundtable.feedback]) {
+      await expect(panel).toContainText(text, { useInnerText: true });
+    }
+    const initial = panel.locator('.roundtable-initial');
+    await expect(initial).toHaveJSProperty('open', false);
+    await initial.locator('summary').click();
+    await expect(initial).toContainText(roundtable.initialOutput, { useInnerText: true });
+    await expect(initial).toContainText(roundtable.initialGaps[0]);
+    const final = panel.locator('.roundtable-final');
+    await expect(final).toHaveJSProperty('open', false);
+    await final.locator('summary').click();
+    await expect(final.locator('pre')).toHaveText(roundtable.finalOutput);
+    const draft = panel.getByRole('region', { name: '补答遗漏的初稿意见' });
+    await expect(draft).toContainText(assessments[1].quote);
+    await expect(draft).toContainText(assessments[1].test);
+    await expect(draft).not.toContainText(assessments[0].test);
+    await expect(panel).toContainText(roundtable.initialRequestId);
+    await expect(panel).toContainText(roundtable.finalRequestId);
+    const invalid = await openReference(panel, 'P1');
+    await expect(invalid).toContainText('证据已失效');
+    await expect(invalid).toContainText(proposals[0].output);
+    const missing = await openReference(panel, 'P2');
+    await expect(missing).toContainText('未找到原始证据');
+    await expect(missing).toContainText(proposals[1].id);
+    await expect(missing).not.toContainText(historical.output);
+    await expect(card.locator('script,img')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test(`补证完成后保留相同原文的两次请求与初稿异议 ${width}px`, async ({ page }) => {
+    const unresolvedDraft = { decisions: [synthesis.roundtable.decisions[1]], recommendation: '初稿建议',
+      counterexample: '初稿反例 <img src=x>', unknowns: '初稿待核实项' };
+    const record = { ...audit, phase: 'SYNTHESIS', coverage: 'INCOMPLETE', gaps: ['补答缺少 C2'],
+      followupCalls: 2, initialRequestId: 'first', finalRequestId: 'last', initialOutput: '[已脱敏]', finalOutput: '[已脱敏]', unresolvedDraft };
+    const { cards, errors } = await openEvidence(page, width, [critiques[1], { ...synthesis, roundtable: record }]);
+    await cards.last().locator('.evidence-toggle').click();
+    const panel = cards.last().locator('.roundtable-evidence');
+    await expect(panel).toContainText('结构有缺项');
+    await expect(panel.locator('.roundtable-initial pre')).toHaveText(record.initialOutput);
+    await expect(panel.locator('.roundtable-final pre')).toHaveText(record.finalOutput);
+    const draft = panel.getByRole('region', { name: '补答遗漏的初稿意见' });
+    for (const field of [unresolvedDraft.decisions[0].reason, unresolvedDraft.recommendation, unresolvedDraft.counterexample, unresolvedDraft.unknowns]) {
+      await expect(draft).toContainText(field, { useInnerText: true });
+    }
+    await expect(draft.locator('img')).toHaveCount(0);
+    await expect(await openReference(panel, 'C2')).toContainText(critiques[1].output);
+    expect(errors).toEqual([]);
+  });
+}

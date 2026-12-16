@@ -1,0 +1,118 @@
+import type { RoundtableOpinions, RoundtableRecord, RoundtableTarget, Task } from './types';
+
+const roles = new Map([['architect', '架构'], ['developer', '开发'], ['tester', '测试'], ['lead', '负责人']]);
+
+export function roundtableTitle(record: RoundtableRecord, role?: string) {
+  const phase = { PROPOSAL: '独立提案', CRITIQUE: '交叉质疑', SYNTHESIS: '汇总取舍与分歧' }[record.phase];
+  return role ? `${phase} · ${roles.get(role) || role}` : phase;
+}
+
+function OriginalEvidence({ task, label, evidenceId, target }: {
+  task: Task; label: string; evidenceId?: string; target?: RoundtableTarget;
+}) {
+  const original = evidenceId && task.evidence?.find(item => item.id === evidenceId);
+  const invalidated = evidenceId && task.invalidatedEvidence?.includes(evidenceId);
+  return <details className="roundtable-reference">
+    <summary>{label}
+      {target?.truncated && ' · 交接内容已截断'}
+      {invalidated && <span className="roundtable-warning"> · 证据已失效</span>}
+      {!original && <span className="roundtable-warning"> · 未找到原始证据</span>}
+    </summary>
+    {evidenceId && <p>证据 <code>{evidenceId}</code></p>}
+    {target && <>
+      <p>运行 <code>{target.agentRunId}</code></p>
+      <p>输入版本 <code>{target.inputVersion}</code></p>
+      <p>输出 SHA-256 <code>{target.outputSha256}</code></p>
+    </>}
+    {original && <pre>{original.output || '该记录未提供文本输出。'}</pre>}
+  </details>;
+}
+
+function RoundtableReferences({ task, record }: { task: Task; record: RoundtableRecord }) {
+  const references = new Map<string, { label: string; target?: RoundtableTarget }>();
+  for (const target of record.targets || []) {
+    references.set(target.evidenceId, { label: target.label, target });
+  }
+  // 部分记录只保留了逐条质疑或取舍中的原证据编号。
+  for (const opinions of [record, record.unresolvedDraft]) {
+    for (const assessment of opinions?.assessments || []) {
+      if (!references.has(assessment.evidenceId)) references.set(assessment.evidenceId, { label: assessment.proposal });
+    }
+    for (const decision of opinions?.decisions || []) {
+      if (!references.has(decision.evidenceId)) references.set(decision.evidenceId, { label: decision.critique });
+    }
+  }
+  if (!references.size && !record.sources?.length) return null;
+  return <div className="roundtable-references">
+    <strong>可用原件</strong>
+    {Array.from(references, ([evidenceId, { label, target }]) => {
+      const role = target?.role;
+      const title = `${label} · ${label.startsWith('P') ? '提案' : '质疑'}`;
+      return <OriginalEvidence key={evidenceId} task={task} evidenceId={evidenceId} target={target}
+        label={role ? `${title} · ${roles.get(role) || role}` : title} />;
+    })}
+    {record.sources?.map(source => {
+      const proposals = source.proposals?.length ? ` · ${source.proposals.join('、')}` : '';
+      if (source.kind === 'BASELINE') return <OriginalEvidence key={source.label} task={task}
+        label={`${source.label} · 基线检查${proposals}`} evidenceId={source.evidenceId} />;
+      return <details className="roundtable-reference" key={source.label}>
+        <summary>{source.label} · {source.path || '文件'}{proposals}</summary>
+        <p>文件 SHA-256 <code>{source.sha256 || '未记录'}</code></p>
+      </details>;
+    })}
+  </div>;
+}
+
+function Opinions({ record }: { record: RoundtableOpinions }) {
+  return <>
+    {!!record.assessments?.length && <div>
+      <strong>逐项质疑</strong> · 引用与来源由模型自述
+      {record.assessments.map(item => <div className="roundtable-entry" key={item.proposal}>
+        <p><strong>{item.proposal}</strong> · {item.source && item.source !== 'UNKNOWN' ? `来源 ${item.source}` : '来源未知'}</p>
+        <blockquote>{item.quote}</blockquote>
+        <p>{item.test}</p>
+      </div>)}
+    </div>}
+    {!!record.decisions?.length && <div>
+      <strong>异议与取舍</strong>
+      {record.decisions.map(item => <p className="roundtable-entry" key={item.critique}><strong>{item.critique}</strong> · {item.reason}</p>)}
+    </div>}
+    {record.recommendation && <p><strong>建议</strong> · {record.recommendation}</p>}
+    {record.counterexample && <p><strong>反例</strong> · {record.counterexample}</p>}
+    {record.unknowns && <p><strong>待核实的未知项</strong> · {record.unknowns}</p>}
+  </>;
+}
+
+export function RoundtableEvidence({ task, record, output }: { task: Task; record: RoundtableRecord; output?: string }) {
+  const coverage = { RECORDED: '提案已记录', COMPLETE: '结构覆盖完整', INCOMPLETE: '结构有缺项' }[record.coverage];
+  const pending = record.pending?.filter(issue => issue !== record.unknowns);
+  // 补答即便与初稿逐字相同，也保留两次请求的原文。
+  const separateRequests = !!(record.initialRequestId && record.finalRequestId && record.initialRequestId !== record.finalRequestId);
+  const followup = !!record.followupCalls || !!record.feedback || separateRequests;
+  const showInitial = record.initialOutput && (followup || record.initialOutput !== record.finalOutput);
+  const showFinal = record.finalOutput && (followup || record.finalOutput !== output);
+  return <section className="roundtable-evidence" aria-label="圆桌证据">
+    <p><strong>{coverage}</strong> · 独立支持尚未核实</p>
+    <Opinions record={record} />
+    {!!record.gaps?.length && <p className="roundtable-warning"><strong>缺项</strong> · {record.gaps.join('\n')}</p>}
+    {!!pending?.length && <p className="roundtable-warning"><strong>待处理</strong> · {pending.join('\n')}</p>}
+    {record.unresolvedDraft && <section className="roundtable-unresolved" aria-label="补答遗漏的初稿意见">
+      <strong>补答遗漏的初稿意见</strong>
+      <Opinions record={record.unresolvedDraft} />
+    </section>}
+    <RoundtableReferences task={task} record={record} />
+    {!!record.followupCalls && <p><strong>补证调用</strong> · {record.followupCalls} 次</p>}
+    {record.feedback && <p><strong>补证反馈</strong> · {record.feedback}</p>}
+    {record.initialRequestId && record.initialRequestId !== record.finalRequestId && <p>首次请求 <code>{record.initialRequestId}</code></p>}
+    {showInitial && <details className="roundtable-initial">
+      <summary>首次答复</summary>
+      {!!record.initialGaps?.length && <p className="roundtable-warning">初稿缺项 · {record.initialGaps.join('\n')}</p>}
+      <pre>{record.initialOutput}</pre>
+    </details>}
+    {record.finalRequestId && <p>{followup ? '最终请求' : '模型请求'} <code>{record.finalRequestId}</code></p>}
+    {showFinal && <details className="roundtable-final">
+      <summary>{followup ? '最终答复原文' : '模型答复原文'}</summary>
+      <pre>{record.finalOutput}</pre>
+    </details>}
+  </section>;
+}

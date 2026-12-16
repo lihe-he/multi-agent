@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -73,6 +73,26 @@ function tool(name, args) {
   return { id: `tool-${calls.length}-${name}`, type: 'function', function: { name, arguments: JSON.stringify(args) } };
 }
 
+const roundtableRoles = [
+  { role: 'architect', quote: '只修改 src/greeting.txt', test: '若改动了 verify.mjs，交付范围即超限。', reason: '采纳范围限制，检查差异中只有问候文件。' },
+  { role: 'developer', quote: '把 hello 改为 hello agent', test: '保留 hello 也能通过基线命令，仍不满足目标。', reason: '采纳精确内容检查，避免旧值通过。' },
+  { role: 'tester', quote: '保留末尾的换行符', test: '少一个换行符会导致完整内容比对失败。', reason: '采纳换行校验，将换行符纳入预期内容。' },
+];
+
+function roundtableAnswer(stage, prompt) {
+  const actor = roundtableRoles.find(item => prompt.includes(`阶段 kind=${stage}，role=${item.role}。`));
+  if (stage === 'PROPOSAL') return `已读取问候文件。${actor.quote}。`;
+  for (const item of roundtableRoles) assert.ok(prompt.includes(`已读取问候文件。${item.quote}。`));
+  if (stage === 'CRITIQUE') {
+    return JSON.stringify({ roundtable: stage, answer: `${actor.role} 核对了三份提案，三人读取了同一文件。`,
+      assessments: roundtableRoles.map(({ quote, test }, index) => ({ proposal: `P${index + 1}`, quote, test, source: 'S2' })) });
+  }
+  for (const item of roundtableRoles) assert.ok(prompt.includes(`${item.role} 核对了三份提案，三人读取了同一文件。`));
+  return JSON.stringify({ roundtable: stage, answer: '将问候更新为 hello agent，保留末尾换行。',
+    decisions: roundtableRoles.map(({ reason }, index) => ({ critique: `C${index + 1}`, reason })),
+    recommendation: '仅替换问候文件中的正文。', counterexample: '旧值 hello 同样能通过命令。', unknowns: '改后内容待逐字比对并运行验证命令。' });
+}
+
 async function startFixture() {
   server = createServer(async (incoming, response) => {
     try {
@@ -123,6 +143,10 @@ async function startFixture() {
         reply(response, { content: null, tool_calls: [tool('run_command', { command: 'node verify.mjs' })] });
       } else if (reviewing) {
         reply(response, { content: JSON.stringify({ approved: true, issues: [], summary: 'Test fixture independently inspected the isolated review copy.' }) });
+      } else if (['PROPOSAL', 'CRITIQUE', 'SYNTHESIS'].includes(stage) && prompt.includes('SMOKE_MODE_ROUNDTABLE')) {
+        assert.equal(completedTools.length, 1);
+        assert.equal(JSON.parse(completedTools[0].content).content, 'hello\n');
+        reply(response, { content: roundtableAnswer(stage, prompt) });
       } else {
         reply(response, { content: writable ? '已将 src/greeting.txt 更新为 hello agent，并请求执行约定验证命令。' : '已读取样例项目。建议修改 src/greeting.txt，保留约定命令，完成验证后独立审查。' });
       }
@@ -641,9 +665,38 @@ try {
       assert.ok(result.budget.usedCalls <= result.budget.maxCalls);
       assert.ok(result.budget.usedDevelopmentCalls <= result.budget.maxCalls - result.budget.reserveCalls);
       if (mode === 'ROUNDTABLE') {
-        const proposals = calls.slice(start).filter(call => call.stage === 'PROPOSAL' && call.completedTools === 0);
-        assert.equal(proposals.length, 3);
+        assert.equal(result.roundtableHandoffVersion, 3);
+        assert.equal(calls.length - start, 20);
+        assert.equal(result.budget.usedCalls, 20);
+        const proposals = calls.slice(start).filter(call => call.stage === 'PROPOSAL');
+        assert.deepEqual(proposals.map(call => call.completedTools), [0, 1, 0, 1, 0, 1]);
         assert.ok(proposals.every(call => !call.proposalIncludesPriorHandoffs));
+        const baseline = result.evidence.find(item => item.kind === 'BASELINE');
+        const discussion = result.evidence.filter(item => item.roundtable);
+        assert.deepEqual(discussion.map(item => item.roundtable.phase), ['PROPOSAL', 'PROPOSAL', 'PROPOSAL', 'CRITIQUE', 'CRITIQUE', 'CRITIQUE', 'SYNTHESIS']);
+        const greetingHash = createHash('sha256').update('hello\n').digest('hex');
+        for (const { inputVersion, roundtable } of discussion) {
+          assert.equal(inputVersion, baseline.version);
+          assert.equal(roundtable.schemaVersion, 1);
+          assert.equal(roundtable.independentSupportStatus, 'UNVERIFIED');
+          assert.equal(roundtable.coverage, roundtable.phase === 'PROPOSAL' ? 'RECORDED' : 'COMPLETE');
+          if (roundtable.phase === 'PROPOSAL') continue;
+          assert.deepEqual(roundtable.sources.map(item => [item.label, item.kind]), [['S1', 'BASELINE'], ['S2', 'FILE']]);
+          const [check, file] = roundtable.sources;
+          assert.equal(check.evidenceId, baseline.id);
+          assert.equal(file.path, 'src/greeting.txt');
+          assert.equal(file.sha256, greetingHash);
+          assert.deepEqual(file.proposals, ['P1', 'P2', 'P3']);
+          if (roundtable.phase === 'CRITIQUE') {
+            assert.deepEqual(roundtable.assessments, roundtableRoles.map(({ quote, test }, index) => ({
+              proposal: `P${index + 1}`, quote, test, source: file.label, evidenceId: discussion[index].id,
+            })));
+          } else {
+            assert.deepEqual(roundtable.decisions, roundtableRoles.map(({ reason }, index) => ({
+              critique: `C${index + 1}`, reason, evidenceId: discussion[index + 3].id,
+            })));
+          }
+        }
       }
       await request(`/tasks/${created.id}/accept`, {});
       assert.equal(git('status', '--porcelain'), '');
