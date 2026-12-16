@@ -425,3 +425,70 @@ for (const field of ['binding', 'binding-version', 'binding-id']) test(`核对�
   await expect(panel.getByRole('button', { name: '核对并关闭剩余成果', exact: true })).toHaveCount(0);
   expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
 });
+
+for (const width of [1440, 430]) test(`预览展示前序整合范围、语义预警与覆盖不足提示 ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 1100 });
+  const source = await fixture(page);
+  const originalVersion = 'b'.repeat(64);
+  source.settings.malformedPreview = (value: any) => ({
+    ...value,
+    predecessorAttemptIds: ['attempt-prev-1', 'attempt-prev-2'],
+    selectionDigest: 'e'.repeat(64),
+    evidenceScope: {
+      originalAcceptanceVersion: originalVersion,
+      predecessorAttemptCount: 2,
+      combinationChanged: true,
+      originalVerificationAppliesToCurrentCombination: false,
+      originalReviewAppliesToCurrentCombination: false,
+      revalidation: 'REQUIRED',
+    },
+    semanticWarnings: [
+      {
+        kind: 'DEPENDENCY_LOCKFILE_MISMATCH',
+        resource: 'dependencies:left-pad',
+        manifestPath: 'package.json',
+        lockfilePath: 'package-lock.json',
+        manifestSpec: '^2.0.0',
+        lockfileSpec: '^1.3.0',
+        reason: 'package.json 声明 dependencies:left-pad 为 ^2.0.0，但同目录 package-lock.json 记录为 ^1.3.0',
+      },
+    ],
+    semanticCoverage: {
+      status: 'INSUFFICIENT_COVERAGE',
+      checkedPairs: 1,
+      issues: [
+        {
+          path: 'sub/package-lock.json',
+          status: 'UNSUPPORTED_LOCKFILE_VERSION',
+          reason: '当前仅支持 npm lockfileVersion 2 或 3',
+        },
+      ],
+    },
+  });
+  const panel = await open(page);
+  await inspect(panel);
+  await expect(panel).toContainText(`原验收版本 ${originalVersion.slice(0, 10)}`);
+  await expect(panel).toContainText('已核实 2 项前序整合');
+  await expect(panel).toContainText('原验证与独立审查不自动适用于新组合');
+  await expect(panel).toContainText('跨文件语义预警 · 1');
+  await expect(panel).toContainText('dependencies:left-pad');
+  await expect(panel).toContainText('package-lock.json 记录为 ^1.3.0');
+  await expect(panel.getByRole('status')).toContainText('sub/package-lock.json: 当前仅支持 npm lockfileVersion 2 或 3');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`integration-semantic-warning-${width}.png`), fullPage: true });
+  expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+for (const bad of ['predecessor-attempt', 'semantic-warning']) test(`预览新增字段 ${bad} 格式无效时拒绝采纳`, async ({ page }) => {
+  const source = await fixture(page);
+  source.settings.malformedPreview = (value: any) => (
+    bad === 'predecessor-attempt'
+      ? { ...value, predecessorAttemptIds: [''] }
+      : { ...value, semanticWarnings: [{ resource: 123, reason: 'bad' }] }
+  );
+  const panel = await open(page);
+  await panel.locator('.checkpoint-choice').first().click();
+  await expect(panel.getByRole('alert')).toContainText('预览与所选队列项不一致');
+  await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toHaveCount(0);
+  expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});

@@ -4,6 +4,8 @@
 
 ## 当前结论
 
+alpha.83 已落地仓库整合队列的任务候选完整性与版本门禁、同队列同物理目录连续 `APPLIED` 前序链推进、`selectionDigest` 与 `evidenceScope` 记录，以及同目录 `package.json`/`package-lock.json` 直接依赖语义冲突预警与覆盖不足提示。本版完成版本校验、Web 生产构建、Web 队列 Playwright 63/63、核心打包定向回归 184/184、`RepositoryIntegrationRuntimeTest` 28 通过（2 跳过）、真实浏览器与独立 Worker 仓库整合烟测 9/9 及确定性协议烟测 41/41。首轮 `RepositoryIntegrationQueueTest` 35/37 暴露的两项问题已修复并定向复验 5/5 通过，组合自动重跑验证仍为 `NOT_IMPLEMENTED`，完整 M0–M3 退出仍为 0/4。[仓库整合契约](repository-integration-contract.md) [验收记录](qa/alpha83-repository-integration.json)
+
 alpha.82 已落地固定 API 圆桌 v3 交接协议，支持按 `P1/P2/P3` 原文短引与 `evidenceId` 绑定逐项质疑、按同源 `S` 编号归并引用、最多一次只读补证、初稿异议留存及恢复时定点复核文件读取回执与模型请求。最终候选 `checked-05` 完成 Windows 236/236、Linux 离线全量 2,347 项（2,318 通过、29 跳过、必需沙箱 25/25）、隔离探针 4/4、协议烟测 41/41 及 Web 92/92 与归档回放 4/4。本地 Qwen3 4B 三模式执行 46 次请求，三份补丁重放均通过 14 项检查（3/3），v7 严格验收 0/3、人工语义复核 2/27 通过。上版 alpha.81 三平台 CI（Actions #142）全部通过。[交接规则](task-dispatch-contract.md#圆桌阶段交接) [验收记录](qa/alpha82-roundtable-handoff.json) [alpha.81 CI](qa/alpha81-ci-176dd18.json)
 
 alpha.81 已验证固定圆桌的同轮隔离、首笔计费前的版本检查与检查点恢复。最终候选在 Qwen3 上执行三种模式，45 次请求完成三份首轮补丁，重放各通过 14 项检查。v7 严格验收 0/3，语义复核 6 项通过、20 项失败。三位质疑者都收到完整提案，九项逐提案回应均缺少对应依据。[交接规则](task-dispatch-contract.md#圆桌阶段交接) [验收记录](qa/alpha81-roundtable-handoff.json)

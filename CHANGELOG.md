@@ -1,5 +1,12 @@
 # 版本记录
 
+## 0.2.0-alpha.83 仓库整合前序链门禁与依赖语义预警
+
+- 仓库整合队列在预览与采纳时统一校验任务处于已完成态、任务与候选双向反链一致、项目与执行来源一致以及 `acceptedVersion` 与任务及结果检查点版本一致，写后反链丢失保留 `ADOPTION_UNKNOWN` 与已写路径。存在前序阻塞时后序候选保持 `PENDING`，成为队首后通过同队列、同物理工作目录的唯一连续 `APPLIED` 前序链推进 `targetSnapshot` 并记录 `predecessorAttemptIds`，外部改动或断链仍转入 `STALE`。[仓库整合队列契约](docs/repository-integration-contract.md)
+- 登记前目标仓库变化仍保留基线、结果检查点与文件预览能力，可由已知 `APPLIED` 前序链解释时直接进入 `PENDING`，外部改动则登记为 `BLOCKED`。采纳写前在预览后复核 `expectedTargetVersion` 与最新目标快照，尝试与回执保存规范选择摘要 `selectionDigest`、`predecessorAttemptIds` 与 `evidenceScope`。
+- 新增 `RepositoryIntegrationConflicts`，基于严格 UTF-8、大小上限和 SHA-256 校验核对同目录 `package.json` 与 `package-lock.json`（`lockfileVersion` 2 或 3 的 `packages[""]` 直接依赖），不一致时返回 `semanticWarnings`，格式不支持、超限或无效 JSON 返回 `INSUFFICIENT_COVERAGE`。Web 整合队列预览区展示原验收版本、已核实前序整合数、原验证与独立审查不自动适用于新组合、跨文件语义预警与覆盖不足提示。
+- 首轮 `RepositoryIntegrationQueueTest` 37 项中 35 通过、2 失败，补齐 `lockfileSpec` 字段并修复授权失效持久化 `STALE` 后定向复验 5/5 通过。最终版本打包回归 184/184（`CheckpointExportHistoryTest` 13、`RepositoryIntegrationRoutesTest` 8、`WorkbenchEngineTest` 162、`WorkbenchVersionTest` 1）、`RepositoryIntegrationRuntimeTest` 28 通过与 2 跳过、Web 队列 Playwright 63/63（1440px 与 430px 截图核验）、仓库整合真实浏览器与独立 Worker 烟测 9/9 及确定性协议烟测 41/41 全部通过。Vite 主 JS 分块 805.61 kB 超过 500 kB 告警。[验收回执](docs/qa/alpha83-repository-integration.json) [实施与验收记录](docs/implementation-status.md)
+
 ## 0.2.0-alpha.82 圆桌逐项质疑、同源归并与一次只读补证
 
 - 新建固定 API 圆桌默认启用 v3 交接协议，按 `P1/P2/P3` 原文短引与 `evidenceId` 绑定逐项质疑，按任务、版本、规范路径与内容摘要归并同源 `S` 编号，汇总按 `C1/C2/C3` 记录采纳与异议，并支持最多一次只读补证与初稿异议留存。原生 CLI 保持 v2，旧任务继续兼容。[圆桌阶段交接](docs/task-dispatch-contract.md#圆桌阶段交接)

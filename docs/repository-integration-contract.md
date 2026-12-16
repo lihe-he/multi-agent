@@ -1,4 +1,4 @@
-# 仓库整合队列契约（alpha.68）
+# 仓库整合队列契约（alpha.83）
 
 本文件描述当前首版行为，不改变[产品计划书 1.2](多Agent智能研发工作台计划书.md)第 10.3 节的完整验收标准。当前能力支持已验收任务成果的原项目预览、顺序控制和按文件显式采纳；它不完成组合版本的自动验证、独立复审或所有语义冲突判断。
 
@@ -7,6 +7,8 @@
 候选在用户验收任务时，与验收记录及队列计数器在一个 SQLite 事务中提交。注册失败时这些记录共同回滚。原项目不会在验收操作中自动写入。
 
 候选使用该任务最早的 `WORKSPACE_READY` 检查点作为原始文件基线，并使用最新 `EXECUTION_END` 检查点作为结果。注册前检查任务、检查点清单、工作目录、版本、Git HEAD、元数据、执行编号和派发编号的一致性。缺少或不匹配的事实会留下持久 `BLOCKED` 候选，不猜测可采纳差异。没有文件变化的候选以 `NO_CHANGES` 结束，不占后续队首。
+
+如果目标仓库在登记前已发生变化，系统仍保留基线与结果检查点及文件清单供预览。当变化可由同队列、同物理工作目录的连续已应用（`APPLIED`）前序整合链唯一解释时，候选直接登记为 `PENDING` 并绑定前序尝试编号；存在外部修改或断链时登记为 `BLOCKED`（`TARGET_CHANGED_BEFORE_REGISTRATION`）。
 
 队列按执行节点和 Git 公共目录的物理身份标识；同一物理仓库经不同项目或绑定访问时共享序号和队首。已有非终态记录占用同一规范路径时，即使检测到路径下已经换成其他物理仓库，也保留旧记录的阻塞作用，避免未知写入因移动或替换仓库而被绕过。父目录可以使用系统别名，但仓库入口本身必须为普通目录；仓库内部目标路径仍逐层拒绝链接或重解析点。
 
@@ -33,6 +35,12 @@
 ## 预览、队列和文件变更
 
 预览返回候选当前状态、目标完整快照、仓库级 `conflicts`、`blockerCandidateId`、`canAdopt`，以及逐文件 `adoptablePaths` 和 `fileConflicts`。如果全部路径不能共同通过运行时前态与对象预检，会按互不依赖的路径组继续预检。父文件和其子路径作为同组处理，以保留文件／目录转换约束。UI 默认只选择可采纳路径，并把有冲突的路径禁用；其他独立文件可以部分采纳。
+
+自 `alpha.83` 起，预览与采纳记录同时包含以下字段与规则。
+
+- 前序整合链与顺序推进：存在前序阻塞候选时，后序候选保持 `PENDING`，不会因前序已改变目标仓库而被提前标为 `STALE`。后序候选成为队首后，若目标仓库快照与原登记快照不同，系统核对同队列、同物理工作目录的唯一连续 `APPLIED` 前序链。前序链完整且仍有可采纳文件时，保留 `originalTargetSnapshot`，将当前候选 `targetSnapshot` 推进至最新目标快照，记录 `predecessorAttemptIds`，并标记 `revalidation = "REQUIRED"` 返回 `READY`。如果剩余文件全部与前序整合冲突，或检测到外部改动与非 `APPLIED` 断链，则候选转入 `STALE`。
+- 版本门禁与任务反链：预览与采纳均校验任务处于 `COMPLETED`、任务与候选双向关联一致、`acceptedVersion == task.version == acceptanceRecord.version == resultCheckpoint.version`，并在采纳写前重新校验 `expectedTargetVersion` 与最新目标快照一致。采纳尝试与返回结果保存规范化选择摘要 `selectionDigest`、`acceptedVersion`、`predecessorAttemptIds` 与 `evidenceScope`。
+- 证据范围与语义冲突预警：预览返回 `evidenceScope`（包含原验收版本、前序整合数量，以及原验证与独立审查不自动适用于新组合的声明）、`semanticWarnings` 与 `semanticCoverage`。当前语义核对覆盖同目录 `package.json` 与 `package-lock.json`（`lockfileVersion` 2 或 3 的 `packages[""]` 直接依赖声明）。当锁文件版本不受支持、JSON 无效或超出大小上限时，返回 `semanticCoverage.status = "INSUFFICIENT_COVERAGE"` 与具体原因，不静默放过。
 
 检查点归档文件预览根据原始 blob 和 SHA-256 提供 `UTF8_TEXT`、`BINARY`、`TOO_LARGE` 或 `ABSENT`。文本仅在严格 UTF-8 解码且不超过 64 KiB 时返回完整正文；其他格式只显示类型、字节数和摘要。读取预览不会触碰目标文件。
 

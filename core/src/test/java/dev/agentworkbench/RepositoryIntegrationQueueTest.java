@@ -439,6 +439,241 @@ class RepositoryIntegrationQueueTest {
     }
 
     @Test
+    void partialPredecessorKeepsWaitingCandidatePendingUntilRemainingFilesAreSkipped() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace first = fixture.start(fixture.project, false);
+            Files.writeString(first.workspace().resolve("app.txt"), "first app\n");
+            Files.writeString(first.workspace().resolve("extra.txt"), "unselected extra\n");
+            fixture.finish(first);
+            TaskWorkspace second = fixture.changedTask("second.txt", "second result\n");
+            Map<String, Object> firstCandidate = fixture.accept(first);
+            Map<String, Object> secondCandidate = fixture.accept(second);
+            String firstId = str(firstCandidate, "id");
+            String secondId = str(secondCandidate, "id");
+            assertEquals(firstCandidate.get("targetSnapshot"), secondCandidate.get("targetSnapshot"));
+
+            Map<String, Object> partial = fixture.queue.adopt(firstId, adoption(firstCandidate, List.of("app.txt")));
+            assertEquals("PARTIALLY_ADOPTED", partial.get("state"));
+            Map<String, Object> waiting = fixture.queue.preview(secondId);
+            assertEquals(firstId, waiting.get("blockerCandidateId"));
+            assertFalse(bool(waiting, "canAdopt", true));
+            assertEquals("PENDING", fixture.candidate(secondId).get("state"));
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> fixture.queue.adopt(secondId, adoption(secondCandidate, List.of("second.txt")))).status());
+            assertEquals(1, fixture.runtime.integrationCalls.get());
+            fixture.reopen();
+            assertEquals("PENDING", fixture.candidate(secondId).get("state"));
+            assertEquals(firstId, fixture.queue.preview(secondId).get("blockerCandidateId"));
+
+            fixture.queue.skip(firstId, "Keep the adopted app change only");
+            Map<String, Object> preview = fixture.queue.preview(secondId);
+            assertEquals("READY", preview.get("state"));
+            assertEquals(map(partial, "target").get("snapshot"), preview.get("currentTarget"));
+            assertEquals(preview.get("currentTarget"), map(preview, "candidate").get("targetSnapshot"));
+            assertEquals("first app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertFalse(Files.exists(fixture.source.resolve("extra.txt")));
+            assertEquals("original second\n", Files.readString(fixture.source.resolve("second.txt")));
+        }
+    }
+
+    @Test
+    void appliedPredecessorRequiresFreshTargetAndRecordsCombinedVersion() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace first = fixture.changedTask("app.txt", "first app\n");
+            TaskWorkspace second = fixture.changedTask("second.txt", "second result\n");
+            Map<String, Object> firstCandidate = fixture.accept(first);
+            Map<String, Object> secondCandidate = fixture.accept(second);
+            String secondId = str(secondCandidate, "id");
+            Map<String, Object> oldRequest = adoption(secondCandidate, List.of("second.txt"));
+            byte[] originalIndex = Files.readAllBytes(fixture.source.resolve(".git/index"));
+            assertEquals(firstCandidate.get("targetSnapshot"), secondCandidate.get("targetSnapshot"));
+            Map<String, Object> firstResult = fixture.queue.adopt(str(firstCandidate, "id"), adoption(firstCandidate, List.of("app.txt")));
+            assertEquals("ADOPTED", firstResult.get("state"));
+            fixture.reopen();
+
+            Map<String, Object> preview = fixture.queue.preview(secondId);
+            assertEquals("READY", preview.get("state"));
+            assertTrue(bool(preview, "canAdopt", false));
+            assertEquals(List.of("second.txt"), strings(preview.get("adoptablePaths")));
+            assertEquals(1, strings(preview.get("predecessorAttemptIds")).size());
+            assertEquals(false, map(preview, "evidenceScope").get("originalVerificationAppliesToCurrentCombination"));
+            assertEquals("REQUIRED", map(preview, "evidenceScope").get("revalidation"));
+            Map<String, Object> currentTarget = map(firstResult, "target");
+            assertEquals(currentTarget.get("snapshot"), preview.get("currentTarget"));
+            assertEquals(preview.get("currentTarget"), map(preview, "candidate").get("targetSnapshot"));
+            assertNotEquals(oldRequest.get("expectedTargetVersion"), currentTarget.get("version"));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(secondId, oldRequest)).status());
+            assertTrue(objects(fixture.queue.history(second.id()).get("attempts")).isEmpty());
+            assertEquals("original second\n", Files.readString(fixture.source.resolve("second.txt")));
+
+            Map<String, Object> adopted = fixture.queue.adopt(secondId, adoption(map(preview, "candidate"), List.of("second.txt")));
+            String combinedVersion = fixture.runtime.fingerprint(fixture.source.toString());
+            assertEquals("ADOPTED", adopted.get("state"));
+            assertEquals("REQUIRED", adopted.get("revalidation"));
+            assertEquals(combinedVersion, map(adopted, "target").get("version"));
+            assertNotEquals(firstCandidate.get("acceptedVersion"), combinedVersion);
+            assertNotEquals(secondCandidate.get("acceptedVersion"), combinedVersion);
+            assertEquals("first app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("second result\n", Files.readString(fixture.source.resolve("second.txt")));
+            assertArrayEquals(originalIndex, Files.readAllBytes(fixture.source.resolve(".git/index")));
+            fixture.reopen();
+            assertEquals(secondCandidate.get("acceptanceRecord"), fixture.task(second).get("acceptanceRecord"));
+            assertEquals(secondCandidate.get("acceptedVersion"), fixture.candidate(secondId).get("acceptedVersion"));
+            assertEquals("REQUIRED", fixture.candidate(secondId).get("revalidation"));
+            List<Map<String, Object>> attempts = objects(fixture.queue.history(second.id()).get("attempts"));
+            assertEquals(1, attempts.size());
+            assertEquals("APPLIED", attempts.getFirst().get("state"));
+            assertEquals(currentTarget.get("snapshot"), attempts.getFirst().get("expectedTarget"));
+            assertEquals(combinedVersion, map(attempts.getFirst(), "result").get("version"));
+            assertFalse(str(attempts.getFirst(), "selectionDigest").isBlank());
+        }
+    }
+
+    @Test
+    void externalChangesAfterAppliedPredecessorKeepWaitingCandidateStale() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace first = fixture.changedTask("app.txt", "first app\n");
+            TaskWorkspace second = fixture.changedTask("second.txt", "second result\n");
+            Map<String, Object> firstCandidate = fixture.accept(first);
+            Map<String, Object> secondCandidate = fixture.accept(second);
+            String secondId = str(secondCandidate, "id");
+            fixture.queue.adopt(str(firstCandidate, "id"), adoption(firstCandidate, List.of("app.txt")));
+            Files.writeString(fixture.source.resolve("user.txt"), "external modification\n");
+
+            Map<String, Object> preview = fixture.queue.preview(secondId);
+            assertEquals("STALE", preview.get("state"));
+            assertFalse(bool(preview, "canAdopt", true));
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> fixture.queue.adopt(secondId, adoption(secondCandidate, List.of("second.txt")))).status());
+            assertTrue(objects(fixture.queue.history(second.id()).get("attempts")).isEmpty());
+            assertEquals("external modification\n", Files.readString(fixture.source.resolve("user.txt")));
+            assertEquals("first app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("original second\n", Files.readString(fixture.source.resolve("second.txt")));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MISSING", "REPLACED"})
+    void adoptionRequiresOriginalTaskCandidateLinkAfterPreview(String mutation) throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.changedTask("app.txt", "candidate app\n");
+            Map<String, Object> candidate = fixture.accept(task);
+            String candidateId = str(candidate, "id");
+            assertEquals(candidateId, fixture.task(task).get("repositoryIntegrationCandidateId"));
+            assertTrue(bool(fixture.queue.preview(candidateId), "canAdopt", false));
+            fixture.store.editTask(task.id(), value -> {
+                if ("MISSING".equals(mutation)) value.remove("repositoryIntegrationCandidateId");
+                else value.put("repositoryIntegrationCandidateId", id());
+            }, null, "");
+
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> fixture.queue.adopt(candidateId, adoption(candidate, List.of("app.txt")))).status());
+            assertFalse(bool(fixture.queue.preview(candidateId), "canAdopt", true));
+            assertTrue(objects(fixture.queue.history(task.id()).get("attempts")).isEmpty());
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+        }
+    }
+
+    @Test
+    void missingTaskCandidateLinkAfterWriteKeepsAttemptUnknown() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.changedTask("app.txt", "candidate app\n");
+            Map<String, Object> candidate = fixture.accept(task);
+            String candidateId = str(candidate, "id");
+            fixture.runtime.afterApply = () -> fixture.store.editTask(task.id(),
+                value -> value.remove("repositoryIntegrationCandidateId"), null, "");
+
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> fixture.queue.adopt(candidateId, adoption(candidate, List.of("app.txt")))).status());
+            assertEquals("candidate app\n", Files.readString(fixture.source.resolve("app.txt")));
+            fixture.reopen();
+            assertEquals("ADOPTION_UNKNOWN", fixture.candidate(candidateId).get("state"));
+            List<Map<String, Object>> attempts = objects(fixture.queue.history(task.id()).get("attempts"));
+            assertEquals(1, attempts.size());
+            assertEquals("UNKNOWN", attempts.getFirst().get("state"));
+            assertEquals(List.of("app.txt"), strings(attempts.getFirst().get("writtenPaths")));
+            assertEquals(409, assertThrows(ApiException.class,
+                () -> fixture.queue.adopt(candidateId, adoption(candidate, List.of("app.txt")))).status());
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @Test
+    void taskAcceptedAfterAppliedPredecessorLinksPredecessorChainAndAdoptsCleanly() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace first = fixture.changedTask("app.txt", "first app\n");
+            TaskWorkspace second = fixture.changedTask("second.txt", "second result\n");
+            Map<String, Object> firstCandidate = fixture.accept(first);
+            Map<String, Object> firstResult = fixture.queue.adopt(str(firstCandidate, "id"), adoption(firstCandidate, List.of("app.txt")));
+            assertEquals("ADOPTED", firstResult.get("state"));
+
+            Map<String, Object> secondCandidate = fixture.accept(second);
+            String secondId = str(secondCandidate, "id");
+            assertEquals("PENDING", secondCandidate.get("state"));
+            assertEquals(1, strings(secondCandidate.get("predecessorAttemptIds")).size());
+            assertEquals("REQUIRED", secondCandidate.get("revalidation"));
+            Map<String, Object> preview = fixture.queue.preview(secondId);
+            assertEquals("READY", preview.get("state"));
+            assertTrue(bool(preview, "canAdopt", false));
+            Map<String, Object> adopted = fixture.queue.adopt(secondId, adoption(map(preview, "candidate"), List.of("second.txt")));
+            assertEquals("ADOPTED", adopted.get("state"));
+            assertEquals("first app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("second result\n", Files.readString(fixture.source.resolve("second.txt")));
+        }
+    }
+
+    @Test
+    void taskAcceptedAfterExternalChangeBlocksWhilePreservingCheckpointsAndFilePreview() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.changedTask("app.txt", "candidate app\n");
+            Files.writeString(fixture.source.resolve("external.txt"), "edited outside queue\n");
+            Map<String, Object> candidate = fixture.accept(task);
+            assertEquals("BLOCKED", candidate.get("state"));
+            assertEquals("TARGET_CHANGED_BEFORE_REGISTRATION", candidate.get("reason"));
+            assertFalse(map(candidate, "baselineCheckpoint").isEmpty());
+            assertFalse(map(candidate, "resultCheckpoint").isEmpty());
+            Map<String, Object> filePreview = fixture.queue.filePreview(str(candidate, "id"), "app.txt");
+            assertEquals("candidate app\n", str(map(filePreview, "after"), "text"));
+        }
+    }
+
+    @Test
+    void semanticWarningDetectsSameDirectoryPackageLockMismatchAndIgnoresOtherDirectory() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            Files.writeString(fixture.source.resolve("package.json"),
+                "{\"name\":\"root\",\"version\":\"1.0.0\",\"dependencies\":{\"alpha\":\"^1.0.0\"}}\n");
+            Files.writeString(fixture.source.resolve("package-lock.json"),
+                "{\"name\":\"root\",\"lockfileVersion\":3,\"packages\":{\"\":{\"name\":\"root\",\"dependencies\":{\"alpha\":\"^1.0.0\"}}}}\n");
+            Files.createDirectories(fixture.source.resolve("sub"));
+            Files.writeString(fixture.source.resolve("sub/package.json"),
+                "{\"name\":\"sub\",\"version\":\"1.0.0\",\"dependencies\":{\"alpha\":\"^1.0.0\"}}\n");
+            git(fixture.source, "add", "package.json", "package-lock.json", "sub/package.json");
+            git(fixture.source, "commit", "-m", "add package manifests");
+
+            TaskWorkspace mismatched = fixture.changedTask("package.json",
+                "{\"name\":\"root\",\"version\":\"1.0.0\",\"dependencies\":{\"alpha\":\"^2.0.0\"}}\n");
+            Map<String, Object> candidate = fixture.accept(mismatched);
+            Map<String, Object> preview = fixture.queue.preview(str(candidate, "id"));
+            assertEquals("READY", preview.get("state"));
+            assertEquals("CHECKED", map(preview, "semanticCoverage").get("status"));
+            List<Map<String, Object>> warnings = objects(preview.get("semanticWarnings"));
+            assertEquals(1, warnings.size());
+            assertEquals("PACKAGE_LOCK_DEPENDENCY_MISMATCH", warnings.getFirst().get("kind"));
+            assertEquals("./dependencies/alpha", warnings.getFirst().get("resource"));
+            assertEquals("^2.0.0", warnings.getFirst().get("manifestSpec"));
+            assertEquals("^1.0.0", warnings.getFirst().get("lockfileSpec"));
+
+            TaskWorkspace otherDir = fixture.changedTask("sub/package.json",
+                "{\"name\":\"sub\",\"version\":\"1.0.0\",\"dependencies\":{\"alpha\":\"^3.0.0\"}}\n");
+            Map<String, Object> subCandidate = fixture.accept(otherDir);
+            fixture.queue.skip(str(candidate, "id"), "Skip root manifest test candidate");
+            Map<String, Object> subPreview = fixture.queue.preview(str(subCandidate, "id"));
+            assertTrue(objects(subPreview.get("semanticWarnings")).isEmpty());
+        }
+    }
+
+    @Test
     void differentStartRefReportsFileConflictsAndAllowsIndependentPartialAdoption() throws Exception {
         try (Fixture fixture = new Fixture()) {
             git(fixture.source, "switch", "-c", "alternate-baseline");

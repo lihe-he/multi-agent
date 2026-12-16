@@ -1,0 +1,101 @@
+{
+  "version": "0.2.0-alpha.83",
+  "recordedAt": "2026-12-16T03:32:00Z",
+  "platform": "win32",
+  "scope": "T14 repository integration version gate, predecessor chain resolution, task-candidate integrity, and T13 same-directory package.json/package-lock.json semantic conflict warnings",
+  "artifacts": {
+    "coreJar": {
+      "file": "core/target/agent-workbench-core-0.2.0-alpha.83.jar",
+      "sha256": "2e95a0329e3fb8c51ea3613f634393eec2e4392d1e6c3b63bddc43cd870551eb"
+    },
+    "webBuild": {
+      "command": "npm.cmd --prefix web run build",
+      "status": "passed",
+      "mainChunkKb": 805.61,
+      "chunkWarningOver500Kb": true
+    },
+    "versionCheck": {
+      "command": "npm.cmd run verify:version",
+      "status": "passed",
+      "verifiedVersion": "0.2.0-alpha.83"
+    }
+  },
+  "verification": {
+    "repositoryIntegrationQueueInitialFullRun": {
+      "command": "mvn -f core/pom.xml -Dtest=RepositoryIntegrationQueueTest test",
+      "total": 37,
+      "passed": 35,
+      "failed": 2,
+      "errors": 0,
+      "skipped": 0,
+      "failuresFixed": [
+        "semanticWarningDetectsSameDirectoryPackageLockMismatchAndIgnoresOtherDirectory (added lockfileSpec field to semantic warning output)",
+        "revokedBindingPreventsOriginalRepositoryWrites (persisted STALE state on authorization failure in inspect and moved adopt authority recheck after inspect)"
+      ]
+    },
+    "repositoryIntegrationQueueFixReverify": {
+      "command": "mvn -f core/pom.xml -Dtest=RepositoryIntegrationQueueTest#semanticWarningDetectsSameDirectoryPackageLockMismatchAndIgnoresOtherDirectory+revokedBindingPreventsOriginalRepositoryWrites+adoptionRequiresOriginalTaskCandidateLinkAfterPreview+missingTaskCandidateLinkAfterWriteKeepsAttemptUnknown test",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "corePackageRegression": {
+      "command": "mvn -f core/pom.xml -Dtest=RepositoryIntegrationRoutesTest,CheckpointExportHistoryTest,WorkbenchVersionTest,WorkbenchEngineTest package",
+      "suites": {
+        "CheckpointExportHistoryTest": { "total": 13, "passed": 13, "failed": 0, "skipped": 0 },
+        "RepositoryIntegrationRoutesTest": { "total": 8, "passed": 8, "failed": 0, "skipped": 0 },
+        "WorkbenchEngineTest": { "total": 162, "passed": 162, "failed": 0, "skipped": 0 },
+        "WorkbenchVersionTest": { "total": 1, "passed": 1, "failed": 0, "skipped": 0 }
+      },
+      "total": 184,
+      "passed": 184,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "repositoryIntegrationRuntime": {
+      "command": "mvn -f core/pom.xml -Dtest=RepositoryIntegrationRuntimeTest test",
+      "total": 30,
+      "passed": 28,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 2,
+      "skipReason": "POSIX-only executable permission tests skipped on Windows"
+    },
+    "webPlaywrightQueue": {
+      "command": "npx.cmd playwright test tests/repository-integration-queue.spec.ts --reporter=line",
+      "initialRun": { "total": 63, "passed": 61, "failed": 2, "fix": "adjusted expected shortHash length in new test assertion from 12 to 10 characters" },
+      "targetedRerun": { "total": 2, "passed": 2, "failed": 0 },
+      "combinedUniquePassed": 63,
+      "viewportsChecked": [1440, 430]
+    },
+    "repositoryIntegrationSmoke": {
+      "command": "node tools/repository-integration-smoke.mjs",
+      "status": "passed",
+      "checks": 9,
+      "jarSha256": "2e95a0329e3fb8c51ea3613f634393eec2e4392d1e6c3b63bddc43cd870551eb",
+      "scriptSha256": "a42bf27e5dfa968b2331adc943f159bd646315a1ef6c551a68e5bb0220784688",
+      "recordedAt": "2026-12-16T03:04:11.911Z"
+    },
+    "deterministicProtocolSmoke": {
+      "command": "node tools/ci-smoke.mjs",
+      "status": "passed",
+      "checks": 41,
+      "recordedAt": "2026-12-16T03:04:01.242Z"
+    }
+  },
+  "upstreamCiNote": {
+    "alpha82Commit": "9d601a667d2d8759f9a0f3d10a8f0441d32d2894",
+    "runId": 49699174342,
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/49699174342",
+    "observedStatus": "In progress",
+    "note": "Anonymous GitHub REST API returned HTTP 403 rate limit exceeded; status read from public workflow run page"
+  },
+  "knownBoundaries": [
+    "Combination automatic re-verification and independent re-review execution remain NOT_IMPLEMENTED in queue preview; original task evidence is explicitly scoped to the pre-combination version.",
+    "Semantic conflict warnings currently cover same-directory package.json and package-lock.json (lockfileVersion 2 or 3 root package direct dependencies) and report INSUFFICIENT_COVERAGE for unsupported formats, invalid JSON/UTF-8, or oversized files.",
+    "Full Linux offline Maven suite and post-fix single-pass RepositoryIntegrationQueueTest 37/37 rerun were not executed on this Windows host; three-platform GitHub Actions CI for alpha.83 will verify after push."
+  ]
+}

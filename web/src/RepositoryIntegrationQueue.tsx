@@ -14,10 +14,24 @@ type QueueCandidate = {
 type RecoveryBinding = { id: string; name: string; path: string; version: number };
 type BlockingCandidate = QueueCandidate & { recoveryBindings: RecoveryBinding[] };
 type QueuePage = { queueKey: string; bindingId: string; candidates: QueueCandidate[]; blockingCandidates: BlockingCandidate[]; recoveryBindings: RecoveryBinding[]; hasMore: boolean; total: number; nextPosition: number };
+type EvidenceScope = {
+  originalAcceptanceVersion: string; targetVersion: string; predecessorAttemptCount: number;
+  combinationChanged: boolean; originalVerificationAppliesToCurrentCombination: boolean;
+  originalReviewAppliesToCurrentCombination: boolean; revalidation: string;
+};
+type SemanticWarning = {
+  kind: string; resource: string; manifestPath: string; lockfilePath: string;
+  manifestSpec: string; lockfileSpec: string; reason: string;
+};
+type SemanticCoverage = {
+  status: string; checkedPairs: number; issues: { path: string; status: string; reason: string }[];
+};
 type QueuePreview = {
   candidate: QueueCandidate; state: string; reason?: string; conflicts: { path: string; reason: string }[];
   currentTarget?: JsonObject; canAdopt: boolean; blockerCandidateId?: string; codeBlockAdoption?: string;
   fileConflicts?: { path: string; reason: string }[]; adoptablePaths?: string[];
+  predecessorAttemptIds?: string[]; selectionDigest?: string; evidenceScope?: EvidenceScope;
+  semanticWarnings?: SemanticWarning[]; semanticCoverage?: SemanticCoverage;
 };
 type FileContent = { exists: boolean; sha256: string; bytes: number; format: 'UTF8_TEXT' | 'BINARY' | 'TOO_LARGE' | 'ABSENT'; text?: string };
 type FilePreview = { candidateId: string; path: string; before: FileContent; after: FileContent };
@@ -101,6 +115,11 @@ function validatePreview(value: QueuePreview, selected: QueueCandidate): QueuePr
       || value.adoptablePaths.some(path => typeof path !== 'string' || !value.candidate.changedPaths.some(change => change.path === path)
         || value.fileConflicts?.some(item => item.path === path))
       || new Set(value.adoptablePaths).size !== value.adoptablePaths.length)
+    || value.predecessorAttemptIds !== undefined && (!Array.isArray(value.predecessorAttemptIds)
+      || value.predecessorAttemptIds.some(item => typeof item !== 'string' || !item))
+    || value.selectionDigest !== undefined && typeof value.selectionDigest !== 'string'
+    || value.semanticWarnings !== undefined && (!Array.isArray(value.semanticWarnings)
+      || value.semanticWarnings.some(item => !item || typeof item.resource !== 'string' || typeof item.reason !== 'string'))
     || value.canAdopt && (value.state !== 'READY' || !['PENDING', 'READY', 'PARTIALLY_ADOPTED'].includes(value.candidate.state)
       || !!value.blockerCandidateId || value.conflicts.length > 0 || value.candidate.changedPaths.length === 0
       || value.adoptablePaths !== undefined && value.adoptablePaths.length === 0
@@ -315,6 +334,9 @@ export function RepositoryIntegrationQueue({ taskId, bindingId, connected, onNot
                 {!preview ? <Empty icon={<Eye size={27} />} title="选择候选查看预览" description="预览会列出变化文件、阻塞原因、冲突和目标版本变化。" /> : <>
                   <div className="section-heading"><div><h3>候选 #{preview.candidate.queuePosition}</h3><p>{statusLabel(preview.state)} · 任务 <code>{preview.candidate.taskId}</code></p></div><Badge state={badgeState(preview.state)}>{statusLabel(preview.state)}</Badge></div>
                   <p className="muted-text">目标版本：记录 <code>{shortHash(expectedVersion)}</code> · 当前 <code>{shortHash(currentVersion)}</code></p>
+                  {preview.evidenceScope && <p className="muted-text">原验收版本 <code>{shortHash(preview.evidenceScope.originalAcceptanceVersion)}</code>{preview.evidenceScope.predecessorAttemptCount > 0 ? ` · 已核实 ${preview.evidenceScope.predecessorAttemptCount} 项前序整合` : ''} · 原验证与独立审查不自动适用于新组合</p>}
+                  {!!preview.semanticWarnings?.length && <div className="checkpoint-conflicts" role="alert"><h4>跨文件语义预警 · {preview.semanticWarnings.length}</h4>{preview.semanticWarnings.map((item, index) => <p key={`${item.resource}-${index}`}><code>{item.resource}</code><span>{item.reason}</span></p>)}</div>}
+                  {preview.semanticCoverage?.status === 'INSUFFICIENT_COVERAGE' && <div className="info-banner" role="status"><AlertTriangle size={17} /><span>部分关联文件未能完成语义核对（{preview.semanticCoverage.issues.map(item => `${item.path}: ${item.reason}`).join('，')}）。</span></div>}
                   {reason && <div className="info-banner"><AlertTriangle size={17} /><span>{reasonLabel(reason)}</span></div>}
                   {preview.blockerCandidateId && <div className="info-banner" role="status"><AlertTriangle size={17} /><span>请先处理前序候选 <code>{preview.blockerCandidateId}</code>，随后刷新队列。</span>
                     {[...blockingCandidates, ...candidates].some(item => item.id === preview.blockerCandidateId) && <button className="button secondary small" disabled={!!loading} onClick={() => {
