@@ -29,6 +29,10 @@ final class CheckpointExportHistory {
             List<Map<String, Object>> journals, Map<String, byte[]> files, long bytes) { }
 
     Snapshot snapshot(String taskId) {
+        return snapshot(taskId, Map.of());
+    }
+
+    Snapshot snapshot(String taskId, Map<String, Object> integrationHistory) {
         List<Map<String, Object>> checkpoints, restores, operations;
         synchronized (store) {
             checkpoints = store.taskCheckpointRecords(taskId, "checkpoint");
@@ -72,7 +76,29 @@ final class CheckpointExportHistory {
             if (bool(index, "present", false)) total = object(files, str(index, "blob"), total);
             for (Map<String, Object> staged : objects(index.get("stagedObjects"))) total = object(files, str(staged, "blob"), total);
         }
+        for (Map<String, Object> validation : objects(integrationHistory.get("validations"))) {
+            Map<String, Object> selection = map(validation, "selection");
+            if (!taskId.equals(selection.get("parentTaskId"))) throw new ApiException(409, "组合内容不属于当前交付任务。");
+            total = integrationObjects(files, selection, total);
+        }
+        Map<String, Object> task = store.find("task", taskId);
+        if (task != null) total = integrationObjects(files, map(task, "integrationValidation"), total);
         return new Snapshot(checkpoints, restores, operations, journals, files, total);
+    }
+
+    /**
+     * 分批采纳的中间内容不在原始任务检查点内，按验证时的固定引用一并归档。
+     */
+    private long integrationObjects(Map<String, byte[]> files, Map<String, Object> selection, long total) {
+        for (Map<String, Object> change : objects(selection.get("partialFiles"))) {
+            for (String side : List.of("before", "after")) {
+                String digest = str(change, side + "Blob");
+                if (!digest.matches("[0-9a-f]{64}") || !digest.equals(change.get(side + "Sha256")))
+                    throw new ApiException(409, "代码块的组合对象缺少固定摘要。");
+                total = object(files, digest, total);
+            }
+        }
+        return total;
     }
 
     /**

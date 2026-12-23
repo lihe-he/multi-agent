@@ -742,10 +742,10 @@ public class WorkbenchController {
         String patch = workspace.isBlank() ? "" : runtime.exportPatch(workspace);
         if (!workspace.isBlank() && !workspaceVersion.equals(runtime.fingerprint(workspace))) { throw new ApiException(409, "生成补丁时文件发生变化，请停止外部修改并重新验证"); }
         FileToolHistory.Snapshot fileToolSnapshot = fileTools.snapshot(id);
-        CheckpointExportHistory.Snapshot checkpointSnapshot = checkpointHistory.snapshot(id);
+        Map<String, Object> integrationSnapshot = engine.integrationHistory(id);
+        CheckpointExportHistory.Snapshot checkpointSnapshot = checkpointHistory.snapshot(id, integrationSnapshot);
         TerminalExportHistory.Snapshot terminalSnapshot = terminalHistory.snapshot(id);
         Map<String, Object> retrievalSnapshot = retrievalDiagnostics.export(dev.agentworkbench.publicsearch.QuerySubject.localOwner(), id);
-        Map<String, Object> integrationSnapshot = engine.integrationHistory(id);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
             putZip(zip, "manifest.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(obj("schemaVersion", 1, "taskId", id, "exportedAt", now(), "version", task.get("version"), "baseline", task.get("baseline"), "state", task.get("state"), "outcome", task.get("outcome"), "credentialsIncluded", false,

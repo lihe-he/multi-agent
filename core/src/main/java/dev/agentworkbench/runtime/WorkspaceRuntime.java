@@ -785,6 +785,12 @@ public class WorkspaceRuntime {
      */
     public byte[] checkpointBlobBytes(String digest) { return checkpoints.blobBytes(digest); }
 
+    public Map<String, Object> compareIntegrationText(byte[] before, byte[] after) {
+        return diffViews.compareArchivedText(before, after);
+    }
+
+    public String archiveIntegrationText(byte[] content) { return checkpoints.archiveIntegrationText(content); }
+
     /**
      * 核对原撤销进度字节；本地日志不能替代核心对 Worker 归属的确认。
      */

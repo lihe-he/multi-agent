@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import dev.agentworkbench.RepositoryIntegrationBlocks.Projection;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import dev.agentworkbench.runtime.WorkspaceRuntime.IntegrationWriteException;
 import java.nio.charset.StandardCharsets;
@@ -42,6 +43,8 @@ final class RepositoryIntegrationQueue {
     private static final String ATTEMPT_KIND = "repositoryIntegrationAttempt";
     private static final Set<String> ADOPTABLE = Set.of("PENDING", "READY", "PARTIALLY_ADOPTED");
     private static final Set<String> TERMINAL = Set.of("ADOPTED", "SKIPPED", "NO_CHANGES");
+    private static final Set<String> SELECTION_FIELDS = Set.of("paths", "expectedTargetVersion");
+    private static final Set<String> VALIDATION_FIELDS = Set.of("paths", "expectedTargetVersion", "selectionDigest");
     private static final ObjectWriter CANONICAL_JSON = new ObjectMapper().writer().with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
     private final ExecutionStore store;
     private final WorkspaceRuntime runtime;
@@ -198,7 +201,7 @@ final class RepositoryIntegrationQueue {
     Map<String, Object> preview(String candidateId) {
         ReentrantLock lock = lock(store.get(KIND, candidateId));
         lock.lock();
-        try { return inspect(store.get(KIND, candidateId), null); }
+        try { return inspect(store.get(KIND, candidateId), null, Map.of()).view(); }
         finally { lock.unlock(); }
     }
 
@@ -206,25 +209,31 @@ final class RepositoryIntegrationQueue {
      * 只核对本次勾选的文件组合，未选中的配对文件以目标仓库现有内容为准。
      */
     Map<String, Object> selectionPreview(String candidateId, Map<String, Object> input) {
-        if (!Set.of("paths", "expectedTargetVersion").equals(input.keySet()))
+        if (!selectionFields(input, SELECTION_FIELDS))
             throw new ApiException(400, "组合预览需要选中文件和目标版本");
         ReentrantLock lock = lock(store.get(KIND, candidateId));
         lock.lock();
-        try { return checkedSelection(store.get(KIND, candidateId), input); }
+        try { return checkedSelection(store.get(KIND, candidateId), input).view(); }
         finally { lock.unlock(); }
     }
 
     Map<String, Object> startValidation(String candidateId, Map<String, Object> input) {
-        if (!Set.of("paths", "expectedTargetVersion", "selectionDigest").equals(input.keySet())
+        if (!selectionFields(input, VALIDATION_FIELDS)
                 || !(input.get("selectionDigest") instanceof String digest) || !digest.matches("[0-9a-f]{64}"))
             throw new ApiException(400, "组合验证需要选中文件、目标版本和预览摘要");
         ReentrantLock lock = lock(store.get(KIND, candidateId));
         lock.lock();
         try {
             Map<String, Object> candidate = store.get(KIND, candidateId);
-            Map<String, Object> preview = checkedSelection(candidate, input);
-            return validations.start(candidate, preview);
+            Inspection preview = checkedSelection(candidate, input);
+            return validations.start(candidate, preview.view(), preview.projection());
         } finally { lock.unlock(); }
+    }
+
+    private boolean selectionFields(Map<String, Object> input, Set<String> required) {
+        Set<String> keys = new HashSet<>(input.keySet());
+        keys.remove("blocks");
+        return required.equals(keys);
     }
 
     Map<String, Object> validationStatus(String candidateId, String digest) {
@@ -251,8 +260,7 @@ final class RepositoryIntegrationQueue {
         requireAuthority(candidate);
         Map<String, Object> target = map(candidate, "targetSnapshot");
         List<String> paths = strings(link.get("paths"));
-        List<Map<String, Object>> changes = objects(candidate.get("changedPaths")).stream()
-            .filter(change -> paths.contains(str(change, "path"))).toList();
+        List<Map<String, Object>> changes = objects(map(task, "workspaceSelection").get("integrationChanges"));
         if (!ADOPTABLE.contains(str(candidate, "state")) || !isHead(candidate) || paths.isEmpty() || paths.size() != changes.size()
                 || !sameJson(target, runtime.integrationSnapshot(str(candidate, "sourcePath")))
                 || !str(task, "workspace").isBlank() && !runtime.fingerprint(str(task, "workspace")).equals(task.get("preparedIntegrationVersion")))
@@ -262,6 +270,9 @@ final class RepositoryIntegrationQueue {
 
     Map<String, Object> filePreview(String candidateId, String path) {
         Map<String, Object> candidate = store.get(KIND, candidateId);
+        for (Map<String, Object> pending : objects(candidate.get("changedPaths"))) {
+            if (path.equals(pending.get("path"))) return RepositoryIntegrationBlocks.preview(runtime, candidateId, pending);
+        }
         Map<String, Object> change = objects(candidate.get("originalChangedPaths")).stream()
             .filter(item -> path.equals(str(item, "path"))).findFirst().orElseThrow(() -> new ApiException(404, "文件不属于原候选成果"));
         return RepositoryIntegrationFiles.preview(runtime, candidateId, change);
@@ -276,7 +287,9 @@ final class RepositoryIntegrationQueue {
         }
     }
 
-    private Map<String, Object> inspect(Map<String, Object> candidate, List<String> requested) {
+    private record Inspection(Map<String, Object> view, Projection projection) {}
+
+    private Inspection inspect(Map<String, Object> candidate, List<String> requested, Map<String, Object> input) {
         Map<String, Object> current = obj();
         List<Map<String, Object>> conflicts = new ArrayList<>();
         List<Map<String, Object>> fileConflicts = new ArrayList<>();
@@ -327,43 +340,47 @@ final class RepositoryIntegrationQueue {
         boolean missingContract = inspected && !validations.hasContract(candidate);
         boolean ready = !missingContract && ADOPTABLE.contains(str(candidate, "state")) && conflicts.isEmpty() && blocker.isBlank()
             && !adoptablePaths.isEmpty();
-        List<String> selected = requested == null ? validations.defaultSelection(candidate, adoptablePaths) : requested;
+        if (requested == null) input = validations.defaultSelection(candidate, adoptablePaths);
+        List<String> selected = requested == null ? strings(input.get("paths")) : requested;
         if (requested != null && (!ready || !adoptablePaths.containsAll(selected)))
             throw new ApiException(409, "队首、目标仓库或所选文件已变化，请刷新队列后重新选择");
-        List<Map<String, Object>> changes = objects(candidate.get("changedPaths")).stream()
-            .filter(change -> selected.contains(str(change, "path"))).toList();
+        List<Map<String, Object>> blocks = RepositoryIntegrationBlocks.requested(input, selected);
         if (ready && selected.size() < adoptablePaths.size()) {
-            runtime.inspectIntegrationFiles(str(candidate, "sourcePath"), changes, selected);
+            runtime.inspectIntegrationFiles(str(candidate, "sourcePath"), objects(candidate.get("changedPaths")), selected);
         }
-        Map<String, Object> semantic = RepositoryIntegrationConflicts.inspect(runtime, str(candidate, "sourcePath"), changes);
+        Projection projection = RepositoryIntegrationBlocks.project(runtime, candidate, selected, blocks);
+        Map<String, Object> semantic = RepositoryIntegrationConflicts.inspect(runtime, str(candidate, "sourcePath"),
+            projection.changes(), projection.content());
         if (inspected && !sameJson(current, runtime.integrationSnapshot(str(candidate, "sourcePath"))))
             throw new ApiException(409, "预览期间目标快照已变化，请重新读取队列");
         Map<String, Object> effectiveTarget = !current.isEmpty() ? current : map(candidate, "targetSnapshot");
         Map<String, Object> visibleCandidate = "ADOPTION_UNKNOWN".equals(str(candidate, "state")) ? blockingCandidate(candidate) : candidate;
-        String digest = selectionDigest(candidate, changes, effectiveTarget);
+        String digest = selectionDigest(candidate, projection.changes(), effectiveTarget);
         Map<String, Object> validation = ready ? validations.describe(candidate, digest) : obj();
         String state = missingContract ? "BLOCKED" : ready ? "READY" : str(candidate, "state");
-        return obj("candidate", visibleCandidate, "state", state, "currentTarget", current,
+        Map<String, Object> view = obj("candidate", visibleCandidate, "state", state, "currentTarget", current,
             "reason", missingContract ? "VALIDATION_CONTRACT_UNAVAILABLE" : str(candidate, "reason"),
             "conflicts", conflicts, "blockerCandidateId", blocker, "canSelect", ready,
             "canAdopt", ready && "APPROVED".equals(validation.get("status")),
             "fileConflicts", fileConflicts, "adoptablePaths", adoptablePaths,
             "predecessorAttemptIds", strings(candidate.get("predecessorAttemptIds")),
-            "selectedPaths", selected, "selectionDigest", digest,
+            "selectedPaths", selected, "selectedBlocks", blocks, "partialFiles", projection.partialFiles(), "selectionDigest", digest,
             "evidenceScope", evidenceScope(candidate, effectiveTarget),
             "semanticWarnings", objects(semantic.get("warnings")),
             "semanticCoverage", map(semantic, "coverage"),
-            "reviewRequired", true, "codeBlockAdoption", "UNSUPPORTED", "combinationValidation", "REQUIRED",
+            "reviewRequired", true, "codeBlockAdoption", RepositoryIntegrationBlocks.PROTOCOL, "combinationValidation", "REQUIRED",
             "validation", validation,
             "attempt", str(candidate, "activeAttemptId").isBlank() ? obj() : store.get(ATTEMPT_KIND, str(candidate, "activeAttemptId")));
+        return new Inspection(view, projection);
     }
 
-    private Map<String, Object> checkedSelection(Map<String, Object> candidate, Map<String, Object> input) {
+    private Inspection checkedSelection(Map<String, Object> candidate, Map<String, Object> input) {
         if (!(input.get("expectedTargetVersion") instanceof String expected) || expected.isBlank())
             throw new ApiException(400, "expectedTargetVersion 必须为非空字符串");
         if (!ADOPTABLE.contains(str(candidate, "state"))) throw new ApiException(409, "候选当前不能采纳：" + str(candidate, "state"));
         List<String> paths = selectedPaths(input, objects(candidate.get("changedPaths")));
-        Map<String, Object> preview = inspect(candidate, paths);
+        Inspection inspection = inspect(candidate, paths, input);
+        Map<String, Object> preview = inspection.view();
         requireAuthority(candidate);
         if (!expected.equals(str(map(map(candidate, "targetSnapshot"), "source"), "version"))
                 || !expected.equals(str(map(map(preview, "currentTarget"), "source"), "version"))) {
@@ -371,7 +388,7 @@ final class RepositoryIntegrationQueue {
         }
         if (input.containsKey("selectionDigest") && !preview.get("selectionDigest").equals(input.get("selectionDigest")))
             throw new ApiException(409, "所选文件或目标快照与预览摘要不一致，请重新预览");
-        return preview;
+        return inspection;
     }
 
     /**
@@ -404,29 +421,31 @@ final class RepositoryIntegrationQueue {
     }
 
     Map<String, Object> adopt(String candidateId, Map<String, Object> input) {
-        if (!Set.of("paths", "expectedTargetVersion", "confirmReview", "selectionDigest", "validationTaskId").containsAll(input.keySet())) throw new ApiException(400, "采纳参数包含不支持的字段");
+        if (!Set.of("paths", "blocks", "expectedTargetVersion", "confirmReview", "selectionDigest", "validationTaskId").containsAll(input.keySet())
+                || input.containsKey("blocks") && !input.containsKey("paths")) throw new ApiException(400, "采纳参数包含不支持的字段或缺少代码块路径");
         if (!Boolean.TRUE.equals(input.get("confirmReview"))) throw new ApiException(400, "采纳前必须明确确认已查看文件变化及重新验证要求");
         ReentrantLock lock = lock(store.get(KIND, candidateId));
         lock.lock();
         try {
             Map<String, Object> candidate = store.get(KIND, candidateId);
-            Map<String, Object> preview = checkedSelection(candidate, input);
+            Inspection inspection = checkedSelection(candidate, input);
+            Map<String, Object> preview = inspection.view();
+            Projection projection = inspection.projection();
             Map<String, Object> approval = validations.approval(candidate, preview, input);
-            List<Map<String, Object>> changes = objects(candidate.get("changedPaths"));
             List<String> paths = strings(preview.get("selectedPaths"));
             String selectionDigest = str(preview, "selectionDigest");
             Map<String, Object> scope = evidenceScope(candidate, map(candidate, "targetSnapshot"));
             Map<String, Object> attempt = obj("id", id(), "candidateId", candidateId, "taskId", candidate.get("taskId"),
                 "queueKey", candidate.get("queueKey"), "state", "PRECHECK", "createdAt", now(), "paths", paths,
                 "selectionDigest", selectionDigest, "acceptedVersion", str(candidate, "acceptedVersion"),
-                "combinationEvidence", approval,
+                "combinationEvidence", approval, "selectedBlocks", projection.blocks(), "partialFiles", projection.partialFiles(),
                 "semanticWarnings", preview.get("semanticWarnings"), "semanticCoverage", preview.get("semanticCoverage"),
                 "predecessorAttemptIds", strings(candidate.get("predecessorAttemptIds")), "evidenceScope", scope,
                 "expectedTarget", candidate.get("targetSnapshot"), "attemptedPaths", List.of(), "writtenPaths", List.of(),
                 "ownerCoreSessionId", store.coreSessionId(), "requestedBy", "USER");
             boolean[] started = {false};
             try {
-                Map<String, Object> result = runtime.applyIntegrationFiles(str(candidate, "sourcePath"), changes, paths,
+                Map<String, Object> result = runtime.applyIntegrationFiles(str(candidate, "sourcePath"), projection.changes(), paths,
                     map(candidate, "targetSnapshot"), progress -> {
                         synchronized (store) {
                             requireAuthority(candidate);
@@ -447,8 +466,8 @@ final class RepositoryIntegrationQueue {
                     validations.requireResult(candidate, preview, input, approval, result);
                     String revalidation = "PASSED";
                     List<String> adopted = new ArrayList<>(strings(candidate.get("adoptedPaths")));
-                    adopted.addAll(paths);
-                    List<Map<String, Object>> remaining = changes.stream().filter(item -> !paths.contains(str(item, "path"))).toList();
+                    adopted.addAll(paths.stream().filter(path -> !projection.content().containsKey(path)).toList());
+                    List<Map<String, Object>> remaining = projection.remaining(objects(candidate.get("changedPaths")));
                     String state = remaining.isEmpty() ? "ADOPTED" : "PARTIALLY_ADOPTED";
                     candidate.putAll(obj("state", state, "reason", "", "updatedAt", now(), "lastAdoptedAt", now(),
                         "adoptedPaths", adopted, "changedPaths", remaining, "remainingPaths", remaining.stream().map(item -> str(item, "path")).toList(),
@@ -462,6 +481,7 @@ final class RepositoryIntegrationQueue {
                     store.commitRecords(Map.of(KIND, List.of(candidate), ATTEMPT_KIND, List.of(attempt)), str(candidate, "taskId"),
                         "REPOSITORY_INTEGRATION_ADOPTED", "所选文件已采纳，结果版本与必要验证及独立复审一致");
                     return obj("candidate", candidate, "target", result, "state", state, "revalidation", revalidation, "combinationEvidence", approval,
+                        "selectedBlocks", projection.blocks(), "partialFiles", projection.partialFiles(),
                         "selectionDigest", selectionDigest, "evidenceScope", attempt.get("evidenceScope"),
                         "semanticWarnings", attempt.get("semanticWarnings"), "semanticCoverage", attempt.get("semanticCoverage"));
                 }
@@ -741,14 +761,14 @@ final class RepositoryIntegrationQueue {
         }
         candidate.putAll(obj("targetSnapshot", currentTarget, "predecessorAttemptIds", combined,
             "revalidation", "REQUIRED", "updatedAt", now()));
-        save(candidate, "REPOSITORY_INTEGRATION_TARGET_ADVANCED", "已核实同仓库前序整合链，候选目标快照推进至最新组合基线，采纳后仍需重新验证和独立审查");
+        save(candidate, "REPOSITORY_INTEGRATION_TARGET_ADVANCED", "已核实同仓库前序整合链，采纳前需按最新组合基线重新验证和独立复审");
     }
 
     private Map<String, Object> evidenceScope(Map<String, Object> candidate, Map<String, Object> targetSnapshot) {
         String acceptedVersion = str(candidate, "acceptedVersion");
         String targetVersion = str(map(targetSnapshot, "source"), "version");
         boolean hasPredecessors = !strings(candidate.get("predecessorAttemptIds")).isEmpty();
-        boolean partialAdopted = !strings(candidate.get("adoptedPaths")).isEmpty();
+        boolean partialAdopted = !str(candidate, "lastAttemptId").isBlank() || !strings(candidate.get("adoptedPaths")).isEmpty();
         boolean combinationChanged = hasPredecessors || partialAdopted || !acceptedVersion.equals(targetVersion);
         return obj(
             "originalAcceptanceVersion", acceptedVersion,

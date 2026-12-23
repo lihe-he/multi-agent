@@ -45,6 +45,11 @@ final class RepositoryIntegrationConflicts {
      * 基于候选变更与目标仓库当前文件，返回跨文件语义预警和检查覆盖状态。
      */
     static Map<String, Object> inspect(WorkspaceRuntime runtime, String sourcePath, List<Map<String, Object>> changes) {
+        return inspect(runtime, sourcePath, changes, Map.of());
+    }
+
+    static Map<String, Object> inspect(WorkspaceRuntime runtime, String sourcePath, List<Map<String, Object>> changes,
+            Map<String, byte[]> projected) {
         List<Map<String, Object>> warnings = new ArrayList<>();
         List<Map<String, Object>> coverageIssues = new ArrayList<>();
         if (sourcePath == null || sourcePath.isBlank() || changes.isEmpty()) {
@@ -66,8 +71,8 @@ final class RepositoryIntegrationConflicts {
         for (String dir : candidateDirectories) {
             String manifestPath = dir.isEmpty() ? "package.json" : dir + "/package.json";
             String lockPath = dir.isEmpty() ? "package-lock.json" : dir + "/package-lock.json";
-            LoadedJson manifest = loadJson(runtime, sourcePath, changeByPath, manifestPath, MAX_MANIFEST_BYTES);
-            LoadedJson lockfile = loadJson(runtime, sourcePath, changeByPath, lockPath, MAX_LOCKFILE_BYTES);
+            LoadedJson manifest = loadJson(runtime, sourcePath, changeByPath, manifestPath, MAX_MANIFEST_BYTES, projected.get(manifestPath));
+            LoadedJson lockfile = loadJson(runtime, sourcePath, changeByPath, lockPath, MAX_LOCKFILE_BYTES, projected.get(lockPath));
             if (manifest.hasIssue()) {
                 coverageIssues.add(obj("path", manifestPath, "status", manifest.status, "reason", manifest.reason));
             }
@@ -152,7 +157,7 @@ final class RepositoryIntegrationConflicts {
     }
 
     private static LoadedJson loadJson(WorkspaceRuntime runtime, String root, Map<String, Map<String, Object>> changeByPath,
-            String relativePath, int maxBytes) {
+            String relativePath, int maxBytes, byte[] projected) {
         byte[] bytes;
         String sha256;
         if (changeByPath.containsKey(relativePath)) {
@@ -161,7 +166,7 @@ final class RepositoryIntegrationConflicts {
                 return LoadedJson.absent();
             }
             try {
-                bytes = runtime.checkpointBlobBytes(str(change, "afterBlob"));
+                bytes = projected == null ? runtime.checkpointBlobBytes(str(change, "afterBlob")) : projected;
             } catch (RuntimeException exception) {
                 return LoadedJson.issue("BLOB_UNAVAILABLE", "无法读取候选归档文件内容");
             }

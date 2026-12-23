@@ -13,7 +13,6 @@ import { WorkspaceWrites } from './WorkspaceWrites';
 import { FileToolOperations } from './FileToolOperations';
 import { DiffView } from './DiffView';
 import { Checkpoints } from './Checkpoints';
-import { RepositoryIntegrationQueue } from './RepositoryIntegrationQueue';
 import { TaskWorkflow } from './TaskWorkflow';
 import { RetrievalSelectionList } from './RetrievalSelection';
 import { RetrievalDiagnostics } from './RetrievalDiagnostics';
@@ -24,6 +23,7 @@ import { Badge, Checklist, Empty, Field, formatTime, kindLabel, Modal, modeLabel
 
 type McpOperation = { actionKey?: string; state: string; dispatchState?: string; failureCode?: string; error?: string; result?: { isError?: boolean }; agentRunId?: string; modelRequestId?: string; toolCallId?: string; workspaceWriteLeaseId?: string };
 const TaskTerminals = lazy(() => import('./TaskTerminals').then(module => ({ default: module.TaskTerminals })));
+const RepositoryIntegrationQueue = lazy(() => import('./RepositoryIntegrationQueue').then(module => ({ default: module.RepositoryIntegrationQueue })));
 
 function isOlderSnapshot(current: Task, incoming: Task) {
   const previous = current.updatedAt, next = incoming.updatedAt;
@@ -167,7 +167,9 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
     {tab === 'runs' && <AgentRuns key={task.id} endpoint={`/tasks/${task.id}/agent-runs`} onEvidence={id => { setEvidenceTarget(id); setTab('evidence'); }} />}
     {tab === 'dispatch' && <TaskExecutions key={task.id} taskId={task.id} />}
     {tab === 'checkpoints' && <Checkpoints key={task.id} taskId={task.id} taskVersion={task.version} taskState={task.state} revision={task.updatedAt} onSaved={async () => { updateDetail(await api<Task>(`/tasks/${task.id}`)); }} onNotice={onNotice} />}
-    {tab === 'integration' && task.integrationQueueProtocolVersion === 1 && <RepositoryIntegrationQueue key={task.id} taskId={task.id} bindingId={task.execution?.repositoryBindingId || ''} connected={connected} onNotice={onNotice} />}
+    {tab === 'integration' && task.integrationQueueProtocolVersion === 1 && <Suspense fallback={<div className="loading-content" role="status">正在打开仓库整合队列…</div>}>
+      <RepositoryIntegrationQueue key={task.id} taskId={task.id} bindingId={task.execution?.repositoryBindingId || ''} connected={connected} onNotice={onNotice} />
+    </Suspense>}
     {tab === 'terminal' && <Suspense fallback={<div className="loading-content" role="status">正在打开终端查看器…</div>}><TaskTerminals key={task.id} task={task} onChanged={async () => { const id = task.id; const detail = await api<Task>(`/tasks/${id}`); if (detail.id !== id) throw new Error('任务刷新响应与原任务不一致'); updateDetail(detail); }} /></Suspense>}
     {tab === 'requests' && <ModelRequests key={`${task.id}-${requestFocus}`} taskId={task.id} initialQuery={requestFocus}
       onDiagnostic={id => { setDiagnosticFocus(id); setTab('retrieval'); }} />}

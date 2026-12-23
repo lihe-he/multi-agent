@@ -463,7 +463,7 @@ test('历史分页后仍可读取新队首，后续读取保持仓库边界', as
 });
 
 test('后续分页返回其他仓库时保留原列表并阻止混入', async ({ page }) => {
-  const source = await fixture(page); source.settings.pageSize = 1; const panel = await open(page);
+  const source = await fixture(page); source.settings.pageSize = 1; const panel = await open(page); await expect(panel.locator('.checkpoint-choice')).toHaveCount(1); await panel.locator('.checkpoint-choice').first().click();
   source.settings.malformedList = (value: any) => ({ ...value, queueKey: 'other-queue', candidates: value.candidates.map((item: any) => ({ ...item, queueKey: 'other-queue' })) });
   await panel.getByRole('button', { name: '读取后续候选', exact: true }).click();
   await expect(panel.getByRole('alert')).toContainText('队列响应格式无效'); await expect(panel.locator('.checkpoint-choice')).toHaveCount(1);

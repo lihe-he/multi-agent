@@ -178,6 +178,21 @@ final class GitDiffView {
         byte[] after = exists ? runtime.readPreviewFile(workspace, current) : new byte[0];
         if (!text(before) || !text(after)) return state(facts, "BINARY", "该文件不是可完整解码的 UTF-8 文本，保留大小与版本信息。", "", List.of());
         if (before.length == 0 && after.length == 0) return state(facts, "EMPTY", exists ? "新增空文件。" : "移除空文件。", "", List.of());
+        return compare(facts, before, after);
+    }
+
+    /**
+     * 整合预览与工作区差异使用相同的只读比较、行坐标和完整字节核对。
+     */
+    Map<String, Object> compareArchivedText(byte[] before, byte[] after) {
+        if (before.length > MAX_FILE_BYTES || after.length > MAX_FILE_BYTES || !text(before) || !text(after))
+            throw new ApiException(409, "代码块需要完整的 UTF-8 文本");
+        if (!readers.tryAcquire()) throw new ApiException(429, "已有两个差异预览正在读取，请稍后刷新。");
+        try { return compare(obj(), before, after); }
+        finally { readers.release(); }
+    }
+
+    private Map<String, Object> compare(Map<String, Object> facts, byte[] before, byte[] after) {
         Copies copies = null; Throwable original = null;
         try {
             Files.createDirectories(data);

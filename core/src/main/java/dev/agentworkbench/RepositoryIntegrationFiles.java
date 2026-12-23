@@ -17,7 +17,7 @@ import static dev.agentworkbench.Json.str;
  * 文件预览只读取原检查点对象；二进制和大文件保留摘要，不将截断内容当成完整差异。
  */
 final class RepositoryIntegrationFiles {
-    private static final int MAX_TEXT_BYTES = 64 * 1024;
+    static final int MAX_TEXT_BYTES = 64 * 1024;
 
     private RepositoryIntegrationFiles() {}
 
@@ -44,7 +44,7 @@ final class RepositoryIntegrationFiles {
         return result;
     }
 
-    private static String sha256(byte[] bytes) {
+    static String sha256(byte[] bytes) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
         catch (NoSuchAlgorithmException exception) { throw new IllegalStateException(exception); }
     }

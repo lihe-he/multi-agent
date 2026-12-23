@@ -76,6 +76,64 @@ class RepositoryIntegrationQueueTest {
     }
 
     @Test
+    void blockProjectionIsReconstructedForDispatchAndBothExportsAfterReopening() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.changedTask("app.txt", "头部\noriginal app\n尾部");
+            Map<String, Object> candidate = fixture.accept(task);
+            String candidateId = str(candidate, "id");
+            fixture.openValidationQueue();
+            Map<String, Object> initial = fixture.queue.preview(candidateId);
+            assertEquals("TEXT_BLOCKS_V1", initial.get("codeBlockAdoption"));
+            List<Map<String, Object>> blocks = objects(fixture.queue.filePreview(candidateId, "app.txt").get("blocks"));
+            assertEquals(2, blocks.size());
+            List<Map<String, Object>> first = List.of(obj("path", "app.txt", "ids", List.of(blocks.getFirst().get("id"))));
+            List<Map<String, Object>> last = List.of(obj("path", "app.txt", "ids", List.of(blocks.getLast().get("id"))));
+            String oldVersion = str(map(map(initial, "currentTarget"), "source"), "version");
+            Map<String, Object> input = obj("expectedTargetVersion", oldVersion, "paths", List.of("app.txt"), "blocks", first);
+            Map<String, Object> projected = fixture.queue.selectionPreview(candidateId, input);
+            String digest = str(projected, "selectionDigest");
+            assertNotEquals(initial.get("selectionDigest"), digest);
+            assertEquals(first, projected.get("selectedBlocks"));
+            String intermediate = str(objects(projected.get("partialFiles")).getFirst(), "afterBlob");
+            assertThrows(ApiException.class, () -> fixture.runtime.checkpointBlobBytes(intermediate));
+            input.putAll(obj("blocks", last, "selectionDigest", digest));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.startValidation(candidateId, input)).status());
+            input.remove("blocks");
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.startValidation(candidateId, input)).status());
+            assertTrue(fixture.store.list("dispatchAction").isEmpty());
+            input.put("blocks", first);
+            Map<String, Object> start = fixture.queue.startValidation(candidateId, input);
+            String validationId = str(start, "taskId");
+            assertEquals("QUEUED", start.get("status"));
+            assertEquals(first, start.get("selectedBlocks"));
+            assertEquals(validationId, fixture.queue.startValidation(candidateId, input).get("taskId"));
+            assertEquals(1, fixture.store.list("dispatchAction").size());
+            fixture.reopen();
+            fixture.openValidationQueue();
+            Map<String, Object> restored = fixture.queue.preview(candidateId);
+            assertEquals(first, restored.get("selectedBlocks"));
+            assertEquals(digest, restored.get("selectionDigest"));
+            Map<String, Object> child = fixture.store.get("task", validationId);
+            fixture.queue.requireValidationCurrent(child);
+            map(child, "integrationValidation").put("blocks", last);
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.requireValidationCurrent(child)).status());
+            byte[] bytes = "头部\noriginal app\n".getBytes(StandardCharsets.UTF_8);
+            assertArrayEquals(bytes, fixture.runtime.checkpointBlobBytes(intermediate));
+            CheckpointExportHistory history = new CheckpointExportHistory(fixture.store, fixture.runtime, mapper);
+            Map<String, Object> records = fixture.queue.history(task.id());
+            String file = "checkpoints/objects/" + intermediate;
+            assertArrayEquals(bytes, history.snapshot(task.id(), records).files().get(file));
+            assertArrayEquals(bytes, history.snapshot(validationId).files().get(file));
+            Path object = fixture.data.resolve(file.substring(0, "checkpoints/objects/".length())).resolve(intermediate.substring(0, 2)).resolve(intermediate);
+            Files.writeString(object, "unrelated content");
+            assertEquals(409, assertThrows(ApiException.class, () -> history.snapshot(task.id(), records)).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> history.snapshot(validationId)).status());
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+        }
+    }
+
+    @Test
     void pendingValidationIsIdempotentAndBlocksOtherSelectionsUntilWithdrawal() throws Exception {
         try (Fixture fixture = new Fixture()) {
             TaskWorkspace task = fixture.start(fixture.project, false);

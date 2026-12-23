@@ -552,6 +552,15 @@ final class WorkspaceCheckpointArchive {
         return digest;
     }
 
+    /**
+     * 组合副本仅引用内容寻址对象，已验收的原始清单保持独立。
+     */
+    String archiveIntegrationText(byte[] content) {
+        if (content.length > MAX_FILE) throw conflict("组合文件超过归档上限。");
+        try { return putBlob(content); }
+        catch (IOException exception) { throw conflict("无法完整归档所选代码块的组合内容。"); }
+    }
+
     private String putBlob(byte[] bytes) throws IOException {
         String digest = hash(bytes); Path path = blobPath(digest, true);
         if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) { if (!Arrays.equals(bytes, blob(digest, Math.max(MAX_MANIFEST, bytes.length)))) throw conflict("已有内容对象与原摘要不一致。"); return digest; }

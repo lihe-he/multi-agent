@@ -1,5 +1,6 @@
 package dev.agentworkbench;
 
+import dev.agentworkbench.RepositoryIntegrationBlocks.Projection;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -50,7 +51,7 @@ final class RepositoryIntegrationValidation {
             && commands.stream().allMatch(item -> item instanceof String command && !command.isBlank());
     }
 
-    Map<String, Object> start(Map<String, Object> candidate, Map<String, Object> preview) {
+    Map<String, Object> start(Map<String, Object> candidate, Map<String, Object> preview, Projection projection) {
         if (!hasContract(candidate)) throw new ApiException(409, "原验收记录与必要验证命令或完成约定不一致");
         String selectionDigest = str(preview, "selectionDigest");
         Map<String, Object> previous = current(candidate);
@@ -71,11 +72,16 @@ final class RepositoryIntegrationValidation {
         if (!identity.equals(selection.get("sourceIdentity")) || !source.equals(selection.get("source")))
             throw new ApiException(409, "验证前目标仓库已变化，请重新预览");
         List<String> paths = strings(preview.get("selectedPaths")).stream().sorted().toList();
-        selection.put("integrationChanges", selectedChanges(candidate, paths));
+        projection.archive(runtime);
+        selection.put("integrationChanges", projection.changes());
         Map<String, Object> link = obj("candidateId", candidate.get("id"), "parentTaskId", parent.get("id"),
             "acceptedVersion", candidate.get("acceptedVersion"), "targetVersion", source.get("version"),
             "selectionDigest", selectionDigest, "paths", paths, "predecessorAttemptIds", strings(candidate.get("predecessorAttemptIds")),
             "semanticWarnings", preview.get("semanticWarnings"), "semanticCoverage", preview.get("semanticCoverage"));
+        if (!projection.blocks().isEmpty()) {
+            link.put("blocks", projection.blocks());
+            link.put("partialFiles", projection.partialFiles());
+        }
         String validationId = id();
         Map<String, Object> budget = obj("maxCalls", remaining, "reserveCalls", remaining, "usedCalls", 0,
             "usedReservedCalls", 0, "usedDevelopmentCalls", 0, "type", map(parent, "budget").get("type"));
@@ -93,14 +99,10 @@ final class RepositoryIntegrationValidation {
         return describe(candidate, selectionDigest);
     }
 
-    List<String> defaultSelection(Map<String, Object> candidate, List<String> available) {
-        Map<String, Object> task = current(candidate);
-        List<String> paths = strings(map(task, "integrationValidation").get("paths"));
-        return !paths.isEmpty() && available.containsAll(paths) ? paths : available;
-    }
-
-    private List<Map<String, Object>> selectedChanges(Map<String, Object> candidate, List<String> paths) {
-        return objects(candidate.get("changedPaths")).stream().filter(change -> paths.contains(str(change, "path"))).toList();
+    Map<String, Object> defaultSelection(Map<String, Object> candidate, List<String> available) {
+        Map<String, Object> link = map(current(candidate), "integrationValidation");
+        List<String> paths = strings(link.get("paths"));
+        return !paths.isEmpty() && available.containsAll(paths) ? link : obj("paths", available);
     }
 
     Map<String, Object> describe(Map<String, Object> candidate, String digest) {
@@ -169,7 +171,8 @@ final class RepositoryIntegrationValidation {
             status = approved ? "APPROVED" : "INVALIDATED";
         }
         return obj("taskId", task.get("id"), "status", status, "selectionDigest", link.get("selectionDigest"),
-            "paths", link.get("paths"), "version", str(task, "version"), "stage", str(task, "currentStage"),
+            "paths", link.get("paths"), "selectedBlocks", objects(link.get("blocks")),
+            "version", str(task, "version"), "stage", str(task, "currentStage"),
             "verification", str(map(task, "verification"), "status"), "review", str(map(task, "review"), "status"),
             "usedCalls", num(map(task, "budget"), "usedCalls", 0), "error", str(task, "error"));
     }
@@ -230,6 +233,8 @@ final class RepositoryIntegrationValidation {
         Map<String, Object> action = store.get("dispatchAction", str(task, "dispatchActionId"));
         Map<String, Object> selection = map(task, "workspaceSelection");
         List<String> paths = strings(link.get("paths"));
+        List<Map<String, Object>> blocks = RepositoryIntegrationBlocks.requested(link, paths);
+        Projection projection = RepositoryIntegrationBlocks.project(runtime, candidate, paths, blocks);
         if (!hasContract(candidate) || !str(task, "id").equals(candidate.get("validationTaskId")) || !str(candidate, "id").equals(link.get("candidateId"))
                 || !str(parent, "id").equals(link.get("parentTaskId")) || !str(candidate, "acceptedVersion").equals(link.get("acceptedVersion"))
                 || !digest.equals(link.get("selectionDigest")) || !TaskDispatchQueue.authorization(task).equals(action.get("authorization"))
@@ -237,7 +242,8 @@ final class RepositoryIntegrationValidation {
                 || !str(map(selection, "source"), "version").equals(link.get("targetVersion"))
                 || !"CLONE".equals(selection.get("strategy")) || !Boolean.TRUE.equals(selection.get("includeChanges"))
                 || !paths.equals(paths.stream().distinct().sorted().toList()) || paths.isEmpty()
-                || !selectedChanges(candidate, paths).equals(selection.get("integrationChanges"))
+                || !projection.changes().equals(selection.get("integrationChanges"))
+                || !projection.partialFiles().equals(objects(link.get("partialFiles")))
                 || !strings(candidate.get("predecessorAttemptIds")).equals(link.get("predecessorAttemptIds"))
                 || FROZEN_FIELDS.stream().anyMatch(field -> !Objects.equals(parent.get(field), task.get(field)))) {
             throw new ApiException(409, "原候选、验证选择、执行授权或完成约定已变化");
