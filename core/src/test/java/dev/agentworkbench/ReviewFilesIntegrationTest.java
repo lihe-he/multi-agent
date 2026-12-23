@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  * 本地 HTTP 模型通过实际 Worker 读取 Git 副本，分别核对方案和独立审查的读取来源。
  */
 class ReviewFilesIntegrationTest {
-    private enum ReviewMode { NO_READ, INSPECT_ONLY, PARTIAL_READ, FULL_READ }
+    private enum ReviewMode { NO_READ, INSPECT_ONLY, PARTIAL_READ, FULL_READ, EDIT_AND_REVIEW }
 
     private static final String APPROVAL = "{\"approved\":true,\"issues\":[]}";
     private static final List<String> REVIEW_FILES = List.of("rules.md", "src/source.txt", "verify.mjs");
@@ -150,10 +150,79 @@ class ReviewFilesIntegrationTest {
         assertAccepted();
     }
 
+    @Test
+    void combinationBindsOriginalWorkerPreparationAndReviewAndRejectsChangedCopies() throws Exception {
+        Map<String, Object> parent = execute(ReviewMode.EDIT_AND_REVIEW);
+        assertAccepted();
+        Path source = directory.resolve("source/src/source.txt");
+        String candidateId = str(store.get("task", taskId), "repositoryIntegrationCandidateId");
+        Map<String, Object> preview = engine.integrationPreview(candidateId);
+        assertEquals("REQUIRED", preview.get("combinationValidation"));
+        assertEquals(false, preview.get("canAdopt"));
+        assertEquals(List.of("src/source.txt"), preview.get("selectedPaths"));
+        Map<String, Object> selection = obj("paths", preview.get("selectedPaths"), "selectionDigest", preview.get("selectionDigest"),
+            "expectedTargetVersion", map(map(preview, "currentTarget"), "source").get("version"));
+        Map<String, Object> receipt = engine.integrationValidate(candidateId, selection);
+        String validationId = str(receipt, "taskId");
+        String digest = str(preview, "selectionDigest");
+        Map<String, Object> request = obj("paths", selection.get("paths"), "selectionDigest", digest,
+            "expectedTargetVersion", selection.get("expectedTargetVersion"), "validationTaskId", validationId, "confirmReview", true);
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(validationId, "resume", obj())).status());
+        Map<String, Object> approval = awaitValidation(candidateId, digest);
+        assertEquals("APPROVED", approval.get("status"), approval.toString());
+        assertEquals("initial value\n", Files.readString(source));
+        Map<String, Object> validation = store.get("task", validationId);
+        assertEquals(validation.get("preparedIntegrationVersion"), approval.get("version"));
+        assertEquals(Set.copyOf(REVIEW_FILES), map(reviewEvidence(validation), "reviewFileReads").keySet());
+        int originalCalls = num(map(parent, "budget"), "usedCalls", 0);
+        assertEquals(2, approval.get("usedCalls"));
+        assertEquals(originalCalls + 2, map(store.get("task", taskId), "budget").get("usedCalls"));
+        assertEquals(parent.get("evidence"), store.get("task", taskId).get("evidence"));
+
+        Map<String, Object> preparation = store.list("operation").stream().filter(record -> validationId.equals(record.get("taskId"))
+            && "WORKSPACE".equals(record.get("kind"))).findFirst().orElseThrow();
+        String preparedVersion = str(preparation, "preparedIntegrationVersion");
+        assertEquals(approval.get("version"), preparedVersion);
+        preparation.put("preparedIntegrationVersion", "0".repeat(64));
+        store.put("operation", preparation);
+        assertEquals("INVALIDATED", engine.integrationValidationStatus(candidateId, digest).get("status"));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.integrationAdopt(candidateId, request)).status());
+        preparation.put("preparedIntegrationVersion", preparedVersion);
+        store.put("operation", preparation);
+        assertEquals("APPROVED", engine.integrationValidationStatus(candidateId, digest).get("status"));
+
+        Files.writeString(Path.of(str(map(validation, "review"), "workspace")).resolve("src/source.txt"), "unexpected edit\n");
+        assertEquals("INVALIDATED", engine.integrationValidationStatus(candidateId, digest).get("status"));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.integrationAdopt(candidateId, request)).status());
+        assertEquals("initial value\n", Files.readString(source));
+        assertTrue(store.list("repositoryIntegrationAttempt").isEmpty());
+        String freshId = str(engine.integrationValidate(candidateId, selection), "taskId");
+        assertNotEquals(validationId, freshId);
+        assertEquals("APPROVED", awaitValidation(candidateId, digest).get("status"));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.integrationAdopt(candidateId, request)).status());
+        request.put("validationTaskId", freshId);
+        Map<String, Object> result = engine.integrationAdopt(candidateId, request);
+        assertEquals("ADOPTED", result.get("state"));
+        assertEquals("PASSED", result.get("revalidation"));
+        assertEquals(freshId, map(result, "combinationEvidence").get("validationTaskId"));
+        assertEquals(CONTENT.get("src/source.txt"), Files.readString(source));
+    }
+
+    private Map<String, Object> awaitValidation(String candidateId, String digest) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(360);
+        while (System.nanoTime() < deadline) {
+            Map<String, Object> result = engine.integrationValidationStatus(candidateId, digest);
+            if (!Set.of("QUEUED", "RUNNING").contains(result.get("status"))) return result;
+            Thread.sleep(250);
+        }
+        return fail("Validation timed out " + engine.integrationValidationStatus(candidateId, digest));
+    }
+
     private Map<String, Object> execute(ReviewMode mode) throws Exception {
         Path source = Files.createDirectories(directory.resolve("source"));
         Files.createDirectory(source.resolve("src"));
         for (String path : REVIEW_FILES) Files.writeString(source.resolve(path), CONTENT.get(path));
+        if (mode == ReviewMode.EDIT_AND_REVIEW) Files.writeString(source.resolve("src/source.txt"), "initial value\n");
         git(source, "init", "--initial-branch=main");
         git(source, "config", "core.autocrlf", "false");
         git(source, "add", ".");
@@ -172,11 +241,13 @@ class ReviewFilesIntegrationTest {
         Map<String, Object> route = catalog.saveRoute(obj("name", "Review API", "engine", "API", "model", "fixture", "enabled", true,
             "baseUrl", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1"));
         Map<String, Object> project = catalog.importProject(obj("name", "Review source", "path", source.toString()));
-        taskId = str(catalog.createTask(obj("projectId", project.get("id"), "routeId", route.get("id"),
+        Map<String, Object> input = obj("projectId", project.get("id"), "routeId", route.get("id"),
             "title", "Verify review file reads", "goal", "Preserve the source files and check the review evidence",
             "mode", "PIPELINE", "contract", obj("scope", List.of("src/**"), "reviewFiles", REVIEW_FILES,
                 "acceptance", List.of("Review the source and its validation rule"), "commands", List.of("node verify.mjs")),
-            "budget", obj("maxCalls", 32, "reserveCalls", 8))), "id");
+            "budget", obj("maxCalls", 32, "reserveCalls", 8));
+        if (mode == ReviewMode.EDIT_AND_REVIEW) input.put("workspaceSelection", obj("strategy", "CLONE", "ref", "HEAD"));
+        taskId = str(catalog.createTask(input), "id");
         engine.action(taskId, "approve", obj());
         return awaitTask();
     }
@@ -213,6 +284,20 @@ class ReviewFilesIntegrationTest {
         }
         boolean review = messages.stream().anyMatch(message -> str(message, "content").contains("阶段 kind=REVIEW"));
         boolean design = messages.stream().anyMatch(message -> str(message, "content").contains("阶段 kind=DESIGN"));
+        if (mode == ReviewMode.EDIT_AND_REVIEW && messages.stream().anyMatch(message -> str(message, "content").contains("阶段 kind=IMPLEMENT"))) {
+            List<Map<String, Object>> tools = messages.stream().filter(message -> "tool".equals(message.get("role"))).toList();
+            if (tools.isEmpty()) return toolCalls("read_file", List.of("src/source.txt"));
+            Map<String, Object> result = mapper.readValue(str(tools.getLast(), "content"), new TypeReference<>() { });
+            assertFalse(result.containsKey("error"), result.toString());
+            if (tools.size() == 1) {
+                assertEquals("initial value\n", result.get("content"));
+                Map<String, Object> edit = obj("path", "src/source.txt", "expectedVersion", result.get("readVersion"), "content", CONTENT.get("src/source.txt"));
+                return obj("role", "assistant", "content", null, "tool_calls", List.of(obj("id", "edit-" + id(), "type", "function",
+                    "function", obj("name", "write_file", "arguments", mapper.writeValueAsString(edit)))));
+            }
+            assertEquals(2, tools.size());
+            return answer("Updated the required value.");
+        }
         if (!review && !design) return answer("Source preserved.");
 
         List<String> received = new ArrayList<>();
@@ -225,7 +310,8 @@ class ReviewFilesIntegrationTest {
                 assertEquals(false, result.get("contentRead"));
                 assertFalse(result.containsKey("content"));
             } else {
-                assertEquals(CONTENT.get(path), result.get("content"));
+                boolean initial = design && mode == ReviewMode.EDIT_AND_REVIEW && "src/source.txt".equals(path);
+                assertEquals(initial ? "initial value\n" : CONTENT.get(path), result.get("content"));
             }
             received.add(path);
         }
@@ -250,7 +336,7 @@ class ReviewFilesIntegrationTest {
                 case NO_READ -> answer(APPROVAL);
                 case INSPECT_ONLY -> toolCalls("inspect_file", REVIEW_FILES);
                 case PARTIAL_READ -> toolCalls("read_file", List.of(REVIEW_FILES.getFirst()));
-                case FULL_READ -> toolCalls("read_file", REVIEW_FILES);
+                case FULL_READ, EDIT_AND_REVIEW -> toolCalls("read_file", REVIEW_FILES);
             };
         }
         if (mode == ReviewMode.PARTIAL_READ && followups.isEmpty()) assertEquals(List.of(REVIEW_FILES.getFirst()), received);

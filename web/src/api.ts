@@ -73,7 +73,8 @@ export function setConnection(next: Connection) {
   writeBrowserValue('sessionStorage', 'workbench-token', next.token);
 }
 
-export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function api<T>(path: string, options: RequestInit = {}, timeoutMs = 30000): Promise<T> {
+  const deadline = AbortSignal.timeout(timeoutMs);
   const response = await fetch(`${connection.baseUrl}/api${path}`, {
     ...options,
     headers: {
@@ -81,7 +82,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
       ...(connection.token ? { Authorization: `Bearer ${connection.token}` } : {}),
       ...options.headers,
     },
-    signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000),
+    signal: options.signal ? AbortSignal.any([options.signal, deadline]) : deadline,
   });
   if (!response.ok) {
     let message = response.status === 401 ? '连接令牌无效，请在连接设置中更新。' : `请求未完成（${response.status}）`;

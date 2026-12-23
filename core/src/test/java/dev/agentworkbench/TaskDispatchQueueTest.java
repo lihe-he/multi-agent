@@ -53,6 +53,67 @@ class TaskDispatchQueueTest {
         try (var database = DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("workbench.sqlite")); var command = database.createStatement()) { command.execute(statement); }
     }
 
+    private Map<String, Object> validationTask() {
+        Map<String, Object> task = store.get("task", taskId);
+        task.put("id", id());
+        map(task, "contract").put("confirmed", true);
+        task.put("integrationValidation", obj("candidateId", "candidate", "parentTaskId", taskId,
+            "paths", List.of("src/a.txt"), "selectionDigest", "a".repeat(64)));
+        return task;
+    }
+
+    private Map<String, Object> validationCandidate(Map<String, Object> validation) {
+        return obj("id", "candidate", "taskId", taskId, "state", "PENDING", "validationTaskId", validation.get("id"),
+            "validationTaskIds", List.of(validation.get("id")));
+    }
+
+    @Test
+    void validationLinkAndExecutionRollBackTogetherWhenCandidateCannotBeSaved() throws Exception {
+        Map<String, Object> validation = validationTask();
+        sql("CREATE TRIGGER fail_link BEFORE INSERT ON entities WHEN new.kind='repositoryIntegrationCandidate' BEGIN SELECT RAISE(ABORT,'candidate link fault'); END");
+        assertEquals(503, assertThrows(ApiException.class,
+            () -> queue.enqueueIntegrationValidation(validation, validationCandidate(validation))).status());
+        assertNull(store.find("task", str(validation, "id")));
+        assertTrue(store.list("taskExecution").isEmpty());
+        assertTrue(store.list("dispatchAction").isEmpty());
+        assertTrue(store.list("repositoryIntegrationCandidate").isEmpty());
+        assertEquals("DRAFT", store.get("task", taskId).get("state"));
+    }
+
+    @Test
+    void changedSelectionCannotDispatchAndWithdrawnValidationCannotBeReplayedByResume() {
+        Map<String, Object> validation = validationTask();
+        String validationId = str(validation, "id");
+        queue.enqueueIntegrationValidation(validation, validationCandidate(validation));
+        Map<String, Object> stored = store.get("task", validationId);
+        String actionId = str(stored, "dispatchActionId");
+        assertEquals(map(stored, "integrationValidation"), map(store.get("dispatchAction", actionId), "authorization").get("integrationValidation"));
+        store.editTask(validationId, task -> map(task, "integrationValidation").put("paths", List.of("other.txt")), null, "");
+        assertTrue(queue.claim(actionId, 1, ignored -> fail("changed combination entered preflight")).isEmpty());
+        assertTrue(queue.withdraw(validationId, "CANCELLED", "cancelled before dispatch"));
+        assertEquals("WITHDRAWN", store.get("dispatchAction", actionId).get("state"));
+        assertEquals(409, assertThrows(ApiException.class, () -> queue.enqueue(validationId, "USER_RESUME", ignored -> {})).status());
+        assertEquals(1, store.list("taskExecution").size());
+    }
+
+    @Test
+    void validationMarkedCompletedBeforeFinalReceiptIsUnknownAfterRestart() throws Exception {
+        Map<String, Object> validation = validationTask();
+        queue.enqueueIntegrationValidation(validation, validationCandidate(validation));
+        String validationId = str(validation, "id"), actionId = str(validation, "dispatchActionId");
+        assertFalse(queue.claim(actionId, 1, ignored -> {}).isEmpty());
+        store.editTask(validationId, task -> task.putAll(obj("state", "COMPLETED", "outcome", "SUCCESS")), null, "");
+        store.close();
+        store = new ExecutionStore(new ObjectMapper(), directory.toString());
+        queue = new TaskDispatchQueue(store);
+        queue.recover();
+        assertEquals("UNKNOWN", store.get("task", validationId).get("state"));
+        assertEquals("UNKNOWN", store.get("taskExecution", str(validation, "taskExecutionId")).get("state"));
+        assertEquals("UNKNOWN", store.get("dispatchAction", actionId).get("state"));
+        assertFalse(queue.unclaimed(store.get("task", validationId)));
+        assertEquals("DRAFT", store.get("task", taskId).get("state"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"task", "taskExecution", "dispatchAction", "event"})
     void approvalFailureRollsBackEveryRecordAndConfirmation(String failedWrite) throws Exception {

@@ -26,6 +26,11 @@
 .integration-paths code { flex: 1; white-space: pre-wrap; font-size: 12px; }
 .integration-paths .checkbox-card > span { flex-shrink: 0; font-size: 12px; color: var(--text-secondary); }
 .integration-confirm { margin: 18px 0; }
+.integration-validation { margin: 18px 0; padding: 14px; border: 1px solid var(--border); border-radius: 8px; }
+.integration-validation-heading { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.integration-validation-heading h4 { margin: 0 auto 0 0; }
+.integration-validation p { margin: 10px 0; font-size: 12px; }
+.integration-validation .button { max-width: 100%; white-space: normal; }
 .integration-file { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-top: 18px; }
 .integration-file-heading { display: flex; align-items: flex-start; gap: 8px; }
 .integration-file-heading h4 { flex: 1; min-width: 0; margin: 0; }

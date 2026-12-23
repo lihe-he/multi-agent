@@ -64,8 +64,8 @@ class RepositoryIntegrationRoutesTest {
     @Test
     void allQueueMappingsRejectProjectTokensRemotePeersAndForeignOrigins() throws Exception {
         String projectToken = str(grants.issue("project-a"), "token");
-        for (String suffix : List.of("", "/one/preview", "/one/files", "/one/reconciliation-preview", "/one/adopt", "/one/skip", "/one/reconcile")) {
-            boolean mutation = List.of("/one/adopt", "/one/skip", "/one/reconcile").contains(suffix);
+        for (String suffix : List.of("", "/one/preview", "/one/files", "/one/reconciliation-preview", "/one/selection-preview", "/one/validate", "/one/validation", "/one/adopt", "/one/skip", "/one/reconcile")) {
+            boolean mutation = List.of("/one/selection-preview", "/one/validate", "/one/adopt", "/one/skip", "/one/reconcile").contains(suffix);
             mvc.perform(request(suffix, mutation)).andExpect(status().isUnauthorized());
             mvc.perform(request(suffix, mutation).param("token", TOKEN)).andExpect(status().isUnauthorized());
             mvc.perform(request(suffix, mutation).header("Authorization", "Bearer " + projectToken)).andExpect(status().isUnauthorized());
@@ -97,6 +97,18 @@ class RepositoryIntegrationRoutesTest {
     @Test
     void adoptionSkipAndReconciliationPassOnlyTheSubmittedPayloadToTheirOwnAction() throws Exception {
         Map<String, Object> adoption = obj("paths", List.of("a.txt"), "expectedTargetVersion", "fixed-version", "confirmReview", true);
+        Map<String, Object> selection = obj("paths", List.of("a.txt"), "expectedTargetVersion", "fixed-version");
+        when(engine.integrationSelectionPreview("one", selection)).thenReturn(obj("selectedPaths", selection.get("paths")));
+        mvc.perform(authenticated("/one/selection-preview", true).content(mapper.writeValueAsBytes(selection)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.selectedPaths[0]").value("a.txt"));
+        verify(engine).integrationSelectionPreview("one", selection);
+        Map<String, Object> validation = obj("paths", List.of("a.txt"), "expectedTargetVersion", "fixed-version", "selectionDigest", "a".repeat(64));
+        when(engine.integrationValidate("one", validation)).thenReturn(obj("status", "QUEUED"));
+        when(engine.integrationValidationStatus("one", "a".repeat(64))).thenReturn(obj("status", "APPROVED"));
+        mvc.perform(authenticated("/one/validate", true).content(mapper.writeValueAsBytes(validation)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
+        mvc.perform(authenticated("/one/validation", false).param("selectionDigest", "a".repeat(64)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
         Map<String, Object> skip = obj("note", "Keep the remaining result for a separate task");
         Map<String, Object> reconcile = obj("bindingId", "bound", "expectedBindingVersion", 7,
             "expectedAttemptId", "original-attempt", "expectedTargetSnapshot", obj("source", obj("version", "current")),
@@ -116,7 +128,7 @@ class RepositoryIntegrationRoutesTest {
 
     @Test
     void malformedJsonAndMissingRequiredReadParametersNeverReachTheQueue() throws Exception {
-        for (String suffix : List.of("/one/adopt", "/one/skip", "/one/reconcile")) {
+        for (String suffix : List.of("/one/selection-preview", "/one/validate", "/one/adopt", "/one/skip", "/one/reconcile")) {
             for (String content : List.of("null", "[]", "{", "\"text\"")) {
                 mvc.perform(authenticated(suffix, true).content(content)).andExpect(status().isBadRequest());
             }

@@ -1601,10 +1601,36 @@ public class ExecutionStore implements AutoCloseable {
         Map<String, Object> task = get("task", taskId), run = get("agentRun", agentRunId);
         if (!taskId.equals(str(run, "taskId")) || !"RUNNING".equals(str(run, "state"))) throw new ApiException(409, "Agent 运行不可继续调用");
         if (!BudgetPolicy.acquire(map(task, "budget"), reserved)) return false;
+        Map<String, Object> parent = chargeIntegrationReview(task, run, reserved);
+        if (parent != null && parent.isEmpty()) return false;
         consumePendingRepair(task, run);
         run.put("calls", num(run, "calls", 0) + 1); task.put("updatedAt", now());
-        transaction(() -> { write("task", task); write("agentRun", run); appendEvent(taskId, "MODEL_CALL", str(run, "stage") + " · AgentRun " + agentRunId + "：已计入根任务" + (reserved ? "验证预留" : "开发额度")); });
+        transaction(() -> {
+            if (parent != null) write("task", parent);
+            write("task", task); write("agentRun", run);
+            appendEvent(taskId, "MODEL_CALL", str(run, "stage") + " · AgentRun " + agentRunId + "：已计入根任务" + (reserved ? "验证预留" : "开发额度"));
+        });
         return true;
+    }
+
+    /**
+     * 复审调用同时计入本次验证与原任务。余额在每次请求前重读，多个组合共享一份上限。
+     */
+    private Map<String, Object> chargeIntegrationReview(Map<String, Object> task, Map<String, Object> run, boolean reserved) {
+        if (!task.containsKey("integrationValidation")) return null;
+        Map<String, Object> link = map(task, "integrationValidation");
+        Map<String, Object> parent = get("task", str(link, "parentTaskId"));
+        Map<String, Object> candidate = get("repositoryIntegrationCandidate", str(link, "candidateId"));
+        if (!reserved || !"REVIEW".equals(run.get("kind")) || !Boolean.TRUE.equals(run.get("readOnly"))
+                || !"COMPLETED".equals(parent.get("state")) || !str(task, "id").equals(candidate.get("validationTaskId"))
+                || !str(parent, "id").equals(candidate.get("taskId")) || !str(candidate, "id").equals(parent.get("repositoryIntegrationCandidateId"))
+                || !map(parent, "contract").equals(task.get("contract")) || !map(parent, "execution").equals(task.get("execution"))
+                || !map(parent, "routeSnapshot").equals(task.get("routeSnapshot")) || !map(parent, "acceptanceRecord").equals(candidate.get("acceptanceRecord"))) {
+            throw new ApiException(409, "组合复审缺少原任务、验收版本或只读派发归属");
+        }
+        if (!BudgetPolicy.acquire(map(parent, "budget"), true)) return Map.of();
+        parent.put("updatedAt", now());
+        return parent;
     }
 
     /**
@@ -1702,6 +1728,8 @@ public class ExecutionStore implements AutoCloseable {
             if (!Set.of("RUNNING", "WAITING_RESOURCE").contains(str(task, "state"))) throw new ApiException(409, "原根任务已停止派发模型请求");
         }
         if (!BudgetPolicy.acquire(map(task, "budget"), reserved)) return "";
+        Map<String, Object> parent = chargeIntegrationReview(task, run, reserved);
+        if (parent != null && parent.isEmpty()) return "";
         Map<String, Object> request = obj("id", id(), "schemaVersion", 1, "taskId", taskId, "rootTaskId", run.get("rootTaskId"),
             "projectId", run.get("projectId"), "sessionId", run.get("sessionId"), "agentRunId", runId, "stage", run.get("stage"),
             "sequence", num(run, "calls", 0) + 1, "state", "DISPATCHING", "createdAt", now(), "attempt", 1,
@@ -1749,6 +1777,11 @@ public class ExecutionStore implements AutoCloseable {
         consumePendingRepair(task, run);
         run.put("calls", num(run, "calls", 0) + 1); task.put("updatedAt", now());
         transaction(() -> {
+            if (parent != null) {
+                write("task", parent);
+                appendEvent(str(parent, "id"), "INTEGRATION_REVIEW_REQUEST", "组合复审请求 " + request.get("id") + " 已计入原任务预算");
+                request.put("budgetOwnerTaskId", parent.get("id"));
+            }
             write("task", task); write("agentRun", run); write("modelRequest", request);
             if (reservation != null) {
                 write("modelRequestLease", reservation);

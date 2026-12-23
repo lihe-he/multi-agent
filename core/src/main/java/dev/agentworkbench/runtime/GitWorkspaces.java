@@ -163,14 +163,39 @@ final class GitWorkspaces {
             }
             if (includeChanges && bool(map(selection, "source"), "dirty", false)) runtime.copyChanges(source, target);
             requireSource(source, selection);
-            String content = runtime.fingerprint(target.toString());
+            String content = selection.containsKey("integrationChanges")
+                ? prepareCombination(source, target, selection) : runtime.fingerprint(target.toString());
             Map<String, Object> facts = obj("workspace", target.toRealPath().toString(), "baseline", selection.get("baseline"), "version", content,
                 "sourceDirty", map(selection, "source").get("dirty"), "workspaceSelection", selection,
                 "workspaceOwnership", obj("schemaVersion", 1, "owner", owner, "taskId", taskId, "strategy", selection.get("strategy"), "sourcePath", source.toString(),
                     "gitDirectory", gitDirectory(target, "--git-dir"), "commonDirectory", gitDirectory(target, "--git-common-dir"), "lockReason", "WORKTREE".equals(str(selection, "strategy")) ? reason : ""));
+            if (selection.containsKey("integrationChanges")) facts.put("preparedIntegrationVersion", content);
             record.putAll(obj("state", "READY", "version", content, "facts", facts, "completedAt", now()));
             save(manifest, record); owned(taskId, target.toString(), facts); return facts;
         } catch (IOException exception) { throw new IllegalStateException("现场元数据无法完成保存，保留原目录和准备意图供核对", exception); }
+    }
+
+    /**
+     * 在独立 clone 中复现目标工作树并应用所选归档。准备意图覆盖整个副本，失败时保留现场。
+     */
+    private String prepareCombination(Path source, Path target, Map<String, Object> selection) throws IOException {
+        Map<String, Object> expected = map(selection, "source");
+        if (!"CLONE".equals(selection.get("strategy")) || !Boolean.TRUE.equals(selection.get("includeChanges"))
+                || !str(expected, "head").equals(selection.get("baseline")) || !target.toRealPath().equals(target)
+                || !target.resolve(".git").toRealPath().equals(target.resolve(".git"))) {
+            throw new IllegalArgumentException("组合验证需要独立的当前目标副本");
+        }
+        Map<String, Object> snapshot = runtime.integrationSnapshot(target.toString());
+        if (!str(expected, "version").equals(map(snapshot, "source").get("version"))
+                || !str(expected, "head").equals(map(snapshot, "source").get("head"))
+                || !target.resolve(".git").toString().equals(snapshot.get("commonDirectory"))) {
+            throw new IllegalArgumentException("组合副本与目标基线不一致，无法验证所选文件");
+        }
+        List<Map<String, Object>> changes = objects(selection.get("integrationChanges"));
+        List<String> paths = changes.stream().map(change -> str(change, "path")).toList();
+        Map<String, Object> result = runtime.applyIntegrationFiles(target.toString(), changes, paths, snapshot, ignored -> {});
+        requireSource(source, selection);
+        return str(result, "version");
     }
 
     /**

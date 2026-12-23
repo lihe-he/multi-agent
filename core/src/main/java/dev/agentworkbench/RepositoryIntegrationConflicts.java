@@ -1,15 +1,16 @@
 package dev.agentworkbench;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -33,8 +34,9 @@ final class RepositoryIntegrationConflicts {
     private static final int MAX_LOCKFILE_BYTES = 2 * 1024 * 1024;
     private static final List<String> DEPENDENCY_SECTIONS = List.of(
         "dependencies", "devDependencies", "optionalDependencies", "peerDependencies");
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
+    private static final ObjectReader JSON_OBJECT = new ObjectMapper().readerFor(new TypeReference<Map<String, Object>>() {})
+        .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+        .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     private RepositoryIntegrationConflicts() {
     }
@@ -60,44 +62,60 @@ final class RepositoryIntegrationConflicts {
         if (candidateDirectories.isEmpty()) {
             return obj("warnings", warnings, "coverage", obj("status", "NOT_APPLICABLE", "checkedPairs", 0, "issues", coverageIssues));
         }
-        Path root = Path.of(sourcePath).toAbsolutePath().normalize();
         int checkedPairs = 0;
         for (String dir : candidateDirectories) {
             String manifestPath = dir.isEmpty() ? "package.json" : dir + "/package.json";
             String lockPath = dir.isEmpty() ? "package-lock.json" : dir + "/package-lock.json";
-            LoadedJson manifest = loadJson(runtime, root, changeByPath, manifestPath, MAX_MANIFEST_BYTES);
-            LoadedJson lockfile = loadJson(runtime, root, changeByPath, lockPath, MAX_LOCKFILE_BYTES);
-            if ("ABSENT".equals(manifest.status) || "ABSENT".equals(lockfile.status)) {
-                continue;
-            }
-            if (!"OK".equals(manifest.status)) {
+            LoadedJson manifest = loadJson(runtime, sourcePath, changeByPath, manifestPath, MAX_MANIFEST_BYTES);
+            LoadedJson lockfile = loadJson(runtime, sourcePath, changeByPath, lockPath, MAX_LOCKFILE_BYTES);
+            if (manifest.hasIssue()) {
                 coverageIssues.add(obj("path", manifestPath, "status", manifest.status, "reason", manifest.reason));
-                continue;
             }
-            if (!"OK".equals(lockfile.status)) {
+            if (lockfile.hasIssue()) {
                 coverageIssues.add(obj("path", lockPath, "status", lockfile.status, "reason", lockfile.reason));
+            }
+            if (manifest.hasIssue() || lockfile.hasIssue()) continue;
+            if ("ABSENT".equals(manifest.status) || "ABSENT".equals(lockfile.status)) {
+                if (!manifest.status.equals(lockfile.status) && ("ABSENT".equals(manifest.status) || changeByPath.containsKey(lockPath))) {
+                    coverageIssues.add(obj("path", "ABSENT".equals(manifest.status) ? manifestPath : lockPath,
+                        "status", "MISSING_COUNTERPART", "reason", "所选组合缺少同目录的配对文件，无法核对直接依赖"));
+                }
                 continue;
             }
             Object versionValue = lockfile.data.get("lockfileVersion");
-            if (!(versionValue instanceof Number version) || (version.intValue() != 2 && version.intValue() != 3)
-                    || version.doubleValue() != version.intValue()) {
+            if (!Integer.valueOf(2).equals(versionValue) && !Integer.valueOf(3).equals(versionValue)) {
                 coverageIssues.add(obj("path", lockPath, "status", "UNSUPPORTED_FORMAT",
                     "reason", "仅支持 lockfileVersion 2 或 3 的 package-lock.json"));
                 continue;
             }
             Map<String, Object> packages = map(lockfile.data, "packages");
-            Map<String, Object> rootPackage = map(packages, "");
-            if (rootPackage.isEmpty()) {
+            if (!(packages.get("") instanceof Map<?, ?>)) {
                 coverageIssues.add(obj("path", lockPath, "status", "UNSUPPORTED_FORMAT",
                     "reason", "package-lock.json 缺少根包 packages[\"\"] 声明"));
                 continue;
             }
+            Map<String, Object> rootPackage = map(packages, "");
+            boolean validManifest = checkDependencies(manifestPath, manifest.data, coverageIssues);
+            boolean validLock = checkDependencies(lockPath, rootPackage, coverageIssues);
+            if (!validManifest || !validLock) continue;
             checkedPairs++;
             compareDependencySections(dir, manifestPath, manifest, lockPath, lockfile, rootPackage, warnings);
         }
         String status = !coverageIssues.isEmpty() ? "INSUFFICIENT_COVERAGE"
             : checkedPairs > 0 ? "CHECKED" : "NOT_APPLICABLE";
         return obj("warnings", warnings, "coverage", obj("status", status, "checkedPairs", checkedPairs, "issues", coverageIssues));
+    }
+
+    private static boolean checkDependencies(String path, Map<String, Object> data, List<Map<String, Object>> issues) {
+        for (String section : DEPENDENCY_SECTIONS) {
+            if (!data.containsKey(section)) continue;
+            if (!(data.get(section) instanceof Map<?, ?> dependencies) || dependencies.entrySet().stream()
+                    .anyMatch(entry -> !(entry.getKey() instanceof String name) || name.isBlank() || !(entry.getValue() instanceof String))) {
+                issues.add(obj("path", path, "status", "UNSUPPORTED_FORMAT", "reason", section + " 必须是依赖名到版本字符串的映射"));
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void compareDependencySections(String dir, String manifestPath, LoadedJson manifest,
@@ -109,9 +127,9 @@ final class RepositoryIntegrationConflicts {
             Set<String> names = new TreeSet<>(manifestDeps.keySet());
             names.addAll(lockDeps.keySet());
             for (String packageName : names) {
-                String manifestSpec = manifestDeps.get(packageName) instanceof String text ? text : "";
-                String lockSpec = lockDeps.get(packageName) instanceof String text ? text : "";
-                if (manifestSpec.equals(lockSpec)) {
+                String manifestSpec = str(manifestDeps, packageName);
+                String lockSpec = str(lockDeps, packageName);
+                if (manifestDeps.containsKey(packageName) && lockDeps.containsKey(packageName) && manifestSpec.equals(lockSpec)) {
                     continue;
                 }
                 warnings.add(obj(
@@ -128,13 +146,12 @@ final class RepositoryIntegrationConflicts {
                     "lockfileSpec", lockSpec,
                     "reason", String.format("同目录 %s 与 %s 的 %s.%s 声明不一致（清单 %s，锁文件 %s）",
                         manifestPath, lockPath, section, packageName,
-                        manifestSpec.isEmpty() ? "未声明" : manifestSpec,
-                        lockSpec.isEmpty() ? "未声明" : lockSpec)));
+                        manifestDeps.getOrDefault(packageName, "未声明"), lockDeps.getOrDefault(packageName, "未声明"))));
             }
         }
     }
 
-    private static LoadedJson loadJson(WorkspaceRuntime runtime, Path root, Map<String, Map<String, Object>> changeByPath,
+    private static LoadedJson loadJson(WorkspaceRuntime runtime, String root, Map<String, Map<String, Object>> changeByPath,
             String relativePath, int maxBytes) {
         byte[] bytes;
         String sha256;
@@ -150,21 +167,14 @@ final class RepositoryIntegrationConflicts {
             }
             sha256 = sha256(bytes);
             String expected = str(change, "afterSha256");
-            if (!expected.isBlank() && !expected.equals(sha256)) {
+            if (!expected.equals(sha256)) {
                 return LoadedJson.issue("DIGEST_MISMATCH", "候选归档文件摘要与记录不一致");
             }
         } else {
-            Path target = root.resolve(relativePath).normalize();
-            if (!target.startsWith(root) || !Files.isRegularFile(target) || Files.isSymbolicLink(target)) {
-                return LoadedJson.absent();
-            }
             try {
-                long size = Files.size(target);
-                if (size > maxBytes) {
-                    return LoadedJson.issue("TOO_LARGE", "目标文件超过大小上限，未执行语义核对");
-                }
-                bytes = Files.readAllBytes(target);
-            } catch (IOException exception) {
+                bytes = runtime.readIntegrationCompanion(root, relativePath, maxBytes);
+                if (bytes == null) return LoadedJson.absent();
+            } catch (RuntimeException exception) {
                 return LoadedJson.issue("READ_FAILED", "读取目标仓库关联文件失败");
             }
             sha256 = sha256(bytes);
@@ -182,7 +192,8 @@ final class RepositoryIntegrationConflicts {
             return LoadedJson.issue("INVALID_UTF8", "文件不是合法 UTF-8 文本");
         }
         try {
-            Map<String, Object> parsed = MAPPER.readValue(text, MAP_TYPE);
+            Map<String, Object> parsed = JSON_OBJECT.readValue(text);
+            if (parsed == null) return LoadedJson.issue("INVALID_JSON", "文件根节点必须是 JSON 对象");
             return new LoadedJson("OK", "", sha256, parsed);
         } catch (IOException exception) {
             return LoadedJson.issue("INVALID_JSON", "文件不是合法 JSON 对象");
@@ -208,6 +219,10 @@ final class RepositoryIntegrationConflicts {
     }
 
     private record LoadedJson(String status, String reason, String sha256, Map<String, Object> data) {
+        boolean hasIssue() {
+            return !"OK".equals(status) && !"ABSENT".equals(status);
+        }
+
         static LoadedJson absent() {
             return new LoadedJson("ABSENT", "", "", Map.of());
         }

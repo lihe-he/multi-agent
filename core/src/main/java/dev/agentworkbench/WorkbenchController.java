@@ -203,6 +203,21 @@ public class WorkbenchController {
     @GetMapping("/repository-integration-queue/{id}/preview")
     public Map<String, Object> integrationPreview(@PathVariable String id) { return engine.integrationPreview(id); }
 
+    @PostMapping("/repository-integration-queue/{id}/selection-preview")
+    public Map<String, Object> integrationSelectionPreview(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        return engine.integrationSelectionPreview(id, body);
+    }
+
+    @PostMapping("/repository-integration-queue/{id}/validate")
+    public Map<String, Object> integrationValidate(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        return engine.integrationValidate(id, body);
+    }
+
+    @GetMapping("/repository-integration-queue/{id}/validation")
+    public Map<String, Object> integrationValidationStatus(@PathVariable String id, @RequestParam String selectionDigest) {
+        return engine.integrationValidationStatus(id, selectionDigest);
+    }
+
     @GetMapping("/repository-integration-queue/{id}/files")
     public Map<String, Object> integrationFilePreview(@PathVariable String id, @RequestParam String path) { return engine.integrationFilePreview(id, path); }
 

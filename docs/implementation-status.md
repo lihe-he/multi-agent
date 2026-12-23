@@ -1,6 +1,18 @@
 # 实施与验收记录
 
-产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-16。[计划书](./多Agent智能研发工作台计划书.md)
+产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-23。[计划书](./多Agent智能研发工作台计划书.md)
+
+## alpha.84 选择、验证、独立复审与写入同一内容版本
+
+第 10.3 节及 T13、T14、T17 采用两项开源设计。Uber SubmitQueue 在预期合入版本上检查变更，git-mq 在可信执行端确定命令与目标版本。本项目复用已有候选、派发、Worker 和操作账本。用户选择文件，核心决定必要命令并核对已验收的契约和版本，模型只负责只读复审。原请求、目标、预警、执行编号与实际文件写入分别可追溯。[SubmitQueue 固定源码](https://github.com/uber/submitqueue/blob/814b8ae5d7b02586c970de1c2863f556b76dc269/README.md#L9) [git-mq 固定协议](https://github.com/stefanpenner/git-mq/blob/f77195b3d0d77eb9443562eae8894c0a2ec45974/docs/executor-protocol.md#L37-L49)
+
+`selection-preview` 按所选路径取候选结果，配对文件取目标工作树。`validate` 复用同一选择的在途任务或有效批准，拒绝覆盖未知结果。核心核对原任务预算、Worker 准备原件、每条必要命令及独立复审操作。正式写入前后再次验证完整证据和目标版本，发生未确认的写入时保留 `ADOPTION_UNKNOWN`。[整合契约](repository-integration-contract.md)
+
+回归测试先复现了不严格的 JSON 解析、重启丢失执行终态回执仍显示完成、准备原件改变后仍显示批准。真实浏览器首轮等待原任务收尾超时，第二轮暴露队列预览重复扫描 Git 与请求期限不匹配。整批预检改为前后各核对一次完整快照，每组单独核对路径与内容。队列请求有独立期限，写入保留原逐文件保护。第三轮生产 Web、真实 Git、JAR 与独立 Worker 共 10 项通过。先选 `second.txt` 的命令失败，复审请求为 0。先写 `app.txt` 再写 `second.txt` 的两次批准各用 3 次请求，原任务计数由 9 变为 15。四个 ZIP 经独立重读，前后整合历史和归档对象摘要一致。
+
+Linux Java 21 离线完整构建共 159 套、2,380 项，2,351 通过、29 条件跳过，零失败和错误，含 25 项必需沙箱检查。Windows 打包回归 54/54，生产 Web 802/802（含整合队列 95 项），无跳过和不稳定项，确定性本地协议 41/41。Vite 主 JS 分块 814.00 kB，超过默认 500 kB 提示线。真实供应商的三模式业务质量、代码块采纳、其他语义冲突及完整 M0–M3 退出仍需验收。[本版验收回执](qa/alpha84-repository-integration.json)
+
+上一版 `085d19c` 的三平台运行已成功并产出三份桌面包、三份证据。再前一版 `9d601a6` 的运行终态为取消。[alpha.83 CI](https://github.com/lihe-he/multi-agent/actions/runs/49712124205) [alpha.82 CI](https://github.com/lihe-he/multi-agent/actions/runs/49699174342)
 
 ## alpha.83 仓库整合前序链门禁与依赖语义预警
 

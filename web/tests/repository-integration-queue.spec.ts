@@ -5,6 +5,16 @@ const version = 'a'.repeat(64), queueKey = 'repository-identity-fixture';
 const literalPath = `src/${'目录 和空格_'.repeat(25)}/<script>literal</script>.tsx`;
 const changes = [{ path: literalPath, beforeExists: true, afterExists: true }, { path: ' 删除\t文件\n.txt ', beforeExists: true, afterExists: false }];
 
+function selectionDigest(paths: string[]) {
+  return (paths.length === 2 ? 'b' : paths.includes(literalPath) ? 'c' : 'e').repeat(64);
+}
+function validationReceipt(paths: string[], status: string) {
+  const common = { selectionDigest: selectionDigest(paths), remainingCalls: 4, commandCount: 2, routeName: '测试复审模型', status };
+  if (status === 'NOT_RUN') return common;
+  return { ...common, taskId: 'validation-1', paths, version: 'd'.repeat(64), usedCalls: 1,
+    verification: status === 'APPROVED' ? 'PASSED' : 'NOT_RUN', review: status === 'APPROVED' ? 'APPROVED' : 'NOT_RUN' };
+}
+
 async function fixture(page: Page) {
   const original = await workspaceFixture(page);
   original.task.integrationQueueProtocolVersion = 1; original.task.state = 'COMPLETED';
@@ -29,6 +39,11 @@ async function fixture(page: Page) {
     const path = url.pathname.slice(url.pathname.indexOf('/api'));
     if (prefix && path === '/api/state') return route.fulfill({ json: { projects: [original.bindings[0] && { id: original.task.projectId, name: '新连接同名项目', path: target.sourcePath }],
       tasks: [original.task], routes: [original.task.routeSnapshot], profiles: [], memories: [], system: { storageHealthy: true } } });
+    if (path === '/api/tasks/validation-1/cancel') {
+      requests.push({ path, method: request.method(), body: request.postDataJSON() });
+      settings.validationStatus = 'CANCELLED';
+      return respond(route, ':CANCEL', { state: 'CANCELLING' });
+    }
     if (!path.startsWith('/api/repository-integration-queue')) return route.fallback();
     const body = request.method() === 'POST' ? request.postDataJSON() : undefined;
     requests.push({ path: url.pathname + url.search, method: request.method(), ...(body ? { body } : {}) });
@@ -55,13 +70,30 @@ async function fixture(page: Page) {
       const value = { candidateId: id, path: url.searchParams.get('path'), before: content(beforeText), after: content(afterText) };
       return respond(route, `${prefix}:FILE`, settings.malformedFile ? settings.malformedFile(value) : value);
     }
-    if (path.endsWith('/preview')) {
+    if (path.endsWith('/validate') || path.endsWith('/validation')) {
+      const start = path.endsWith('/validate');
+      if (start) settings.activePaths = body.paths;
+      const status = start ? settings.startStatus || 'QUEUED' : settings.validationStatus || 'APPROVED';
+      const value = validationReceipt(settings.activePaths, status);
+      return respond(route, start ? ':START' : ':POLL', settings.alterValidation?.(value, start) ?? value);
+    }
+    if (path.endsWith('/preview') || path.endsWith('/selection-preview')) {
       const head = settings.candidates.find((item: any) => !['ADOPTED', 'SKIPPED', 'NO_CHANGES'].includes(item.state));
       const eligible = ['PENDING', 'READY', 'PARTIALLY_ADOPTED'].includes(item.state), blocked = eligible && head?.id !== id;
       const result = { candidate: item, state: blocked ? 'BLOCKED' : eligible ? 'READY' : item.state, canAdopt: eligible && !blocked,
         conflicts: [], fileConflicts: [], adoptablePaths: eligible ? item.changedPaths.map((change: any) => change.path) : [],
         currentTarget: settings.currentTarget, blockerCandidateId: blocked ? head.id : '', codeBlockAdoption: 'UNSUPPORTED' };
-      return respond(route, `${prefix}:PREVIEW`, settings.malformedPreview ? settings.malformedPreview(structuredClone(result)) : result);
+      const selection = path.endsWith('/selection-preview');
+      if (settings.requireValidation) {
+        const selectedPaths = selection ? body.paths : result.adoptablePaths;
+        const validation = validationReceipt(selectedPaths, settings.previewStatus || 'NOT_RUN');
+        const semanticWarnings = selectedPaths.length === 1 ? [{ resource: '子项目', reason: '目标锁文件与本次所选依赖不一致' }] : [];
+        Object.assign(result, { canSelect: result.canAdopt, canAdopt: result.canAdopt && validation.status === 'APPROVED',
+          selectedPaths, combinationValidation: 'REQUIRED', selectionDigest: validation.selectionDigest, validation, semanticWarnings });
+        if (!selection) settings.activePaths = selectedPaths;
+      }
+      const key = selection ? `:SELECTION-${body.paths.length}` : `${prefix}:PREVIEW`;
+      return respond(route, key, settings.malformedPreview ? settings.malformedPreview(structuredClone(result), selection) : result);
     }
     if (path.endsWith('/adopt')) {
       if (settings.adoptStatus !== 200) {
@@ -72,7 +104,15 @@ async function fixture(page: Page) {
       item.changedPaths = item.changedPaths.filter((change: any) => !body.paths.includes(change.path));
       item.state = item.changedPaths.length ? 'PARTIALLY_ADOPTED' : 'ADOPTED';
       settings.currentTarget = { ...target, source: { ...target.source, version: 'd'.repeat(64) } }; item.targetSnapshot = structuredClone(settings.currentTarget);
-      return respond(route, `${prefix}:ADOPT`, { candidate: item, state: item.state });
+      const result = { candidate: item, state: item.state };
+      if (settings.requireValidation) {
+        const receipt = { version: settings.currentTarget.source.version, selectionDigest: body.selectionDigest,
+          validationTaskId: body.validationTaskId, taskExecutionId: 'execution-1', preparationOperationId: 'prepare-1', verificationEvidenceIds: ['check-1', 'check-2'],
+          reviewEvidenceId: 'review-1', reviewAgentRunId: 'reviewer-1' };
+        Object.assign(result, { target: { version: receipt.version, snapshot: settings.currentTarget, writtenPaths: body.paths }, combinationEvidence: receipt,
+          selectionDigest: receipt.selectionDigest, revalidation: 'PASSED' });
+      }
+      return respond(route, `${prefix}:ADOPT`, settings.alterAdoption?.(result) ?? result);
     }
     if (path.endsWith('/skip')) {
       if (settings.skipStatus !== 200) return respond(route, `${prefix}:SKIP`, { message: '候选状态已变化，请先刷新' }, settings.skipStatus);
@@ -92,6 +132,111 @@ async function inspect(panel: Locator, id = 'candidate-1') {
 }
 function confirm(panel: Locator, count: number) { return panel.getByRole('checkbox', { name: new RegExp(`确认将所选 ${count} 个文件采纳到原项目`) }); }
 function posts(source: Awaited<ReturnType<typeof fixture>>) { return source.requests.filter(item => item.method === 'POST'); }
+
+async function validationPanel(page: Page, settings: Record<string, unknown> = {}) {
+  const source = await fixture(page);
+  Object.assign(source.settings, { requireValidation: true }, settings);
+  const panel = await open(page);
+  await inspect(panel);
+  return { source, panel, files: panel.locator('.integration-paths input'),
+    validate: panel.getByRole('button', { name: '验证所选组合并独立复审' }),
+    adopt: panel.getByRole('button', { name: '采纳选中文件', exact: true }) };
+}
+
+for (const width of [1440, 430]) test(`局部采纳按所选组合重算预警、独立复审与绑定写入 ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 1100 });
+  const { source, panel, files, validate, adopt } = await validationPanel(page);
+  await expect(confirm(panel, 2)).toBeDisabled(); await expect(adopt).toBeDisabled();
+  await expect(panel).toContainText('2 条必要命令'); await expect(panel).toContainText('测试复审模型');
+  await files.last().uncheck();
+  await expect(panel).toContainText('目标锁文件与本次所选依赖不一致');
+  await expect(confirm(panel, 1)).toBeDisabled();
+  await validate.click();
+  await expect(panel).toContainText('验证排队中'); await expect(files.last()).toBeDisabled();
+  await expect(panel).toContainText('验证与独立复审通过');
+  await expect(confirm(panel, 1)).not.toBeChecked(); await expect(adopt).toBeDisabled();
+  await confirm(panel, 1).check(); await expect(adopt).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`integration-approved-${width}.png`), fullPage: true });
+  await adopt.click(); await expect(panel.locator('.checkpoint-choice').first()).toContainText('部分采纳');
+  const candidatePath = '/api/repository-integration-queue/candidate-1';
+  const selection = { paths: [literalPath], expectedTargetVersion: version };
+  const validation = { ...selection, selectionDigest: selectionDigest(selection.paths) };
+  expect(posts(source)).toEqual([
+    { method: 'POST', path: `${candidatePath}/selection-preview`, body: selection },
+    { method: 'POST', path: `${candidatePath}/validate`, body: validation },
+    { method: 'POST', path: `${candidatePath}/adopt`, body: { ...validation, confirmReview: true, validationTaskId: 'validation-1' } },
+  ]);
+  expect(source.requests.some(item => item.path === `${candidatePath}/validation?selectionDigest=${validation.selectionDigest}`)).toBe(true);
+  expect(source.errors).toEqual([]);
+});
+
+test('改变已批准的选择立即清除确认，迟到的单选预览不能覆盖新组合', async ({ page }) => {
+  const { source, panel, files, validate, adopt } = await validationPanel(page, { previewStatus: 'APPROVED' });
+  await confirm(panel, 2).check(); await expect(adopt).toBeEnabled();
+  source.settings.previewStatus = 'NOT_RUN';
+  let release!: () => void;
+  source.queueGates.set(':SELECTION-1', new Promise<void>(resolve => { release = resolve; }));
+  await files.last().uncheck(); await expect(panel).toContainText('正在核对所选文件');
+  await expect(confirm(panel, 1)).toBeDisabled(); await expect(adopt).toBeDisabled();
+  await files.last().check(); await expect(validate).toBeEnabled();
+  release(); await expect.poll(() => source.returned).toContain(':SELECTION-1');
+  await expect(panel).not.toContainText('目标锁文件与本次所选依赖不一致');
+  await expect(confirm(panel, 2)).not.toBeChecked(); await expect(confirm(panel, 2)).toBeDisabled();
+  expect(posts(source).map(item => item.body.paths.length)).toEqual([1, 2]);
+});
+
+test('空选择清除旧验证，组合预览不一致后可重新选择', async ({ page }) => {
+  const { source, panel, files, validate, adopt } = await validationPanel(page);
+  source.settings.malformedPreview = (value: any) => ({ ...value, selectedPaths: [changes[1].path] });
+  await files.last().uncheck(); await expect(panel).toContainText('组合预览与当前选择不一致');
+  await expect(adopt).toBeDisabled(); await expect(validate).toHaveCount(0);
+  await files.first().uncheck(); await expect(confirm(panel, 0)).toBeDisabled();
+  source.settings.malformedPreview = undefined;
+  await files.last().check(); await expect(validate).toBeEnabled();
+  await expect(panel).not.toContainText('组合预览与当前选择不一致');
+  expect(posts(source).map(item => item.body.paths)).toEqual([[literalPath], [changes[1].path]]);
+});
+
+for (const status of ['FAILED', 'CANCELLED', 'UNKNOWN', 'INVALIDATED']) test(`组合验证 ${status} 时禁止写入并保留人工处理入口`, async ({ page }) => {
+  const { source, panel, files, validate, adopt } = await validationPanel(page, { validationStatus: status });
+  await validate.click();
+  if (status === 'CANCELLED') await panel.getByRole('button', { name: '取消组合验证' }).click();
+  const labels: Record<string, string> = { FAILED: '验证或复审未通过', CANCELLED: '已取消', UNKNOWN: '结果待核对', INVALIDATED: '证据已失效' };
+  await expect(panel.getByRole('region', { name: '组合验证与复审' })).toContainText(labels[status]);
+  await expect(confirm(panel, 2)).toBeDisabled(); await expect(adopt).toBeDisabled();
+  if (status === 'UNKNOWN') await expect(validate).toHaveCount(0);
+  else { await expect(files.first()).toBeEnabled(); await expect(validate).toBeEnabled(); }
+  expect(posts(source).map(item => item.path)).toEqual(['/api/repository-integration-queue/candidate-1/validate',
+    ...(status === 'CANCELLED' ? ['/api/tasks/validation-1/cancel'] : [])]);
+});
+
+test('原任务预算耗尽不可启动复审', async ({ page }) => {
+  const { source, panel, validate, adopt } = await validationPanel(page, {
+    malformedPreview: (value: any) => ({ ...value, validation: { ...value.validation, remainingCalls: 0 } }),
+  });
+  await expect(panel).toContainText('原任务预算已用完'); await expect(validate).toBeDisabled();
+  await expect(adopt).toBeDisabled(); expect(posts(source)).toEqual([]);
+});
+
+for (const invalid of ['selectionDigest', 'version', 'paths', 'review', 'taskId', 'commandCount']) test(`组合复审返回错误 ${invalid} 禁止采纳，轮询不重复派发`, async ({ page }) => {
+  const { source, panel, validate } = await validationPanel(page, {
+    alterValidation: (value: any, start: boolean) => start ? value : { ...value, [invalid]: invalid === 'selectionDigest' ? 'f'.repeat(64) : 'wrong' },
+  });
+  await validate.click(); await expect(panel).toContainText('组合验证回执与当前选择不一致');
+  await expect(confirm(panel, 2)).toHaveCount(0);
+  expect(posts(source).map(item => item.path)).toEqual(['/api/repository-integration-queue/candidate-1/validate']);
+});
+
+for (const invalid of ['selectionDigest', 'validationTaskId', 'version', 'verificationEvidenceIds', 'reviewEvidenceId', 'reviewAgentRunId', 'taskExecutionId', 'preparationOperationId']) test(`采纳结果的 ${invalid} 无效则清除确认并提示核对`, async ({ page }) => {
+  const { source, panel, adopt } = await validationPanel(page, { previewStatus: 'APPROVED',
+    alterAdoption: (value: any) => ({ ...value, combinationEvidence: { ...value.combinationEvidence, [invalid]: undefined } }),
+  });
+  await confirm(panel, 2).check(); await adopt.click();
+  await expect(panel).toContainText('采纳结果与已复审的组合版本不一致');
+  await expect(confirm(panel, 2)).toHaveCount(0);
+  expect(posts(source).map(item => item.path)).toEqual(['/api/repository-integration-queue/candidate-1/adopt']);
+});
 
 for (const width of [1440, 430]) test(`文件前态冲突保留诊断并允许采纳其他文件 ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 1100 }); const source = await fixture(page);
@@ -477,6 +622,30 @@ for (const width of [1440, 430]) test(`预览展示前序整合范围、语义�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath(`integration-semantic-warning-${width}.png`), fullPage: true });
   expect(posts(source)).toEqual([]); expect(source.errors).toEqual([]);
+});
+
+for (const [name, invalid] of Object.entries({
+  missingIssues: { semanticCoverage: { status: 'INSUFFICIENT_COVERAGE', checkedPairs: 0 } },
+  objectIssues: { semanticCoverage: { status: 'INSUFFICIENT_COVERAGE', checkedPairs: 0, issues: {} } },
+  emptyIssues: { semanticCoverage: { status: 'INSUFFICIENT_COVERAGE', checkedPairs: 1, issues: [] } },
+  invalidIssue: { semanticCoverage: { status: 'INSUFFICIENT_COVERAGE', checkedPairs: 0, issues: [{ path: 'x', status: 'x', reason: {} }] } },
+  impossibleCoverage: { semanticCoverage: { status: 'CHECKED', checkedPairs: 0, issues: [] } },
+  negativeCount: { semanticCoverage: { status: 'NOT_APPLICABLE', checkedPairs: -1, issues: [] } },
+  invalidDigest: { selectionDigest: 'mismatch' },
+  duplicatePredecessors: { predecessorAttemptIds: ['prev', 'prev'] },
+  invalidScope: { evidenceScope: { originalAcceptanceVersion: {} } },
+})) test(`异常语义核对或证据字段 ${name} 禁止采纳且面板可恢复`, async ({ page }) => {
+  const source = await fixture(page);
+  source.settings.malformedPreview = (value: unknown) => Object.assign({}, value, invalid);
+  const panel = await open(page);
+  await panel.locator('.checkpoint-choice').first().click();
+  await expect(panel.getByRole('alert')).toContainText('预览与所选队列项不一致');
+  await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toHaveCount(0);
+  source.settings.malformedPreview = undefined;
+  await inspect(panel);
+  await expect(confirm(panel, 2)).not.toBeChecked();
+  expect(posts(source)).toEqual([]);
+  expect(source.errors).toEqual([]);
 });
 
 for (const bad of ['predecessor-attempt', 'semantic-warning']) test(`预览新增字段 ${bad} 格式无效时拒绝采纳`, async ({ page }) => {

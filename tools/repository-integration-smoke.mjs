@@ -11,7 +11,8 @@ import { javaHome } from './java-runtime.mjs';
 import { inspectModel, zipEntry } from './team-smoke-fixture.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url))), windows = process.platform === 'win32';
-const modules = createRequire(join(root, 'web/package.json')), { chromium, expect } = modules('@playwright/test');
+const modules = createRequire(join(root, 'web/package.json')), { chromium, expect: browserExpect } = modules('@playwright/test');
+const expect = browserExpect.configure({ timeout: windows ? 125000 : 30000 });
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version, javaRoot = javaHome(root);
 const java = join(javaRoot, 'bin', windows ? 'java.exe' : 'java'), originalJar = join(root, `core/target/agent-workbench-core-${version}.jar`);
 mkdirSync(join(root, '.runtime'), { recursive: true });
@@ -40,15 +41,17 @@ function redactEvidence(value) {
 const save = (name, value) => writeFileSync(join(evidence, name), JSON.stringify(redactEvidence(value), null, 2) + '\n', { flag: 'wx' });
 const pass = name => { checks.push({ name, status: 'passed', at: new Date().toISOString() }); console.log(`PASS ${name}`); };
 const wait = milliseconds => new Promise(done => setTimeout(done, milliseconds));
-async function until(name, action, timeout = 120000) {
+const taskDeadline = windows ? 600000 : 240000;
+const requestDeadline = path => path.endsWith('/adopt') ? 300000 : 120000;
+async function until(name, action, timeout = 120000, interval = 100) {
   const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) { const value = await action(); if (value) return value; await wait(100); }
+  while (Date.now() < deadline) { const value = await action(); if (value) return value; await wait(interval); }
   throw new Error(`${name} did not complete within its bounded deadline`);
 }
 async function api(path, body, expected = 200) {
   const startedAt = new Date().toISOString(), method = body === undefined ? 'GET' : 'POST';
   const response = await fetch(`${baseUrl}/api${path}`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30000) });
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(requestDeadline(path)) });
   const text = await response.text(); let value; try { value = JSON.parse(text); } catch { value = redact(text); }
   apiCalls.push({ startedAt, path, method, ...(body === undefined ? {} : { body }), status: response.status, response: value });
   assert.equal(response.status, expected, `${path}: HTTP ${response.status}: ${redact(text.slice(0, 500))}`); return value;
@@ -102,7 +105,7 @@ async function settled(taskId) {
     const [task, executions] = await Promise.all([api(`/tasks/${taskId}`), api(`/tasks/${taskId}/task-executions?limit=100`)]);
     if (['FAILED', 'UNKNOWN', 'CANCELLED', 'WAITING_INPUT'].includes(task.state)) throw new Error(`Unexpected original task state ${task.state}: ${redact(task.error || '')}`);
     return task.state === 'AWAITING_ACCEPTANCE' && executions.executions[0]?.endedAt ? facts(taskId) : null;
-  });
+  }, taskDeadline, 900);
 }
 async function startCore() {
   const number = cores.length + 1, args = ['-Dfile.encoding=UTF-8', `-Djdk.net.unixdomain.tmpdir=${nioDirectory}`,
@@ -134,6 +137,65 @@ async function stopCore(core) {
 const queue = bindingId => api(`/repository-integration-queue?bindingId=${encodeURIComponent(bindingId)}`);
 const preview = candidate => api(`/repository-integration-queue/${candidate.id}/preview`);
 const adoptBody = (candidate, paths) => ({ expectedTargetVersion: candidate.targetSnapshot.source.version, paths, confirmReview: true });
+const selectionBody = (candidate, paths) => ({ expectedTargetVersion: candidate.targetSnapshot.source.version, paths });
+const validationBody = selection => ({ ...selectionBody(selection.candidate, selection.selectedPaths), selectionDigest: selection.selectionDigest });
+const confirmedBody = (candidate, validation) => ({ ...adoptBody(candidate, validation.paths), selectionDigest: validation.selectionDigest, validationTaskId: validation.taskId });
+const integrationPath = candidate => `/repository-integration-queue/${candidate.id}`;
+async function waitForValidation(candidate, started, expected) {
+  const receipt = await until('Original combination validation execution settlement', async () => {
+    const value = await api(`${integrationPath(candidate)}/validation?selectionDigest=${started.selectionDigest}`);
+    assert.equal(value.taskId, started.taskId);
+    assert.equal(value.selectionDigest, started.selectionDigest);
+    if (['RUNNING', 'QUEUED'].includes(value.status)) return null;
+    return value;
+  }, taskDeadline, 900);
+  const current = await facts(receipt.taskId);
+  assert.equal(receipt.status, expected, JSON.stringify(receipt));
+  assert.equal(current.task.integrationValidation.parentTaskId, candidate.taskId);
+  assert.equal(current.task.integrationValidation.candidateId, candidate.id);
+  assert.equal(current.task.integrationValidation.selectionDigest, receipt.selectionDigest);
+  assert.deepEqual(current.task.integrationValidation.paths, receipt.paths);
+  assert.equal(current.task.workspaceOwnership.strategy, 'CLONE');
+  assert.notEqual(current.task.workspace, source);
+  assert.equal(current.task.preparedIntegrationVersion, receipt.version);
+  assert.equal(current.task.verification.version, receipt.version);
+  assert.ok(current.executions[0].endedAt);
+  assert.equal(current.executions[0].state, expected === 'APPROVED' ? 'SUCCEEDED' : 'FAILED');
+  const check = current.task.evidence.find(item => item.kind === 'VERIFICATION' && item.command === 'node verify.mjs');
+  assert.ok(check);
+  assert.equal(check.executorPid, currentCore.worker.pid);
+  if (expected === 'APPROVED') {
+    const review = current.task.evidence.find(item => item.kind === 'REVIEW');
+    assert.equal(current.task.review.version, receipt.version);
+    assert.equal(current.task.review.status, 'APPROVED');
+    assert.equal(review.independent, true);
+    assert.notEqual(review.reviewWorkspace, current.task.workspace);
+    assert.equal(review.version, receipt.version);
+    assert.equal(check.status, 'PASSED');
+    const nodeReceipt = JSON.parse(check.output.match(/INTEGRATION_NODE_VERIFIED (\{[^\r\n]+\})/)[1]);
+    assert.equal(nodeReceipt.appSha256, digest(resultApp('CLONE')));
+    assert.equal(nodeReceipt.secondSha256, digest(receipt.paths.includes('second.txt') ? resultSecond('CLONE') : beforeSecond));
+    assert.equal(current.requests.length, 3);
+    assert.ok(current.requests.every(value => value.state === 'SUCCEEDED' && value.executorPid === currentCore.worker.pid));
+  } else {
+    assert.equal(check.status, 'FAILED');
+    assert.equal(current.task.evidence.some(item => item.kind === 'REVIEW'), false);
+    assert.deepEqual(current.requests, []);
+  }
+  assert.equal(receipt.usedCalls, current.requests.length);
+  save(`validation-${receipt.taskId}.json`, { receipt, current });
+  return receipt;
+}
+function checkAdoptedVersion(result, receipt) {
+  assert.equal(result.revalidation, 'PASSED');
+  assert.equal(result.target.version, receipt.version);
+  assert.equal(result.target.snapshot.source.version, receipt.version);
+  assert.equal(result.selectionDigest, receipt.selectionDigest);
+  assert.equal(result.combinationEvidence.validationTaskId, receipt.taskId);
+  assert.equal(result.combinationEvidence.version, receipt.version);
+  assert.equal(result.combinationEvidence.selectionDigest, receipt.selectionDigest);
+  assert.equal(result.combinationEvidence.preparationOperationId, latestFacts.get(receipt.taskId).task.integrationPreparationId);
+}
 async function filePreview(candidate, path, strategy) {
   const value = await api(`/repository-integration-queue/${candidate.id}/files?path=${encodeURIComponent(path)}`), before = path === 'app.txt' ? beforeApp : beforeSecond, after = path === 'app.txt' ? resultApp(strategy) : resultSecond(strategy);
   assert.equal(value.candidateId, candidate.id); assert.equal(value.path, path);
@@ -175,6 +237,21 @@ async function archive(taskId, name, expectedCandidate) {
   if (candidate.state === 'ADOPTED') {
     assert.equal(integrations.attempts.length, 2); assert.ok(integrations.attempts.every(value => value.state === 'APPLIED'));
     assert.deepEqual(integrations.attempts.flatMap(value => value.writtenPaths).sort(), ['app.txt', 'second.txt']);
+    assert.deepEqual(integrations.validations.map(item => item.summary.status), ['FAILED', 'APPROVED', 'APPROVED']);
+    for (const attempt of integrations.attempts) {
+      const proof = attempt.combinationEvidence;
+      const validation = integrations.validations.find(item => item.summary.taskId === proof.validationTaskId);
+      assert.equal(validation.summary.status, 'APPROVED');
+      assert.equal(validation.taskExecutionId, proof.taskExecutionId);
+      assert.equal(validation.selection.selectionDigest, attempt.selectionDigest);
+      assert.deepEqual(validation.selection.paths, attempt.paths);
+      assert.equal(validation.summary.version, attempt.result.version);
+      assert.equal(proof.version, attempt.result.version);
+      assert.deepEqual(validation.evidence.filter(item => item.kind === 'VERIFICATION').map(item => item.id), proof.verificationEvidenceIds);
+      const review = validation.evidence.find(item => item.kind === 'REVIEW' && item.independent);
+      assert.equal(review.id, proof.reviewEvidenceId);
+      assert.equal(review.agentRunId, proof.reviewAgentRunId);
+    }
   } else assert.deepEqual(integrations.attempts, []);
   save(`${name}-verification.json`, { bytes: bytes.length, sha256: digest(bytes), task, integrations, checkpointReferences: [candidate.baselineCheckpoint, candidate.resultCheckpoint], processObservations: observations.length });
   return { task, integrations, checkpoints };
@@ -185,7 +262,16 @@ const model = createServer(async (request, response) => {
   try {
     const chunks = []; for await (const chunk of request) chunks.push(chunk); const bytes = Buffer.concat(chunks), body = JSON.parse(bytes), { prompt, results, names } = inspectModel(body);
     assert.equal(request.url, '/v1/chat/completions'); assert.equal(request.headers.authorization, `Bearer ${credential}`); assert.equal(body.model, 'integration-local-protocol');
-    const marker = [...tasks.keys()].find(value => prompt.includes(value)); assert.ok(marker); const { id: taskId, strategy } = tasks.get(marker), current = await facts(taskId);
+    const marker = [...tasks.keys()].find(value => prompt.includes(value)); assert.ok(marker);
+    const { id: parentId, strategy } = tasks.get(marker);
+    let taskId = parentId;
+    if (prompt.includes('这是仓库整合的独立复审')) {
+      const running = (await api('/state')).tasks.filter(task => task.integrationValidation?.parentTaskId === parentId && ['RUNNING', 'WAITING_RESOURCE'].includes(task.state));
+      assert.equal(running.length, 1);
+      taskId = running[0].id;
+      assert.ok(prompt.includes(running[0].integrationValidation.selectionDigest));
+    }
+    const current = await facts(taskId);
     const original = current.requests.find(value => value.state === 'DISPATCHING' && value.inputDigest === digest(bytes)); assert.ok(original, 'Original request must persist before HTTP dispatch');
     assert.equal(original.executorPid, currentCore.worker.pid); assert.equal(original.processStartedAt, currentCore.worker.processStartedAt);
     assert.equal(original.taskExecutionId, current.task.taskExecutionId); assert.equal(original.dispatchActionId, current.task.dispatchActionId);
@@ -213,10 +299,13 @@ const model = createServer(async (request, response) => {
     } else if (stage === 'REVIEW') {
       assert.ok(!names.includes('write_file') && !names.includes('run_command'), 'Independent review cannot write or run commands');
       const review = current.runs.find(value => value.id === original.agentRunId); assert.ok(review); assert.notEqual(dirname(review.workspace), dirname(current.task.workspace));
-      assert.equal(readFileSync(join(review.workspace, 'app.txt'), 'utf8'), resultApp(strategy)); assert.equal(readFileSync(join(review.workspace, 'second.txt'), 'utf8'), resultSecond(strategy));
+      const paths = current.task.integrationValidation?.paths;
+      const expectedSecond = paths && !paths.includes('second.txt') ? beforeSecond : resultSecond(strategy);
+      assert.equal(readFileSync(join(review.workspace, 'app.txt'), 'utf8'), resultApp(strategy));
+      assert.equal(readFileSync(join(review.workspace, 'second.txt'), 'utf8'), expectedSecond);
       if (!results.length) message = tool('read_file', 'app.txt');
       else if (results.length === 1) { assert.equal(JSON.parse(results[0].content).content, resultApp(strategy)); message = tool('read_file', 'second.txt'); }
-      else { assert.equal(results.length, 2); assert.equal(JSON.parse(results[1].content).content, resultSecond(strategy)); message = { role: 'assistant', content: '{"approved":true,"issues":[],"summary":"Read both result files from the actual independent review copy."}' }; }
+      else { assert.equal(results.length, 2); assert.equal(JSON.parse(results[1].content).content, expectedSecond); message = { role: 'assistant', content: '{"approved":true,"issues":[],"summary":"Read both result files from the actual independent review copy."}' }; }
     }
     response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ id: `integration-response-${calls.length}`, model: body.model,
       choices: [{ message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5 } }));
@@ -228,7 +317,7 @@ const web = createServer(async (request, response) => {
     if (path.startsWith('/service/api/')) {
       const chunks = []; for await (const chunk of request) chunks.push(chunk); const body = Buffer.concat(chunks);
       const upstream = await fetch(`${baseUrl}${request.url.slice('/service'.length)}`, { method: request.method, headers: { Authorization: request.headers.authorization || '', 'Content-Type': 'application/json' },
-        ...(!['GET', 'HEAD'].includes(request.method) ? { body } : {}), signal: AbortSignal.timeout(30000) });
+        ...(!['GET', 'HEAD'].includes(request.method) ? { body } : {}), signal: AbortSignal.timeout(requestDeadline(path)) });
       const content = Buffer.from(await upstream.arrayBuffer());
       if (request.method === 'POST') browserMutations.push({ path: request.url, body: JSON.parse(body), status: upstream.status, response: JSON.parse(content) });
       response.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' }); response.end(content); return;
@@ -260,11 +349,11 @@ try {
     modelScope: 'DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION', schedulerParallelism: 2, schedulerMaxPoolSize: 2,
     sourceBaseCommit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, windowsHide: true, encoding: 'utf8' }).trim(),
     fixtureClassesCompiledOnce: true, fixtureClasses: readdirSync(classes, { recursive: true }).filter(file => file.endsWith('.class')).map(file => ({ file: file.replaceAll('\\', '/'), sha256: digest(readFileSync(join(classes, file))) })),
-    productionClasses: ['dev/agentworkbench/RepositoryIntegrationQueue.class', 'dev/agentworkbench/RepositoryIntegrationFiles.class', 'dev/agentworkbench/WorkbenchController.class', 'dev/agentworkbench/WorkerProcessMain.class', 'dev/agentworkbench/runtime/WorkspaceRuntime.class']
+    productionClasses: ['dev/agentworkbench/RepositoryIntegrationQueue.class', 'dev/agentworkbench/RepositoryIntegrationValidation.class', 'dev/agentworkbench/RepositoryIntegrationFiles.class', 'dev/agentworkbench/WorkbenchController.class', 'dev/agentworkbench/WorkerProcessMain.class', 'dev/agentworkbench/runtime/WorkspaceRuntime.class']
       .map(file => ({ file, sha256: digest(zipEntry(readFileSync(jar), `BOOT-INF/classes/${file}`)) })), processCoverage: 'ORIGINAL_CORES_WORKERS_AND_COMPLETE_EXPORTED_TASK_OBSERVATIONS; CORE_PREVIEW_GIT_PROCESSES_NOT_PERSISTED_IN_WORKER_LEDGER' });
   phase = 'real dirty source'; mkdirSync(source); writeFileSync(join(source, '.gitattributes'), '* -text\n');
   writeFileSync(join(source, 'app.txt'), originalApp); writeFileSync(join(source, 'second.txt'), beforeSecond);
-  writeFileSync(join(source, 'verify.mjs'), `import assert from 'node:assert/strict';\nimport {readFileSync} from 'node:fs';\nimport {createHash} from 'node:crypto';\nassert.equal(process.env.WORKBENCH_TOKEN,undefined);\nconst app=readFileSync('app.txt','utf8'),second=readFileSync('second.txt','utf8');\nconst valid=app===${JSON.stringify(beforeApp)}&&second===${JSON.stringify(beforeSecond)}||${JSON.stringify(['CLONE', 'WORKTREE'].map(strategy => [resultApp(strategy), resultSecond(strategy)]))}.some(pair=>app===pair[0]&&second===pair[1]);\nassert.equal(valid,true,'Both actual files must match the same baseline or implementation');\nconsole.log('INTEGRATION_NODE_VERIFIED '+JSON.stringify({pid:process.pid,parentPid:process.ppid,appSha256:createHash('sha256').update(app).digest('hex'),secondSha256:createHash('sha256').update(second).digest('hex')}));\n`);
+  writeFileSync(join(source, 'verify.mjs'), `import assert from 'node:assert/strict';\nimport {readFileSync} from 'node:fs';\nimport {createHash} from 'node:crypto';\nassert.equal(process.env.WORKBENCH_TOKEN,undefined);\nconst app=readFileSync('app.txt','utf8'),second=readFileSync('second.txt','utf8');\nconst valid=app===${JSON.stringify(beforeApp)}&&second===${JSON.stringify(beforeSecond)}||app===${JSON.stringify(resultApp('CLONE'))}&&second===${JSON.stringify(beforeSecond)}||${JSON.stringify(['CLONE', 'WORKTREE'].map(strategy => [resultApp(strategy), resultSecond(strategy)]))}.some(pair=>app===pair[0]&&second===pair[1]);\nassert.equal(valid,true,'second.txt must follow app.txt and both updates must use the same implementation');\nconsole.log('INTEGRATION_NODE_VERIFIED '+JSON.stringify({pid:process.pid,parentPid:process.ppid,appSha256:createHash('sha256').update(app).digest('hex'),secondSha256:createHash('sha256').update(second).digest('hex')}));\n`);
   git(source, 'init', '--initial-branch=main'); git(source, 'config', 'user.name', 'Integration fixture'); git(source, 'config', 'user.email', 'integration@example.invalid'); git(source, 'add', '.'); git(source, 'commit', '-m', 'original integration fixture');
   writeFileSync(join(source, 'app.txt'), stagedApp); git(source, 'add', 'app.txt'); writeFileSync(join(source, 'app.txt'), beforeApp); writeFileSync(join(source, 'user-note.txt'), userNote);
   sourceBefore = treeFacts(source); rawIndex = readFileSync(join(source, '.git/index')); stagedPatch = git(source, 'diff', '--cached', '--binary');
@@ -278,7 +367,7 @@ try {
     const available = await api(`/repository-bindings/${project.repositoryBindingId}/workspace-options`), marker = `REPOSITORY_INTEGRATION_${strategy}`;
     const task = await api('/tasks', { projectId: project.id, routeId: route.id, title: `真实整合 ${strategy}`, goal: marker, mode: 'LEAD', includeChanges: true,
       workspaceSelection: { strategy, ref: 'HEAD', expectedHead: available.source.head, sourceVersion: available.source.version, sourceIndex: available.source.index },
-      contract: { scope: ['**'], acceptance: ['Read and change both actual files; preserve original staged, unstaged and untracked source until explicit adoption'], commands: ['node verify.mjs'] }, budget: { maxCalls: 24, reserveCalls: 6 } });
+      contract: { scope: ['**'], acceptance: ['Read and change both actual files, app.txt can land first but second.txt requires the matching app.txt; preserve original staged, unstaged and untracked source until explicit adoption'], commands: ['node verify.mjs'], reviewFiles: ['app.txt', 'second.txt'] }, budget: { maxCalls: 24, reserveCalls: 6 } });
     tasks.set(marker, { id: task.id, strategy }); await api(`/tasks/${task.id}/approve`, {});
     const current = await settled(task.id); completed.push(current); save(`${strategy}-original-completed.json`, current);
     assert.equal(current.task.workspaceOwnership.strategy, strategy); assert.equal(current.task.workspaceSelection.includeChanges, true); assert.equal(current.executions[0].state, 'SUCCEEDED'); assert.ok(current.executions[0].endedAt);
@@ -305,16 +394,30 @@ try {
   const secondPage = await api(`/repository-integration-queue?bindingId=${project.repositoryBindingId}&limit=1&after=${firstPage.nextPosition}`); assert.equal(secondPage.hasMore, false); assert.equal(secondPage.candidates[0].id, secondCandidate.id);
   const blocked = await preview(secondCandidate); assert.equal(blocked.blockerCandidateId, firstCandidate.id); assert.equal(blocked.canAdopt, false);
   await api(`/repository-integration-queue/${secondCandidate.id}/adopt`, adoptBody(secondCandidate, ['app.txt']), 409); preservedSource();
-  const ready = await preview(firstCandidate); assert.equal(ready.state, 'READY'); assert.equal(ready.canAdopt, true); assert.equal(ready.codeBlockAdoption, 'UNSUPPORTED');
+  const ready = await preview(firstCandidate); assert.equal(ready.state, 'READY'); assert.equal(ready.canAdopt, false); assert.equal(ready.codeBlockAdoption, 'UNSUPPORTED');
+  assert.equal(ready.canSelect, true); assert.equal(ready.combinationValidation, 'REQUIRED'); assert.equal(ready.validation.status, 'NOT_RUN');
+  const firstPath = integrationPath(firstCandidate);
+  await api(`${firstPath}/adopt`, adoptBody(firstCandidate, ['app.txt']), 409);
   const unauthorized = await fetch(`${baseUrl}/api/repository-integration-queue?bindingId=${project.repositoryBindingId}`, { signal: AbortSignal.timeout(15000) }); assert.equal(unauthorized.status, 401);
   const invalidSelections = [];
   for (const paths of [null, []]) { invalidSelections.push(await api(`/repository-integration-queue/${firstCandidate.id}/adopt`, adoptBody(firstCandidate, paths), 400)); preservedSource(); }
   assert.deepEqual((await queue(project.repositoryBindingId)).candidates, candidates); save('queue-pagination-and-rejected-selections.json', { firstPage, secondPage, blocked, ready, invalidSelections, sourceAfter: preservedSource() });
   pass('Real persisted positions, queue head, authenticated reads and explicit null/empty selections rejected later or unintended writes');
+  phase = 'reject a partial update with a missing prerequisite';
+  const reversed = await api(`${firstPath}/selection-preview`, selectionBody(firstCandidate, ['second.txt']));
+  assert.notEqual(reversed.selectionDigest, ready.selectionDigest);
+  await api(`${firstPath}/validate`, { ...validationBody(reversed), selectionDigest: ready.selectionDigest }, 409);
+  const failedStart = await api(`${firstPath}/validate`, validationBody(reversed));
+  const failed = await waitForValidation(firstCandidate, failedStart, 'FAILED');
+  await api(`${firstPath}/adopt`, confirmedBody(firstCandidate, failed), 409);
+  assert.equal(failed.remainingCalls, ready.validation.remainingCalls);
+  preservedSource();
+  pass('Missing prerequisite failed the original command in an isolated clone without running a reviewer or changing the source');
   phase = 'production browser archived preview'; await new Promise(done => web.listen(0, '127.0.0.1', done)); const webUrl = `http://127.0.0.1:${web.address().port}`;
   assert.equal((await (await fetch(`${webUrl}/__integration_frozen_build__`)).json()).proof, proof);
   browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : windows ? { channel: 'msedge' } : {}) });
   page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }); page.on('pageerror', error => pageErrors.push(redact(error.message)));
+  page.setDefaultTimeout(125000);
   await page.goto(webUrl); await page.getByRole('button', { name: '连接设置', exact: true }).click(); await page.getByLabel('访问令牌', { exact: true }).fill(token);
   await page.getByRole('button', { name: '连接并验证', exact: true }).click(); await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: '研发任务', exact: true }).click(); await page.getByRole('button', { name: /^真实整合 CLONE/ }).click(); await page.getByRole('button', { name: '仓库整合', exact: true }).click();
@@ -330,11 +433,35 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await page.screenshot({ path: join(evidence, `integration-production-preview-${width}.png`), fullPage: true, animations: 'disabled' });
   }
   preservedSource(); pass('Frozen production Web displayed actual Jar queue blocking and literal archived before/after file bytes at 1440 and 430 pixels');
-  phase = 'production browser partial adoption'; await panel.locator('.integration-paths input').nth(1).uncheck();
-  const confirmation = panel.getByRole('checkbox', { name: /确认将所选 1 个文件采纳到原项目/ }); await expect(confirmation).not.toBeChecked(); await confirmation.check();
-  const adoptionResponse = page.waitForResponse(response => response.url().endsWith(`/repository-integration-queue/${firstCandidate.id}/adopt`) && response.request().method() === 'POST');
+  phase = 'production browser partial validation and adoption';
+  const files = panel.locator('.integration-paths input');
+  await expect(files.nth(1)).toBeChecked(); await expect(files.first()).not.toBeChecked();
+  await files.nth(1).uncheck();
+  const previewResponse = page.waitForResponse(response => response.url().endsWith(`${firstPath}/selection-preview`));
+  await files.first().check();
+  const selected = await (await previewResponse).json();
+  assert.deepEqual(selected.selectedPaths, ['app.txt']); assert.equal(selected.canAdopt, false);
+  assert.notEqual(selected.selectionDigest, reversed.selectionDigest);
+  const confirmation = panel.getByRole('checkbox', { name: /确认将所选 1 个文件采纳到原项目/ });
+  await expect(confirmation).not.toBeChecked(); await expect(confirmation).toBeDisabled();
+  const validationResponse = page.waitForResponse(response => response.url().endsWith(`${firstPath}/validate`));
+  await panel.getByRole('button', { name: '验证所选组合并独立复审' }).click();
+  const validationStart = await (await validationResponse).json();
+  assert.equal(validationStart.selectionDigest, selected.selectionDigest);
+  assert.equal((await api(`${firstPath}/validate`, validationBody(selected))).taskId, validationStart.taskId);
+  const approved = await waitForValidation(firstCandidate, validationStart, 'APPROVED');
+  await expect(panel).toContainText('验证与独立复审通过', { timeout: 30000 });
+  await expect(confirmation).toBeEnabled();
+  assert.equal(approved.remainingCalls, ready.validation.remainingCalls - 3);
+  assert.equal((await api(`${firstPath}/validate`, validationBody(selected))).taskId, approved.taskId);
+  await api(`${firstPath}/adopt`, { ...confirmedBody(firstCandidate, approved), paths: ['second.txt'] }, 409);
+  await api(`${firstPath}/adopt`, { ...confirmedBody(firstCandidate, approved), validationTaskId: failed.taskId }, 409);
+  preservedSource();
+  await confirmation.check();
+  const adoptionResponse = page.waitForResponse(response => response.url().endsWith(`${firstPath}/adopt`) && response.request().method() === 'POST', { timeout: 305000 });
   await panel.getByRole('button', { name: '采纳选中文件', exact: true }).click(); const actualResponse = await adoptionResponse; assert.equal(actualResponse.status(), 200);
-  assert.deepEqual(actualResponse.request().postDataJSON(), adoptBody(firstCandidate, ['app.txt'])); const partial = await actualResponse.json(); assert.equal(partial.state, 'PARTIALLY_ADOPTED');
+  assert.deepEqual(actualResponse.request().postDataJSON(), confirmedBody(firstCandidate, approved)); const partial = await actualResponse.json(); assert.equal(partial.state, 'PARTIALLY_ADOPTED');
+  checkAdoptedVersion(partial, approved);
   await expect(firstChoice).toContainText('部分采纳'); assert.equal(readFileSync(join(source, 'app.txt'), 'utf8'), resultApp('CLONE')); assert.equal(readFileSync(join(source, 'second.txt'), 'utf8'), beforeSecond);
   const sourcePartial = preservedSource(['app.txt']); assert.deepEqual(partial.candidate.adoptedPaths, ['app.txt']); assert.deepEqual(partial.candidate.remainingPaths, ['second.txt']);
   await firstChoice.click(); await expect(panel).toContainText('此前已采纳 1 个文件'); await expect(panel.locator('.integration-paths code')).toHaveText(['second.txt']);
@@ -342,8 +469,21 @@ try {
   for (const width of [1440, 430]) { await page.setViewportSize({ width, height: 1100 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await page.screenshot({ path: join(evidence, `integration-production-partial-${width}.png`), fullPage: true, animations: 'disabled' }); }
   save('actual-browser-partial-adoption.json', { response: partial, sourceBefore, sourcePartial, rawIndexPreserved: true, stagedPatchPreserved: true });
   pass('Actual browser partial adoption wrote only app.txt and preserved raw index, staged content, HEAD, branch, refs, config, second.txt and user note');
-  phase = 'remaining adoption and stale successor'; const remaining = await preview(partial.candidate); assert.equal(remaining.canAdopt, true); assert.equal(remaining.blockerCandidateId, '');
-  const adopted = await api(`/repository-integration-queue/${firstCandidate.id}/adopt`, adoptBody(remaining.candidate, ['second.txt'])); assert.equal(adopted.state, 'ADOPTED'); assert.equal(adopted.revalidation, 'REQUIRED');
+  phase = 'remaining adoption and stale successor'; const remaining = await preview(partial.candidate); assert.equal(remaining.canAdopt, false); assert.equal(remaining.blockerCandidateId, '');
+  assert.equal(remaining.validation.status, 'NOT_RUN'); assert.deepEqual(remaining.selectedPaths, ['second.txt']);
+  assert.notEqual(remaining.selectionDigest, reversed.selectionDigest);
+  assert.equal(remaining.currentTarget.source.version, approved.version);
+  await api(`${firstPath}/adopt`, confirmedBody(remaining.candidate, failed), 409);
+  const secondStart = await api(`${firstPath}/validate`, validationBody(remaining));
+  const finalApproval = await waitForValidation(remaining.candidate, secondStart, 'APPROVED');
+  assert.equal(finalApproval.remainingCalls, approved.remainingCalls - 3);
+  assert.notEqual(finalApproval.version, approved.version);
+  assert.deepEqual(treeFacts(source), sourcePartial);
+  const adopted = await api(`${firstPath}/adopt`, confirmedBody(remaining.candidate, finalApproval)); assert.equal(adopted.state, 'ADOPTED');
+  checkAdoptedVersion(adopted, finalApproval);
+  const originalTask = await api(`/tasks/${firstCandidate.taskId}`);
+  assert.equal(originalTask.budget.usedCalls, completed[0].task.budget.usedCalls + 6);
+  for (const key of ['version', 'verification', 'review', 'evidence']) assert.deepEqual(originalTask[key], completed[0].task[key]);
   assert.equal(readFileSync(join(source, 'app.txt'), 'utf8'), resultApp('CLONE')); assert.equal(readFileSync(join(source, 'second.txt'), 'utf8'), resultSecond('CLONE')); const sourceAdopted = preservedSource(['app.txt', 'second.txt']);
   const stale = await preview(secondCandidate); assert.equal(stale.state, 'STALE'); assert.equal(stale.canAdopt, false); assert.ok(stale.conflicts.length); assert.equal(stale.blockerCandidateId, '');
   await api(`/repository-integration-queue/${secondCandidate.id}/adopt`, adoptBody(secondCandidate, ['app.txt']), 409); assert.deepEqual(treeFacts(source), sourceAdopted);
@@ -351,7 +491,12 @@ try {
   await expect(panel.getByRole('button', { name: '采纳选中文件', exact: true })).toBeDisabled();
   for (const width of [1440, 430]) { await page.setViewportSize({ width, height: 1100 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await page.screenshot({ path: join(evidence, `integration-production-stale-${width}.png`), fullPage: true, animations: 'disabled' }); }
   const frozenFilesAfterSourceWrite = await filePreview(secondCandidate, 'app.txt', 'WORKTREE'); save('actual-adoption-and-stale-successor.json', { adopted, stale, sourceAdopted, archivedPreviewAfterTargetWrite: frozenFilesAfterSourceWrite });
-  assert.deepEqual(browserMutations.filter(value => value.path.includes('/repository-integration-queue/')).map(value => ({ path: value.path, body: value.body, status: value.status })), [{ path: `/service/api/repository-integration-queue/${firstCandidate.id}/adopt`, body: adoptBody(firstCandidate, ['app.txt']), status: 200 }]);
+  const browserPath = `/service/api${firstPath}`;
+  assert.deepEqual(browserMutations.filter(value => value.path.includes('/repository-integration-queue/')).map(value => ({ path: value.path, body: value.body, status: value.status })), [
+    { path: `${browserPath}/selection-preview`, body: selectionBody(firstCandidate, ['app.txt']), status: 200 },
+    { path: `${browserPath}/validate`, body: validationBody(selected), status: 200 },
+    { path: `${browserPath}/adopt`, body: confirmedBody(firstCandidate, approved), status: 200 }
+  ]);
   pass('Remaining file adoption completed the first candidate, preserved staging, required new combination verification and persistently rejected the now-stale second candidate');
   const queueBeforeRestart = await queue(project.repositoryBindingId); const callsBeforeRestart = calls.length;
   await archive(completed[0].task.id, 'CLONE-before-restart-delivery', adopted.candidate); await archive(completed[1].task.id, 'WORKTREE-before-restart-delivery', stale.candidate);
@@ -372,7 +517,7 @@ try {
     sources, sourcesUnchanged: true, webFiles, assetsUnchanged: true, frozenBuildServed: true, serverOwnedByRunner: true, reusedServer: false, browserVersion: modules('@playwright/test/package.json').version,
     modelCalls: calls.length, modelErrors, pageErrors, taskIds: completed.map(value => value.task.id), candidateIds: candidates.map(value => value.id), originalProcessIdentities: identities.size,
     productionEntry: 'JarLauncher', fixture: 'ACTUAL_FINAL_JAR_ORIGINAL_INDEPENDENT_WORKER_REAL_DIRTY_GIT_CLONE_WORKTREE_AND_PRODUCTION_WEB',
-    modelScope: 'DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION', combinationVerification: 'REQUIRED_NOT_IMPLEMENTED_BY_QUEUE; TASK_EVIDENCE_REMAINS_BOUND_TO_TASK_WORKSPACE',
+    modelScope: 'DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION', combinationVerification: 'FAILED_REVERSE_ORDER_AND_TWO_DISTINCT_APPROVED_COMBINATIONS_WITH_MATCHING_WRITE_RECEIPTS',
     processCoverage: 'ORIGINAL_CORES_WORKERS_AND_COMPLETE_EXPORTED_TASK_OBSERVATIONS; CORE_PREVIEW_GIT_PROCESSES_NOT_PERSISTED_IN_WORKER_LEDGER' };
 } catch (error) {
   report = { recordedAt: new Date().toISOString(), platform: process.platform, version, status: 'failed', phase, error: redact(error.message), stack: redact(error.stack || ''),

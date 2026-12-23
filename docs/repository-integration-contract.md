@@ -1,6 +1,6 @@
-# 仓库整合队列契约（alpha.83）
+# 仓库整合队列契约（alpha.84）
 
-本文件描述当前首版行为，不改变[产品计划书 1.2](多Agent智能研发工作台计划书.md)第 10.3 节的完整验收标准。当前能力支持已验收任务成果的原项目预览、顺序控制和按文件显式采纳；它不完成组合版本的自动验证、独立复审或所有语义冲突判断。
+已验收任务进入原仓库的整合队列。用户选择文件后，Worker 在独立副本中组合最新目标与所选成果，运行原完成约定的必要命令，再交给独立审查会话。用户确认后，平台将同一版本写入目标工作树。[产品计划书 1.2 第 10.3 节](多Agent智能研发工作台计划书.md)
 
 ## 注册和来源
 
@@ -20,13 +20,16 @@
 | --- | --- |
 | `GET /api/repository-integration-queue?bindingId=…&after=0&limit=50` | 按绑定读取同一物理仓库的候选页，返回队列键、候选、总数和位置游标。 |
 | `GET /api/repository-integration-queue/{id}/preview` | 重新检查授权、仓库完整快照、队首资格和文件可应用性。 |
+| `POST /api/repository-integration-queue/{id}/selection-preview` | 按当前选择重新计算配对文件语义、证据适用范围与选择摘要。 |
+| `POST /api/repository-integration-queue/{id}/validate` | 按摘要发起独立组合验证，返回验证任务编号及状态。 |
+| `GET /api/repository-integration-queue/{id}/validation?selectionDigest=…` | 读取当前组合的执行、剩余调用次数及复审状态。获批时重新核对版本和证据。 |
 | `GET /api/repository-integration-queue/{id}/files?path=…` | 读取检查点原归档中的单文件前后内容、大小、SHA-256 和内容类型。 |
 | `POST /api/repository-integration-queue/{id}/adopt` | 按明确列出的文件采纳成果。 |
 | `POST /api/repository-integration-queue/{id}/skip` | 记录跳过剩余成果的原因。 |
 | `GET /api/repository-integration-queue/{id}/reconciliation-preview` | 读取未知采纳尝试和当前目标完整快照。 |
 | `POST /api/repository-integration-queue/{id}/reconcile` | 人工核对未知结果并关闭该项剩余成果，不执行文件写入。 |
 
-采纳请求需要 `expectedTargetVersion` 及布尔值 `confirmReview: true`。`paths` 可以省略（表示全部仍待采纳文件），也可以传入非空且无重复的文件路径数组。显式 `null`、空数组、错误类型、重复或非候选路径均拒绝。其他字段拒绝。
+选择预览要求 `expectedTargetVersion` 和 `paths`，验证还要求预览返回的 `selectionDigest`。采纳在相同选择和目标版本上另传 `validationTaskId` 和布尔值 `confirmReview: true`。只有采纳可省略 `paths`，此时必须已验证全部剩余文件。显式 `null`、空数组、错误类型、重复路径、非候选路径和额外字段均拒绝。用户可通过 `POST /api/tasks/{validationTaskId}/cancel` 取消验证。
 
 跳过请求只接受非空且不超过 2000 字符的 `note`。未知写入不能直接跳过，必须使用人工核对接口。
 
@@ -34,7 +37,7 @@
 
 ## 预览、队列和文件变更
 
-预览返回候选当前状态、目标完整快照、仓库级 `conflicts`、`blockerCandidateId`、`canAdopt`，以及逐文件 `adoptablePaths` 和 `fileConflicts`。如果全部路径不能共同通过运行时前态与对象预检，会按互不依赖的路径组继续预检。父文件和其子路径作为同组处理，以保留文件／目录转换约束。UI 默认只选择可采纳路径，并把有冲突的路径禁用；其他独立文件可以部分采纳。
+预览返回候选当前状态、目标完整快照、仓库级 `conflicts`、`blockerCandidateId`、`canSelect`、`canAdopt`，以及逐文件 `adoptablePaths` 和 `fileConflicts`。如果全部路径不能共同通过运行时前态与对象预检，会按互不依赖的路径组继续预检。父文件和其子路径作为同组处理，以保留文件／目录转换约束。整批预检前后各读取一次完整目标快照。默认选择所有可用路径，存在有效的上次选择时优先恢复它。
 
 自 `alpha.83` 起，预览与采纳记录同时包含以下字段与规则。
 
@@ -42,9 +45,21 @@
 - 版本门禁与任务反链：预览与采纳均校验任务处于 `COMPLETED`、任务与候选双向关联一致、`acceptedVersion == task.version == acceptanceRecord.version == resultCheckpoint.version`，并在采纳写前重新校验 `expectedTargetVersion` 与最新目标快照一致。采纳尝试与返回结果保存规范化选择摘要 `selectionDigest`、`acceptedVersion`、`predecessorAttemptIds` 与 `evidenceScope`。
 - 证据范围与语义冲突预警：预览返回 `evidenceScope`（包含原验收版本、前序整合数量，以及原验证与独立审查不自动适用于新组合的声明）、`semanticWarnings` 与 `semanticCoverage`。当前语义核对覆盖同目录 `package.json` 与 `package-lock.json`（`lockfileVersion` 2 或 3 的 `packages[""]` 直接依赖声明）。当锁文件版本不受支持、JSON 无效或超出大小上限时，返回 `semanticCoverage.status = "INSUFFICIENT_COVERAGE"` 与具体原因，不静默放过。
 
+仅所选文件使用候选结果，未选中的配对文件从目标工作树有界读取。清单上限 64 KiB，锁文件上限 2 MiB。重复 JSON 键、尾随内容、非对象根节点、错误依赖段、非字符串版本和非整数锁文件版本都会产生覆盖不足提示。两边都缺失时不做配对。单独删除锁文件、留下孤立锁文件时提示配对缺失。直接依赖的空版本区别于缺少声明。
+
 检查点归档文件预览根据原始 blob 和 SHA-256 提供 `UTF8_TEXT`、`BINARY`、`TOO_LARGE` 或 `ABSENT`。文本仅在严格 UTF-8 解码且不超过 64 KiB 时返回完整正文；其他格式只显示类型、字节数和摘要。读取预览不会触碰目标文件。
 
 目标 HEAD、分支、索引、文件内容、物理目录身份或冻结授权改变时，原候选转入 `STALE` 并要求用户重新处理任务。首版不自动 rebase，不静默修改检查点，不把其他任务成果自动组合成新验证证据。
+
+## 组合验证、独立复审与写入
+
+`combinationValidation = REQUIRED` 时，`READY` 与 `canSelect` 表示可以选择文件。仅当 `validation.status = APPROVED` 时才可勾选写入确认。新候选的 `schemaVersion` 为 2。旧记录也须核对原验收的完成约定编号、版本与必要命令，缺失时预览返回 `BLOCKED` 和 `VALIDATION_CONTRACT_UNAVAILABLE`。用户可以检查原文件并跳过余项。
+
+1. 核心按固定键顺序序列化候选、原验收、执行来源、基线和结果检查点、前序尝试、完整目标快照及按路径排序的所选归档对象，计算 `selectionDigest`。路径包含换行或分隔符时仍能精确区分。
+2. 候选反链、验证任务、根执行和派发动作在同一事务保存。同一选择处于执行中或已有有效批准时复用原任务。另一选择占用中或存在未知效果时禁止发起新验证和跳过候选。取消及失败的记录保留，新的验证有独立编号。
+3. Worker 从当前 HEAD 创建独立 `CLONE`，带入目标已有改动。校验副本基线后仅应用所选文件。准备、必要检查、复审和结算分别复核队首、原授权、目标版本与副本内容。保留原命令次序和重复项，任一失败即停止进入复审。同版本历史失败或未知记录阻止偶然成功直接获批。
+4. 复审使用独立只读工作目录和新的会话，沿用原任务固定路由、职责和必读文件。每次模型调用同时计入本次验证和原任务的总额，预算不足时停止。状态接口提供 `remainingCalls`、`commandCount`、`routeName`、执行阶段及错误。执行结果未知时必须在原验证任务核对进程和外部效果，核对后从候选发起新验证。
+5. 写入前后复核同一内容版本、准备操作原件、Worker 租约、执行与派发终态、必要检查、独立复审和副本指纹。回执中 `combinationEvidence` 包含验证任务、执行、准备操作、选择摘要、版本、必要检查证据、复审证据和复审 Agent 运行编号。结果版本与批准版本一致才将 `revalidation` 记为 `PASSED`。再次采纳剩余文件时以写后快照形成新选择。
 
 显式采纳锁定原仓库队列并对完整目标快照及所有所选文件执行写前检查。进度意图先持久化，再执行单文件写入；保持原 Git index、HEAD、分支、配置、未选择文件和用户未跟踪文件。文件／目录转换只有在所需删除路径完整选中、没有未选择内容时才允许。平台无法忠实保留的执行位变化会拒绝。
 
@@ -61,8 +76,8 @@
 
 启动恢复会把未完成的 `ADOPTING` 转为 `ADOPTION_UNKNOWN`，保留原尝试的已尝试／已写入路径。只能由用户检查原目录、文件与尝试事实后核对并关闭余项；人工核对不回滚或重新播放未知写入。
 
-任务导出包包含 `repository-integrations.json`，并沿候选的基线和结果检查点引用保存原 manifest、文件 blob、索引与暂存对象。ZIP 生成结束时再次读取整合历史；期间任何候选或尝试变化都会拒绝导出，避免与新任务事件形成混合时间点。
+任务导出包包含 `repository-integrations.json`，记录 `candidates`、`validations` 和 `attempts`，并沿候选的基线和结果检查点引用保存原 manifest、文件 blob、索引与暂存对象。验证历史保留每次选择、执行编号、证据和问题，包括失败组合。ZIP 生成结束时再次读取整合历史，期间任一候选、验证或尝试变化都会拒绝导出。
 
 ## 当前实现边界
 
-`integrationQueueProtocolVersion: 1` 表示客户端可使用当前队列接口。队列能够检查文件前态及直接冲突，但不实现语义冲突的完整分析、代码块级采纳、跨仓库联合版本，也不替代整合后在新组合上运行必要验证并绑定独立审查。UI 明确要求重新验证和独立审查；原任务的验收、测试和审查只适用于原任务工作区版本。因此，本契约只对应计划书第 10.3 节及 T17 的一个可验证增量，不代表 T17、M3 或首发 M0–M3 已完整通过。
+`integrationQueueProtocolVersion: 1` 声明队列入口，预览的 `combinationValidation` 声明组合门禁。当前支持单仓库整项与文件级选择。代码块级采纳、跨仓库联合版本、接口及配置等语义冲突分析仍需后续验收。组合复审只判断当前固定版本，阻断问题保留在验证任务中。用户可以调整选择，或用新的开发任务修复问题。

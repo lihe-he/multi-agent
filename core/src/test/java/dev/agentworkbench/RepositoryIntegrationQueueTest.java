@@ -35,6 +35,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
 
 /**
  * 真实仓库与文件检查点核对整合候选、人工采纳和中断后的持久边界。
@@ -43,6 +47,70 @@ class RepositoryIntegrationQueueTest {
     @TempDir(cleanup = CleanupMode.ON_SUCCESS)
     Path directory;
     private final ObjectMapper mapper = new ObjectMapper();
+
+    @Test
+    void historicalCandidateMissingContractCannotAdoptEvenWithExplicitConfirmation() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.changedTask("app.txt", "from old task\n");
+            Map<String, Object> candidate = fixture.accept(task);
+            String candidateId = str(candidate, "id");
+            candidate.put("schemaVersion", 1);
+            map(candidate, "acceptanceRecord").remove("contractId");
+            fixture.store.put("repositoryIntegrationCandidate", candidate);
+            fixture.store.editTask(task.id(), value -> {
+                value.remove("contract");
+                map(value, "acceptanceRecord").remove("contractId");
+            }, null, "");
+            fixture.openValidationQueue();
+            Map<String, Object> preview = fixture.queue.preview(candidateId);
+            assertEquals("BLOCKED", preview.get("state"));
+            assertEquals("VALIDATION_CONTRACT_UNAVAILABLE", preview.get("reason"));
+            assertEquals("REQUIRED", preview.get("combinationValidation"));
+            assertEquals(false, preview.get("canSelect"));
+            assertEquals(false, preview.get("canAdopt"));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(candidateId, adoption(candidate, List.of("app.txt")))).status());
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("SKIPPED", fixture.queue.skip(candidateId, "old task has no contract").get("state"));
+        }
+    }
+
+    @Test
+    void pendingValidationIsIdempotentAndBlocksOtherSelectionsUntilWithdrawal() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace task = fixture.start(fixture.project, false);
+            Files.writeString(task.workspace().resolve("app.txt"), "new app\n");
+            Files.writeString(task.workspace().resolve("second.txt"), "new second\n");
+            fixture.finish(task);
+            Map<String, Object> candidate = fixture.accept(task);
+            String candidateId = str(candidate, "id");
+            fixture.openValidationQueue();
+            Map<String, Object> initial = fixture.queue.preview(candidateId);
+            String current = str(map(map(initial, "currentTarget"), "source"), "version");
+            Map<String, Object> selection = obj("expectedTargetVersion", current, "paths", initial.get("selectedPaths"), "selectionDigest", initial.get("selectionDigest"));
+            Map<String, Object> partial = obj("expectedTargetVersion", current, "paths", List.of("app.txt"));
+            partial.put("selectionDigest", fixture.queue.selectionPreview(candidateId, partial).get("selectionDigest"));
+            fixture.store.editTask(task.id(), value -> map(value, "budget").put("usedCalls", 4), null, "");
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.startValidation(candidateId, selection)).status());
+            fixture.store.editTask(task.id(), value -> map(value, "budget").put("usedCalls", 0), null, "");
+            Map<String, Object> started = fixture.queue.startValidation(candidateId, selection);
+            assertEquals("QUEUED", started.get("status"));
+            String validationId = str(started, "taskId");
+            assertEquals(validationId, fixture.queue.startValidation(candidateId, selection).get("taskId"));
+            assertEquals("OTHER_SELECTION", fixture.queue.validationStatus(candidateId, str(partial, "selectionDigest")).get("status"));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.startValidation(candidateId, partial)).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.skip(candidateId, "before withdrawal")).status());
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(candidateId, adoption(candidate, List.of("app.txt")))).status());
+            assertEquals(1, fixture.store.list("dispatchAction").size());
+            assertTrue(new TaskDispatchQueue(fixture.store).withdraw(validationId, "CANCELLED", "cancelled before claim"));
+            assertEquals("CANCELLED", fixture.queue.validationStatus(candidateId, str(selection, "selectionDigest")).get("status"));
+            String newId = str(fixture.queue.startValidation(candidateId, partial), "taskId");
+            assertNotEquals(validationId, newId);
+            assertEquals(List.of(validationId, newId), fixture.candidate(candidateId).get("validationTaskIds"));
+            assertEquals(0, fixture.runtime.integrationCalls.get());
+            assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
+        }
+    }
 
     @Test
     void resumedExecutionKeepsChangesFromBeforeTheLatestReadyCheckpoint() throws Exception {
@@ -117,7 +185,7 @@ class RepositoryIntegrationQueueTest {
             assertEquals("NO_CHANGES", empty.get("state"));
             assertTrue(paths(empty).isEmpty());
             assertEquals("", fixture.queue.preview(str(candidate, "id")).get("blockerCandidateId"));
-            assertTrue(bool(fixture.queue.preview(str(candidate, "id")), "canAdopt", false));
+            assertTrue(bool(fixture.queue.preview(str(candidate, "id")), "canSelect", false));
             assertEquals(2L, ((Number) candidate.get("queuePosition")).longValue());
         }
     }
@@ -173,7 +241,7 @@ class RepositoryIntegrationQueueTest {
             assertEquals(0, fixture.runtime.integrationCalls.get());
 
             fixture.queue.skip(str(firstCandidate, "id"), "first result is intentionally not adopted");
-            assertTrue(bool(fixture.queue.preview(str(secondCandidate, "id")), "canAdopt", false));
+            assertTrue(bool(fixture.queue.preview(str(secondCandidate, "id")), "canSelect", false));
             assertEquals("ADOPTED", fixture.queue.adopt(str(secondCandidate, "id"), adoption(secondCandidate, List.of("second.txt"))).get("state"));
             assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
             assertEquals("second result\n", Files.readString(fixture.source.resolve("second.txt")));
@@ -249,7 +317,7 @@ class RepositoryIntegrationQueueTest {
             assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
             assertEquals("original second\n", Files.readString(fixture.source.resolve("second.txt")));
             assertEquals(0, fixture.runtime.integrationCalls.get());
-            assertTrue(bool(fixture.queue.preview(str(laterCandidate, "id")), "canAdopt", false));
+            assertTrue(bool(fixture.queue.preview(str(laterCandidate, "id")), "canSelect", false));
         }
     }
 
@@ -425,12 +493,12 @@ class RepositoryIntegrationQueueTest {
             assertEquals("user untracked notes\n", Files.readString(fixture.source.resolve("notes.txt")));
             assertEquals(staged, git(fixture.source, "diff", "--cached", "--binary"));
             assertArrayEquals(originalIndex, Files.readAllBytes(fixture.source.resolve(".git/index")));
-            assertTrue(bool(fixture.queue.preview(str(candidate, "id")), "canAdopt", false));
+            assertTrue(bool(fixture.queue.preview(str(candidate, "id")), "canSelect", false));
 
             Map<String, Object> completed = fixture.queue.adopt(str(candidate, "id"), adoption(remaining, List.of("second.txt")));
 
             assertEquals("ADOPTED", completed.get("state"));
-            assertEquals("REQUIRED", completed.get("revalidation"));
+            assertEquals("PASSED", completed.get("revalidation"));
             assertEquals(List.of("app.txt", "second.txt"), strings(map(completed, "candidate").get("adoptedPaths")));
             assertEquals("agent remaining second\n", Files.readString(fixture.source.resolve("second.txt")));
             assertEquals("user untracked notes\n", Files.readString(fixture.source.resolve("notes.txt")));
@@ -493,7 +561,7 @@ class RepositoryIntegrationQueueTest {
 
             Map<String, Object> preview = fixture.queue.preview(secondId);
             assertEquals("READY", preview.get("state"));
-            assertTrue(bool(preview, "canAdopt", false));
+            assertTrue(bool(preview, "canSelect", false));
             assertEquals(List.of("second.txt"), strings(preview.get("adoptablePaths")));
             assertEquals(1, strings(preview.get("predecessorAttemptIds")).size());
             assertEquals(false, map(preview, "evidenceScope").get("originalVerificationAppliesToCurrentCombination"));
@@ -509,7 +577,7 @@ class RepositoryIntegrationQueueTest {
             Map<String, Object> adopted = fixture.queue.adopt(secondId, adoption(map(preview, "candidate"), List.of("second.txt")));
             String combinedVersion = fixture.runtime.fingerprint(fixture.source.toString());
             assertEquals("ADOPTED", adopted.get("state"));
-            assertEquals("REQUIRED", adopted.get("revalidation"));
+            assertEquals("PASSED", adopted.get("revalidation"));
             assertEquals(combinedVersion, map(adopted, "target").get("version"));
             assertNotEquals(firstCandidate.get("acceptedVersion"), combinedVersion);
             assertNotEquals(secondCandidate.get("acceptedVersion"), combinedVersion);
@@ -519,7 +587,7 @@ class RepositoryIntegrationQueueTest {
             fixture.reopen();
             assertEquals(secondCandidate.get("acceptanceRecord"), fixture.task(second).get("acceptanceRecord"));
             assertEquals(secondCandidate.get("acceptedVersion"), fixture.candidate(secondId).get("acceptedVersion"));
-            assertEquals("REQUIRED", fixture.candidate(secondId).get("revalidation"));
+            assertEquals("PASSED", fixture.candidate(secondId).get("revalidation"));
             List<Map<String, Object>> attempts = objects(fixture.queue.history(second.id()).get("attempts"));
             assertEquals(1, attempts.size());
             assertEquals("APPLIED", attempts.getFirst().get("state"));
@@ -560,7 +628,7 @@ class RepositoryIntegrationQueueTest {
             Map<String, Object> candidate = fixture.accept(task);
             String candidateId = str(candidate, "id");
             assertEquals(candidateId, fixture.task(task).get("repositoryIntegrationCandidateId"));
-            assertTrue(bool(fixture.queue.preview(candidateId), "canAdopt", false));
+            assertTrue(bool(fixture.queue.preview(candidateId), "canSelect", false));
             fixture.store.editTask(task.id(), value -> {
                 if ("MISSING".equals(mutation)) value.remove("repositoryIntegrationCandidateId");
                 else value.put("repositoryIntegrationCandidateId", id());
@@ -615,7 +683,7 @@ class RepositoryIntegrationQueueTest {
             assertEquals("REQUIRED", secondCandidate.get("revalidation"));
             Map<String, Object> preview = fixture.queue.preview(secondId);
             assertEquals("READY", preview.get("state"));
-            assertTrue(bool(preview, "canAdopt", false));
+            assertTrue(bool(preview, "canSelect", false));
             Map<String, Object> adopted = fixture.queue.adopt(secondId, adoption(map(preview, "candidate"), List.of("second.txt")));
             assertEquals("ADOPTED", adopted.get("state"));
             assertEquals("first app\n", Files.readString(fixture.source.resolve("app.txt")));
@@ -674,6 +742,53 @@ class RepositoryIntegrationQueueTest {
     }
 
     @Test
+    void partialSelectionUsesTargetLockfileAndBindsTheExactAdoption() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            String manifest = "{\"dependencies\":{\"alpha\":\"1\"}}";
+            String lockfile = "{\"lockfileVersion\":3,\"packages\":{\"\":" + manifest + "}}";
+            Files.writeString(fixture.source.resolve("package.json"), manifest);
+            Files.writeString(fixture.source.resolve("package-lock.json"), lockfile);
+            git(fixture.source, "add", ".");
+            git(fixture.source, "commit", "-m", "paired versions");
+            TaskWorkspace task = fixture.start(fixture.project, false);
+            Files.writeString(task.workspace().resolve("package.json"), manifest.replace('1', '2'));
+            Files.writeString(task.workspace().resolve("package-lock.json"), lockfile.replace('1', '2'));
+            fixture.finish(task);
+            Map<String, Object> candidate = fixture.accept(task);
+            String candidateId = str(candidate, "id");
+            Map<String, Object> all = fixture.queue.preview(candidateId);
+            assertTrue(objects(all.get("semanticWarnings")).isEmpty());
+            Map<String, Object> input = adoption(candidate, List.of("package.json"));
+            input.remove("confirmReview");
+            Map<String, Object> selected = fixture.queue.selectionPreview(candidateId, input);
+            assertEquals(input.get("paths"), selected.get("selectedPaths"));
+            assertNotEquals(all.get("selectionDigest"), selected.get("selectionDigest"));
+            Map<String, Object> warning = objects(selected.get("semanticWarnings")).getFirst();
+            assertEquals("1", warning.get("lockfileSpec"));
+            assertEquals("2", warning.get("manifestSpec"));
+            assertEquals(sha256(lockfile), warning.get("lockfileSha256"));
+            input.put("paths", List.of("package.json", "package-lock.json"));
+            assertEquals(all.get("selectionDigest"), fixture.queue.selectionPreview(candidateId, input).get("selectionDigest"));
+            input.put("paths", List.of("package.json"));
+            input.put("confirmReview", true);
+            input.put("selectionDigest", all.get("selectionDigest"));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(candidateId, input)).status());
+            assertEquals(manifest, Files.readString(fixture.source.resolve("package.json")));
+            assertTrue(objects(fixture.queue.history(task.id()).get("attempts")).isEmpty());
+            input.put("selectionDigest", selected.get("selectionDigest"));
+            Map<String, Object> receipt = fixture.queue.adopt(candidateId, input);
+            assertEquals("PARTIALLY_ADOPTED", receipt.get("state"));
+            assertEquals(selected.get("semanticWarnings"), receipt.get("semanticWarnings"));
+            assertEquals(selected.get("semanticCoverage"), receipt.get("semanticCoverage"));
+            assertEquals(lockfile, Files.readString(fixture.source.resolve("package-lock.json")));
+            Map<String, Object> attempt = objects(fixture.queue.history(task.id()).get("attempts")).getFirst();
+            assertEquals(selected.get("selectionDigest"), attempt.get("selectionDigest"));
+            assertEquals(selected.get("semanticWarnings"), attempt.get("semanticWarnings"));
+            assertTrue(objects(fixture.queue.preview(candidateId).get("semanticWarnings")).isEmpty());
+        }
+    }
+
+    @Test
     void differentStartRefReportsFileConflictsAndAllowsIndependentPartialAdoption() throws Exception {
         try (Fixture fixture = new Fixture()) {
             git(fixture.source, "switch", "-c", "alternate-baseline");
@@ -692,7 +807,7 @@ class RepositoryIntegrationQueueTest {
 
             Map<String, Object> preview = fixture.queue.preview(str(candidate, "id"));
 
-            assertTrue(bool(preview, "canAdopt", false));
+            assertTrue(bool(preview, "canSelect", false));
             assertTrue(objects(preview.get("conflicts")).isEmpty());
             assertEquals(List.of("second.txt"), strings(preview.get("adoptablePaths")));
             List<Map<String, Object>> fileConflicts = objects(preview.get("fileConflicts"));
@@ -955,7 +1070,7 @@ class RepositoryIntegrationQueueTest {
             assertEquals("original app\n", Files.readString(fixture.source.resolve("app.txt")));
             assertEquals(0, fixture.runtime.integrationCalls.get());
             assertEquals("", fixture.queue.preview(str(laterCandidate, "id")).get("blockerCandidateId"));
-            assertTrue(bool(fixture.queue.preview(str(laterCandidate, "id")), "canAdopt", false));
+            assertTrue(bool(fixture.queue.preview(str(laterCandidate, "id")), "canSelect", false));
             assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.reconcile(str(candidate, "id"), input)).status());
         }
     }
@@ -1013,8 +1128,21 @@ class RepositoryIntegrationQueueTest {
             runtime = new FaultRuntime(data);
             catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
             checkpoints = new CheckpointLedger(store, catalog, runtime);
-            queue = new RepositoryIntegrationQueue(store, runtime, catalog.nodes());
+            // 文件写入故障测试只替换独立复审结果，真实验证、版本及原件由 ReviewFilesIntegrationTest 覆盖。
+            var validations = spy(validationService());
+            doReturn(obj("validationTaskId", "fixture-validation")).when(validations).approval(anyMap(), anyMap(), anyMap());
+            doNothing().when(validations).requireResult(anyMap(), anyMap(), anyMap(), anyMap(), anyMap());
+            queue = new RepositoryIntegrationQueue(store, runtime, catalog.nodes(), validations);
             queue.recover();
+        }
+
+        private RepositoryIntegrationValidation validationService() {
+            return new RepositoryIntegrationValidation(store, runtime, catalog, new TaskDispatchQueue(store),
+                task -> { throw new AssertionError("No completed Worker execution in this fixture"); });
+        }
+
+        void openValidationQueue() {
+            queue = new RepositoryIntegrationQueue(store, runtime, catalog.nodes(), validationService());
         }
 
         void reopen() throws Exception {
@@ -1034,7 +1162,8 @@ class RepositoryIntegrationQueueTest {
             Map<String, Object> selection = runtime.selectWorkspace(sourcePath, obj("strategy", "CLONE", "ref", ref), includeChanges, 1);
             Map<String, Object> task = obj("id", taskId, "projectId", selectedProject.get("id"), "title", "integration task", "goal", "integration " + taskId,
                 "state", "RUNNING", "execution", execution, "taskExecutionId", id(), "dispatchActionId", id(), "workspaceSelection", selection,
-                "context", List.of(), "plan", List.of(), "evidence", List.of(), "budget", obj(), "createdAt", now(), "updatedAt", now());
+                "contract", obj("id", id(), "version", 1, "confirmed", true, "commands", List.of("node verify.mjs")),
+                "context", List.of(), "plan", List.of(), "evidence", List.of(), "budget", obj("maxCalls", 4, "usedCalls", 0), "createdAt", now(), "updatedAt", now());
             task.putAll(runtime.prepareSelected(sourcePath, taskId, includeChanges, selection));
             store.createTask(task);
             Map<String, Object> baseline = checkpoints.capture(taskId, "WORKSPACE_READY", "prepare", "");
@@ -1057,7 +1186,8 @@ class RepositoryIntegrationQueueTest {
         Map<String, Object> accept(TaskWorkspace task) {
             synchronized (store) {
                 Map<String, Object> accepted = task(task);
-                accepted.putAll(obj("state", "COMPLETED", "acceptedAt", now(), "acceptanceRecord", obj("id", id(), "version", accepted.get("version"), "actor", "USER", "createdAt", now())));
+                accepted.putAll(obj("state", "COMPLETED", "acceptedAt", now(), "acceptanceRecord", obj("id", id(), "version", accepted.get("version"),
+                    "contractId", map(accepted, "contract").get("id"), "contractVersion", 1, "actor", "USER", "createdAt", now())));
                 Map<String, List<Map<String, Object>>> records = queue.acceptanceRecords(accepted);
                 records.put("task", List.of(accepted));
                 store.commitRecords(records, task.id(), "ACCEPTED", "User accepted the fixed result and queued its candidate");

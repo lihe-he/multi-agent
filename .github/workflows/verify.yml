@@ -142,6 +142,10 @@ jobs:
         run: npm run test:checkpoints
         env:
           PLAYWRIGHT_CHANNEL: chromium
+      - name: Verify selected changes and independent review before repository adoption
+        run: node tools/repository-integration-smoke.mjs
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
       - name: Actual final Jar native terminal and forced core crash recovery
         run: npm run test:terminals:http
       - name: Actual final Jar and production Web native terminal control
@@ -257,6 +261,7 @@ jobs:
             docs/qa/file-versions-*.json
             docs/qa/diff-view-*.json
             docs/qa/checkpoints-*.json
+            docs/qa/repository-integration-*.json
             docs/qa/preview-native-*.json
             docs/qa/ui-production-*.json
             docs/qa/resource-diagnostics-*.json
@@ -364,6 +369,7 @@ jobs:
             .runtime/checkpoints-*/data/workspaces/
             .runtime/checkpoints-*/data/checkpoints/
             .runtime/checkpoints-*/中文 checkpoint source/
+            .runtime/repository-integration-*/reports/
             .runtime/desktop-deps-*.log
             .runtime/linux-sandbox-system-paths.json
             .runtime/maven-linux-sandbox.log

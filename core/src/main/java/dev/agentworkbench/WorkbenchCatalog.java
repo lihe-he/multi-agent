@@ -573,6 +573,11 @@ public class WorkbenchCatalog {
         stages.add(verify); stages.add(old.get(4)); stages.add(old.get(5)); return stages;
     }
 
+    List<Map<String, Object>> integrationValidationPlan() {
+        return List.of(stage("verify", "组合版本必要验证", "tester", List.of(), "VERIFY", true),
+            stage("review", "组合版本独立复审", "reviewer", List.of("verify"), "REVIEW", true));
+    }
+
     private List<Map<String, Object>> plan(String mode) {
         List<Map<String, Object>> stages = new ArrayList<>();
         stages.add(stage("baseline", "隔离基线检查", "tester", List.of(), "BASELINE", true));

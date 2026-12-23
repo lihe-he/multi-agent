@@ -18,10 +18,11 @@ import static dev.agentworkbench.Json.*;
 final class TaskDispatchQueue {
     static final String WORKFLOW_GENERATION = "USER_WORKFLOW_GENERATION";
     static final String AGENT_DEFINITION_TRIAL = "USER_AGENT_DEFINITION_TRIAL";
+    private static final String INTEGRATION_VALIDATION = "USER_INTEGRATION_VALIDATION";
     static final Set<String> EXECUTION_STATES = Set.of("QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "UNKNOWN", "PAUSED", "CANCELLED", "WAITING_INPUT");
     static final Set<String> ACTION_STATES = Set.of("PENDING", "CLAIMED", "SETTLED", "WITHDRAWN", "UNKNOWN");
     private static final List<String> ROOT_AUTHORIZATION_FIELDS = List.of("contract", "execution", "workspaceSelection", "routeId",
-        "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion", "retrievalSelection", "roundtableHandoffVersion");
+        "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion", "retrievalSelection", "roundtableHandoffVersion", "integrationValidation");
     static final int MAX_ACTIVE_TERMINALS = 4;
     private final ExecutionStore store;
     private final WorkspaceWriteLedger workspaceWrites;
@@ -41,8 +42,26 @@ final class TaskDispatchQueue {
      * 用户确认的撤销预览与新根动作同事务排队，避免只消费预览而没有执行编号。
      */
     Map<String, Object> enqueue(String taskId, String trigger, Consumer<Map<String, Object>> edit, Map<String, List<Map<String, Object>>> related) {
+        return enqueue(taskId, trigger, edit, related, null);
+    }
+
+    /**
+     * 验证任务、候选反链与首次派发同事务落库，不留下可单独批准或重放的草稿。
+     */
+    void enqueueIntegrationValidation(Map<String, Object> task, Map<String, Object> candidate) {
+        enqueue(str(task, "id"), INTEGRATION_VALIDATION, ignored -> {},
+            Map.of("repositoryIntegrationCandidate", List.of(candidate)), task);
+    }
+
+    private Map<String, Object> enqueue(String taskId, String trigger, Consumer<Map<String, Object>> edit,
+            Map<String, List<Map<String, Object>>> related, Map<String, Object> validationTask) {
         synchronized (store) {
-            Map<String, Object> task = store.get("task", taskId);
+            Map<String, Object> task = validationTask == null ? store.get("task", taskId) : validationTask;
+            boolean validating = validationTask != null;
+            if (validating != task.containsKey("integrationValidation") || validating != INTEGRATION_VALIDATION.equals(trigger)
+                    || validating && store.find("task", taskId) != null) {
+                throw new ApiException(409, "组合验证只能由原整合候选发起一次独立派发");
+            }
             boolean terminalStart = "USER_TERMINAL".equals(trigger);
             boolean generationStart = WORKFLOW_GENERATION.equals(trigger);
             boolean trialStart = AGENT_DEFINITION_TRIAL.equals(trigger);
@@ -85,11 +104,12 @@ final class TaskDispatchQueue {
             task.remove("workspaceWriteLeaseId");
             task.remove("error"); summarize(task, execution, action);
             List<Map<String, Object>> events = new ArrayList<>();
+            if (validating) events.add(obj("type", "INTEGRATION_VALIDATION_QUEUED", "message", "在独立副本验证所选组合，沿用原完成约定和剩余预算"));
             if ("USER_APPROVAL".equals(trigger)) events.add(obj("type", "PLAN_APPROVED", "message", "用户确认了完成约定、范围、路由与预算"));
             if ("USER_RESUME".equals(trigger)) events.add(obj("type", "CONTEXT_REFRESHED", "message", "按当前有效记忆重新组装上下文，旧证据保留"));
             events.add(obj("type", "QUEUED", "message", "任务与第 " + attempt + " 次执行已同事务进入持久队列，动作 " + actionId + " 尚未领取"));
             Map<String, List<Map<String, Object>>> records = records(task, execution, action);
-            if (!terminalStart && !generationStart && !trialStart && !Set.of("checkpointRestorePreview").containsAll(related.keySet())) throw new ApiException(400, "根队列包含无效关联记录。");
+            if (!validating && !terminalStart && !generationStart && !trialStart && !Set.of("checkpointRestorePreview").containsAll(related.keySet())) throw new ApiException(400, "根队列包含无效关联记录。");
             if (terminalStart) records.put("terminalSession", List.of(terminal));
             else if (generationStart) records.put("workflowGeneration", List.of(generation));
             else if (trialStart) records.put("agentDefinitionTrial", List.of(trial));
@@ -255,9 +275,10 @@ final class TaskDispatchQueue {
                 boolean trial = AGENT_DEFINITION_TRIAL.equals(str(execution, "trigger"));
                 // 已领取的根在最终收尾前可能仅记录了停止回执，取消和计费都需按原根核对。
                 if (str(execution, "id").equals(str(task, "taskExecutionId"))
-                        && (generation || trial || !"COMPLETED".equals(str(task, "state")))) {
+                        && (generation || trial || INTEGRATION_VALIDATION.equals(execution.get("trigger")) || !"COMPLETED".equals(str(task, "state")))) {
                     task.putAll(obj("state", "UNKNOWN", "error", reason, "updatedAt", now()));
                     task.remove("outcome", "CANCELLED");
+                    if (INTEGRATION_VALIDATION.equals(execution.get("trigger"))) task.put("outcome", "UNDETERMINED");
                 }
                 if ("RUNNING".equals(str(execution, "state"))) end(execution, task, "UNKNOWN", reason);
                 action.putAll(obj("state", "UNKNOWN", "version", num(action, "version", 1) + 1, "endedAt", now(), "reason", reason, "executionState", "UNKNOWN"));

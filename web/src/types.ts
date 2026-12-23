@@ -64,6 +64,7 @@ export interface Task {
   diffViewProtocolVersion?: number;
   checkpointProtocolVersion?: number;
   integrationQueueProtocolVersion?: number;
+  integrationValidation?: { candidateId: string; parentTaskId: string; selectionDigest: string; paths: string[] };
   terminalProtocolVersion?: number;
   terminalHistoryPresent?: boolean; pendingTerminalId?: string; lastTerminalId?: string; terminal?: TerminalSession;
   plan?: Stage[] | { stages?: Stage[] }; evidence?: Evidence[]; invalidatedEvidence?: string[];

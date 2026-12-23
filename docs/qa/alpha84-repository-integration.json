@@ -1,0 +1,164 @@
+{
+  "version": "0.2.0-alpha.84",
+  "recordedAt": "2026-12-23T10:39:45Z",
+  "sourceBase": "085d19c864526a5a604dc22c3b9be738df53b52c",
+  "artifacts": {
+    "versionCheck": "npm run verify:version",
+    "coreJar": {
+      "file": "core/target/agent-workbench-core-0.2.0-alpha.84.jar",
+      "sha256": "cad2cf469b3f85d693906ce4141f5b197bdfb3c2b5742ff9f3be00f27e1099e5"
+    },
+    "webBuild": {
+      "command": "npm --prefix web run build",
+      "status": "passed",
+      "assets": 20,
+      "largestJsBytes": 814007
+    }
+  },
+  "verification": {
+    "linuxJava21": {
+      "command": "mvn -B -ntp -o -Dworkbench.require-linux-sandbox=true -DfailIfNoTests=true clean verify",
+      "sources": 366,
+      "inputManifestSha256": "102e90f64a108f45fd8fd25640707b71df9ffbd63eab59cc5026525dddb3e0c8",
+      "suiteCount": 159,
+      "tests": 2380,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 29,
+      "passed": 2351,
+      "sandboxPassed": 25,
+      "jarSha256": "404efd5cba319200e43927678cd060a990850a655d0db49ad13c272227e99bc2",
+      "receiptSha256": "06757721b9e67f6bd3ffe36f3e3d647f0503152800182dd6b533faa0710deb2b",
+      "hostMatchesCopy": true,
+      "remainingChildren": false,
+      "environment": "Isolated Docker copy, offline repository, explicit TypeScript libraries and compiler, Node v22.14.0, -XX:ActiveProcessorCount=2, file.encoding=UTF-8",
+      "focusedSuites": {
+        "RepositoryIntegrationConflictsTest": 17,
+        "RepositoryIntegrationQueueTest": 40,
+        "RepositoryIntegrationRoutesTest": 8,
+        "RepositoryIntegrationRuntimeTest": 30,
+        "ReviewFilesIntegrationTest": 5,
+        "TaskDispatchQueueTest": 28,
+        "WorkbenchEngineTest": 162
+      }
+    },
+    "windowsJava21": {
+      "command": "mvn -B -ntp -o -f core/pom.xml -Dtest=RepositoryIntegrationConflictsTest,RepositoryIntegrationRoutesTest,TaskDispatchQueueTest,WorkbenchVersionTest package",
+      "passed": 54,
+      "suites": {
+        "RepositoryIntegrationConflictsTest": 17,
+        "RepositoryIntegrationRoutesTest": 8,
+        "TaskDispatchQueueTest": 28,
+        "WorkbenchVersionTest": 1
+      }
+    },
+    "windowsWeb": {
+      "command": "node tools/web-ui-smoke.mjs",
+      "channel": "msedge",
+      "sources": 160,
+      "passed": 802,
+      "skipped": 0,
+      "flaky": 0,
+      "unexpected": 0,
+      "queueSpecs": 95,
+      "receiptSha256": "c2f8abe211a468c532cbc56715d20d2c2c154ad730e12dd5d6cf5d4e629771d1"
+    },
+    "windowsProtocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "passed": 41,
+      "coreExit": 0,
+      "receiptSha256": "d83b7fd5679f43115639bd60e12645793d6b59a3813cb29d2ebbde28d8430acb"
+    },
+    "windowsIntegration": {
+      "command": "node tools/repository-integration-smoke.mjs",
+      "passed": 10,
+      "modelCalls": 24,
+      "modelScope": "DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION",
+      "processIdentities": 1593,
+      "processCoverage": "ORIGINAL_CORES_WORKERS_AND_COMPLETE_EXPORTED_TASK_OBSERVATIONS; CORE_PREVIEW_GIT_PROCESSES_NOT_PERSISTED_IN_WORKER_LEDGER",
+      "sources": 289,
+      "scriptSha256": "592196c601a8cb2024fd188fb1d414933112dca6da50e5013be659255ea35891",
+      "receiptSha256": "65d162694f84112ae85da2b5728bf956b47194abf68fd2177720584d41b24d50",
+      "validations": [
+        {
+          "paths": [
+            "second.txt"
+          ],
+          "status": "FAILED",
+          "usedCalls": 0,
+          "version": "12adb27f3e893a2c558250eb3de8c472e7a79e18fe46a646ecfa08c1160a590f",
+          "selectionDigest": "33acfe98420a1370f0ff12826683a320be0f81233c79ddcbfc3e92a9bac2f7ba"
+        },
+        {
+          "paths": [
+            "app.txt"
+          ],
+          "status": "APPROVED",
+          "usedCalls": 3,
+          "version": "055813e0d1af5cc53c41a2b1bd299a647bd2855e5ec74880f821b8102e5477d6",
+          "selectionDigest": "f3c261911a2e465b6ce27158ff3376401d22efdd6ffe05d0d33bfb54d0ffb02b"
+        },
+        {
+          "paths": [
+            "second.txt"
+          ],
+          "status": "APPROVED",
+          "usedCalls": 3,
+          "version": "3817dd2439ad2811223fd00a914c014fd6fe664a476dc5105c2cbce6c31b9f0c",
+          "selectionDigest": "5dd98440b034f833e1ed321ea1f95225eb37f2d57a1717ff976591255be16c2d"
+        }
+      ],
+      "writes": 2,
+      "archiveSha256": {
+        "CLONE-after-restart-delivery.zip": "ea94b3d24fc4cd20dbfd03fcf708231c1df04910cb4dfe07fc1fdc01412a4e1d",
+        "CLONE-before-restart-delivery.zip": "6cc24e573d8094e8f1f96ff84720f1f7c04654bff5c562aa5969550428a70404",
+        "WORKTREE-after-restart-delivery.zip": "27672fd4464c2c14107555498c294666c2c6084b15d78ba1085f37179f5f4dcb",
+        "WORKTREE-before-restart-delivery.zip": "8ddddffd827032e581d010edd5bd5c0b119ce382b7834adbb028134f7c03ac69"
+      },
+      "rechecked": [
+        "Re-read 4 delivery ZIPs, checked object hashes, matched both integration histories before and after restart",
+        "Verified each approval against preparation, command, original independent review and written version",
+        "Reconciled parent task 9 + 0 + 3 + 3 = 15 model requests against budgetOwnerTaskId on every child request",
+        "Raw Git index, HEAD, branch, refs, config, staged diff and unselected user files preserved"
+      ]
+    }
+  },
+  "regressionFindings": [
+    "Strict dependency parsing on the preceding implementation exposed 14 failures and 2 errors in 17 tests. The final suite passed all 17.",
+    "Before recovery correction the task showed COMPLETED after a missing execution receipt. The new recovery test expects UNKNOWN.",
+    "Before the preparation check a changed Worker receipt retained APPROVED. Status and adoption now both reject it.",
+    "The first Windows smoke timed out waiting for root settlement. The second timed out while displaying the queue. Batched snapshots and operation-specific time limits passed on the third run.",
+    "A missing JSX brace failed the first Web build. TypeScript and production bundling passed after correction."
+  ],
+  "scopeLimits": [
+    "Windows package tests cover the selected suites. Full Core totals are from Linux, including 29 platform or environment skips.",
+    "Local deterministic model fixtures exercise the real HTTP and Worker lifecycle. Provider and three-mode business quality still require evaluation.",
+    "The main Web bundle exceeds the 500 kB Vite notice threshold.",
+    "File-level integration. Hunk selection, additional semantic analyzers and full milestone acceptance remain open."
+  ],
+  "previousCi": [
+    {
+      "run": 49712124205,
+      "commit": "085d19c",
+      "status": "success",
+      "completedJobs": 3,
+      "artifacts": 6
+    },
+    {
+      "run": 49699174342,
+      "commit": "9d601a6",
+      "status": "cancelled",
+      "artifacts": 4
+    }
+  ],
+  "research": [
+    {
+      "url": "https://github.com/uber/submitqueue/blob/814b8ae5d7b02586c970de1c2863f556b76dc269/README.md",
+      "sha256": "53c3df58f571a98ac7a705d66c25cbf31f50bbb0012cc116d393881aaee034b5"
+    },
+    {
+      "url": "https://github.com/stefanpenner/git-mq/blob/f77195b3d0d77eb9443562eae8894c0a2ec45974/docs/executor-protocol.md",
+      "sha256": "f15f6ee14ad08b07daf0e30480fedf57aff43f7766c7148a252b0e78e9049452"
+    }
+  ]
+}

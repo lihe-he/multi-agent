@@ -172,14 +172,35 @@ public class WorkspaceRuntime {
     public Map<String, Object> integrationSnapshot(String projectPath) { return workspaces.integrationSnapshot(projectPath); }
 
     /**
+     * 关联文件沿用采纳路径约束，多读一个字节区分完整内容与超过上限的文件。
+     */
+    public byte[] readIntegrationCompanion(String projectPath, String relativePath, int limit) {
+        Path path = safePath(Path.of(projectPath), relativePath, false);
+        if (Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) return null;
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || sensitive(relativePath))
+            throw new IllegalArgumentException("整合关联文件不是允许读取的普通文件");
+        try (InputStream stream = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
+            return stream.readNBytes(Math.addExact(limit, 1));
+        } catch (IOException exception) { throw failure(exception); }
+    }
+
+    /**
      * 采纳预览核对同一目标版本中的全部选中文件及对象，仅读取原项目。
      */
     public Map<String, Object> previewIntegrationFiles(String projectPath, List<Map<String, Object>> changes, List<String> paths,
             Map<String, Object> expectedSnapshot) {
         requireIntegrationSnapshot(projectPath, expectedSnapshot);
+        Map<String, Object> preview = inspectIntegrationFiles(projectPath, changes, paths);
+        requireIntegrationSnapshot(projectPath, expectedSnapshot);
+        return preview;
+    }
+
+    /**
+     * 批量预检由队列在整批读取前后核对仓库快照，每一组仍独立校验路径、文件前态和归档对象。
+     */
+    public Map<String, Object> inspectIntegrationFiles(String projectPath, List<Map<String, Object>> changes, List<String> paths) {
         try {
             List<IntegrationFile> selected = prepareIntegrationFiles(projectRoot(projectPath), changes, paths);
-            requireIntegrationSnapshot(projectPath, expectedSnapshot);
             return object("canApply", true, "paths", selected.stream().map(IntegrationFile::path).toList());
         } catch (IOException exception) {
             throw new IllegalStateException("候选文件预检未能完整读取，原项目未写入", exception);

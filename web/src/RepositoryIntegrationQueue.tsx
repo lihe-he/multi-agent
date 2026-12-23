@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, Eye, FileCode2, RefreshCw, SkipForward, X } from 'lucide-react';
+import { AlertTriangle, Check, Eye, FileCode2, RefreshCw, ShieldCheck, SkipForward, X } from 'lucide-react';
 import { api, currentConnection } from './api';
 import { Badge, Empty, SectionHeading, shortHash } from './ui';
 import './repository-integration-queue.css';
@@ -26,12 +26,23 @@ type SemanticWarning = {
 type SemanticCoverage = {
   status: string; checkedPairs: number; issues: { path: string; status: string; reason: string }[];
 };
+type ValidationStatus = {
+  status: string; selectionDigest: string; remainingCalls: number; commandCount: number; routeName: string;
+  taskId?: string; paths?: string[]; version?: string; review?: string; verification?: string; error?: string; stage?: string;
+};
+type AdoptionReceipt = {
+  candidate: QueueCandidate; state: string; selectionDigest?: string; revalidation?: string;
+  target?: { version: string; snapshot: JsonObject; writtenPaths: string[] };
+  combinationEvidence?: { validationTaskId: string; version: string; selectionDigest: string; verificationEvidenceIds: string[];
+    taskExecutionId: string; preparationOperationId: string; reviewEvidenceId: string; reviewAgentRunId: string };
+};
 type QueuePreview = {
   candidate: QueueCandidate; state: string; reason?: string; conflicts: { path: string; reason: string }[];
   currentTarget?: JsonObject; canAdopt: boolean; blockerCandidateId?: string; codeBlockAdoption?: string;
   fileConflicts?: { path: string; reason: string }[]; adoptablePaths?: string[];
   predecessorAttemptIds?: string[]; selectionDigest?: string; evidenceScope?: EvidenceScope;
   semanticWarnings?: SemanticWarning[]; semanticCoverage?: SemanticCoverage;
+  canSelect?: boolean; selectedPaths?: string[]; combinationValidation?: string; validation?: ValidationStatus;
 };
 type FileContent = { exists: boolean; sha256: string; bytes: number; format: 'UTF8_TEXT' | 'BINARY' | 'TOO_LARGE' | 'ABSENT'; text?: string };
 type FilePreview = { candidateId: string; path: string; before: FileContent; after: FileContent };
@@ -40,11 +51,17 @@ type ReconciliationPreview = {
   attempt: { id: string; candidateId: string; state: string; paths: string[]; attemptedPaths: string[]; writtenPaths: string[] };
 };
 
+const validationLabels: Record<string, string> = {
+  NOT_RUN: '待验证', QUEUED: '验证排队中', RUNNING: '正在验证', APPROVED: '验证与独立复审通过', FAILED: '验证或复审未通过',
+  CANCELLED: '已取消', PAUSED: '已暂停', WAITING_INPUT: '需要处理', UNKNOWN: '结果待核对', INVALIDATED: '证据已失效',
+  OTHER_SELECTION: '其他文件组合正在验证或等待核对',
+};
 const stateLabels: Record<string, string> = {
-  PENDING: '待核对', READY: '可采纳', ADOPTING: '采纳中', ADOPTED: '已采纳', PARTIALLY_ADOPTED: '部分采纳',
+  PENDING: '待核对', READY: '可选择文件', ADOPTING: '采纳中', ADOPTED: '已采纳', PARTIALLY_ADOPTED: '部分采纳',
   SKIPPED: '已跳过', STALE: '已过期', BLOCKED: '已阻塞', ADOPTION_UNKNOWN: '采纳结果待核对', NO_CHANGES: '没有文件变化',
 };
 const reasonLabels: Record<string, string> = {
+  VALIDATION_CONTRACT_UNAVAILABLE: '原验收缺少可核对的完成约定或必要命令。请重新处理原任务，或跳过剩余成果。',
   SOURCE_BASELINE_UNAVAILABLE: '缺少可核对的源基线。', TARGET_CHANGED_BEFORE_REGISTRATION: '登记前目标仓库已经变化。',
   REQUIRED_CHECKPOINT_MISSING: '缺少任务开始或结束检查点。', REQUIRED_CHECKPOINT_INCOMPLETE: '任务检查点不完整。',
   NO_CHANGES: '任务没有可采纳的文件变化。', QUEUE_PREDECESSOR_PENDING: '请先处理队列中的前序候选。',
@@ -59,6 +76,8 @@ function object(value: unknown): JsonObject {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as JsonObject : {};
 }
 function text(value: unknown) { return typeof value === 'string' ? value : ''; }
+function isDigest(value: unknown): value is string { return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value); }
+function nonemptyText(value: unknown): value is string { return typeof value === 'string' && !!value.trim(); }
 function sourceVersion(value: unknown) { return text(object(object(value).source).version); }
 function statusLabel(state: string) { return stateLabels[state] || state; }
 function badgeState(state: string) { return ({ ADOPTION_UNKNOWN: 'UNKNOWN', ADOPTING: 'RUNNING', ADOPTED: 'COMPLETED' } as Record<string, string>)[state] || state; }
@@ -99,6 +118,55 @@ function validatePage(value: QueuePage, bindingId: string, after: number, expect
   if (value.nextPosition !== (candidates.at(-1)?.queuePosition ?? after)) throw new Error('仓库整合队列分页位置无效，请刷新后重试。');
   return { ...value, candidates };
 }
+function validSemanticCoverage(coverage: SemanticCoverage | undefined): boolean {
+  if (coverage === undefined) return true;
+  if (!coverage || !Number.isSafeInteger(coverage.checkedPairs) || coverage.checkedPairs < 0
+    || !Array.isArray(coverage.issues) || !coverage.issues.every(issue => issue && nonemptyText(issue.path)
+      && nonemptyText(issue.status) && nonemptyText(issue.reason))) return false;
+  if (coverage.status === 'INSUFFICIENT_COVERAGE') return coverage.issues.length > 0;
+  if (coverage.issues.length) return false;
+  if (coverage.status === 'CHECKED') return coverage.checkedPairs > 0;
+  return coverage.status === 'NOT_APPLICABLE' && coverage.checkedPairs === 0;
+}
+function validEvidenceScope(scope: EvidenceScope | undefined, predecessors?: string[]): boolean {
+  if (scope === undefined) return true;
+  return !!scope && isDigest(scope.originalAcceptanceVersion) && (scope.targetVersion === undefined || isDigest(scope.targetVersion))
+    && Number.isSafeInteger(scope.predecessorAttemptCount) && scope.predecessorAttemptCount >= 0
+    && (predecessors === undefined || scope.predecessorAttemptCount === predecessors.length)
+    && typeof scope.combinationChanged === 'boolean' && scope.originalVerificationAppliesToCurrentCombination === false
+    && scope.originalReviewAppliesToCurrentCombination === false && scope.revalidation === 'REQUIRED';
+}
+function samePaths(left: string[] | undefined, right: string[]) {
+  return Array.isArray(left) && left.length === right.length && new Set(left).size === left.length
+    && left.every(path => nonemptyText(path) && right.includes(path));
+}
+function validValidation(value: ValidationStatus | undefined, digest: string | undefined, paths: string[]) {
+  if (!value || !isDigest(digest) || value.selectionDigest !== digest || !Object.hasOwn(validationLabels, value.status)
+    || !Number.isSafeInteger(value.remainingCalls) || value.remainingCalls < 0 || typeof value.routeName !== 'string'
+    || !Number.isSafeInteger(value.commandCount) || value.commandCount < 1 || value.commandCount > 12
+    || value.error !== undefined && typeof value.error !== 'string') return false;
+  if (value.status === 'NOT_RUN') return value.taskId === undefined;
+  if (!nonemptyText(value.taskId)) return false;
+  if (value.status === 'OTHER_SELECTION') return true;
+  if (!samePaths(value.paths, paths)) return false;
+  return value.status !== 'APPROVED' || isDigest(value.version) && value.verification === 'PASSED' && value.review === 'APPROVED';
+}
+function matchesAdoption(result: AdoptionReceipt, before: QueueCandidate, validation: ValidationStatus, paths: string[]) {
+  const proof = result.combinationEvidence, target = result.target;
+  const remaining = before.changedPaths.map(item => item.path).filter(path => !paths.includes(path));
+  if (!proof || !target || result.revalidation !== 'PASSED' || result.selectionDigest !== validation.selectionDigest
+    || proof.selectionDigest !== validation.selectionDigest || proof.validationTaskId !== validation.taskId || proof.version !== validation.version
+    || target.version !== proof.version || sourceVersion(target.snapshot) !== proof.version
+    || sourceVersion(result.candidate.targetSnapshot) !== proof.version || changedTarget(result.candidate.targetSnapshot, target.snapshot)
+    || result.candidate.repositoryBindingId !== before.repositoryBindingId || result.candidate.queuePosition !== before.queuePosition
+    || !samePaths(target.writtenPaths, paths) || !samePaths(result.candidate.adoptedPaths, [...(before.adoptedPaths ?? []), ...paths])
+    || !samePaths(result.candidate.changedPaths.map(item => item.path), remaining)
+    || result.state !== (remaining.length ? 'PARTIALLY_ADOPTED' : 'ADOPTED')) return false;
+  const checks = proof.verificationEvidenceIds;
+  return [proof.taskExecutionId, proof.preparationOperationId, proof.reviewEvidenceId, proof.reviewAgentRunId].every(nonemptyText)
+    && Array.isArray(checks) && checks.length === validation.commandCount && checks.every(nonemptyText)
+    && new Set([...checks, proof.reviewEvidenceId]).size === checks.length + 1;
+}
 function validatePreview(value: QueuePreview, selected: QueueCandidate): QueuePreview {
   if (!value || !validCandidate(value.candidate) || value.candidate.id !== selected.id || value.candidate.taskId !== selected.taskId
     || value.candidate.queueKey !== selected.queueKey || value.candidate.queuePosition !== selected.queuePosition
@@ -116,15 +184,24 @@ function validatePreview(value: QueuePreview, selected: QueueCandidate): QueuePr
         || value.fileConflicts?.some(item => item.path === path))
       || new Set(value.adoptablePaths).size !== value.adoptablePaths.length)
     || value.predecessorAttemptIds !== undefined && (!Array.isArray(value.predecessorAttemptIds)
-      || value.predecessorAttemptIds.some(item => typeof item !== 'string' || !item))
-    || value.selectionDigest !== undefined && typeof value.selectionDigest !== 'string'
+      || !value.predecessorAttemptIds.every(nonemptyText) || new Set(value.predecessorAttemptIds).size !== value.predecessorAttemptIds.length)
+    || value.selectionDigest !== undefined && !isDigest(value.selectionDigest)
+    || !validEvidenceScope(value.evidenceScope, value.predecessorAttemptIds)
+    || !validSemanticCoverage(value.semanticCoverage)
     || value.semanticWarnings !== undefined && (!Array.isArray(value.semanticWarnings)
-      || value.semanticWarnings.some(item => !item || typeof item.resource !== 'string' || typeof item.reason !== 'string'))
-    || value.canAdopt && (value.state !== 'READY' || !['PENDING', 'READY', 'PARTIALLY_ADOPTED'].includes(value.candidate.state)
+      || value.semanticWarnings.some(item => !item || !nonemptyText(item.resource) || !nonemptyText(item.reason)))
+    || value.combinationValidation !== undefined && !['REQUIRED', 'NOT_IMPLEMENTED'].includes(value.combinationValidation)
+    || value.canSelect !== undefined && typeof value.canSelect !== 'boolean'
+    || value.selectedPaths !== undefined && (!Array.isArray(value.selectedPaths) || new Set(value.selectedPaths).size !== value.selectedPaths.length
+      || !value.selectedPaths.every(path => nonemptyText(path) && value.adoptablePaths?.includes(path)))
+    || value.combinationValidation === 'REQUIRED' && (typeof value.canSelect !== 'boolean' || value.canAdopt && !value.canSelect
+      || value.canSelect && (!value.selectedPaths?.length || !validValidation(value.validation, value.selectionDigest, value.selectedPaths)
+        || value.canAdopt !== (value.validation?.status === 'APPROVED')))
+    || (value.canSelect || value.canAdopt) && (value.state !== 'READY' || !['PENDING', 'READY', 'PARTIALLY_ADOPTED'].includes(value.candidate.state)
       || !!value.blockerCandidateId || value.conflicts.length > 0 || value.candidate.changedPaths.length === 0
       || value.adoptablePaths !== undefined && value.adoptablePaths.length === 0
-      || !/^[0-9a-f]{64}$/.test(sourceVersion(value.candidate.targetSnapshot))
-      || !/^[0-9a-f]{64}$/.test(sourceVersion(value.currentTarget)))) throw new Error('整合候选预览与所选队列项不一致，请刷新后重试。');
+      || !isDigest(sourceVersion(value.candidate.targetSnapshot))
+      || !isDigest(sourceVersion(value.currentTarget)))) throw new Error('整合候选预览与所选队列项不一致，请刷新后重试。');
   return value;
 }
 function changedTarget(expected: unknown, current: unknown) {
@@ -180,10 +257,18 @@ export function RepositoryIntegrationQueue({ taskId, bindingId, connected, onNot
   const candidateRecoveryBindings = preview?.candidate.recoveryBindings ?? recoveryBindings;
   const targetChanged = !!preview && changedTarget(preview.candidate.targetSnapshot, preview.currentTarget);
   const hasConflicts = !!preview?.conflicts.length || targetChanged;
-  const canSelect = !!preview && preview.canAdopt && !preview.blockerCandidateId && !hasConflicts && connected && !loading;
+  const needsValidation = preview?.combinationValidation === 'REQUIRED';
+  const selectionCurrent = !!preview && (!preview.selectedPaths || samePaths(preview.selectedPaths, selectedPaths));
+  const validation = needsValidation && selectionCurrent && preview?.canSelect ? preview.validation : undefined;
+  const running = !!validation && ['QUEUED', 'RUNNING', 'OTHER_SELECTION'].includes(validation.status);
+  const canSelect = !!preview && (preview.canSelect ?? preview.canAdopt) && !preview.blockerCandidateId && !hasConflicts
+    && connected && (!loading || loading === 'selection') && !running;
   const adoptablePaths = preview?.adoptablePaths ?? preview?.candidate.changedPaths.map(item => item.path) ?? [];
-  const canAdopt = canSelect && selectedPaths.length > 0 && reviewConfirmed && !!expectedVersion;
-  const canSkip = !!preview && ['PENDING', 'READY', 'PARTIALLY_ADOPTED', 'STALE', 'BLOCKED'].includes(preview.candidate.state);
+  const canConfirm = canSelect && !loading && !!selectedPaths.length && selectionCurrent && !!preview?.canAdopt
+    && (!needsValidation || validation?.status === 'APPROVED');
+  const canAdopt = canConfirm && reviewConfirmed && !!expectedVersion;
+  const canSkip = !!preview && !running && validation?.status !== 'UNKNOWN'
+    && ['PENDING', 'READY', 'PARTIALLY_ADOPTED', 'STALE', 'BLOCKED'].includes(preview.candidate.state);
 
   function active(current: number) { return current === epoch.current && connection === currentConnection(); }
   function clearReconciliation() { setReconciliation(null); setFilesChecked(false); setReconciliationNote(''); }
@@ -193,7 +278,8 @@ export function RepositoryIntegrationQueue({ taskId, bindingId, connected, onNot
   }
   function request<T>(path: string, options: RequestInit = {}) {
     if (connection !== currentConnection()) throw new Error('核心连接已变化，请刷新队列后重新核对。');
-    return api<T>(path, { ...options, signal: controller.current?.signal });
+    const timeoutMs = path.endsWith('/adopt') ? 300000 : 120000;
+    return api<T>(path, { ...options, signal: controller.current?.signal }, timeoutMs);
   }
   async function loadQueue(current: number, more = false) {
     const after = more ? pagination?.nextPosition ?? 0 : 0;
@@ -230,7 +316,66 @@ export function RepositoryIntegrationQueue({ taskId, bindingId, connected, onNot
       if (!active(current)) return;
       const bindings = value.candidate.recoveryBindings ?? recoveryBindings;
       setRecoveryBindingId(bindings.some(item => item.id === bindingId) ? bindingId : bindings[0]?.id ?? '');
-      setPreview(value); setSelectedPaths(value.adoptablePaths ?? value.candidate.changedPaths.map(item => item.path));
+      setPreview(value); setSelectedPaths(value.selectedPaths ?? value.adoptablePaths ?? value.candidate.changedPaths.map(item => item.path));
+    } catch (failure) { if (active(current)) setError((failure as Error).message); }
+    finally { if (active(current)) setLoading(''); }
+  }
+  async function changeSelection(paths: string[]) {
+    if (!preview || !canSelect) return;
+    setSelectedPaths(paths); setReviewConfirmed(false); setSkipConfirmed(false); setError('');
+    if (preview.selectedPaths === undefined) return;
+    const current = beginRequest();
+    setPreview({ ...preview, canAdopt: false, validation: undefined, semanticCoverage: undefined, semanticWarnings: [], selectionDigest: undefined });
+    if (!paths.length) { setLoading(''); return; }
+    setLoading('selection');
+    try {
+      const value = validatePreview(await request<QueuePreview>(`/repository-integration-queue/${encodeURIComponent(preview.candidate.id)}/selection-preview`, {
+        method: 'POST', body: JSON.stringify({ expectedTargetVersion: expectedVersion, paths }),
+      }), preview.candidate);
+      if (!active(current)) return;
+      if (!samePaths(value.selectedPaths, paths) || value.combinationValidation !== preview.combinationValidation
+        || sourceVersion(value.currentTarget) !== expectedVersion) throw new Error('组合预览与当前选择不一致，请刷新队列。');
+      setPreview(value);
+    } catch (failure) { if (active(current)) setError((failure as Error).message); }
+    finally { if (active(current)) setLoading(''); }
+  }
+  function showValidation(value: ValidationStatus, previous: QueuePreview, paths: string[], expectedTask?: string) {
+    if (!validValidation(value, previous.selectionDigest, paths) || expectedTask && value.taskId !== expectedTask)
+      throw new Error('组合验证回执与当前选择不一致，请刷新队列。');
+    setPreview({ ...previous, validation: value, canAdopt: value.status === 'APPROVED' });
+    setReviewConfirmed(false);
+  }
+  async function validateSelection() {
+    if (!preview || !validation || !canSelect || loading || !selectionCurrent || !validation.remainingCalls) return;
+    const current = beginRequest();
+    setLoading('validate'); setReviewConfirmed(false); setSkipConfirmed(false); setError('');
+    try {
+      const result = await request<ValidationStatus>(`/repository-integration-queue/${encodeURIComponent(preview.candidate.id)}/validate`, {
+        method: 'POST', body: JSON.stringify({ paths: selectedPaths, expectedTargetVersion: expectedVersion, selectionDigest: preview.selectionDigest }),
+      });
+      if (active(current)) showValidation(result, preview, selectedPaths);
+    } catch (failure) {
+      if (active(current)) { clearPreview(); setError(`${(failure as Error).message} 请重新读取候选核对验证状态。`); }
+    } finally { if (active(current)) setLoading(''); }
+  }
+  useEffect(() => {
+    if (!preview || !validation || !running || !connected || loading) return;
+    const current = epoch.current;
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await request<ValidationStatus>(`/repository-integration-queue/${encodeURIComponent(preview.candidate.id)}/validation?selectionDigest=${preview.selectionDigest}`);
+        if (active(current)) showValidation(result, preview, selectedPaths, validation.status === 'OTHER_SELECTION' ? undefined : validation.taskId);
+      } catch (failure) {
+        if (active(current)) { clearPreview(); setError(`${(failure as Error).message} 请重新读取候选核对验证结果。`); }
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [preview, validation, running, connected, loading, connection, selectedPaths]);
+  async function cancelValidation() {
+    if (!preview || !validation?.taskId || !running || loading || connection !== currentConnection()) return;
+    const current = beginRequest(); setLoading('cancel'); setError('');
+    try {
+      await request(`/tasks/${encodeURIComponent(validation.taskId)}/cancel`, { method: 'POST', body: '{}' });
     } catch (failure) { if (active(current)) setError((failure as Error).message); }
     finally { if (active(current)) setLoading(''); }
   }
@@ -239,14 +384,18 @@ export function RepositoryIntegrationQueue({ taskId, bindingId, connected, onNot
     const current = beginRequest(), id = preview.candidate.id, paths = [...selectedPaths];
     setLoading('adopt'); setError('');
     try {
-      const result = await request<{ candidate: QueueCandidate; state: string }>(`/repository-integration-queue/${encodeURIComponent(id)}/adopt`, {
-        method: 'POST', body: JSON.stringify({ expectedTargetVersion: expectedVersion, paths, confirmReview: true }),
+      const result = await request<AdoptionReceipt>(`/repository-integration-queue/${encodeURIComponent(id)}/adopt`, {
+        method: 'POST', body: JSON.stringify({ expectedTargetVersion: expectedVersion, paths, confirmReview: true,
+          selectionDigest: preview.selectedPaths ? preview.selectionDigest : undefined, validationTaskId: validation?.taskId }),
       });
       if (!active(current)) return;
       if (!result || !validCandidate(result.candidate) || result.candidate.id !== id || result.candidate.state !== result.state
+        || result.candidate.taskId !== preview.candidate.taskId || result.candidate.queueKey !== preview.candidate.queueKey
         || !['ADOPTED', 'PARTIALLY_ADOPTED'].includes(result.state)) throw new Error('采纳回执与原候选不一致。');
+      if (validation && !matchesAdoption(result, preview.candidate, validation, paths)) throw new Error('采纳结果与已复审的组合版本不一致。');
       clearPreview(); setSelectedId('');
-      onNotice(result?.candidate?.state === 'PARTIALLY_ADOPTED' ? '所选文件已采纳，剩余文件继续保留在队首；请重新验证并独立审查。' : '候选已采纳到原项目，请重新运行验证和独立审查。');
+      const outcome = result.state === 'PARTIALLY_ADOPTED' ? '所选文件已采纳，剩余文件保留在队首。' : '候选已采纳到原项目。';
+      onNotice(outcome + (validation ? `结果版本 ${shortHash(validation.version)} 与验证及复审一致。` : '请重新运行验证和独立审查。'));
       await loadQueue(current);
     } catch (failure) {
       if (active(current)) { clearPreview(); setError(`${(failure as Error).message} 请刷新队列并核对实际采纳结果后继续。`); }
@@ -306,7 +455,7 @@ export function RepositoryIntegrationQueue({ taskId, bindingId, connected, onNot
   return <section className="card integration-panel" aria-label="仓库整合队列" aria-busy={!!loading}>
     <SectionHeading title="仓库整合队列" subtitle={bindingId ? `绑定 ${shortHash(bindingId)} · 依次核对并采纳同仓库成果` : '尚未选择仓库绑定'}
       action={<button className="button secondary small" disabled={!!loading || !bindingId || !connected} onClick={() => void refresh()}><RefreshCw size={14} className={loading === 'loading' ? 'spin' : ''} />刷新队列</button>} />
-    <p className="integration-intro">每项可选择部分文件采纳到原项目。采纳后的组合版本需要重新运行验证和独立审查，当前任务的通过记录仅对应原任务现场。</p>
+    <p className="integration-intro">选择要采纳的文件，在独立副本完成验证与复审后，再确认写入原项目。</p>
     {error && <div className="form-error" role="alert">{error}</div>}
     {!connected ? <Empty icon={<AlertTriangle size={27} />} title="核心连接不可用" description="恢复连接后重新读取队列，并核对原项目的采纳结果。" />
       : !bindingId ? <Empty icon={<FileCode2 size={27} />} title="尚未绑定仓库" description="选择有效的仓库绑定后，才能读取整合候选。" />
@@ -358,13 +507,26 @@ export function RepositoryIntegrationQueue({ taskId, bindingId, connected, onNot
                   </>}</section>}
                   {!!preview.candidate.adoptedPaths?.length && <p className="muted-text">此前已采纳 {preview.candidate.adoptedPaths.length} 个文件，以下仅列出剩余成果。</p>}
                   <h4>待采纳文件 · {preview.candidate.changedPaths.length}</h4>
-                  {preview.candidate.changedPaths.length ? <div className="integration-paths">{preview.candidate.changedPaths.map(item => <div key={item.path} className="integration-path-row"><label className="checkbox-card"><input type="checkbox" checked={selectedPaths.includes(item.path)} disabled={!canSelect || !adoptablePaths.includes(item.path)} onChange={event => { setSelectedPaths(old => event.target.checked ? [...old, item.path] : old.filter(path => path !== item.path)); setReviewConfirmed(false); }} /><code>{item.path}</code><span>{!item.afterExists ? '删除' : !item.beforeExists ? '新增' : '修改'}</span></label><button className="text-button" disabled={!!loading} aria-label={`查看内容 · ${item.path}`} onClick={() => void inspectFile(item.path)}><Eye size={14} />查看内容</button></div>)}</div> : <p className="muted-text">没有可采纳的文件变化。</p>}
+                  {preview.candidate.changedPaths.length ? <div className="integration-paths">{preview.candidate.changedPaths.map(item => <div key={item.path} className="integration-path-row"><label className="checkbox-card"><input type="checkbox" checked={selectedPaths.includes(item.path)} disabled={!canSelect || !adoptablePaths.includes(item.path)} onChange={event => void changeSelection(event.target.checked ? [...selectedPaths, item.path] : selectedPaths.filter(path => path !== item.path))} /><code>{item.path}</code><span>{!item.afterExists ? '删除' : !item.beforeExists ? '新增' : '修改'}</span></label><button className="text-button" disabled={!!loading} aria-label={`查看内容 · ${item.path}`} onClick={() => void inspectFile(item.path)}><Eye size={14} />查看内容</button></div>)}</div> : <p className="muted-text">没有可采纳的文件变化。</p>}
                   {!!preview.fileConflicts?.length && <div className="checkpoint-conflicts" role="status"><h4>文件采纳受阻 · {preview.fileConflicts.length}</h4>{preview.fileConflicts.map(item => <p key={item.path}><code>{item.path}</code><span>{item.reason}</span></p>)}<p>可先采纳其余通过预检的文件，受阻文件继续保留在队列。</p></div>}
                   {filePath && <section className="integration-file" aria-label="候选文件内容"><div className="integration-file-heading"><h4><code>{filePath}</code></h4><button className="icon-button" aria-label="关闭文件内容" disabled={!!loading} onClick={() => { setFilePath(''); setFilePreview(null); }}><X size={15} /></button></div>{loading === 'file' ? <p role="status">正在读取文件内容…</p> : filePreview ? <div className="integration-file-grid"><FileSide title="任务开始时" content={filePreview.before} /><FileSide title="任务完成后" content={filePreview.after} /></div> : <p className="muted-text">文件内容读取未完成，请重新选择查看。</p>}</section>}
                   {preview.codeBlockAdoption === 'UNSUPPORTED' && <p className="muted-text">当前版本支持按文件采纳，代码块级采纳暂不可用。</p>}
                   {!!preview.conflicts.length && <div className="checkpoint-conflicts" role="alert"><h4>当前冲突 · {preview.conflicts.length}</h4>{preview.conflicts.map((item, index) => <p key={`${item.path}-${index}`}><code>{item.path}</code><span>{item.reason}</span></p>)}</div>}
                   {targetChanged && <div className="form-error" role="alert">目标仓库的提交、暂存区或工作树已变化，请刷新队列并重新核对。</div>}
-                  <label className="checkbox-card integration-confirm"><input type="checkbox" checked={reviewConfirmed} disabled={!canSelect || !selectedPaths.length} onChange={event => setReviewConfirmed(event.target.checked)} /><span><b>确认将所选 {selectedPaths.length} 个文件采纳到原项目</b><small>其余文件保留在队列；采纳后需要重新运行验证和独立审查。</small></span></label>
+                  {loading === 'selection' && <p role="status">正在核对所选文件与目标版本…</p>}
+                  {validation && <section className="integration-validation" aria-label="组合验证与复审">
+                    <div className="integration-validation-heading"><ShieldCheck size={17} /><h4>组合验证与复审</h4>
+                      <Badge state={validation.status === 'APPROVED' ? 'COMPLETED' : validation.status}>{validation.stage === 'review' && running ? '正在独立复审' : validationLabels[validation.status]}</Badge>
+                    </div>
+                    <p className="muted-text">选择 <code>{shortHash(validation.selectionDigest)}</code> · {validation.commandCount} 条必要命令 · {validation.routeName} · 原任务剩余 {validation.remainingCalls} 次调用</p>
+                    {validation.status === 'APPROVED' && <p>已验证版本 <code>{shortHash(validation.version)}</code>。重新选择文件后需核对新组合。</p>}
+                    {validation.error && <p role="alert">{validation.error}</p>}
+                    {validation.taskId && <p className="muted-text">验证任务 <code>{validation.taskId}</code></p>}
+                    {running && validation.status !== 'OTHER_SELECTION' && <button className="button secondary small" disabled={!!loading} onClick={() => void cancelValidation()}>取消组合验证</button>}
+                    {!running && !['APPROVED', 'UNKNOWN'].includes(validation.status) && <button className="button secondary small" disabled={!canSelect || !!loading || !validation.remainingCalls} onClick={() => void validateSelection()}><ShieldCheck size={15} />{loading === 'validate' ? '正在提交验证…' : '验证所选组合并独立复审'}</button>}
+                    {!validation.remainingCalls && !running && validation.status !== 'APPROVED' && <p>原任务预算已用完，无法发起独立复审。</p>}
+                  </section>}
+                  <label className="checkbox-card integration-confirm"><input type="checkbox" checked={reviewConfirmed} disabled={!canConfirm} onChange={event => setReviewConfirmed(event.target.checked)} /><span><b>确认将所选 {selectedPaths.length} 个文件采纳到原项目</b><small>{needsValidation ? '确认后仅写入已验证的文件，其余文件保留在队列。' : '其余文件保留在队列，采纳后需要重新运行验证和独立审查。'}</small></span></label>
                   <button className="button primary small" disabled={!canAdopt} onClick={() => void adopt()}><Check size={15} />{loading === 'adopt' ? '正在采纳…' : '采纳选中文件'}</button>
                   {canSkip && <div className="integration-skip"><h4>跳过剩余成果</h4><p className="muted-text">跳过会保留原因，已采纳的文件保留当前状态。</p><textarea aria-label="跳过原因" maxLength={2000} value={skipNote} disabled={!!loading} onChange={event => { setSkipNote(event.target.value); setSkipConfirmed(false); }} placeholder="说明为什么跳过此候选的剩余成果" /><label className="checkbox-card"><input type="checkbox" checked={skipConfirmed} disabled={!!loading || !skipNote.trim()} onChange={event => setSkipConfirmed(event.target.checked)} /><span><b>确认跳过此候选的剩余成果</b><small>请先记录足够的跳过原因。</small></span></label><button className="button secondary small" disabled={!!loading || !skipConfirmed || !skipNote.trim()} onClick={() => void skip()}><SkipForward size={15} />{loading === 'skip' ? '正在跳过…' : '确认跳过'}</button></div>}
                 </>}
