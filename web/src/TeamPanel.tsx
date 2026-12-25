@@ -3,6 +3,7 @@ import type { AgentRun, Subtask, TeamMessage } from './types';
 import { api, currentConnection, post } from './api';
 import { Badge, Field, formatTime, shortHash } from './ui';
 import { ModelRequests } from './ModelRequests';
+import { definitionCapabilityNames, isTextList } from './agent-definition-candidates';
 
 type TeamPage = { team: { id: string; name: string; taskState: string } | null; agents: Subtask[]; runs: AgentRun[]; limits?: { maxActive: number; maxDepth: number; maxTotal: number; spawned: number } };
 type MessagePage = { messages: TeamMessage[]; cursor: number; hasMore: boolean };
@@ -21,6 +22,68 @@ function readDraft(key: string): TeamDraft {
 
 function saveDraft(key: string, draft: TeamDraft) {
   try { sessionStorage.setItem(key, JSON.stringify(draft)); } catch { /* The in-memory draft remains usable if browser storage is unavailable. */ }
+}
+
+function FileScope({ layers }: { layers: string[][] }) {
+  if (!Array.isArray(layers) || !layers.length || !layers.every(isTextList)) return <>范围记录待核对</>;
+  if (layers.some(layer => !layer.length)) return <>没有可用路径</>;
+  const restrictions = layers.filter(layer => !layer.includes('**') && !layer.includes('.'));
+  if (!restrictions.length) return <>项目内允许访问的文件</>;
+  const rows = [...new Map(restrictions.map(layer => [JSON.stringify(layer), layer])).values()];
+  return <div className="team-file-scope">
+    {rows.length > 1 && <span>每行至少匹配一项，所有行须同时满足</span>}
+    {rows.map((layer, index) => <div key={index}>{layer.map((path, position) => <code key={position}>{path}</code>)}</div>)}
+  </div>;
+}
+
+function validCapabilities(values: unknown): values is string[] {
+  return isTextList(values) && values.every(value => Object.hasOwn(definitionCapabilityNames, value));
+}
+
+function handoffStatus(agent: Subtask) {
+  if (agent.integrationState === 'ADOPTED') return '父 Agent 已核对采纳';
+  const capabilities = agent.permissions?.capabilities;
+  if (!validCapabilities(capabilities)) return '权限记录待核对';
+  return capabilities.includes('write') ? '尚未采纳文件' : '只读结果留作证据';
+}
+
+function DelegationDetails({ agent }: { agent: Subtask }) {
+  const permissions = agent.permissions;
+  const capabilities = permissions?.capabilities;
+  const known = validCapabilities(capabilities);
+  const read = known && capabilities.includes('read');
+  const search = known && capabilities.includes('search');
+  return <details>
+    <summary>查看实际权限与来源</summary>
+    {known ? <dl>
+      <dt>实际能力</dt><dd>{capabilities.map(value => definitionCapabilityNames[value]).join('、') || '无'}</dd>
+      <dt>{read && search ? '读取与检索' : search ? '检索范围' : '读取范围'}</dt>
+      <dd>{read || search ? <FileScope layers={permissions.readScopeLayers} /> : '未授权'}</dd>
+      <dt>写入与删除</dt><dd>{capabilities.includes('write') ? <FileScope layers={permissions.writeScopeLayers} /> : '未授权'}</dd>
+    </dl> : <p>权限记录待核对</p>}
+    <dl>
+      <dt>原请求</dt><dd><code>{agent.requestId}</code></dd>
+      <dt>工具调用</dt><dd><code>{agent.toolCallId}</code></dd>
+      <dt>副任务</dt><dd><code>{agent.id}</code></dd>
+      <dt>实际运行</dt><dd><code>{agent.agentRunId}</code></dd>
+    </dl>
+    {Array.isArray(agent.waitReceipts) && agent.waitReceipts.length > 0 && <section className="team-wait-receipts" aria-label="父运行等待回执">
+      <b>父运行等待回执</b>
+      {agent.waitReceipts.map((receipt, index) => {
+        if (!receipt || !isTextList([receipt.requestId, receipt.toolCallId, receipt.createdAt, receipt.agentState]) || !Number.isFinite(Date.parse(receipt.createdAt))
+          || typeof receipt.evidenceId !== 'string' || typeof receipt.resultVersion !== 'string') return <p key={index}>等待回执待核对</p>;
+        const matches = receipt.agentState === agent.state && receipt.evidenceId === (agent.evidenceId || '') && receipt.resultVersion === (agent.resultVersion || '');
+        return <dl key={index}>
+          <dt>收到时间</dt><dd>{formatTime(receipt.createdAt)} {matches ? <Badge state={receipt.agentState} /> : '等待回执与副任务记录不一致'}</dd>
+          <dt>等待请求</dt><dd><code>{receipt.requestId}</code></dd>
+          <dt>工具调用</dt><dd><code>{receipt.toolCallId}</code></dd>
+          <dt>证据编号</dt><dd><code>{receipt.evidenceId || '无记录'}</code></dd>
+          <dt>结果版本</dt><dd><code>{receipt.resultVersion || '无记录'}</code></dd>
+        </dl>;
+      })}
+    </section>}
+    {agent.integrations?.map(integration => <p key={integration.operationId}>采纳回执 <code>{integration.operationId}</code> · 父成果 <code>{shortHash(integration.resultVersion)}</code></p>)}
+  </details>;
 }
 
 export function TeamPanel({ taskId, onEvidence }: { taskId: string; onEvidence: (id: string) => void }) {
@@ -56,8 +119,13 @@ export function TeamPanel({ taskId, onEvidence }: { taskId: string; onEvidence: 
       <label className="team-filter">副任务状态<select value={filter} onChange={event => setFilter(event.target.value)}><option value="">全部副任务</option><option value="live">活动与等待</option><option value="SUCCEEDED">已执行完成</option><option value="UNKNOWN">结果待核对</option><option value="FAILED">失败</option><option value="CANCELLED">已取消</option><option value="BUDGET_EXHAUSTED">预算不足</option></select></label>
       <div className="team-lanes">{[...new Set(children.map(agent => agent.depth))].sort((a, b) => a - b).map(depth => <div className="team-lane" key={depth}><h3>第 {depth} 层副任务</h3>{children.filter(agent => agent.depth === depth).map(agent => <article className="card team-agent" key={agent.id}>
         <header><div><h4>{agent.title}</h4><p>{agent.role} · 定义 v{agent.definitionVersion} · {agent.model}</p></div><Badge state={agent.state}>{agent.state === 'SUCCEEDED' ? '已执行完成' : undefined}</Badge></header>
-        <p className="team-goal">{agent.goal}</p><dl><dt>父运行</dt><dd>{name(agent.parentRunId)} <code>{shortHash(agent.parentRunId)}</code></dd><dt>依赖</dt><dd>{agent.dependsOn.length ? agent.dependsOn.map(id => team.agents.find(value => value.id === id)?.title || shortHash(id)).join('，') : '无前置副任务'}</dd><dt>文件交接</dt><dd>{agent.integrationState === 'ADOPTED' ? '父 Agent 已核对采纳' : agent.permissions.capabilities.includes('write') ? '尚未采纳文件' : '只读结果留作证据'} · <code>{shortHash(agent.resultVersion)}</code></dd><dt>时间</dt><dd>{formatTime(agent.createdAt)}{agent.endedAt && ` → ${formatTime(agent.endedAt)}`}</dd></dl>
-        <details><summary>查看实际权限与来源</summary><p>能力：{agent.permissions.capabilities.join('，') || '无'}</p><p>读取范围（各行相交）：</p><pre>{agent.permissions.readScopeLayers.map(layer => layer.join('，')).join('\n')}</pre><p>写入范围（各行相交）：</p><pre>{agent.permissions.writeScopeLayers.map(layer => layer.join('，')).join('\n')}</pre><p>原请求 <code>{agent.requestId}</code><br />工具调用 <code>{agent.toolCallId}</code><br />副任务 <code>{agent.id}</code><br />实际运行 <code>{agent.agentRunId}</code></p>{agent.integrations?.map(integration => <p key={integration.operationId}>采纳回执 <code>{integration.operationId}</code> · 父成果 <code>{shortHash(integration.resultVersion)}</code></p>)}</details>
+        <p className="team-goal">{agent.goal}</p><dl>
+          <dt>父运行</dt><dd>{name(agent.parentRunId)} <code>{shortHash(agent.parentRunId)}</code></dd>
+          <dt>依赖</dt><dd>{agent.dependsOn.length ? agent.dependsOn.map(id => team.agents.find(value => value.id === id)?.title || shortHash(id)).join('，') : '无前置副任务'}</dd>
+          <dt>文件交接</dt><dd>{handoffStatus(agent)} · <code>{shortHash(agent.resultVersion)}</code></dd>
+          <dt>时间</dt><dd>{formatTime(agent.createdAt)}{agent.endedAt && ` → ${formatTime(agent.endedAt)}`}</dd>
+        </dl>
+        <DelegationDetails agent={agent} />
         {agent.reason && <p className="agent-run-reason">{agent.reason}</p>}
         <footer><button className="text-button" onClick={() => setExpanded(expanded === agent.id ? '' : agent.id)}>{expanded === agent.id ? '收起副任务请求' : '查看副任务请求'}</button>{agent.evidenceId && <button className="text-button" onClick={() => onEvidence(agent.evidenceId!)}>查看原始证据</button>}</footer>
         {expanded === agent.id && <ModelRequests taskId={taskId} runId={agent.agentRunId} />}

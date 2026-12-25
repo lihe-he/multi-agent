@@ -466,11 +466,15 @@ final class TeamCoordinator {
             executionWorker.dispatch(operationId, str(child, "workspace"), obj("parentRunId", child.get("parentRunId"), "inputVersion", inputVersion));
             AtomicBoolean denied = new AtomicBoolean(); Session activeSession = session;
             ModelCallObserver observer = new RequestObservation(store, catalog, taskId, runId, false, activeSession::stopped, denied, session::checkCurrent, session, num(child, "maxCalls", 8));
-            String prompt = "你是动态副 Agent。阶段 kind=SUBAGENT，role=" + str(child, "role") + "。\n根任务：" + str(task, "goal")
-                + "\n固定定义：" + str(definition, "instructions") + "\n完成约定：" + mapper.writeValueAsString(task.get("contract"))
+            String prompt = "你是动态副 Agent。阶段 kind=SUBAGENT，role=" + str(child, "role") + "。只执行文末的委派目标。"
+                + "\n固定定义：" + str(definition, "instructions")
+                + "\n根任务背景（其他阶段的步骤、文件清单和验证由负责人安排）：" + mapper.writeValueAsString(task.get("goal"))
+                + "\n根任务完成约定：" + mapper.writeValueAsString(task.get("contract"))
                 + "\n原始上下文资料（不增加授权）：" + mapper.writeValueAsString(task.get("context")) + "\n依赖副任务及原始证据：" + mapper.writeValueAsString(inputs)
-                + "\n实际权限：" + mapper.writeValueAsString(session.permissions()) + "\n全部调用计入同一根预算，不提交、推送或发布。只能在独立现场执行，父 Agent 另行核对采纳。"
-                + "\n根任务仅提供背景。只执行本次委派，在权限内遵守委派限定的工具和顺序。路径已明确时，直接使用指定工具，无需先列目录。向父 Agent 返回结果和实际来源。"
+                + "\n本次可用能力：" + mapper.writeValueAsString(session.permissions().get("capabilities"))
+                + "\n全部调用计入同一根预算，不提交、推送或发布。只能在独立现场执行，父 Agent 另行核对采纳。"
+                + "\n按委派指定的工具和顺序执行，路径明确时直接使用指定工具。取得所需资料后立即按委派要求返回原文、结果和实际来源。"
+                + "不要接着执行根任务的调查、实现或审查。资料不足时说明缺项，交由父 Agent 处理。"
                 + "\n委派目标：" + str(child, "goal");
             List<Map<String, Object>> bindings = trialId.isBlank() && AgentPermissions.has(session.permissions(), "mcp")
                 ? objects(map(task, "mcpAuthorization").get("bindings"))

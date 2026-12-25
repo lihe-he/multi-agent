@@ -186,6 +186,7 @@ export interface Subtask {
   definitionId: string; definitionVersion: number; depth: number; dependsOn: string[]; state: string; permissions: AgentPermission;
   createdAt: string; endedAt?: string; evidenceId?: string; reason?: string; resultVersion?: string; integrationState: string;
   routeId: string; model?: string; requestId: string; toolCallId: string;
+  waitReceipts?: { requestId: string; toolCallId: string; agentState: string; resultVersion: string; evidenceId: string; createdAt: string }[];
   integrations?: { operationId: string; agentRunId: string; resultVersion: string; createdAt: string }[];
 }
 export interface TeamMessage { id: string; sequence: number; content: string; sender: string; recipient: string; requestId?: string; toolCallId?: string; createdAt: string }

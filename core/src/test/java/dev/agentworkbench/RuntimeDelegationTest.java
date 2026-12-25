@@ -68,6 +68,11 @@ class RuntimeDelegationTest {
             server.setExecutor(workers); server.createContext("/", exchange -> {
                 try {
                     Map<String, Object> body = mapper.readValue(exchange.getRequestBody(), new TypeReference<>() {});
+                    var messages = objects(body.get("messages"));
+                    assertFalse(str(messages.getFirst(), "content").contains("文件范围：**"));
+                    String prompt = str(messages.get(1), "content");
+                    assertTrue(prompt.contains("读取与检索") && prompt.contains("src/"));
+                    assertFalse(prompt.contains("写入与删除"));
                     assertFalse(objects(body.get("tools")).stream().anyMatch(tool -> "write_file".equals(str(map(tool, "function"), "name"))));
                     int number = requests.incrementAndGet(); Map<String, Object> answer;
                     if (number == 1) {

@@ -49,6 +49,11 @@ export function createTeamProtocol({ model = 'smoke-model', holdWriter = false, 
     }
     if (reader) {
       assert.ok(!names.includes('write_file') && !names.includes('run_command') && !alias, 'A scoped readonly child cannot acquire write, command or MCP tools');
+      assert.ok(!prompt.includes('文件范围：**'), 'The child must receive its intersected file scope');
+      assert.ok(prompt.includes('读取与检索') && prompt.includes('src/'));
+      assert.ok(!prompt.includes('写入与删除'));
+      const readPath = body.tools.find(tool => tool.function.name === 'read_file').function.parameters.properties.path;
+      assert.equal(readPath.enum, undefined, 'A directory scope is not a list of literal file names');
       if (!results.length) return tool('read_file', { path: 'src/greeting.txt' });
       assert.equal(result(0).content, 'hello agent\n', 'The dependent child must see the actual writer result');
       return answer('TEAM_SMOKE_READ_EVIDENCE：从依赖现场实际读取 hello agent，尾部换行正确。');

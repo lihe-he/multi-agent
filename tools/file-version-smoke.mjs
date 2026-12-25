@@ -39,8 +39,10 @@ async function until(name, action, timeout = 60000) {
   throw new Error(`${name} did not complete within its original bounded deadline`);
 }
 async function api(path, body, expected = 200) {
+  // 选择现场时需要重复读取 Git 引用、暂存区及文件版本，其他请求保留短超时。
+  const snapshotRequest = windows && body !== undefined && (path === '/tasks' || path.endsWith('/approve'));
   const response = await fetch(`${baseUrl}/api${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(15000) });
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(snapshotRequest ? 60000 : 15000) });
   const text = await response.text(); assert.equal(response.status, expected, `${path}: HTTP ${response.status}: ${redact(text.slice(0, 300))}`); return JSON.parse(text);
 }
 function git(...args) { return execFileSync('git', ['--no-optional-locks', '-c', 'core.hooksPath=/dev/null', '-c', 'core.autocrlf=false', '-C', source, ...args], { encoding: 'utf8', windowsHide: true, timeout: 20000 }); }
@@ -78,7 +80,7 @@ async function settled(taskId, state) {
     assert.equal(value.executions[0]?.id, rootReceipt.id, 'Complete history must belong to the same original settled root');
     assert.equal(value.executions[0]?.state, state === 'WAITING_INPUT' ? 'WAITING_INPUT' : 'SUCCEEDED');
     return value.task.state === state && value.executions[0]?.endedAt ? value : null;
-  });
+  }, windows ? 180000 : 60000);
 }
 const model = createServer(async (request, response) => {
   try {

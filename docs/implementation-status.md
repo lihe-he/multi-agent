@@ -2,6 +2,16 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-25。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.88 副任务路径与等待回执
+
+按计划书第 4、7 章和 M2 第 9 项，副任务接收本次委派的目标，读取与写入按各自的权限交集生成文件工具。团队面板把父运行的每次等待回执与当前结果对照，历史记录缺项时保留缺项。实现参考 OpenAI Agents SDK 按运行上下文启用工具和筛选交接输入的接口，以及 LangGraph 的节点专用输入。[工具可用性](https://github.com/openai/openai-agents-python/blob/28adceafc3f9c15b35b9bc66da69467b89221c22/src/agents/tool.py#L520) [交接输入](https://github.com/openai/openai-agents-python/blob/28adceafc3f9c15b35b9bc66da69467b89221c22/src/agents/handoffs/__init__.py#L160) [LangGraph Send](https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/types.py#L811)
+
+本地 Qwen3 4B 沿用 v7 原题、模型摘要和样例提交，三种模式合计 39 次请求。副任务从 3 次模型请求减为 2 次，仅请求读取指定的计价单。父运行交回完整规则、编号、等待证据和结果版本。流水线与主副通过严格自动验收，圆桌 7 份分析有 6 份超过 150 字。三份补丁均一次通过平台命令和 14 项重放检查。按原始输出逐项复核，流水线 1/2、圆桌 10/22、主副 2/2。流水线分析漏掉超额计费，圆桌仍有误报验证、错误代入及共同来源判断缺失。M2 真实任务质量仍待验收。
+
+Linux 162 套核心测试共 2,449 项，2,420 项通过、29 项条件跳过。Windows 定向 41 项通过，POSIX 权限一项在 Linux 通过。生产 Web 830 项通过。两端各通过 42 项本地协议检查。独立浏览器和附加桌面在副请求进行中退出并重连，父运行释放模型容量，原请求与 Worker 租约保持一致。核对 13 份 Worker 回执和只读副任务等待来源后完成任务验收。[回执](qa/alpha88-delegation.json)
+
+alpha.87 的 Ubuntu 作业在独立客户端步骤失败，公开页面未提供失败正文。alpha.88 在本地 Ubuntu 24.04 的 Xvfb、Chromium、Electron 组合下通过。Windows 首轮在第 7 次请求后到达原脚本等待上限。文件版本检查前两轮选择 Git 现场时达到请求上限，第三轮仍在处理 WORKTREE 写入。Windows 测试脚本对创建及确认现场最多等待 60 秒，读取原任务至结束回执最多等待 180 秒。[上版 CI](https://github.com/lihe-he/multi-agent/actions/runs/51758121661/job/160006661366#step:48:1)
+
 ## alpha.87 实施答复与平台检查
 
 按计划书第 4.3、4.4 节和第 18 章，工作台把实施及修复答复关联到同次执行、同内容版本的命令原件。失败、后到的成功和撤销分别保留。检查记录时间与平台确认时间都可从任务详情和交付包核对。实现参考了 OpenTelemetry 的事件时间、OpenAI Agents SDK 的交接输入与会话原件，以及 LangGraph 为目标节点指定输入的做法。[核对规则](task-dispatch-contract.md#答复与平台检查) [OpenTelemetry](https://github.com/open-telemetry/opentelemetry-specification/blob/0600e6cfbf0b01174c853d478395bc1a099547fa/specification/trace/api.md#add-events) [Agents SDK](https://github.com/openai/openai-agents-python/blob/28adceafc3f9c15b35b9bc66da69467b89221c22/src/agents/handoffs/__init__.py#L96) [LangGraph](https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/types.py#L811)

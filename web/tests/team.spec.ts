@@ -78,7 +78,58 @@ async function openTeam(page: Page) {
   await expect(page.getByRole('region', { name: '团队与副 Agent' }).getByRole('heading', { name: '授权范围实现', exact: true })).toBeVisible();
 }
 
+test('历史委派权限和等待原件残缺时保留卡片，标明不一致记录', async ({ page }) => {
+  const fixture = await teamFixture(page);
+  const [writer, reader] = fixture.agents;
+  delete reader.permissions;
+  writer.permissions = { capabilities: ['read', 'write'], readScopeLayers: [[]], writeScopeLayers: [null] };
+  writer.waitReceipts = [null, { requestId: 'prior-request', toolCallId: 'prior-tool', agentState: writer.state,
+    resultVersion: 'c'.repeat(64), evidenceId: 'older-evidence', createdAt: writer.endedAt }];
+  await openTeam(page);
+  for (const card of await page.locator('.team-agent').all()) await card.getByText('查看实际权限与来源', { exact: true }).click();
+  const author = page.locator('.team-agent').filter({ hasText: '授权范围实现' }).first();
+  await expect(author.getByText('没有可用路径')).toBeVisible();
+  await expect(author.getByText('范围记录待核对')).toBeVisible();
+  const receipts = author.getByRole('region', { name: '父运行等待回执' });
+  await expect(receipts.getByText('等待回执待核对')).toBeVisible();
+  await expect(receipts.getByText('等待回执与副任务记录不一致')).toBeVisible();
+  await expect(receipts.getByText('older-evidence')).toBeVisible();
+  await expect(receipts.locator('.badge')).toHaveCount(0);
+  await expect(page.locator('.team-agent details').getByText('权限记录待核对')).toBeVisible();
+  expect(fixture.errors).toEqual([]);
+});
+
 for (const width of [1440, 430]) {
+  test(`权限面板显示逐层条件、只读限制和父运行原回执 ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const fixture = await teamFixture(page);
+    const [writer, reader] = fixture.agents;
+    writer.waitReceipts = [{ requestId: 'wait-request-1', toolCallId: 'wait-tool-1', agentState: writer.state,
+      resultVersion: writer.resultVersion, evidenceId: writer.evidenceId, createdAt: writer.endedAt }];
+    reader.permissions = { capabilities: ['read'], readScopeLayers: [['**'], ['docs/', 'src/'], ['docs/规则，版本.md', 'src/审查.md']],
+      writeScopeLayers: [['**'], ['unused/']] };
+    await openTeam(page);
+    const cards = page.locator('.team-agent');
+    const author = cards.filter({ has: page.getByRole('heading', { name: writer.title, exact: true }) });
+    const reviewer = cards.filter({ has: page.getByRole('heading', { name: reader.title, exact: true }) });
+    for (const card of [author, reviewer]) await card.getByText('查看实际权限与来源', { exact: true }).click();
+    await expect(author.getByText('读取、检索、修改', { exact: true })).toBeVisible();
+    await expect(author.locator('.team-file-scope code')).toHaveText(['src/', 'src/']);
+    await expect(reviewer.getByText('读取范围', { exact: true })).toBeVisible();
+    await expect(reviewer.getByText('未授权', { exact: true })).toBeVisible();
+    await expect(reviewer.locator('.team-file-scope code')).toHaveText(['docs/', 'src/', 'docs/规则，版本.md', 'src/审查.md']);
+    await expect(reviewer.getByText('每行至少匹配一项，所有行须同时满足')).toBeVisible();
+    await expect(reviewer.locator('details')).not.toContainText('unused/');
+    await expect(reviewer.locator('details')).not.toContainText('**');
+    const receipts = author.getByRole('region', { name: '父运行等待回执' });
+    for (const value of ['wait-request-1', 'wait-tool-1', writer.evidenceId, writer.resultVersion]) {
+      await expect(receipts.getByText(value, { exact: true })).toBeVisible();
+    }
+    await expect(receipts.locator('.badge')).toHaveCount(1);
+    await expect(reviewer.getByRole('region', { name: '父运行等待回执' })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(fixture.errors).toEqual([]);
+  });
   test(`定义编辑建立候选并固定能力、路由和基准，过期编辑保留输入 ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1100 }); const fixture = await teamFixture(page);
     await page.goto('/'); await page.getByRole('button', { name: '资源与设置', exact: true }).click(); await page.getByRole('button', { name: '动态副 Agent', exact: true }).click();

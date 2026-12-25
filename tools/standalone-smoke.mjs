@@ -270,7 +270,8 @@ try {
   const task = await api('/tasks', { projectId: project.id, sessionId: session.id, routeId: route.id, title: '客户端退出不中断', goal: teamGoal, mode: 'LEAD', locks: { engine: 'API', model: 'fixture' }, contract: { scope: ['**'], acceptance: ['核心继续处理在途副请求，按依赖采纳并保留原始来源'], commands: ['node verify.mjs'] }, budget: { maxCalls: 40, reserveCalls: 6 }, collaboration: { enabled: true, definitionIds: definitions.map(definition => definition.id), definitionVersions: Object.fromEntries(definitions.map(definition => [definition.id, definition.version])), allowedRouteIds: [childRoute.id], maxActive: 3, maxDepth: 2, maxTotal: 2 }, mcpBindings: [mcp.binding], mcpBudget: { maxCalls: 2, maxDurationMs: 20000 } });
   await api(`/tasks/${task.id}/team/messages`, { requestId: 'standalone_team_note', content: userNote });
   await api(`/tasks/${task.id}/approve`, {});
-  const observeTask = async (phase, condition, timeoutMs = 60000) => {
+  // Windows 创建和复核独立 Git 现场可能耗时超过一分钟，观察期间只读取原任务。
+  const observeTask = async (phase, condition, timeoutMs = windows ? 180000 : 60000) => {
     const deadline = Date.now() + timeoutMs; let current;
     while (Date.now() < deadline) {
       current = await api(`/tasks/${task.id}`);
@@ -278,7 +279,7 @@ try {
       if (await condition(current)) return current;
       await new Promise(resolveWait => setTimeout(resolveWait, 100));
     }
-    const failure = { phase, recordedAt: new Date().toISOString(), taskId: task.id, state: current?.state, stage: current?.currentStage, error: current?.error, rootCalls: current?.budget?.usedCalls, pendingModelResponses: pendingModelResponses.length, modelCalls: teamProtocol.calls };
+    const failure = { phase, timeoutMs, recordedAt: new Date().toISOString(), taskId: task.id, state: current?.state, stage: current?.currentStage, error: current?.error, rootCalls: current?.budget?.usedCalls, pendingModelResponses: pendingModelResponses.length, modelCalls: teamProtocol.calls };
     writeFileSync(join(dir, 'failure-before-cleanup.json'), JSON.stringify(failure, null, 2));
     throw new Error(`${phase} 未达到预期：${failure.state} / ${failure.stage} / ${failure.error || '有界等待结束'}；清理前记录已保留。`);
   };
@@ -351,13 +352,11 @@ try {
   assert.equal(existsSync(join(dir, 'desktop/core')), false, '附加模式不创建嵌入核心');
   assert.deepEqual(errors, []);
   releasePendingWriter();
-  let finished;
-  for (let attempt = 0; attempt < 600; attempt++) {
-    finished = await api(`/tasks/${task.id}`);
-    if (finished.state === 'AWAITING_ACCEPTANCE' && finished.taskExecution?.state === 'SUCCEEDED') break;
-    assert.ok(!['FAILED', 'UNKNOWN', 'WAITING_INPUT'].includes(finished.state), `${finished.state}: ${finished.error}`);
-    await new Promise(resolveWait => setTimeout(resolveWait, 100));
-  }
+  const finished = await observeTask('团队执行与根回执', async current => {
+    if (current.state !== 'AWAITING_ACCEPTANCE' || current.taskExecution?.state !== 'SUCCEEDED') return false;
+    const dispatch = await api(`/tasks/${task.id}/dispatch-actions?limit=1`);
+    return dispatch.actions[0]?.state === 'SETTLED';
+  });
   const observed = await verifyTeamResult(api, finished, teamProtocol);
   assert.equal(observed.writer.routeId, route.id); assert.equal(observed.writer.routeVersion, route.version);
   assert.equal(observed.reader.routeId, childRoute.id); assert.equal(observed.reader.routeVersion, childRoute.version);
@@ -373,6 +372,22 @@ try {
   await resultPage.getByRole('button', { name: '团队与副 Agent', exact: true }).click();
   const resultPanel = resultPage.getByRole('region', { name: '团队与副 Agent' }), writerCard = resultPanel.locator('.team-agent').filter({ has: resultPage.getByRole('heading', { name: writerTitle, exact: true }) });
   await writerCard.getByText('父 Agent 已核对采纳', { exact: false }).waitFor(); await writerCard.getByText('查看实际权限与来源', { exact: true }).click(); await writerCard.getByText(observed.writer.integrations[0].operationId, { exact: true }).waitFor();
+  const readerCard = resultPanel.locator('.team-agent').filter({ has: resultPage.getByRole('heading', { name: readerTitle, exact: true }) });
+  await readerCard.getByText('查看实际权限与来源', { exact: true }).click();
+  await readerCard.getByText('src/', { exact: true }).waitFor();
+  await readerCard.getByText('未授权', { exact: true }).waitFor();
+  assert.equal(observed.reader.waitReceipts.length, 1);
+  const [wait] = observed.reader.waitReceipts;
+  const parentRequest = observed.trace.requests.find(request => request.id === wait.requestId);
+  assert.equal(parentRequest.agentRunId, observed.reader.parentRunId);
+  assert.ok(parentRequest.toolCallSources.some(call => call.toolName === 'wait_agent' && call.toolCallId === wait.toolCallId));
+  assert.equal(wait.agentState, observed.reader.state);
+  assert.equal(wait.evidenceId, observed.reader.evidenceId);
+  assert.equal(wait.resultVersion, observed.reader.resultVersion);
+  const waitPanel = readerCard.getByRole('region', { name: '父运行等待回执' });
+  for (const value of [wait.requestId, wait.toolCallId, wait.evidenceId, wait.resultVersion]) {
+    await waitPanel.getByText(value, { exact: true }).waitFor();
+  }
   await writerCard.getByRole('button', { name: '查看副任务请求' }).click(); await writerCard.getByRole('region', { name: '模型请求追踪' }).getByText(`subagent-${observed.writer.id} · 第 1 次 API 请求`, { exact: true }).waitFor();
   await resultPage.locator('.toast').waitFor({ state: 'hidden' });
   await resultPage.evaluate(() => window.scrollTo(0, 0));
@@ -396,7 +411,7 @@ try {
   Object.assign(report, { reviewerCandidateId: candidate.id, reviewerTrialId: routeTrial.id, reviewerPublishedVersion: reviewerPublication.definition.version,
     candidateRouteSetupScope: 'EXPLICIT_CONFIRMED_SAMPLE_REAL_READ_SEARCH_TRIAL_BEFORE_PUBLICATION; SEPARATE_SAMPLE_BUDGET', routeTrialCalls,
     rootRouteId: route.id, readerRouteId: observed.reader.routeId, writerRouteId: observed.writer.routeId,
-    parentWaitBeforeChildFinalResponse: parentWaitObserved, heldChildRequestNumber: 4,
+    parentWaitBeforeChildFinalResponse: parentWaitObserved, heldChildRequestNumber: 4, verifiedReaderWaitReceipt: wait,
     fixtureDependencyGateTimeoutMs: 14000, fixtureMcpTimeoutMs: mcp.binding.timeoutMs });
 } catch (error) {
   failure = error;

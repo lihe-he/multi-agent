@@ -33,6 +33,53 @@ class FileVersionRuntimeTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
+    void scopedRequestsDescribeActualFileChoicesAndStillCheckEveryOperation() throws Exception {
+        Path root = root("literal-scope");
+        Files.writeString(root.resolve("说明 文档.md"), "one rule");
+        Files.writeString(root.resolve("outside.txt"), "unrelated content");
+        AgentToolSession session = new AgentToolSession() {
+            @Override public List<Map<String, Object>> definitions() { return List.of(); }
+            @Override public AutoCloseable acquireModel() { return () -> {}; }
+            @Override public Map<String, Object> invoke(String alias, Map<String, Object> arguments) { throw new AssertionError(alias); }
+            @Override public Map<String, Object> permissions() {
+                return obj("capabilities", List.of("read", "write"),
+                    "readScopeLayers", List.of(List.of("**"), List.of("*.md"), List.of("说明 文档.md", "outside.txt")),
+                    "writeScopeLayers", List.of(List.of("result.txt", ".env")));
+            }
+        };
+        Run run = execute(root, (round, incoming) -> {
+            var messages = objects(incoming.get("messages"));
+            assertFalse(str(messages.getFirst(), "content").contains("文件范围：**"));
+            assertFalse(str(messages.getFirst(), "content").contains("说明 文档.md"));
+            String user = str(messages.get(1), "content");
+            assertTrue(user.contains("说明 文档.md") && user.contains("result.txt"));
+            assertFalse(user.contains("outside.txt") || user.contains(".env"));
+            for (var tool : objects(incoming.get("tools"))) {
+                var function = map(tool, "function");
+                var path = map(map(map(function, "parameters"), "properties"), "path");
+                switch (str(function, "name")) {
+                    case "read_file", "inspect_file" -> assertEquals(List.of("说明 文档.md"), path.get("enum"));
+                    case "write_file", "delete_file" -> assertEquals(List.of("result.txt"), path.get("enum"));
+                    case "list_files" -> assertFalse(path.containsKey("enum"));
+                    default -> fail("unexpected tool " + function);
+                }
+            }
+            assertEquals(5, objects(incoming.get("tools")).size());
+            if (round == 1) return calls(tool("rule", "read_file", obj("path", "说明 文档.md")),
+                tool("forbidden", "read_file", obj("path", "outside.txt")),
+                tool("attempt", "write_file", obj("path", "outside.txt", "content", "replace", "expectedVersion", "ABSENT")));
+            assertEquals("one rule", observation(incoming, "rule").get("content"));
+            assertTrue(observation(incoming, "forbidden").containsKey("error"));
+            assertTrue(observation(incoming, "attempt").containsKey("error"));
+            return done();
+        }, new WorkspaceRuntime(mapper, temporary.resolve("runtime").toString()), session, false);
+        assertEquals("SUCCEEDED", str(run.result, "status"));
+        assertEquals("unrelated content", Files.readString(root.resolve("outside.txt")));
+        assertEquals("REJECTED", operation(operations(root), "forbidden").get("state"));
+        assertEquals("REJECTED", operation(operations(root), "attempt").get("state"));
+    }
+
+    @Test
     void sameSizeAndRestoredMtimeCannotAuthorizeAStaleOverwrite() throws Exception {
         Path root = root("stale"), path = root.resolve("中文 文档.txt");
         Files.writeString(path, "用户原文"); FileTime originalTime = Files.getLastModifiedTime(path);

@@ -130,7 +130,13 @@
 .team-agent { padding: 18px; margin-bottom: 12px; }
 .team-agent details { font-size: 12px; line-height: 1.7; }
 .team-agent summary { cursor: pointer; color: var(--green); }
-.team-agent details pre, .team-message-list pre { font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+.team-file-scope, .team-wait-receipts { max-height: 320px; overflow: auto; }
+.team-file-scope > span { display: block; color: var(--muted); margin-bottom: 6px; }
+.team-file-scope > div { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.team-file-scope > div + div { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
+.team-file-scope code { min-width: 0; white-space: pre-wrap; }
+.team-wait-receipts dl { border-top: 1px solid var(--border); margin: 8px 0; padding: 10px 0; }
+.team-message-list pre { font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
 .team-agent > footer { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
 .team-agent > .model-requests { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 18px; }
 .team-messages { border-top: 1px solid var(--border); padding-top: 22px; }
