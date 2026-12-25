@@ -185,6 +185,24 @@ public class WorkspaceRuntime {
     }
 
     /**
+     * 迁移版本只比较指定目录中纳入 Git 工作树快照的普通文件名，忽略已从工作树删除的索引项。
+     */
+    public List<String> integrationSqlFiles(String projectPath, Set<String> directories) {
+        Path root = projectRoot(projectPath);
+        List<String> files = new ArrayList<>();
+        for (String name : versionedPaths(root)) {
+            int slash = name.lastIndexOf('/');
+            if (slash < 0 || !name.endsWith(".sql") || !directories.contains(name.substring(0, slash))) continue;
+            Path path = safePath(root, name, false);
+            if (Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) continue;
+            if (sensitive(name) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || files.size() >= 4096)
+                throw new IllegalArgumentException("迁移脚本清单包含不可访问的文件或超过 4096 项");
+            files.add(name);
+        }
+        return files;
+    }
+
+    /**
      * 采纳预览核对同一目标版本中的全部选中文件及对象，仅读取原项目。
      */
     public Map<String, Object> previewIntegrationFiles(String projectPath, List<Map<String, Object>> changes, List<String> paths,

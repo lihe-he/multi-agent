@@ -589,7 +589,7 @@ for (const width of [1440, 430]) test(`预览展示前序整合范围、语义�
     },
     semanticWarnings: [
       {
-        kind: 'DEPENDENCY_LOCKFILE_MISMATCH',
+        kind: 'PACKAGE_LOCK_DEPENDENCY_MISMATCH',
         resource: 'dependencies:left-pad',
         manifestPath: 'package.json',
         lockfilePath: 'package-lock.json',
@@ -597,10 +597,14 @@ for (const width of [1440, 430]) test(`预览展示前序整合范围、语义�
         lockfileSpec: '^1.3.0',
         reason: 'package.json 声明 dependencies:left-pad 为 ^2.0.0，但同目录 package-lock.json 记录为 ^1.3.0',
       },
+      { kind: 'OPENAPI_REQUIRED_INPUT_ADDED', resource: 'openapi.json · operation:post /orders', reason: '请核对现有调用方' },
+      { kind: 'ENUM_VALUES_REMOVED', resource: 'order.schema.json · enum:#/properties/status', reason: '请核对存量数据' },
+      { kind: 'CONFIG_TYPE_CHANGED', resource: 'config.json · config:/server/port', reason: '请核对读取方' },
+      { kind: 'SQL_MIGRATION_VERSION_CONFLICT', resource: 'db/migration · V1.2', reason: 'V1_2__orders.sql 与 V1.2__items.sql 使用同一迁移版本' },
     ],
     semanticCoverage: {
       status: 'INSUFFICIENT_COVERAGE',
-      checkedPairs: 1,
+      checkedPairs: 5,
       issues: [
         {
           path: 'sub/package-lock.json',
@@ -615,7 +619,9 @@ for (const width of [1440, 430]) test(`预览展示前序整合范围、语义�
   await expect(panel).toContainText(`原验收版本 ${originalVersion.slice(0, 10)}`);
   await expect(panel).toContainText('已核实 2 项前序整合');
   await expect(panel).toContainText('原验证与独立审查不自动适用于新组合');
-  await expect(panel).toContainText('跨文件语义预警 · 1');
+  await expect(panel).toContainText('跨文件语义预警 · 5');
+  await expect(panel.getByRole('alert').locator('strong')).toHaveText(['依赖声明不一致', '接口新增必填项', '枚举取值变化', '配置类型变化', '迁移版本冲突']);
+  await expect(panel).toContainText('V1_2__orders.sql 与 V1.2__items.sql');
   await expect(panel).toContainText('dependencies:left-pad');
   await expect(panel).toContainText('package-lock.json 记录为 ^1.3.0');
   await expect(panel.getByRole('status')).toContainText('sub/package-lock.json: 当前仅支持 npm lockfileVersion 2 或 3');
@@ -631,6 +637,7 @@ for (const [name, invalid] of Object.entries({
   invalidIssue: { semanticCoverage: { status: 'INSUFFICIENT_COVERAGE', checkedPairs: 0, issues: [{ path: 'x', status: 'x', reason: {} }] } },
   impossibleCoverage: { semanticCoverage: { status: 'CHECKED', checkedPairs: 0, issues: [] } },
   negativeCount: { semanticCoverage: { status: 'NOT_APPLICABLE', checkedPairs: -1, issues: [] } },
+  invalidWarningKind: { semanticWarnings: [{ kind: {}, resource: 'config.json', reason: '类型变化' }] },
   invalidDigest: { selectionDigest: 'mismatch' },
   duplicatePredecessors: { predecessorAttemptIds: ['prev', 'prev'] },
   invalidScope: { evidenceScope: { originalAcceptanceVersion: {} } },

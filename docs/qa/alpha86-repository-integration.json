@@ -1,0 +1,238 @@
+{
+  "version": "0.2.0-alpha.86",
+  "recordedAt": "2026-12-25T06:20:03.755820+00:00",
+  "sourceBase": "8ac1b4ea98976f2fa032d085d9374cb22aab6cb4",
+  "versionCheck": "node tools/verify-version.mjs",
+  "verification": {
+    "linuxJava21": {
+      "command": "mvn -B -ntp -o -Dworkbench.require-linux-sandbox=true -DfailIfNoTests=true clean verify",
+      "environment": "Linux Java 21, offline dependencies, pinned Node 22.14.0 and TypeScript compiler/libraries, isolated Docker copy",
+      "sourceFiles": 370,
+      "inputManifestSha256": "308d34f8cc8bbaac86a40bc923ebafc4c6d9fccb7d258f2c44fd59d22860c627",
+      "suiteCount": 160,
+      "tests": 2424,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 29,
+      "passed": 2395,
+      "sandboxPassed": 25,
+      "focusedSuites": {
+        "RepositoryIntegrationBlocksTest": {
+          "tests": 19,
+          "skipped": 0
+        },
+        "RepositoryIntegrationConflictsTest": {
+          "tests": 36,
+          "skipped": 0
+        },
+        "RepositoryIntegrationQueueTest": {
+          "tests": 46,
+          "skipped": 0
+        },
+        "RepositoryIntegrationRoutesTest": {
+          "tests": 8,
+          "skipped": 0
+        },
+        "ReviewFilesIntegrationTest": {
+          "tests": 5,
+          "skipped": 0
+        },
+        "TaskDispatchQueueTest": {
+          "tests": 28,
+          "skipped": 0
+        },
+        "WorkbenchEngineTest": {
+          "tests": 162,
+          "skipped": 0
+        },
+        "RepositoryIntegrationRuntimeTest": {
+          "tests": 30,
+          "skipped": 2
+        }
+      },
+      "jarSha256": "406738882d6e3b7de412e38142af6b320edb888ea7d67fa14b39c261348c6137",
+      "receiptSha256": "f965c5be03406e178f5ee2eb825f5118827a8e7fe4440084297b031f59c0c448",
+      "hostMatchesCopy": true,
+      "remainingChildren": false
+    },
+    "windowsJava21": {
+      "build": "mvn -B -ntp -o -f core/pom.xml -Dtest=RepositoryIntegrationBlocksTest,RepositoryIntegrationConflictsTest,RepositoryIntegrationRoutesTest,TaskDispatchQueueTest,WorkbenchVersionTest package",
+      "passed": 92,
+      "suites": {
+        "RepositoryIntegrationBlocksTest": 19,
+        "RepositoryIntegrationConflictsTest": 36,
+        "RepositoryIntegrationRoutesTest": 8,
+        "TaskDispatchQueueTest": 28,
+        "WorkbenchVersionTest": 1
+      },
+      "jarSha256": "ddb62e509c456c6e5d5496c3ab3f129865a10e5d50a3286ac97f70e88694991d"
+    },
+    "windowsProductionWeb": {
+      "command": "node tools/web-ui-smoke.mjs",
+      "channel": "msedge",
+      "sources": 161,
+      "passed": 803,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "queueSpecs": 96,
+      "assets": 22,
+      "largestJsBytes": 778059,
+      "queueJsBytes": 44019,
+      "receiptSha256": "5337f9f392c7aee5129f82916f736773690841a04e3961258e1da77e2a1854be"
+    },
+    "linuxProtocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "passed": 41,
+      "modelCalls": 71,
+      "coreExit": 0,
+      "receiptSha256": "4c5db0c0e54abe723941555157f03aef12d8fc7973bbc4086793f4f230a9f20e"
+    },
+    "windowsProtocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "passed": 41,
+      "modelCalls": 71,
+      "coreExit": 0,
+      "receiptSha256": "34d9033dcc0279d593540236cdbb1ce340878881c303b89d1e26d29bde87fc99"
+    },
+    "linuxIntegration": {
+      "command": "node tools/repository-integration-smoke.mjs",
+      "recordedAt": "2026-12-25T06:03:41.536Z",
+      "passed": 11,
+      "scriptSha256": "9f4e2a6c45053697203e8e8a013630fbc4fc4cb4bbca6975a8af1355f1f50672",
+      "jarSha256": "406738882d6e3b7de412e38142af6b320edb888ea7d67fa14b39c261348c6137",
+      "receiptSha256": "3d2266921988e6857c1a39cd31dcf47844855576e54535aeef78936805356d14",
+      "modelCalls": 27,
+      "modelErrors": 0,
+      "pageErrors": 0,
+      "originalIdentities": 925,
+      "readOnlyRechecks": 0,
+      "descendantsAbsentWithoutBirth": 2,
+      "observationCounts": {
+        "CLONE-after-restart-delivery.zip": 924,
+        "CLONE-before-restart-delivery.zip": 924,
+        "WORKTREE-after-restart-delivery.zip": 924,
+        "WORKTREE-before-restart-delivery.zip": 924
+      },
+      "archiveSha256": {
+        "CLONE-after-restart-delivery.zip": "371f0c4d28c4e5f855ee01f521bcefbbbd13d17734286d2d450a982fad441e19",
+        "CLONE-before-restart-delivery.zip": "71101fcfe68d23d319461b8ee4ee80c39be59e49db2be0af3da97a40e7f34f28",
+        "WORKTREE-after-restart-delivery.zip": "d04dcfe7624c106f4bc3047e7638a1c27ff2aed694b4c3d967d6313fa9e4ea49",
+        "WORKTREE-before-restart-delivery.zip": "5b031dae7a53f2d494fcc480e2b7147b006d4899d3e903200bba22d45a1273a3"
+      },
+      "verifiedObjects": {
+        "CLONE-after-restart-delivery.zip": 9,
+        "CLONE-before-restart-delivery.zip": 9,
+        "WORKTREE-after-restart-delivery.zip": 8,
+        "WORKTREE-before-restart-delivery.zip": 8
+      },
+      "intermediateBlob": "18cd3fb472bf4dcaa86cabc323ada7915515bdaf254a42eeb1b55bd0c205e2c8",
+      "validationStates": [
+        "FAILED",
+        "APPROVED",
+        "APPROVED",
+        "APPROVED"
+      ],
+      "validationCalls": [
+        0,
+        3,
+        3,
+        3
+      ],
+      "parentCalls": 18,
+      "distinctWrites": 3,
+      "sourceIndexPreserved": true,
+      "restartReplayedRequests": 0,
+      "deliveryHistoriesMatch": true
+    },
+    "windowsIntegration": {
+      "command": "node tools/repository-integration-smoke.mjs",
+      "recordedAt": "2026-12-25T06:12:59.918Z",
+      "passed": 11,
+      "scriptSha256": "9f4e2a6c45053697203e8e8a013630fbc4fc4cb4bbca6975a8af1355f1f50672",
+      "jarSha256": "ddb62e509c456c6e5d5496c3ab3f129865a10e5d50a3286ac97f70e88694991d",
+      "receiptSha256": "02d955ae5323601d053080d05e4bcd588503b8f16b62e4c04a112b5cfac1aff5",
+      "modelCalls": 27,
+      "modelErrors": 0,
+      "pageErrors": 0,
+      "originalIdentities": 1941,
+      "readOnlyRechecks": 0,
+      "descendantsAbsentWithoutBirth": 0,
+      "observationCounts": {
+        "CLONE-after-restart-delivery.zip": 1938,
+        "CLONE-before-restart-delivery.zip": 1938,
+        "WORKTREE-after-restart-delivery.zip": 1938,
+        "WORKTREE-before-restart-delivery.zip": 1938
+      },
+      "archiveSha256": {
+        "CLONE-after-restart-delivery.zip": "5770a4b0388956c49ab340509435dd6eb399b95b817d28ed36cf8116377efc7b",
+        "CLONE-before-restart-delivery.zip": "37c05a42ddbe8d6df7dacc41f99ba6f05df2d10b31ec1251d314bba74a1087e8",
+        "WORKTREE-after-restart-delivery.zip": "ed862527d588b30843aeaa8646ee50d913789d7f62772917ba868bf07a0956f5",
+        "WORKTREE-before-restart-delivery.zip": "9fe45cda9c209e3ee03c48c20150c9d6c35897e0b41ba81327edaa49f283e825"
+      },
+      "verifiedObjects": {
+        "CLONE-after-restart-delivery.zip": 9,
+        "CLONE-before-restart-delivery.zip": 9,
+        "WORKTREE-after-restart-delivery.zip": 8,
+        "WORKTREE-before-restart-delivery.zip": 8
+      },
+      "intermediateBlob": "18cd3fb472bf4dcaa86cabc323ada7915515bdaf254a42eeb1b55bd0c205e2c8",
+      "validationStates": [
+        "FAILED",
+        "APPROVED",
+        "APPROVED",
+        "APPROVED"
+      ],
+      "validationCalls": [
+        0,
+        3,
+        3,
+        3
+      ],
+      "parentCalls": 18,
+      "distinctWrites": 3,
+      "sourceIndexPreserved": true,
+      "restartReplayedRequests": 0,
+      "deliveryHistoriesMatch": true
+    }
+  },
+  "independentArchiveChecks": [
+    "Reopened four ZIPs per platform and rehashed each checkpoint object, including the actual intermediate file.",
+    "Compared both candidate histories across normal restart and checked all three write receipts against the selection, verification, independent review and actual version.",
+    "Reconciled parent usage with nine original requests and 0 + 3 + 3 + 3 validation calls. Confirmed the failed prerequisite did not start a review.",
+    "Compared the index, branch, refs, config, HEAD and untracked note at each write. Rechecked the two original core shutdown reports against the archived process observations."
+  ],
+  "scopeLimits": [
+    "Deterministic local model protocol with real Git, JAR, Workers and browsers. Real provider quality, installed desktop lifecycle and full milestone acceptance remain open.",
+    "The largest JavaScript chunk exceeds the Vite 500 kB notice.",
+    "Linux and Windows use separate JAR builds. Windows Java unit coverage is limited to the listed build.",
+    "Checks cover selected JSON formats, versioned SQL filenames and npm dependency declarations. Database execution history, business compatibility and complete API type analysis require separate verification."
+  ],
+  "regressionFindings": [
+    "The Linux integration fixture caught a child with no birth timestamp after the browser completed three writes. The final result requires complete root identities and explicit absence for short-lived descendants at both export and shutdown.",
+    "Queue tests cover failed initial or final snapshot reads, stale successors, reordering, partial JSON choices and migration inventory failure with the target held constant.",
+    "The full production browser corpus supersedes the three-case focused run for this candidate."
+  ],
+  "semanticReview": {
+    "failedFirst": [
+      "ENUM_VALUES_REMOVED"
+    ],
+    "approvedInWriteOrder": [
+      "CONFIG_TYPE_CHANGED",
+      "CONFIG_KEY_REMOVED",
+      "ENUM_VALUES_REMOVED"
+    ],
+    "selectionAndAttemptWarningsMatch": true,
+    "selectionAndAttemptCoverageMatch": true,
+    "comparedAtWidths": [
+      1440,
+      430
+    ]
+  },
+  "research": [
+    "https://github.com/oasdiff/oasdiff/blob/b8a67e667ce1359fa879a9650febc33b6400847f/checker/check_api_removed.go",
+    "https://github.com/oasdiff/oasdiff/blob/b8a67e667ce1359fa879a9650febc33b6400847f/checker/check_request_parameter_required_value_updated.go",
+    "https://github.com/flyway/flyway/blob/97a7cee037a4ad1a2a5579bbf53ad091f408b242/flyway-core/src/main/java/org/flywaydb/core/api/MigrationVersion.java",
+    "https://github.com/getsentry/json-schema-diff/blob/b06e6f41cc8764407f47867b748c2ba171b4a9f9/README.md"
+  ]
+}

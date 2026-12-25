@@ -20,10 +20,7 @@ type EvidenceScope = {
   combinationChanged: boolean; originalVerificationAppliesToCurrentCombination: boolean;
   originalReviewAppliesToCurrentCombination: boolean; revalidation: string;
 };
-type SemanticWarning = {
-  kind: string; resource: string; manifestPath: string; lockfilePath: string;
-  manifestSpec: string; lockfileSpec: string; reason: string;
-};
+type SemanticWarning = { kind?: string; resource: string; reason: string };
 type SemanticCoverage = {
   status: string; checkedPairs: number; issues: { path: string; status: string; reason: string }[];
 };
@@ -59,6 +56,13 @@ const validationLabels: Record<string, string> = {
 const stateLabels: Record<string, string> = {
   PENDING: '待核对', READY: '可选择文件', ADOPTING: '采纳中', ADOPTED: '已采纳', PARTIALLY_ADOPTED: '部分采纳',
   SKIPPED: '已跳过', STALE: '已过期', BLOCKED: '已阻塞', ADOPTION_UNKNOWN: '采纳结果待核对', NO_CHANGES: '没有文件变化',
+};
+const warningLabels: Record<string, string> = {
+  PACKAGE_LOCK_DEPENDENCY_MISMATCH: '依赖声明不一致',
+  OPENAPI_OPERATION_REMOVED: '接口移除', OPENAPI_REQUIRED_INPUT_ADDED: '接口新增必填项',
+  ENUM_DECLARATION_REMOVED: '枚举声明移除', ENUM_VALUES_REMOVED: '枚举取值变化',
+  CONFIG_KEY_REMOVED: '配置项移除', CONFIG_TYPE_CHANGED: '配置类型变化',
+  SQL_MIGRATION_VERSION_CONFLICT: '迁移版本冲突', SQL_MIGRATION_REMOVED: '迁移脚本移除', SQL_MIGRATION_REWRITTEN: '迁移脚本改写',
 };
 const reasonLabels: Record<string, string> = {
   VALIDATION_CONTRACT_UNAVAILABLE: '原验收缺少可核对的完成约定或必要命令。请重新处理原任务，或跳过剩余成果。',
@@ -200,7 +204,8 @@ function validatePreview(value: QueuePreview, selected: QueueCandidate): QueuePr
     || !validEvidenceScope(value.evidenceScope, value.predecessorAttemptIds)
     || !validSemanticCoverage(value.semanticCoverage)
     || value.semanticWarnings !== undefined && (!Array.isArray(value.semanticWarnings)
-      || value.semanticWarnings.some(item => !item || !nonemptyText(item.resource) || !nonemptyText(item.reason)))
+      || value.semanticWarnings.some(item => !item || !nonemptyText(item.resource) || !nonemptyText(item.reason)
+        || item.kind !== undefined && !nonemptyText(item.kind)))
     || value.combinationValidation !== undefined && !['REQUIRED', 'NOT_IMPLEMENTED'].includes(value.combinationValidation)
     || value.canSelect !== undefined && typeof value.canSelect !== 'boolean'
     || value.selectedPaths !== undefined && (!Array.isArray(value.selectedPaths) || new Set(value.selectedPaths).size !== value.selectedPaths.length
@@ -520,7 +525,13 @@ export function RepositoryIntegrationQueue({ taskId, bindingId, connected, onNot
                   <div className="section-heading"><div><h3>候选 #{preview.candidate.queuePosition}</h3><p>{statusLabel(preview.state)} · 任务 <code>{preview.candidate.taskId}</code></p></div><Badge state={badgeState(preview.state)}>{statusLabel(preview.state)}</Badge></div>
                   <p className="muted-text">目标版本：记录 <code>{shortHash(expectedVersion)}</code> · 当前 <code>{shortHash(currentVersion)}</code></p>
                   {preview.evidenceScope && <p className="muted-text">原验收版本 <code>{shortHash(preview.evidenceScope.originalAcceptanceVersion)}</code>{preview.evidenceScope.predecessorAttemptCount > 0 ? ` · 已核实 ${preview.evidenceScope.predecessorAttemptCount} 项前序整合` : ''} · 原验证与独立审查不自动适用于新组合</p>}
-                  {!!preview.semanticWarnings?.length && <div className="checkpoint-conflicts" role="alert"><h4>跨文件语义预警 · {preview.semanticWarnings.length}</h4>{preview.semanticWarnings.map((item, index) => <p key={`${item.resource}-${index}`}><code>{item.resource}</code><span>{item.reason}</span></p>)}</div>}
+                  {!!preview.semanticWarnings?.length && <div className="checkpoint-conflicts" role="alert">
+                    <h4>跨文件语义预警 · {preview.semanticWarnings.length}</h4>
+                    {preview.semanticWarnings.map((item, index) => <p key={`${item.resource}-${index}`}>
+                      {item.kind && Object.hasOwn(warningLabels, item.kind) && <strong>{warningLabels[item.kind]}</strong>}
+                      <code>{item.resource}</code><span>{item.reason}</span>
+                    </p>)}
+                  </div>}
                   {preview.semanticCoverage?.status === 'INSUFFICIENT_COVERAGE' && <div className="info-banner" role="status"><AlertTriangle size={17} /><span>部分关联文件未能完成语义核对（{preview.semanticCoverage.issues.map(item => `${item.path}: ${item.reason}`).join('，')}）。</span></div>}
                   {reason && <div className="info-banner"><AlertTriangle size={17} /><span>{reasonLabel(reason)}</span></div>}
                   {preview.blockerCandidateId && <div className="info-banner" role="status"><AlertTriangle size={17} /><span>请先处理前序候选 <code>{preview.blockerCandidateId}</code>，随后刷新队列。</span>

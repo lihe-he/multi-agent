@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -800,6 +801,115 @@ class RepositoryIntegrationQueueTest {
     }
 
     @Test
+    void onlySelectedConfigBlocksReachTheIndependentReview() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            String path = "config.json";
+            String original = """
+                {
+                  "port": 80,
+                  "active": true,
+                  "legacy": "old value"
+                }
+                """;
+            Files.writeString(fixture.source.resolve(path), original);
+            git(fixture.source, "add", path);
+            git(fixture.source, "commit", "-m", "configuration defaults");
+            String firstChange = original.replace("80", "\"80\"");
+            TaskWorkspace task = fixture.changedTask(path, firstChange.replace("legacy", "current"));
+            String id = str(fixture.accept(task), "id");
+            fixture.openValidationQueue();
+            Map<String, Object> all = fixture.queue.preview(id);
+            assertEquals(2, objects(all.get("semanticWarnings")).size());
+            List<Map<String, Object>> blocks = objects(fixture.queue.filePreview(id, path).get("blocks"));
+            assertEquals(2, blocks.size());
+            Map<String, Object> input = obj("expectedTargetVersion", map(map(all, "currentTarget"), "source").get("version"),
+                "paths", List.of(path), "blocks", List.of(obj("path", path, "ids", List.of(blocks.getFirst().get("id")))));
+            Map<String, Object> preview = fixture.queue.selectionPreview(id, input);
+            List<Map<String, Object>> warnings = objects(preview.get("semanticWarnings"));
+            assertEquals(1, warnings.size());
+            assertEquals("CONFIG_TYPE_CHANGED", warnings.getFirst().get("kind"));
+            assertEquals(sha256(firstChange), warnings.getFirst().get("afterSha256"));
+            assertFalse(warnings.toString().contains("old value"));
+            input.put("selectionDigest", preview.get("selectionDigest"));
+            Map<String, Object> start = fixture.queue.startValidation(id, input);
+            fixture.reopen();
+            Map<String, Object> validation = fixture.store.get("task", str(start, "taskId"));
+            assertEquals(warnings, map(validation, "integrationValidation").get("semanticWarnings"));
+            assertEquals(preview.get("semanticCoverage"), map(validation, "integrationValidation").get("semanticCoverage"));
+            assertEquals(original, Files.readString(fixture.source.resolve(path)));
+        }
+    }
+
+    @Test
+    void migrationNamesAreComparedAfterApplyingOnlySelectedChanges() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            String old = "db/migration/V01_02_00__products.sql";
+            String next = "db/migration/V1.2__orders.sql";
+            String other = "billing/db/migration/V1_2__invoices.sql";
+            Files.createDirectories(fixture.source.resolve("db/migration"));
+            Files.createDirectories(fixture.source.resolve("billing/db/migration"));
+            Files.writeString(fixture.source.resolve(old), "CREATE TABLE products (id INT);\n");
+            Files.writeString(fixture.source.resolve(other), "CREATE TABLE invoices (id INT);\n");
+            git(fixture.source, "add", ".");
+            git(fixture.source, "commit", "-m", "record module migrations");
+            TaskWorkspace task = fixture.start(fixture.project, false);
+            Files.delete(task.workspace().resolve(old));
+            Files.writeString(task.workspace().resolve(next), "CREATE TABLE orders (id INT);\n");
+            fixture.finish(task);
+            Map<String, Object> candidate = fixture.accept(task);
+            String id = str(candidate, "id");
+            Map<String, Object> all = fixture.queue.preview(id);
+            List<Map<String, Object>> warnings = objects(all.get("semanticWarnings"));
+            assertEquals(1, warnings.size());
+            assertEquals("SQL_MIGRATION_REMOVED", warnings.getFirst().get("kind"));
+            Map<String, Object> input = adoption(candidate, List.of(next));
+            input.remove("confirmReview");
+            Map<String, Object> selected = fixture.queue.selectionPreview(id, input);
+            assertEquals("CHECKED", map(selected, "semanticCoverage").get("status"));
+            assertNotEquals(all.get("selectionDigest"), selected.get("selectionDigest"));
+            warnings = objects(selected.get("semanticWarnings"));
+            assertEquals(1, warnings.size());
+            assertEquals("SQL_MIGRATION_VERSION_CONFLICT", warnings.getFirst().get("kind"));
+            assertEquals("db/migration · V1.2", warnings.getFirst().get("resource"));
+            assertEquals(old, warnings.getFirst().get("conflictingPath"));
+            assertEquals(next, warnings.getFirst().get("path"));
+            assertTrue(Files.exists(fixture.source.resolve(old)));
+            assertFalse(Files.exists(fixture.source.resolve(next)));
+        }
+    }
+
+    @Test
+    void incompleteMigrationInventoryCannotReuseTheOriginalReviewSelection() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            String path = "db/migration/V2__orders.sql";
+            TaskWorkspace task = fixture.start(fixture.project, false);
+            Files.createDirectories(task.workspace().resolve("db/migration"));
+            Files.writeString(task.workspace().resolve(path), "CREATE TABLE orders (id INT);\n");
+            fixture.finish(task);
+            Map<String, Object> candidate = fixture.accept(task);
+            String id = str(candidate, "id");
+            fixture.openValidationQueue();
+            var checked = fixture.queue.preview(id);
+            assertEquals("CHECKED", map(checked, "semanticCoverage").get("status"));
+            Map<String, Object> input = adoption(candidate, List.of(path));
+            input.remove("confirmReview");
+            input.put("selectionDigest", checked.get("selectionDigest"));
+            fixture.runtime.migrationIndexUnavailable = true;
+            var incomplete = fixture.queue.preview(id);
+            assertEquals(checked.get("currentTarget"), incomplete.get("currentTarget"));
+            assertEquals("INSUFFICIENT_COVERAGE", map(incomplete, "semanticCoverage").get("status"));
+            assertNotEquals(checked.get("selectionDigest"), incomplete.get("selectionDigest"));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.startValidation(id, input)).status());
+            assertTrue(fixture.store.list("dispatchAction").isEmpty());
+            fixture.runtime.migrationIndexUnavailable = false;
+            Map<String, Object> start = fixture.queue.startValidation(id, input);
+            assertEquals("QUEUED", start.get("status"));
+            fixture.queue.requireValidationCurrent(fixture.store.get("task", str(start, "taskId")));
+            assertFalse(Files.exists(fixture.source.resolve(path)));
+        }
+    }
+
+    @Test
     void partialSelectionUsesTargetLockfileAndBindsTheExactAdoption() throws Exception {
         try (Fixture fixture = new Fixture()) {
             String manifest = "{\"dependencies\":{\"alpha\":\"1\"}}";
@@ -894,6 +1004,33 @@ class RepositoryIntegrationQueueTest {
             assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.adopt(str(candidate, "id"), adoption(remaining, List.of("app.txt")))).status());
             assertEquals(afterPartial, fixture.runtime.integrationSnapshot(fixture.source.toString()));
             assertEquals(calls, fixture.runtime.integrationCalls.get());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"app.txt", "second.txt"})
+    void failedSnapshotDoesNotAdvanceOrExpireAPendingSuccessor(String path) throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            TaskWorkspace first = fixture.changedTask("app.txt", "first result\n");
+            TaskWorkspace second = fixture.changedTask(path, "second result\n");
+            Map<String, Object> head = fixture.accept(first);
+            Map<String, Object> successor = fixture.accept(second);
+            String id = str(successor, "id");
+            fixture.queue.adopt(str(head, "id"), adoption(head, List.of("app.txt")));
+            for (int read : List.of(1, 2)) {
+                fixture.runtime.failSnapshotRead = read;
+                ApiException error = assertThrows(ApiException.class, () -> fixture.queue.preview(id));
+                assertEquals(409, error.status());
+                assertTrue(error.getMessage().contains("重新预览"));
+                assertEquals(successor, fixture.candidate(id));
+                assertTrue(objects(fixture.queue.history(second.id()).get("attempts")).isEmpty());
+            }
+            fixture.reopen();
+            Map<String, Object> retry = fixture.queue.preview(id);
+            assertEquals(path.equals("app.txt") ? "STALE" : "READY", retry.get("state"));
+            assertFalse(bool(retry, "canAdopt", true));
+            assertEquals("first result\n", Files.readString(fixture.source.resolve("app.txt")));
+            assertEquals("original second\n", Files.readString(fixture.source.resolve("second.txt")));
         }
     }
 
@@ -1273,10 +1410,24 @@ class RepositoryIntegrationQueueTest {
 
     private final class FaultRuntime extends WorkspaceRuntime {
         final AtomicInteger integrationCalls = new AtomicInteger();
+        int failSnapshotRead;
+        boolean migrationIndexUnavailable;
         boolean failAfterFirstWrite;
         Runnable afterApply = () -> { };
 
         FaultRuntime(Path data) { super(mapper, data.toString()); }
+
+        @Override
+        public Map<String, Object> integrationSnapshot(String path) {
+            if (failSnapshotRead > 0 && --failSnapshotRead == 0) throw new IllegalArgumentException("Git temporarily unavailable");
+            return super.integrationSnapshot(path);
+        }
+
+        @Override
+        public List<String> integrationSqlFiles(String projectPath, Set<String> directories) {
+            if (migrationIndexUnavailable) throw new IllegalStateException("Cannot read migration list");
+            return super.integrationSqlFiles(projectPath, directories);
+        }
 
         @Override
         public Map<String, Object> applyIntegrationFiles(String source, List<Map<String, Object>> changes, List<String> paths,

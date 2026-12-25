@@ -9,6 +9,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -57,6 +58,160 @@ class RepositoryIntegrationConflictsTest {
         assertEquals("CHECKED", map(result, "coverage").get("status"));
         assertEquals(1, objects(result.get("warnings")).size());
         assertEquals("alpha", objects(result.get("warnings")).getFirst().get("packageName"));
+    }
+
+    @Test
+    void selectedMigrationsAreComparedWithEachOtherAndRewritesAreAudited() {
+        var result = migrations(List.of(
+            obj("path", "db/migration/V1__a.sql", "afterExists", true),
+            obj("path", "db/migration/V01.0__b.sql", "afterExists", true),
+            obj("path", "db/migration/V2__c.sql", "beforeExists", true, "beforeSha256", "old", "afterExists", true, "afterSha256", "new"),
+            obj("path", "db/migration/V3__d.sql", "beforeExists", true, "beforeSha256", "same", "afterExists", true, "afterSha256", "same"),
+            obj("path", "reports/V3__unrelated.sql", "afterExists", true)), false);
+        assertEquals(4, map(result, "coverage").get("checkedPairs"));
+        assertEquals(List.of("SQL_MIGRATION_VERSION_CONFLICT", "SQL_MIGRATION_REWRITTEN"),
+            objects(result.get("warnings")).stream().map(warning -> warning.get("kind")).toList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"V1..2__bad.sql", "V1__.sql", "V1x__bad.sql", "R__refresh.sql"})
+    void unsupportedMigrationReportsCoverageGap(String name) {
+        String path = "db/migration/" + name;
+        assertInsufficient(migrations(List.of(obj("path", path, "afterExists", true)), false), path, "UNSUPPORTED_FORMAT");
+    }
+
+    @Test
+    void unreadableMigrationIndexDoesNotClaimNoConflict() {
+        String path = "db/migration/V2__insert.sql";
+        assertInsufficient(migrations(List.of(obj("path", path, "afterExists", true)), true), path, "READ_FAILED");
+    }
+
+    private Map<String, Object> migrations(List<Map<String, Object>> changes, boolean fail) {
+        WorkspaceRuntime runtime = new WorkspaceRuntime(new ObjectMapper(), directory.resolve("data").toString()) {
+            @Override public List<String> integrationSqlFiles(String project, Set<String> directories) {
+                assertEquals(Set.of("db/migration"), directories);
+                if (fail) throw new IllegalStateException("incomplete list");
+                return List.of();
+            }
+        };
+        return RepositoryIntegrationConflicts.inspect(runtime, directory.toString(), changes);
+    }
+
+    @Test
+    void selectedOpenApiChangeReportsRemovedOperationAndNarrowedEnum() throws Exception {
+        String before = """
+            {"openapi":"3.1.0","paths":{"/orders":{"post":{},"get":{}}},
+             "components":{"schemas":{"State":{"enum":["OPEN","CLOSED"]}}}}
+            """;
+        String after = """
+            {"openapi":"3.1.0","paths":{"/orders":{"get":{}}},
+             "components":{"schemas":{"State":{"enum":["OPEN"]}}}}
+            """;
+        var result = contract("docs/openapi.json", before, after);
+        assertEquals("CHECKED", map(result, "coverage").get("status"));
+        var warnings = objects(result.get("warnings"));
+        assertEquals(List.of("OPENAPI_OPERATION_REMOVED", "ENUM_VALUES_REMOVED"),
+            warnings.stream().map(item -> item.get("kind")).toList());
+        assertEquals("docs/openapi.json · operation:post /orders", warnings.getFirst().get("resource"));
+        assertTrue(objects(contract("openapi.json", after, before).get("warnings")).isEmpty());
+    }
+
+    @Test
+    void operationParameterOverridesAndBodyRequirementsFollowTheSelectedVersion() throws Exception {
+        String before = """
+            {"openapi":"3.0.4","paths":{"/orders":{
+              "parameters":[{"in":"header","name":"X-Shop","required":true}],
+              "get":{"parameters":[{"in":"header","name":"x-shop","required":false}]},
+              "post":{"requestBody":{}},"put":{}}}}
+            """;
+        String after = """
+            {"openapi":"3.0.4","paths":{"/orders":{
+              "parameters":[{"in":"header","name":"x-shop","required":true}],
+              "get":{},"post":{"requestBody":{"required":true}},
+              "put":{"parameters":[{"in":"query","name":"dryRun"}]}}}}
+            """;
+        var warnings = objects(contract("openapi.json", before, after).get("warnings"));
+        assertEquals(List.of("openapi.json · operation:get /orders", "openapi.json · operation:post /orders"),
+            warnings.stream().map(item -> item.get("resource")).toList());
+        assertTrue(warnings.stream().allMatch(item -> "OPENAPI_REQUIRED_INPUT_ADDED".equals(item.get("kind"))));
+        assertTrue(objects(contract("openapi.json", after, before).get("warnings")).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"$ref\":\"#/components/parameters/filter\"}", "{\"in\":\"path\",\"name\":\"id\"}",
+        "{\"in\":\"query\",\"name\":\"filter\",\"required\":\"true\"}"})
+    void unresolvedOrMalformedParametersLeaveCoverageIncomplete(String parameter) throws Exception {
+        String before = "{\"openapi\":\"3.1.0\",\"paths\":{}}";
+        String after = "{\"openapi\":\"3.1.0\",\"paths\":{\"/\":{\"get\":{\"parameters\":[" + parameter + "]}}}}";
+        assertInsufficient(contract("openapi.json", before, after), "openapi.json", "UNSUPPORTED_FORMAT");
+    }
+
+    @Test
+    void removedEnumAndReplacedValuesHaveDifferentReasons() throws Exception {
+        String before = """
+            {"properties":{"a/b":{"enum":["one","two"]},"item":{"enum":["one"]}}}
+            """;
+        String after = """
+            {"properties":{"a/b":{"enum":["two","three"]},"item":{"type":"string"}}}
+            """;
+        var warnings = objects(contract("event.schema.json", before, after).get("warnings"));
+        assertEquals("event.schema.json · enum:#/properties/a~1b", warnings.getFirst().get("resource"));
+        assertEquals(List.of("ENUM_VALUES_REMOVED", "ENUM_DECLARATION_REMOVED"),
+            warnings.stream().map(item -> item.get("kind")).toList());
+    }
+
+    @Test
+    void dependencyWarningsAreBoundedAndDeclareUnreportedChanges() throws Exception {
+        Map<String, Object> dependencies = obj();
+        for (int i = 0; i < 257; i++) dependencies.put("module" + i, "2");
+        var result = inspect(new ObjectMapper().writeValueAsString(obj("dependencies", dependencies)), LOCK);
+        assertEquals(256, objects(result.get("warnings")).size());
+        var coverage = map(result, "coverage");
+        assertEquals("INSUFFICIENT_COVERAGE", coverage.get("status"));
+        assertEquals("LIMIT", objects(coverage.get("issues")).getFirst().get("status"));
+    }
+
+    @Test
+    void configurationWarningsDoNotDiscloseValuesOrConfuseJsonPointerKeys() throws Exception {
+        var result = contract("app/config.json", """
+            {"service":{"key":"private-example","port":42},"service/key":1}
+            """, """
+            {"service":{"port":"42"},"service/key":1.0}
+            """);
+        var warnings = objects(result.get("warnings"));
+        assertEquals(2, warnings.size());
+        assertEquals("app/config.json · config:/service/key", warnings.getFirst().get("resource"));
+        assertEquals("CONFIG_TYPE_CHANGED", warnings.getLast().get("kind"));
+        assertTrue(!result.toString().contains("private-example"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[]", "[null]", "[1]", "[\"a\",\"a\"]"})
+    void unsupportedEnumDoesNotClaimCoverage(String values) throws Exception {
+        assertInsufficient(contract("task.schema.json", "{}", "{\"enum\":" + values + "}"),
+            "task.schema.json", "UNSUPPORTED_FORMAT");
+    }
+
+    @Test
+    void configDuplicateKeysInvalidateTheProjection() throws Exception {
+        assertInsufficient(contract("config.json", "{}", "{\"a\":1,\"a\":2}"), "config.json", "INVALID_JSON");
+    }
+
+    private Map<String, Object> contract(String path, String before, String after) throws Exception {
+        byte[] source = before.getBytes(StandardCharsets.UTF_8);
+        byte[] projected = after.getBytes(StandardCharsets.UTF_8);
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        String oldHash = HexFormat.of().formatHex(sha.digest(source));
+        String newHash = HexFormat.of().formatHex(sha.digest(projected));
+        WorkspaceRuntime runtime = new WorkspaceRuntime(new ObjectMapper(), directory.resolve("data").toString()) {
+            @Override public byte[] checkpointBlobBytes(String id) {
+                assertEquals(oldHash, id);
+                return source;
+            }
+        };
+        var change = obj("path", path, "beforeExists", true, "beforeBlob", oldHash, "beforeSha256", oldHash,
+            "afterExists", true, "afterBlob", newHash, "afterSha256", newHash);
+        return RepositoryIntegrationConflicts.inspect(runtime, directory.toString(), List.of(change), Map.of(path, projected));
     }
 
     private Map<String, Object> inspect(String manifest, String lock) throws Exception {

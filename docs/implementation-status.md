@@ -2,6 +2,14 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-25。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.86 所选组合的语义预警
+
+按计划书第 10.3 节和 T13、T14，整合预览按所选代码块生成的实际文件核对接口、配置、枚举、迁移脚本和依赖。操作级参数覆盖路径级同名参数，HTTP 头名称按大小写等价处理。迁移脚本按目录比较归一化版本号。实现参考了 oasdiff 的接口与必填参数检查、Flyway 版本比较和 JSON Schema 枚举兼容性分析。[oasdiff](https://github.com/oasdiff/oasdiff/tree/b8a67e667ce1359fa879a9650febc33b6400847f/checker) [Flyway](https://github.com/flyway/flyway/blob/97a7cee037a4ad1a2a5579bbf53ad091f408b242/flyway-core/src/main/java/org/flywaydb/core/api/MigrationVersion.java) [json-schema-diff](https://github.com/getsentry/json-schema-diff/tree/b06e6f41cc8764407f47867b748c2ba171b4a9f9)
+
+真实 Git 场景先选择枚举变更，必要命令因缺少配套调整失败，复审调用为零。随后依次采纳配置类型变更、配置项移除和枚举缩减。三批分别执行必要命令和独立复审。Windows、Linux 均核对重启前后的交付 ZIP，确认各批预警、覆盖范围、实际版本与审批证据一致。快照读取失败会保留前序链，迁移清单无法读取时原选择摘要失效。[整合契约](repository-integration-contract.md#所选组合的语义预警)
+
+Linux 160 套测试共 2,424 项，2,395 项通过、29 项条件跳过。Windows 定向测试 92 项、生产 Web 803 项通过。两端各通过 41 项本地协议与 11 项真实 Git 整合检查。模型响应由本地协议夹具提供。真实模型讨论质量、完整数据库兼容性和三端安装验收仍待验证。[分平台回执](qa/alpha86-repository-integration.json)
+
 ## alpha.85 按代码块采纳与中间版本留存
 
 第 10.3 节及 T14、T17 参考 Git 对已选差异的重组与 VS Code 的原文、新文区间映射。核心从归档原件按原始行序组合用户勾选的改动。浏览器核对块编号、未改动行、行尾与完整内容摘要。局部采纳成功后，下一批从刚写入的版本重新预览，交付包保留中间对象。[Git add-patch](https://github.com/git/git/blob/dec13ab65fd1479d0d70a320aeac692fd289dcf2/add-patch.c#L1015) [VS Code 行映射](https://github.com/microsoft/vscode/blob/19e0f9e681ecb8e5c09d8784acaa601316ca4571/src/vs/editor/common/diff/rangeMapping.ts#L19)

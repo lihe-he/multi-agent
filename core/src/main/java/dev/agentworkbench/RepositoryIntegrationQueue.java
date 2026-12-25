@@ -265,7 +265,8 @@ final class RepositoryIntegrationQueue {
                 || !sameJson(target, runtime.integrationSnapshot(str(candidate, "sourcePath")))
                 || !str(task, "workspace").isBlank() && !runtime.fingerprint(str(task, "workspace")).equals(task.get("preparedIntegrationVersion")))
             throw new ApiException(409, "验证期间目标基线、选择或验证副本已变化，请重新预览");
-        validations.requireBinding(candidate, task, selectionDigest(candidate, changes, target));
+        Map<String, Object> reviewed = obj("warnings", link.get("semanticWarnings"), "coverage", link.get("semanticCoverage"));
+        validations.requireBinding(candidate, task, selectionDigest(candidate, changes, target, reviewed));
     }
 
     Map<String, Object> filePreview(String candidateId, String path) {
@@ -299,40 +300,26 @@ final class RepositoryIntegrationQueue {
         Map<String, Object> pathBlocker = pathBlocker(candidate);
         if (pathBlocker != null) blocker = str(pathBlocker, "id");
         boolean inspected = false;
+        PredecessorChain chain = null;
         if (ADOPTABLE.contains(str(candidate, "state"))) {
             try {
                 requireAuthority(candidate);
-            } catch (RuntimeException exception) {
+            } catch (ApiException exception) {
                 conflicts.add(obj("path", "<repository>", "reason", "原任务验收、候选关联或已冻结的执行授权已变化，请重新核对"));
             }
-            try {
-                current = runtime.integrationSnapshot(str(candidate, "sourcePath"));
-            } catch (RuntimeException exception) {
-                conflicts.add(obj("path", "<repository>", "reason", "原仓库或已冻结的执行授权当前不可用，请重新核对"));
-            }
+            if (conflicts.isEmpty()) current = previewTarget(candidate);
             if (blocker.isBlank()) {
                 if (!conflicts.isEmpty()) {
-                    candidate.putAll(obj("state", "STALE", "reason", "TARGET_OR_AUTHORIZATION_CHANGED", "updatedAt", now()));
-                    save(candidate, "REPOSITORY_INTEGRATION_STALE", "目标仓库或授权已变化，原候选不能继续采纳");
-                } else if (sameJson(map(candidate, "targetSnapshot"), current)) {
-                    inspectFiles(candidate, adoptablePaths, fileConflicts);
-                    inspected = true;
+                    markStale(candidate, "目标仓库或授权已变化，原候选不能继续采纳");
                 } else {
-                    PredecessorChain chain = resolvePredecessorChain(candidate, current);
-                    if (chain != null) {
+                    boolean sameTarget = sameJson(map(candidate, "targetSnapshot"), current);
+                    if (!sameTarget) chain = resolvePredecessorChain(candidate, current);
+                    if (sameTarget || chain != null) {
                         inspectFiles(candidate, adoptablePaths, fileConflicts);
                         inspected = true;
-                        if (!adoptablePaths.isEmpty()) {
-                            advanceTargetSnapshot(candidate, current, chain.attemptIds());
-                        } else {
-                            conflicts.add(obj("path", "<repository>", "reason", "前序候选已修改目标仓库且当前候选的全部剩余文件均存在冲突，原候选已过期"));
-                            candidate.putAll(obj("state", "STALE", "reason", "TARGET_OR_AUTHORIZATION_CHANGED", "updatedAt", now()));
-                            save(candidate, "REPOSITORY_INTEGRATION_STALE", "前序整合后当前候选没有可采纳的剩余文件，已标记过期");
-                        }
                     } else {
                         conflicts.add(obj("path", "<repository>", "reason", "目标仓库身份、HEAD、分支、暂存区或文件内容已变化"));
-                        candidate.putAll(obj("state", "STALE", "reason", "TARGET_OR_AUTHORIZATION_CHANGED", "updatedAt", now()));
-                        save(candidate, "REPOSITORY_INTEGRATION_STALE", "目标仓库或授权已变化，原候选不能继续采纳");
+                        markStale(candidate, "目标仓库或授权已变化，原候选不能继续采纳");
                     }
                 }
             }
@@ -351,11 +338,20 @@ final class RepositoryIntegrationQueue {
         Projection projection = RepositoryIntegrationBlocks.project(runtime, candidate, selected, blocks);
         Map<String, Object> semantic = RepositoryIntegrationConflicts.inspect(runtime, str(candidate, "sourcePath"),
             projection.changes(), projection.content());
-        if (inspected && !sameJson(current, runtime.integrationSnapshot(str(candidate, "sourcePath"))))
+        if (inspected && !sameJson(current, previewTarget(candidate)))
             throw new ApiException(409, "预览期间目标快照已变化，请重新读取队列");
+        // 前序链和文件冲突只有在整批预检前后的目标一致时才可持久化。
+        if (chain != null) {
+            if (adoptablePaths.isEmpty()) {
+                conflicts.add(obj("path", "<repository>", "reason", "前序候选已修改目标仓库且当前候选的全部剩余文件均存在冲突，原候选已过期"));
+                markStale(candidate, "前序整合后当前候选没有可采纳的剩余文件，已标记过期");
+            } else {
+                advanceTargetSnapshot(candidate, current, chain.attemptIds());
+            }
+        }
         Map<String, Object> effectiveTarget = !current.isEmpty() ? current : map(candidate, "targetSnapshot");
         Map<String, Object> visibleCandidate = "ADOPTION_UNKNOWN".equals(str(candidate, "state")) ? blockingCandidate(candidate) : candidate;
-        String digest = selectionDigest(candidate, projection.changes(), effectiveTarget);
+        String digest = selectionDigest(candidate, projection.changes(), effectiveTarget, semantic);
         Map<String, Object> validation = ready ? validations.describe(candidate, digest) : obj();
         String state = missingContract ? "BLOCKED" : ready ? "READY" : str(candidate, "state");
         Map<String, Object> view = obj("candidate", visibleCandidate, "state", state, "currentTarget", current,
@@ -372,6 +368,19 @@ final class RepositoryIntegrationQueue {
             "validation", validation,
             "attempt", str(candidate, "activeAttemptId").isBlank() ? obj() : store.get(ATTEMPT_KIND, str(candidate, "activeAttemptId")));
         return new Inspection(view, projection);
+    }
+
+    private Map<String, Object> previewTarget(Map<String, Object> candidate) {
+        try {
+            return runtime.integrationSnapshot(str(candidate, "sourcePath"));
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            throw new ApiException(409, "无法核对目标仓库快照，请检查 Git 和工作目录后重新预览");
+        }
+    }
+
+    private void markStale(Map<String, Object> candidate, String message) {
+        candidate.putAll(obj("state", "STALE", "reason", "TARGET_OR_AUTHORIZATION_CHANGED", "updatedAt", now()));
+        save(candidate, "REPOSITORY_INTEGRATION_STALE", message);
     }
 
     private Inspection checkedSelection(Map<String, Object> candidate, Map<String, Object> input) {
@@ -783,13 +792,19 @@ final class RepositoryIntegrationQueue {
     /**
      * 绑定完整目标快照、原验收、前序链与所选归档对象。文件名允许换行，采用结构化编码。
      */
-    private String selectionDigest(Map<String, Object> candidate, List<Map<String, Object>> changes, Map<String, Object> targetSnapshot) {
+    private String selectionDigest(Map<String, Object> candidate, List<Map<String, Object>> changes,
+            Map<String, Object> targetSnapshot, Map<String, Object> semantic) {
         Map<String, Object> canonical = obj("version", 2, "candidateId", candidate.get("id"), "taskId", candidate.get("taskId"),
             "queueKey", candidate.get("queueKey"), "acceptedVersion", candidate.get("acceptedVersion"),
             "acceptanceRecord", candidate.get("acceptanceRecord"), "execution", candidate.get("execution"),
             "baselineCheckpoint", candidate.get("baselineCheckpoint"), "resultCheckpoint", candidate.get("resultCheckpoint"),
             "predecessorAttemptIds", strings(candidate.get("predecessorAttemptIds")), "target", targetSnapshot,
             "changes", changes.stream().sorted(Comparator.comparing(change -> str(change, "path"))).toList());
+        // 无适用预警的历史组合沿用原摘要。覆盖缺口和预警变化均需重新复审。
+        if (!"NOT_APPLICABLE".equals(map(semantic, "coverage").get("status")) || !objects(semantic.get("warnings")).isEmpty()) {
+            canonical.put("version", 3);
+            canonical.put("semantic", semantic);
+        }
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(CANONICAL_JSON.writeValueAsBytes(canonical)));
         } catch (NoSuchAlgorithmException | JsonProcessingException exception) {

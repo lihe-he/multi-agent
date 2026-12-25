@@ -27,7 +27,7 @@ import static dev.agentworkbench.Json.str;
 
 /**
  * 仓库整合预检的跨文件语义冲突预警。
- * 当前核对同目录 package.json 与 package-lock.json 的直接依赖声明一致性，并在格式不受支持或超限时显式报告覆盖不足。
+ * 只核对所选改动对目标版本的影响，不能确认的内容单独列出覆盖缺口。
  */
 final class RepositoryIntegrationConflicts {
     private static final int MAX_MANIFEST_BYTES = 64 * 1024;
@@ -64,10 +64,24 @@ final class RepositoryIntegrationConflicts {
                 candidateDirectories.add(parentDirectory(path));
             }
         }
-        if (candidateDirectories.isEmpty()) {
-            return obj("warnings", warnings, "coverage", obj("status", "NOT_APPLICABLE", "checkedPairs", 0, "issues", coverageIssues));
+        int checkedPairs = IntegrationMigrations.inspect(runtime, sourcePath, changeByPath, warnings, coverageIssues);
+        int contracts = 0;
+        for (Map<String, Object> change : changes) {
+            String path = str(change, "path");
+            if (!IntegrationContracts.supports(path)) continue;
+            if (++contracts > 64) {
+                coverageIssues.add(obj("path", path, "status", "LIMIT", "reason", "单次最多核对 64 个接口与配置文件"));
+                break;
+            }
+            LoadedJson before = archivedJson(runtime, change, "before", MAX_LOCKFILE_BYTES, null);
+            LoadedJson after = archivedJson(runtime, change, "after", MAX_LOCKFILE_BYTES, projected.get(path));
+            if (before.hasIssue() || after.hasIssue()) {
+                LoadedJson issue = before.hasIssue() ? before : after;
+                coverageIssues.add(obj("path", path, "status", issue.status, "reason", issue.reason));
+                continue;
+            }
+            if (IntegrationContracts.compare(path, before, after, warnings, coverageIssues)) checkedPairs++;
         }
-        int checkedPairs = 0;
         for (String dir : candidateDirectories) {
             String manifestPath = dir.isEmpty() ? "package.json" : dir + "/package.json";
             String lockPath = dir.isEmpty() ? "package-lock.json" : dir + "/package-lock.json";
@@ -103,8 +117,7 @@ final class RepositoryIntegrationConflicts {
             boolean validManifest = checkDependencies(manifestPath, manifest.data, coverageIssues);
             boolean validLock = checkDependencies(lockPath, rootPackage, coverageIssues);
             if (!validManifest || !validLock) continue;
-            checkedPairs++;
-            compareDependencySections(dir, manifestPath, manifest, lockPath, lockfile, rootPackage, warnings);
+            if (compareDependencySections(dir, manifestPath, manifest, lockPath, lockfile, rootPackage, warnings, coverageIssues)) checkedPairs++;
         }
         String status = !coverageIssues.isEmpty() ? "INSUFFICIENT_COVERAGE"
             : checkedPairs > 0 ? "CHECKED" : "NOT_APPLICABLE";
@@ -123,8 +136,15 @@ final class RepositoryIntegrationConflicts {
         return true;
     }
 
-    private static void compareDependencySections(String dir, String manifestPath, LoadedJson manifest,
-            String lockPath, LoadedJson lockfile, Map<String, Object> rootPackage, List<Map<String, Object>> warnings) {
+    static boolean warningLimit(String path, List<Map<String, Object>> warnings, List<Map<String, Object>> issues) {
+        if (warnings.size() < 256) return false;
+        issues.add(obj("path", path, "status", "LIMIT", "reason", "预警超过 256 项，未列出所有变更"));
+        return true;
+    }
+
+    private static boolean compareDependencySections(String dir, String manifestPath, LoadedJson manifest,
+            String lockPath, LoadedJson lockfile, Map<String, Object> rootPackage, List<Map<String, Object>> warnings,
+            List<Map<String, Object>> issues) {
         String scopePrefix = dir.isEmpty() ? "." : dir;
         for (String section : DEPENDENCY_SECTIONS) {
             Map<String, Object> manifestDeps = map(manifest.data, section);
@@ -137,6 +157,7 @@ final class RepositoryIntegrationConflicts {
                 if (manifestDeps.containsKey(packageName) && lockDeps.containsKey(packageName) && manifestSpec.equals(lockSpec)) {
                     continue;
                 }
+                if (warningLimit(manifestPath, warnings, issues)) return false;
                 warnings.add(obj(
                     "kind", "PACKAGE_LOCK_DEPENDENCY_MISMATCH",
                     "resource", scopePrefix + "/" + section + "/" + packageName,
@@ -154,6 +175,7 @@ final class RepositoryIntegrationConflicts {
                         manifestDeps.getOrDefault(packageName, "未声明"), lockDeps.getOrDefault(packageName, "未声明"))));
             }
         }
+        return true;
     }
 
     private static LoadedJson loadJson(WorkspaceRuntime runtime, String root, Map<String, Map<String, Object>> changeByPath,
@@ -161,29 +183,33 @@ final class RepositoryIntegrationConflicts {
         byte[] bytes;
         String sha256;
         if (changeByPath.containsKey(relativePath)) {
-            Map<String, Object> change = changeByPath.get(relativePath);
-            if (!bool(change, "afterExists", false)) {
-                return LoadedJson.absent();
-            }
-            try {
-                bytes = projected == null ? runtime.checkpointBlobBytes(str(change, "afterBlob")) : projected;
-            } catch (RuntimeException exception) {
-                return LoadedJson.issue("BLOB_UNAVAILABLE", "无法读取候选归档文件内容");
-            }
-            sha256 = sha256(bytes);
-            String expected = str(change, "afterSha256");
-            if (!expected.equals(sha256)) {
-                return LoadedJson.issue("DIGEST_MISMATCH", "候选归档文件摘要与记录不一致");
-            }
-        } else {
-            try {
-                bytes = runtime.readIntegrationCompanion(root, relativePath, maxBytes);
-                if (bytes == null) return LoadedJson.absent();
-            } catch (RuntimeException exception) {
-                return LoadedJson.issue("READ_FAILED", "读取目标仓库关联文件失败");
-            }
-            sha256 = sha256(bytes);
+            return archivedJson(runtime, changeByPath.get(relativePath), "after", maxBytes, projected);
         }
+        try {
+            bytes = runtime.readIntegrationCompanion(root, relativePath, maxBytes);
+            if (bytes == null) return LoadedJson.absent();
+        } catch (RuntimeException exception) {
+            return LoadedJson.issue("READ_FAILED", "读取目标仓库关联文件失败");
+        }
+        sha256 = sha256(bytes);
+        return parseJson(bytes, sha256, maxBytes);
+    }
+
+    private static LoadedJson archivedJson(WorkspaceRuntime runtime, Map<String, Object> change, String side,
+            int maxBytes, byte[] projected) {
+        if (!bool(change, side + "Exists", false)) return LoadedJson.absent();
+        byte[] bytes;
+        try {
+            bytes = projected == null ? runtime.checkpointBlobBytes(str(change, side + "Blob")) : projected;
+        } catch (RuntimeException exception) {
+            return LoadedJson.issue("BLOB_UNAVAILABLE", "无法读取候选归档文件内容");
+        }
+        String digest = sha256(bytes);
+        if (!digest.equals(change.get(side + "Sha256"))) return LoadedJson.issue("DIGEST_MISMATCH", "候选归档文件摘要与记录不一致");
+        return parseJson(bytes, digest, maxBytes);
+    }
+
+    private static LoadedJson parseJson(byte[] bytes, String sha256, int maxBytes) {
         if (bytes.length > maxBytes) {
             return LoadedJson.issue("TOO_LARGE", "文件超过大小上限，未执行语义核对");
         }
@@ -223,7 +249,7 @@ final class RepositoryIntegrationConflicts {
         }
     }
 
-    private record LoadedJson(String status, String reason, String sha256, Map<String, Object> data) {
+    record LoadedJson(String status, String reason, String sha256, Map<String, Object> data) {
         boolean hasIssue() {
             return !"OK".equals(status) && !"ABSENT".equals(status);
         }
