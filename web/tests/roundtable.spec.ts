@@ -197,6 +197,45 @@ for (const width of [1440, 430]) {
     expect(errors).toEqual([]);
   });
 
+  test(`圆桌按字段补答展示请求、保留的正文和两次原文 ${width}px`, async ({ page }) => {
+    const initialOutput = JSON.stringify({ roundtable: 'CRITIQUE', answer: '共用同一原件', assessments: [assessments[0], assessments[2]] });
+    const finalOutput = JSON.stringify({ corrections: { P2: { quote: roles[1].quote, test: roles[1].test, source: 'S2' } } });
+    const record = { ...critiques[0].roundtable, initialRequestId: 'draft', finalRequestId: 'reply', initialOutput, finalOutput,
+      initialGaps: ['请补充 P2 的回应'], followupCalls: 1, correction: { requested: ['P2'], format: 'FIELDS' },
+      paragraphCheck: { limit: 20, initialLongest: 6, finalLongest: 6 } };
+    const item = { ...critiques[0], output: '共用同一原件', roundtable: record };
+    const { cards, errors } = await openEvidence(page, width, [...proposals, item]);
+    const card = cards.last();
+    await card.locator('.evidence-toggle').click();
+    const panel = card.locator('.roundtable-evidence');
+    await expect(panel).toContainText('请求补充 · P2 · 按字段补答，其他内容沿用初稿');
+    await expect(panel).toContainText('正文最长 6 字');
+    await expect(panel).not.toContainText('补答最长');
+    await expect(panel.locator('.roundtable-entry')).toHaveCount(3);
+    await expect(card.locator('.evidence-output')).toHaveText(item.output);
+    await panel.getByText('首次答复', { exact: true }).click();
+    await panel.getByText('补充字段原文', { exact: true }).click();
+    await expect(panel.locator('.roundtable-initial pre')).toHaveText(initialOutput);
+    await expect(panel.locator('.roundtable-final pre')).toHaveText(finalOutput);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test(`圆桌补答区分格式错误、中断与整份重答 ${width}px`, async ({ page }) => {
+    const records = ['INVALID', undefined, 'FULL'].map((format, index) => ({
+      ...synthesis, id: 'synthesis-' + index,
+      roundtable: { ...synthesis.roundtable, coverage: 'INCOMPLETE', correction: { requested: ['answer', 'C3', 'unknowns'], format },
+        initialRequestId: 'draft', initialOutput: '初稿', finalRequestId: format && 'reply', finalOutput: format && '补答原文' },
+    }));
+    const { cards, errors } = await openEvidence(page, width, records);
+    const messages = ['补答格式有误，请对照两次原文', '尚未收到完整补答', '模型重新提交了完整答复'];
+    for (const [index, message] of messages.entries()) {
+      await cards.nth(index).locator('.evidence-toggle').click();
+      await expect(cards.nth(index)).toContainText('请求补充 · 正文、C3、未知项 · ' + message);
+    }
+    expect(errors).toEqual([]);
+  });
+
   test(`圆桌计划提示正文限字，证据保留初稿及补答长度 ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1100 });
     const { task, errors } = await workspaceFixture(page);

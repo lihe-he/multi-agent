@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { lazyPanel } from './lazyPanel';
 import { Activity, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronDown, Circle, ClipboardCheck, Code2, Download, FileCode2, Fingerprint, Flag, FolderOpen, GitBranch, ListChecks, LockKeyhole, Pause, Play, RotateCcw, Search, ShieldCheck, Square, Terminal, TriangleAlert } from 'lucide-react';
 import { api, currentConnection, downloadTask } from './api';
 import { AgentRuns } from './AgentRuns';
@@ -23,8 +24,8 @@ import type { Evidence, Project, Route, RunEvent, Stage, Task } from './types';
 import { Badge, Checklist, Empty, Field, formatTime, kindLabel, Modal, modeLabel, SaveButton, SectionHeading, shortHash } from './ui';
 
 type McpOperation = { actionKey?: string; state: string; dispatchState?: string; failureCode?: string; error?: string; result?: { isError?: boolean }; agentRunId?: string; modelRequestId?: string; toolCallId?: string; workspaceWriteLeaseId?: string };
-const TaskTerminals = lazy(() => import('./TaskTerminals').then(module => ({ default: module.TaskTerminals })));
-const RepositoryIntegrationQueue = lazy(() => import('./RepositoryIntegrationQueue').then(module => ({ default: module.RepositoryIntegrationQueue })));
+const TaskTerminals = lazyPanel('终端查看器', () => import('./TaskTerminals').then(module => module.TaskTerminals));
+const RepositoryIntegrationQueue = lazyPanel('仓库整合队列', () => import('./RepositoryIntegrationQueue').then(module => module.RepositoryIntegrationQueue));
 
 function isOlderSnapshot(current: Task, incoming: Task) {
   const previous = current.updatedAt, next = incoming.updatedAt;
@@ -172,10 +173,14 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
     {tab === 'runs' && <AgentRuns key={task.id} endpoint={`/tasks/${task.id}/agent-runs`} onEvidence={id => { setEvidenceTarget(id); setTab('evidence'); }} />}
     {tab === 'dispatch' && <TaskExecutions key={task.id} taskId={task.id} />}
     {tab === 'checkpoints' && <Checkpoints key={task.id} taskId={task.id} taskVersion={task.version} taskState={task.state} revision={task.updatedAt} onSaved={async () => { updateDetail(await api<Task>(`/tasks/${task.id}`)); }} onNotice={onNotice} />}
-    {tab === 'integration' && task.integrationQueueProtocolVersion === 1 && <Suspense fallback={<div className="loading-content" role="status">正在打开仓库整合队列…</div>}>
-      <RepositoryIntegrationQueue key={task.id} taskId={task.id} bindingId={task.execution?.repositoryBindingId || ''} connected={connected} onNotice={onNotice} />
-    </Suspense>}
-    {tab === 'terminal' && <Suspense fallback={<div className="loading-content" role="status">正在打开终端查看器…</div>}><TaskTerminals key={task.id} task={task} onChanged={async () => { const id = task.id; const detail = await api<Task>(`/tasks/${id}`); if (detail.id !== id) throw new Error('任务刷新响应与原任务不一致'); updateDetail(detail); }} /></Suspense>}
+    {tab === 'integration' && task.integrationQueueProtocolVersion === 1 && <RepositoryIntegrationQueue key={task.id}
+      taskId={task.id} bindingId={task.execution?.repositoryBindingId || ''} connected={connected} onNotice={onNotice} />}
+    {tab === 'terminal' && <TaskTerminals key={task.id} task={task} onChanged={async () => {
+      const id = task.id;
+      const detail = await api<Task>(`/tasks/${id}`);
+      if (detail.id !== id) throw new Error('任务刷新响应与原任务不一致');
+      updateDetail(detail);
+    }} />}
     {tab === 'requests' && <ModelRequests key={`${task.id}-${requestFocus}`} taskId={task.id} initialQuery={requestFocus}
       onDiagnostic={id => { setDiagnosticFocus(id); setTab('retrieval'); }} />}
     {tab === 'retrieval' && <RetrievalDiagnostics key={`${task.id}-${diagnosticFocus}`} taskId={task.id} projectId={task.projectId} initialDiagnosticId={diagnosticFocus}

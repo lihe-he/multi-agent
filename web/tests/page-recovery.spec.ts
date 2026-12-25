@@ -122,7 +122,13 @@ test('受控会话恢复按原游标续读并去重，保留更早记录、选�
     return route.fulfill({ json: {} });
   });
   await pauseClock(page); await page.goto('/'); await page.getByRole('button', { name: '协作会话', exact: true }).click();
-  await expect(page.getByRole('tab', { name: '恢复中的会话' })).toHaveAttribute('aria-selected', 'true');
+  // 仅在面板挂载时推进 React 的调度时钟，恢复期间保持冻结，保证增量读取由 pageshow 触发。
+  const tab = page.getByRole('tab', { name: '恢复中的会话' });
+  await expect.poll(async () => {
+    await page.clock.runFor(350);
+    return tab.isVisible();
+  }).toBe(true);
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: '加载更早记录', exact: true }).click(); await expect(page.getByText('更早的持久笔记', { exact: true })).toBeVisible();
   await page.getByLabel('协作笔记', { exact: true }).fill('尚未提交的恢复草稿');
   await page.getByLabel('当前会话名称', { exact: true }).fill('尚未提交的名称');
@@ -134,7 +140,7 @@ test('受控会话恢复按原游标续读并去重，保留更早记录、选�
   await expect(page.getByText('更早的持久笔记', { exact: true })).toBeVisible();
   await expect(page.getByLabel('协作笔记', { exact: true })).toHaveValue('尚未提交的恢复草稿');
   await expect(page.getByLabel('当前会话名称', { exact: true })).toHaveValue('尚未提交的名称');
-  await expect(page.getByRole('tab', { name: '恢复中的会话' })).toHaveAttribute('aria-selected', 'true'); expect(writes).toEqual([]);
+  await expect(tab).toHaveAttribute('aria-selected', 'true'); expect(writes).toEqual([]);
 });
 
 test('会话读取的取消信号保留状态期限，超时后仍可明确读取原记录', async ({ page }) => {

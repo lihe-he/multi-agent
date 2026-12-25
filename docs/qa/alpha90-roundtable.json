@@ -1,0 +1,643 @@
+{
+  "version": "0.2.0-alpha.90",
+  "recordedAt": "2026-12-25T14:02:01.025704+00:00",
+  "sourceBase": "ccb462d550a6877ff95eb5f78eee2c6ed2e82449",
+  "milestoneAcceptance": false,
+  "versionCheck": "node tools/verify-version.mjs",
+  "verification": {
+    "linuxJava21": {
+      "command": "mvn -B -ntp -o -Dworkbench.require-linux-sandbox=true -DfailIfNoTests=true clean verify",
+      "sourceFiles": 375,
+      "inputManifestSha256": "3cbef7e7b970b7ec7e4dfa4f2305e7fe12ae7adb28abcadbf7bbaac5ef398505",
+      "suiteCount": 162,
+      "tests": 2470,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 29,
+      "passed": 2441,
+      "sandboxPassed": 25,
+      "focusedSuites": {
+        "ModelRequestLeasesTest": {
+          "tests": 32,
+          "skipped": 0
+        },
+        "ProcessWorkspaceRuntimeTest": {
+          "tests": 38,
+          "skipped": 0
+        },
+        "RoundtableAnswerTest": {
+          "tests": 13,
+          "skipped": 0
+        },
+        "RoundtableCompletionIntegrationTest": {
+          "tests": 5,
+          "skipped": 0
+        },
+        "RoundtableFileReadsTest": {
+          "tests": 9,
+          "skipped": 0
+        },
+        "RoundtableHandoffTest": {
+          "tests": 26,
+          "skipped": 0
+        },
+        "SharedModelRequestLeasesTest": {
+          "tests": 15,
+          "skipped": 0
+        },
+        "WorkbenchVersionTest": {
+          "tests": 1,
+          "skipped": 0
+        },
+        "WorkflowExecutionTest": {
+          "tests": 20,
+          "skipped": 0
+        },
+        "WorkbenchEngineTest": {
+          "tests": 165,
+          "skipped": 0
+        },
+        "TaskDispatchQueueTest": {
+          "tests": 28,
+          "skipped": 0
+        },
+        "TeamExecutionTest": {
+          "tests": 16,
+          "skipped": 0
+        }
+      },
+      "skipsBySuite": {
+        "GitWorkspaceTest": 1,
+        "LanguageAnalysisSupervisorTest": 1,
+        "ManagedProcessLedgerTest": 3,
+        "OfficialClaudeRootStageInputTest": 1,
+        "OfficialCodexRootStageInputTest": 1,
+        "OfficialCodexStageInputTest": 1,
+        "OfficialWorkflowNativeStageInputTest": 1,
+        "GitDiffViewTest": 2,
+        "RepositoryIntegrationRuntimeTest": 2,
+        "SourceObjectStoreReadSessionTest": 7,
+        "SourceObjectStoreTest": 2,
+        "RuntimeIntegrationTest": 2,
+        "WindowsProcessSnapshotTest": 2,
+        "WorkspaceLongPathTest": 2,
+        "WorkspaceWriteLedgerTest": 1
+      },
+      "jarSha256": "eb14e10ef6c63e3c75c8c8f23df006bc84afb260e380bf282ad4c45c1aff8bc8",
+      "manifestSha256": "e937dfcdd70236f348fbd1f78ece4762e8df2effa5c50bf9c5269c32c1c4c29f",
+      "receiptSha256": "552b7a7ab27e49a1c026019986c26fbe08a8c3ee144f793b6f2b637e48bc2ec3",
+      "verificationLogSha256": "e556782c88278225287d9d08ed5c6f93225751dc23a9a6da928a57ee662b00b7"
+    },
+    "windowsJava21": {
+      "command": "mvn -B -ntp -o -DfailIfNoTests=true -Dtest=RoundtableAnswerTest,RoundtableHandoffTest,RoundtableFileReadsTest,RoundtableCompletionIntegrationTest,WorkflowExecutionTest#selectingWorkflowOnRoundtableDraftClearsHandoffVersionFromTaskAndDispatchAuthorization+pauseBeforeTheNextModelRequestReusesOnlyTheCompletedNodeAndKeepsTheRootBudget+pauseOfAnInFlightRequestKeepsUnknownAndBlocksResumeWithoutReplayingAnyNode,WorkbenchVersionTest,ModelRequestLeasesTest,SharedModelRequestLeasesTest,ProcessWorkspaceRuntimeTest#resourceAdmissionReplyCrossesTheActualWorkerPipeWithoutDispatchingTheRejectedAction package",
+      "sourceFiles": 375,
+      "inputManifestSha256": "4d07123f6e2bcf09a1f7af3f18d8852db0b427333c7cca63f5901db76d5ac88b",
+      "tests": 110,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 110,
+      "suites": {
+        "ModelRequestLeasesTest": {
+          "tests": 32,
+          "skipped": 0
+        },
+        "ProcessWorkspaceRuntimeTest": {
+          "tests": 6,
+          "skipped": 0
+        },
+        "RoundtableAnswerTest": {
+          "tests": 13,
+          "skipped": 0
+        },
+        "RoundtableCompletionIntegrationTest": {
+          "tests": 5,
+          "skipped": 0
+        },
+        "RoundtableFileReadsTest": {
+          "tests": 9,
+          "skipped": 0
+        },
+        "RoundtableHandoffTest": {
+          "tests": 26,
+          "skipped": 0
+        },
+        "SharedModelRequestLeasesTest": {
+          "tests": 15,
+          "skipped": 0
+        },
+        "WorkbenchVersionTest": {
+          "tests": 1,
+          "skipped": 0
+        },
+        "WorkflowExecutionTest": {
+          "tests": 3,
+          "skipped": 0
+        }
+      },
+      "jarSha256": "f03951c625d323774ff3696e57d1445d0f4f32ee116f2eac7af0634f109e22fb",
+      "jarApplicationEntries": 493,
+      "buildLogSha256": "e2356e94def778ba0d57be1e6126c4e052214c68b647bce40d3aed144374552c"
+    },
+    "productionWeb": {
+      "command": "node tools/web-ui-smoke.mjs",
+      "channel": "msedge",
+      "sources": 164,
+      "passed": 839,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "roundtableSpecs": 18,
+      "assets": 49,
+      "largestJsBytes": 360669,
+      "receiptSha256": "849cca04ed34001cd88566a791037c860cbf2b8323454a345225af778408f2e0",
+      "resultsSha256": "7b122b946c60ed2db41f0f8c07c12fab8cad9b0839d6c0c5fb0af6b35c79e131"
+    },
+    "protocolFixture": {
+      "command": "node tools/ci-smoke.mjs",
+      "windows": {
+        "version": "0.2.0-alpha.90",
+        "jarSha256": "f03951c625d323774ff3696e57d1445d0f4f32ee116f2eac7af0634f109e22fb",
+        "exitCode": 0,
+        "reportSha256": "29101b9fbdd4ab9c6468d83fcb1dd995f6abc254de80a7db98c1f308e50df219",
+        "lifecycleSha256": "d0d9ef73db56387e71e206a3af0aeb426607edf74d1911ee16c33d8a1b976a0f",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 71
+      },
+      "linux": {
+        "version": "0.2.0-alpha.90",
+        "jarSha256": "eb14e10ef6c63e3c75c8c8f23df006bc84afb260e380bf282ad4c45c1aff8bc8",
+        "exitCode": 0,
+        "reportSha256": "60984f655978fbddbab74d3836253b03deebee22a191959b607db471770119fd",
+        "lifecycleSha256": "da30e165f9204aa65a444994fb084a7576dfd11663e56a106eb57bdb2695825d",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 71
+      },
+      "externalProvider": false
+    },
+    "linuxStandalone": {
+      "command": "node tools/standalone-smoke.mjs",
+      "receiptSha256": "3863a3768738ff2096c3730657c628b5fd1400b943629352eab744f2dc7f6cf9",
+      "jarSha256": "eb14e10ef6c63e3c75c8c8f23df006bc84afb260e380bf282ad4c45c1aff8bc8",
+      "teamRootCalls": 19,
+      "teamChildRuns": 2,
+      "workerReceiptsVerified": 13,
+      "externalMcpCalls": 1,
+      "heldRequestsAcrossReconnect": 1,
+      "workerLeasePreserved": true,
+      "coreExit": 0,
+      "desktopUsesExistingCoreWithoutJava": true,
+      "browserClosePreservesCore": true,
+      "desktopExitPreservesCore": true,
+      "clientExitPreservesRunningTask": true,
+      "parentWaitReleasesModelCapacity": true,
+      "parentWaitBeforeChildFinalResponse": true,
+      "teamDependencyAdoptionThroughProxy": true,
+      "teamMessagesSurviveReload": true,
+      "mcpActualChildSourceThroughProxy": true,
+      "jarUnchanged": true
+    },
+    "linuxDesktop": {
+      "command": "node tools/layout-desktop-smoke.cjs",
+      "receiptSha256": "aefe4b789d7db11fdefb4b0b0846e695801b02530920656cd0a43d24ceefc9db",
+      "checks": 12,
+      "sidebarChecks": 10,
+      "launches": 2,
+      "originalProcessesStopped": true,
+      "packaged": false
+    },
+    "browserPageRecovery": {
+      "command": "node tools/page-recovery-smoke.mjs",
+      "linuxChromium": {
+        "receiptSha256": "7b094472ec4b0a891193148a560cb7da49a3f58853f56796bb1fa5ed05776023",
+        "fixtureCommit": "afb98ea9b4565864aaac1540c2243560c3bf1c7a",
+        "restores": 2,
+        "readOnly": true,
+        "draftAndSelectionPreserved": true
+      },
+      "windowsEdge": {
+        "status": "failed",
+        "reason": "IgnoreEventAndEvict",
+        "candidateAndControlReceiptSha256": [
+          "8e4158b8e62336740ea830403ba8667e095061ada545d5cabc59c5d4d32a0210",
+          "311753c982c0a18a17387207fbcb65cae08cf3d86c2c53f257507184d310454f"
+        ]
+      }
+    },
+    "linuxExternalWaits": {
+      "command": "node tools/external-waits-smoke.mjs",
+      "jarSha256": "eb14e10ef6c63e3c75c8c8f23df006bc84afb260e380bf282ad4c45c1aff8bc8",
+      "driverSha256": "e9ec34d4fdcb08f7138696f464ce8eeb05c34af0616afe170b087a036948c091",
+      "initialFailure": {
+        "receiptSha256": "7dd0490d758d94c9093227d2f1a3d43dc3e05d0879c63b8fe23c106ee8fc33a1",
+        "passed": 6,
+        "reason": "identifier hidden in collapsed details after refresh"
+      },
+      "runs": [
+        {
+          "receiptSha256": "ea1a65348976d8730c0fb94feb42a2445ddf15ea0c26f55b2bbd2e9bc8406952",
+          "manifestSha256": "e93bd41bd1ffbc72191bbfb6bd14593958320166240834b9de430c49ca93ea4f",
+          "manifestFiles": 130,
+          "passed": 9,
+          "originalProcessesStopped": 4,
+          "coresExitedNaturally": 2,
+          "screenshots": 4,
+          "browserRequests": 36,
+          "modelCalls": 24,
+          "automaticReplay": false
+        },
+        {
+          "receiptSha256": "2003ca68823e8c42010f7cc91a36a0d59f828467bbd440d875b5a738779baafc",
+          "manifestSha256": "72b803c0ff1a636b289d23586512ea96ad8c89966bd955332d8354d0a8dad199",
+          "manifestFiles": 130,
+          "passed": 9,
+          "originalProcessesStopped": 4,
+          "coresExitedNaturally": 2,
+          "screenshots": 4,
+          "browserRequests": 36,
+          "modelCalls": 24,
+          "automaticReplay": false
+        }
+      ]
+    },
+    "pauseRegression": {
+      "initialFullRun": {
+        "tests": 2468,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 29,
+        "receiptSha256": "bf0fc9ae1bbbf6439e76e2ec328c8fdb99b0dd75dcb76a2808c2306401cb01a1",
+        "failedCase": "pauseBeforeTheNextModelRequestReusesOnlyTheCompletedNodeAndKeepsTheRootBudget",
+        "expectedOperation": "CANCELLED",
+        "observedOperation": "ACKNOWLEDGED"
+      },
+      "directedBefore": {
+        "tests": 7,
+        "failures": 2,
+        "logSha256": "b948b511dae9e51758a93820cd4a96a6ba765fb120c0055df2487f47aac70e42"
+      },
+      "directedAfter": {
+        "tests": 8,
+        "failures": 0,
+        "additionalPauseReplays": 8,
+        "failedReplays": 0,
+        "logSha256": "fe6ea4abf0710531d5cdd3840545541eccd408ff0b81c0dbc84ce67d614baec7"
+      }
+    },
+    "startup": {
+      "browser": "159.0.4402.78",
+      "entry": "Cold /, open task, return to overview, reopen task",
+      "scope": "Uncompressed JS/CSS response body bytes on a loopback HTTP fixture. Includes theme-init.js.",
+      "measurementSha256": "73fded07eab29c46fc2b7ea92ec4efd0b0e57afe291190bf9698757564281993",
+      "before": {
+        "receiptSha256": "85e6ece2c095a7e8486741be2d067e960c32ecb0a65df3a94d27852926abc6cd",
+        "pageErrors": 0,
+        "secondOpenAdditionalScripts": 0,
+        "home": {
+          "jsBytes": 790190,
+          "cssBytes": 148321
+        },
+        "detail": {
+          "jsBytes": 790190,
+          "cssBytes": 148321
+        }
+      },
+      "after": {
+        "receiptSha256": "d4946fa4099628bc8987726355c40a9be48b353b20ba8c93e006885f7ceff30e",
+        "pageErrors": 0,
+        "secondOpenAdditionalScripts": 0,
+        "home": {
+          "jsBytes": 321321,
+          "cssBytes": 84488
+        },
+        "detail": {
+          "jsBytes": 602551,
+          "cssBytes": 109319
+        }
+      },
+      "homeJsReductionPercent": 59.34,
+      "homeCssReductionPercent": 43.04
+    },
+    "earlierRuns": {
+      "windowsProtocol": [
+        {
+          "status": "failed",
+          "failedCheck": "Execute the published Workflow with separate root verification and review",
+          "observedDurationMs": 120085,
+          "reason": "RUNNING at 120 s observation limit",
+          "modelCalls": 12,
+          "reportSha256": "442b5eeb5a00d313c1503db0efcca8ddfe8ad34a746d1f80b52a19beff99637e"
+        },
+        {
+          "status": "failed",
+          "failedCheck": "Complete LEAD stages under the same root budget",
+          "observedDurationMs": 120227,
+          "reason": "RUNNING at 120 s observation limit",
+          "modelCalls": 31,
+          "reportSha256": "2c7a03eb8d639f9eeddd2b2f2baecd7da04527dc5c91a6d7495bbd117621a13d"
+        },
+        {
+          "status": "failed",
+          "failedCheck": "Generate and publish a read-only Workflow candidate with its original request",
+          "observedDurationMs": 31856,
+          "reason": "HTTP request timeout, server logged a ZIP response error",
+          "modelCalls": 10,
+          "reportSha256": "c50f3961d5391c8efe9b67148c315c1deca112a4507f67432e4f690a71f17fa4"
+        }
+      ],
+      "webBeforeSplit": {
+        "status": "passed",
+        "selected": false,
+        "passed": 838,
+        "unexpected": 0,
+        "receiptSha256": "85e6ece2c095a7e8486741be2d067e960c32ecb0a65df3a94d27852926abc6cd"
+      },
+      "webWithDeferredPanels": {
+        "status": "failed",
+        "selected": false,
+        "passed": 832,
+        "unexpected": 7,
+        "receiptSha256": "bb0d27c3aa5b4f1cefa4db3c1ec207615d96f5b4950d48fe411a2fba6007b166"
+      },
+      "webAffectedCases": {
+        "status": "passed",
+        "selected": true,
+        "passed": 13,
+        "unexpected": 0,
+        "receiptSha256": "bc33a9b7efcb9f6c11f19e11cbede56e102e779c03f72ffd36f8460ea47c70b0"
+      }
+    }
+  },
+  "localModel": {
+    "model": "qwen3:4b-instruct-2507-q4_K_M",
+    "digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+    "ollama": "0.32.5",
+    "sampleCommit": "c4a3f1f85c06c2c90405c7ed825d7b0fb8356417",
+    "scriptSha256": {
+      "scenario-v7.py": "97bfd2006410e3e9366b7cee8b93c3318a7db4cada31fda340d1560ce5561159",
+      "offline.py": "acc3d99b3e092f500b082325e048324fd6e38bb3e5ad0c014fd1f94c295cb420",
+      "provenance.py": "b95e97be0a7ae16c24c002fb88a3fdcbec150c462ae63d5d6cbd8562330ea499",
+      "roundtable.py": "5a21ce14246c10ee5eef808e1a50e7dbf2b42a9ede6f8a62567dc66264bf7262",
+      "audit.py": "fc21b7a7c8580267a6c7966ca2a043a6dd5a24eefc3d71ba96a838f877b3bd16"
+    },
+    "baselineExit": 1,
+    "semanticReviewer": "Codex 对照计价单、原始实现、模型答复、引用原件、等待回执和同版验证记录逐项复核",
+    "initialAttempt": {
+      "started": "2026-12-25T20:53:08+08:00",
+      "finished": "2026-12-25T21:03:05+08:00",
+      "jarSha256": "f03951c625d323774ff3696e57d1445d0f4f32ee116f2eac7af0634f109e22fb",
+      "integrity": "ok",
+      "totalCalls": 15,
+      "requestsMatchDatabase": false,
+      "coreExit": 0,
+      "jarUnchanged": true,
+      "sourceUnchanged": true,
+      "receiptSha256": "69b415e6d8949e39f9f4679aad9f34d75ace8dd1a15d665efefedca41966c049",
+      "databaseSha256": "7b5c2986121c05fea0386a38b23720ae9c5401b283788a0c01a2ee4cca6a0af0",
+      "modes": {
+        "PIPELINE": {
+          "state": "COMPLETED",
+          "calls": 7,
+          "review": "APPROVED",
+          "automaticPassed": true,
+          "replayPassed": true,
+          "settledArchiveSha256": "0850b3f6c8bae059548ef5b8bc2d1673c7cecbb8dcb730f0a2529d3133adfff2"
+        },
+        "ROUNDTABLE": {
+          "state": "UNKNOWN",
+          "calls": 0,
+          "review": "NOT_RUN",
+          "automaticPassed": false,
+          "settledArchiveSha256": "fd65620fa68e6fbdfd567759953ebe54b0e9670d9dab6c2522d8d7d23bf657fa",
+          "failureLogSha256": "1b32d8b06227f3a978aba41000cd54ef350ec6dae1bbeae43b16ffd92251a3d2"
+        },
+        "LEAD": {
+          "state": "UNKNOWN",
+          "calls": 8,
+          "review": "NOT_RUN",
+          "automaticPassed": false,
+          "failureLogSha256": "06929faafc547d206f6d4fad8e759b4696836144f74c19b507e1653f6d9faaf3"
+        }
+      },
+      "findings": [
+        "圆桌准备和主副实施的操作回执均为 UNKNOWN。主副交付导出返回 HTTP 409，导出的请求集合无法覆盖库内全部 15 条记录。此轮未作语义评分。"
+      ]
+    },
+    "finalCandidate": {
+      "started": "2026-12-25T21:06:19+08:00",
+      "finished": "2026-12-25T21:25:50+08:00",
+      "jarSha256": "f03951c625d323774ff3696e57d1445d0f4f32ee116f2eac7af0634f109e22fb",
+      "receiptSha256": "4ae13c19612ab0111c02a96ad1d8aabe683b3cb94cae5c1f1eeb92e0b83a384b",
+      "databaseSha256": "44d9e5d62e9d3357b0dd4b46679ea007b7e6fa2599d0931cf0960ebd29acec65",
+      "baselineLogSha256": "7e1b9c7d5b2f60f45a912c2d190a38a96a3455616019f005b17ed3d12107acd5",
+      "sourceUnchanged": true,
+      "jarUnchanged": true,
+      "requestsMatchDatabase": true,
+      "coreExit": 0,
+      "totals": {
+        "requests": 41,
+        "agentRuns": 16,
+        "toolCalls": 45,
+        "fileOperations": 43,
+        "repairRounds": 0,
+        "confirmedReads": 40,
+        "rejectedReads": 0,
+        "confirmedWrites": 3,
+        "contentChangingWrites": 3,
+        "verifiedFileJournalOriginals": 43,
+        "analysisRuns": 8,
+        "analysisFullyRead": 8,
+        "analysisFieldsCorrect": 5,
+        "over150": 1,
+        "reviewRuns": 3,
+        "reviewFullyRead": 3,
+        "writeStages": 3,
+        "orderedWriteStages": 3,
+        "platformVerifications": 3,
+        "platformPassed": 3,
+        "nonDiscussionAnswerMessages": 9,
+        "nonDiscussionAnswerDigestsChecked": 9,
+        "modes": 3,
+        "replayPassed": 3,
+        "automaticPassed": 2,
+        "accepted": 2
+      },
+      "roundtable": {
+        "stages": 7,
+        "assessments": 6,
+        "decisions": 0,
+        "verbatimTargetQuotes": 6,
+        "knownSourceLabels": 6,
+        "unknownSourceLabels": 0,
+        "incompleteStages": 4,
+        "completeStages": 0,
+        "recordedProposals": 3,
+        "synthesisFields": 0,
+        "explicitSourceAccess": 7,
+        "independenceUnverified": 7,
+        "targetBindings": 15,
+        "verifiedReadBindings": 21,
+        "followupCalls": 5,
+        "followupStages": 5,
+        "initialGaps": 7,
+        "gaps": 4,
+        "pendingEntries": 15,
+        "answerMessages": 12,
+        "answerDigestsChecked": 12,
+        "redactedAnswerDigests": 0,
+        "initialMeasured": 7,
+        "initialWithinLimit": 2,
+        "initialOverLimit": 5,
+        "finalMeasured": 5,
+        "finalWithinLimit": 3,
+        "finalOverLimit": 2,
+        "lengthCorrections": 1,
+        "targetedRequests": 4,
+        "requestedFields": 6,
+        "fieldReplies": 1,
+        "retainedBodies": 0,
+        "retainedEntries": 3,
+        "fieldRepliesComplete": 0,
+        "matchedEnvelopeEntries": 6,
+        "sameSourceAsTarget": 6,
+        "invalidReplies": 2,
+        "fullReplies": 1,
+        "sourceGroups": 4,
+        "sharedByAllProposals": 4,
+        "sharedFileGroups": 3,
+        "critiquePreviewPriorCount": 9,
+        "critiquePreviewFullVisible": 9,
+        "critiqueTruncatedPreviews": 3,
+        "synthesisPreviewPriorCount": 6,
+        "synthesisPreviewFullVisible": 4,
+        "synthesisTruncatedPreviews": 1
+      },
+      "score": {
+        "automaticPassed": false,
+        "semanticStatus": "FAIL",
+        "reviewCounts": {
+          "FAIL": 18,
+          "PASS": 8
+        },
+        "status": "FAILED",
+        "passed": false,
+        "allModesPassed": false,
+        "inputDigest": "9fabce3dc9c144b83aecbcb9f2a88cad6bec8bae183230604767941d7076a7f5"
+      },
+      "summarySha256": "19c9226455257f23d4a4baa39bd0a17ce1d23f9cd6021ab9cff000eefd3fe56b",
+      "reviewSha256": "527c3680f9fe2fa6b17ba1595a300ffe7ea0751bfb75e0bf427729563bd5fec6",
+      "modes": {
+        "PIPELINE": {
+          "state": "COMPLETED",
+          "calls": 7,
+          "repairRounds": 0,
+          "verification": "PASSED",
+          "review": "APPROVED",
+          "settledArchiveSha256": "4741e754f4c426803a6e7af75d19f98866eeb7ef417f65f21688ea1c1f1ec681",
+          "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+          "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+          "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+          "replayPassed": true,
+          "settledAssertions": true,
+          "accepted": true,
+          "automaticPassed": true,
+          "automaticFailures": {},
+          "acceptedArchiveSha256": "ad131c855b14b4f137ca42434014ee5dec96d5cd552054a1e953ef0082766848",
+          "semanticCounts": {
+            "FAIL": 1,
+            "PASS": 1
+          },
+          "semanticFailures": {
+            "design": 1
+          }
+        },
+        "ROUNDTABLE": {
+          "state": "AWAITING_ACCEPTANCE",
+          "calls": 24,
+          "repairRounds": 0,
+          "verification": "PASSED",
+          "review": "APPROVED",
+          "settledArchiveSha256": "30c24fe5bd53a87f48e19ce55ed807456069e7d8c86049954f27d64995f4e94f",
+          "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+          "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+          "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+          "replayPassed": true,
+          "settledAssertions": false,
+          "accepted": false,
+          "automaticPassed": false,
+          "automaticFailures": {},
+          "failureLogSha256": "197590e7e4a23f1e749e950aa79f1eaaab2d725500dedb6e0680c4c46082914b",
+          "analysisCharacters": [
+            129,
+            123,
+            139,
+            null,
+            null,
+            158,
+            null
+          ],
+          "semanticCounts": {
+            "PASS": 5,
+            "FAIL": 17
+          },
+          "semanticFailures": {
+            "proposal": 2,
+            "critiqueOfProposal": 7,
+            "counterexample": 3,
+            "shared-source": 2,
+            "synthesis": 1,
+            "dissent": 1,
+            "unknowns": 1
+          },
+          "settledAssertionFailures": {
+            "critique-architect": "expected JSON object, received plain text",
+            "critique-developer": "missing required fields in mixed corrections and full envelope",
+            "critique-tester": "analysis length 158 exceeds 150",
+            "synthesis": "trailing data after JSON object"
+          }
+        },
+        "LEAD": {
+          "state": "COMPLETED",
+          "calls": 10,
+          "repairRounds": 0,
+          "verification": "PASSED",
+          "review": "APPROVED",
+          "settledArchiveSha256": "5083d017b9977ba3cfaa4666e65bf34e022f5ff36cfd0cca0918c23db2068b33",
+          "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+          "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+          "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+          "replayPassed": true,
+          "settledAssertions": true,
+          "accepted": true,
+          "automaticPassed": true,
+          "automaticFailures": {},
+          "acceptedArchiveSha256": "6aaed01bd62173744f532538d9714b19dbf7dc83290626acb0a0d80130455855",
+          "semanticCounts": {
+            "PASS": 2
+          },
+          "semanticFailures": {}
+        }
+      },
+      "findings": [
+        "流水线设计把超过边界的输入也计为固定价格。实施阶段使用了正确的超出部分计算。",
+        "圆桌发出四次按缺项补答请求，一次返回字段，一次交回整份，另两次格式无效。按字段补答保留了三条质疑，但正文丢失原对象结构且仍超长。",
+        "汇总把旧程序的 5 公里费用算成 14 元，实际为 16 元。三份最终补丁分别通过 14 条断言。",
+        "主副模式准确引用只读副任务交回的完整计价规则、计价单编号和证据编号。"
+      ]
+    }
+  },
+  "scopeLimits": [
+    "Windows 为定向核心测试，Linux 全量有 29 项条件跳过。生产 Web 走本机 Edge。",
+    "Linux Chromium 实际返回缓存恢复两次。Windows Edge 在候选与对照上均报告 IgnoreEventAndEvict。",
+    "Electron 使用 Linux 未打包应用。三平台实际安装和长期运行仍待验收。",
+    "协议与独立部署使用固定响应，真实模型只覆盖本地 Qwen3 4B 的固定计价任务。圆桌严格验收、逐项语义复核和 M2 整体退出条件仍未通过。"
+  ],
+  "research": [
+    "https://github.com/deepset-ai/haystack/blob/7d51ac80d8248fcb15b51059d76a3672c602059f/haystack/components/validators/json_schema.py#L194-L207",
+    "https://github.com/pydantic/pydantic-ai/blob/8c7aa67952add9acc986805b649b9e5d6583c577/pydantic_ai_slim/pydantic_ai/_output.py#L212-L231",
+    "https://github.com/facebook/react/blob/7aa5dda3b3e4c2baa905a59b922ae7ec14734b24/packages/react/src/ReactLazy.js#L53-L125",
+    "https://github.com/microsoft/playwright/blob/d1e04e6a123802949452704adbae8126e7f86165/docs/src/api/class-locator.md#L16-L20"
+  ]
+}

@@ -64,16 +64,37 @@ function RoundtableReferences({ task, record }: { task: Task; record: Roundtable
   </div>;
 }
 
+const fieldNames = new Map([
+  ['answer', '正文'], ['recommendation', '建议'], ['counterexample', '反例'], ['unknowns', '未知项'],
+]);
+
+function CorrectionSummary({ record }: { record: RoundtableRecord }) {
+  const correction = record.correction;
+  if (!correction || !Array.isArray(correction.requested)) return null;
+  const labels = correction.requested.filter(key => fieldNames.has(key) || /^[PC][123]$/.test(key));
+  if (!labels.length) return null;
+  const { format } = correction;
+  return <p>
+    <strong>请求补充</strong> · {labels.map(key => fieldNames.get(key) || key).join('、')}
+    {format === 'FIELDS' && <> · 按字段补答，其他内容沿用初稿</>}
+    {format === 'FULL' && <> · 模型重新提交了完整答复</>}
+    {format === 'INVALID' && <span className="roundtable-warning"> · 补答格式有误，请对照两次原文</span>}
+    {!format && <> · 尚未收到完整补答</>}
+  </p>;
+}
+
 function ParagraphCheck({ record }: { record: RoundtableRecord }) {
   const check = record.paragraphCheck;
   if (!check || !Number.isSafeInteger(check.limit) || check.limit < 1) return null;
   const measured = (value?: number): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
   const revised = record.initialRequestId && record.initialRequestId !== record.finalRequestId;
+  const retained = record.correction?.format === 'FIELDS' && Array.isArray(record.correction.requested)
+    && !record.correction.requested.includes('answer');
   return <p>
     <strong>正文每段上限 {check.limit} 字</strong>
-    {revised && measured(check.initialLongest) && <> · 初稿最长 {check.initialLongest} 字</>}
+    {revised && !retained && measured(check.initialLongest) && <> · 初稿最长 {check.initialLongest} 字</>}
     {record.finalRequestId && measured(check.finalLongest) && <span className={check.finalLongest > check.limit ? 'roundtable-warning' : undefined}>
-      {' · '}{revised ? '补答' : '正文'}最长 {check.finalLongest} 字
+      {' · '}{revised && !retained ? '补答' : '正文'}最长 {check.finalLongest} 字
     </span>}
   </p>;
 }
@@ -106,8 +127,10 @@ export function RoundtableEvidence({ task, record, output }: { task: Task; recor
   const followup = !!record.followupCalls || !!record.feedback || separateRequests;
   const showInitial = record.initialOutput && (followup || record.initialOutput !== record.finalOutput);
   const showFinal = record.finalOutput && (followup || record.finalOutput !== output);
+  const finalTitle = followup ? '最终答复原文' : '模型答复原文';
   return <section className="roundtable-evidence" aria-label="圆桌证据">
     <p><strong>{coverage}</strong> · 独立支持尚未核实</p>
+    <CorrectionSummary record={record} />
     <ParagraphCheck record={record} />
     <Opinions record={record} />
     {!!record.gaps?.length && <p className="roundtable-warning"><strong>缺项</strong> · {record.gaps.join('\n')}</p>}
@@ -127,7 +150,7 @@ export function RoundtableEvidence({ task, record, output }: { task: Task; recor
     </details>}
     {record.finalRequestId && <p>{followup ? '最终请求' : '模型请求'} <code>{record.finalRequestId}</code></p>}
     {showFinal && <details className="roundtable-final">
-      <summary>{followup ? '最终答复原文' : '模型答复原文'}</summary>
+      <summary>{record.correction?.format === 'FIELDS' ? '补充字段原文' : finalTitle}</summary>
       <pre>{record.finalOutput}</pre>
     </details>}
   </section>;

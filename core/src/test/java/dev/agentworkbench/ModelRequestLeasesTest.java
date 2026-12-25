@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -346,6 +347,21 @@ class ModelRequestLeasesTest {
                 assertEquals(0, num(map(another.store.get("task", "task"), "budget"), "usedCalls", -1));
             }
             assertTrue(original.resources.diagnostics().holders().isEmpty());
+        }
+    }
+
+    @Test
+    void stopAfterCapacityGrantCancelsAndReleasesBothUnboundLeases() throws Exception {
+        try (Fixture fixture = new Fixture("cancel-before-binding")) {
+            String runId = fixture.run("task", "route-original");
+            var observer = new RequestObservation(fixture.store, fixture.catalog, "task", runId, false,
+                () -> fixture.resources.activeModels() > 0, new AtomicBoolean(), () -> {}, null, 0);
+            assertThrows(CancellationException.class, observer::acquireApiRequest);
+            assertTrue(fixture.resources.diagnostics().holders().isEmpty());
+            assertTrue(fixture.store.list("modelRequestLease").isEmpty());
+            assertTrue(fixture.store.list("modelRequest").isEmpty());
+            assertEquals(0, num(fixture.store.get("agentRun", runId), "calls", -1));
+            assertEquals(0, num(map(fixture.store.get("task", "task"), "budget"), "usedCalls", -1));
         }
     }
 

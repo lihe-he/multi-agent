@@ -371,7 +371,7 @@ class ProcessWorkspaceRuntimeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MODEL_409", "TOOL_409", "MODEL_503", "TOOL_503", "TOOL_CANCEL"})
+    @ValueSource(strings = {"MODEL_409", "TOOL_409", "MODEL_503", "TOOL_503", "MODEL_CANCEL", "TOOL_CANCEL"})
     void resourceAdmissionReplyCrossesTheActualWorkerPipeWithoutDispatchingTheRejectedAction(String failure) throws Exception {
         try (var fixture = new Fixture()) {
             boolean tool = failure.startsWith("TOOL");
@@ -386,7 +386,7 @@ class ProcessWorkspaceRuntimeTest {
                 fixture.response = (round, request) -> obj("role", "assistant", "tool_calls", List.of(obj("id", "blocked-tool", "type", "function",
                     "function", obj("name", "write_file", "arguments", "{\"path\":\"blocked.txt\",\"content\":\"must not write\"}"))));
             } else {
-                fixture.beforeModelAcquire = reject;
+                fixture.beforeModelAcquire = stopped ? () -> fixture.cancelled.set(true) : reject;
             }
             String runId = fixture.beginRun();
             String operationId = str(fixture.operation(runId), "id");

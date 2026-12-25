@@ -39,6 +39,7 @@ async function openAppearance(page: Page) {
 }
 
 async function contrast(page: Page, view: string) {
+  await expect(page.locator('main [role="status"].loading-content')).toHaveCount(0);
   const result = await page.evaluate(() => {
     const rgba = (value: string) => {
       const parts = value.match(/[\d.]+/g)?.map(Number) || [0, 0, 0];
@@ -104,6 +105,7 @@ for (const [id, name, scheme] of themes) for (const width of [1440, 430]) {
     }
     await page.getByRole('button', { name: '研发任务', exact: true }).click();
     await page.getByRole('row').filter({ has: page.getByText(source.task.title, { exact: true }) }).getByRole('button').click();
+    await expect(page.getByRole('heading', { name: '已经实现', exact: true })).toBeVisible();
     audits.push(await contrast(page, 'task-plan'));
     for (const tab of ['验证与审查', '代码差异', 'Agent 运行', '模型请求', '文件操作', 'Worker 执行', '执行上下文', '活动记录']) {
       await page.getByRole('button', { name: tab, exact: tab !== '验证与审查' }).click();

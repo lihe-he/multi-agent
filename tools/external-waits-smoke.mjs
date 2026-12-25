@@ -259,13 +259,23 @@ async function openProductionPanel() {
   panel = page.getByRole('region', { name: '资源持有与等待', exact: true }); externalPanel = panel.getByRole('region', { name: '外部等待与保护', exact: true });
 }
 
-async function captureProductionState(name, verifySnapshot, visibleIds) {
+async function captureProductionState(name, verifySnapshot, identifiersByGroup) {
+  const refresh = panel.getByRole('button', { name: '刷新资源快照', exact: true });
+  const identifiers = Object.entries(identifiersByGroup).map(([group, id]) =>
+    externalPanel.getByRole('region', { name: group, exact: true }).getByText(id, { exact: true }).first());
   for (const width of [1440, 430]) {
-    await page.setViewportSize({ width, height: 1000 }); const response = page.waitForResponse(value => new URL(value.url()).pathname === '/service/api/resources/external-waits' && value.status() === 200);
-    await panel.getByRole('button', { name: '刷新资源快照', exact: true }).click(); const snapshot = await (await response).json(); verifySnapshot(snapshot);
+    await page.setViewportSize({ width, height: 1000 });
+    await expect(refresh).toBeEnabled();
+    const response = page.waitForResponse(value => new URL(value.url()).pathname === '/service/api/resources/external-waits' && value.status() === 200);
+    await refresh.click();
+    const snapshot = await (await response).json();
+    verifySnapshot(snapshot);
+    // 刷新会卸载上一份快照。等目标分组和原编号渲染完成后再展开这一版的明细。
+    await expect(refresh).toBeEnabled();
     await expect(externalPanel).toBeVisible();
+    for (const identifier of identifiers) await expect(identifier).toBeAttached();
     for (const summary of await externalPanel.locator('details > summary').all()) if (!await summary.evaluate(element => element.parentElement.open)) await summary.click();
-    for (const id of visibleIds) await expect(externalPanel.getByText(id, { exact: true }).first()).toBeVisible();
+    for (const identifier of identifiers) await expect(identifier).toBeVisible();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const file = `${name}-${width}.png`; await page.screenshot({ path: join(evidence, file), fullPage: true }); screenshots.push({ file, width, coreNumber: current.number, sha256: hash(readFileSync(join(evidence, file))) }); save(`${name}-${width}.json`, snapshot);
   }
@@ -488,7 +498,7 @@ try {
   await external(1); await external(50); const afterRead = { holder: stableBudget(await facts(continueA.id)), waiter: stableBudget(await facts(continueB.id)), wireCount: mcpWire.length }; assert.deepEqual(afterRead, beforeRead);
   await captureProductionState('actual-holder-and-waiter', snapshot => {
     requireExternal(snapshot); assert.deepEqual(holderFor(snapshot, continueA), continueHolder.holder); assert.deepEqual(waiterFor(snapshot, continueB), continueWaiter.waiter);
-  }, [continueHolder.holder.invocationId, continueWaiter.waiter.invocationId]);
+  }, { 'MCP 服务持有': continueHolder.holder.invocationId, 'MCP 服务等待': continueWaiter.waiter.invocationId });
   const afterScreenshots = { holder: stableBudget(await facts(continueA.id)), waiter: stableBudget(await facts(continueB.id)), wireCount: mcpWire.length }; assert.deepEqual(afterScreenshots, beforeRead);
   save('continue-original-waiter-and-readonly-observation.json', { holder: continueHolder, waiter: continueWaiter, beforeRead, afterRead, afterScreenshots });
   held.get('CONTINUE_HOLDER').release('respond'); const acquired = await heldFacts(continueB, 'CONTINUE_WAITER');
@@ -541,7 +551,9 @@ try {
   assert.equal(businessCalls('RESTART_BLOCKED').length, 0); assertOriginalGate(await external(), await facts(unknownA.id), originalOperation);
   save('new-authorized-task-rejected-by-original-server-gate.json', blockedFacts);
   await openProductionPanel(); const beforeReconcile = await facts(unknownA.id);
-  await captureProductionState('restarted-original-unknown-gate-and-writer', snapshot => { assertOriginalGate(snapshot, beforeReconcile, originalOperation); }, [originalOperation.id, beforeReconcile.task.workspaceWriteLeaseId]);
+  await captureProductionState('restarted-original-unknown-gate-and-writer', snapshot => {
+    assertOriginalGate(snapshot, beforeReconcile, originalOperation);
+  }, { '未决 MCP 操作': originalOperation.id, '工作区写入保护': beforeReconcile.task.workspaceWriteLeaseId });
   pass('Original process probes and historical coverage remained separate from the persisted server gate and writer shown by production Web at both widths');
 
   phase = 'formal original-task effect reconciliation';

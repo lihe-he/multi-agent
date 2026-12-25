@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import static dev.agentworkbench.Json.map;
@@ -83,7 +84,7 @@ final class ModelRequestLeases {
         }
         GrantScope scope = new GrantScope(grant, shared);
         try {
-            if (cancelled.getAsBoolean()) throw new ApiException(409, "原 API 执行已停止");
+            if (cancelled.getAsBoolean()) throw new CancellationException("原 API 执行已停止");
             synchronized (store) {
                 requireReady();
                 Map<String, Object> run = store.get("agentRun", runId);

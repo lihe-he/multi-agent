@@ -438,6 +438,7 @@ public class WorkbenchEngine {
             value.remove("pendingRepair");
             value.remove("roundtableHandoffVersion");
             value.remove("roundtableParagraphLimit");
+            value.remove("roundtableCorrectionVersion");
             map(value, "contract").put("permissions", permissions); value.put("workflowRestartRequested", started || restart);
             value.put("state", "DRAFT"); map(value, "contract").put("confirmed", false); value.put("version", version); value.remove("error");
             if (str(value, "teamId").isBlank()) value.put("teamId", id());
@@ -2191,7 +2192,8 @@ public class WorkbenchEngine {
                             throw new NeedsInput("圆桌引用的原件与当前有效提案或质疑不一致。请恢复原始输入或重新验证后从独立提案开始");
                         }
                         if (!"IMPLEMENT".equals(kind)) {
-                            discussion = new RoundtableCompletion(kind, handoff, num(task, "roundtableParagraphLimit", 0));
+                            discussion = new RoundtableCompletion(kind, handoff, num(task, "roundtableParagraphLimit", 0),
+                                Integer.valueOf(1).equals(task.get("roundtableCorrectionVersion")));
                         }
                     }
                 } else if ("REPAIR".equals(kind)) {
@@ -2213,7 +2215,7 @@ public class WorkbenchEngine {
         }
         if ("DESIGN".equals(kind)) {
             text.append("方案交接须给出可实施的修改建议。在指定正文中说明原始依据和出错条件，给出修正后的完整分支或表达式。")
-                .append("按原始要求分别核对边界及刚越过边界的新输入，保留仍然适用的规则。预期结果须与建议和结构化字段一致。\n");
+                .append("有原始用例时选预期不同的两个输入，分别代入修正后的表达式，明确每个分支的计算依据。预期须与建议和字段一致。\n");
         }
         if (discussion != null) {
             text.append(discussion.instructions());
@@ -2232,7 +2234,8 @@ public class WorkbenchEngine {
             if (AgentPermissions.has(map(run, "permissions"), "read")) {
                 text.append("\n当前只执行 ").append(kind).append(" 的步骤。按根任务目标给本阶段指定的顺序，在授权读取范围内直接读取指定文件。其他阶段的阅读清单和输出格式仅适用于相应阶段。\n");
                 if (Integer.valueOf(3).equals(task.get("roundtableHandoffVersion"))) {
-                    text.append("圆桌意见均待检验。以用户指定的原始资料为准，独立将每条规则转换成代码。保留所有分支的行为，尤其要核对越过边界后输出如何随输入变化。\n");
+                    text.append("请以本阶段刚读取的原始资料为准，逐句将每条规则转换成代码。核对所有分支的起点和变化量，原始要求优先于圆桌意见。"
+                        + "按用户为本阶段指定的工具顺序完成操作。\n");
                 }
             }
             text.append("\n请在授权写入范围内实际修改任务要求的文件，保留已有注释。涉及程序行为时，定位实际结果与期望的差异并修改实现逻辑。测试和构建配置变更必须明确说明。\n");

@@ -14,6 +14,9 @@ const token = process.env.WORKBENCH_TOKEN;
 if (!token) throw new Error('Set WORKBENCH_TOKEN to the token of a separately started test core.');
 const fixture = await mkdtemp(path.join(process.env.WORKBENCH_SMOKE_ROOT || tmpdir(), 'agent-workbench-smoke-'));
 const projectPath = path.join(fixture, '中文 sample project');
+// Windows Git and Worker process checks can span several stages before the root receipt settles.
+const taskWaitMs = process.platform === 'win32' ? 240_000 : 120_000;
+const collaborationWaitMs = 2 * taskWaitMs;
 const checks = [];
 const calls = [];
 const teamProtocol = createTeamProtocol();
@@ -67,6 +70,18 @@ function reply(response, message) {
   // 工具和检查点可能跨过本地服务的空闲期限，每轮模型响应结束后关闭该连接。
   response.writeHead(200, { 'Content-Type': 'application/json', 'x-request-id': `provider-${calls.length}`, Connection: 'close' });
   response.end(JSON.stringify({ id: `fixture-${calls.length}`, object: 'chat.completion', model: 'smoke-model', choices: [{ index: 0, message: { role: 'assistant', ...message }, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 40, completion_tokens: 20, total_tokens: 60 } }));
+}
+
+async function deliveryArchive(taskId) {
+  // 导出时核心会重新核对原工作区和版本，Windows 上可能需要多次 Git 进程检查。
+  const response = await fetch(`${baseUrl}/api/tasks/${taskId}/export`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(process.platform === 'win32' ? 60_000 : 20_000),
+  });
+  assert.equal(response.status, 200);
+  const archive = Buffer.from(await response.arrayBuffer());
+  assert.equal(archive.subarray(0, 2).toString(), 'PK');
+  return archive;
 }
 
 function tool(name, args) {
@@ -159,7 +174,7 @@ async function startFixture() {
   return `http://127.0.0.1:${server.address().port}/v1`;
 }
 
-async function untilTask(id, states, timeout = 120_000) {
+async function untilTask(id, states, timeout = taskWaitMs) {
   const deadline = Date.now() + timeout;
   let settlementDeadline = 0;
   let task;
@@ -539,10 +554,7 @@ try {
     assert.equal(await readFile(path.join(projectPath, 'src/greeting.txt'), 'utf8'), 'hello\n');
   });
   await check('Export portable delivery archive', async () => {
-    const response = await fetch(`${baseUrl}/api/tasks/${task.id}/export`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
-    assert.equal(response.status, 200);
-    const archive = Buffer.from(await response.arrayBuffer());
-    assert.equal(archive.subarray(0, 2).toString(), 'PK');
+    const archive = await deliveryArchive(task.id);
     assert.ok(archive.includes(Buffer.from('agent-runs.json')), '交付包必须包含运行记录');
     assert.ok(archive.includes(Buffer.from('model-requests.json')), '交付包必须包含请求追踪');
     assert.ok(archive.includes(Buffer.from('verification-timeline.json')), '交付包必须包含答复和平台检查的时间关系');
@@ -592,9 +604,8 @@ try {
     await request(publishEndpoint, { ...publish, name: 'Conflicting retry' }, { expected: 409 });
     const originalAfterPublish = (await request(`/tasks/${task.id}`)).data;
     assert.equal(originalAfterPublish.workflow, undefined, 'Publishing does not silently replace the task pinned workflow');
-    const response = await fetch(`${baseUrl}/api/tasks/${task.id}/export`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
-    assert.equal(response.status, 200);
-    const archive = Buffer.from(await response.arrayBuffer()), json = name => JSON.parse(zipEntry(archive, name).toString('utf8'));
+    const archive = await deliveryArchive(task.id);
+    const json = name => JSON.parse(zipEntry(archive, name).toString('utf8'));
     assert.ok(archive.includes(Buffer.from('workflow-generations.json')));
     const generations = json('workflow-generations.json'), proposals = json('workflow-proposals.json');
     assert.equal(generations.length, 1); assert.equal(generations[0].id, generation.id);
@@ -656,9 +667,8 @@ try {
       return result;
     });
     await request(`/tasks/${workflowFinished.id}/accept`, {});
-    const workflowArchiveResponse = await fetch(`${baseUrl}/api/tasks/${workflowFinished.id}/export`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
-    assert.equal(workflowArchiveResponse.status, 200);
-    const workflowArchive = Buffer.from(await workflowArchiveResponse.arrayBuffer()), workflowJson = name => JSON.parse(zipEntry(workflowArchive, name).toString('utf8'));
+    const workflowArchive = await deliveryArchive(workflowFinished.id);
+    const workflowJson = name => JSON.parse(zipEntry(workflowArchive, name).toString('utf8'));
     assert.deepEqual(workflowJson('workflow-runs.json').map(run => run.id), [(await request(`/tasks/${workflowFinished.id}/workflow-runs`)).data.runs[0].id]);
     assert.equal(workflowJson('workflow-node-attempts.json')[0].state, 'SUCCEEDED');
     assert.ok(workflowJson('agent-runs.json').some(run => run.workflowNodeId === 'inspect'));
@@ -689,12 +699,13 @@ try {
       const created = (await request('/tasks', { ...definition, mode, title: `SMOKE ${mode} ${Date.now()}`, goal: `${definition.goal}\nSMOKE_MODE_${mode}` }, { expected: [200, 201] })).data;
       assert.ok(created.context.every(item => item.id !== memory.id));
       await request(`/tasks/${created.id}/approve`, {});
-      const result = await untilTask(created.id, ['AWAITING_ACCEPTANCE'], mode === 'ROUNDTABLE' ? 240_000 : 120_000);
+      const result = await untilTask(created.id, ['AWAITING_ACCEPTANCE'], mode === 'ROUNDTABLE' ? collaborationWaitMs : taskWaitMs);
       assert.equal(await readFile(path.join(result.workspace, 'src/greeting.txt'), 'utf8'), 'hello agent\n');
       assert.ok(result.budget.usedCalls <= result.budget.maxCalls);
       assert.ok(result.budget.usedDevelopmentCalls <= result.budget.maxCalls - result.budget.reserveCalls);
       if (mode === 'ROUNDTABLE') {
         assert.equal(result.roundtableHandoffVersion, 3);
+        assert.equal(result.roundtableCorrectionVersion, 1);
         assert.equal(calls.length - start, 20);
         assert.equal(result.budget.usedCalls, 20);
         const proposals = calls.slice(start).filter(call => call.stage === 'PROPOSAL');
@@ -707,6 +718,8 @@ try {
         for (const { inputVersion, roundtable } of discussion) {
           assert.equal(inputVersion, baseline.version);
           assert.equal(roundtable.schemaVersion, 1);
+          assert.equal(roundtable.correction, undefined);
+          assert.equal(roundtable.followupCalls, 0);
           assert.equal(roundtable.independentSupportStatus, 'UNVERIFIED');
           assert.equal(roundtable.coverage, roundtable.phase === 'PROPOSAL' ? 'RECORDED' : 'COMPLETE');
           if (roundtable.phase === 'PROPOSAL') continue;
@@ -751,13 +764,13 @@ try {
     assert.equal(first.sender, 'USER'); assert.equal(first.requestId, ''); assert.equal(first.id, repeated.id);
     await request(`/tasks/${created.id}/team/messages`, { ...message, content: 'conflicting retry' }, { expected: 409 });
     await api(`/tasks/${created.id}/approve`, {});
-    const result = await untilTask(created.id, ['AWAITING_ACCEPTANCE'], 240_000);
+    const result = await untilTask(created.id, ['AWAITING_ACCEPTANCE'], collaborationWaitMs);
     const observed = await verifyTeamResult(api, result, teamProtocol);
     assert.equal((await api('/state')).tasks.length, rootCount + 1, 'Children must not create independent root tasks or budgets');
     assert.equal(git('status', '--porcelain'), ''); assert.equal(await readFile(path.join(projectPath, 'src/greeting.txt'), 'utf8'), 'hello\n');
     await api(`/tasks/${created.id}/accept`, {}); assert.equal((await api(`/tasks/${created.id}`)).state, 'COMPLETED');
-    const response = await fetch(`${baseUrl}/api/tasks/${created.id}/export`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20000) }); assert.equal(response.status, 200);
-    const archive = Buffer.from(await response.arrayBuffer()), json = name => JSON.parse(zipEntry(archive, name).toString('utf8'));
+    const archive = await deliveryArchive(created.id);
+    const json = name => JSON.parse(zipEntry(archive, name).toString('utf8'));
     assert.equal(json('team.json').agents.length, 2); assert.equal(json('team-operations.json').length, 1); assert.equal(json('team-operations.json')[0].state, 'ACKNOWLEDGED');
     assert.equal(json('team-operations.json')[0].id, observed.writer.integrations[0].operationId);
     assert.equal(json('team-messages.json').length, 2); assert.equal(json('model-requests.json').length, result.budget.usedCalls);

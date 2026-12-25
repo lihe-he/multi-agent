@@ -143,6 +143,37 @@ test('CLI 路由保留审查路径且要求用户清空后才能创建', async (
   expect(actions[0].body.contract).not.toHaveProperty('reviewFiles');
 });
 
+test('首页按需加载任务详情，模块失败时仍能导航并重新加载', async ({ page }) => {
+  const { actions } = await fixture(page, 'AWAITING_ACCEPTANCE');
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const detailModule = (url: URL) => /\/(assets\/TaskDetail-[^/]+\.js|src\/TaskDetail\.tsx)$/.test(url.pathname);
+  let offline = true;
+  let requests = 0;
+  await page.route(detailModule, route => {
+    requests++;
+    return offline ? route.abort() : route.continue();
+  });
+  await page.goto('/');
+  const task = page.getByRole('button', { name: /验证恢复流程/ });
+  await expect(task).toBeVisible();
+  expect(requests).toBe(0);
+  await task.click();
+  await expect(page.getByRole('alert')).toContainText('任务详情加载失败');
+  const blocked = requests;
+  expect(blocked).toBeGreaterThan(0);
+  await page.getByRole('button', { name: '项目总览', exact: true }).click();
+  await expect(task).toBeVisible();
+  await task.click();
+  offline = false;
+  await page.getByRole('button', { name: '重新加载工作台' }).click();
+  await task.click();
+  await expect(page.getByRole('button', { name: /验证与审查/ })).toBeVisible();
+  expect(requests).toBeGreaterThan(blocked);
+  expect(actions).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('摘要刷新后仍显示详情证据，页面没有运行时异常', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await fixture(page, 'AWAITING_ACCEPTANCE');

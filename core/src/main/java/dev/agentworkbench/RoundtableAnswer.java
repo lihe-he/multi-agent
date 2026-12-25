@@ -42,13 +42,11 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
         if (output.length() > MAX_OUTPUT) {
             return malformed(output, "圆桌答复请控制在 " + MAX_OUTPUT + " 字符以内");
         }
-        Map<String, Object> envelope;
-        try {
-            envelope = JSON.readValue(output, new TypeReference<Map<String, Object>>() { });
-        } catch (JsonProcessingException exception) {
+        Map<String, Object> envelope = readObject(output);
+        if (envelope == null) {
             return malformed(output, "请仅返回一个合法的 JSON 对象，键名不得重复，结尾请勿附加说明");
         }
-        if (envelope == null || !phase.equals(envelope.get("roundtable"))) {
+        if (!phase.equals(envelope.get("roundtable"))) {
             return malformed(output, "请将顶层 roundtable 设为 " + phase + "，原答复放入 answer");
         }
 
@@ -87,7 +85,16 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
         return new RoundtableAnswer(answer == null ? output : answer, fields, gaps, answer != null);
     }
 
-    private static RoundtableAnswer malformed(String raw, String problem) {
+    static Map<String, Object> readObject(String output) {
+        if (output == null || output.length() > MAX_OUTPUT) return null;
+        try {
+            return JSON.readValue(output, new TypeReference<Map<String, Object>>() { });
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    static RoundtableAnswer malformed(String raw, String problem) {
         return new RoundtableAnswer(raw, Map.of(), List.of(problem), false);
     }
 
@@ -118,7 +125,7 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
         return longest;
     }
 
-    private static String body(Object value) {
+    static String body(Object value) {
         if (value instanceof String text && valid(text)) return text;
         if (value instanceof Map<?, ?>) {
             try {

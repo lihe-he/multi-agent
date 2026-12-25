@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  * 独立 Worker 通过本地 HTTP 接口补证，按真实派发逐笔核对原件、工具权限和根预算。
  */
 class RoundtableCompletionIntegrationTest {
-    private enum Scenario { READ_AND_CORRECT, INCOMPLETE_SYNTHESIS, NO_DEVELOPMENT_BUDGET, SHORTEN_PROPOSAL }
+    private enum Scenario { READ_AND_CORRECT, INCOMPLETE_SYNTHESIS, NO_DEVELOPMENT_BUDGET, SHORTEN_PROPOSAL, CORRECT_QUOTE }
 
     private static final String FIXTURE_KEY = "roundtable-fixture-key";
     private static final String CUSTOM_ANSWER = "{\"answer\":\"保留结尾\",\"note\":\"" + FIXTURE_KEY + "\"}";
@@ -64,6 +64,31 @@ class RoundtableCompletionIntegrationTest {
         if (server != null) server.stop(0);
         if (store != null) store.close();
         assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    @Test
+    void targetedQuoteCorrectionKeepsTheBodyAndReachesSynthesisWithBothRequestIds() throws Exception {
+        var task = execute(Scenario.CORRECT_QUOTE, 24);
+        assertEquals("AWAITING_ACCEPTANCE", task.get("state"), str(task, "error"));
+        assertCharges(task, 9);
+        var action = store.get("dispatchAction", str(task, "dispatchActionId"));
+        assertEquals(1, map(action, "authorization").get("roundtableCorrectionVersion"));
+        var item = evidence(task, "critique-architect");
+        assertRequests(item, 1);
+        var record = map(item, "roundtable");
+        assertNotEquals(record.get("initialRequestId"), record.get("finalRequestId"));
+        assertEquals(obj("requested", List.of("P2"), "format", "FIELDS"), record.get("correction"));
+        assertEquals("COMPLETE", record.get("coverage"));
+        assertEquals("UNVERIFIED", record.get("independentSupportStatus"));
+        assertEquals(CORRECTION, mapper.readValue(str(item, "output"), new TypeReference<Map<String, Object>>() { }));
+        assertTrue(str(record, "initialOutput").contains("错误短引"));
+        assertTrue(str(record, "finalOutput").contains("[REDACTED]"));
+        assertFalse(str(record, "finalOutput").contains("answer"));
+        var entries = objects(record.get("assessments"));
+        assertEquals(3, entries.size());
+        assertEquals(evidence(task, "proposal-developer").get("id"), entries.get(1).get("evidenceId"));
+        assertEquals("保留结尾", entries.get(1).get("quote"));
+        assertEquals("逐字比对 [REDACTED]", entries.get(1).get("test"));
     }
 
     @Test
@@ -116,6 +141,7 @@ class RoundtableCompletionIntegrationTest {
         assertRequests(evidence, 1);
         assertEquals("INCOMPLETE", roundtable.get("coverage"));
         assertEquals(synthesis("汇总初稿", 2), roundtable.get("initialOutput"));
+        assertEquals(obj("requested", List.of("C3"), "format", "FULL"), roundtable.get("correction"));
         assertEquals(synthesis("保留两项判断，第三项待核对", 2), roundtable.get("finalOutput"));
         assertEquals("保留两项判断，第三项待核对", evidence.get("output"));
         assertEquals(List.of("C1", "C2"), objects(roundtable.get("decisions")).stream().map(item -> item.get("critique")).toList());
@@ -212,6 +238,7 @@ class RoundtableCompletionIntegrationTest {
             "collaboration", obj("enabled", scenario == Scenario.INCOMPLETE_SYNTHESIS),
             "contract", obj("scope", List.of("sample.txt"), "acceptance", List.of("字节完全一致"), "commands", List.of("node verify.mjs"))));
         assertEquals(3, task.get("roundtableHandoffVersion"));
+        assertEquals(1, task.get("roundtableCorrectionVersion"));
         assertEquals(scenario == Scenario.SHORTEN_PROPOSAL, task.containsKey("roundtableParagraphLimit"));
         String taskId = str(task, "id");
         engine.action(taskId, "approve", obj());
@@ -265,6 +292,24 @@ class RoundtableCompletionIntegrationTest {
             assertTrue(tools.contains("read_file"));
             assertTrue(Set.of("list_files", "read_file", "inspect_file", "search_files").containsAll(tools), tools.toString());
             if ("user".equals(messages.getLast().get("role"))) followups.add(str(messages.getLast(), "content"));
+        }
+        if (scenario == Scenario.CORRECT_QUOTE) {
+            if ("critique-architect".equals(stage)) {
+                if (sequence == 1) return answer(critique().replace("保留结尾", "错误短引"));
+                assertEquals(2, sequence);
+                String feedback = str(messages.getLast(), "content");
+                assertTrue(feedback.contains("\"corrections\":{\"P2\""));
+                assertFalse(feedback.contains("\"P1\""));
+                return answer(mapper.writeValueAsString(obj("corrections", obj("P2", obj("quote", "保留结尾",
+                    "test", "逐字比对 " + FIXTURE_KEY, "source", "UNKNOWN")))));
+            }
+            if ("synthesis".equals(stage)) {
+                String prompt = messages.toString();
+                assertTrue(prompt.contains("逐字比对 [REDACTED]"));
+                assertTrue(prompt.contains("源文件没有换行符"));
+                assertFalse(prompt.contains("错误短引"));
+                assertFalse(prompt.contains(FIXTURE_KEY));
+            }
         }
         if ("proposal-architect".equals(stage) && scenario == Scenario.SHORTEN_PROPOSAL) {
             assertTrue(str(messages.getLast(), "content").contains("每段最多 20 字"));

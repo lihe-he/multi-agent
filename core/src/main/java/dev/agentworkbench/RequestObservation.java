@@ -18,6 +18,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -99,7 +100,8 @@ final class RequestObservation implements ModelCallObserver {
         }
         if (apiGrant != null) throw new ApiException(409, "原 API 容量作用域尚未关闭");
         before.run();
-        if (cancelled.getAsBoolean()) throw new ApiException(409, "原 API 执行已停止");
+        // Worker 按取消回执收尾，容量或授权冲突才进入等待处理。
+        if (cancelled.getAsBoolean()) throw new CancellationException("原 API 执行已停止");
         ModelRequestLeases.GrantScope acquired = store.modelRequestLeases().acquire(taskId, runId, cancelled);
         apiGrant = acquired;
         return () -> {

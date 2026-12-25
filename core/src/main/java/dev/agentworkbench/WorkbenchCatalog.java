@@ -504,6 +504,7 @@ public class WorkbenchCatalog {
         } else if ("ROUNDTABLE".equals(mode)) {
             boolean api = "API".equals(route.get("engine"));
             task.put("roundtableHandoffVersion", api ? 3 : 2);
+            if (api) task.put("roundtableCorrectionVersion", 1);
             int paragraphLimit = api ? RoundtableCompletion.paragraphLimit(goal) : 0;
             if (paragraphLimit > 0) task.put("roundtableParagraphLimit", paragraphLimit);
         }

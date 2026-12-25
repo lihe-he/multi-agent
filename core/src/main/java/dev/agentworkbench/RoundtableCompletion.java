@@ -20,18 +20,25 @@ final class RoundtableCompletion {
     private final String phase;
     private final RoundtableHandoff handoff;
     private final int paragraphLimit;
+    private final boolean targetedCorrections;
     private final Set<String> pending;
     private Reply first;
     private Reply last;
+    private RoundtableCorrection correction;
     private String feedback = "";
 
     private record Reply(String requestId, int calls, String raw, RoundtableAnswer parsed,
                          Integer longestParagraph, List<String> gaps) { }
 
     RoundtableCompletion(String phase, RoundtableHandoff handoff, int paragraphLimit) {
+        this(phase, handoff, paragraphLimit, false);
+    }
+
+    RoundtableCompletion(String phase, RoundtableHandoff handoff, int paragraphLimit, boolean targetedCorrections) {
         this.phase = phase;
         this.handoff = handoff;
         this.paragraphLimit = paragraphLimit;
+        this.targetedCorrections = targetedCorrections;
         this.pending = new LinkedHashSet<>(handoff.pending());
     }
 
@@ -66,7 +73,8 @@ final class RoundtableCompletion {
 
     String instructions() {
         String rules = switch (phase) {
-            case "PROPOSAL" -> "正文按原始依据、旧实现的出错条件、完整改法、一个新输入及预期的顺序写。用该输入代入建议的所有相关分支。\n";
+            case "PROPOSAL" -> "正文先给出完整方案和原始依据。涉及逻辑修复时，写清条件成立与不成立时的表达式及旧实现的出错条件。"
+                + "选取原始资料中与失败样例预期不同的用例核对方案，资料缺失时列为待验证项。\n";
             case "CRITIQUE", "SYNTHESIS" -> handoff.sharedSourceReminder() + envelopeInstructions();
             default -> "";
         };
@@ -84,14 +92,14 @@ final class RoundtableCompletion {
                 顶层格式为 {"answer":{},"roundtable":"CRITIQUE","assessments":[{"proposal":"P1","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P2","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P3","quote":"短引","test":"检验","source":"UNKNOWN"}]}。
                 answer 的说明写明共用来源如何影响独立依据数量，再写主要分歧。quote 摘对应提案 output 中描述改法的连续短句，保留标点和空格。
                 source 选 proposals 包含该提案的 S 编号，缺证填 UNKNOWN。其他对照资料可写入 test。
-                test 要检验刚引用的改法。依次写“新输入 → 按规则预期 → 代入引文中实际走到的分支及结果 → 差异或成立条件”。
-                条件为假时须继续检验另一个分支。两种写法等价时说明理由。原程序失败只能证明需要修改，不能据此判定改法错误。
+                test 独立查原始规则或测试中预期不同的另一个样例，抄清输入和正确预期，再代入刚引用的改法。缺少原件时说明待核实条件。结果一致时写成立条件，不一致时指出有误的分支。
+                用同一输入核对各提案。条件为假时继续检验另一分支。原程序的结果不能作为建议的结果。
                 """;
             case "SYNTHESIS" -> """
                 顶层格式为 {"answer":{},"roundtable":"SYNTHESIS","decisions":[{"critique":"C1","reason":"理由"},{"critique":"C2","reason":"理由"},{"critique":"C3","reason":"理由"}],"recommendation":"改法","counterexample":"反证","unknowns":"未知"}。
                 reason 按编号核对该质疑原文中的计算、条件和异议。用提案本身复算来说明采纳、驳回或待核实的依据。不能用多数意见抹去分歧。
                 顶层再用三个字符串 recommendation、counterexample、unknowns 分别写明完整改法和依据、能推翻改法的输入及预期、未知及核验方法。保留少数异议，用户偏好列为待确认事项。
-                recommendation 给出覆盖所有分支的表达式或步骤。选一个基线以外的新例，按原始规则算出预期，代入建议交叉核对，并与 answer 对齐。
+                recommendation 给出覆盖所有分支的表达式或步骤。有原始用例时选预期不同的两项输入，分别代入建议，不符合时纠正建议和 answer。
                 纠正与原始规则矛盾的意见。unknowns 写明仍需实际执行的检查和预期结果，用户偏好交由用户确认。
                 """;
             default -> "";
@@ -103,7 +111,7 @@ final class RoundtableCompletion {
     }
 
     Map<String, Object> check(String output, String requestId, int calls, Map<String, Object> budget) {
-        var parsed = handoff.parse(phase, output);
+        var parsed = correction == null ? handoff.parse(phase, output) : correction.resolve(output, handoff);
         var gaps = new ArrayList<>(parsed.gaps());
         Integer longest = null;
         if (paragraphLimit > 0 && parsed.hasBody()) {
@@ -120,8 +128,13 @@ final class RoundtableCompletion {
             pending.add("开发额度已用尽，保留当前答复和缺项，待核实");
             return Map.of();
         }
-        feedback = "本轮仅一次只读补证。保留已有效的意见，修正以下缺项后按原格式交回完整答复。\n"
-            + String.join("\n", gaps) + handoff.quoteReminder(gaps) + "\n" + instructions();
+        if (targetedCorrections) {
+            correction = RoundtableCorrection.prepare(phase, output, parsed, longest != null && longest > paragraphLimit);
+        }
+        String problems = String.join("\n", gaps) + handoff.quoteReminder(gaps);
+        feedback = correction == null
+            ? "本轮仅一次只读补证。保留已有效的意见，修正以下缺项后按原格式交回完整答复。\n" + problems + "\n" + instructions()
+            : "本轮仅一次只读补证。只补以下缺项。\n" + problems + "\n" + correction.instructions(paragraphLimit);
         return obj("followupPrompt", feedback);
     }
 
@@ -148,6 +161,7 @@ final class RoundtableCompletion {
             }
             record.put("followupCalls", Math.max(0, calls - first.calls()));
             if (!feedback.isEmpty()) record.put("feedback", observer.redactCompletion(feedback));
+            if (correction != null) record.put("correction", correction.receipt());
             if (!feedback.isEmpty() && first == last) {
                 gaps.add("补证尚未取得完整答复，保留首次意见");
             } else {

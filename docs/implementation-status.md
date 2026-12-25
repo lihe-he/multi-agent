@@ -2,6 +2,22 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-25。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.90 圆桌按缺项补答、流程暂停与按需加载
+
+按计划书第 4、7、12 章和实施计划第 9 项，新建固定 API 圆桌只请求补全缺失或无效的意见、汇总字段和需要重写的正文。平台核对标签、引文和来源，保留初稿、补答原文及未解决的意见。根派发授权固定补答版本。补证仍限一次，计入原开发额度。设计参考了 Haystack 的字段错误定位和 Pydantic AI 的校验反馈。[圆桌契约](task-dispatch-contract.md#圆桌按缺项补答) [Haystack](https://github.com/deepset-ai/haystack/blob/7d51ac80d8248fcb15b51059d76a3672c602059f/haystack/components/validators/json_schema.py#L194-L207) [Pydantic AI](https://github.com/pydantic/pydantic-ai/blob/8c7aa67952add9acc986805b649b9e5d6583c577/pydantic_ai_slim/pydantic_ai/_output.py#L212-L231)
+
+首次本地 Qwen3 4B 计价任务中，流水线完成，圆桌准备和主副实施因缺少完整回执进入 `UNKNOWN`。主副导出返回 HTTP 409，无法从导出重建库内全部 15 条请求。第二轮使用相同 JAR、模型、脚本、题目和全新数据目录，41 条请求全部与数据库相符。三份补丁均一次通过平台检查，分别重放 14 条断言。严格自动验收通过流水线和主副模式。按答复、来源和回执逐项复核，流水线通过 1/2，圆桌 5/22，主副 2/2。
+
+第二轮圆桌四次请求按缺项补答。一次保留了三条质疑，但模型把 JSON 正文改成普通文本，仍超长。一次整份重答后分析仍有 158 字。另两次因混用两种格式、对象末尾多出右括号而无法采纳。汇总声称旧程序 5 公里收 14 元，代入原式得到 16 元。流水线设计也漏掉了超过起步里程的费用。后续需保留原对象的数值和布尔字段，缩短超长文本，并继续核对反例和异议。[核验记录](qa/alpha90-roundtable.json)
+
+首次 Linux 全量回归发现 Workflow 在首个模型请求前暂停时，操作被错误记录为已确认。修复前定向检查复现两项失败。修复后 8 项通过，另重复执行暂停用例 8 次均通过。取消覆盖申请模型容量之前和刚取得容量的两个时点，未绑定的容量随作用域释放。最终 Linux 核心 162 套共 2,470 项，通过 2,441 项，条件跳过 29 项。必需沙箱 25 项、Windows 核心定向 110 项通过。[暂停与恢复](workflow-contract.md)
+
+生产 Web 将任务详情、会话和资源等面板改为按需加载。Edge 对照同一路径，首页未压缩脚本从 790,190 降至 321,321 字节，样式从 148,321 降至 84,488 字节。第一次进入任务详情后累计加载脚本 602,551 字节，返回再进入没有新增脚本。按需加载后首次全量有 7 项失败，补齐页面就绪等待后定向 13 项、完整 839 项均通过。Linux Chromium 完成两次真实往返缓存恢复，Windows Edge 候选和对照均报告 `IgnoreEventAndEvict`。Linux 未打包桌面完成两次启动、12 项主题与 10 项侧栏检查。[React 延迟组件](https://github.com/facebook/react/blob/7aa5dda3b3e4c2baa905a59b922ae7ec14734b24/packages/react/src/ReactLazy.js#L53-L125) [Playwright 动态列表](https://github.com/microsoft/playwright/blob/d1e04e6a123802949452704adbae8126e7f86165/docs/src/api/class-locator.md#L16-L20)
+
+Windows 本地协议检查先后在 Workflow、主流程的 120 秒等待上限和交付 ZIP 的 HTTP 请求处超时。检查脚本将 Windows 普通任务等待上限调整为 240 秒、圆桌及动态团队调整为 480 秒、导出调整为 60 秒。四处导出共用同一入口，逐份检查响应状态、ZIP 文件头与业务内容。最终 Windows 和 Linux 各通过 42 项，分别记录 71 次本地协议请求。Windows 实测圆桌约 167 秒，动态团队约 141 秒，取消时先确认原模型请求确实在途。[本地回执](qa/alpha90-roundtable.json)
+
+上一版 GitHub Actions 中 Ubuntu、Windows 通过，macOS 在外部等待检查失败。本机 Linux 复现了刷新后明细折叠导致原编号不可见的问题。脚本现在按分组等原编号出现，展开后核对真实可见内容。两轮各 9 项通过，均核对两次核心自然退出和 4 个原进程停止。远端 macOS 仍需由新提交验证。[上一版运行](https://github.com/lihe-he/multi-agent/actions/runs/51779662518)
+
 ## alpha.89 圆桌正文限字与共用来源
 
 按计划书的圆桌协作要求和迭代计划第 9 项，平台在新建固定 API 圆桌时识别每段上限，确认后随根派发授权冻结。提案、质疑、汇总共七个阶段在各自的原运行里核对正文。超长和来源缺项合并为一次只读补证。质疑引用的原件须出现在对应提案的检查或完整读取记录中。多人共用同一原件时，界面列出实际读者，独立支持仍待复核。[圆桌契约](task-dispatch-contract.md#圆桌限字与共用来源)

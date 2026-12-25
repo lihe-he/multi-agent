@@ -89,6 +89,22 @@ alpha.82 新建的固定 API 圆桌保存 `roundtableHandoffVersion=3`，原生 
 
 第一次答复缺项且有开发额度时，平台发起一次只读补证。补证沿用本角色的读取和检索权限，逐次请求扣根开发额度。`initialRequestId`、`finalRequestId` 关联首末答复，`followupCalls` 记录追加调用数。缺少额度、中断或再答仍有缺项时，原答和待办均保留。补答遗漏的有效初稿意见放在 `unresolvedDraft`，供后续核对。`coverage` 分为提案已记录 `RECORDED`、逐项结构齐备 `COMPLETE`、存在缺项 `INCOMPLETE`。`independentSupportStatus` 维持 `UNVERIFIED`。引用的原件能否证明主张、反例是否有效，仍需对照原资料、实际验证和独立审查。
 
+### 圆桌按缺项补答
+
+从 alpha.90 起，新建固定 API 圆桌时，任务和根派发授权快照保存 `roundtableCorrectionVersion=1`。历史任务缺少该字段时仍请求整份重答。草稿改用自定义 Workflow 时清除该字段、交接版本和每段上限。
+
+质疑或汇总的初稿能解析、标签能唯一归属时，平台只请求有缺项的意见、汇总字段和需要重写的正文。原件和证据编号由平台绑定。提案、无法解析的初稿、重复或无效的标签走整份重答。两种路径共用一次只读补证，沿用原运行和开发预算。
+
+例如，只有 P2 的引文未在对应提案中找到时，模型可提交以下内容。
+
+```json
+{"corrections":{"P2":{"quote":"保留结尾","test":"分别检查有无末尾换行的文件","source":"UNKNOWN"}}}
+```
+
+平台保留正文和 P1、P3，重新核对全部引文和来源。缺证的 `UNKNOWN` 会进入待办。汇总可以用 `C1`、`C2`、`C3` 补交相应的处理理由，还可补交 `recommendation`、`counterexample`、`unknowns` 和 `answer`。补答键集合必须和请求一致，重复键、多余字段及自行指定的证据编号都会导致格式检查失败。
+
+「验证与审查」和交付 ZIP 的 `task.json` 保留 `roundtable.correction.requested` 及两次请求编号和原文。按字段合并时 `format` 为 `FIELDS`，`finalOutput` 记录实际补答，`evidence.output` 展示正文。模型交回整个阶段答复时，`FULL` 表示按整份答复核对。格式无效时显示 `INVALID`，补证中断时省略 `format`。请一并查看 `coverage`、`gaps` 和 `pending`，核实引文能否支持结论。
+
 ### 圆桌限字与共用来源
 
 新建固定 API 圆桌时，平台从根目标的独立句子识别「每段限 150 字」「每段正文最多 80 字」或「圆桌每段分析不超过 120 个字符」等指令。上限为一至六位正整数，支持换行及中文句号、分号、感叹号、问号断句。块引用、围栏代码、同一行内的成对引文和互相冲突的上限会被排除。确认前可在任务草稿查看实际识别结果。
