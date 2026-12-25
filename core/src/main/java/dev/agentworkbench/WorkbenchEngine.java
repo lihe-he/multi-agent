@@ -2211,6 +2211,9 @@ public class WorkbenchEngine {
                 text.append("\n已完成阶段交接资料：").append(promptJson(handoffs, redact));
             }
         }
+        if ("DESIGN".equals(kind)) {
+            text.append("方案交接须给出可实施的修改建议。在目标指定的正文中简述原始依据、出错条件、建议修改的分支及修改后的预期。\n");
+        }
         if (discussion != null) {
             text.append(RoundtableCompletion.instructions(kind));
         } else if ("CRITIQUE".equals(kind)) {
@@ -2236,7 +2239,8 @@ public class WorkbenchEngine {
             if ("API".equals(run.get("engine"))) {
                 text.append("修改已有文本时直接调用 write_file，expectedVersion 使用本轮该文件的 readVersion。收到写入回执后再报告变更。\n");
             }
-            text.append("目标要求交平台验证时，写入成功后立即结束，只简述实际变更和‘待平台验证’。报告检查通过必须有本轮同版本的成功回执。\n");
+            text.append("文件写入回执只确认保存。平台在本阶段结束后执行必要检查。目标要求交平台验证时，写入成功后立即结束，按‘已修改〈文件〉的〈行为〉，待平台验证。’回复。\n")
+                .append("仅可引用本轮实际执行并取得同版回执的检查结果。预期、修改前的基线和其他角色的说法都不能证明修改后已通过。\n");
             List<String> scope = strings(map(task, "contract").get("scope"));
             if (!scope.isEmpty() && scope.stream().allMatch(path -> path.endsWith(".java"))) {
                 text.append("新增 Java 文档注释必须使用标准多行格式。\n");
@@ -2270,7 +2274,7 @@ public class WorkbenchEngine {
             String stageId = str(source, "id");
             var item = latest.get(stageId);
             if (!"COMPLETED".equals(source.get("state")) || item == null || !evidence.contains(item)
-                || !currentRoundtableResult(task, source, item, version, version)) {
+                || !originalStageResult(task, source, item, version, version)) {
                 throw new NeedsInput("圆桌阶段 " + stageId + " 缺少同版本的成功原件。请核对原件并恢复原版本后继续，或选择重新验证当前成果，从独立提案重新讨论");
             }
             if (!"PROPOSAL".equals(kind)) inputs.add(item);
@@ -2288,17 +2292,22 @@ public class WorkbenchEngine {
         for (var item : evidence.reversed()) {
             String stage = str(item, "stage");
             if (!"AGENT".equals(item.get("kind")) || !writers.contains(stage) || !version.equals(item.get("version"))) continue;
-            var source = obj("id", stage, "kind", "implement".equals(stage) ? "IMPLEMENT" : "REPAIR", "role", "developer", "readOnly", false);
-            if (currentRoundtableResult(task, source, item, str(item, "inputVersion"), version)) return List.of(item);
+            if (originalWriterResult(task, item)) return List.of(item);
         }
         return List.of();
+    }
+
+    private boolean originalWriterResult(Map<String, Object> task, Map<String, Object> item) {
+        String stage = str(item, "stage");
+        var source = obj("id", stage, "kind", "implement".equals(stage) ? "IMPLEMENT" : "REPAIR", "role", "developer", "readOnly", false);
+        return originalStageResult(task, source, item, str(item, "inputVersion"), str(item, "version"));
     }
 
     /**
      * 暂停与成功回执可能同时到达，阶段交接还需核对原运行是否成功结束。
      */
-    private boolean currentRoundtableResult(Map<String, Object> task, Map<String, Object> source, Map<String, Object> item,
-                                            String inputVersion, String version) {
+    private boolean originalStageResult(Map<String, Object> task, Map<String, Object> source, Map<String, Object> item,
+                                        String inputVersion, String version) {
         String runId = str(item, "agentRunId"), evidenceId = str(item, "id"), operationId = str(item, "operationId");
         if (runId.isBlank() || evidenceId.isBlank() || operationId.isBlank() || version.isBlank()
             || !"PASSED".equals(item.get("status")) || !Integer.valueOf(0).equals(item.get("exitCode"))
@@ -2368,9 +2377,12 @@ public class WorkbenchEngine {
      * 基线允许真实失败，原件必须来自同一任务已确认的验证操作。
      */
     private boolean originalCommandReceipt(Map<String, Object> task, Map<String, Object> item) {
+        return originalCommandReceipt(task, item, store.find("operation", str(item, "operationId")));
+    }
+
+    private boolean originalCommandReceipt(Map<String, Object> task, Map<String, Object> item, Map<String, Object> operation) {
         String id = str(item, "id"), operationId = str(item, "operationId");
         if (id.isBlank() || operationId.isBlank() || !item.equals(store.find("evidence", id))) return false;
-        var operation = store.find("operation", operationId);
         return operation != null && str(task, "id").equals(operation.get("taskId"))
             && operationId.equals(operation.get("id")) && id.equals(operation.get("evidenceId"))
             && "VERIFICATION".equals(operation.get("kind")) && str(item, "stage").equals(operation.get("stage"))
@@ -2379,6 +2391,39 @@ public class WorkbenchEngine {
             && ExecutionNodes.samePath(str(task, "workspace"), str(operation, "workingDirectory"))
             && ExecutionNodes.samePath(str(task, "workspace"), str(map(item, "environment"), "workspace"))
             && hasConfirmedWorkerLease(task, operation, item);
+    }
+
+    /**
+     * 只核对固定实施和修复阶段的原始回执。此视图供查阅，不参与验收判定。
+     */
+    Map<String, Object> verificationTimeline(Map<String, Object> task) {
+        var timeline = new VerificationTimeline(task);
+        var commands = new HashSet<>(strings(map(task, "contract").get("commands")));
+        Map<String, Map<String, Object>> executions = new LinkedHashMap<>();
+        for (Object raw : objects(task.get("evidence"))) {
+            var item = map(raw);
+            String stage = str(item, "stage");
+            boolean writer = "AGENT".equals(item.get("kind")) && Set.of("implement", "repair-1", "repair-2").contains(stage);
+            boolean check = "VERIFICATION".equals(item.get("kind")) && commands.contains(str(item, "command"));
+            if (!writer && !check) continue;
+            String executionId = str(item, "taskExecutionId");
+            var execution = executions.computeIfAbsent(executionId, id -> map(store.find("taskExecution", id)));
+            var operation = store.find("operation", str(item, "operationId"));
+            boolean bound = executionId.equals(execution.get("id")) && str(task, "id").equals(execution.get("taskId"))
+                && str(item, "dispatchActionId").equals(execution.get("dispatchActionId"))
+                && VerificationTimeline.sameWriteLease(item, execution) && VerificationTimeline.sameExecution(item, operation);
+            if (writer) {
+                var run = store.find("agentRun", str(item, "agentRunId"));
+                boolean original = bound && VerificationTimeline.sameExecution(item, run) && originalWriterResult(task, item);
+                timeline.report(item, operation, original);
+            } else {
+                boolean original = bound && "verify".equals(stage) && !str(item, "command").isBlank()
+                    && !str(item, "version").isBlank() && str(item, "version").equals(item.get("resultVersion"))
+                    && originalCommandReceipt(task, item, operation);
+                timeline.check(item, operation, original);
+            }
+        }
+        return timeline.snapshot();
     }
 
     /**

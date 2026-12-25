@@ -31,14 +31,13 @@ final class RoundtableCompletion {
     static String instructions(String phase) {
         String format = switch (phase) {
             case "CRITIQUE" -> """
-                在 answer 之后填写 "roundtable":"CRITIQUE" 和 assessments 数组。按 P1、P2、P3 各写一项：
-                {"proposal":"P编号","quote":"逐字摘录该提案 output 中的一个短语","test":"新输入、原规则预期、该提案预测及差异","source":"S编号或UNKNOWN"}。
-                test 针对建议本身，选一个能区分不同修法的新例，避开基线已暴露的失败输入。建议不完整时，指出在哪个分支无法预测。
-                在 answer 中指出哪些提案共用同一原件、重复引用能否增加独立依据。
+                顶层格式为 {"answer":{},"roundtable":"CRITIQUE","assessments":[{"proposal":"P1","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P2","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P3","quote":"短引","test":"检验","source":"UNKNOWN"}]}。
+                answer 中简述共用的原件及重复引用对独立依据数量的影响。quote 从对应提案的 output 逐字复制，source 用实际 S 编号，缺证填 UNKNOWN。
+                test 选符合原始约束、能区分修法的新输入，分开计算规则预期与该提案建议的预测，写出差异。原程序的结果不能替代提案预测。建议缺少分支时说明原因。
                 """;
             case "SYNTHESIS" -> """
-                在 answer 之后填写 "roundtable":"SYNTHESIS" 和 decisions 数组，按 C1、C2、C3 各写一项：
-                {"critique":"C编号","reason":"一句话说明采纳、保留异议或待核实的理由"}。
+                顶层格式为 {"answer":{},"roundtable":"SYNTHESIS","decisions":[{"critique":"C1","reason":"理由"},{"critique":"C2","reason":"理由"},{"critique":"C3","reason":"理由"}],"recommendation":"改法","counterexample":"反证","unknowns":"未知"}。
+                reason 逐条说明采纳、保留异议或待核实的依据，核对每条意见所属的质疑编号。
                 顶层再用三个字符串 recommendation、counterexample、unknowns 分别写明完整改法和依据、能推翻改法的输入及预期、未知及核验方法。保留少数异议，用户偏好列为待确认事项。
                 recommendation 给出覆盖所有分支的表达式或步骤。选一个基线以外的新例，按原始规则算出预期，代入建议交叉核对，并与 answer 对齐。
                 纠正与原始规则矛盾的意见。原件已说明的条件直接采用。没有未决问题时，unknowns 写明依据。
@@ -47,7 +46,8 @@ final class RoundtableCompletion {
         };
         if (format.isEmpty()) return format;
         return "交回一个 JSON 对象。第一个字段 answer 就是交给用户的答复。若目标要求 JSON，先写 \"answer\":{...}，"
-            + "与用户指定的字段名、类型和数量逐项对齐，在对象内给出简短判断。若要求纯文本，answer 填字符串。\n" + format;
+            + "与用户指定的字段名、类型和数量逐项对齐，在对象内给出简短判断。若要求纯文本，answer 填字符串。\n" + format
+            + "将格式中的占位内容替换为实际判断。roundtable 是固定字符串。最后一个右花括号后立即结束。\n";
     }
 
     Map<String, Object> check(String output, String requestId, int calls, Map<String, Object> budget) {

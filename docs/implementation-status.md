@@ -2,6 +2,14 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-25。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.87 实施答复与平台检查
+
+按计划书第 4.3、4.4 节和第 18 章，工作台把实施及修复答复关联到同次执行、同内容版本的命令原件。失败、后到的成功和撤销分别保留。检查记录时间与平台确认时间都可从任务详情和交付包核对。实现参考了 OpenTelemetry 的事件时间、OpenAI Agents SDK 的交接输入与会话原件，以及 LangGraph 为目标节点指定输入的做法。[核对规则](task-dispatch-contract.md#答复与平台检查) [OpenTelemetry](https://github.com/open-telemetry/opentelemetry-specification/blob/0600e6cfbf0b01174c853d478395bc1a099547fa/specification/trace/api.md#add-events) [Agents SDK](https://github.com/openai/openai-agents-python/blob/28adceafc3f9c15b35b9bc66da69467b89221c22/src/agents/handoffs/__init__.py#L96) [LangGraph](https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/types.py#L811)
+
+本地 Qwen3 4B 按原 v7 计价任务执行 43 次请求，三份补丁分别重放通过 14 项检查。流水线通过严格自动验收。圆桌首轮建议未保留超出起步里程后的增量收费，首次检查失败，修复后通过。其汇总仍与给出的反例矛盾，6 份可解析分析超长，另 1 份附有额外文本。主副模式中副任务已读到指定文件，随后请求读取范围外源码被拒绝，主调查未交回完整规则。按模型原文及引用逐项复核，流水线 2/2、圆桌 9/23、主副 1/2。M2 三模式真实任务验收仍待完成。
+
+Linux 161 套共 2,439 项，2,410 项通过、29 项条件跳过。Windows 48 项定向测试及 827 项生产浏览器测试通过。两平台各通过 42 项本地协议检查。另解包核对 Windows 本地协议与真实模型的 8 份 ZIP。首次 Linux 复验发现历史租约缺省不兼容，第二次发现测试跨时点读取停止结果，修正后全量通过。上一版 alpha.86 的三平台 CI 已成功。[本轮验收记录](qa/alpha87-verification-timeline.json) [alpha.86 CI](https://github.com/lihe-he/multi-agent/actions/runs/51740646064)
+
 ## alpha.86 所选组合的语义预警
 
 按计划书第 10.3 节和 T13、T14，整合预览按所选代码块生成的实际文件核对接口、配置、枚举、迁移脚本和依赖。操作级参数覆盖路径级同名参数，HTTP 头名称按大小写等价处理。迁移脚本按目录比较归一化版本号。实现参考了 oasdiff 的接口与必填参数检查、Flyway 版本比较和 JSON Schema 枚举兼容性分析。[oasdiff](https://github.com/oasdiff/oasdiff/tree/b8a67e667ce1359fa879a9650febc33b6400847f/checker) [Flyway](https://github.com/flyway/flyway/blob/97a7cee037a4ad1a2a5579bbf53ad091f408b242/flyway-core/src/main/java/org/flywaydb/core/api/MigrationVersion.java) [json-schema-diff](https://github.com/getsentry/json-schema-diff/tree/b06e6f41cc8764407f47867b748c2ba171b4a9f9)

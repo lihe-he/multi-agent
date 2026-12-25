@@ -369,6 +369,29 @@ try {
     assert.ok(value.budget.usedCalls > 0 && value.budget.usedCalls <= value.budget.maxCalls);
     return value;
   });
+  await check('Writer evidence precedes the matching platform checks and preserves receipt identities', async () => {
+    const { verificationTimeline: timeline, evidence } = finished;
+    assert.equal(timeline.schemaVersion, 1);
+    assert.equal(timeline.taskId, task.id);
+    assert.equal(timeline.reports.length, 1);
+    const [report] = timeline.reports;
+    const writer = evidence.find(item => item.stage === 'implement' && item.kind === 'AGENT');
+    assert.equal(report.state, 'BOUND');
+    assert.equal(report.evidenceId, writer.id);
+    assert.equal(report.version, writer.version);
+    assert.equal(report.reportedAt, writer.createdAt);
+    assert.deepEqual(report.checks.map(item => item.command), finished.contract.commands);
+    for (const receipt of report.checks) {
+      const check = evidence.find(item => item.id === receipt.evidenceId);
+      assert.equal(check.kind, 'VERIFICATION');
+      assert.equal(check.taskExecutionId, writer.taskExecutionId);
+      assert.equal(check.version, writer.version);
+      assert.equal(receipt.checkedAt, check.createdAt);
+      assert.equal(receipt.status, 'PASSED');
+      assert.equal(receipt.timing, 'AFTER');
+      assert.ok(Date.parse(receipt.acknowledgedAt) >= Date.parse(receipt.checkedAt));
+    }
+  });
   await check('Agent runs persist real calls, scoped pages and evidence identity', async () => {
     await request(`/tasks/${task.id}/agent-runs`, undefined, { expected: 401, authorized: false });
     const base = `/projects/${project.id}/sessions/${task.sessionId}/agent-runs`;
@@ -522,6 +545,7 @@ try {
     assert.equal(archive.subarray(0, 2).toString(), 'PK');
     assert.ok(archive.includes(Buffer.from('agent-runs.json')), '交付包必须包含运行记录');
     assert.ok(archive.includes(Buffer.from('model-requests.json')), '交付包必须包含请求追踪');
+    assert.ok(archive.includes(Buffer.from('verification-timeline.json')), '交付包必须包含答复和平台检查的时间关系');
     await writeFile(path.join(fixture, 'delivery.zip'), archive);
   });
   await check('Generate and publish a read-only Workflow candidate with its original request', async () => {

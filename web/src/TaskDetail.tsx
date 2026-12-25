@@ -17,6 +17,7 @@ import { TaskWorkflow } from './TaskWorkflow';
 import { RetrievalSelectionList } from './RetrievalSelection';
 import { RetrievalDiagnostics } from './RetrievalDiagnostics';
 import { RoundtableEvidence, roundtableTitle } from './RoundtableEvidence';
+import { VerificationTimeline, writerTitle } from './VerificationTimeline';
 import './task-detail.css';
 import type { Evidence, Project, Route, RunEvent, Stage, Task } from './types';
 import { Badge, Checklist, Empty, Field, formatTime, kindLabel, Modal, modeLabel, SaveButton, SectionHeading, shortHash } from './ui';
@@ -202,7 +203,8 @@ function McpSource({ operation }: { operation?: McpOperation }) {
 function EvidenceCard({ item, task, target = false }: { item: Evidence; task: Task; target?: boolean }) {
   const invalidated = task.invalidatedEvidence?.includes(item.id);
   const record = item.roundtable?.schemaVersion === 1 ? item.roundtable : undefined;
-  const title = record ? roundtableTitle(record, item.role) : item.command || kindLabel(item.kind || item.stage || '执行记录');
+  const writer = writerTitle(item);
+  const title = record ? roundtableTitle(record, item.role) : writer || item.command || kindLabel(item.kind || item.stage || '执行记录');
   const [open, setOpen] = useState(target);
   const reference = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -212,11 +214,14 @@ function EvidenceCard({ item, task, target = false }: { item: Evidence; task: Ta
     <button onClick={() => setOpen(!open)} className="evidence-toggle" aria-expanded={open}>
       <div className={`evidence-symbol ${item.exitCode === 0 ? 'good' : item.exitCode !== undefined ? 'bad' : ''}`}>{item.exitCode === 0 ? <Check size={18} /> : <Terminal size={18} />}</div>
       <div><h3>{title}</h3><p>{kindLabel(item.kind || item.stage || '验证')}<span>·</span>版本 {shortHash(item.version)}<span>·</span>{formatTime(item.createdAt)}</p></div>
-      <Badge state={item.status || (item.exitCode === 0 ? 'PASSED' : item.exitCode !== undefined ? 'FAILED' : 'PENDING')} />
+      {item.kind === 'AGENT' && item.status === 'PASSED' && item.exitCode === 0
+        ? <Badge state="RECORDED">已答复</Badge>
+        : <Badge state={item.status || (item.exitCode === 0 ? 'PASSED' : item.exitCode !== undefined ? 'FAILED' : 'PENDING')} />}
       <ChevronDown size={16} className={open ? 'rotated' : ''} />
     </button>
     {invalidated && <p className="evidence-invalidated muted-text">此成果已随撤销失效，原结果保留供历史核对。当前现场需要重新验证。</p>}
     {open && record && <RoundtableEvidence task={task} record={record} output={item.output} />}
+    {open && writer && !invalidated && <VerificationTimeline task={task} writer={item} />}
     {open && <pre className="evidence-output">{item.output || '该记录未提供文本输出。'}</pre>}
   </article>;
 }

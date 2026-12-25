@@ -410,7 +410,12 @@ public class WorkbenchController {
     public Map<String, Object> createTask(@RequestBody Map<String, Object> body) { return catalog.createTask(body); }
 
     @GetMapping("/tasks/{id}")
-    public Map<String, Object> task(@PathVariable String id) { return taskSnapshot(store.get("task", id)); }
+    public Map<String, Object> task(@PathVariable String id) {
+        var task = store.get("task", id);
+        var detail = taskSnapshot(task);
+        detail.put("verificationTimeline", engine.verificationTimeline(task));
+        return detail;
+    }
 
     /**
      * 读取时核对已有准备记录，空任务回执不能被界面误作可替换现场。
@@ -743,6 +748,7 @@ public class WorkbenchController {
         if (!workspace.isBlank() && !workspaceVersion.equals(runtime.fingerprint(workspace))) { throw new ApiException(409, "生成补丁时文件发生变化，请停止外部修改并重新验证"); }
         FileToolHistory.Snapshot fileToolSnapshot = fileTools.snapshot(id);
         Map<String, Object> integrationSnapshot = engine.integrationHistory(id);
+        var verificationTimeline = engine.verificationTimeline(task);
         CheckpointExportHistory.Snapshot checkpointSnapshot = checkpointHistory.snapshot(id, integrationSnapshot);
         TerminalExportHistory.Snapshot terminalSnapshot = terminalHistory.snapshot(id);
         Map<String, Object> retrievalSnapshot = retrievalDiagnostics.export(dev.agentworkbench.publicsearch.QuerySubject.localOwner(), id);
@@ -754,6 +760,7 @@ public class WorkbenchController {
                 "terminalSessions", terminalSnapshot.sessions().size(), "terminalArchiveBytes", terminalSnapshot.bytes(), "terminalArchiveScope", "ORIGINAL_OUTPUT_FILES_UNPUBLISHED_SEGMENTS_AND_RECORDED_GAPS",
                 "terminalInputLedgerIncluded", false, "terminalControllerDigestsIncluded", false, "terminalOutputMayEchoInput", true)));
             putZip(zip, "task.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(task));
+            putZip(zip, "verification-timeline.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(verificationTimeline));
             putZip(zip, "changes.patch", patch.getBytes(StandardCharsets.UTF_8));
             putZip(zip, "operations.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(operations(id)));
             putZip(zip, "file-tool-operations.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(fileToolSnapshot.operations()));
@@ -808,6 +815,7 @@ public class WorkbenchController {
         if (!integrationSnapshot.equals(engine.integrationHistory(id))) throw new ApiException(409, "导出期间仓库整合记录发生变化，请读取当前状态后重试");
         if (!workspace.isBlank() && !workspaceVersion.equals(runtime.fingerprint(workspace))) throw new ApiException(409, "导出期间文件发生变化，请重新读取当前现场。");
         if (!task.equals(store.get("task", id))) throw new ApiException(409, "导出期间任务记录发生变化，请读取当前状态后重试");
+        if (!verificationTimeline.equals(engine.verificationTimeline(task))) throw new ApiException(409, "导出期间验证回执发生变化，请读取当前状态后重试");
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=task-" + id + ".zip").contentType(MediaType.parseMediaType("application/zip")).body(bytes.toByteArray());
     }
 

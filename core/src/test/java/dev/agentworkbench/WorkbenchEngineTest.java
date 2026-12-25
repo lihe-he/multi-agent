@@ -150,8 +150,12 @@ class WorkbenchEngineTest {
     private Map<String, Object> awaitRootReceipt(String taskId) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
         while (System.nanoTime() < deadline) {
-            Map<String, Object> task = store.get("task", taskId), action = store.find("dispatchAction", str(task, "dispatchActionId"));
-            if (action != null && action.containsKey("endedAt")) return task;
+            // 任务和结束回执必须来自同一次读取，避免把停止中的快照配给最终回执。
+            synchronized (store) {
+                var task = store.get("task", taskId);
+                var action = store.find("dispatchAction", str(task, "dispatchActionId"));
+                if (action != null && action.containsKey("endedAt")) return task;
+            }
             Thread.sleep(10);
         }
         fail("Original root did not finish: " + store.get("task", taskId)); return obj();
@@ -468,6 +472,35 @@ class WorkbenchEngineTest {
         version.set("manual-edit-after-review");
         ApiException rejected = assertThrows(ApiException.class, () -> engine.action(id, "accept", obj()));
         assertEquals(409, rejected.status()); assertEquals("AWAITING_ACCEPTANCE", str(store.get("task", id), "state"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LEAD", "ROUNDTABLE", "PIPELINE"})
+    void writerTimelineBindsOnlyOriginalPlatformReceipts(String mode) throws Exception {
+        var task = catalog.createTask(obj("projectId", project.get("id"), "title", "receipt times", "goal", "implement sample behavior",
+            "mode", mode, "routeId", route.get("id"), "budget", obj("maxCalls", 32, "reserveCalls", 5),
+            "contract", obj("scope", List.of("**"), "acceptance", List.of("sample works"), "commands", List.of("node check.js", "node check.js"))));
+        String taskId = str(task, "id");
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        var reports = objects(engine.verificationTimeline(ready).get("reports"));
+        assertEquals(1, reports.size());
+        var report = reports.getFirst();
+        assertEquals("BOUND", report.get("state"));
+        assertEquals("implement", report.get("stage"));
+        var checks = objects(report.get("checks"));
+        assertEquals(List.of("AFTER", "AFTER"), checks.stream().map(item -> item.get("timing")).toList());
+        assertNotEquals(checks.getFirst().get("evidenceId"), checks.getLast().get("evidenceId"));
+        var original = store.get("evidence", str(checks.getFirst(), "evidenceId"));
+        store.delete("workerLease", str(original, "workerLeaseId"));
+        var changed = objects(engine.verificationTimeline(ready).get("reports")).getFirst();
+        assertEquals("UNKNOWN", objects(changed.get("checks")).getFirst().get("timing"));
+        assertEquals(checks.getLast(), objects(changed.get("checks")).getLast());
+        store.delete("evidence", str(report, "evidenceId"));
+        var missing = objects(engine.verificationTimeline(ready).get("reports")).getFirst();
+        assertEquals("UNKNOWN", missing.get("state"));
+        assertTrue(objects(missing.get("checks")).isEmpty());
+        assertEquals(ready, store.get("task", taskId));
     }
 
     @ParameterizedTest
@@ -1406,6 +1439,9 @@ class WorkbenchEngineTest {
         var checks = objects(ready.get("evidence")).stream()
             .filter(item -> Set.of("BASELINE", "VERIFICATION").contains(item.get("kind"))).toList();
         assertEquals(List.of("FAILED", "FAILED", "PASSED"), checks.stream().map(item -> item.get("status")).toList());
+        var reports = objects(engine.verificationTimeline(ready).get("reports"));
+        assertEquals(List.of("implement", "repair-1"), reports.stream().map(item -> item.get("stage")).toList());
+        assertEquals(List.of("FAILED", "PASSED"), reports.stream().map(item -> objects(item.get("checks")).getFirst().get("status")).toList());
         ArgumentCaptor<String> prompts = ArgumentCaptor.forClass(String.class);
         verify(runtime, times(4)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
         String repair = prompts.getAllValues().get(2);

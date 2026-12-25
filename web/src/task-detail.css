@@ -21,6 +21,30 @@
   font-size: 13px;
 }
 
+.verification-timeline {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.verification-timeline strong { color: var(--text); }
+.verification-timeline summary { margin-top: 6px; cursor: pointer; }
+.verification-timeline summary > code { margin: 0 10px; color: var(--accent); }
+.verification-timeline .check-success { color: var(--success); }
+.verification-timeline .check-failure { color: var(--danger); }
+.verification-timeline pre {
+  margin-top: 6px;
+  padding: 10px;
+  max-height: 220px;
+  overflow: auto;
+  background: var(--code);
+  color: var(--code-text);
+  white-space: pre-wrap;
+}
+
 .roundtable-evidence {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

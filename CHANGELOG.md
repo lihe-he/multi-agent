@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.2.0-alpha.87 实施答复与平台检查
+
+- 在「验证与审查」展开实施或修复答复，可查看答复前后每次同版检查的结果、确认时间及原始输出。时间或原件无法核对的条目标记为待核对。交付 ZIP 增加 `verification-timeline.json`。[核对规则](docs/task-dispatch-contract.md#答复与平台检查)
+- 调整方案、圆桌和写入答复的交接说明。真实 Qwen3 4B 计价任务的三份补丁重放通过，流水线通过严格自动验收，圆桌和主副模式仍有失败项。逐项语义复核 12/27 通过。
+- Linux 核心 2,410 项通过、29 项条件跳过，Windows 定向测试 48 项通过，生产 Web 827 项通过。Windows 与 Linux 各通过 42 项本地协议检查。[验收记录](docs/qa/alpha87-verification-timeline.json)
+
 ## 0.2.0-alpha.86 所选组合的语义预警
 
 - 整合预览按实际选中的文件与代码块检查 OpenAPI 接口、配置键及类型、字符串枚举、版本化 SQL 迁移和 npm 依赖。预警与检查范围写入选择摘要，发生变化时要求重新验证。[检查范围](docs/repository-integration-contract.md#所选组合的语义预警)

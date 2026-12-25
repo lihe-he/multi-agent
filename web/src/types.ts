@@ -43,11 +43,20 @@ export interface RoundtableRecord extends RoundtableOpinions {
 }
 export interface Evidence {
   id: string; kind?: string; stage?: string; version?: string; command?: string;
+  resultVersion?: string; taskExecutionId?: string; dispatchActionId?: string;
   exitCode?: number; output?: string; createdAt?: string; status?: string;
   role?: string; roundtable?: RoundtableRecord;
   workerId?: string; workerLeaseId?: string; workerEpoch?: number; executionNodeId?: string; repositoryBindingId?: string; bindingVersion?: number; observedStatus?: string;
   deployment?: string; executorPid?: number; corePid?: number; processStartedAt?: string;
   workspaceWriteLeaseId?: string;
+}
+export interface PlatformCheckTime {
+  evidenceId: string; command: string; timing: 'BEFORE' | 'AFTER' | 'UNKNOWN' | 'INVALIDATED';
+  checkedAt?: string; acknowledgedAt?: string; status?: 'PASSED' | 'FAILED';
+}
+export interface WriterReport {
+  evidenceId: string; stage: string; version: string; reportedAt: string;
+  state: 'BOUND' | 'UNKNOWN' | 'INVALIDATED'; checks: PlatformCheckTime[];
 }
 export interface Task {
   id: string; projectId: string; sessionId?: string; title: string; goal: string; mode: string; modeReason?: string;
@@ -68,6 +77,7 @@ export interface Task {
   terminalProtocolVersion?: number;
   terminalHistoryPresent?: boolean; pendingTerminalId?: string; lastTerminalId?: string; terminal?: TerminalSession;
   plan?: Stage[] | { stages?: Stage[] }; evidence?: Evidence[]; invalidatedEvidence?: string[];
+  verificationTimeline?: { schemaVersion: number; taskId: string; reports: WriterReport[] };
   review?: { status?: string; output?: string; version?: string };
   verification?: { status?: string; output?: string; version?: string };
   context?: { id?: string; kind?: string; content?: string; source?: string; version?: string | number }[];
