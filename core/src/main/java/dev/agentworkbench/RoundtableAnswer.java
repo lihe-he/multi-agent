@@ -15,42 +15,46 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import static dev.agentworkbench.Json.map;
 import static dev.agentworkbench.Json.obj;
+import static dev.agentworkbench.Json.strings;
 
 /**
  * 圆桌正文与逐项回应分开交接。标签和短引只绑定本轮可见原件，观点的可信度仍需独立核验。
  */
-record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> gaps) {
+record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> gaps, boolean hasBody) {
     static final int VISIBLE_LIMIT = 12_000;
     private static final int MAX_OUTPUT = 512_000;
     private static final int MAX_QUOTE = 300;
     private static final int MAX_DETAIL = 4_000;
+    private static final Pattern LINE_BREAK = Pattern.compile("\\R");
     private static final ObjectMapper JSON = new ObjectMapper(JsonFactory.builder()
         .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
         .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(64).build())
         .build()).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
 
     static RoundtableAnswer parse(String phase, String raw, Map<String, String> visibleOutputs,
-            Map<String, String> evidenceIds, Set<String> sources) {
+            Map<String, String> evidenceIds, List<Map<String, Object>> sources) {
         String output = raw == null ? "" : raw;
         boolean critique = "CRITIQUE".equals(phase);
-        if (!critique && !"SYNTHESIS".equals(phase)) return new RoundtableAnswer(output, Map.of(), List.of());
+        if (!critique && !"SYNTHESIS".equals(phase)) return new RoundtableAnswer(output, Map.of(), List.of(), true);
         if (output.length() > MAX_OUTPUT) {
-            return new RoundtableAnswer(output, Map.of(), List.of("圆桌答复请控制在 " + MAX_OUTPUT + " 字符以内"));
+            return malformed(output, "圆桌答复请控制在 " + MAX_OUTPUT + " 字符以内");
         }
         Map<String, Object> envelope;
         try {
             envelope = JSON.readValue(output, new TypeReference<Map<String, Object>>() { });
         } catch (JsonProcessingException exception) {
-            return new RoundtableAnswer(output, Map.of(), List.of("请仅返回一个合法的 JSON 对象，键名不得重复，结尾请勿附加说明"));
+            return malformed(output, "请仅返回一个合法的 JSON 对象，键名不得重复，结尾请勿附加说明");
         }
         if (envelope == null || !phase.equals(envelope.get("roundtable"))) {
-            return new RoundtableAnswer(output, Map.of(), List.of("请将顶层 roundtable 设为 " + phase + "，原答复放入 answer"));
+            return malformed(output, "请将顶层 roundtable 设为 " + phase + "，原答复放入 answer");
         }
 
         List<String> gaps = new ArrayList<>();
-        String answer = body(envelope.get("answer"), output, gaps);
+        String answer = body(envelope.get("answer"));
+        if (answer == null) gaps.add("answer 请填写用户所需的非空正文或 JSON 对象");
         Map<String, Object> fields = new LinkedHashMap<>();
         String collection = critique ? "assessments" : "decisions";
         String key = critique ? "proposal" : "critique";
@@ -80,10 +84,41 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
                 if (value != null) fields.put(field, value);
             }
         }
-        return new RoundtableAnswer(answer, fields, gaps);
+        return new RoundtableAnswer(answer == null ? output : answer, fields, gaps, answer != null);
     }
 
-    private static String body(Object value, String fallback, List<String> gaps) {
+    private static RoundtableAnswer malformed(String raw, String problem) {
+        return new RoundtableAnswer(raw, Map.of(), List.of(problem), false);
+    }
+
+    /**
+     * 正文按 Unicode 码点计长。结构化答复只计各文本值，短引、协议字段和 JSON 标点不占正文额度。
+     */
+    int longestParagraph() {
+        String start = answer.stripLeading();
+        if (answer.length() <= MAX_OUTPUT && (start.startsWith("{") || start.startsWith("["))) {
+            try {
+                return longestText(JSON.readValue(answer, Object.class));
+            } catch (JsonProcessingException ignored) {
+                // 提案可以是以括号开头的普通文本。
+            }
+        }
+        return longestText(answer);
+    }
+
+    private static int longestText(Object value) {
+        if (value instanceof String text) {
+            return LINE_BREAK.splitAsStream(text).mapToInt(line -> line.codePointCount(0, line.length())).max().orElse(0);
+        }
+        if (value instanceof Map<?, ?> fields) value = fields.values();
+        int longest = 0;
+        if (value instanceof Iterable<?> values) {
+            for (Object item : values) longest = Math.max(longest, longestText(item));
+        }
+        return longest;
+    }
+
+    private static String body(Object value) {
         if (value instanceof String text && valid(text)) return text;
         if (value instanceof Map<?, ?>) {
             try {
@@ -93,8 +128,7 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
                 // 无法还原对象时保留原答复。
             }
         }
-        gaps.add("answer 请填写用户所需的非空正文或 JSON 对象");
-        return fallback;
+        return null;
     }
 
     /**
@@ -129,18 +163,19 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
         return indexed;
     }
 
-    private static void assessment(Map<String, Object> entry, String label, String visible, Set<String> sources,
+    private static void assessment(Map<String, Object> entry, String label, String visible, List<Map<String, Object>> sources,
             String id, List<Map<String, Object>> accepted, List<String> gaps) {
         String test = detail(entry.get("test"), label + " 的 test", gaps);
         String quote = entry.get("quote") instanceof String text ? text : "";
         String source = entry.get("source") instanceof String text ? text : "";
         boolean quoted = quote.length() <= MAX_QUOTE && valid(quote) && visible.indexOf(quote, 0, Math.min(visible.length(), VISIBLE_LIMIT)) >= 0;
-        boolean known = "UNKNOWN".equals(source) || sources.contains(source);
+        boolean known = "UNKNOWN".equals(source) || sources.stream().anyMatch(original ->
+            source.equals(original.get("label")) && strings(original.get("proposals")).contains(label));
         if (!quoted) {
             gaps.add(label + " 的 quote 请逐字摘录该提案可见原文中的连续片段，限 " + MAX_QUOTE + " 字符");
         }
         if (!known) {
-            gaps.add(label + " 的 source 仅可填写本轮提供的来源标签，缺证请填 UNKNOWN");
+            gaps.add(label + " 的 source 须对应该提案收到的基线或完整读过的文件，缺证请填 UNKNOWN");
         }
         if (test != null && quoted && known) {
             accepted.add(obj("proposal", label, "quote", quote, "test", test, "source", source, "evidenceId", id));

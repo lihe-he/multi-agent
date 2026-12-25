@@ -157,6 +157,24 @@ final class RoundtableHandoff {
     List<Map<String, Object>> targets() { return targets; }
     Set<String> pending() { return pending; }
 
+    /**
+     * 按实际读者归并同版原件。仅使用当前角色可见的标签，不把共同读取解释成独立支持。
+     */
+    String sharedSourceReminder() {
+        Map<List<String>, List<String>> groups = new LinkedHashMap<>();
+        for (var source : sources) {
+            List<String> readers = strings(source.get("proposals"));
+            if (readers.size() > 1) {
+                groups.computeIfAbsent(readers, ignored -> new ArrayList<>()).add(str(source, "label"));
+            }
+        }
+        if (groups.isEmpty()) return "";
+        StringBuilder text = new StringBuilder("本轮实际共用的原件：\n");
+        groups.forEach((readers, labels) -> text.append(String.join("、", readers)).append(" 同源于 ")
+            .append(String.join("、", labels)).append("。\n"));
+        return text.append("同一原件的重复读取只计一次。请在正文说明哪些提案共用哪些来源，独立证据数量不会因转述增加。\n").toString();
+    }
+
     String quoteReminder(List<String> gaps) {
         Map<String, String> excerpts = new LinkedHashMap<>();
         for (var entry : visible.entrySet()) {
@@ -171,8 +189,6 @@ final class RoundtableHandoff {
     }
 
     RoundtableAnswer parse(String phase, String output) {
-        Set<String> labels = new HashSet<>();
-        for (var source : sources) labels.add(str(source, "label"));
-        return RoundtableAnswer.parse(phase, output, visible, evidenceIds, labels);
+        return RoundtableAnswer.parse(phase, output, visible, evidenceIds, sources);
     }
 }

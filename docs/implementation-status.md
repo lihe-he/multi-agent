@@ -2,6 +2,16 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-25。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.89 圆桌正文限字与共用来源
+
+按计划书的圆桌协作要求和迭代计划第 9 项，平台在新建固定 API 圆桌时识别每段上限，确认后随根派发授权冻结。提案、质疑、汇总共七个阶段在各自的原运行里核对正文。超长和来源缺项合并为一次只读补证。质疑引用的原件须出现在对应提案的检查或完整读取记录中。多人共用同一原件时，界面列出实际读者，独立支持仍待复核。[圆桌契约](task-dispatch-contract.md#圆桌限字与共用来源)
+
+首轮 Qwen3 4B 在原 v7 计价题上发出 52 次请求。三份补丁均通过平台检查和独立重放，流水线、主副模式通过严格自动验收。圆桌有一份质疑从 159 字缩短到 118 字，七份终稿均符合 150 字上限。两份提案却把修复后的预期填进原程序实测字段，导致圆桌自动验收失败。逐项语义复核通过 9/26。第二版提示要求先填原始实测字段，再用提案本身的各个分支核对预测。
+
+最终候选在相同题目和权重下发出 50 次请求，其中圆桌 33 次。三份提案都正确填写原始实测字段。七份初稿中三份超长，两份在补答后符合上限。两份质疑补答写错阶段标记，保留原文及缺项，共有五份可测终稿。汇总建议对所有里程收取固定价格，平台在第 5 公里捕获少收 2 元的错误。修复后全部 14 项断言通过，修复阶段多读了一次验证脚本。三份最终补丁重放均通过，严格自动验收仍为 2/3。按原文和回执复核，流水线 1/2、圆桌 4/23、主副 2/2。讨论质量及指令遵循仍未满足 M2 退出条件。[两轮回执](qa/alpha89-roundtable.json)
+
+Linux 最终候选 162 套核心测试共 2,456 项，2,427 项通过、29 项条件跳过，包含 25 项必需沙箱测试。Windows 定向 43 项、生产 Web 834 项通过。两端各通过 42 项本地协议检查。输出包裹和校验反馈的设计对照了 OpenAI Agents SDK 的正文提取与 Pydantic AI 的校验错误回传。[Agents SDK](https://github.com/openai/openai-agents-python/blob/fa042d96fbb2aac9211b34fe4e1d1c3f4d92ad2f/src/agents/agent_output.py#L160) [Pydantic AI](https://github.com/pydantic/pydantic-ai/blob/8c7aa67952add9acc986805b649b9e5d6583c577/pydantic_ai_slim/pydantic_ai/_output.py#L212)
+
 ## alpha.88 副任务路径与等待回执
 
 按计划书第 4、7 章和 M2 第 9 项，副任务接收本次委派的目标，读取与写入按各自的权限交集生成文件工具。团队面板把父运行的每次等待回执与当前结果对照，历史记录缺项时保留缺项。实现参考 OpenAI Agents SDK 按运行上下文启用工具和筛选交接输入的接口，以及 LangGraph 的节点专用输入。[工具可用性](https://github.com/openai/openai-agents-python/blob/28adceafc3f9c15b35b9bc66da69467b89221c22/src/agents/tool.py#L520) [交接输入](https://github.com/openai/openai-agents-python/blob/28adceafc3f9c15b35b9bc66da69467b89221c22/src/agents/handoffs/__init__.py#L160) [LangGraph Send](https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/types.py#L811)

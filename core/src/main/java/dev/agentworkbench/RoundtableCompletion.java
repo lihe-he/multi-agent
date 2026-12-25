@@ -5,6 +5,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import static dev.agentworkbench.Json.obj;
 import static dev.agentworkbench.Json.objects;
 import static dev.agentworkbench.Json.str;
@@ -13,34 +14,85 @@ import static dev.agentworkbench.Json.str;
  * 同一根运行最多发起一次只读补证。核验结构和引用身份，保留每次答复与尚待核实的问题。
  */
 final class RoundtableCompletion {
+    private static final Pattern PARAGRAPH_LIMIT = Pattern.compile(
+        "(?:圆桌)?每段(?:正文|分析)?\\h*(?:限|最多|不超过)\\h*([1-9][0-9]{0,5})\\h*个?字符?");
+    private static final Pattern QUOTED_TEXT = Pattern.compile("“[^”]*”|‘[^’]*’|「[^」]*」|『[^』]*』|\"[^\"]*\"|`[^`]*`");
     private final String phase;
     private final RoundtableHandoff handoff;
+    private final int paragraphLimit;
     private final Set<String> pending;
     private Reply first;
     private Reply last;
     private String feedback = "";
 
-    private record Reply(String requestId, int calls, String raw, RoundtableAnswer parsed) { }
+    private record Reply(String requestId, int calls, String raw, RoundtableAnswer parsed,
+                         Integer longestParagraph, List<String> gaps) { }
 
-    RoundtableCompletion(String phase, RoundtableHandoff handoff) {
+    RoundtableCompletion(String phase, RoundtableHandoff handoff, int paragraphLimit) {
         this.phase = phase;
         this.handoff = handoff;
+        this.paragraphLimit = paragraphLimit;
         this.pending = new LinkedHashSet<>(handoff.pending());
     }
 
-    static String instructions(String phase) {
+    /**
+     * 只识别根目标中的独立限字指令。跳过块引用、围栏代码和行内引文，有冲突时保留原要求供人核对。
+     */
+    static int paragraphLimit(String goal) {
+        int limit = 0;
+        String fence = "";
+        for (String line : goal.lines().toList()) {
+            String text = line.strip();
+            if (!fence.isEmpty()) {
+                if (text.startsWith(fence)) fence = "";
+                continue;
+            }
+            if (text.startsWith("```") || text.startsWith("~~~")) {
+                fence = text.substring(0, 3);
+                continue;
+            }
+            if (text.startsWith(">")) continue;
+            String instructions = QUOTED_TEXT.matcher(text).replaceAll("…");
+            for (String sentence : instructions.split("[。；！？]")) {
+                var match = PARAGRAPH_LIMIT.matcher(sentence.strip());
+                if (!match.matches()) continue;
+                int current = Integer.parseInt(match.group(1));
+                if (limit != 0 && limit != current) return 0;
+                limit = current;
+            }
+        }
+        return limit;
+    }
+
+    String instructions() {
+        String rules = switch (phase) {
+            case "PROPOSAL" -> "正文按原始依据、旧实现的出错条件、完整改法、一个新输入及预期的顺序写。用该输入代入建议的所有相关分支。\n";
+            case "CRITIQUE", "SYNTHESIS" -> handoff.sharedSourceReminder() + envelopeInstructions();
+            default -> "";
+        };
+        rules += "若目标指定 JSON 字段，先逐个填写原始事实和判断，严格遵循指定顺序和类型。原程序的实际值与是否通过只取修改前的结果。"
+            + "最后在指定的文字字段内写建议与预测，保持原始字段不变。\n";
+        if (paragraphLimit > 0) {
+            rules += "正文每段最多 " + paragraphLimit + " 字，含空格和标点。JSON 中的文本值分别计长。只写关键判断，省去重复推导。\n";
+        }
+        return rules + "本轮只读。建议尚未运行，推演只写预期，声称已验证须有同版执行回执。\n";
+    }
+
+    private String envelopeInstructions() {
         String format = switch (phase) {
             case "CRITIQUE" -> """
                 顶层格式为 {"answer":{},"roundtable":"CRITIQUE","assessments":[{"proposal":"P1","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P2","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P3","quote":"短引","test":"检验","source":"UNKNOWN"}]}。
-                answer 中简述共用的原件及重复引用对独立依据数量的影响。quote 从对应提案的 output 逐字复制，source 用实际 S 编号，缺证填 UNKNOWN。
-                test 选符合原始约束、能区分修法的新输入，分开计算规则预期与该提案建议的预测，写出差异。原程序的结果不能替代提案预测。建议缺少分支时说明原因。
+                answer 的说明写明共用来源如何影响独立依据数量，再写主要分歧。quote 摘对应提案 output 中描述改法的连续短句，保留标点和空格。
+                source 选 proposals 包含该提案的 S 编号，缺证填 UNKNOWN。其他对照资料可写入 test。
+                test 要检验刚引用的改法。依次写“新输入 → 按规则预期 → 代入引文中实际走到的分支及结果 → 差异或成立条件”。
+                条件为假时须继续检验另一个分支。两种写法等价时说明理由。原程序失败只能证明需要修改，不能据此判定改法错误。
                 """;
             case "SYNTHESIS" -> """
                 顶层格式为 {"answer":{},"roundtable":"SYNTHESIS","decisions":[{"critique":"C1","reason":"理由"},{"critique":"C2","reason":"理由"},{"critique":"C3","reason":"理由"}],"recommendation":"改法","counterexample":"反证","unknowns":"未知"}。
-                reason 逐条说明采纳、保留异议或待核实的依据，核对每条意见所属的质疑编号。
+                reason 按编号核对该质疑原文中的计算、条件和异议。用提案本身复算来说明采纳、驳回或待核实的依据。不能用多数意见抹去分歧。
                 顶层再用三个字符串 recommendation、counterexample、unknowns 分别写明完整改法和依据、能推翻改法的输入及预期、未知及核验方法。保留少数异议，用户偏好列为待确认事项。
                 recommendation 给出覆盖所有分支的表达式或步骤。选一个基线以外的新例，按原始规则算出预期，代入建议交叉核对，并与 answer 对齐。
-                纠正与原始规则矛盾的意见。原件已说明的条件直接采用。没有未决问题时，unknowns 写明依据。
+                纠正与原始规则矛盾的意见。unknowns 写明仍需实际执行的检查和预期结果，用户偏好交由用户确认。
                 """;
             default -> "";
         };
@@ -51,17 +103,25 @@ final class RoundtableCompletion {
     }
 
     Map<String, Object> check(String output, String requestId, int calls, Map<String, Object> budget) {
-        last = new Reply(requestId, calls, output, handoff.parse(phase, output));
+        var parsed = handoff.parse(phase, output);
+        var gaps = new ArrayList<>(parsed.gaps());
+        Integer longest = null;
+        if (paragraphLimit > 0 && parsed.hasBody()) {
+            longest = parsed.longestParagraph();
+            if (longest > paragraphLimit) {
+                gaps.add("正文最长一段有 " + longest + " 字，超过 " + paragraphLimit + " 字上限。请精简文字，保留原字段、数据和关键依据。");
+            }
+        }
+        last = new Reply(requestId, calls, output, parsed, longest, gaps);
         if (first != null) return Map.of();
         first = last;
-        List<String> gaps = first.parsed().gaps();
         if (gaps.isEmpty()) return Map.of();
         if (BudgetPolicy.developmentAvailable(budget) == 0) {
             pending.add("开发额度已用尽，保留当前答复和缺项，待核实");
             return Map.of();
         }
-        feedback = "本轮仅一次只读补证。保留已有效的意见，修正以下缺项后交回完整对象。\n"
-            + String.join("\n", gaps) + handoff.quoteReminder(gaps) + "\n" + instructions(phase);
+        feedback = "本轮仅一次只读补证。保留已有效的意见，修正以下缺项后按原格式交回完整答复。\n"
+            + String.join("\n", gaps) + handoff.quoteReminder(gaps) + "\n" + instructions();
         return obj("followupPrompt", feedback);
     }
 
@@ -77,7 +137,15 @@ final class RoundtableCompletion {
         } else {
             record.put("initialRequestId", first.requestId());
             record.put("initialOutput", observer.redactCompletion(first.raw()));
-            record.put("initialGaps", first.parsed().gaps());
+            record.put("initialGaps", first.gaps());
+            if (paragraphLimit > 0) {
+                var lengths = obj("limit", paragraphLimit);
+                if (first.longestParagraph() != null) lengths.put("initialLongest", first.longestParagraph());
+                if ((feedback.isEmpty() || first != last) && last.longestParagraph() != null) {
+                    lengths.put("finalLongest", last.longestParagraph());
+                }
+                record.put("paragraphCheck", lengths);
+            }
             record.put("followupCalls", Math.max(0, calls - first.calls()));
             if (!feedback.isEmpty()) record.put("feedback", observer.redactCompletion(feedback));
             if (!feedback.isEmpty() && first == last) {
@@ -87,10 +155,10 @@ final class RoundtableCompletion {
                 record.put("finalOutput", first == last ? record.get("initialOutput") : observer.redactCompletion(last.raw()));
             }
             RoundtableAnswer parsed = last.parsed();
-            gaps.addAll(parsed.gaps());
+            gaps.addAll(last.gaps());
             record.putAll(observer.redactDiscussion(parsed.fields()));
             if (passed) evidence.put("output", observer.redactCompletion(parsed.answer()));
-            if (first != last && !gaps.isEmpty()) {
+            if (first != last && !gaps.isEmpty() && !"PROPOSAL".equals(phase)) {
                 retainUnresolved(record, observer.redactDiscussion(first.parsed().fields()));
             }
         }

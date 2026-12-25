@@ -1091,13 +1091,16 @@ class WorkflowExecutionTest {
         Map<String, Object> input = taskInput("ROUNDTABLE_TO_WORKFLOW", List.of(node("inspect", "left-actor", List.of(), false)), List.of(), 1);
         Object selection = input.remove("workflow");
         input.put("mode", "ROUNDTABLE");
+        input.put("goal", input.get("goal") + "。每段限 80 字。");
         Map<String, Object> draft = catalog.createTask(input);
         String taskId = str(draft, "id");
         assertEquals(3, draft.get("roundtableHandoffVersion"));
+        assertEquals(80, draft.get("roundtableParagraphLimit"));
 
         engine.action(taskId, "workflow-selection", obj("selection", selection, "expectedSnapshotDigest", "", "expectedRunId", ""));
         Map<String, Object> selected = store.get("task", taskId);
         assertFalse(selected.containsKey("roundtableHandoffVersion"));
+        assertFalse(selected.containsKey("roundtableParagraphLimit"));
         String snapshotDigest = str(map(selected, "workflow"), "snapshotDigest");
         assertFalse(snapshotDigest.isBlank());
 
@@ -1106,6 +1109,7 @@ class WorkflowExecutionTest {
         Map<String, Object> authorization = map(store.get("dispatchAction", str(completed, "dispatchActionId")), "authorization");
         assertEquals(snapshotDigest, authorization.get("workflowSnapshotDigest"));
         assertFalse(authorization.containsKey("roundtableHandoffVersion"));
+        assertFalse(authorization.containsKey("roundtableParagraphLimit"));
         assertTrue(errors.isEmpty(), errors.toString());
     }
 

@@ -131,7 +131,11 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
       {!finished && task.state !== 'CANCELLING' && <button className="icon-button border" title="取消任务" aria-label="取消任务" disabled={!!busy} onClick={() => action('cancel')}><Square size={15} /></button>}
     </div></div>
     {task.error && <div className="alert-banner"><TriangleAlert size={19} /><div><b>当前需要处理</b><p>{task.error}</p></div></div>}
-    {task.state === 'DRAFT' && <div className="info-banner"><ClipboardCheck size={18} /><span>请核对完成约定、协作步骤与预算。确认后将在隔离工作目录中开始执行。</span></div>}
+    {task.state === 'DRAFT' && <div className="info-banner"><ClipboardCheck size={18} /><span>
+      请核对完成约定、协作步骤与预算。确认后将在隔离工作目录中开始执行。
+      {task.mode === 'ROUNDTABLE' && typeof task.roundtableParagraphLimit === 'number' && task.roundtableParagraphLimit > 0 &&
+        <>圆桌正文每段最多 {task.roundtableParagraphLimit} 字。各阶段超长时可用开发额度补答一次。</>}
+    </span></div>}
     {task.dispatch?.state === 'PENDING' && <div className="info-banner"><Activity size={18} /><span>第 {task.taskExecution?.attempt} 次执行已排队，尚未领取。{task.dispatch.waitReason || '条件满足后开始执行，重开应用可保留这次排队。'}</span></div>}
     {task.integrationValidation && <div className="info-banner"><ShieldCheck size={18} /><span>组合验证 · 原任务 <code>{shortHash(task.integrationValidation.parentTaskId)}</code> · 选择摘要 <code>{shortHash(task.integrationValidation.selectionDigest)}</code>。请在仓库整合队列中确认采纳或重新选择文件。</span></div>}
     {!task.integrationValidation && tab === 'overview' && <DelegationContract task={task} />}

@@ -35,6 +35,7 @@ export interface RoundtableRecord extends RoundtableOpinions {
   phase: 'PROPOSAL' | 'CRITIQUE' | 'SYNTHESIS';
   coverage: 'RECORDED' | 'COMPLETE' | 'INCOMPLETE';
   independentSupportStatus: 'UNVERIFIED';
+  paragraphCheck?: { limit: number; initialLongest?: number; finalLongest?: number };
   targets?: RoundtableTarget[];
   sources?: { label: string; kind: 'FILE' | 'BASELINE'; path?: string; sha256?: string; evidenceId?: string; proposals: string[] }[];
   gaps?: string[]; pending?: string[]; feedback?: string; unresolvedDraft?: RoundtableOpinions;
@@ -60,6 +61,7 @@ export interface WriterReport {
 }
 export interface Task {
   id: string; projectId: string; sessionId?: string; title: string; goal: string; mode: string; modeReason?: string;
+  roundtableParagraphLimit?: number;
   state: string; outcome?: string; createdAt?: string; updatedAt?: string; routeId?: string;
   routeSnapshot?: Route;
   contract?: { scope?: string[]; acceptance?: string[]; commands?: string[]; reviewFiles?: string[] };

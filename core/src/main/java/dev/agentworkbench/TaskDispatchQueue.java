@@ -22,7 +22,8 @@ final class TaskDispatchQueue {
     static final Set<String> EXECUTION_STATES = Set.of("QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "UNKNOWN", "PAUSED", "CANCELLED", "WAITING_INPUT");
     static final Set<String> ACTION_STATES = Set.of("PENDING", "CLAIMED", "SETTLED", "WITHDRAWN", "UNKNOWN");
     private static final List<String> ROOT_AUTHORIZATION_FIELDS = List.of("contract", "execution", "workspaceSelection", "routeId",
-        "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion", "retrievalSelection", "roundtableHandoffVersion", "integrationValidation");
+        "routeSnapshot", "locks", "mcpAuthorization", "collaboration", "policyVersion", "retrievalSelection",
+        "roundtableHandoffVersion", "roundtableParagraphLimit", "integrationValidation");
     static final int MAX_ACTIVE_TERMINALS = 4;
     private final ExecutionStore store;
     private final WorkspaceWriteLedger workspaceWrites;

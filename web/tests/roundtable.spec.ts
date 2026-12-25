@@ -114,6 +114,8 @@ for (const width of [1440, 430]) {
     await expect(check).toContainText(baseline.id);
     await expect(check).toContainText(baseline.output);
     const shared = await openReference(panel, 'S2');
+    await expect(shared).toContainText('P1、P2、P3 共用同一原件');
+    await expect(check).not.toContainText('共用同一原件');
     for (const text of [file.path, file.sha256, ...file.proposals]) await expect(shared).toContainText(text);
     await decision.locator('.evidence-toggle').click();
     const result = decision.locator('.roundtable-evidence');
@@ -192,6 +194,43 @@ for (const width of [1440, 430]) {
     await expect(missing).not.toContainText(historical.output);
     await expect(card.locator('script,img')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test(`圆桌计划提示正文限字，证据保留初稿及补答长度 ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1100 });
+    const { task, errors } = await workspaceFixture(page);
+    const record = {
+      ...proposals[0].roundtable, paragraphCheck: { limit: 8, initialLongest: 9, finalLongest: 7 },
+      initialOutput: '请只改动问候文件。', initialRequestId: 'draft', finalOutput: '只改问候文件。', finalRequestId: 'final',
+      initialGaps: ['正文最长一段有 9 字'], followupCalls: 1,
+    };
+    Object.assign(task, { state: 'DRAFT', mode: 'ROUNDTABLE', roundtableParagraphLimit: 8,
+      evidence: [{ ...proposals[0], output: record.finalOutput, roundtable: record }] });
+    await openWorkspaceTask(page);
+    await expect(page.getByText(/圆桌正文每段最多 8 字/)).toBeVisible();
+    await page.getByRole('button', { name: /验证与审查/ }).click();
+    await page.locator('.evidence-toggle').click();
+    const panel = page.getByRole('region', { name: '圆桌证据' });
+    await expect(panel).toContainText('正文每段上限 8 字 · 初稿最长 9 字 · 补答最长 7 字');
+    await panel.getByText('首次答复', { exact: true }).click();
+    await expect(panel.getByText(record.initialOutput, { exact: true })).toBeVisible();
+    await expect(panel).toContainText(record.initialGaps[0]);
+    await expect(page.locator('.evidence-output')).toHaveText(record.finalOutput);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test(`中断的圆桌补证只显示实际收到的初稿长度 ${width}px`, async ({ page }) => {
+    const item = { ...proposals[1], output: '执行中断', roundtable: { ...proposals[1].roundtable, coverage: 'INCOMPLETE',
+      paragraphCheck: { limit: 6, initialLongest: 7 }, initialRequestId: 'draft', initialOutput: proposals[1].output,
+      feedback: '请精简答复', gaps: ['补证尚未取得完整答复'] } };
+    const { cards, errors } = await openEvidence(page, width, [item]);
+    await cards.last().locator('.evidence-toggle').click();
+    const panel = cards.last().locator('.roundtable-evidence');
+    await expect(panel).toContainText('初稿最长 7 字');
+    await expect(panel).not.toContainText('补答最长');
+    await expect(panel).not.toContainText('最终请求');
     expect(errors).toEqual([]);
   });
 

@@ -437,6 +437,7 @@ public class WorkbenchEngine {
             value.put("workflowHistory", history); value.put("workflow", snapshot); value.put("plan", plan); value.put("planValidation", validation);
             value.remove("pendingRepair");
             value.remove("roundtableHandoffVersion");
+            value.remove("roundtableParagraphLimit");
             map(value, "contract").put("permissions", permissions); value.put("workflowRestartRequested", started || restart);
             value.put("state", "DRAFT"); map(value, "contract").put("confirmed", false); value.put("version", version); value.remove("error");
             if (str(value, "teamId").isBlank()) value.put("teamId", id());
@@ -2189,7 +2190,9 @@ public class WorkbenchEngine {
                         if (!handoff.bind(kind, evidence, allChecks)) {
                             throw new NeedsInput("圆桌引用的原件与当前有效提案或质疑不一致。请恢复原始输入或重新验证后从独立提案开始");
                         }
-                        if (!"IMPLEMENT".equals(kind)) discussion = new RoundtableCompletion(kind, handoff);
+                        if (!"IMPLEMENT".equals(kind)) {
+                            discussion = new RoundtableCompletion(kind, handoff, num(task, "roundtableParagraphLimit", 0));
+                        }
                     }
                 } else if ("REPAIR".equals(kind)) {
                     evidence = roundtableRepairInputs(task, str(run, "inputVersion"), evidence);
@@ -2197,9 +2200,6 @@ public class WorkbenchEngine {
             }
             if ("PROPOSAL".equals(kind)) {
                 text.append("独立提出方案，此轮不会提供其他角色提案。共识不能代替证据。\n");
-                if (discussion != null) {
-                    text.append("正文简述来源并给出覆盖各分支的具体改法。另选一个刚越过边界的新输入，写出按原规则得出的预期，用它检验改法。\n");
-                }
             } else if (handoff != null) {
                 text.append("\n已完成阶段交接资料：").append(promptJson(handoff.materials(), redact));
                 text.append("\n可核对的来源：").append(promptJson(handoff.sources(), redact));
@@ -2212,18 +2212,18 @@ public class WorkbenchEngine {
             }
         }
         if ("DESIGN".equals(kind)) {
-            text.append("方案交接须给出可实施的修改建议。在目标指定的正文中简述原始依据、出错条件、建议修改的分支及修改后的预期。\n");
+            text.append("方案交接须给出可实施的修改建议。在指定正文中说明原始依据和出错条件，给出修正后的完整分支或表达式。")
+                .append("按原始要求分别核对边界及刚越过边界的新输入，保留仍然适用的规则。预期结果须与建议和结构化字段一致。\n");
         }
         if (discussion != null) {
-            text.append(RoundtableCompletion.instructions(kind));
+            text.append(discussion.instructions());
         } else if ("CRITIQUE".equals(kind)) {
             text.append("\n逐项评议收到的提案。分别点名角色并指出各方案的遗漏或成立条件。再给一个能推翻方案的具体反例，标出哪些引用同源。\n");
         } else if ("SYNTHESIS".equals(kind)) {
             text.append("\n综合提案和质疑，用短句分列依据、推荐改法、能推翻推荐的反例、异议及处理、未知及验证方法。缺项明确写明。共识不能代替验证。\n");
         }
-        if (Set.of("PROPOSAL", "CRITIQUE", "SYNTHESIS").contains(kind)) {
+        if (discussion == null && Set.of("PROPOSAL", "CRITIQUE", "SYNTHESIS").contains(kind)) {
             text.append("输出前逐一对照根任务目标，按原字段名和类型填全所有必填字段，再写本阶段的简短判断。已有字段中的数值无需重复，字数须在目标限制内。\n");
-            if (discussion != null) text.append("每个说明字段用一两句短句，省去背景和重复推导。\n");
         }
         if ("REVIEW".equals(kind) && !strings(map(task, "contract").get("reviewFiles")).isEmpty()) {
             text.append("\n本次审查必须逐个调用 read_file 完整读取完成约定 reviewFiles 中的文件，path 使用清单原路径。\n");

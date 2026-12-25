@@ -52,7 +52,8 @@ function RoundtableReferences({ task, record }: { task: Task; record: Roundtable
         label={role ? `${title} · ${roles.get(role) || role}` : title} />;
     })}
     {record.sources?.map(source => {
-      const proposals = source.proposals?.length ? ` · ${source.proposals.join('、')}` : '';
+      const readers = new Set(Array.isArray(source.proposals) ? source.proposals.filter(label => /^P[123]$/.test(label)) : []);
+      const proposals = readers.size ? ` · ${[...readers].join('、')}${readers.size > 1 ? ' 共用同一原件' : ''}` : '';
       if (source.kind === 'BASELINE') return <OriginalEvidence key={source.label} task={task}
         label={`${source.label} · 基线检查${proposals}`} evidenceId={source.evidenceId} />;
       return <details className="roundtable-reference" key={source.label}>
@@ -61,6 +62,20 @@ function RoundtableReferences({ task, record }: { task: Task; record: Roundtable
       </details>;
     })}
   </div>;
+}
+
+function ParagraphCheck({ record }: { record: RoundtableRecord }) {
+  const check = record.paragraphCheck;
+  if (!check || !Number.isSafeInteger(check.limit) || check.limit < 1) return null;
+  const measured = (value?: number): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  const revised = record.initialRequestId && record.initialRequestId !== record.finalRequestId;
+  return <p>
+    <strong>正文每段上限 {check.limit} 字</strong>
+    {revised && measured(check.initialLongest) && <> · 初稿最长 {check.initialLongest} 字</>}
+    {record.finalRequestId && measured(check.finalLongest) && <span className={check.finalLongest > check.limit ? 'roundtable-warning' : undefined}>
+      {' · '}{revised ? '补答' : '正文'}最长 {check.finalLongest} 字
+    </span>}
+  </p>;
 }
 
 function Opinions({ record }: { record: RoundtableOpinions }) {
@@ -93,6 +108,7 @@ export function RoundtableEvidence({ task, record, output }: { task: Task; recor
   const showFinal = record.finalOutput && (followup || record.finalOutput !== output);
   return <section className="roundtable-evidence" aria-label="圆桌证据">
     <p><strong>{coverage}</strong> · 独立支持尚未核实</p>
+    <ParagraphCheck record={record} />
     <Opinions record={record} />
     {!!record.gaps?.length && <p className="roundtable-warning"><strong>缺项</strong> · {record.gaps.join('\n')}</p>}
     {!!pending?.length && <p className="roundtable-warning"><strong>待处理</strong> · {pending.join('\n')}</p>}

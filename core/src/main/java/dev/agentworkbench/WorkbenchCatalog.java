@@ -502,7 +502,10 @@ public class WorkbenchCatalog {
             task.put("planValidation", validator.validate(obj("stages", task.get("plan"), "permissions", permissions, "maxRoles", 6, "inputs", List.of("contract"))));
             task.put("teamId", id());
         } else if ("ROUNDTABLE".equals(mode)) {
-            task.put("roundtableHandoffVersion", "API".equals(route.get("engine")) ? 3 : 2);
+            boolean api = "API".equals(route.get("engine"));
+            task.put("roundtableHandoffVersion", api ? 3 : 2);
+            int paragraphLimit = api ? RoundtableCompletion.paragraphLimit(goal) : 0;
+            if (paragraphLimit > 0) task.put("roundtableParagraphLimit", paragraphLimit);
         }
         if (bool(map(task, "collaboration"), "enabled", false)) task.put("teamId", id());
         if (!occurrenceId.isBlank()) task.put("scheduleOccurrenceId", occurrenceId);

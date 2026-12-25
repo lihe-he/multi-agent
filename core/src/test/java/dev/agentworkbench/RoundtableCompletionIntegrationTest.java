@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  * 独立 Worker 通过本地 HTTP 接口补证，按真实派发逐笔核对原件、工具权限和根预算。
  */
 class RoundtableCompletionIntegrationTest {
-    private enum Scenario { READ_AND_CORRECT, INCOMPLETE_SYNTHESIS, NO_DEVELOPMENT_BUDGET }
+    private enum Scenario { READ_AND_CORRECT, INCOMPLETE_SYNTHESIS, NO_DEVELOPMENT_BUDGET, SHORTEN_PROPOSAL }
 
     private static final String FIXTURE_KEY = "roundtable-fixture-key";
     private static final String CUSTOM_ANSWER = "{\"answer\":\"保留结尾\",\"note\":\"" + FIXTURE_KEY + "\"}";
@@ -64,6 +64,28 @@ class RoundtableCompletionIntegrationTest {
         if (server != null) server.stop(0);
         if (store != null) store.close();
         assertTrue(errors.isEmpty(), errors.toString());
+    }
+
+    @Test
+    void proposalLengthUsesTheOriginalReadOnlyRunAndOneAdditionalRequest() throws Exception {
+        var task = execute(Scenario.SHORTEN_PROPOSAL, 24);
+        assertEquals("AWAITING_ACCEPTANCE", task.get("state"), str(task, "error"));
+        assertCharges(task, 9);
+        var action = store.get("dispatchAction", str(task, "dispatchActionId"));
+        assertEquals(20, map(action, "authorization").get("roundtableParagraphLimit"));
+        var original = evidence(task, "proposal-architect");
+        assertRequests(original, 1);
+        var record = map(original, "roundtable");
+        assertEquals("RECORDED", record.get("coverage"));
+        assertEquals(obj("limit", 20, "initialLongest", 24, "finalLongest", 4), record.get("paragraphCheck"));
+        assertTrue(str(record, "feedback").contains("24 字"));
+        assertTrue(strings(record.get("gaps")).isEmpty());
+        assertEquals("保留内容", original.get("output"));
+        assertEquals("保留内容".repeat(6), record.get("initialOutput"));
+        var critique = map(evidence(task, "critique-architect"), "roundtable");
+        assertEquals(0, critique.get("followupCalls"));
+        assertEquals(8, map(critique, "paragraphCheck").get("finalLongest"));
+        assertEquals("UNVERIFIED", critique.get("independentSupportStatus"));
     }
 
     @Test
@@ -183,11 +205,14 @@ class RoundtableCompletionIntegrationTest {
         var route = catalog.saveRoute(obj("name", "Roundtable API", "engine", "API", "model", "fixture", "apiKey", FIXTURE_KEY,
             "baseUrl", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1"));
         var project = catalog.importProject(obj("name", "Roundtable", "path", source.toString()));
+        String goal = "保留 sample.txt 的原始字节";
+        if (scenario == Scenario.SHORTEN_PROPOSAL) goal += "。每段限 20 字。";
         var task = catalog.createTask(obj("projectId", project.get("id"), "routeId", route.get("id"), "mode", "ROUNDTABLE",
-            "title", "核对文件内容", "goal", "保留 sample.txt 的原始字节", "budget", obj("maxCalls", maxCalls, "reserveCalls", 1),
+            "title", "核对文件内容", "goal", goal, "budget", obj("maxCalls", maxCalls, "reserveCalls", 1),
             "collaboration", obj("enabled", scenario == Scenario.INCOMPLETE_SYNTHESIS),
             "contract", obj("scope", List.of("sample.txt"), "acceptance", List.of("字节完全一致"), "commands", List.of("node verify.mjs"))));
         assertEquals(3, task.get("roundtableHandoffVersion"));
+        assertEquals(scenario == Scenario.SHORTEN_PROPOSAL, task.containsKey("roundtableParagraphLimit"));
         String taskId = str(task, "id");
         engine.action(taskId, "approve", obj());
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(240);
@@ -240,6 +265,12 @@ class RoundtableCompletionIntegrationTest {
             assertTrue(tools.contains("read_file"));
             assertTrue(Set.of("list_files", "read_file", "inspect_file", "search_files").containsAll(tools), tools.toString());
             if ("user".equals(messages.getLast().get("role"))) followups.add(str(messages.getLast(), "content"));
+        }
+        if ("proposal-architect".equals(stage) && scenario == Scenario.SHORTEN_PROPOSAL) {
+            assertTrue(str(messages.getLast(), "content").contains("每段最多 20 字"));
+            if (sequence == 1) return answer("保留内容".repeat(6));
+            assertEquals(2, sequence);
+            return answer("保留内容");
         }
         if ("critique-architect".equals(stage) && scenario == Scenario.READ_AND_CORRECT) {
             if (sequence == 1) return answer(LONG_DRAFT);
