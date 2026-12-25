@@ -1,6 +1,6 @@
-# 仓库整合队列契约（alpha.84）
+# 仓库整合队列契约（alpha.85）
 
-已验收任务进入原仓库的整合队列。用户选择文件后，Worker 在独立副本中组合最新目标与所选成果，运行原完成约定的必要命令，再交给独立审查会话。用户确认后，平台将同一版本写入目标工作树。[产品计划书 1.2 第 10.3 节](多Agent智能研发工作台计划书.md)
+已验收任务进入原仓库的整合队列。用户选择文件或代码块后，Worker 在独立副本中组合最新目标与所选成果，运行原完成约定的必要命令，再交给独立审查会话。用户确认后，平台将同一版本写入目标工作树。[产品计划书 1.2 第 10.3 节](多Agent智能研发工作台计划书.md)
 
 ## 注册和来源
 
@@ -23,8 +23,8 @@
 | `POST /api/repository-integration-queue/{id}/selection-preview` | 按当前选择重新计算配对文件语义、证据适用范围与选择摘要。 |
 | `POST /api/repository-integration-queue/{id}/validate` | 按摘要发起独立组合验证，返回验证任务编号及状态。 |
 | `GET /api/repository-integration-queue/{id}/validation?selectionDigest=…` | 读取当前组合的执行、剩余调用次数及复审状态。获批时重新核对版本和证据。 |
-| `GET /api/repository-integration-queue/{id}/files?path=…` | 读取检查点原归档中的单文件前后内容、大小、SHA-256 和内容类型。 |
-| `POST /api/repository-integration-queue/{id}/adopt` | 按明确列出的文件采纳成果。 |
+| `GET /api/repository-integration-queue/{id}/files?path=…` | 读取本批次前后内容、大小、SHA-256、内容类型及可选代码块。 |
+| `POST /api/repository-integration-queue/{id}/adopt` | 按已验证的文件和代码块采纳成果。 |
 | `POST /api/repository-integration-queue/{id}/skip` | 记录跳过剩余成果的原因。 |
 | `GET /api/repository-integration-queue/{id}/reconciliation-preview` | 读取未知采纳尝试和当前目标完整快照。 |
 | `POST /api/repository-integration-queue/{id}/reconcile` | 人工核对未知结果并关闭该项剩余成果，不执行文件写入。 |
@@ -34,6 +34,14 @@
 跳过请求只接受非空且不超过 2000 字符的 `note`。未知写入不能直接跳过，必须使用人工核对接口。
 
 人工核对请求必须准确包含 `bindingId`、正整数 `expectedBindingVersion`、`expectedAttemptId`、`expectedTargetSnapshot`、`filesChecked: true` 和非空 `note`（最多 2000 字符）。绑定必须仍属于原项目和执行节点，且其版本、执行授权及物理仓库身份都必须通过复核；尝试编号或完整当前快照变化时拒绝。成功仅将尝试记为 `RECONCILED`、把候选余项关闭为 `SKIPPED`；它不声称未知写入已成功，不补写文件，已发生的部分副作用保持原样。
+
+## 按代码块分批采纳
+
+预览返回 `codeBlockAdoption = TEXT_BLOCKS_V1` 时，可在「查看内容与选择代码块」中勾选连续改动。文件接口返回 `blockStatus = AVAILABLE` 时，每个块包含唯一 `id` 和从 1 开始的原文、新文起始行及行数。行数为零表示空区间。只有前后均为 UTF-8 文本、执行位相同、差异完整且有 2 至 128 个块时才可拆分。其余情况按整文件处理。
+
+选择预览、验证和采纳都传同一份 `paths` 和可选的 `blocks`。每个局部文件对应一项 `{ "path": "app.txt", "ids": ["…"] }`，编号取自当前文件响应。选择整文件时只在 `paths` 中列出路径。一次最多选择 256 个局部块，每个文件至少留一个块未选。服务端按原始行顺序重组，组合结果上限为 64 KiB。
+
+`selectedBlocks` 回显选择，`partialFiles` 记录本批次前后对象及完整结果摘要。写入后文件仍在 `remainingPaths` 中，下一批以刚写入的内容为基线，必须重新读取块编号、验证并复审。整文件完成后才进入 `adoptedPaths`。导出包在 `checkpoints/objects/` 中保留中间对象，便于按验证记录核对实际写入版本。
 
 ## 预览、队列和文件变更
 
@@ -80,4 +88,4 @@
 
 ## 当前实现边界
 
-`integrationQueueProtocolVersion: 1` 声明队列入口，预览的 `combinationValidation` 声明组合门禁。当前支持单仓库整项与文件级选择。代码块级采纳、跨仓库联合版本、接口及配置等语义冲突分析仍需后续验收。组合复审只判断当前固定版本，阻断问题保留在验证任务中。用户可以调整选择，或用新的开发任务修复问题。
+`integrationQueueProtocolVersion: 1` 声明队列入口，预览的 `combinationValidation` 声明组合门禁。当前支持单仓库整项、文件及文本代码块选择。跨仓库联合版本、接口及配置等语义冲突分析仍需后续验收。组合复审只判断当前固定版本，阻断问题保留在验证任务中。用户可以调整选择，或用新的开发任务修复问题。

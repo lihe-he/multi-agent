@@ -1,6 +1,14 @@
 # 实施与验收记录
 
-产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-23。[计划书](./多Agent智能研发工作台计划书.md)
+产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-25。[计划书](./多Agent智能研发工作台计划书.md)
+
+## alpha.85 按代码块采纳与中间版本留存
+
+第 10.3 节及 T14、T17 参考 Git 对已选差异的重组与 VS Code 的原文、新文区间映射。核心从归档原件按原始行序组合用户勾选的改动。浏览器核对块编号、未改动行、行尾与完整内容摘要。局部采纳成功后，下一批从刚写入的版本重新预览，交付包保留中间对象。[Git add-patch](https://github.com/git/git/blob/dec13ab65fd1479d0d70a320aeac692fd289dcf2/add-patch.c#L1015) [VS Code 行映射](https://github.com/microsoft/vscode/blob/19e0f9e681ecb8e5c09d8784acaa601316ca4571/src/vs/editor/common/diff/rangeMapping.ts#L19)
+
+初始提交 `8ac1b4e` 的 Ubuntu、Windows CI 均在仓库整合步骤失败，macOS 未获取托管运行器。原脚本仍断言代码块能力为 `UNSUPPORTED`。修正后的验收先确认反序组合验证失败且零复审调用，再依次写入首块、剩余改动及关联文件。原任务从 9 次请求累计到 18 次，原始索引、暂存差异、分支、引用与未跟踪说明文件都保留。Linux 与 Windows 各重读 4 份 ZIP，验证历史、检查点对象、复审编号和实际写入版本一致。[原 CI](https://github.com/lihe-he/multi-agent/actions/runs/51331019607)
+
+Windows 早期运行出现 Git 和流处理超时、预览失败，以及退出进程出生时间不可读。修正后的脚本对缺少出生时间的短命子进程核对原观察来源，并在导出与关停时确认 PID 均已消失。已知出生时间但枚举结果不确定时，保留首份原始观察，再按原身份只读复查。Windows 本轮 6 次复查均确认原进程退出。Linux 与 Windows 各 11 项整合和 41 项协议检查通过，生产 Web 802 项通过，Linux 全量 2,371 项通过、29 项条件跳过。真实模型业务质量和三端安装仍待验收。[验收回执](qa/alpha85-repository-integration.json)
 
 ## alpha.84 选择、验证、独立复审与写入同一内容版本
 

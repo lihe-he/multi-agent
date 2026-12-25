@@ -1,0 +1,220 @@
+{
+  "version": "0.2.0-alpha.85",
+  "recordedAt": "2026-12-25T06:21:01.365879+00:00",
+  "sourceBase": "8ac1b4ea98976f2fa032d085d9374cb22aab6cb4",
+  "versionCheck": "node tools/verify-version.mjs",
+  "verification": {
+    "linuxJava21": {
+      "command": "mvn -B -ntp -o -Dworkbench.require-linux-sandbox=true -DfailIfNoTests=true clean verify",
+      "environment": "Linux Java 21, offline dependencies, pinned Node 22.14.0 and TypeScript compiler/libraries, isolated Docker copy",
+      "sourceFiles": 368,
+      "inputManifestSha256": "a6a12c848786abe79d34e64a9803cc75e637e218b5909f3f74e55510cd9d4724",
+      "suiteCount": 160,
+      "tests": 2400,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 29,
+      "passed": 2371,
+      "sandboxPassed": 25,
+      "focusedSuites": {
+        "RepositoryIntegrationBlocksTest": {
+          "tests": 19,
+          "skipped": 0
+        },
+        "RepositoryIntegrationConflictsTest": {
+          "tests": 17,
+          "skipped": 0
+        },
+        "RepositoryIntegrationQueueTest": {
+          "tests": 41,
+          "skipped": 0
+        },
+        "RepositoryIntegrationRoutesTest": {
+          "tests": 8,
+          "skipped": 0
+        },
+        "ReviewFilesIntegrationTest": {
+          "tests": 5,
+          "skipped": 0
+        },
+        "TaskDispatchQueueTest": {
+          "tests": 28,
+          "skipped": 0
+        },
+        "WorkbenchEngineTest": {
+          "tests": 162,
+          "skipped": 0
+        },
+        "RepositoryIntegrationRuntimeTest": {
+          "tests": 30,
+          "skipped": 2
+        }
+      },
+      "jarSha256": "adf09db1d93c313334eff62f20e81ebfa489c95aa1df15a8996398e7a136e926",
+      "receiptSha256": "789d235c511f3e678ad8d0d024b634314597a53e774e00fe5eb4724f6e706691",
+      "hostMatchesCopy": true,
+      "remainingChildren": false
+    },
+    "windowsJava21": {
+      "build": "mvn -B -ntp -o -f core/pom.xml -DskipTests package",
+      "testsSkippedDuringPackaging": true,
+      "jarSha256": "a740262f18ea9b0440eb34f9b8a4a4ac7441ed6f0d3bf1e4224703ee24ce721b"
+    },
+    "windowsProductionWeb": {
+      "command": "node tools/web-ui-smoke.mjs",
+      "channel": "msedge",
+      "sources": 161,
+      "passed": 802,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "queueSpecs": 95,
+      "assets": 22,
+      "largestJsBytes": 778059,
+      "queueJsBytes": 43453,
+      "receiptSha256": "0b3c02f8fc2118593e9f0c9b7241e270dd2fb15eabf6829bf38219f78f38570d"
+    },
+    "linuxProtocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "passed": 41,
+      "modelCalls": 71,
+      "coreExit": 0,
+      "receiptSha256": "c4853acb3f368a76c5acafe33ce2d7130671d475ae05da9b0745ca14a0ef08ef"
+    },
+    "windowsProtocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "passed": 41,
+      "modelCalls": 71,
+      "coreExit": 0,
+      "receiptSha256": "14467f413a6f52f1fe8babc15993c4fd04500e4b7f39188b912018a376812a84"
+    },
+    "linuxIntegration": {
+      "command": "node tools/repository-integration-smoke.mjs",
+      "recordedAt": "2026-12-25T06:03:42.382Z",
+      "passed": 11,
+      "scriptSha256": "2c7771740046cafd15259da83698445f7d1bd89d8ac2e7e6990147cf93908739",
+      "jarSha256": "adf09db1d93c313334eff62f20e81ebfa489c95aa1df15a8996398e7a136e926",
+      "receiptSha256": "85fecbf8a199035def7ddecc2e4e4a89418c70fafabffd415e632c91b2a38ac2",
+      "modelCalls": 27,
+      "modelErrors": 0,
+      "pageErrors": 0,
+      "originalIdentities": 929,
+      "readOnlyRechecks": 0,
+      "descendantsAbsentWithoutBirth": 2,
+      "observationCounts": {
+        "CLONE-after-restart-delivery.zip": 928,
+        "CLONE-before-restart-delivery.zip": 928,
+        "WORKTREE-after-restart-delivery.zip": 928,
+        "WORKTREE-before-restart-delivery.zip": 928
+      },
+      "archiveSha256": {
+        "CLONE-after-restart-delivery.zip": "774ae70e986fb5e8be65d51716e817058082fee45742b70f12667823c02f5d80",
+        "CLONE-before-restart-delivery.zip": "71581f08fad63b17dd8311ca920837eac4c12b04f719a31130098f7dc6070c09",
+        "WORKTREE-after-restart-delivery.zip": "91855a8e80f4b6e564113c7b0f640b76ed60da6557d55a69b4a6e89c0c217c5c",
+        "WORKTREE-before-restart-delivery.zip": "d624273a5025799bececb39156b91cb52b7961f08e5a757e0679e7112dd33ef7"
+      },
+      "verifiedObjects": {
+        "CLONE-after-restart-delivery.zip": 9,
+        "CLONE-before-restart-delivery.zip": 9,
+        "WORKTREE-after-restart-delivery.zip": 8,
+        "WORKTREE-before-restart-delivery.zip": 8
+      },
+      "intermediateBlob": "52e3369aff0545e9e840c391aa6cb60de82191ba1b28a005eb4c1afbdb0ee8e2",
+      "validationStates": [
+        "FAILED",
+        "APPROVED",
+        "APPROVED",
+        "APPROVED"
+      ],
+      "validationCalls": [
+        0,
+        3,
+        3,
+        3
+      ],
+      "parentCalls": 18,
+      "distinctWrites": 3,
+      "sourceIndexPreserved": true,
+      "restartReplayedRequests": 0,
+      "deliveryHistoriesMatch": true
+    },
+    "windowsIntegration": {
+      "command": "node tools/repository-integration-smoke.mjs",
+      "recordedAt": "2026-12-25T06:09:18.161Z",
+      "passed": 11,
+      "scriptSha256": "2c7771740046cafd15259da83698445f7d1bd89d8ac2e7e6990147cf93908739",
+      "jarSha256": "a740262f18ea9b0440eb34f9b8a4a4ac7441ed6f0d3bf1e4224703ee24ce721b",
+      "receiptSha256": "3ad3141c5c646e16806fd2cdd7f91013eb4a5be2255d84e566b13966f4980749",
+      "modelCalls": 27,
+      "modelErrors": 0,
+      "pageErrors": 0,
+      "originalIdentities": 1941,
+      "readOnlyRechecks": 6,
+      "descendantsAbsentWithoutBirth": 0,
+      "observationCounts": {
+        "CLONE-after-restart-delivery.zip": 1938,
+        "CLONE-before-restart-delivery.zip": 1938,
+        "WORKTREE-after-restart-delivery.zip": 1938,
+        "WORKTREE-before-restart-delivery.zip": 1938
+      },
+      "archiveSha256": {
+        "CLONE-after-restart-delivery.zip": "f04c13cb6881068c8758fb3600944dff6b2eaca580f289cda6e89b910a5f4cd0",
+        "CLONE-before-restart-delivery.zip": "cec1077ad5ab12bb5fcd2577d7fd8320d7b89ff49cc09f7a02761560d564098a",
+        "WORKTREE-after-restart-delivery.zip": "5adcbffc1916052706b88cd9e09422734cb5d221641101a741c4509b14cfc320",
+        "WORKTREE-before-restart-delivery.zip": "6313fe3757e776185ee4c52a7211fdba717184be643c40fd7cc00be18b0e1845"
+      },
+      "verifiedObjects": {
+        "CLONE-after-restart-delivery.zip": 9,
+        "CLONE-before-restart-delivery.zip": 9,
+        "WORKTREE-after-restart-delivery.zip": 8,
+        "WORKTREE-before-restart-delivery.zip": 8
+      },
+      "intermediateBlob": "52e3369aff0545e9e840c391aa6cb60de82191ba1b28a005eb4c1afbdb0ee8e2",
+      "validationStates": [
+        "FAILED",
+        "APPROVED",
+        "APPROVED",
+        "APPROVED"
+      ],
+      "validationCalls": [
+        0,
+        3,
+        3,
+        3
+      ],
+      "parentCalls": 18,
+      "distinctWrites": 3,
+      "sourceIndexPreserved": true,
+      "restartReplayedRequests": 0,
+      "deliveryHistoriesMatch": true
+    }
+  },
+  "independentArchiveChecks": [
+    "Reopened four ZIPs per platform and rehashed each checkpoint object, including the actual intermediate file.",
+    "Compared both candidate histories across normal restart and checked all three write receipts against the selection, verification, independent review and actual version.",
+    "Reconciled parent usage with nine original requests and 0 + 3 + 3 + 3 validation calls. Confirmed the failed prerequisite did not start a review.",
+    "Compared the index, branch, refs, config, HEAD and untracked note at each write. Rechecked the two original core shutdown reports against the archived process observations."
+  ],
+  "scopeLimits": [
+    "Deterministic local model protocol with real Git, JAR, Workers and browsers. Real provider quality, installed desktop lifecycle and full milestone acceptance remain open.",
+    "The largest JavaScript chunk exceeds the Vite 500 kB notice.",
+    "Linux and Windows use separate JAR builds. Windows Java unit coverage is limited to the listed build."
+  ],
+  "regressionFindings": [
+    "The previous main commit ran the file-only smoke against the block-selection UI. The updated test drives a partial change, the remaining change and a separate file and verifies all three approvals and the failed reverse order.",
+    "Windows initially reported a preview error, a Git spawn timeout, an IO timeout, a child missing its birth and an inconclusive shutdown identity in different runs. Raw failed attempts were retained locally. The final run independently rechecked six ambiguous post-shutdown observations.",
+    "The first isolated Linux smoke lacked a Git HEAD. The final run used a committed isolated source snapshot. Both missing-birth descendants were absent at export and shutdown.",
+    "The original Windows local protocol fixture timed out between task acceptance readiness and dispatch settlement. A bounded grace period still requires SUCCEEDED."
+  ],
+  "ciAtSourceBase": {
+    "run": 51331019607,
+    "ubuntu": "failed at step 33 (repository integration)",
+    "windows": "failed at step 33 (repository integration)",
+    "macos": "hosted runner was not acquired",
+    "details": "Public job summaries identify the step. Local reproductions are recorded separately."
+  },
+  "research": [
+    "https://github.com/git/git/blob/dec13ab65fd1479d0d70a320aeac692fd289dcf2/add-patch.c#L1015",
+    "https://github.com/microsoft/vscode/blob/19e0f9e681ecb8e5c09d8784acaa601316ca4571/src/vs/editor/common/diff/rangeMapping.ts#L19"
+  ]
+}

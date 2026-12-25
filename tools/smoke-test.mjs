@@ -161,16 +161,21 @@ async function startFixture() {
 
 async function untilTask(id, states, timeout = 120_000) {
   const deadline = Date.now() + timeout;
+  let settlementDeadline = 0;
   let task;
-  while (Date.now() < deadline) {
+  while (Date.now() < Math.max(deadline, settlementDeadline)) {
     task = (await request(`/tasks/${id}`)).data;
-    if (states.includes(task.state) && (task.state !== 'AWAITING_ACCEPTANCE' || task.taskExecution?.state === 'SUCCEEDED')) return task;
+    if (states.includes(task.state)) {
+      if (task.state !== 'AWAITING_ACCEPTANCE' || task.taskExecution?.state === 'SUCCEEDED') return task;
+      // The final checkpoint and workspace release precede dispatch settlement.
+      if (!settlementDeadline) settlementDeadline = Date.now() + 30_000;
+    }
     if (['FAILED', 'UNKNOWN', 'WAITING_INPUT'].includes(task.state)) {
       throw new Error(`Task ${id} stopped in ${task.state}: ${task.error || JSON.stringify(task.issues || [])}`);
     }
     await new Promise(resolve => setTimeout(resolve, 150));
   }
-  throw new Error(`Task ${id} timed out in ${task?.state}: ${task?.error || ''}`);
+  throw new Error(`Task ${id} timed out in ${task?.state} (dispatch ${task?.taskExecution?.state || 'missing'}): ${task?.error || ''}`);
 }
 
 try {
