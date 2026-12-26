@@ -384,7 +384,10 @@ try {
   await new Promise(done => model.listen(0, '127.0.0.1', done));
 
   phase = 'three simultaneous production cores';
-  const owner = await startCore('owner'), second = await startCore('second'), third = await startCore('third');
+  const startups = await Promise.allSettled(['owner', 'second', 'third'].map(label => startCore(label)));
+  const failed = startups.find(start => start.status === 'rejected');
+  if (failed) throw failed.reason;
+  const [owner, second, third] = startups.map(start => start.value);
   assert.equal(cores.filter(core => !core.exit).length, 3);
   assert.equal(new Set(cores.map(core => core.data)).size, 3);
   assert.equal(new Set(cores.map(core => core.initialShared.localDataIdentity)).size, 3);

@@ -40,6 +40,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import static dev.agentworkbench.Json.map;
 import static dev.agentworkbench.Json.obj;
@@ -52,6 +53,7 @@ final class SharedModelCapacityLedger {
     private static final int SCHEMA_VERSION = 1;
     private static final int MODEL_CAPACITY = 2;
     private static final int SERVICE_CAPACITY = 1;
+    private static final Set<String> INITIALIZING = ConcurrentHashMap.newKeySet();
     private static final Set<String> STATES = Set.of("PREPARED", "HELD", "UNKNOWN", "RELEASED");
     private static final Set<String> REFERENCE_FIELDS = Set.of("ledgerId", "capacityKey", "dataIdentity", "ownerCoreSessionId");
     private static final Set<String> REMOTE_FIELDS = Set.of("leaseId", "requestId", "owner", "resources", "sequence", "grantedAt");
@@ -89,11 +91,32 @@ final class SharedModelCapacityLedger {
         catch (Exception exception) { throw unavailable(); }
     }
 
+    /**
+     * 首次创建身份文件前先取得目录启动锁。身份文件也会被普通事务读取，独立锁文件避免关闭读取通道时释放进程锁。
+     */
     private Map<String, Object> initialize() throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!INITIALIZING.add(directoryFileKey)) waitForInitialization(deadline);
+        try {
+            Path guard = directory.resolve("initialization.guard");
+            if (Files.exists(guard, LinkOption.NOFOLLOW_LINKS) && !Files.isRegularFile(guard, LinkOption.NOFOLLOW_LINKS)) throw unavailable();
+            try (FileChannel channel = FileChannel.open(guard, StandardOpenOption.CREATE, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+                 FileLock held = initializationLock(channel, deadline)) {
+                if (!directoryFileKey.equals(physicalDirectoryIdentity(directory)) || !Files.isRegularFile(guard, LinkOption.NOFOLLOW_LINKS)) throw unavailable();
+                return initializeLedger(deadline);
+            }
+        } finally {
+            INITIALIZING.remove(directoryFileKey);
+        }
+    }
+
+    private Map<String, Object> initializeLedger(long deadline) throws Exception {
         boolean lockExisted = Files.exists(initializationMarker, LinkOption.NOFOLLOW_LINKS);
         if (lockExisted && !Files.isRegularFile(initializationMarker, LinkOption.NOFOLLOW_LINKS)) throw unavailable();
+        if (!lockExisted && (Files.exists(database, LinkOption.NOFOLLOW_LINKS) || Files.exists(marker, LinkOption.NOFOLLOW_LINKS))) throw unavailable();
+        // 旧版核心仍使用身份文件的第 4096 字节协调启动。
         try (FileChannel channel = FileChannel.open(initializationMarker, StandardOpenOption.CREATE, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
-             FileLock held = initializationLock(channel)) {
+             FileLock held = initializationLock(channel, deadline)) {
             if (!directoryFileKey.equals(physicalDirectoryIdentity(directory)) || !Files.isRegularFile(initializationMarker, LinkOption.NOFOLLOW_LINKS)) throw unavailable();
             boolean existed = Files.exists(database, LinkOption.NOFOLLOW_LINKS);
             boolean marked = Files.exists(marker, LinkOption.NOFOLLOW_LINKS);
@@ -144,20 +167,23 @@ final class SharedModelCapacityLedger {
         }
     }
 
-    private FileLock initializationLock(FileChannel channel) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (System.nanoTime() < deadline) {
+    private FileLock initializationLock(FileChannel channel, long deadline) throws IOException {
+        while (true) {
             try {
                 FileLock held = channel.tryLock(4096, 1, false);
                 if (held != null) return held;
             } catch (OverlappingFileLockException ignored) { }
-            try { Thread.sleep(10); }
-            catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                throw unavailable();
-            }
+            waitForInitialization(deadline);
         }
-        throw unavailable();
+    }
+
+    private void waitForInitialization(long deadline) {
+        if (System.nanoTime() - deadline >= 0) throw unavailable();
+        try { Thread.sleep(10); }
+        catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw unavailable();
+        }
     }
 
     String ledgerId() { return ledgerIdentity; }

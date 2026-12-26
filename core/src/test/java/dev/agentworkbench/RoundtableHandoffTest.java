@@ -84,6 +84,102 @@ class RoundtableHandoffTest {
     }
 
     @Test
+    void comparisonAlignsEachCritiqueWithItsProposalAndCountsOnlyCitedOriginals() {
+        var inputs = comparisonInputs();
+        var handoff = new RoundtableHandoff(READ, true);
+        assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
+        var index = handoff.comparison();
+        assertEquals(3, index.get("references"));
+        assertEquals(List.of("S2"), index.get("citedSources"));
+        assertTrue(handoff.comparisonReminder().contains("3 条引用指向 1 份原件（S2）"));
+        var entries = objects(index.get("entries"));
+        assertEquals(9, entries.size());
+        assertEquals(List.of("FINAL", "MISSING", "FINAL", "FINAL", "MISSING", "MISSING", "DRAFT", "MISSING", "FINAL"),
+            entries.stream().map(entry -> entry.get("state")).toList());
+        assertFalse(index.toString().contains("原文P"));
+        var p1 = objects(handoff.materials().getFirst().get("crossChecks"));
+        assertEquals(List.of("C1", "C2", "C3"), p1.stream().map(check -> check.get("critique")).toList());
+        assertEquals("适用范围过窄", p1.getFirst().get("test"));
+        assertEquals("范围足够", p1.getLast().get("test"));
+        assertEquals("原文P1", p1.getLast().get("quote"));
+        assertEquals(obj("critique", "C2", "state", "MISSING"), p1.get(1));
+        assertEquals("UNKNOWN", objects(handoff.materials().get(1).get("crossChecks")).getFirst().get("source"));
+        assertEquals("初稿异议", objects(handoff.materials().get(2).get("crossChecks")).getFirst().get("test"));
+        assertFalse(handoff.materials().get(3).containsKey("assessments"));
+        assertFalse(handoff.materials().get(3).containsKey("unresolvedDraft"));
+        assertTrue(map(inputs.get(3), "roundtable").containsKey("unresolvedDraft"));
+
+        var legacy = bind("SYNTHESIS", inputs, true);
+        assertTrue(legacy.comparison().isEmpty());
+        assertTrue(legacy.comparisonReminder().isEmpty());
+        assertFalse(legacy.materials().getFirst().containsKey("crossChecks"));
+        assertTrue(legacy.materials().get(3).containsKey("assessments"));
+    }
+
+    @Test
+    void implementationRebuildsTheSynthesisIndexBeforeApplyingCurrentReadScope() {
+        for (boolean readable : List.of(true, false)) {
+            var inputs = comparisonInputs();
+            var handoff = new RoundtableHandoff(readable ? READ : Map.of(), true);
+            assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
+            var synthesis = evidence("S", "SYNTHESIS", handoff);
+            var completion = new RoundtableCompletion("SYNTHESIS", handoff, 0);
+            completion.check("缺少汇总字段", "reply", 1, obj("maxCalls", 1, "usedCalls", 1));
+            completion.attach(synthesis, Map.of(), 1, observer);
+            var index = map(map(synthesis, "roundtable"), "comparison");
+            assertEquals(handoff.comparison(), index);
+            assertEquals(readable, index.containsKey("references"));
+            assertEquals(readable, index.toString().contains("S2"));
+            inputs.add(synthesis);
+            var implement = new RoundtableHandoff(readable ? Map.of() : READ, true);
+            assertTrue(implement.bind("IMPLEMENT", inputs, BASELINE));
+            var check = objects(implement.materials().getFirst().get("crossChecks")).getFirst();
+            assertEquals(!readable, check.containsKey("source"));
+            assertFalse(check.containsKey("quote"));
+            assertEquals("适用范围过窄", check.get("test"));
+            assertEquals(!readable, implement.comparisonReminder().contains("S2"));
+            objects(map(inputs.get(3), "roundtable").get("assessments")).getFirst().put("test", "替换原意见");
+            assertFalse(new RoundtableHandoff(READ, true).bind("IMPLEMENT", inputs, BASELINE));
+        }
+    }
+
+    @Test
+    void opinionFingerprintCountsUtf16UnitsAndChecksVisibleQuoteBoundaries() {
+        var plans = proposals();
+        String phrase = "新🌱枝";
+        plans.getFirst().put("output", "甲".repeat(11996) + phrase + "不可见");
+        var inputs = withCritiques(plans);
+        var opinion = opinion("P1", "复算\n\u001f", "S1");
+        opinion.put("quote", phrase);
+        map(inputs.get(3), "roundtable").put("assessments", List.of(opinion));
+        var comparison = new RoundtableHandoff(READ, true);
+        assertTrue(comparison.bind("SYNTHESIS", inputs, BASELINE));
+        var entry = objects(comparison.comparison().get("entries")).getFirst();
+        assertEquals(RetrievalLedger.digest("4:新🌱枝复算\n\u001f"), entry.get("opinionSha256"));
+        opinion.put("quote", phrase + "不");
+        assertFalse(new RoundtableHandoff(READ, true).bind("SYNTHESIS", inputs, BASELINE));
+    }
+
+    @Test
+    void mismatchedOrDuplicateAssessmentsCannotBeCountedAsAdditionalSupport() {
+        for (String key : List.of("proposal", "evidenceId", "source", "test", "quote")) {
+            var inputs = comparisonInputs();
+            var entry = objects(map(inputs.get(3), "roundtable").get("assessments")).getFirst();
+            entry.put(key, "source".equals(key) ? "S9" : "");
+            assertFalse(new RoundtableHandoff(READ, true).bind("SYNTHESIS", inputs, BASELINE), key);
+        }
+        var inputs = comparisonInputs();
+        var critique = map(inputs.get(3), "roundtable");
+        var first = objects(critique.get("assessments")).getFirst();
+        first.put("quote", "原文P2");
+        assertFalse(new RoundtableHandoff(READ, true).bind("SYNTHESIS", inputs, BASELINE));
+        first.put("quote", "原文P1");
+        critique.put("unresolvedDraft", obj("assessments", critique.get("assessments")));
+        assertFalse(new RoundtableHandoff(READ, true).bind("SYNTHESIS", inputs, BASELINE));
+        assertFalse(new RoundtableHandoff(READ, true).bind("PROPOSAL", List.of(), List.of(BASELINE.getFirst(), BASELINE.getFirst())));
+    }
+
+    @Test
     void omittedDraftObjectionReachesSynthesisAndImplementationWithoutFillingFinalCoverage() {
         var proposals = proposals();
         var inputs = withCritiques(proposals);
@@ -435,6 +531,19 @@ class RoundtableHandoffTest {
         assertEquals(obj("limit", 2, "initialLongest", 3), record.get("paragraphCheck"));
         assertFalse(record.containsKey("finalRequestId"));
         assertEquals("未收到回执", evidence.get("output"));
+    }
+
+    private List<Map<String, Object>> comparisonInputs() {
+        var inputs = withCritiques(proposals());
+        var first = map(inputs.get(3), "roundtable");
+        first.put("assessments", List.of(opinion("P1", "适用范围过窄", "S2"), opinion("P2", "尚待验证", "UNKNOWN")));
+        first.put("unresolvedDraft", obj("assessments", List.of(opinion("P3", "初稿异议", "S1"))));
+        map(inputs.get(5), "roundtable").put("assessments", List.of(opinion("P3", "检查前提", "S2"), opinion("P1", "范围足够", "S2")));
+        return inputs;
+    }
+
+    private Map<String, Object> opinion(String proposal, String test, String source) {
+        return obj("proposal", proposal, "evidenceId", "id-" + proposal, "quote", "原文" + proposal, "test", test, "source", source);
     }
 
     private String assessment(String proposal, String quote) {

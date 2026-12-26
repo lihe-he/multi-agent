@@ -1159,7 +1159,7 @@ class WorkbenchEngineTest {
         assertEquals(previousCalls, store.list("modelRequest").size());
         assertEquals(previousCalls, store.list("modelRequestLease").size());
         assertTrue(resources.diagnostics().holders().isEmpty());
-        assertEquals(3, map(store.get("dispatchAction", str(waiting, "dispatchActionId")), "authorization").get("roundtableHandoffVersion"));
+        assertEquals(4, map(store.get("dispatchAction", str(waiting, "dispatchActionId")), "authorization").get("roundtableHandoffVersion"));
     }
 
     @Test

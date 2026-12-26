@@ -503,7 +503,7 @@ public class WorkbenchCatalog {
             task.put("teamId", id());
         } else if ("ROUNDTABLE".equals(mode)) {
             boolean api = "API".equals(route.get("engine"));
-            task.put("roundtableHandoffVersion", api ? 3 : 2);
+            task.put("roundtableHandoffVersion", api ? 4 : 2);
             if (api) task.put("roundtableCorrectionVersion", WorkspaceRuntime.localOllama(route) ? 3 : 2);
             int paragraphLimit = api ? RoundtableCompletion.paragraphLimit(goal) : 0;
             if (paragraphLimit > 0) task.put("roundtableParagraphLimit", paragraphLimit);

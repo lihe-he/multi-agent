@@ -58,9 +58,13 @@ public final class CollaborationPolicy {
     }
 
     static boolean fixedRoundtableHandoff(Map<String, Object> task) {
-        Object version = task.get("roundtableHandoffVersion");
-        return "ROUNDTABLE".equals(task.get("mode")) && (Integer.valueOf(2).equals(version) || Integer.valueOf(3).equals(version))
+        return "ROUNDTABLE".equals(task.get("mode")) && (Integer.valueOf(2).equals(task.get("roundtableHandoffVersion")) || structuredRoundtable(task))
             && map(task, "workflow").isEmpty();
+    }
+
+    static boolean structuredRoundtable(Map<String, Object> task) {
+        Object version = task.get("roundtableHandoffVersion");
+        return Integer.valueOf(3).equals(version) || Integer.valueOf(4).equals(version);
     }
 
     /**

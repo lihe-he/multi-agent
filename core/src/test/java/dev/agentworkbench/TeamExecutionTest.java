@@ -864,7 +864,7 @@ class TeamExecutionTest {
         assertEquals(roles, completedProposals);
         assertEquals(roles, completedCritiques);
         assertEquals(1, syntheses.get());
-        assertEquals(3, finished.get("roundtableHandoffVersion"));
+        assertEquals(4, finished.get("roundtableHandoffVersion"));
         List<String> requestStages = httpRequests.stream().map(observation -> str(store.get("modelRequest", observation.requestId()), "stage")).toList();
         assertEquals(List.of("proposal-architect", "proposal-architect", "proposal-developer", "proposal-developer", "proposal-tester", "proposal-tester",
             "critique-architect", "critique-developer", "critique-tester", "synthesis", "implement", "review"), requestStages);

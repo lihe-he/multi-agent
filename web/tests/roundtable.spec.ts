@@ -43,6 +43,25 @@ const synthesis = {
   },
 };
 
+function comparisonEvidence(readable = true) {
+  const entries = proposals.flatMap((_, p) => critiques.map((_, c) => {
+    const labels = { proposal: `P${p + 1}`, critique: `C${c + 1}` };
+    if (p === 1 && c === 2) return { ...labels, state: 'MISSING' };
+    const { quote, test, source } = assessments[p];
+    const opinionSha256 = createHash('sha256').update(quote.length + ':' + quote + test).digest('hex');
+    return { ...labels, state: p === 1 && c === 1 ? 'DRAFT' : 'FINAL', opinionSha256, ...(readable ? { source } : {}) };
+  }));
+  const originals = [...proposals, ...critiques].map(item => ({ ...item, agentRunId: `run-${item.id}` }));
+  const amended = critiques.map((item, i) => ({ ...originals[i + 3], roundtable: { ...item.roundtable,
+    assessments: i === 0 ? assessments : [assessments[0], assessments[2]],
+    ...(i === 1 ? { unresolvedDraft: { assessments: [assessments[1]] } } : {}),
+  } }));
+  const summary = { ...synthesis, roundtable: { ...synthesis.roundtable, sourceAccess: readable, sources: readable ? sources : [],
+    comparison: { entries, ...(readable ? { references: 4, citedSources: ['S2'] } : {}) },
+  } };
+  return { plans: originals.slice(0, 3), amended, summary };
+}
+
 async function openEvidence(page: Page, width: number, evidence: unknown[], invalidatedEvidence: string[] = []) {
   await page.setViewportSize({ width, height: 1100 });
   const { task, errors } = await workspaceFixture(page);
@@ -52,7 +71,7 @@ async function openEvidence(page: Page, width: number, evidence: unknown[], inva
   const cards = page.locator('.evidence-card');
   await expect(cards).toHaveCount(evidence.length);
   await expect(page.locator('.roundtable-evidence')).toHaveCount(0);
-  return { cards, errors };
+  return { cards, errors, task };
 }
 
 async function openReference(panel: Locator, label: string) {
@@ -62,6 +81,93 @@ async function openReference(panel: Locator, label: string) {
 }
 
 for (const width of [1440, 430]) {
+  test(`圆桌按提案对照质疑，归并末稿来源并保留待核实的初稿和缺项 ${width}px`, async ({ page }) => {
+    const { plans, amended, summary } = comparisonEvidence();
+    const { cards, errors } = await openEvidence(page, width, [baseline, ...plans, ...amended, summary]);
+    const card = cards.last();
+    await card.locator('.evidence-toggle').click();
+    const comparison = card.getByRole('region', { name: '按提案对照质疑' });
+    await expect(comparison).toContainText('4 条引用指向 1 份原件（S2）');
+    await expect(comparison.locator('details')).toHaveCount(3);
+    await comparison.getByText('P2 · 开发 · 末稿 1/3').click();
+    const checks = comparison.locator('details[open] .roundtable-checks > div');
+    await expect(checks).toHaveCount(3);
+    await expect(checks.first()).toContainText('C1 · 架构 · 来源 S2');
+    await expect(checks.nth(1)).toContainText('C2 · 开发 · 初稿待核实');
+    await expect(checks.nth(1)).toContainText(assessments[1].quote);
+    await expect(checks.nth(1)).toContainText(assessments[1].test);
+    await expect(checks.last()).toContainText('未收到有效质疑');
+    await expect(checks.last()).not.toContainText(assessments[1].quote);
+    await comparison.getByText('P3 · 测试 · 末稿 3/3').click();
+    await expect(comparison.getByText(/来源未知/)).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test(`圆桌汇总无来源权限时逐条对照仍可核对且隐藏来源 ${width}px`, async ({ page }) => {
+    const { plans, amended, summary } = comparisonEvidence(false);
+    const { cards, errors } = await openEvidence(page, width, [...plans, ...amended, summary]);
+    await cards.last().locator('.evidence-toggle').click();
+    const comparison = cards.last().getByRole('region', { name: '按提案对照质疑' });
+    await comparison.getByText('P1 · 架构 · 末稿 3/3').click();
+    await expect(comparison).toContainText(assessments[0].test);
+    await expect(comparison).not.toContainText(/来源|S2|引用指向/);
+    expect(errors).toEqual([]);
+  });
+
+  test(`圆桌意见摘要或引用次数不匹配时关闭对照并保留汇总原文 ${width}px`, async ({ page }) => {
+    const { plans, amended, summary } = comparisonEvidence();
+    const altered = { ...amended[0], roundtable: { ...amended[0].roundtable,
+      assessments: [{ ...assessments[0], test: '替换后的质疑' }, ...assessments.slice(1)] } };
+    const wrong = { ...summary, id: 'wrong-count', roundtable: { ...summary.roundtable,
+      comparison: { ...summary.roundtable.comparison, references: 7 } } };
+    const { cards, errors } = await openEvidence(page, width, [...plans, altered, ...amended.slice(1), summary, wrong]);
+    for (const card of [cards.nth(6), cards.nth(7)]) {
+      await card.locator('.evidence-toggle').click();
+      await expect(card).toContainText('无法核对本轮提案与质疑');
+      await expect(card.locator('.roundtable-comparison')).toHaveCount(0);
+      await expect(card.locator('.evidence-output')).toHaveText(summary.output);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test(`圆桌刷新保持对照展开，质疑失效或错版后停止展示 ${width}px`, async ({ page }) => {
+    const { plans, amended, summary } = comparisonEvidence();
+    const { cards, errors, task } = await openEvidence(page, width, [...plans, ...amended, summary]);
+    const card = cards.last();
+    await card.locator('.evidence-toggle').click();
+    const comparison = card.getByRole('region', { name: '按提案对照质疑' });
+    await comparison.getByText('P1 · 架构 · 末稿 3/3').click();
+    await page.waitForResponse(response => new URL(response.url()).pathname === '/api/tasks/workspace-task');
+    await expect(comparison.locator('details[open]')).toContainText(assessments[0].test);
+    if (width === 1440) task.invalidatedEvidence = [amended[1].id];
+    else task.evidence[3].inputVersion = 'b'.repeat(64);
+    await expect(card).toContainText('无法核对本轮提案与质疑', { timeout: 10000 });
+    await expect(comparison).toHaveCount(0);
+    await expect(card.locator('.evidence-output')).toHaveText(summary.output);
+    expect(errors).toEqual([]);
+  });
+
+  test(`圆桌基线与文件分别计数，来源标签复用时核对原件 ${width}px`, async ({ page }) => {
+    const { plans, amended, summary } = comparisonEvidence();
+    const visibleSources = [{ ...sources[0], proposals: ['P1'] }, file];
+    const mixed = amended.map(item => ({ ...item, roundtable: { ...item.roundtable, sources: visibleSources,
+      assessments: item.roundtable.assessments.map(opinion => opinion.proposal === 'P1' ? { ...opinion, source: 'S1' } : opinion),
+    } }));
+    const comparison = { ...summary.roundtable.comparison, citedSources: ['S1', 'S2'],
+      entries: summary.roundtable.comparison.entries.map(entry => entry.proposal === 'P1' ? { ...entry, source: 'S1' } : entry) };
+    const combined = { ...summary, roundtable: { ...summary.roundtable, sources: visibleSources, comparison } };
+    const { cards, errors, task } = await openEvidence(page, width, [baseline, ...plans, ...mixed, combined]);
+    const card = cards.last();
+    await card.locator('.evidence-toggle').click();
+    await expect(card.getByRole('region', { name: '按提案对照质疑' })).toContainText('4 条引用指向 2 份原件（S1、S2）');
+    if (width === 1440) task.invalidatedEvidence = [baseline.id];
+    else task.evidence[4].roundtable.sources = [visibleSources[0], { ...file, sha256: 'e'.repeat(64) }];
+    await expect(card).toContainText('无法核对本轮提案与质疑', { timeout: 10000 });
+    await expect(card.locator('.roundtable-comparison')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test(`同一请求合并重复答复，保留与正文不同的原文 ${width}px`, async ({ page }) => {
     const raw = JSON.stringify({ answer: critiques[0].output, roundtable: 'CRITIQUE', assessments });
     const single = { followupCalls: 0, initialRequestId: 'one-request', finalRequestId: 'one-request' };

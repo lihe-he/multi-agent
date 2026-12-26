@@ -4,10 +4,13 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.ResourceManager.LeaseSnapshot;
 import dev.agentworkbench.ResourceManager.ResourceOwner;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -23,6 +26,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -77,6 +81,62 @@ class SharedModelCapacityLedgerTest {
         first.abort("data-a", "core-a", a.leaseId(), a);
         assertNotNull(second.tryPrepare("data-c", "core-c", thirdKey, c, "route-c", 1));
         assertEquals(2, num(second.diagnostics(200), "usedModel", -1));
+    }
+
+    @Test
+    void startupWaitsBeforePublishingAnEmptyAnchorAndRechecksTheLedgerAfterRelease() throws Exception {
+        Path shared = Files.createDirectory(directory.resolve("shared"));
+        var other = new SharedModelCapacityLedger(mapper, directory.resolve("another"));
+        CountDownLatch started = new CountDownLatch(1);
+        CompletableFuture<SharedModelCapacityLedger> waiting;
+        try (FileChannel channel = FileChannel.open(shared.resolve("initialization.guard"), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+             FileLock held = channel.lock()) {
+            waiting = CompletableFuture.supplyAsync(() -> {
+                started.countDown();
+                return ledger();
+            });
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            assertThrows(TimeoutException.class, () -> waiting.get(300, TimeUnit.MILLISECONDS));
+            assertFalse(Files.exists(shared.resolve("initialization.lock")));
+            assertFalse(Files.exists(shared.resolve("model-capacity.sqlite")));
+            assertEquals(other.ledgerId(), new SharedModelCapacityLedger(mapper, directory.resolve("another")).ledgerId());
+        }
+        var first = waiting.get(10, TimeUnit.SECONDS);
+        assertEquals(first.ledgerId(), ledger().ledgerId());
+        assertEquals(Files.readString(shared.resolve("ledger-id")), Files.readString(shared.resolve("initialization.lock")));
+    }
+
+    @Test
+    void invalidStartupGuardCannotPublishLedgerIdentityAndLaterStartupCanRetry() throws Exception {
+        Path shared = Files.createDirectory(directory.resolve("shared"));
+        Path invalid = Files.createDirectory(shared.resolve("initialization.guard"));
+        assertEquals(503, assertThrows(ApiException.class, this::ledger).status());
+        assertFalse(Files.exists(shared.resolve("initialization.lock")));
+        assertFalse(Files.exists(shared.resolve("model-capacity.sqlite")));
+        Files.delete(invalid);
+        assertEquals(ledger().ledgerId(), ledger().ledgerId());
+    }
+
+    @Test
+    void lostAnchorWithExistingDatabaseStaysMissingUntilOriginalIsRestored() throws Exception {
+        var first = ledger();
+        Path shared = directory.resolve("shared");
+        Path anchor = shared.resolve("initialization.lock");
+        Path original = Files.move(anchor, directory.resolve("original-anchor"));
+        assertEquals(503, assertThrows(ApiException.class, this::ledger).status());
+        assertFalse(Files.exists(anchor));
+        Files.move(original, anchor);
+        assertEquals(first.ledgerId(), ledger().ledgerId());
+    }
+
+    @Test
+    void abandonedEmptyAnchorNeverAuthorizesAReplacementLedger() throws Exception {
+        Path shared = Files.createDirectory(directory.resolve("shared"));
+        Path anchor = Files.createFile(shared.resolve("initialization.lock"));
+        assertEquals(503, assertThrows(ApiException.class, this::ledger).status());
+        assertEquals(0, Files.size(anchor));
+        assertFalse(Files.exists(shared.resolve("model-capacity.sqlite")));
+        assertFalse(Files.exists(shared.resolve("ledger-id")));
     }
 
     @Test

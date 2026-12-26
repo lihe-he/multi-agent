@@ -181,9 +181,8 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
         String test = detail(entry.get("test"), label + " 的 test", gaps);
         String quote = entry.get("quote") instanceof String text ? text : "";
         String source = entry.get("source") instanceof String text ? text : "";
-        boolean quoted = quote.length() <= MAX_QUOTE && valid(quote) && visible.indexOf(quote, 0, Math.min(visible.length(), VISIBLE_LIMIT)) >= 0;
-        boolean known = "UNKNOWN".equals(source) || sources.stream().anyMatch(original ->
-            source.equals(original.get("label")) && strings(original.get("proposals")).contains(label));
+        boolean quoted = validQuote(visible, quote);
+        boolean known = validSource(sources, label, source);
         if (!quoted) {
             gaps.add(label + " 的 quote 请逐字摘录该提案可见原文中的连续片段，限 " + MAX_QUOTE + " 字符");
         }
@@ -195,8 +194,22 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
         }
     }
 
+    static boolean validQuote(String visible, String quote) {
+        return quote.length() <= MAX_QUOTE && valid(quote)
+            && visible.indexOf(quote, 0, Math.min(visible.length(), VISIBLE_LIMIT)) >= 0;
+    }
+
+    static boolean validSource(List<Map<String, Object>> sources, String label, String source) {
+        return "UNKNOWN".equals(source) || sources.stream().anyMatch(original ->
+            source.equals(original.get("label")) && strings(original.get("proposals")).contains(label));
+    }
+
+    static boolean validDetail(String text) {
+        return text.length() <= MAX_DETAIL && valid(text);
+    }
+
     private static String detail(Object value, String field, List<String> gaps) {
-        if (value instanceof String text && text.length() <= MAX_DETAIL && valid(text)) return text;
+        if (value instanceof String text && validDetail(text)) return text;
         gaps.add(field + " 请填写非空文本，限 " + MAX_DETAIL + " 字符");
         return null;
     }

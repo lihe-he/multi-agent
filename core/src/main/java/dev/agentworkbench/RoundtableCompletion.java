@@ -72,6 +72,7 @@ final class RoundtableCompletion {
     }
 
     String instructions() {
+        if (handoff.compareByProposal()) return comparisonInstructions();
         String rules = switch (phase) {
             case "PROPOSAL" -> "先从原始资料选出预期不同的两项用例。涉及边界时，取边界本身及越界的第一项。"
                 + "正文先写覆盖所有分支的完整修改表达式，再写两项输入、各自代入改法的结果和原始依据。"
@@ -86,6 +87,35 @@ final class RoundtableCompletion {
                 + "正文开头直接写本阶段结论。已有数值字段、逐项意见中的细节可以省略。\n";
         }
         return rules + "本轮只读。建议尚未运行，推演只写预期，声称已验证须有同版执行回执。\n";
+    }
+
+    private String comparisonInstructions() {
+        String rules = switch (phase) {
+            case "PROPOSAL" -> "按目标指定的格式独立提交提案。若指定 JSON，整个回复只含用户要求的一个 JSON 对象。"
+                + "在指定的分析字段内先写完整改法，包含所有分支，再引用原始依据。涉及边界时，取边界值和越界后的第一项，分支条件和计算起点都要核对。"
+                + "对每项先从源码抄出原式，逐步代入，再按规则算预期，核对改法。只陈述有原始依据的结果。\n";
+            case "CRITIQUE" -> handoff.sharedSourceReminder() + """
+                交回一个 JSON 对象，格式为 {"answer":{},"roundtable":"CRITIQUE","assessments":[{"proposal":"P1","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P2","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P3","quote":"短引","test":"检验","source":"UNKNOWN"}]}。
+                answer 按用户指定字段填写，纯文本任务用字符串。共用来源及其对独立证据数量的影响须写在 answer 的分析字段内，再写主要分歧。
+                每项 quote 从对应提案 output 逐字复制一小段建议，保留标点和空格。source 只填一个 S 编号，须列有该提案。缺证填 UNKNOWN。
+                在 test 中针对这份提案改法举反例。先从原始资料独立计算预期，再将同一输入代入提案。若提案只改条件，须代入沿用原式的分支。写清哪个分支成立或仍有错，缺少改法时说明后果。核实原式时从源码代入，逐步复算各方给出的数值。
+                """;
+            case "SYNTHESIS" -> """
+                交回一个 JSON 对象，格式为 {"answer":{},"roundtable":"SYNTHESIS","decisions":[{"critique":"C1","reason":"理由"},{"critique":"C2","reason":"理由"},{"critique":"C3","reason":"理由"}],"recommendation":"建议","counterexample":"反证","unknowns":"未知"}。
+                answer 严格按用户指定字段填写，纯文本任务用字符串。在说明中点名存在分歧、缺少具体改法或依据不足的提案。
+                逐份查看 P1、P2、P3 的 output 及其 crossChecks。将同一输入的各方说法与原式、规则逐项对照。各 C 编号的 reason 写明针对哪个 P 编号、复算过程及采纳或驳回原因。保留少数异议和待核实意见。
+                recommendation 写完整分支及依据。counterexample 直接检验你推荐的新方案，列出可能出错的输入、建议式代入过程、预期及可推翻建议的实际结果。涉及边界时须检验越界后的分支。unknowns 写待执行的验证或待确认的偏好。
+                """;
+            default -> "";
+        };
+        if (paragraphLimit > 0) {
+            rules += "正文每段最多 " + paragraphLimit + " 字，含空格和标点。JSON 的文本值分别计长，逐项意见写入对应字段。\n";
+        }
+        rules += "本轮只读，建议尚待执行。原程序的实际结果只取修改前的事实。若目标指定 JSON 字段，按要求的顺序和类型先写事实，再在指定文本字段内写结论。\n";
+        if ("PROPOSAL".equals(phase)) {
+            return rules + "若用户要求 JSON，从左花括号开始，右花括号结束，全部说明写入指定字段。\n";
+        }
+        return rules + "只返回一个 JSON 对象，以 {\"answer\": 开头，最后一个右花括号后立即结束。\n";
     }
 
     private String envelopeInstructions() {
@@ -149,6 +179,7 @@ final class RoundtableCompletion {
         var record = obj("schemaVersion", 1, "phase", phase, "independentSupportStatus", "UNVERIFIED",
             "targets", handoff.targets(), "sources", handoff.sources(), "sourceAccess", handoff.sourceAccess(),
             "fileReads", reads, "followupCalls", 0);
+        if (!handoff.comparison().isEmpty()) record.put("comparison", handoff.comparison());
         List<String> gaps = new ArrayList<>();
         boolean passed = "PASSED".equals(evidence.get("status"));
         if (!passed) gaps.add("本阶段未取得成功回执");

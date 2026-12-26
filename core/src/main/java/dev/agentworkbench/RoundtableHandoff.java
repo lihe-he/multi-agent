@@ -27,9 +27,16 @@ final class RoundtableHandoff {
     private final Map<String, String> evidenceIds = new LinkedHashMap<>();
     private final Set<String> pending = new LinkedHashSet<>();
     private final boolean sourceAccess;
+    private final boolean compareByProposal;
+    private Map<String, Object> comparison = Map.of();
 
     RoundtableHandoff(Map<String, Object> permissions) {
+        this(permissions, false);
+    }
+
+    RoundtableHandoff(Map<String, Object> permissions, boolean compareByProposal) {
         sourceAccess = permitsSources(permissions);
+        this.compareByProposal = compareByProposal;
     }
 
     static boolean permitsSources(Map<String, Object> permissions) {
@@ -53,6 +60,7 @@ final class RoundtableHandoff {
         List<Map<String, Object>> checks = new ArrayList<>();
         Set<String> identities = new HashSet<>();
         for (var check : baseline) {
+            if (compareByProposal && (str(check, "id").isBlank() || !identities.add(str(check, "id")))) return false;
             var entry = obj("label", nextSource(), "kind", "BASELINE", "evidenceId", check.get("id"), "proposals", List.of());
             sources.add(entry);
             checks.add(new LinkedHashMap<>(entry));
@@ -78,7 +86,19 @@ final class RoundtableHandoff {
             List<Map<String, Object>> expectedSources = index < 3 ? checks : sources;
             if (!(readable ? expectedSources : List.of()).equals(record.get("sources"))) return false;
             if (index < 3 && readable) addProposalSources(record, label);
-            addMaterial(item, record, label, "IMPLEMENT".equals(phase));
+            addMaterial(item, record, label, !compareByProposal && "IMPLEMENT".equals(phase));
+        }
+        if (compareByProposal && ("SYNTHESIS".equals(phase) || "IMPLEMENT".equals(phase))) {
+            var reviews = new RoundtableComparison();
+            if (!reviews.bind(inputs)) return false;
+            boolean implementing = "IMPLEMENT".equals(phase);
+            if (implementing) {
+                var synthesis = map(inputs.getLast(), "roundtable");
+                boolean readable = Boolean.TRUE.equals(synthesis.get("sourceAccess"));
+                if (!reviews.index(readable).equals(synthesis.get("comparison"))) return false;
+            }
+            comparison = reviews.index(sourceAccess);
+            reviews.arrange(materials, sourceAccess, implementing);
         }
         if (!sourceAccess) sources.clear();
         return true;
@@ -156,6 +176,18 @@ final class RoundtableHandoff {
     List<Map<String, Object>> sources() { return sources; }
     List<Map<String, Object>> targets() { return targets; }
     Set<String> pending() { return pending; }
+    boolean compareByProposal() { return compareByProposal; }
+    Map<String, Object> comparison() { return comparison; }
+
+    String comparisonReminder() {
+        if (comparison.isEmpty()) return "";
+        String states = "每份提案下的 crossChecks 对应三位质疑者。FINAL 为末稿，DRAFT 为补答遗漏的初稿，MISSING 为缺项。初稿及缺项仍需核实。\n";
+        if (!sourceAccess) return states;
+        var cited = strings(comparison.get("citedSources"));
+        String labels = cited.isEmpty() ? "" : "（" + String.join("、", cited) + "）";
+        return states + "末稿中有来源编号的 " + comparison.get("references") + " 条引用指向 " + cited.size()
+            + " 份原件" + labels + "。重复引用不增加独立依据，引用内容需回查原件。\n";
+    }
 
     /**
      * 按实际读者归并同版原件。仅使用当前角色可见的标签，不把共同读取解释成独立支持。

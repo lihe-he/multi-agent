@@ -2181,8 +2181,8 @@ public class WorkbenchEngine {
             if (CollaborationPolicy.fixedRoundtableHandoff(task)) {
                 if (ROUNDTABLE_STAGES.contains(kind)) {
                     evidence = roundtableInputs(task, stage, str(run, "inputVersion"), evidence);
-                    if (Integer.valueOf(3).equals(task.get("roundtableHandoffVersion")) && "API".equals(run.get("engine"))) {
-                        handoff = new RoundtableHandoff(map(run, "permissions"));
+                    if (CollaborationPolicy.structuredRoundtable(task) && "API".equals(run.get("engine"))) {
+                        handoff = new RoundtableHandoff(map(run, "permissions"), Integer.valueOf(4).equals(task.get("roundtableHandoffVersion")));
                         var allChecks = handoff.sourceAccess() ? baseline
                             : verifiedBaselineChecks(task, str(run, "inputVersion"), allEvidence);
                         if (!RoundtableFileReads.originalsMatch(store, runtime, str(task, "workspace"), str(run, "inputVersion"), evidence)) {
@@ -2206,6 +2206,7 @@ public class WorkbenchEngine {
                 text.append("\n已完成阶段交接资料：").append(promptJson(handoff.materials(), redact));
                 text.append("\n可核对的来源：").append(promptJson(handoff.sources(), redact));
                 text.append("\n同一来源仅登记一次。proposals 表示收到该基线或完整读过该文件的提案，观点和引用仍需核验。保留未知和待办，unresolvedDraft 是末稿遗漏的待核实意见。\n");
+                text.append(handoff.comparisonReminder());
             } else {
                 List<Map<String, Object>> handoffs = evidence.stream()
                     .filter(item -> "AGENT".equals(str(item, "kind")))
@@ -2238,7 +2239,7 @@ public class WorkbenchEngine {
         if (Set.of("IMPLEMENT", "REPAIR").contains(kind) && AgentPermissions.has(map(run, "permissions"), "write")) {
             if (AgentPermissions.has(map(run, "permissions"), "read")) {
                 text.append("\n当前只执行 ").append(kind).append(" 的步骤。按根任务目标给本阶段指定的顺序，在授权读取范围内直接读取指定文件。其他阶段的阅读清单和输出格式仅适用于相应阶段。\n");
-                if (Integer.valueOf(3).equals(task.get("roundtableHandoffVersion"))) {
+                if (CollaborationPolicy.structuredRoundtable(task)) {
                     text.append("请以本阶段刚读取的原始资料为准，逐句将每条规则转换成代码。核对所有分支的起点和变化量，原始要求优先于圆桌意见。"
                         + "按用户为本阶段指定的工具顺序完成操作。\n");
                 }
@@ -2330,7 +2331,7 @@ public class WorkbenchEngine {
             || !ExecutionNodes.samePath(workspace, str(operation, "workingDirectory"))
             || !hasConfirmedWorkerLease(task, operation, item)) return false;
         var run = store.find("agentRun", runId);
-        if (run != null && Integer.valueOf(3).equals(task.get("roundtableHandoffVersion")) && Boolean.TRUE.equals(source.get("readOnly"))) {
+        if (run != null && CollaborationPolicy.structuredRoundtable(task) && Boolean.TRUE.equals(source.get("readOnly"))) {
             var record = map(item, "roundtable");
             boolean sourceAccess = RoundtableHandoff.permitsSources(map(run, "permissions"));
             if (!Boolean.valueOf(sourceAccess).equals(record.get("sourceAccess"))) return false;

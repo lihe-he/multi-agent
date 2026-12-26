@@ -1,3 +1,5 @@
+import { sha256 } from './text-digest';
+
 export type ChangedPath = {
   path: string; beforeExists: boolean; afterExists: boolean;
   beforeSha256?: string; afterSha256?: string; beforeExecutable?: boolean; afterExecutable?: boolean;
@@ -44,11 +46,6 @@ export function validBlockSelection(value: BlockSelection, paths: string[], chan
 }
 
 function lines(text = '') { return text ? text.split(/(?<=\n)/).filter(line => line.length > 0) : []; }
-
-async function sha256(text: string) {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(bytes), value => value.toString(16).padStart(2, '0')).join('');
-}
 
 // 检查区间之间的原文、行尾和完整文件摘要，防止用户勾选与预览内容无关的编号。
 export async function validFileBlocks(file: FilePreview, change: ChangedPath, selection?: BlockChoice) {

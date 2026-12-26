@@ -1,4 +1,7 @@
-import type { RoundtableOpinions, RoundtableRecord, RoundtableTarget, Task } from './types';
+import { useEffect, useMemo, useState } from 'react';
+import { proposalComparison } from './roundtable-comparison';
+import { sha256 } from './text-digest';
+import type { Evidence, RoundtableOpinions, RoundtableRecord, RoundtableTarget, Task } from './types';
 
 const roles = new Map([['architect', '架构'], ['developer', '开发'], ['tester', '测试'], ['lead', '负责人']]);
 
@@ -129,7 +132,55 @@ function Opinions({ record }: { record: RoundtableOpinions }) {
   </>;
 }
 
-export function RoundtableEvidence({ task, record, output }: { task: Task; record: RoundtableRecord; output?: string }) {
+type EvidenceProps = { task: Task; record: RoundtableRecord; item: Evidence };
+
+function ProposalComparison({ task, record, item }: EvidenceProps) {
+  const comparison = useMemo(() => proposalComparison(task, item, record), [task, item, record]);
+  const [verified, setVerified] = useState<{ digests: { text: string; expected: string }[]; valid: boolean }>();
+  // 轮询会创建新的任务对象，相同的原文与摘要可沿用本面板内的校验结果。
+  const current = verified && comparison && comparison.digests.length === verified.digests.length
+    && comparison.digests.every(({ text, expected }, i) => text === verified.digests[i].text && expected === verified.digests[i].expected);
+  useEffect(() => {
+    if (!comparison || current) return;
+    let active = true;
+    const { digests } = comparison;
+    Promise.all(digests.map(async ({ text, expected }) => await sha256(text) === expected))
+      .then(results => results.every(Boolean))
+      .catch(() => false)
+      .then(valid => {
+        if (active) setVerified({ digests, valid });
+      });
+    return () => { active = false; };
+  }, [comparison, current]);
+
+  if (comparison && !current) return <p>正在核对提案与质疑原件…</p>;
+  if (!comparison || !verified?.valid) return <p className="roundtable-warning">无法核对本轮提案与质疑，请查看下方原件及失效记录。</p>;
+  return <section className="roundtable-comparison" aria-label="按提案对照质疑">
+    <strong>按提案对照质疑</strong>
+    {record.sourceAccess && <p>末稿有来源的 {comparison.references} 条引用指向 {comparison.labels.length} 份原件
+      {!!comparison.labels.length && <>（{comparison.labels.join('、')}）</>}</p>}
+    {comparison.rows.map(row => <details key={row.proposal}>
+      <summary>{row.proposal} · {roles.get(row.role) || row.role} · 末稿 {row.finalCount}/3
+        {row.draftCount > 0 && <span className="roundtable-warning"> · 初稿待核实 {row.draftCount}</span>}
+        {row.missingCount > 0 && <span className="roundtable-warning"> · 缺项 {row.missingCount}</span>}
+      </summary>
+      <div className="roundtable-checks">
+        {row.checks.map(check => <div key={check.critique}>
+          <p><strong>{check.critique} · {roles.get(check.role) || check.role}</strong>
+            {check.state === 'DRAFT' && <span className="roundtable-warning"> · 初稿待核实</span>}
+            {check.source && <> · {check.source === 'UNKNOWN' ? '来源未知' : '来源 ' + check.source}</>}
+          </p>
+          {check.state === 'MISSING' ? <p className="roundtable-warning">未收到有效质疑</p> : <>
+            <blockquote>{check.quote}</blockquote><p>{check.test}</p>
+          </>}
+        </div>)}
+      </div>
+    </details>)}
+  </section>;
+}
+
+export function RoundtableEvidence({ task, record, item }: EvidenceProps) {
+  const output = item.output;
   const coverage = { RECORDED: '提案已记录', COMPLETE: '结构覆盖完整', INCOMPLETE: '结构有缺项' }[record.coverage];
   const pending = record.pending?.filter(issue => issue !== record.unknowns);
   // 补答即便与初稿逐字相同，也保留两次请求的原文。
@@ -143,6 +194,7 @@ export function RoundtableEvidence({ task, record, output }: { task: Task; recor
     <CorrectionSummary record={record} />
     {record.retainedInitialAnswer && <p className="roundtable-warning">补答未采用，当前展示初稿正文。请对照两次原文核对缺项。</p>}
     <ParagraphCheck record={record} />
+    {record.phase === 'SYNTHESIS' && record.comparison && <ProposalComparison task={task} item={item} record={record} />}
     <Opinions record={record} />
     {!!record.gaps?.length && <p className="roundtable-warning"><strong>缺项</strong> · {record.gaps.join('\n')}</p>}
     {!!pending?.length && <p className="roundtable-warning"><strong>待处理</strong> · {pending.join('\n')}</p>}

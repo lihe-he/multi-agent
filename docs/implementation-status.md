@@ -2,6 +2,16 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-26。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.95 圆桌按提案对照质疑与共享账本并发启动
+
+固定 API 圆桌按每份提案归并三位质疑者的意见，保留末稿、补答遗漏的初稿和缺项。实施前从同版原件重建九项索引。任务详情可展开逐项对照，引用统计按原件去重。参考 LLM Council 的标签映射与 AutoGen 的同轮消息归并。交接版本 3 的历史任务仍可按原授权派发和实施。[圆桌交接](task-dispatch-contract.md#按提案核对质疑)
+
+alpha.94 的 macOS 构建在首次并发创建共享容量账本时失败。堆栈指向身份文件检查。旧实现允许一个客户端看到空身份文件后先于创建者取得锁。alpha.95 在检查和创建身份文件前按物理目录串行启动。旧实现运行扩展后的 20 项测试有 3 项失败，修复后 Windows、Linux 各通过 20 项。两个平台都验证了三个生产核心并发启动、同一账本、原目录重开、未知预约保留、逐项核对和自然退出。[原任务](https://github.com/lihe-he/multi-agent/actions/runs/51917303786/job/160516095112) [容量契约](shared-model-capacity-contract.md#持久化升级和限制)
+
+Linux 全量 2,559 项，2,529 项通过、30 项按条件跳过，必需沙箱 25 项通过。Windows 定向打包 115 项通过。alpha.94 的 Windows 全量运行出现一次子任务写入试跑等待超时，该用例在 alpha.95 单独复跑通过。生产 Web 全量 854 项通过。两平台各通过 42 项固定响应协议检查和 8 项共享容量检查。[验证及模型记录](qa/alpha95-roundtable.json)
+
+本机 Qwen3 4B 三轮共 139 次请求。最后一轮三份补丁在原样例上各重放通过 14 项断言，严格验收通过 1/3，语义复核通过 10/28。主副完成验收。流水线首次修复重复写入相同文件，两次修复都偏离指定工具顺序。圆桌九条末稿引用指向两份原件，汇总误算原程序的 5 公里价格，补答后正文仍超出 150 字上限。当前结果仅覆盖该样例，T04、T25、T26 与 M2 退出条件仍待验收。
+
 ## alpha.94 局部采纳前核对数据库迁移
 
 对应计划书第 10.3 节及 T13、T14、T17。整合队列依据所选 SQL 的实际字节核对表、列、类型、非空要求和约束。参考 Atlas 的删表删列检查与 Squawk 的非空列规则。首轮 23 项定向用例有 12 项失败，暴露列选项识别和约束比较的缺口。改为同时解析 JSqlParser 的结构化选项与词元后，29 项 SQL 用例通过。无法完整解析时显示覆盖缺口，数据库方言、存量数据和跨脚本最终状态仍需项目验证。[核对范围](repository-integration-contract.md#sql-迁移的结构预警) [Atlas](https://github.com/ariga/atlas/blob/ac90f89ccf78be195cc9b9116ff0d6c61b2b3bd5/sql/sqlcheck/destructive/destructive.go) [Squawk](https://github.com/sbdchd/squawk/blob/9040e6c64b99e3a7df07c42977b71d5fdd33d3ef/crates/squawk_linter/src/rules/adding_not_null_field.rs) [JSqlParser](https://github.com/JSQLParser/JSqlParser/blob/e847e94bb04671b5483fbe7814d7e9802e58bccc/src/main/java/net/sf/jsqlparser/statement/create/table/ColumnOption.java)

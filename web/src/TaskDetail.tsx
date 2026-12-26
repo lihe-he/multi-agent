@@ -229,7 +229,7 @@ function EvidenceCard({ item, task, target = false }: { item: Evidence; task: Ta
       <ChevronDown size={16} className={open ? 'rotated' : ''} />
     </button>
     {invalidated && <p className="evidence-invalidated muted-text">此成果已随撤销失效，原结果保留供历史核对。当前现场需要重新验证。</p>}
-    {open && record && <RoundtableEvidence task={task} record={record} output={item.output} />}
+    {open && record && <RoundtableEvidence task={task} record={record} item={item} />}
     {open && writer && !invalidated && <VerificationTimeline task={task} writer={item} />}
     {open && <pre className="evidence-output">{item.output || '该记录未提供文本输出。'}</pre>}
   </article>;

@@ -30,11 +30,20 @@ export interface RoundtableOpinions {
   decisions?: { critique: string; reason: string; evidenceId: string }[];
   recommendation?: string; counterexample?: string; unknowns?: string;
 }
+export interface RoundtableComparison {
+  entries: {
+    proposal: string; critique: string; state: 'FINAL' | 'DRAFT' | 'MISSING'; source?: string; opinionSha256?: string;
+  }[];
+  references?: number;
+  citedSources?: string[];
+}
 export interface RoundtableRecord extends RoundtableOpinions {
   schemaVersion: 1;
   phase: 'PROPOSAL' | 'CRITIQUE' | 'SYNTHESIS';
   coverage: 'RECORDED' | 'COMPLETE' | 'INCOMPLETE';
   independentSupportStatus: 'UNVERIFIED';
+  comparison?: RoundtableComparison;
+  sourceAccess?: boolean;
   correction?: { requested: string[]; format?: 'FIELDS' | 'FULL' | 'INVALID' };
   retainedInitialAnswer?: boolean;
   paragraphCheck?: { limit: number; initialLongest?: number; finalLongest?: number };
@@ -46,6 +55,7 @@ export interface RoundtableRecord extends RoundtableOpinions {
 }
 export interface Evidence {
   id: string; kind?: string; stage?: string; version?: string; command?: string;
+  agentRunId?: string; inputVersion?: string;
   resultVersion?: string; taskExecutionId?: string; dispatchActionId?: string;
   exitCode?: number; output?: string; createdAt?: string; status?: string;
   role?: string; roundtable?: RoundtableRecord;

@@ -106,6 +106,8 @@ function roundtableAnswer(stage, prompt) {
       assessments: roundtableRoles.map(({ quote, test }, index) => ({ proposal: `P${index + 1}`, quote, test, source: 'S2' })) });
   }
   for (const item of roundtableRoles) assert.ok(prompt.includes(`${item.role} 核对了三份提案，三人读取了同一文件。`));
+  assert.ok(prompt.includes('9 条引用指向 1 份原件（S2）'));
+  assert.ok(prompt.includes('"crossChecks"'));
   if (prompt.includes('只读补证')) {
     assert.ok(prompt.includes('"corrections":{"T2"'));
     return JSON.stringify({ corrections: { T2: synthesisBody.summary } });
@@ -713,7 +715,7 @@ try {
       assert.ok(result.budget.usedCalls <= result.budget.maxCalls);
       assert.ok(result.budget.usedDevelopmentCalls <= result.budget.maxCalls - result.budget.reserveCalls);
       if (mode === 'ROUNDTABLE') {
-        assert.equal(result.roundtableHandoffVersion, 3);
+        assert.equal(result.roundtableHandoffVersion, 4);
         assert.equal(result.roundtableCorrectionVersion, 2);
         assert.equal(result.roundtableParagraphLimit, 48);
         assert.equal(calls.length - start, 21);
@@ -731,12 +733,18 @@ try {
           assert.equal(inputVersion, baseline.version);
           assert.equal(roundtable.schemaVersion, 1);
           if (roundtable.phase === 'SYNTHESIS') {
+            assert.equal(roundtable.comparison.references, 9);
+            assert.deepEqual(roundtable.comparison.citedSources, ['S2']);
+            assert.deepEqual(roundtable.comparison.entries, roundtableRoles.flatMap(({ quote, test }, proposal) =>
+              roundtableRoles.map((_, critique) => ({ proposal: `P${proposal + 1}`, critique: `C${critique + 1}`, state: 'FINAL', source: 'S2',
+                opinionSha256: createHash('sha256').update(quote.length + ':' + quote + test).digest('hex') }))));
             assert.deepEqual(roundtable.correction, { requested: ['T2'], format: 'FIELDS' });
             assert.equal(roundtable.followupCalls, 1);
             assert.deepEqual(JSON.parse(roundtable.initialOutput).answer, synthesisDraft);
             assert.deepEqual(JSON.parse(roundtable.finalOutput), { corrections: { T2: synthesisBody.summary } });
             assert.deepEqual(roundtable.paragraphCheck, { limit: 48, initialLongest: synthesisDraft.summary.length, finalLongest: synthesisBody.summary.length });
           } else {
+            assert.equal(roundtable.comparison, undefined);
             assert.equal(roundtable.correction, undefined);
             assert.equal(roundtable.followupCalls, 0);
           }
@@ -766,6 +774,7 @@ try {
         const json = name => JSON.parse(zipEntry(archive, name).toString('utf8'));
         const task = json('task.json');
         const action = json('dispatch-actions.json').find(item => item.id === task.dispatchActionId);
+        assert.equal(action.authorization.roundtableHandoffVersion, 4);
         assert.equal(action.authorization.roundtableCorrectionVersion, 2);
         const synthesis = task.evidence.find(item => item.roundtable?.phase === 'SYNTHESIS');
         assert.deepEqual(JSON.parse(synthesis.output), synthesisBody);

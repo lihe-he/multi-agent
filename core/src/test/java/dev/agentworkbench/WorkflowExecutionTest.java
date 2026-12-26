@@ -1094,7 +1094,7 @@ class WorkflowExecutionTest {
         input.put("goal", input.get("goal") + "。每段限 80 字。");
         Map<String, Object> draft = catalog.createTask(input);
         String taskId = str(draft, "id");
-        assertEquals(3, draft.get("roundtableHandoffVersion"));
+        assertEquals(4, draft.get("roundtableHandoffVersion"));
         assertEquals(80, draft.get("roundtableParagraphLimit"));
         assertEquals(2, draft.get("roundtableCorrectionVersion"));
 

@@ -63,6 +63,20 @@
 .roundtable-evidence blockquote::before { content: '“'; }
 .roundtable-evidence blockquote::after { content: '”'; }
 .roundtable-evidence .roundtable-warning { color: var(--warning); }
+.roundtable-comparison { min-width: 0; }
+.roundtable-comparison details { margin-top: 4px; border-top: 1px solid var(--border); }
+.roundtable-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+  margin: 6px 0;
+}
+.roundtable-checks > div {
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+  color: var(--text);
+}
 .roundtable-unresolved {
   display: grid;
   gap: 8px;
