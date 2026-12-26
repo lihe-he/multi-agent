@@ -1,0 +1,314 @@
+{
+  "version": "0.2.0-alpha.94",
+  "recordedAt": "2026-12-26T07:42:07.123528+00:00",
+  "sourceBase": "9be85434010fe622460c0667658b28adfafccd4b",
+  "milestoneAcceptance": false,
+  "versionCheck": "node tools/verify-version.mjs",
+  "versionTests": 4,
+  "verification": {
+    "javaInputCount": 382,
+    "java": {
+      "linux": {
+        "scope": "Linux x86_64, offline clean verify with required sandbox",
+        "tests": 2550,
+        "passed": 2520,
+        "skipped": 30,
+        "failures": 0,
+        "errors": 0,
+        "suiteCount": 165,
+        "jarSha256": "f9df6a107b26960c774aa6faec7e4ea94fc2042642c0ad1e6526fc7d018f02b4",
+        "logSha256": "29b93732bf8732a77d0a7f51d022cfc3e59997134b773a45410e44806b167f82",
+        "checkedClasses": 489,
+        "focusedSuites": {
+          "LinuxBubblewrapSandboxPolicyTest": {
+            "tests": 18,
+            "skipped": 0
+          },
+          "LinuxNativeSandboxWorkerTest": {
+            "tests": 7,
+            "skipped": 0
+          },
+          "RepositoryIntegrationBlocksTest": {
+            "tests": 19,
+            "skipped": 0
+          },
+          "RepositoryIntegrationConflictsTest": {
+            "tests": 55,
+            "skipped": 0
+          },
+          "RepositoryIntegrationQueueTest": {
+            "tests": 48,
+            "skipped": 0
+          },
+          "RepositoryIntegrationRoutesTest": {
+            "tests": 8,
+            "skipped": 0
+          },
+          "RepositoryIntegrationRuntimeTest": {
+            "tests": 30,
+            "skipped": 2
+          },
+          "ReviewFilesIntegrationTest": {
+            "tests": 5,
+            "skipped": 0
+          },
+          "SqlMigrationContractTest": {
+            "tests": 29,
+            "skipped": 0
+          },
+          "WorkbenchVersionTest": {
+            "tests": 1,
+            "skipped": 0
+          }
+        },
+        "sandboxPassed": 25,
+        "archiveReceiptSha256": "092c98164b273da68677a7196fadce3ad7fd9cf48569357ee4204a47c8e83263",
+        "inputManifestSha256": "1475a958b3ed5cf15ec7e29315b54393faa49732de7c326bcbe63f6b853247d6"
+      },
+      "win32": {
+        "scope": "Windows Java 21, clean build and packaging using -Dtest selection",
+        "tests": 113,
+        "passed": 113,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "suiteCount": 6,
+        "jarSha256": "dc776324d036608900f23b70018191c7ed6222525a89d54a41c0def8fc61d151",
+        "logSha256": "43fdf1803a990415d03d89f54d0766a65f47c5b8da0c96f1b699b093e2f7e6f8",
+        "checkedClasses": 489,
+        "focusedSuites": {
+          "RepositoryIntegrationBlocksTest": {
+            "tests": 19,
+            "skipped": 0
+          },
+          "RepositoryIntegrationConflictsTest": {
+            "tests": 55,
+            "skipped": 0
+          },
+          "RepositoryIntegrationQueueTest": {
+            "tests": 1,
+            "skipped": 0
+          },
+          "RepositoryIntegrationRoutesTest": {
+            "tests": 8,
+            "skipped": 0
+          },
+          "SqlMigrationContractTest": {
+            "tests": 29,
+            "skipped": 0
+          },
+          "WorkbenchVersionTest": {
+            "tests": 1,
+            "skipped": 0
+          }
+        },
+        "selection": "SqlMigrationContractTest,RepositoryIntegrationConflictsTest,RepositoryIntegrationBlocksTest,RepositoryIntegrationRoutesTest,RepositoryIntegrationQueueTest#partialMigrationUsesOnlySelectedSqlForReviewAndSurvivesRestart,WorkbenchVersionTest",
+        "inputManifestSha256": "f5aeeb3ab020f48f2f48d54a0720c262d2689badcc698eac6e73c016fbc84ec6"
+      }
+    },
+    "productionWeb": {
+      "command": "npm --prefix web run build + node tools/web-ui-smoke.mjs",
+      "platform": "win32",
+      "browserChannel": "chromium",
+      "stats": {
+        "startTime": "2026-12-26T05:52:37.533Z",
+        "duration": 1423266.997,
+        "expected": 844,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "receiptSha256": "e552f466d985c73151cd9effb13ed1bc2a4e9591594a3b88f9bab41c5db00abe",
+      "testAndSourceCount": 164,
+      "assets": 49,
+      "assetManifestSha256": "8581fad916ebd635a463f11cdb1ac4b9bbd97d2a1009d5660fcc4239f2262b8e",
+      "historicalImagesPreserved": 46
+    },
+    "protocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "scope": "Deterministic model protocol, local HTTP and independent Worker",
+      "linux": {
+        "version": "0.2.0-alpha.94",
+        "jarSha256": "f9df6a107b26960c774aa6faec7e4ea94fc2042642c0ad1e6526fc7d018f02b4",
+        "exitCode": 0,
+        "reportSha256": "c7c82a5edc07cc0f63d8d0f2a41fdcd3d72d818b057f44a5d51ce7c5c3575b03",
+        "lifecycleSha256": "0cf6ceeecfb6d84a16e1e900f25ba4db99b574259f2eb3df9827497a0412f772",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 72
+      },
+      "win32": {
+        "version": "0.2.0-alpha.94",
+        "jarSha256": "dc776324d036608900f23b70018191c7ed6222525a89d54a41c0def8fc61d151",
+        "exitCode": 0,
+        "reportSha256": "83c52b60125556721c51607116fdac794077c32da4e537ebf5d16f50080fa685",
+        "lifecycleSha256": "2b91b3efd4f5c53aaa2c346ac4367abca55546b6610fac7f192ce8bee63c6993",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 72
+      }
+    },
+    "repositoryIntegration": {
+      "command": "node tools/repository-integration-smoke.mjs",
+      "scriptSha256": "a24752c8b272d42e1eaa253338d4184ce88c8f39459be8be806256868ae0254b",
+      "scenario": "Production Web, released-format Jar, original independent Workers, dirty Git clone and worktree, deterministic local model protocol",
+      "semanticWarningsByValidation": [
+        [
+          "SQL_MIGRATION_REWRITTEN",
+          "SQL_TABLE_DROPPED",
+          "SQL_CONSTRAINT_ADDED",
+          "SQL_CONSTRAINT_ADDED",
+          "OPENAPI_REQUEST_SCHEMA_CHANGED",
+          "OPENAPI_RESPONSE_SCHEMA_CHANGED",
+          "ENUM_VALUES_REMOVED"
+        ],
+        [
+          "CONFIG_TYPE_CHANGED"
+        ],
+        [
+          "CONFIG_KEY_REMOVED"
+        ],
+        [
+          "SQL_MIGRATION_REWRITTEN",
+          "SQL_TABLE_DROPPED",
+          "SQL_CONSTRAINT_ADDED",
+          "SQL_CONSTRAINT_ADDED",
+          "OPENAPI_REQUEST_SCHEMA_CHANGED",
+          "OPENAPI_RESPONSE_SCHEMA_CHANGED",
+          "ENUM_VALUES_REMOVED"
+        ]
+      ],
+      "linux": {
+        "recordedAt": "2026-12-26T07:26:19.209Z",
+        "resultSha256": "9d06e18151982f3ff89137e51cbceb0f0e3bc4d6c1c755a86cd374d7ee475f31",
+        "jarSha256": "f9df6a107b26960c774aa6faec7e4ea94fc2042642c0ad1e6526fc7d018f02b4",
+        "checks": 12,
+        "modelCalls": 36,
+        "sourceCount": 302,
+        "sourceManifestSha256": "fa3e5c633ffef693d29755381c65404054e8e4586598b90a69d0406c4dd8829f",
+        "servedAssets": 19,
+        "originalIdentitiesStopped": 1025,
+        "descendantsAbsentWithoutBirth": 4,
+        "partialSqlSha256": "f0915f703668e0b2b6aa614cf489d6e0ffe2cc07749e54c85d89639f59003a73",
+        "partialDigest": "67ebea69d0110981e18491e3027ae941ce093149febc3affea3223868cd7f957",
+        "approvedInWriteOrder": [
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "4e511006f59c7d349a0c7a04f2589208416369f79bdb4df6a4e7e948cb6d7198",
+            "version": "06ae8799c4c693269db4a4818edcc55f5b53e05df899b81fa4a06bea945a2afc"
+          },
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "c45fd37bf7bbad5777287cf1334c8629c4ef049a766eb585afe84890d6240054",
+            "version": "e9e471e89a356b78d56701c8391310f2dc122d78c5c8aeecaf43379b55067df4"
+          },
+          {
+            "paths": [
+              "db/migration/V2__orders.sql",
+              "openapi.json"
+            ],
+            "selectionDigest": "5f7eb88d747b608bfa699b676e0d3d073eaf31432070173fa779253097d361a9",
+            "version": "9ba80584e0ab11a6392745f751a24d007dae330788e53f0724fec0492e1283f3"
+          }
+        ],
+        "archives": {
+          "CLONE-before-restart-delivery": "08956f64cb581d7c3de6a506c7a515d295f2be8de17fcca3703879bc576e6cb1",
+          "CLONE-after-restart-delivery": "74956dbf866addb1750780fbb31fd302df0d17ecea74941d10ac02f30f755e76",
+          "WORKTREE-before-restart-delivery": "332841b889e86b1dc4320a748249a57cdab1ec8d6b26a0c3e831e023f4c53c06",
+          "WORKTREE-after-restart-delivery": "7d2da19d26c498c72e971c684bfcd9ae6f2c871a5a6ae46574593eed61f64c41"
+        },
+        "inconclusiveIdentitiesConfirmedOnRecheck": 0
+      },
+      "win32": {
+        "recordedAt": "2026-12-26T07:36:29.629Z",
+        "resultSha256": "440e0ff16f4805d8ee35b2ed8bd815761d3438da07722d947ce21c491226281e",
+        "jarSha256": "dc776324d036608900f23b70018191c7ed6222525a89d54a41c0def8fc61d151",
+        "checks": 12,
+        "modelCalls": 36,
+        "sourceCount": 302,
+        "sourceManifestSha256": "fa3e5c633ffef693d29755381c65404054e8e4586598b90a69d0406c4dd8829f",
+        "servedAssets": 19,
+        "originalIdentitiesStopped": 2505,
+        "descendantsAbsentWithoutBirth": 1,
+        "partialSqlSha256": "f0915f703668e0b2b6aa614cf489d6e0ffe2cc07749e54c85d89639f59003a73",
+        "partialDigest": "fff49450196aea1fd8d51eb7cf2c78cce7bcab7674d792a23666f9f003017e36",
+        "approvedInWriteOrder": [
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "fc7402fb90bda5b79088ee59b1d8b0ce9d6e44358363b8a4d1feec4020dbaf01",
+            "version": "06ae8799c4c693269db4a4818edcc55f5b53e05df899b81fa4a06bea945a2afc"
+          },
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "2c2cce75045ec2f8c4f16ca067e9ce4aa915212b431149b4d8f5afe0717a8876",
+            "version": "e9e471e89a356b78d56701c8391310f2dc122d78c5c8aeecaf43379b55067df4"
+          },
+          {
+            "paths": [
+              "db/migration/V2__orders.sql",
+              "openapi.json"
+            ],
+            "selectionDigest": "f90cbbe1e77788b7a872a9824ede8efa29ac93109bb2ac8807e32f1b36ec973e",
+            "version": "9ba80584e0ab11a6392745f751a24d007dae330788e53f0724fec0492e1283f3"
+          }
+        ],
+        "archives": {
+          "CLONE-before-restart-delivery": "48d93b0c57e74baaa9864271893197e2bc4b8723c8ee2a0ce552a6a728145da0",
+          "CLONE-after-restart-delivery": "69c9353a99695a98ee2595adde9dc3cc4f99d0ca325ff96b6ac0e5040a9ddc94",
+          "WORKTREE-before-restart-delivery": "620ae0cd172619e26ce59d72853b80aec1e5b5b841abadc1f229fab4f247c8af",
+          "WORKTREE-after-restart-delivery": "f63763b61185061a604c159e690771ab6feecd12072d2df055cb12944d46f645"
+        },
+        "inconclusiveIdentitiesConfirmedOnRecheck": 4
+      }
+    },
+    "linuxDesktop": {
+      "electron": "39.2.7",
+      "electronZipSha256": "2f5285ef563dca154aa247696dddef545d3d895dd9b227ed423ea0d43737c22c",
+      "display": "Xvfb",
+      "packaged": false,
+      "nativePreviewChecks": 10,
+      "nativePreviewSha256": "f879e69a9ae4e66ea2312ef6c33aaa7d90de4c8064e95fd5514b224ab5477b74",
+      "standalone": "passed",
+      "standaloneSha256": "d7217eaf3a45238d91dfcf192d8139a0e299bfb729f7d1377769eb1255a01d66"
+    }
+  },
+  "regression": {
+    "beforeFix": {
+      "tests": 23,
+      "failures": 12,
+      "logSha256": "53376591ae75ebdd50854d6495d933ad254a6e64710e6e31523fdb01b8b9804e"
+    },
+    "sqlContractTestsAfterFix": 29,
+    "windowsClean": "Maven could not delete a fixture Git object in an existing target. The clean build ran in a fresh, hash-checked source directory.",
+    "windowsCleanFailureLogSha256": "e9c95c199b503f0f08928505710fce7ffc676577e442a8772b477868e71ae620",
+    "linuxBrowser": "Initial trial required the absent full Chrome executable. The Linux run used the installed Playwright Chromium headless shell."
+  },
+  "scopeLimits": [
+    "Windows 核心回执限列出的定向测试。Linux 跳过 30 项条件测试。实际整合与协议使用本地固定模型响应。",
+    "进程核对涵盖核心、Worker 和导出的任务后代。缺失出生时间的后代只确认导出和收尾时 PID 已不存在。",
+    "SQL 结构核对限版本化迁移声明与可识别操作，数据库历史、存量数据和跨脚本最终状态需另行验证。",
+    "Linux 桌面采用虚拟显示器和未打包应用。三端实际安装、长期运行及真实模型协作仍待验收。"
+  ],
+  "dependency": {
+    "coordinate": "com.github.jsqlparser:jsqlparser:5.4",
+    "sha256": "6e10f0b014d6a474808eeaafd639ec9092117af2d4dc083764d0b4bf6897add7",
+    "licenses": [
+      "Apache-2.0",
+      "LGPL-2.1"
+    ],
+    "tagCommit": "e847e94bb04671b5483fbe7814d7e9802e58bccc"
+  },
+  "research": [
+    "https://github.com/ariga/atlas/blob/ac90f89ccf78be195cc9b9116ff0d6c61b2b3bd5/sql/sqlcheck/destructive/destructive.go",
+    "https://github.com/sbdchd/squawk/blob/9040e6c64b99e3a7df07c42977b71d5fdd33d3ef/crates/squawk_linter/src/rules/adding_not_null_field.rs",
+    "https://github.com/JSQLParser/JSqlParser/blob/e847e94bb04671b5483fbe7814d7e9802e58bccc/src/main/java/net/sf/jsqlparser/statement/create/table/ColumnOption.java"
+  ]
+}

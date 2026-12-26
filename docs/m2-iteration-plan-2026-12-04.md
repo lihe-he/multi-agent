@@ -4,6 +4,8 @@
 
 ## 当前结论
 
+alpha.94 已验证按代码块检查 SQL 迁移的表、列和约束变化，两平台核对局部摘要、重审、写入与重启导出。第 9 项继续处理圆桌的共同来源、反例及异议归属，按实际任务回放与语义复核验收。[整合记录](qa/alpha94-repository-integration.json)
+
 alpha.93 按操作核对所选 OpenAPI 文件或代码块的请求与响应兼容方向。Windows 和 Linux 均已验证逆序失败、按块分批采纳、独立复审、重启与导出。第 9 项继续推进数据库结构预警及圆桌语义质量。[整合记录](qa/alpha93-repository-integration.json)
 
 alpha.92 已支持本机 Ollama 只读补答的 JSON Schema 及主副任务交接提示。最后一轮固定样例严格自动验收通过 3/3，语义复核通过 14/26。第 9 项仍需改进圆桌的反例计算、共同来源和异议保留，并继续验证接口及数据库结构变化。[测试记录](qa/alpha92-roundtable.json)

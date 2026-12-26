@@ -67,6 +67,9 @@ const warningLabels: Record<string, string> = {
   ENUM_DECLARATION_REMOVED: '枚举声明移除', ENUM_VALUES_REMOVED: '枚举取值变化',
   CONFIG_KEY_REMOVED: '配置项移除', CONFIG_TYPE_CHANGED: '配置类型变化',
   SQL_MIGRATION_VERSION_CONFLICT: '迁移版本冲突', SQL_MIGRATION_REMOVED: '迁移脚本移除', SQL_MIGRATION_REWRITTEN: '迁移脚本改写',
+  SQL_TABLE_DROPPED: '表移除', SQL_TABLE_TRUNCATED: '清空表', SQL_TABLE_RENAMED: '表重命名',
+  SQL_COLUMN_DROPPED: '列移除', SQL_COLUMN_RENAMED: '列重命名', SQL_COLUMN_TYPE_CHANGED: '列类型变化',
+  SQL_COLUMN_REQUIRED: '列要求非空', SQL_CONSTRAINT_ADDED: '新增或修改约束', SQL_CONSTRAINT_DROPPED: '约束移除',
 };
 const reasonLabels: Record<string, string> = {
   VALIDATION_CONTRACT_UNAVAILABLE: '原验收缺少可核对的完成约定或必要命令。请重新处理原任务，或跳过剩余成果。',

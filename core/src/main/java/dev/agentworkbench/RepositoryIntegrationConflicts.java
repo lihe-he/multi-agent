@@ -64,7 +64,7 @@ final class RepositoryIntegrationConflicts {
                 candidateDirectories.add(parentDirectory(path));
             }
         }
-        int checkedPairs = IntegrationMigrations.inspect(runtime, sourcePath, changeByPath, warnings, coverageIssues);
+        int checkedPairs = IntegrationMigrations.inspect(runtime, sourcePath, changeByPath, projected, warnings, coverageIssues);
         int contracts = 0;
         for (Map<String, Object> change : changes) {
             String path = str(change, "path");

@@ -10,6 +10,10 @@ alpha.18 的逐文件差异参考固定 OpenCode `59ed43f0b8da891f03a7333d540a7b
 
 alpha.19 的文件检查点与撤销沿用同一固定 OpenCode 和 Git 提交，22份原源码、文档与许可证重新核对字节数、SHA-256 和 Git blob。参考范围包括会话撤销边界、快照、Git 批量对象读取、index 原字节、worktree 双向关联和持久化选项；业务实现独立编写，没有复制上游实现、运行上游测试或新增运行时依赖。原 JNA、Maven 依赖和包内许可摘要继续按最终构建核对。来源及验收进度见[检查点研究](./research/checkpoints-2026-11-15.md)和[清单](./research/checkpoint-sources-2026-11-15.json)。
 
+## JSqlParser 5.4
+
+alpha.94 使用 `com.github.jsqlparser:jsqlparser:5.4` 在仓库整合预览中解析 SQL 迁移。上游同时提供 LGPL-2.1 和 Apache-2.0，工作台采用 Apache-2.0。Linux 与 Windows 核心包内的 `BOOT-INF/lib/jsqlparser-5.4.jar` 均与原发布包一致，SHA-256 为 `6e10f0b014d6a474808eeaafd639ec9092117af2d4dc083764d0b4bf6897add7`。原 JAR 清单声明许可链接，核心包的 `BOOT-INF/classes/third-party/annotations-24.0.1/LICENSE.txt` 提供 Apache-2.0 全文。[上游固定版本](https://github.com/JSQLParser/JSqlParser/tree/e847e94bb04671b5483fbe7814d7e9802e58bccc) [发布 POM](https://repo.maven.apache.org/maven2/com/github/jsqlparser/jsqlparser/5.4/jsqlparser-5.4.pom) [包内许可文本](../core/src/main/resources/third-party/annotations-24.0.1/LICENSE.txt)
+
 ## alpha.20 终端依赖
 
 实际 Java 终端使用未修改的 `org.jetbrains.pty4j:pty4j:0.13.4`、Kotlin stdlib 1.9.22 和 annotations 24.0.1；JNA 5.17.0 / SLF4J 2.0.17沿用原产品依赖。pty4j原POM声明EPL-1.0，固定研究源码使用同一许可。Web新增MIT的 `@xterm/xterm` 6.0.0和 `@xterm/addon-fit` 0.11.0；本项目使用已验证npm文件构建自己的Web产物。

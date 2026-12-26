@@ -2,6 +2,14 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-26。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.94 局部采纳前核对数据库迁移
+
+对应计划书第 10.3 节及 T13、T14、T17。整合队列依据所选 SQL 的实际字节核对表、列、类型、非空要求和约束。参考 Atlas 的删表删列检查与 Squawk 的非空列规则。首轮 23 项定向用例有 12 项失败，暴露列选项识别和约束比较的缺口。改为同时解析 JSqlParser 的结构化选项与词元后，29 项 SQL 用例通过。无法完整解析时显示覆盖缺口，数据库方言、存量数据和跨脚本最终状态仍需项目验证。[核对范围](repository-integration-contract.md#sql-迁移的结构预警) [Atlas](https://github.com/ariga/atlas/blob/ac90f89ccf78be195cc9b9116ff0d6c61b2b3bd5/sql/sqlcheck/destructive/destructive.go) [Squawk](https://github.com/sbdchd/squawk/blob/9040e6c64b99e3a7df07c42977b71d5fdd33d3ef/crates/squawk_linter/src/rules/adding_not_null_field.rs) [JSqlParser](https://github.com/JSQLParser/JSqlParser/blob/e847e94bb04671b5483fbe7814d7e9802e58bccc/src/main/java/net/sf/jsqlparser/statement/create/table/ColumnOption.java)
+
+Windows 与 Linux 均使用真实 Git、普通 JAR、独立 Worker 和生产 Web，通过 12 项整合检查及 42 项本地协议检查。单选外键时只出现脚本改写和外键预警，整份文件的确认摘要被拒绝。先采纳迁移与接口时缺少配置前提，原命令失败并停止复审。按配置块、剩余配置、迁移与接口的顺序验证后，三次写入都与独立复审版本相符。两平台共核对 8 份交付 ZIP 和重启记录。Linux 有 4 条、Windows 有 1 条后代进程记录缺少启动时间，只确认导出和收尾时对应 PID 已不存在。Windows 另有 4 条首次结论不确定的进程记录，按原 PID 和启动时间复查已退出。模型服务使用本地固定响应。
+
+Linux Java 21 全量 2,550 项，2,520 项通过、30 项按条件跳过，必需沙箱通过 25 项。Windows 清理旧测试目录时 Maven 无法删除 Git 对象，另取完整源码副本核对摘要并打包，定向通过 113 项。生产 Web 844 项全部通过，46 张历史截图保持一致。Linux 另在 Xvfb 下通过独立桌面连接及原生预览 10 项检查，安装验收另计。[验证回执](qa/alpha94-repository-integration.json)
+
 ## alpha.93 整合前核对接口请求和响应
 
 对应计划书第 10.3 节、T14 和 T32。队列将当前目标与所选文件或代码块组合后，按操作展开两侧的本地组件引用，分别判断原请求能否继续使用、旧客户端能否接收新响应。参考 oasdiff 的枚举变化规则与 OpenAPI Diff 对请求和响应的分别判断。[核对契约](repository-integration-contract.md#所选组合的语义预警) [oasdiff 请求](https://github.com/oasdiff/oasdiff/blob/c8204c4df55bc06185235b0d4be3f36d01d78e62/checker/check_request_parameter_enum_value_updated.go) [oasdiff 响应](https://github.com/oasdiff/oasdiff/blob/c8204c4df55bc06185235b0d4be3f36d01d78e62/checker/check_response_property_enum_value_added.go) [OpenAPI Diff](https://github.com/OpenAPITools/openapi-diff/blob/10f9a78c8c1abe5eee499db6f21e1f47fc96a6ec/core/src/main/java/org/openapitools/openapidiff/core/model/ChangedSchema.java#L200-L224)

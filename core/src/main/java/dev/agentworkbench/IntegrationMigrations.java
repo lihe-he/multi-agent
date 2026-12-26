@@ -10,23 +10,27 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import static dev.agentworkbench.Json.bool;
 import static dev.agentworkbench.Json.obj;
 import static dev.agentworkbench.Json.str;
+import static dev.agentworkbench.RepositoryIntegrationConflicts.warningLimit;
 
 /**
  * 比较默认 db/migration 目录中的版本化 SQL 脚本，各模块独立核对。
  */
 final class IntegrationMigrations {
     private static final Pattern VERSION = Pattern.compile("[0-9]+(?:[._][0-9]+)*");
+    private static final int MAX_SCRIPTS = 64;
+    private static final long STRUCTURE_BUDGET_NANOS = TimeUnit.SECONDS.toNanos(8);
 
     private IntegrationMigrations() {}
 
     private record Version(String directory, String number) {}
 
     static int inspect(WorkspaceRuntime runtime, String source, Map<String, Map<String, Object>> changes,
-            List<Map<String, Object>> warnings, List<Map<String, Object>> issues) {
+            Map<String, byte[]> projected, List<Map<String, Object>> warnings, List<Map<String, Object>> issues) {
         Map<String, Version> selected = new LinkedHashMap<>();
         Set<String> directories = new TreeSet<>();
         for (String path : changes.keySet()) {
@@ -57,6 +61,10 @@ final class IntegrationMigrations {
             if (version != null) byVersion.putIfAbsent(version, path);
         }
         Set<Version> reported = new HashSet<>();
+        int checked = 0;
+        int scripts = 0;
+        long started = System.nanoTime();
+        boolean exhausted = false;
         for (var entry : selected.entrySet()) {
             String path = entry.getKey();
             Version version = entry.getValue();
@@ -64,18 +72,32 @@ final class IntegrationMigrations {
             boolean exists = bool(change, "afterExists", false);
             String resource = version.directory() + " · V" + version.number();
             if (bool(change, "beforeExists", false) && (!exists || !str(change, "beforeSha256").equals(str(change, "afterSha256")))) {
+                if (warningLimit(path, warnings, issues)) break;
                 warnings.add(obj("kind", exists ? "SQL_MIGRATION_REWRITTEN" : "SQL_MIGRATION_REMOVED",
                     "path", path, "resource", resource, "beforeSha256", str(change, "beforeSha256"), "afterSha256", str(change, "afterSha256"),
                     "reason", path + (exists ? " 已修改，请核对已执行环境的迁移校验和" : " 已移除，请核对已执行环境的迁移记录")));
             }
-            if (!exists) continue;
+            if (!exists) {
+                checked++;
+                continue;
+            }
             String other = byVersion.putIfAbsent(version, path);
             if (other != null && reported.add(version)) {
+                if (warningLimit(path, warnings, issues)) break;
                 warnings.add(obj("kind", "SQL_MIGRATION_VERSION_CONFLICT", "path", path, "conflictingPath", other,
                     "resource", resource, "reason", path + " 与 " + other + " 使用同一迁移版本，请协调执行顺序"));
             }
+            // 结构核对达到上限后，仍核对其余迁移文件的版本冲突和改写。
+            if (exhausted) continue;
+            if (++scripts > MAX_SCRIPTS || System.nanoTime() - started >= STRUCTURE_BUDGET_NANOS || Thread.currentThread().isInterrupted()) {
+                String reason = scripts > MAX_SCRIPTS ? "单次最多核对 64 个迁移脚本的表结构" : "本批表结构核对时间已用尽或被中断";
+                issues.add(obj("path", path, "status", "LIMIT", "reason", reason));
+                exhausted = true;
+                continue;
+            }
+            if (SqlMigrationContract.inspect(runtime, change, projected.get(path), warnings, issues)) checked++;
         }
-        return selected.size();
+        return checked;
     }
 
     private static Version version(String path) {

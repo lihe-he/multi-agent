@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -63,12 +64,17 @@ class RepositoryIntegrationConflictsTest {
 
     @Test
     void selectedMigrationsAreComparedWithEachOtherAndRewritesAreAudited() {
+        String old = RepositoryIntegrationFiles.sha256("SELECT 1;".getBytes(StandardCharsets.UTF_8));
+        String next = RepositoryIntegrationFiles.sha256("SELECT 2;".getBytes(StandardCharsets.UTF_8));
         var result = migrations(List.of(
-            obj("path", "db/migration/V1__a.sql", "afterExists", true),
-            obj("path", "db/migration/V01.0__b.sql", "afterExists", true),
-            obj("path", "db/migration/V2__c.sql", "beforeExists", true, "beforeSha256", "old", "afterExists", true, "afterSha256", "new"),
-            obj("path", "db/migration/V3__d.sql", "beforeExists", true, "beforeSha256", "same", "afterExists", true, "afterSha256", "same"),
+            obj("path", "db/migration/V1__a.sql", "afterExists", true, "afterBlob", old, "afterSha256", old),
+            obj("path", "db/migration/V01.0__b.sql", "afterExists", true, "afterBlob", next, "afterSha256", next),
+            obj("path", "db/migration/V2__c.sql", "beforeExists", true, "beforeBlob", old, "beforeSha256", old,
+                "afterExists", true, "afterBlob", next, "afterSha256", next),
+            obj("path", "db/migration/V3__d.sql", "beforeExists", true, "beforeBlob", old, "beforeSha256", old,
+                "afterExists", true, "afterBlob", old, "afterSha256", old),
             obj("path", "reports/V3__unrelated.sql", "afterExists", true)), false);
+        assertEquals("CHECKED", map(result, "coverage").get("status"));
         assertEquals(4, map(result, "coverage").get("checkedPairs"));
         assertEquals(List.of("SQL_MIGRATION_VERSION_CONFLICT", "SQL_MIGRATION_REWRITTEN"),
             objects(result.get("warnings")).stream().map(warning -> warning.get("kind")).toList());
@@ -82,6 +88,23 @@ class RepositoryIntegrationConflictsTest {
     }
 
     @Test
+    void migrationStructureLimitStillAllowsSubsequentVersionChecks() {
+        String digest = RepositoryIntegrationFiles.sha256("SELECT 1;".getBytes(StandardCharsets.UTF_8));
+        var changes = new ArrayList<Map<String, Object>>();
+        for (int i = 1; i <= 65; i++) {
+            changes.add(obj("path", "db/migration/V" + i + "__orders.sql", "afterExists", true, "afterBlob", digest, "afterSha256", digest));
+        }
+        changes.add(obj("path", "db/migration/V065__other.sql", "afterExists", true, "afterBlob", digest, "afterSha256", digest));
+        var result = migrations(changes, false);
+        var coverage = map(result, "coverage");
+        assertEquals("INSUFFICIENT_COVERAGE", coverage.get("status"));
+        assertEquals(64, coverage.get("checkedPairs"));
+        assertEquals(1, objects(coverage.get("issues")).size());
+        assertEquals("LIMIT", objects(coverage.get("issues")).getFirst().get("status"));
+        assertEquals(List.of("SQL_MIGRATION_VERSION_CONFLICT"), kinds(objects(result.get("warnings"))));
+    }
+
+    @Test
     void unreadableMigrationIndexDoesNotClaimNoConflict() {
         String path = "db/migration/V2__insert.sql";
         assertInsufficient(migrations(List.of(obj("path", path, "afterExists", true)), true), path, "READ_FAILED");
@@ -89,6 +112,11 @@ class RepositoryIntegrationConflictsTest {
 
     private Map<String, Object> migrations(List<Map<String, Object>> changes, boolean fail) {
         WorkspaceRuntime runtime = new WorkspaceRuntime(new ObjectMapper(), directory.resolve("data").toString()) {
+            @Override public byte[] checkpointBlobBytes(String id) {
+                byte[] original = "SELECT 1;".getBytes(StandardCharsets.UTF_8);
+                return RepositoryIntegrationFiles.sha256(original).equals(id) ? original : "SELECT 2;".getBytes(StandardCharsets.UTF_8);
+            }
+
             @Override public List<String> integrationSqlFiles(String project, Set<String> directories) {
                 assertEquals(Set.of("db/migration"), directories);
                 if (fail) throw new IllegalStateException("incomplete list");

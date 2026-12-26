@@ -884,6 +884,50 @@ class RepositoryIntegrationQueueTest {
     }
 
     @Test
+    void partialMigrationUsesOnlySelectedSqlForReviewAndSurvivesRestart() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            String path = "db/migration/V5__orders.sql";
+            String original = """
+                CREATE TABLE orders (id int, buyer int);
+                CREATE TABLE stores (id int);
+                CREATE TABLE legacy (id int);
+                """;
+            Files.createDirectories(fixture.source.resolve("db/migration"));
+            Files.writeString(fixture.source.resolve(path), original);
+            git(fixture.source, "add", path);
+            git(fixture.source, "commit", "-m", "order tables");
+            String selected = original.replace("buyer int", "buyer int REFERENCES users(id)");
+            String proposed = selected.replace("CREATE TABLE legacy (id int);", "DROP TABLE legacy;");
+            String id = str(fixture.accept(fixture.changedTask(path, proposed)), "id");
+            fixture.openValidationQueue();
+            var all = fixture.queue.preview(id);
+            var blocks = objects(fixture.queue.filePreview(id, path).get("blocks"));
+            assertEquals(2, blocks.size());
+            assertEquals(List.of("SQL_MIGRATION_REWRITTEN", "SQL_TABLE_DROPPED", "SQL_CONSTRAINT_ADDED"),
+                objects(all.get("semanticWarnings")).stream().map(warning -> warning.get("kind")).toList());
+            var input = obj("expectedTargetVersion", map(map(all, "currentTarget"), "source").get("version"),
+                "paths", List.of(path), "blocks", List.of(obj("path", path, "ids", List.of(blocks.getFirst().get("id")))));
+            var preview = fixture.queue.selectionPreview(id, input);
+            var warnings = objects(preview.get("semanticWarnings"));
+            assertEquals(List.of("SQL_MIGRATION_REWRITTEN", "SQL_CONSTRAINT_ADDED"),
+                warnings.stream().map(warning -> warning.get("kind")).toList());
+            assertEquals(path + " · orders.buyer · FOREIGN_KEY", warnings.getLast().get("resource"));
+            assertEquals(sha256(selected), warnings.getLast().get("afterSha256"));
+            assertEquals("CHECKED", map(preview, "semanticCoverage").get("status"));
+            input.put("selectionDigest", all.get("selectionDigest"));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.startValidation(id, input)).status());
+            input.put("selectionDigest", preview.get("selectionDigest"));
+            var start = fixture.queue.startValidation(id, input);
+            fixture.reopen();
+            var validation = map(fixture.store.get("task", str(start, "taskId")), "integrationValidation");
+            assertEquals(preview.get("selectionDigest"), validation.get("selectionDigest"));
+            assertEquals(warnings, validation.get("semanticWarnings"));
+            assertEquals(preview.get("semanticCoverage"), validation.get("semanticCoverage"));
+            assertEquals(original, Files.readString(fixture.source.resolve(path)));
+        }
+    }
+
+    @Test
     void migrationNamesAreComparedAfterApplyingOnlySelectedChanges() throws Exception {
         try (Fixture fixture = new Fixture()) {
             String old = "db/migration/V01_02_00__products.sql";
