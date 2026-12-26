@@ -266,7 +266,11 @@ final class TeamCoordinator {
                     "dependsOn", obj("type", "array", "items", idField), "maxCalls", obj("type", "integer", "minimum", 1, "maximum", 1000)), List.of("definitionId", "title", "goal", "scope")));
             }
             if (trialDelegation || !children.isEmpty()) {
-                tools.add(tool("wait_agent", "等待自己的直接副任务，等待时不占模型容量；返回原始结果和证据，写入成果需另行采纳。", obj("subtaskId", idField), List.of("subtaskId")));
+                String description = "等待自己的直接副任务，等待时不占模型容量；返回原始结果和证据，写入成果需另行采纳。";
+                if (!children.isEmpty() && children.stream().allMatch(Session::resultDelivered)) {
+                    description += "当前全部直接副任务的结果已送达。请引用原等待结果中的 evidenceId 和 output，无需重复等待。";
+                }
+                tools.add(tool("wait_agent", description, obj("subtaskId", idField), List.of("subtaskId")));
             }
             boolean canAdopt = trialDelegation || children.stream().anyMatch(child -> "SUCCEEDED".equals(child.get("state"))
                 && AgentPermissions.has(map(child, "permissions"), "write") && !"ADOPTED".equals(child.get("integrationState")));
@@ -278,6 +282,19 @@ final class TeamCoordinator {
                 tools.add(tool("list_team_agents", "查看此根任务的实际副 Agent 状态、依赖和运行身份。", obj(), List.of()));
             }
             return tools;
+        }
+
+        /**
+         * 只有与当前副任务终态、证据、版本完全一致的回执才能确认父运行已收到结果。
+         */
+        private static boolean resultDelivered(Map<String, Object> child) {
+            if (str(child, "endedAt").isBlank() || str(child, "state").isBlank()
+                    || str(child, "evidenceId").isBlank() || str(child, "resultVersion").isBlank()) return false;
+            return objects(child.get("waitReceipts")).stream().anyMatch(receipt ->
+                !str(receipt, "requestId").isBlank() && !str(receipt, "toolCallId").isBlank()
+                    && str(child, "state").equals(str(receipt, "agentState"))
+                    && str(child, "resultVersion").equals(str(receipt, "resultVersion"))
+                    && str(child, "evidenceId").equals(str(receipt, "evidenceId")));
         }
 
         private Map<String, Object> tool(String name, String description, Map<String, Object> properties, List<String> required) {

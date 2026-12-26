@@ -1352,7 +1352,7 @@ public class WorkspaceRuntime {
         Map<String, Map<String, Object>> mcpByAlias = new HashMap<>();
         for (Map<String, Object> binding : mcpBindings) mcpByAlias.put(str(binding, "alias", ""), binding);
         int requestRound = 0, responseTurns = 0, turnsSinceCompaction = 0;
-        boolean continuedForCheck = false;
+        CompletionFollowup followup = null;
         boolean mcpBusinessError = false;
         SelectionSize selectedSize = new SelectionSize();
         LinkedHashSet<String> sourceRequestIds = new LinkedHashSet<>();
@@ -1434,6 +1434,9 @@ public class WorkspaceRuntime {
                         }
                     }
                     Map<String, Object> payload = object("model", model, "messages", messages, "tools", tools, "tool_choice", "auto");
+                    if (followup != null && !followup.responseFormat().isEmpty()) {
+                        payload.put("response_format", followup.responseFormat());
+                    }
                     body = apiExchange(url, key, payload, ++requestRound, cancelled, log, acquireCall, observedUsage, Map.of(), selectedSize);
                 }
                 List<Map<String, Object>> choices = (List<Map<String, Object>>) body.get("choices");
@@ -1456,11 +1459,11 @@ public class WorkspaceRuntime {
                     Map<String, Object> decision = acquireCall instanceof ModelCallObserver observer && observer.hasCompletionCheck()
                         ? observer.completionCheck(answer) : Map.of();
                     if (!decision.isEmpty()) {
-                        if (continuedForCheck || !decision.keySet().equals(Set.of("followupPrompt"))
-                                || !(decision.get("followupPrompt") instanceof String followup) || followup.isBlank()) {
+                        var next = CompletionFollowup.parse(decision);
+                        if (followup != null || next == null || (!next.responseFormat().isEmpty() && !localOllama(route))) {
                             return result(-1, "当前运行只允许一次有效的只读核查", "FAILED");
                         }
-                        continuedForCheck = true;
+                        followup = next;
                         readOnly = true;
                         session = readOnlyContinuationSession(session);
                         definitions = toolDefinitions(true, List.of(), readScope, writeScope);
@@ -1472,7 +1475,7 @@ public class WorkspaceRuntime {
                             });
                         }
                         mcpByAlias.clear();
-                        messages.add(object("role", "user", "content", "接下来只允许读取和检索原授权范围内的资料，禁止修改、命令、团队委派和外部 MCP。\n" + followup));
+                        messages.add(object("role", "user", "content", "接下来只允许读取和检索原授权范围内的资料，禁止修改、命令、团队委派和外部 MCP。\n" + followup.prompt()));
                         continue;
                     }
                     Map<String, Object> result = result(0, answer, "SUCCEEDED");
@@ -2102,7 +2105,7 @@ public class WorkspaceRuntime {
         return object("type", "function", "function", object("name", name, "description", description, "parameters", object("type", "object", "properties", properties, "required", required, "additionalProperties", false)));
     }
 
-    private URI endpoint(String base) {
+    private static URI endpoint(String base) {
         if (base.isBlank()) throw new IllegalArgumentException("请配置 API 地址，例如 https://api.openai.com/v1");
         URI uri;
         try { uri = URI.create(base.replaceAll("/+$", "") + (base.replaceAll("/+$", "").endsWith("/chat/completions") ? "" : "/chat/completions")); }
@@ -2113,7 +2116,19 @@ public class WorkspaceRuntime {
         return uri;
     }
 
-    private boolean isLoopback(URI uri) { return List.of("127.0.0.1", "localhost", "[::1]", "::1").contains(uri.getHost()); }
+    /**
+     * 仅显式选择本机 Ollama 的 API 路由使用圆桌补答结构约束。
+     */
+    public static boolean localOllama(Map<String, Object> route) {
+        if (!"API".equals(route.get("engine")) || !"Ollama".equalsIgnoreCase(str(route, "provider", ""))) return false;
+        try {
+            return isLoopback(endpoint(str(route, "baseUrl", "")));
+        } catch (IllegalArgumentException invalidAddress) {
+            return false;
+        }
+    }
+
+    private static boolean isLoopback(URI uri) { return List.of("127.0.0.1", "localhost", "[::1]", "::1").contains(uri.getHost()); }
 
     Path projectRoot(String path) {
         try {

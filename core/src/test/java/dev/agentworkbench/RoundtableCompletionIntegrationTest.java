@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  * 独立 Worker 通过本地 HTTP 接口补证，按真实派发逐笔核对原件、工具权限和根预算。
  */
 class RoundtableCompletionIntegrationTest {
-    private enum Scenario { READ_AND_CORRECT, INCOMPLETE_SYNTHESIS, NO_DEVELOPMENT_BUDGET, SHORTEN_PROPOSAL, CORRECT_QUOTE, SHORTEN_TEXT }
+    private enum Scenario { READ_AND_CORRECT, INCOMPLETE_SYNTHESIS, NO_DEVELOPMENT_BUDGET, SHORTEN_PROPOSAL, CORRECT_QUOTE, SHORTEN_TEXT, LOCAL_SCHEMA }
 
     private static final String FIXTURE_KEY = "roundtable-fixture-key";
     private static final String CUSTOM_ANSWER = "{\"answer\":\"保留结尾\",\"note\":\"" + FIXTURE_KEY + "\"}";
@@ -89,6 +89,22 @@ class RoundtableCompletionIntegrationTest {
         assertEquals(evidence(task, "proposal-developer").get("id"), entries.get(1).get("evidenceId"));
         assertEquals("保留结尾", entries.get(1).get("quote"));
         assertEquals("逐字比对 [REDACTED]", entries.get(1).get("test"));
+    }
+
+    @Test
+    void localSchemaConstrainsOnlyTheCorrectionAndPreservesTheOriginalReadOnlyRun() throws Exception {
+        var task = execute(Scenario.LOCAL_SCHEMA, 24);
+        assertEquals("AWAITING_ACCEPTANCE", task.get("state"), str(task, "error"));
+        assertCharges(task, 9);
+        var action = store.get("dispatchAction", str(task, "dispatchActionId"));
+        assertEquals(3, map(action, "authorization").get("roundtableCorrectionVersion"));
+        var item = evidence(task, "critique-architect");
+        assertRequests(item, 1);
+        var record = map(item, "roundtable");
+        assertEquals("COMPLETE", record.get("coverage"));
+        assertEquals(obj("requested", List.of("T2"), "format", "FIELDS"), record.get("correction"));
+        assertEquals(obj("file", "sample", "bytes", 6, "verified", false, "analysis", "保留原始文件字节"),
+            mapper.readValue(str(item, "output"), new TypeReference<Map<String, Object>>() { }));
     }
 
     @Test
@@ -246,17 +262,18 @@ class RoundtableCompletionIntegrationTest {
         server.createContext("/v1/chat/completions", exchange -> respond(exchange, scenario));
         server.start();
         var route = catalog.saveRoute(obj("name", "Roundtable API", "engine", "API", "model", "fixture", "apiKey", FIXTURE_KEY,
+            "provider", scenario == Scenario.LOCAL_SCHEMA ? "Ollama" : "fixture",
             "baseUrl", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1"));
         var project = catalog.importProject(obj("name", "Roundtable", "path", source.toString()));
         String goal = "保留 sample.txt 的原始字节";
-        boolean limited = scenario == Scenario.SHORTEN_PROPOSAL || scenario == Scenario.SHORTEN_TEXT;
+        boolean limited = scenario == Scenario.SHORTEN_PROPOSAL || scenario == Scenario.SHORTEN_TEXT || scenario == Scenario.LOCAL_SCHEMA;
         if (limited) goal += "。每段限 20 字。";
         var task = catalog.createTask(obj("projectId", project.get("id"), "routeId", route.get("id"), "mode", "ROUNDTABLE",
             "title", "核对文件内容", "goal", goal, "budget", obj("maxCalls", maxCalls, "reserveCalls", 1),
             "collaboration", obj("enabled", scenario == Scenario.INCOMPLETE_SYNTHESIS),
             "contract", obj("scope", List.of("sample.txt"), "acceptance", List.of("字节完全一致"), "commands", List.of("node verify.mjs"))));
         assertEquals(3, task.get("roundtableHandoffVersion"));
-        assertEquals(2, task.get("roundtableCorrectionVersion"));
+        assertEquals(scenario == Scenario.LOCAL_SCHEMA ? 3 : 2, task.get("roundtableCorrectionVersion"));
         assertEquals(limited, task.containsKey("roundtableParagraphLimit"));
         String taskId = str(task, "id");
         engine.action(taskId, "approve", obj());
@@ -311,7 +328,20 @@ class RoundtableCompletionIntegrationTest {
             assertTrue(Set.of("list_files", "read_file", "inspect_file", "search_files").containsAll(tools), tools.toString());
             if ("user".equals(messages.getLast().get("role"))) followups.add(str(messages.getLast(), "content"));
         }
-        if (scenario == Scenario.SHORTEN_TEXT) {
+        boolean constrained = scenario == Scenario.LOCAL_SCHEMA && stage.equals("critique-architect") && sequence == 2;
+        assertEquals(constrained, payload.containsKey("response_format"));
+        if (constrained) {
+            var format = map(payload, "response_format");
+            assertEquals("json_schema", format.get("type"));
+            var schema = map(map(format, "json_schema"), "schema");
+            assertEquals(List.of("corrections"), schema.get("required"));
+            assertEquals(false, schema.get("additionalProperties"));
+            var fields = map(map(schema, "properties"), "corrections");
+            assertEquals(List.of("T2"), fields.get("required"));
+            assertEquals(false, fields.get("additionalProperties"));
+            assertEquals(obj("T2", obj("type", "string", "minLength", 1)), fields.get("properties"));
+        }
+        if (scenario == Scenario.SHORTEN_TEXT || scenario == Scenario.LOCAL_SCHEMA) {
             if ("critique-architect".equals(stage)) {
                 if (sequence == 1) {
                     var body = obj("file", "sample", "bytes", 6, "verified", false, "analysis", "文件原文".repeat(6));

@@ -73,15 +73,17 @@ final class RoundtableCompletion {
 
     String instructions() {
         String rules = switch (phase) {
-            case "PROPOSAL" -> "先在分析文字中写可直接实现的改法。若涉及分支，写成‘条件成立时返回…，否则返回…’，填完整表达式。"
-                + "再从原始资料中找一个与失败样例预期不同的输入，代入新表达式核对，说明原实现出错的条件和依据。资料缺失时列为待验证项。\n";
+            case "PROPOSAL" -> "先从原始资料选出预期不同的两项用例。涉及边界时，取边界本身及越界的第一项。"
+                + "正文先写覆盖所有分支的完整修改表达式，再写两项输入、各自代入改法的结果和原始依据。"
+                + "逐一核对，预测与任一预期不符时先修正方案。资料缺失时列为待验证项。\n";
             case "CRITIQUE", "SYNTHESIS" -> handoff.sharedSourceReminder() + envelopeInstructions();
             default -> "";
         };
         rules += "若目标指定 JSON 字段，先逐个填写原始事实和判断，严格遵循指定顺序和类型。原程序的实际值与是否通过只取修改前的结果。"
             + "最后在指定的文字字段内写建议与预测，保持原始字段不变。\n";
         if (paragraphLimit > 0) {
-            rules += "正文每段最多 " + paragraphLimit + " 字，含空格和标点。JSON 中的文本值分别计长。只写关键判断，省去重复推导。\n";
+            rules += "正文每段最多 " + paragraphLimit + " 字，含空格和标点。JSON 中的文本值分别计长。"
+                + "正文开头直接写本阶段结论。已有数值字段、逐项意见中的细节可以省略。\n";
         }
         return rules + "本轮只读。建议尚未运行，推演只写预期，声称已验证须有同版执行回执。\n";
     }
@@ -128,7 +130,7 @@ final class RoundtableCompletion {
             pending.add("开发额度已用尽，保留当前答复和缺项，待核实");
             return Map.of();
         }
-        if (correctionVersion == 1 || correctionVersion == 2) {
+        if (correctionVersion >= 1 && correctionVersion <= 3) {
             int shortenTo = longest != null && longest > paragraphLimit ? paragraphLimit : 0;
             correction = RoundtableCorrection.prepare(phase, output, parsed, shortenTo, correctionVersion);
         }
@@ -136,6 +138,10 @@ final class RoundtableCompletion {
         feedback = correction == null || !correction.targeted()
             ? "本轮仅一次只读补证。保留已有效的意见，修正以下缺项后按原格式交回完整答复。\n" + problems + "\n" + instructions()
             : "本轮仅一次只读补证。只补以下缺项。\n" + problems + "\n" + correction.instructions(paragraphLimit);
+        if (correctionVersion == 3 && correction != null) {
+            var fields = correction.structuredFields();
+            if (!fields.isEmpty()) return obj("followupPrompt", feedback, "correctionFields", fields);
+        }
         return obj("followupPrompt", feedback);
     }
 

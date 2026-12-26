@@ -239,6 +239,21 @@ class RoundtableHandoffTest {
     }
 
     @Test
+    void onlyPinnedSchemaTasksConstrainCorrectionsWithKnownValueTypes() {
+        var handoff = bind("CRITIQUE", proposals(), true);
+        for (int version : List.of(0, 1, 2, 3, 4)) {
+            var check = new RoundtableCompletion("CRITIQUE", handoff, 0, version);
+            var decision = check.check(incompleteCritique(), "first", 1, Map.of());
+            assertEquals(version == 3, decision.containsKey("correctionFields"));
+            if (version == 3) assertEquals(List.of("P2"), decision.get("correctionFields"));
+        }
+        var plain = new RoundtableCompletion("PROPOSAL", bind("PROPOSAL", List.of(), true), 2, 3);
+        assertFalse(plain.check("需要精简", "first", 1, Map.of()).containsKey("correctionFields"));
+        var missing = new RoundtableCompletion("CRITIQUE", handoff, 0, 3);
+        assertFalse(missing.check("{\"roundtable\":\"CRITIQUE\",\"assessments\":[]}", "first", 1, Map.of()).containsKey("correctionFields"));
+    }
+
+    @Test
     void textSlotsFollowValueOrderThroughArraysAndRetainFactsWhenFillingACritique() {
         String draft = incompleteCritique().replace("\"text\":\"依据\"",
             "\"text\":[\"依据\",null,{\"T2\":\"重复原文\"},[false,\"重复原文\"]]");

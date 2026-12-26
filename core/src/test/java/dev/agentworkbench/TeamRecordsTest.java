@@ -188,6 +188,42 @@ class TeamRecordsTest {
     }
 
     @Test
+    void waitAdviceRequiresCurrentReceiptsForEveryDirectChild() throws Exception {
+        try (var store = new ExecutionStore(new ObjectMapper(), directory.toString()); var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            WorkbenchCatalog catalog = catalog(store);
+            var root = root(store, catalog, 6, 24, 3);
+            String taskId = str(map(root, "task"), "id");
+            String runId = str(map(root, "run"), "id");
+            var coordinator = new TeamCoordinator(store, catalog, mock(WorkspaceRuntime.class), new ResourceManager(),
+                new ObjectMapper(), null, workers, recordWorker());
+            var session = coordinator.session(taskId, runId, "workspace", map(store.get("task", taskId), "routeSnapshot"), () -> false);
+            var child = completedChild(store, root);
+            assertFalse(waitDescription(session).contains("已送达"));
+            String request = store.beginModelRequest(taskId, runId, false, obj());
+            store.finishModelRequest(request, obj("state", "SUCCEEDED"));
+            var receipt = store.recordSubtaskWait(taskId, runId, str(child, "id"), request, "wait");
+            assertTrue(waitDescription(session).contains("已送达"));
+            assertEquals(receipt, store.recordSubtaskWait(taskId, runId, str(child, "id"), request, "wait"));
+            var current = store.subtask(taskId, str(child, "id"));
+            for (String field : List.of("resultVersion", "evidenceId", "agentState", "requestId", "toolCallId")) {
+                var changed = store.subtask(taskId, str(child, "id"));
+                objects(changed.get("waitReceipts")).getFirst().put(field, "");
+                store.put("subtask", changed);
+                assertFalse(waitDescription(session).contains("已送达"), field);
+                store.put("subtask", current);
+            }
+            store.enqueueSubtask(taskId, runId, request, "new-child", request("agent-research"));
+            assertFalse(waitDescription(session).contains("已送达"));
+        }
+    }
+
+    private String waitDescription(TeamCoordinator.Session session) {
+        return session.definitions().stream().map(tool -> map(tool, "function"))
+            .filter(tool -> "wait_agent".equals(tool.get("name")))
+            .map(tool -> str(tool, "description")).findFirst().orElseThrow();
+    }
+
+    @Test
     void failedEnqueueRollsBackChildRunAndCumulativeRootCounter() throws Exception {
         String taskId;
         try (var store = new ExecutionStore(new ObjectMapper(), directory.toString())) {

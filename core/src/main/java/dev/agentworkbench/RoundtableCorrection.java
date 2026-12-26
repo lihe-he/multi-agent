@@ -27,7 +27,7 @@ final class RoundtableCorrection {
         this.phase = phase;
         this.originalAnswer = originalAnswer;
         this.originalFields = draft.fields();
-        this.revision = version == 2 ? RoundtableTextRevision.from(draft, originalAnswer, limit) : null;
+        this.revision = version == 2 || version == 3 ? RoundtableTextRevision.from(draft, originalAnswer, limit) : null;
     }
 
     static RoundtableCorrection prepare(String phase, String raw, RoundtableAnswer draft, int limit, int version) {
@@ -73,6 +73,14 @@ final class RoundtableCorrection {
         return !requested.isEmpty();
     }
 
+    /**
+     * 缺失的完整正文可以是文本或任意对象，保留原始作答方式。
+     */
+    List<String> structuredFields() {
+        if (requested.containsKey("answer")) return List.of();
+        return List.copyOf(requested.keySet());
+    }
+
     boolean retainInitialAnswer() {
         return revision != null && "INVALID".equals(format);
     }
@@ -87,7 +95,17 @@ final class RoundtableCorrection {
         if (requestsText()) {
             String scope = "PROPOSAL".equals(phase) ? "提案正文" : "answer 内";
             prompt += "\n按初稿" + scope + "的文本值出现顺序从 T1 编号，包含短文本，跳过键名、数字、布尔值和 null。"
-                + "每项用一句话保留改法与关键依据，省略已在其他字段出现的推导。只返回示例中的键，最后一个右花括号后结束。";
+                + "直接写精简后的结论，保留原条件、完整表达式和关键依据。不要描述精简过程。只返回示例中的键。";
+            prompt += switch (phase) {
+                case "PROPOSAL" -> "先写完整改法，再用两项预期不同的输入复算。保留越过边界的分支及原始依据。";
+                case "CRITIQUE" -> "先点名提案编号、冲突的用例和预期。共用资料用来源编号概括，说明同源只计一次。";
+                case "SYNTHESIS" -> "先写最终建议和仍有争议的条件。各方理由和反证已在独立字段，正文省去重复细节。";
+                default -> "";
+            };
+            if (limit >= 30) {
+                prompt += "每个待精简的文本尽量在 " + (limit * 2 / 3) + " 字内用两句写完，最多 " + limit
+                    + " 字。删去原程序的重复描述，保留完整语句。";
+            }
         }
         if (requested.containsKey("answer") && limit > 0) prompt += "\n正文每段最多 " + limit + " 字，保留事实、字段及类型。";
         if (requested.keySet().stream().anyMatch(PROPOSALS::contains)) {

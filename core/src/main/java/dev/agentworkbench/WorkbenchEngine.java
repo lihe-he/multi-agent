@@ -2213,8 +2213,12 @@ public class WorkbenchEngine {
                 text.append("\n已完成阶段交接资料：").append(promptJson(handoffs, redact));
             }
         }
+        if ("INVESTIGATE".equals(kind) && bool(stage, "readOnly", true)) {
+            text.append("本阶段只交接调查结论、来源和待核实项。收到副任务结果后，按目标引用原始证据编号和原文。")
+                .append("所需资料已齐时直接结束调查。将建议标明为待实施，文件修改及复验由后续阶段执行。\n");
+        }
         if ("DESIGN".equals(kind)) {
-            text.append("方案交接须给出可实施的修改建议。在指定正文中说明原始依据和出错条件，给出修正后的完整分支或表达式。")
+            text.append("方案交接须给出可实施的修改建议。在指定正文的第一句给出修正后的完整分支或表达式，再说明原始依据和出错条件。")
                 .append("有原始用例时选预期不同的两个输入，分别代入修正后的表达式，明确每个分支的计算依据。")
                 .append("若输入跨越边界，请同时核对边界本身和越过边界后的第一个输入。建议的计算结果与任一预期不符时先修正方案。\n");
         }

@@ -2,6 +2,7 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.runtime.AgentToolSession;
+import dev.agentworkbench.runtime.CompletionFollowup;
 import dev.agentworkbench.runtime.ModelCallObserver;
 import dev.agentworkbench.runtime.NativeCliReceipt;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
@@ -535,8 +536,7 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
                     }
                     Map<String, Object> decision = observer.completionCheck(output);
                     if (!decision.isEmpty()) {
-                        if (readOnlyContinuation || !decision.keySet().equals(Set.of("followupPrompt"))
-                                || !(decision.get("followupPrompt") instanceof String followup) || followup.isBlank()) {
+                        if (readOnlyContinuation || CompletionFollowup.parse(decision) == null) {
                             throw new ApiException(409, "当前运行只允许一次有效的只读核查");
                         }
                         readOnlyContinuation = true;
