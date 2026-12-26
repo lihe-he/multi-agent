@@ -129,7 +129,7 @@ class RoundtableHandoffTest {
 
     @Test
     void targetedCorrectionRechecksTheMissingSourceAndPreservesTheExactUserAnswer() {
-        var check = new RoundtableCompletion("CRITIQUE", bind("CRITIQUE", proposals(), true), 12, true);
+        var check = new RoundtableCompletion("CRITIQUE", bind("CRITIQUE", proposals(), true), 12, 1);
         var prompt = check.check(incompleteCritique(), "initial", 1, Map.of());
         assertTrue(prompt.toString().contains("\"corrections\":{\"P2\""));
         assertFalse(prompt.toString().contains("原文P1"));
@@ -161,7 +161,7 @@ class RoundtableHandoffTest {
         "{\"corrections\":{\"P2\":{\"quote\":\"原文P1\",\"test\":\"检验\",\"source\":\"UNKNOWN\"}}}"
     })
     void malformedOrMisattributedCorrectionsNeverCompleteTheCritique(String raw) {
-        var check = new RoundtableCompletion("CRITIQUE", bind("CRITIQUE", proposals(), true), 0, true);
+        var check = new RoundtableCompletion("CRITIQUE", bind("CRITIQUE", proposals(), true), 0, 1);
         check.check(incompleteCritique(), "first", 1, Map.of());
         assertTrue(check.check(raw, "second", 2, Map.of()).isEmpty());
         var item = obj("status", "PASSED");
@@ -177,7 +177,7 @@ class RoundtableHandoffTest {
 
     @Test
     void invalidCorrectedBodyExposesOnlyTheActualReplyAndKeepsIndependentEvidenceBindings() {
-        var check = new RoundtableCompletion("CRITIQUE", bind("CRITIQUE", proposals(), true), 1, true);
+        var check = new RoundtableCompletion("CRITIQUE", bind("CRITIQUE", proposals(), true), 1, 1);
         var prompt = check.check(incompleteCritique(), "first", 1, Map.of());
         assertTrue(prompt.toString().contains("正文最长一段有 2 字"));
         String raw = """
@@ -197,7 +197,7 @@ class RoundtableHandoffTest {
 
     @Test
     void shortenedSynthesisCanFillOneDecisionAndUnknownsTogether() {
-        var check = new RoundtableCompletion("SYNTHESIS", bind("SYNTHESIS", withCritiques(proposals()), true), 3, true);
+        var check = new RoundtableCompletion("SYNTHESIS", bind("SYNTHESIS", withCritiques(proposals()), true), 3, 1);
         String draft = """
             {"roundtable":"SYNTHESIS","answer":"正文需要精简","decisions":[
               {"critique":"C1","reason":"确认来源"},{"critique":"C3","reason":"等待验证"}],
@@ -222,7 +222,7 @@ class RoundtableHandoffTest {
     void interruptedCorrectionAndLegacyRepliesNeverMergeByOmission() {
         var handoff = bind("CRITIQUE", proposals(), true);
         for (boolean enabled : List.of(false, true)) {
-            var check = new RoundtableCompletion("CRITIQUE", handoff, 0, enabled);
+            var check = new RoundtableCompletion("CRITIQUE", handoff, 0, enabled ? 1 : 0);
             check.check(incompleteCritique(), "first", 1, Map.of());
             var item = obj("status", "CANCELLED", "output", "已取消");
             check.attach(item, Map.of(), 2, observer);
@@ -234,8 +234,123 @@ class RoundtableHandoffTest {
             assertEquals("INCOMPLETE", record.get("coverage"));
         }
         String duplicate = incompleteCritique().replace("\"P2\"", "\"P1\"");
-        var check = new RoundtableCompletion("CRITIQUE", handoff, 0, true);
+        var check = new RoundtableCompletion("CRITIQUE", handoff, 0, 1);
         assertTrue(check.check(duplicate, "first", 1, Map.of()).toString().contains("完整答复"));
+    }
+
+    @Test
+    void textSlotsFollowValueOrderThroughArraysAndRetainFactsWhenFillingACritique() {
+        String draft = incompleteCritique().replace("\"text\":\"依据\"",
+            "\"text\":[\"依据\",null,{\"T2\":\"重复原文\"},[false,\"重复原文\"]]");
+        var check = new RoundtableCompletion("CRITIQUE", bind("CRITIQUE", proposals(), true), 2, 2);
+        var prompt = check.check(draft, "first", 1, Map.of()).toString();
+        assertTrue(prompt.contains("\"T2\""));
+        assertTrue(prompt.contains("\"T3\""));
+        assertFalse(prompt.contains("重复原文"));
+        assertFalse(prompt.contains("1.123456"));
+        String raw = """
+            {"corrections":{"T3":"乙🌱","P2":{"quote":"原文P2","test":"再核对","source":"UNKNOWN"},"T2":"甲"}}
+            """;
+        assertTrue(check.check(raw, "second", 2, Map.of()).isEmpty());
+        var item = obj("status", "PASSED");
+        check.attach(item, Map.of(), 2, observer);
+        var record = map(item, "roundtable");
+        assertEquals(obj("requested", List.of("T2", "T3", "P2"), "format", "FIELDS"), record.get("correction"));
+        assertEquals("{\"z\":false,\"a\":1.123456789012345678901,\"text\":[\"依据\",null,{\"T2\":\"甲\"},[false,\"乙🌱\"]]}", item.get("output"));
+        assertEquals(raw, record.get("finalOutput"));
+        assertEquals("COMPLETE", record.get("coverage"));
+        assertEquals(obj("limit", 2, "initialLongest", 4, "finalLongest", 2), record.get("paragraphCheck"));
+        assertEquals("id-P2", objects(record.get("assessments")).get(1).get("evidenceId"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{\"corrections\":{}}", "{\"corrections\":{\"T1\":\"错\",\"T2\":\"好\"}}",
+        "{\"corrections\":{\"T2\":null}}", "{\"corrections\":{\"T2\":\" \"}}", "{\"corrections\":{\"T2\":false}}",
+        "{\"corrections\":{\"T2\":\"甲\",\"T2\":\"乙\"}}", "{\"corrections\":{\"T2\":\"乙\"},\"value\":0}",
+        "{\"corrections\":{\"answer\":\"摘要\"}}", "{\"corrections\":{\"T2\":\"好\"}}{}", "摘要",
+        "[\"甲\",12,true,null,\"乙\"]", "[\"甲\",16,false,null,\"乙\"]", "[\"改\",12,false,null,\"乙\"]",
+        "[\"甲\",12,false,0,\"乙\"]", "[\"甲\",12,false,null]", "[\"甲\",12,false,null,{}]",
+        "[\"甲\",12,false,null,\"乙\",0]"
+    })
+    void invalidRevisionsKeepTheProposalInsteadOfPublishingTheRejectedAnswer(String raw) {
+        String draft = "[\"甲\",12,false,null,\"需要精简\"]";
+        var check = new RoundtableCompletion("PROPOSAL", bind("PROPOSAL", List.of(), true), 2, 2);
+        assertTrue(check.check(draft, "first", 1, Map.of()).toString().contains("\"T2\""));
+        assertTrue(check.check(raw, "second", 2, Map.of()).isEmpty());
+        var item = obj("status", "PASSED");
+        check.attach(item, Map.of(), 2, observer);
+        var record = map(item, "roundtable");
+        assertEquals(draft, item.get("output"));
+        assertEquals(true, record.get("retainedInitialAnswer"));
+        assertEquals(obj("requested", List.of("T2"), "format", "INVALID"), record.get("correction"));
+        assertEquals(raw, record.get("finalOutput"));
+        assertEquals("INCOMPLETE", record.get("coverage"));
+        assertFalse(map(record, "paragraphCheck").containsKey("finalLongest"));
+    }
+
+    @Test
+    void fullProposalCanReorderKeysButMayChangeOnlyLongText() {
+        var check = new RoundtableCompletion("PROPOSAL", bind("PROPOSAL", List.of(), true), 2, 2);
+        String draft = "{\"value\":12,\"parts\":[\"甲\",false,\"需要精简\"]}";
+        String reply = "{\"parts\":[\"甲\",false,\"改好\"],\"value\":12}";
+        check.check(draft, "first", 1, Map.of());
+        check.check(reply, "second", 2, Map.of());
+        var item = obj("status", "PASSED");
+        check.attach(item, Map.of(), 2, observer);
+        var record = map(item, "roundtable");
+        assertEquals(reply, item.get("output"));
+        assertEquals("RECORDED", record.get("coverage"));
+        assertEquals(obj("requested", List.of("T2"), "format", "FULL"), record.get("correction"));
+    }
+
+    @Test
+    void fullCritiqueCannotOverwriteAVerifiedBodyWhenOnlyTheOpinionIsMissing() {
+        var check = new RoundtableCompletion("CRITIQUE", bind("CRITIQUE", proposals(), true), 0, 2);
+        check.check(incompleteCritique(), "first", 1, Map.of());
+        String changed = incompleteCritique().replace("false", "true").replace("S2", "UNKNOWN");
+        check.check(changed, "second", 2, Map.of());
+        var item = obj("status", "PASSED");
+        check.attach(item, Map.of(), 2, observer);
+        var record = map(item, "roundtable");
+        assertEquals("{\"z\":false,\"a\":1.123456789012345678901,\"text\":\"依据\"}", item.get("output"));
+        assertEquals("INCOMPLETE", record.get("coverage"));
+        assertEquals(changed, record.get("finalOutput"));
+        assertEquals(2, objects(map(record, "unresolvedDraft").get("assessments")).size());
+    }
+
+    @Test
+    void encodedSynthesisRetainsItsArrayAndRecordsRemainingLengthViolation() {
+        var check = new RoundtableCompletion("SYNTHESIS", bind("SYNTHESIS", withCritiques(proposals()), true), 2, 2);
+        String draft = RetrievalLedger.json(obj("roundtable", "SYNTHESIS", "answer", "[42,\"需要精简\",null]",
+            "decisions", List.of(obj("critique", "C1", "reason", "核对"), obj("critique", "C3", "reason", "核对")),
+            "recommendation", "保留", "counterexample", "空文件", "unknowns", "换行"));
+        check.check(draft, "first", 1, Map.of());
+        assertTrue(check.check("{\"corrections\":{\"T1\":\"仍超长\",\"C2\":\"重测\"}}", "second", 2, Map.of()).isEmpty());
+        var item = obj("status", "PASSED");
+        check.attach(item, Map.of(), 2, observer);
+        var record = map(item, "roundtable");
+        assertEquals("[42,\"仍超长\",null]", item.get("output"));
+        assertEquals("INCOMPLETE", record.get("coverage"));
+        assertEquals(obj("requested", List.of("T1", "C2"), "format", "FIELDS"), record.get("correction"));
+        assertEquals(3, objects(record.get("decisions")).size());
+        assertEquals(obj("limit", 2, "initialLongest", 4, "finalLongest", 3), record.get("paragraphCheck"));
+    }
+
+    @Test
+    void reservedProposalKeysAndLargeRevisionsUseFullAnswersWithOriginalValuesProtected() {
+        for (String draft : List.of("{\"corrections\":{\"T1\":\"过长\"},\"value\":42}",
+                "[42," + "\"过长\",".repeat(128) + "\"过长\"]")) {
+            var check = new RoundtableCompletion("PROPOSAL", bind("PROPOSAL", List.of(), true), 1, 2);
+            assertTrue(check.check(draft, "first", 1, Map.of()).toString().contains("完整答复"));
+            String changed = draft.replace("42", "12").replace("过长", "短");
+            check.check(changed, "second", 2, Map.of());
+            var item = obj("status", "PASSED");
+            check.attach(item, Map.of(), 2, observer);
+            assertEquals(draft, item.get("output"));
+            assertFalse(map(item, "roundtable").containsKey("correction"));
+            assertEquals(true, map(item, "roundtable").get("retainedInitialAnswer"));
+        }
     }
 
     private String incompleteCritique() {

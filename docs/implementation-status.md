@@ -2,6 +2,18 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-25。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.91 圆桌按文本位置精简正文
+
+按计划书第 4.3 节和实施计划第 9 项，新建固定 API 圆桌的补答版本为 2。模型可在一次只读补证里同时精简超长文字、补交意见。位置只从初稿取得，重复文本按出现次序定位。完整重答按键名、数组下标和值类型递归比对，初稿中的数字和布尔值受到保护。参考 JSON Patch 对既有位置的替换语义及 LangChain 对完整答复和流式片段的区分。平台对完整答复检查重复键和尾随内容。[正文约定](task-dispatch-contract.md#圆桌结构化正文) [JSON Patch](https://github.com/java-json-tools/json-patch/blob/55b27b96045baa4ef356b2b183304551f64a18e4/src/main/java/com/github/fge/jsonpatch/ReplaceOperation.java#L49-L77) [LangChain](https://github.com/langchain-ai/langchain/blob/3e218566f2d6b0534ae47c30f834e23b57a4c545/libs/core/langchain_core/output_parsers/json.py#L62-L96)
+
+首轮本地 Qwen3 4B 计价样例共 25 条请求。流水线和主副各交付一份可重放的补丁。圆桌第三份提案准备时，Git 批量对象读取的标准输出和错误输出均超时，另有一个子进程缺少退出确认。前两份补答均多出右花括号，初稿保留。完整三方意见缺失，本轮未评分。
+
+使用同一 JAR、模型、v7 任务及新目录复测，47 条请求均与数据库相符。五次按字段补答中，四份正文从 192、195、219、178 字分别缩至 110、87、138、44 字，最后一份同时补交第三条质疑。另一次补答多出右花括号，初稿 253 字超过 150 字上限，圆桌停在待验收。三份补丁分别重放通过 14 条断言，流水线和主副通过严格自动验收。
+
+按原文、计价规则和同版验证记录复核，流水线通过 1/2，圆桌 7/22，主副 2/2。两份提案会取消超额收费，部分质疑误算原程序的 5 公里费用。另有一份补答只复述精简指令。汇总表达式正确，反例和异议归属仍有错误。
+
+Linux 全量 162 套共 2,493 项，通过 2,464 项，条件跳过 29 项，含必需沙箱 25 项。Windows 定向 78 项通过。Edge 生产界面圆桌 22 项和完整 843 项通过。Windows 与 Linux 的本地协议检查各 42 项、72 次固定响应请求。核对了任务版本、原独立 Worker、派发授权、交付 ZIP 及初稿与补答请求编号。[本轮回执](qa/alpha91-roundtable.json)
+
 ## alpha.90 圆桌按缺项补答、流程暂停与按需加载
 
 按计划书第 4、7、12 章和实施计划第 9 项，新建固定 API 圆桌只请求补全缺失或无效的意见、汇总字段和需要重写的正文。平台核对标签、引文和来源，保留初稿、补答原文及未解决的意见。根派发授权固定补答版本。补证仍限一次，计入原开发额度。设计参考了 Haystack 的字段错误定位和 Pydantic AI 的校验反馈。[圆桌契约](task-dispatch-contract.md#圆桌按缺项补答) [Haystack](https://github.com/deepset-ai/haystack/blob/7d51ac80d8248fcb15b51059d76a3672c602059f/haystack/components/validators/json_schema.py#L194-L207) [Pydantic AI](https://github.com/pydantic/pydantic-ai/blob/8c7aa67952add9acc986805b649b9e5d6583c577/pydantic_ai_slim/pydantic_ai/_output.py#L212-L231)

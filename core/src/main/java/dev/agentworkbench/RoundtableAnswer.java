@@ -25,7 +25,7 @@ import static dev.agentworkbench.Json.strings;
  */
 record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> gaps, boolean hasBody) {
     static final int VISIBLE_LIMIT = 12_000;
-    private static final int MAX_OUTPUT = 512_000;
+    static final int MAX_OUTPUT = 512_000;
     private static final int MAX_QUOTE = 300;
     private static final int MAX_DETAIL = 4_000;
     private static final Pattern LINE_BREAK = Pattern.compile("\\R");
@@ -102,18 +102,22 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
      * 正文按 Unicode 码点计长。结构化答复只计各文本值，短引、协议字段和 JSON 标点不占正文额度。
      */
     int longestParagraph() {
+        return longestText(structuredBody());
+    }
+
+    Object structuredBody() {
         String start = answer.stripLeading();
         if (answer.length() <= MAX_OUTPUT && (start.startsWith("{") || start.startsWith("["))) {
             try {
-                return longestText(JSON.readValue(answer, Object.class));
+                return JSON.readValue(answer, Object.class);
             } catch (JsonProcessingException ignored) {
                 // 提案可以是以括号开头的普通文本。
             }
         }
-        return longestText(answer);
+        return answer;
     }
 
-    private static int longestText(Object value) {
+    static int longestText(Object value) {
         if (value instanceof String text) {
             return LINE_BREAK.splitAsStream(text).mapToInt(line -> line.codePointCount(0, line.length())).max().orElse(0);
         }
@@ -127,13 +131,15 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
 
     static String body(Object value) {
         if (value instanceof String text && valid(text)) return text;
-        if (value instanceof Map<?, ?>) {
-            try {
-                String encoded = JSON.writeValueAsString(value);
-                if (valid(encoded)) return encoded;
-            } catch (JsonProcessingException exception) {
-                // 无法还原对象时保留原答复。
-            }
+        return value instanceof Map<?, ?> ? encode(value) : null;
+    }
+
+    static String encode(Object value) {
+        try {
+            String encoded = JSON.writeValueAsString(value);
+            if (valid(encoded)) return encoded;
+        } catch (JsonProcessingException exception) {
+            // 无法还原对象时保留原答复。
         }
         return null;
     }

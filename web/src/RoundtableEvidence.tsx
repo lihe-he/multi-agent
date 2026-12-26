@@ -68,17 +68,27 @@ const fieldNames = new Map([
   ['answer', '正文'], ['recommendation', '建议'], ['counterexample', '反例'], ['unknowns', '未知项'],
 ]);
 
+function isTextField(key: string) {
+  return typeof key === 'string' && /^T[1-9]\d{0,5}$/.test(key);
+}
+
+function correctionLabel(key: string) {
+  if (isTextField(key)) return `正文第 ${key.slice(1)} 个文本值（${key}）`;
+  if (typeof key === 'string' && /^[PC][123]$/.test(key)) return key;
+  return fieldNames.get(key);
+}
+
 function CorrectionSummary({ record }: { record: RoundtableRecord }) {
   const correction = record.correction;
   if (!correction || !Array.isArray(correction.requested)) return null;
-  const labels = correction.requested.filter(key => fieldNames.has(key) || /^[PC][123]$/.test(key));
+  const labels = correction.requested.map(correctionLabel).filter(Boolean);
   if (!labels.length) return null;
   const { format } = correction;
   return <p>
-    <strong>请求补充</strong> · {labels.map(key => fieldNames.get(key) || key).join('、')}
+    <strong>请求补充</strong> · {labels.join('、')}
     {format === 'FIELDS' && <> · 按字段补答，其他内容沿用初稿</>}
     {format === 'FULL' && <> · 模型重新提交了完整答复</>}
-    {format === 'INVALID' && <span className="roundtable-warning"> · 补答格式有误，请对照两次原文</span>}
+    {format === 'INVALID' && !record.retainedInitialAnswer && <span className="roundtable-warning"> · 补答格式有误，请对照两次原文</span>}
     {!format && <> · 尚未收到完整补答</>}
   </p>;
 }
@@ -89,7 +99,7 @@ function ParagraphCheck({ record }: { record: RoundtableRecord }) {
   const measured = (value?: number): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
   const revised = record.initialRequestId && record.initialRequestId !== record.finalRequestId;
   const retained = record.correction?.format === 'FIELDS' && Array.isArray(record.correction.requested)
-    && !record.correction.requested.includes('answer');
+    && !record.correction.requested.some(key => key === 'answer' || isTextField(key));
   return <p>
     <strong>正文每段上限 {check.limit} 字</strong>
     {revised && !retained && measured(check.initialLongest) && <> · 初稿最长 {check.initialLongest} 字</>}
@@ -131,6 +141,7 @@ export function RoundtableEvidence({ task, record, output }: { task: Task; recor
   return <section className="roundtable-evidence" aria-label="圆桌证据">
     <p><strong>{coverage}</strong> · 独立支持尚未核实</p>
     <CorrectionSummary record={record} />
+    {record.retainedInitialAnswer && <p className="roundtable-warning">补答未采用，当前展示初稿正文。请对照两次原文核对缺项。</p>}
     <ParagraphCheck record={record} />
     <Opinions record={record} />
     {!!record.gaps?.length && <p className="roundtable-warning"><strong>缺项</strong> · {record.gaps.join('\n')}</p>}

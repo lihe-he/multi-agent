@@ -20,7 +20,7 @@ final class RoundtableCompletion {
     private final String phase;
     private final RoundtableHandoff handoff;
     private final int paragraphLimit;
-    private final boolean targetedCorrections;
+    private final int correctionVersion;
     private final Set<String> pending;
     private Reply first;
     private Reply last;
@@ -31,14 +31,14 @@ final class RoundtableCompletion {
                          Integer longestParagraph, List<String> gaps) { }
 
     RoundtableCompletion(String phase, RoundtableHandoff handoff, int paragraphLimit) {
-        this(phase, handoff, paragraphLimit, false);
+        this(phase, handoff, paragraphLimit, 0);
     }
 
-    RoundtableCompletion(String phase, RoundtableHandoff handoff, int paragraphLimit, boolean targetedCorrections) {
+    RoundtableCompletion(String phase, RoundtableHandoff handoff, int paragraphLimit, int correctionVersion) {
         this.phase = phase;
         this.handoff = handoff;
         this.paragraphLimit = paragraphLimit;
-        this.targetedCorrections = targetedCorrections;
+        this.correctionVersion = correctionVersion;
         this.pending = new LinkedHashSet<>(handoff.pending());
     }
 
@@ -73,8 +73,8 @@ final class RoundtableCompletion {
 
     String instructions() {
         String rules = switch (phase) {
-            case "PROPOSAL" -> "正文先给出完整方案和原始依据。涉及逻辑修复时，写清条件成立与不成立时的表达式及旧实现的出错条件。"
-                + "选取原始资料中与失败样例预期不同的用例核对方案，资料缺失时列为待验证项。\n";
+            case "PROPOSAL" -> "先在分析文字中写可直接实现的改法。若涉及分支，写成‘条件成立时返回…，否则返回…’，填完整表达式。"
+                + "再从原始资料中找一个与失败样例预期不同的输入，代入新表达式核对，说明原实现出错的条件和依据。资料缺失时列为待验证项。\n";
             case "CRITIQUE", "SYNTHESIS" -> handoff.sharedSourceReminder() + envelopeInstructions();
             default -> "";
         };
@@ -93,7 +93,7 @@ final class RoundtableCompletion {
                 answer 的说明写明共用来源如何影响独立依据数量，再写主要分歧。quote 摘对应提案 output 中描述改法的连续短句，保留标点和空格。
                 source 选 proposals 包含该提案的 S 编号，缺证填 UNKNOWN。其他对照资料可写入 test。
                 test 独立查原始规则或测试中预期不同的另一个样例，抄清输入和正确预期，再代入刚引用的改法。缺少原件时说明待核实条件。结果一致时写成立条件，不一致时指出有误的分支。
-                用同一输入核对各提案。条件为假时继续检验另一分支。原程序的结果不能作为建议的结果。
+                对每份提案区分现状和改法。只写了现状的，指出还缺哪个分支以及缺失会影响的用例。给出改法的，用同一输入分别计算建议值和规则预期。
                 """;
             case "SYNTHESIS" -> """
                 顶层格式为 {"answer":{},"roundtable":"SYNTHESIS","decisions":[{"critique":"C1","reason":"理由"},{"critique":"C2","reason":"理由"},{"critique":"C3","reason":"理由"}],"recommendation":"改法","counterexample":"反证","unknowns":"未知"}。
@@ -128,11 +128,12 @@ final class RoundtableCompletion {
             pending.add("开发额度已用尽，保留当前答复和缺项，待核实");
             return Map.of();
         }
-        if (targetedCorrections) {
-            correction = RoundtableCorrection.prepare(phase, output, parsed, longest != null && longest > paragraphLimit);
+        if (correctionVersion == 1 || correctionVersion == 2) {
+            int shortenTo = longest != null && longest > paragraphLimit ? paragraphLimit : 0;
+            correction = RoundtableCorrection.prepare(phase, output, parsed, shortenTo, correctionVersion);
         }
         String problems = String.join("\n", gaps) + handoff.quoteReminder(gaps);
-        feedback = correction == null
+        feedback = correction == null || !correction.targeted()
             ? "本轮仅一次只读补证。保留已有效的意见，修正以下缺项后按原格式交回完整答复。\n" + problems + "\n" + instructions()
             : "本轮仅一次只读补证。只补以下缺项。\n" + problems + "\n" + correction.instructions(paragraphLimit);
         return obj("followupPrompt", feedback);
@@ -161,7 +162,7 @@ final class RoundtableCompletion {
             }
             record.put("followupCalls", Math.max(0, calls - first.calls()));
             if (!feedback.isEmpty()) record.put("feedback", observer.redactCompletion(feedback));
-            if (correction != null) record.put("correction", correction.receipt());
+            if (correction != null && correction.targeted()) record.put("correction", correction.receipt());
             if (!feedback.isEmpty() && first == last) {
                 gaps.add("补证尚未取得完整答复，保留首次意见");
             } else {
@@ -171,7 +172,13 @@ final class RoundtableCompletion {
             RoundtableAnswer parsed = last.parsed();
             gaps.addAll(last.gaps());
             record.putAll(observer.redactDiscussion(parsed.fields()));
-            if (passed) evidence.put("output", observer.redactCompletion(parsed.answer()));
+            if (passed && correction != null && correction.retainInitialAnswer()) {
+                evidence.put("output", observer.redactCompletion(first.parsed().answer()));
+                record.put("retainedInitialAnswer", true);
+                gaps.add("补答未采用，正文沿用初稿，原缺项仍需核对");
+            } else if (passed) {
+                evidence.put("output", observer.redactCompletion(parsed.answer()));
+            }
             if (first != last && !gaps.isEmpty() && !"PROPOSAL".equals(phase)) {
                 retainUnresolved(record, observer.redactDiscussion(first.parsed().fields()));
             }

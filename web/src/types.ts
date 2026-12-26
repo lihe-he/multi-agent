@@ -36,6 +36,7 @@ export interface RoundtableRecord extends RoundtableOpinions {
   coverage: 'RECORDED' | 'COMPLETE' | 'INCOMPLETE';
   independentSupportStatus: 'UNVERIFIED';
   correction?: { requested: string[]; format?: 'FIELDS' | 'FULL' | 'INVALID' };
+  retainedInitialAnswer?: boolean;
   paragraphCheck?: { limit: number; initialLongest?: number; finalLongest?: number };
   targets?: RoundtableTarget[];
   sources?: { label: string; kind: 'FILE' | 'BASELINE'; path?: string; sha256?: string; evidenceId?: string; proposals: string[] }[];

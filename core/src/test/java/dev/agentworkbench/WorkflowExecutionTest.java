@@ -1096,7 +1096,7 @@ class WorkflowExecutionTest {
         String taskId = str(draft, "id");
         assertEquals(3, draft.get("roundtableHandoffVersion"));
         assertEquals(80, draft.get("roundtableParagraphLimit"));
-        assertEquals(1, draft.get("roundtableCorrectionVersion"));
+        assertEquals(2, draft.get("roundtableCorrectionVersion"));
 
         engine.action(taskId, "workflow-selection", obj("selection", selection, "expectedSnapshotDigest", "", "expectedRunId", ""));
         Map<String, Object> selected = store.get("task", taskId);

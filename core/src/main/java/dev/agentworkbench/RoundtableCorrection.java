@@ -10,7 +10,7 @@ import static dev.agentworkbench.Json.obj;
 import static dev.agentworkbench.Json.objects;
 
 /**
- * 质疑和汇总按缺项补答。原件、标签和阶段由当前运行固定，补答仅能填写平台列出的字段。
+ * 原件、标签和阶段由当前运行固定，补答仅能填写平台列出的字段。
  */
 final class RoundtableCorrection {
     private static final List<String> PROPOSALS = List.of("P1", "P2", "P3");
@@ -19,30 +19,43 @@ final class RoundtableCorrection {
     private final String phase;
     private final Object originalAnswer;
     private final Map<String, Object> originalFields;
+    private final RoundtableTextRevision revision;
     private final Map<String, Object> requested = new LinkedHashMap<>();
     private String format = "";
 
-    private RoundtableCorrection(String phase, Object originalAnswer, Map<String, Object> originalFields) {
+    private RoundtableCorrection(String phase, Object originalAnswer, RoundtableAnswer draft, int limit, int version) {
         this.phase = phase;
         this.originalAnswer = originalAnswer;
-        this.originalFields = originalFields;
+        this.originalFields = draft.fields();
+        this.revision = version == 2 ? RoundtableTextRevision.from(draft, originalAnswer, limit) : null;
     }
 
-    static RoundtableCorrection prepare(String phase, String raw, RoundtableAnswer draft, boolean shorten) {
-        if (draft.fields().isEmpty()) return null;
+    static RoundtableCorrection prepare(String phase, String raw, RoundtableAnswer draft, int limit, int version) {
+        var envelope = RoundtableAnswer.readObject(raw);
+        if ("PROPOSAL".equals(phase)) {
+            var proposal = new RoundtableCorrection(phase, raw, draft, limit, version);
+            if (proposal.revision == null) return null;
+            // 提案正文可以使用任意键，顶层 corrections 与补答协议重名时仅允许整份重答。
+            if (envelope == null || !envelope.containsKey("corrections")) proposal.revision.request(proposal.requested);
+            return proposal;
+        }
+        if (draft.fields().isEmpty() || envelope == null) return null;
+        var correction = new RoundtableCorrection(phase, envelope.get("answer"), draft, limit, version);
         boolean critique = "CRITIQUE".equals(phase);
         String collection = critique ? "assessments" : "decisions";
         String key = critique ? "proposal" : "critique";
         List<String> labels = critique ? PROPOSALS : CRITIQUES;
         // 标签重复或无法归属时需要整份重答，避免替模型取舍相互矛盾的意见。
-        var envelope = RoundtableAnswer.readObject(raw);
-        if (envelope == null || !(envelope.get(collection) instanceof List<?> entries)) return null;
+        if (!(envelope.get(collection) instanceof List<?> entries)) return correction;
         var remaining = new ArrayList<>(labels);
         for (var item : entries) {
-            if (!remaining.remove(map(item).get(key))) return null;
+            if (!remaining.remove(map(item).get(key))) return correction;
         }
-        var correction = new RoundtableCorrection(phase, envelope.get("answer"), draft.fields());
-        if (!draft.hasBody() || shorten) correction.requested.put("answer", "按根目标填写正文或 JSON 对象");
+        if (limit > 0 && correction.revision != null) {
+            if (!correction.revision.request(correction.requested)) return correction;
+        } else if (!draft.hasBody() || limit > 0) {
+            correction.requested.put("answer", "按根目标填写正文或 JSON 对象");
+        }
         var accepted = objects(draft.fields().get(collection));
         for (String label : labels) {
             if (accepted.stream().anyMatch(entry -> label.equals(entry.get(key)))) continue;
@@ -53,12 +66,29 @@ final class RoundtableCorrection {
                 if (!draft.fields().containsKey(field)) correction.requested.put(field, "填写依据和判断");
             }
         }
-        return correction.requested.isEmpty() ? null : correction;
+        return correction;
+    }
+
+    boolean targeted() {
+        return !requested.isEmpty();
+    }
+
+    boolean retainInitialAnswer() {
+        return revision != null && "INVALID".equals(format);
+    }
+
+    private boolean requestsText() {
+        return revision != null && requested.keySet().stream().anyMatch(key -> key.startsWith("T"));
     }
 
     String instructions(int limit) {
         String prompt = "仅返回以下 JSON，按给出的键填写 corrections，平台保留其余原文。用实际答复替换占位说明。\n"
             + RetrievalLedger.json(obj("corrections", requested));
+        if (requestsText()) {
+            String scope = "PROPOSAL".equals(phase) ? "提案正文" : "answer 内";
+            prompt += "\n按初稿" + scope + "的文本值出现顺序从 T1 编号，包含短文本，跳过键名、数字、布尔值和 null。"
+                + "每项用一句话保留改法与关键依据，省略已在其他字段出现的推导。只返回示例中的键，最后一个右花括号后结束。";
+        }
         if (requested.containsKey("answer") && limit > 0) prompt += "\n正文每段最多 " + limit + " 字，保留事实、字段及类型。";
         if (requested.keySet().stream().anyMatch(PROPOSALS::contains)) {
             prompt += "\nquote 直接复制提案中一小段原文，保留符号和空格。test 对照原始规则复算该建议，source 填该提案的单个来源编号或 UNKNOWN。";
@@ -68,20 +98,40 @@ final class RoundtableCorrection {
 
     RoundtableAnswer resolve(String raw, RoundtableHandoff handoff) {
         var response = RoundtableAnswer.readObject(raw);
-        if (response == null || !response.containsKey("corrections")) {
+        format = "INVALID";
+        if (!targeted() || response == null || !response.containsKey("corrections")) {
             var full = handoff.parse(phase, raw);
-            format = full.fields().isEmpty() ? "INVALID" : "FULL";
+            boolean proposal = "PROPOSAL".equals(phase);
+            Object submitted = proposal ? raw : map(response).get("answer");
+            if (revision != null && !revision.permits(full, submitted)) {
+                return RoundtableAnswer.malformed(raw, "补答须保留初稿正文的结构、类型和所有无需精简的值");
+            }
+            if (proposal || !full.fields().isEmpty()) format = "FULL";
             return full;
         }
         var values = map(response, "corrections");
-        format = "INVALID";
         if (response.size() != 1 || !values.keySet().equals(requested.keySet())) {
             return RoundtableAnswer.malformed(raw, "补答字段和本轮缺项不一致，请核对两次答复");
         }
+        Object answer = originalAnswer;
+        if (requestsText()) {
+            answer = revision.apply(values);
+            if (answer == null) return RoundtableAnswer.malformed(raw, "精简后的正文各项须为非空文本");
+        }
+        if ("PROPOSAL".equals(phase)) {
+            String body = (String) answer;
+            if (body.length() > RoundtableAnswer.MAX_OUTPUT) return RoundtableAnswer.malformed(raw, "合并后的提案超出可核对范围");
+            format = "FIELDS";
+            return handoff.parse(phase, body);
+        }
+        return mergeOpinions(raw, handoff, values, answer);
+    }
+
+    private RoundtableAnswer mergeOpinions(String raw, RoundtableHandoff handoff, Map<String, Object> values, Object answer) {
         boolean critique = "CRITIQUE".equals(phase);
         String collection = critique ? "assessments" : "decisions";
         var items = new ArrayList<>(objects(originalFields.get(collection)));
-        var combined = obj("roundtable", phase, "answer", originalAnswer, collection, items);
+        var combined = obj("roundtable", phase, "answer", answer, collection, items);
         for (String field : SYNTHESIS_FIELDS) {
             if (originalFields.containsKey(field)) combined.put(field, originalFields.get(field));
         }
@@ -98,7 +148,7 @@ final class RoundtableCorrection {
                 items.add(assessment);
             } else if (CRITIQUES.contains(key)) {
                 items.add(obj("critique", key, "reason", value));
-            } else {
+            } else if (!key.startsWith("T")) {
                 combined.put(key, value);
             }
         }

@@ -221,6 +221,44 @@ for (const width of [1440, 430]) {
     expect(errors).toEqual([]);
   });
 
+  test(`圆桌按文本位置精简后显示合并正文与首末段长 ${width}px`, async ({ page }) => {
+    const draft = { file: 'a.js', ok: false, values: [12, '保留原始文件结尾的换行符'] };
+    const output = JSON.stringify({ ...draft, values: [12, '保留换行'] });
+    const initialOutput = JSON.stringify(draft);
+    const finalOutput = JSON.stringify({ corrections: { T2: '保留换行' } });
+    const record = { ...proposals[0].roundtable, initialRequestId: 'draft', finalRequestId: 'reply', initialOutput, finalOutput,
+      followupCalls: 1, correction: { requested: ['T2'], format: 'FIELDS' },
+      paragraphCheck: { limit: 6, initialLongest: 12, finalLongest: 4 } };
+    const { cards, errors } = await openEvidence(page, width, [{ ...proposals[0], output, roundtable: record }]);
+    const card = cards.first();
+    await card.locator('.evidence-toggle').click();
+    const panel = card.locator('.roundtable-evidence');
+    await expect(panel).toContainText('正文第 2 个文本值（T2）');
+    await expect(panel).toContainText('初稿最长 12 字 · 补答最长 4 字');
+    await expect(card.locator('.evidence-output')).toHaveText(output);
+    await panel.getByText('补充字段原文', { exact: true }).click();
+    await expect(panel.locator('.roundtable-final pre')).toHaveText(finalOutput);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test(`圆桌拒绝覆盖原始数据时区分当前正文和被拒绝的补答 ${width}px`, async ({ page }) => {
+    const output = JSON.stringify({ actual: 16, passed: false, note: '需要再次核对' });
+    const finalOutput = JSON.stringify({ actual: 14, passed: true, note: '通过' });
+    const record = { ...proposals[0].roundtable, coverage: 'INCOMPLETE', retainedInitialAnswer: true,
+      initialRequestId: 'draft', initialOutput: output, finalRequestId: 'reply', finalOutput,
+      correction: { requested: ['T1'], format: 'INVALID' }, paragraphCheck: { limit: 4, initialLongest: 6 } };
+    const { cards, errors } = await openEvidence(page, width, [{ ...proposals[0], output, roundtable: record }]);
+    const card = cards.first();
+    await card.locator('.evidence-toggle').click();
+    await expect(card).toContainText('补答未采用，当前展示初稿正文');
+    await expect(card).not.toContainText('补答最长');
+    await expect(card.locator('.evidence-output')).toHaveText(output);
+    await card.getByText('最终答复原文', { exact: true }).click();
+    await expect(card.locator('.roundtable-final pre')).toHaveText(finalOutput);
+    expect(errors).toEqual([]);
+  });
+
   test(`圆桌补答区分格式错误、中断与整份重答 ${width}px`, async ({ page }) => {
     const records = ['INVALID', undefined, 'FULL'].map((format, index) => ({
       ...synthesis, id: 'synthesis-' + index,

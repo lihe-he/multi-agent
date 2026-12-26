@@ -94,6 +94,9 @@ const roundtableRoles = [
   { role: 'tester', quote: '保留末尾的换行符', test: '少一个换行符会导致完整内容比对失败。', reason: '采纳换行校验，将换行符纳入预期内容。' },
 ];
 
+const synthesisBody = { file: 'src/greeting.txt', bytes: 6, verified: false, summary: '将问候更新为 hello agent，保留末尾换行。' };
+const synthesisDraft = { ...synthesisBody, summary: synthesisBody.summary.repeat(3) };
+
 function roundtableAnswer(stage, prompt) {
   const actor = roundtableRoles.find(item => prompt.includes(`阶段 kind=${stage}，role=${item.role}。`));
   if (stage === 'PROPOSAL') return `已读取问候文件。${actor.quote}。`;
@@ -103,7 +106,11 @@ function roundtableAnswer(stage, prompt) {
       assessments: roundtableRoles.map(({ quote, test }, index) => ({ proposal: `P${index + 1}`, quote, test, source: 'S2' })) });
   }
   for (const item of roundtableRoles) assert.ok(prompt.includes(`${item.role} 核对了三份提案，三人读取了同一文件。`));
-  return JSON.stringify({ roundtable: stage, answer: '将问候更新为 hello agent，保留末尾换行。',
+  if (prompt.includes('只读补证')) {
+    assert.ok(prompt.includes('"corrections":{"T2"'));
+    return JSON.stringify({ corrections: { T2: synthesisBody.summary } });
+  }
+  return JSON.stringify({ roundtable: stage, answer: synthesisDraft,
     decisions: roundtableRoles.map(({ reason }, index) => ({ critique: `C${index + 1}`, reason })),
     recommendation: '仅替换问候文件中的正文。', counterexample: '旧值 hello 同样能通过命令。', unknowns: '改后内容待逐字比对并运行验证命令。' });
 }
@@ -696,7 +703,9 @@ try {
   for (const mode of ['LEAD', 'ROUNDTABLE']) {
     await check(`Complete ${mode} stages under the same root budget`, async () => {
       const start = calls.length;
-      const created = (await request('/tasks', { ...definition, mode, title: `SMOKE ${mode} ${Date.now()}`, goal: `${definition.goal}\nSMOKE_MODE_${mode}` }, { expected: [200, 201] })).data;
+      const goal = `${definition.goal}\nSMOKE_MODE_${mode}` + (mode === 'ROUNDTABLE' ? '\n每段限 48 字。' : '');
+      const budget = mode === 'ROUNDTABLE' ? { maxCalls: 25, reserveCalls: 6 } : definition.budget;
+      const created = (await request('/tasks', { ...definition, mode, title: `SMOKE ${mode} ${Date.now()}`, goal, budget }, { expected: [200, 201] })).data;
       assert.ok(created.context.every(item => item.id !== memory.id));
       await request(`/tasks/${created.id}/approve`, {});
       const result = await untilTask(created.id, ['AWAITING_ACCEPTANCE'], mode === 'ROUNDTABLE' ? collaborationWaitMs : taskWaitMs);
@@ -705,9 +714,12 @@ try {
       assert.ok(result.budget.usedDevelopmentCalls <= result.budget.maxCalls - result.budget.reserveCalls);
       if (mode === 'ROUNDTABLE') {
         assert.equal(result.roundtableHandoffVersion, 3);
-        assert.equal(result.roundtableCorrectionVersion, 1);
-        assert.equal(calls.length - start, 20);
-        assert.equal(result.budget.usedCalls, 20);
+        assert.equal(result.roundtableCorrectionVersion, 2);
+        assert.equal(result.roundtableParagraphLimit, 48);
+        assert.equal(calls.length - start, 21);
+        assert.equal(result.budget.usedCalls, 21);
+        assert.equal(result.budget.usedDevelopmentCalls, 19);
+        assert.equal(result.budget.usedReservedCalls, 2);
         const proposals = calls.slice(start).filter(call => call.stage === 'PROPOSAL');
         assert.deepEqual(proposals.map(call => call.completedTools), [0, 1, 0, 1, 0, 1]);
         assert.ok(proposals.every(call => !call.proposalIncludesPriorHandoffs));
@@ -718,8 +730,16 @@ try {
         for (const { inputVersion, roundtable } of discussion) {
           assert.equal(inputVersion, baseline.version);
           assert.equal(roundtable.schemaVersion, 1);
-          assert.equal(roundtable.correction, undefined);
-          assert.equal(roundtable.followupCalls, 0);
+          if (roundtable.phase === 'SYNTHESIS') {
+            assert.deepEqual(roundtable.correction, { requested: ['T2'], format: 'FIELDS' });
+            assert.equal(roundtable.followupCalls, 1);
+            assert.deepEqual(JSON.parse(roundtable.initialOutput).answer, synthesisDraft);
+            assert.deepEqual(JSON.parse(roundtable.finalOutput), { corrections: { T2: synthesisBody.summary } });
+            assert.deepEqual(roundtable.paragraphCheck, { limit: 48, initialLongest: synthesisDraft.summary.length, finalLongest: synthesisBody.summary.length });
+          } else {
+            assert.equal(roundtable.correction, undefined);
+            assert.equal(roundtable.followupCalls, 0);
+          }
           assert.equal(roundtable.independentSupportStatus, 'UNVERIFIED');
           assert.equal(roundtable.coverage, roundtable.phase === 'PROPOSAL' ? 'RECORDED' : 'COMPLETE');
           if (roundtable.phase === 'PROPOSAL') continue;
@@ -741,6 +761,21 @@ try {
         }
       }
       await request(`/tasks/${created.id}/accept`, {});
+      if (mode === 'ROUNDTABLE') {
+        const archive = await deliveryArchive(created.id);
+        const json = name => JSON.parse(zipEntry(archive, name).toString('utf8'));
+        const task = json('task.json');
+        const action = json('dispatch-actions.json').find(item => item.id === task.dispatchActionId);
+        assert.equal(action.authorization.roundtableCorrectionVersion, 2);
+        const synthesis = task.evidence.find(item => item.roundtable?.phase === 'SYNTHESIS');
+        assert.deepEqual(JSON.parse(synthesis.output), synthesisBody);
+        assert.deepEqual(synthesis.roundtable, result.evidence.find(item => item.id === synthesis.id).roundtable);
+        const requests = json('model-requests.json').filter(item => item.agentRunId === synthesis.agentRunId).sort((a, b) => a.sequence - b.sequence);
+        assert.equal(requests.length, 3);
+        assert.ok(requests.every(item => item.workerLeaseId === synthesis.workerLeaseId && item.state === 'SUCCEEDED'));
+        assert.equal(requests[1].id, synthesis.roundtable.initialRequestId);
+        assert.equal(requests[2].id, synthesis.roundtable.finalRequestId);
+      }
       assert.equal(git('status', '--porcelain'), '');
     });
   }
