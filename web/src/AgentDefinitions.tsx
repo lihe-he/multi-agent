@@ -25,7 +25,8 @@ function requireMarkdownPreview(value: unknown): MarkdownPreview {
       || typeof value.parsed.instructions !== 'string' || !isTextList(value.parsed.capabilities) || !isTextList(value.parsed.scope)
       || typeof value.parsed.maxCalls !== 'number' || !Number.isSafeInteger(value.parsed.maxCalls) || value.parsed.maxCalls < 1 || value.parsed.maxCalls > 1000
       || typeof value.parsed.enabled !== 'boolean' || value.parsed.id !== undefined && typeof value.parsed.id !== 'string'
-      || value.existing !== null && (!isRecord(value.existing) || typeof value.existing.id !== 'string' || typeof value.existing.name !== 'string'
+      || value.existing !== null && (!isRecord(value.existing) || typeof value.existing.id !== 'string' || !value.existing.id
+        || value.existing.id !== value.parsed.id || typeof value.existing.name !== 'string'
         || typeof value.existing.version !== 'number' || !Number.isSafeInteger(value.existing.version) || value.existing.version < 1)
       || typeof value.permissionBoundaryNote !== 'string') throw new Error('模板预览回执不完整，请重新校验。');
   return value as unknown as MarkdownPreview;
@@ -115,7 +116,16 @@ function MarkdownImportDialog({ definitions, projects, routes, onClose, onCandid
     active.current = true;
     return () => { active.current = false; request.current?.abort(); };
   }, []);
-  useEffect(() => { request.current?.abort(); setPreview(null); }, [definitionVersions, routeVersions]);
+  useEffect(() => { request.current?.abort(); setPreview(null); }, [routeVersions]);
+  useEffect(() => {
+    request.current?.abort();
+    // 列表轮询可能晚于预览。目标职责和基准版本已与预览一致时，保留用户刚核对的内容。
+    setPreview(current => {
+      if (!current) return null;
+      const target = definitions.find(item => item.id === current.parsed.id);
+      return target?.version === current.existing?.version ? current : null;
+    });
+  }, [definitionVersions]);
   const sameConnection = () => connection.current === currentConnection();
 
   function changeMarkdown(value: string) {
@@ -160,6 +170,7 @@ function MarkdownImportDialog({ definitions, projects, routes, onClose, onCandid
     try {
       const checked = requireMarkdownPreview(await api<unknown>('/agent-definitions/markdown/preview', { method: 'POST', body: JSON.stringify({ markdown, projectId, ...(definitionIdForPreview ? { id: definitionIdForPreview } : {}) }), signal: controller.signal }));
       if (active.current && !controller.signal.aborted && sameConnection() && originalBaseline === baseline.current) {
+        creation.clearError();
         setPreview(checked); setDefinitionIdForPreview(checked.parsed.id || draftDefinitionId);
       }
     } catch (failure) {

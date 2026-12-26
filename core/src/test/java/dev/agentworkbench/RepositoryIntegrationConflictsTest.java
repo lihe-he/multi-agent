@@ -18,6 +18,7 @@ import static dev.agentworkbench.Json.map;
 import static dev.agentworkbench.Json.obj;
 import static dev.agentworkbench.Json.objects;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RepositoryIntegrationConflictsTest {
@@ -195,6 +196,155 @@ class RepositoryIntegrationConflictsTest {
     @Test
     void configDuplicateKeysInvalidateTheProjection() throws Exception {
         assertInsufficient(contract("config.json", "{}", "{\"a\":1,\"a\":2}"), "config.json", "INVALID_JSON");
+    }
+
+    @Test
+    void requestAndResponseTypesHaveOppositeCompatibilityRules() throws Exception {
+        String number = "{\"type\":\"number\"}";
+        String integer = "{\"type\":\"integer\"}";
+        String compatible = api(number, integer);
+        String restrictive = api(integer, number);
+        var warnings = openApiWarnings(compatible, restrictive);
+        assertEquals(List.of("OPENAPI_REQUEST_SCHEMA_CHANGED", "OPENAPI_RESPONSE_SCHEMA_CHANGED"), kinds(warnings));
+        assertTrue(openApiWarnings(restrictive, compatible).isEmpty());
+    }
+
+    @Test
+    void requiredPropertiesAreComparedAtTheirEscapedArrayPath() throws Exception {
+        String old = """
+            {"type":"array","items":{"type":"object","properties":{"p~/x":{"type":"string"}}}}
+            """;
+        String required = old.replace("\"properties\"", "\"required\":[\"p~/x\"],\"properties\"");
+        var warnings = openApiWarnings(api(old, required), api(required, old));
+        assertEquals(List.of("OPENAPI_REQUEST_FIELD_REQUIRED", "OPENAPI_RESPONSE_FIELD_OPTIONAL"), kinds(warnings));
+        assertEquals("openapi.json · operation:post /products · request/content/application~1json/items/properties/p~0~1x",
+            warnings.getFirst().get("resource"));
+        assertTrue(openApiWarnings(api(required, old), api(old, required)).isEmpty());
+    }
+
+    @Test
+    void responseRemovalReportsTheNearestRemovedAncestorOnce() throws Exception {
+        String order = """
+            {"type":"object","properties":{"id":{"type":"string"},"nested":{"properties":{"name":{"type":"string"}}}},"required":["id"]}
+            """;
+        String source = api("{}", order);
+        assertEquals(List.of("OPENAPI_RESPONSE_REMOVED"), kinds(openApiWarnings(source, source.replace("200", "201"))));
+        assertEquals(List.of("OPENAPI_MEDIA_REMOVED", "OPENAPI_MEDIA_REMOVED"),
+            kinds(openApiWarnings(source, source.replace("application/json", "text/plain"))));
+        assertEquals(List.of("OPENAPI_RESPONSE_FIELD_REMOVED", "OPENAPI_RESPONSE_FIELD_REMOVED"),
+            kinds(openApiWarnings(source, api("{}", "{\"type\":\"object\"}"))));
+    }
+
+    @Test
+    void requestAndResponseEnumsFollowUseAndKeepValuesPrivate() throws Exception {
+        String all = "{\"type\":\"string\",\"enum\":[\"never disclose\",\"second\"]}";
+        String reduced = "{\"type\":\"string\",\"enum\":[\"second\"]}";
+        var warnings = openApiWarnings(api(all, reduced), api(reduced, all));
+        assertEquals(List.of("OPENAPI_REQUEST_SCHEMA_CHANGED", "OPENAPI_RESPONSE_SCHEMA_CHANGED"), kinds(warnings));
+        assertFalse(warnings.toString().contains("never disclose"));
+        assertTrue(openApiWarnings(api(reduced, all), api(all, reduced)).isEmpty());
+    }
+
+    @Test
+    void nullableAndFormatChangesRespectTheDeclaredOpenApiVersion() throws Exception {
+        String required = "{\"type\":\"string\",\"format\":\"uuid\"}";
+        String nullable = "{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"}";
+        String equivalent = "{\"type\":\"string\",\"format\":\"uuid\",\"nullable\":true}";
+        String common = api(nullable, nullable);
+        assertTrue(openApiWarnings(common, api(equivalent, equivalent).replace("3.1.0", "3.0.3")).isEmpty());
+        assertEquals(List.of("OPENAPI_REQUEST_SCHEMA_CHANGED", "OPENAPI_RESPONSE_SCHEMA_CHANGED"),
+            kinds(openApiWarnings(api(nullable, required), api(required, nullable))));
+        assertEquals(List.of("OPENAPI_REQUEST_SCHEMA_CHANGED", "OPENAPI_RESPONSE_SCHEMA_CHANGED"),
+            kinds(openApiWarnings(api("{}", required), api(required, "{}"))));
+    }
+
+    @Test
+    void componentReferencesAreResolvedOnEachSideAtTheUseSite() throws Exception {
+        String before = """
+            {"openapi":"3.1.0","paths":{"/items":{"post":{
+              "parameters":[{"$ref":"#/components/parameters/item"}],
+              "requestBody":{"$ref":"#/components/requestBodies/payload"},
+              "responses":{"200":{"$ref":"#/components/responses/ok"}}}}},
+              "components":{
+                "parameters":{"item":{"in":"query","name":"id","schema":{"type":"number"}}},
+                "requestBodies":{"payload":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Data"}}}}},
+                "responses":{"ok":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Data"}}}}},
+                "schemas":{"Data":{"$ref":"#/components/schemas/Row"},"Row":{"type":"object","properties":{
+                  "created":{"type":"integer","readOnly":true},"source":{"type":"number","writeOnly":true}}}}}}
+            """;
+        String after = before.replace("\"number\"", "\"boolean\"").replace("\"integer\"", "\"number\"");
+        var warnings = openApiWarnings(before, after);
+        assertEquals(List.of("OPENAPI_REQUEST_SCHEMA_CHANGED", "OPENAPI_REQUEST_SCHEMA_CHANGED", "OPENAPI_RESPONSE_SCHEMA_CHANGED"),
+            kinds(warnings));
+        assertTrue(warnings.get(0).get("resource").toString().endsWith("parameter/query:id"));
+        assertTrue(warnings.get(1).get("resource").toString().endsWith("/properties/source"));
+        assertTrue(warnings.get(2).get("resource").toString().endsWith("/properties/created"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"$ref\":\"https://example.invalid/secret-schema\"}", "{\"$ref\":\"#/components/schemas/missing\"}",
+        "{\"$ref\":\"../model.json\"}", "{\"allOf\":[]}", "{\"oneOf\":[{}]}", "{\"type\":[\"string\",\"string\"]}",
+        "{\"enum\":[0,1]}", "{\"type\":\"bad\"}", "{\"properties\":{\"flag\":{\"readOnly\":1}}}"})
+    void unsupportedSchemasDeclareTheCoverageGapWithoutFalseRemovals(String schema) throws Exception {
+        var result = contract("openapi.json", api("{\"type\":\"string\"}", "{}"), api(schema, "{}"));
+        assertInsufficient(result, "openapi.json", "UNSUPPORTED_FORMAT");
+        assertFalse(result.toString().contains("secret-schema"));
+    }
+
+    @Test
+    void unsupportedSchemasStillReportKnownChangesInTheOtherDirection() throws Exception {
+        String unknown = "{\"oneOf\":[{}]}";
+        String constrained = "{\"type\":\"string\"}";
+        String before = api("{}", constrained);
+        var invalidRequest = contract("openapi.json", before, api(unknown, "{}"));
+        assertEquals("INSUFFICIENT_COVERAGE", map(invalidRequest, "coverage").get("status"));
+        assertEquals(List.of("OPENAPI_RESPONSE_SCHEMA_CHANGED"), kinds(objects(invalidRequest.get("warnings"))));
+        var invalidResponse = contract("openapi.json", before, api(constrained, unknown));
+        assertEquals("INSUFFICIENT_COVERAGE", map(invalidResponse, "coverage").get("status"));
+        assertEquals(List.of("OPENAPI_REQUEST_SCHEMA_CHANGED"), kinds(objects(invalidResponse.get("warnings"))));
+    }
+
+    @Test
+    void arraysDetectNewRequestRestrictionsAndRelaxedResponseElements() throws Exception {
+        String free = "{\"type\":\"array\"}";
+        String constrained = "{\"type\":\"array\",\"items\":{\"enum\":[\"active\"]}}";
+        var warnings = openApiWarnings(api(free, constrained), api(constrained, free));
+        assertEquals(List.of("OPENAPI_REQUEST_SCHEMA_CHANGED", "OPENAPI_RESPONSE_SCHEMA_CHANGED"), kinds(warnings));
+        assertTrue(warnings.stream().allMatch(change -> change.get("resource").toString().endsWith("/items")));
+        assertTrue(openApiWarnings(api(constrained, free), api(free, constrained)).isEmpty());
+        String unrestricted = "{\"type\":\"array\",\"items\":{}}";
+        assertTrue(openApiWarnings(api(free, unrestricted), api(unrestricted, free)).isEmpty());
+    }
+
+    @Test
+    void recursiveReferenceCannotConsumeTheWholePreviewOrConcealAnOperationDeletion() throws Exception {
+        String recursive = """
+            {"openapi":"3.1.0","paths":{"/items":{"post":{"requestBody":{"content":{"application/json":{
+              "schema":{"$ref":"#/components/schemas/Node"}}}}}}},
+              "components":{"schemas":{"Node":{"properties":{"child":{"$ref":"#/components/schemas/Node"}}}}}}
+            """;
+        var result = contract("openapi.json", recursive, "{\"openapi\":\"3.1.0\",\"paths\":{}}");
+        assertEquals("INSUFFICIENT_COVERAGE", map(result, "coverage").get("status"));
+        assertEquals(List.of("OPENAPI_OPERATION_REMOVED"), kinds(objects(result.get("warnings"))));
+    }
+
+    private static String api(String request, String response) {
+        return """
+            {"openapi":"3.1.0","paths":{"/products":{"post":{
+              "requestBody":{"content":{"application/json":{"schema":%s}}},
+              "responses":{"200":{"content":{"application/json":{"schema":%s}}}}
+            }}}}
+            """.formatted(request, response);
+    }
+
+    private List<Map<String, Object>> openApiWarnings(String before, String after) throws Exception {
+        var result = contract("openapi.json", before, after);
+        assertEquals("CHECKED", map(result, "coverage").get("status"), result::toString);
+        return objects(result.get("warnings"));
+    }
+
+    private List<Object> kinds(List<Map<String, Object>> warnings) {
+        return warnings.stream().map(warning -> warning.get("kind")).toList();
     }
 
     private Map<String, Object> contract(String path, String before, String after) throws Exception {

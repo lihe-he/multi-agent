@@ -2399,7 +2399,10 @@ public class WorkspaceRuntime {
                     break;
                 }
             }
-            long streamDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            // Windows Git 的后代可能在父进程返回后继续持有管道。三条流与后代共用原命令剩余额度，最多等 15 秒。
+            boolean settlingGit = WINDOWS && !receipt && builder.command().getFirst().equals("git") && state.equals("SUCCEEDED");
+            long streamDeadline = settlingGit ? Math.min(deadline, System.nanoTime() + TimeUnit.SECONDS.toNanos(15))
+                : System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
             StreamResult outputResult = stdout.await(reader, streamDeadline);
             StreamResult errorResult = stderr.await(errorReader, streamDeadline);
             StreamResult inputResult = stdin.await(writer, streamDeadline);
@@ -2412,7 +2415,7 @@ public class WorkspaceRuntime {
             }
             int exit = process.isAlive() ? -1 : process.exitValue();
             List<ObservedChild> unconfirmed = unconfirmedChildren(observedChildren);
-            long settleDeadline = Math.min(deadline, System.nanoTime() + Duration.ofSeconds(3).toNanos());
+            long settleDeadline = settlingGit ? streamDeadline : Math.min(deadline, System.nanoTime() + TimeUnit.SECONDS.toNanos(3));
             // 父进程返回与原后代退出可能不同步；只等待同一身份收尾，不重启进程或重放命令。
             while (!state.equals("UNKNOWN")) {
                 if (state.equals("SUCCEEDED") && cancelled.getAsBoolean()) {
@@ -2452,7 +2455,7 @@ public class WorkspaceRuntime {
                 outcome.put("stdoutTruncated", stdoutTruncated.get());
                 outcome.put("stderrTruncated", stderrTruncated.get());
                 outcome.put("outputComplete", outputComplete);
-                if (!outputComplete) outcome.put("output", outcome.get("output") + "\n" + processFacts);
+                if (!outputComplete && unconfirmed.isEmpty()) outcome.put("output", outcome.get("output") + "\n" + processFacts);
                 if (truncated.get()) outcome.put("output", output + "\n[输出超过上限，已截断]" + (processFacts.isBlank() ? "" : "\n" + processFacts));
                 return outcome;
             }

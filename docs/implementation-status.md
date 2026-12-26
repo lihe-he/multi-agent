@@ -2,6 +2,14 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-26。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.93 整合前核对接口请求和响应
+
+对应计划书第 10.3 节、T14 和 T32。队列将当前目标与所选文件或代码块组合后，按操作展开两侧的本地组件引用，分别判断原请求能否继续使用、旧客户端能否接收新响应。参考 oasdiff 的枚举变化规则与 OpenAPI Diff 对请求和响应的分别判断。[核对契约](repository-integration-contract.md#所选组合的语义预警) [oasdiff 请求](https://github.com/oasdiff/oasdiff/blob/c8204c4df55bc06185235b0d4be3f36d01d78e62/checker/check_request_parameter_enum_value_updated.go) [oasdiff 响应](https://github.com/oasdiff/oasdiff/blob/c8204c4df55bc06185235b0d4be3f36d01d78e62/checker/check_response_property_enum_value_added.go) [OpenAPI Diff](https://github.com/OpenAPITools/openapi-diff/blob/10f9a78c8c1abe5eee499db6f21e1f47fc96a6ec/core/src/main/java/org/openapitools/openapidiff/core/model/ChangedSchema.java#L200-L224)
+
+Windows 的回归用例让 Git 父进程退出后由子进程延迟五秒写完输出，原实现返回两条管道超时。修复后 Git 的输出和后代确认共用原命令剩余时间，最长等待 15 秒。测试核对完整输出和单次执行。生产 Web 全量首轮 842 项通过，1 项失败。桌面和窄屏都复现了职责列表追上预览版本时误清空预览的问题。修复后 Markdown 10 项、生产 Web 全量 844 项通过，46 张历史截图核对一致。
+
+Linux 核心全量 2,519 项，通过 2,489 项、按条件跳过 30 项，必需沙箱通过 25 项。Windows 核心定向通过 91 项。两平台分别用当前普通 JAR、独立 Worker、生产 Web 和带暂存、未暂存及未跟踪内容的 Git 仓库通过 11 项整合检查。先选接口文件会触发验证失败。按配置代码块、剩余配置、接口文件的顺序重新验证后，三次写入版本都与独立复审一致。重启前后共核对 8 份 ZIP 的记录与检查点对象，第二个候选保持过期。两平台的 42 项协议检查和整合检查均使用固定模型响应。真实模型质量仍以各轮专项复核为准。[验证回执](qa/alpha93-repository-integration.json)
+
 ## alpha.92 本机圆桌补答与副任务交接
 
 按计划书第 4.3 节和实施计划第 9 项，补答版本 3 面向本机 Ollama 固定 API 圆桌。平台从当前缺项构造响应结构，字段必须齐全，各层对象拒绝额外字段。模型返回后再逐项检查初稿的受保护值、引文、来源和篇幅。实现参考 Ollama 对 OpenAI 格式的解析和 OpenAI Python SDK 的严格对象约束。[补答协议](task-dispatch-contract.md#本机-ollama-的圆桌补答) [Ollama](<https://github.com/ollama/ollama/blob/eec8e0b9458b8a01be0c216a9cc53eefde24ef50/openai/openai.go#L618-L627>) [OpenAI Python](<https://github.com/openai/openai-python/blob/feea9da036222246eecef6fcdd8778c57734be6b/src/openai/lib/_pydantic.py#L50-L62>)

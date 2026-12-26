@@ -841,6 +841,49 @@ class RepositoryIntegrationQueueTest {
     }
 
     @Test
+    void partialApiSelectionBindsOnlyTheChosenOperationChangesToReview() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            String path = "openapi.json";
+            String original = """
+                {"openapi":"3.1.0","paths":{"/orders":{"post":{
+                  "requestBody":{"content":{"application/json":{"schema":{"type":"number"}}}},
+                  "operationId":"submit",
+                  "responses":{"200":{"content":{"application/json":{"schema":{"type":"integer"}}}}}
+                }}}}
+                """;
+            Files.writeString(fixture.source.resolve(path), original);
+            git(fixture.source, "add", path);
+            git(fixture.source, "commit", "-m", "order API");
+            String request = original.replace("\"number\"", "\"integer\"");
+            String result = request.replace("\"responses\":{\"200\"", "\"responses\":{\"201\"");
+            String id = str(fixture.accept(fixture.changedTask(path, result)), "id");
+            fixture.openValidationQueue();
+            var all = fixture.queue.preview(id);
+            assertEquals(List.of("OPENAPI_REQUEST_SCHEMA_CHANGED", "OPENAPI_RESPONSE_REMOVED"),
+                objects(all.get("semanticWarnings")).stream().map(warning -> warning.get("kind")).toList());
+            var blocks = objects(fixture.queue.filePreview(id, path).get("blocks"));
+            assertEquals(2, blocks.size());
+            var input = obj("expectedTargetVersion", map(map(all, "currentTarget"), "source").get("version"),
+                "paths", List.of(path), "blocks", List.of(obj("path", path, "ids", List.of(blocks.getFirst().get("id")))));
+            var preview = fixture.queue.selectionPreview(id, input);
+            var warnings = objects(preview.get("semanticWarnings"));
+            assertEquals(1, warnings.size());
+            assertEquals("OPENAPI_REQUEST_SCHEMA_CHANGED", warnings.getFirst().get("kind"));
+            assertEquals(sha256(request), warnings.getFirst().get("afterSha256"));
+            input.put("selectionDigest", all.get("selectionDigest"));
+            assertEquals(409, assertThrows(ApiException.class, () -> fixture.queue.startValidation(id, input)).status());
+            input.put("selectionDigest", preview.get("selectionDigest"));
+            var start = fixture.queue.startValidation(id, input);
+            fixture.reopen();
+            var validation = map(fixture.store.get("task", str(start, "taskId")), "integrationValidation");
+            assertEquals(preview.get("selectionDigest"), validation.get("selectionDigest"));
+            assertEquals(warnings, validation.get("semanticWarnings"));
+            assertEquals(preview.get("semanticCoverage"), validation.get("semanticCoverage"));
+            assertEquals(original, Files.readString(fixture.source.resolve(path)));
+        }
+    }
+
+    @Test
     void migrationNamesAreComparedAfterApplyingOnlySelectedChanges() throws Exception {
         try (Fixture fixture = new Fixture()) {
             String old = "db/migration/V01_02_00__products.sql";

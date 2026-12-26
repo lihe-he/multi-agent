@@ -83,7 +83,7 @@ export function useDefinitionCandidateCreation(onCreated: (candidate: Definition
     } catch (failure) { if (current()) setError(`尚未确认原候选：${(failure as Error).message}。保留原编号，不自动重新提交。`); }
     finally { inFlight.current = false; if (mounted.current) setBusy(false); }
   }
-  return { busy, error, pending, create, find, connectionChanged: !current(), locked: busy || !!pending || !current() };
+  return { busy, error, pending, create, find, clearError: () => setError(''), connectionChanged: !current(), locked: busy || !!pending || !current() };
 }
 
 export function CandidateCreationFeedback({ creation }: { creation: ReturnType<typeof useDefinitionCandidateCreation> }) {

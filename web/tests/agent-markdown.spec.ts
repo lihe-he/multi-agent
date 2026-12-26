@@ -24,7 +24,7 @@ async function fixture(page: Page) {
   const definitions: AgentDefinition[] = [{ id: 'portable-auditor', name: '可移植核查员', version: 1, role: 'reviewer', instructions: '核对原始证据并保留未知项。', capabilities: ['read', 'search'], scope: ['src/**'], maxCalls: 4, enabled: true, projectId: '', routeId: '' }];
   const previews: { markdown: string; projectId: string; id?: string }[] = [];
   const errors: string[] = [];
-  const control = { holdPreview: false, releasePreview: null as (() => void) | null, previewFinished: 0, failStateOnce: false };
+  const control = { holdPreview: false, releasePreview: null as (() => void) | null, previewFinished: 0, failStateOnce: false, listedVersion: undefined as number | undefined };
   const parsedName = (markdown: string) => markdown.includes('改版核查员') ? '改版核查员' : markdown.includes('无编号核查员') ? '无编号核查员' : definitions[0].name;
   const candidates = createCandidateProtocol({ definitions: () => definitions, route,
     contentForRequest: body => ({ ...candidateContent(definitions[0]), name: parsedName(body.markdown!), projectId: body.projectId || '', routeId: body.routeId || '' }) });
@@ -36,7 +36,8 @@ async function fixture(page: Page) {
     if (await candidates.handle(intercepted)) return;
     if (path === '/api/state') {
       if (control.failStateOnce) { control.failStateOnce = false; return intercepted.fulfill({ status: 503, json: { message: '临时读取失败' } }); }
-      return send({ projects: [project], routes: [route], tasks: [], profiles: [], memories: [], agentDefinitions: definitions, system: { version: 'markdown-fixture', storageHealthy: true } });
+      const listed = definitions.map(item => ({ ...item, version: control.listedVersion ?? item.version }));
+      return send({ projects: [project], routes: [route], tasks: [], profiles: [], memories: [], agentDefinitions: listed, system: { version: 'markdown-fixture', storageHealthy: true } });
     }
     if (path === '/api/agent-definitions/portable-auditor/markdown') return send({ fileName: 'portable-auditor.md', markdown: originalMarkdown });
     if (path === '/api/agent-definitions/markdown/preview') {
@@ -130,6 +131,7 @@ for (const width of [1440, 430]) {
       await expect(confirm).toBeDisabled();
       await dialog.getByRole('button', { name: '校验预览' }).click();
       await expect(confirm).toBeEnabled();
+      state.control.listedVersion = 1;
       state.definitions[0].version = 2;
       await confirm.click();
       await expect(dialog.getByRole('alert')).toContainText('Agent 定义已变化');
@@ -138,6 +140,10 @@ for (const width of [1440, 430]) {
       expect(state.imports).toHaveLength(1); expect(state.imports[0].expectedBaseVersion).toBe(1);
       await dialog.getByRole('button', { name: '校验预览' }).click();
       await expect(dialog.getByText(/候选基准 v2/)).toBeVisible();
+      await expect(dialog.getByRole('alert')).toHaveCount(0);
+      state.control.listedVersion = undefined;
+      await expect(page.getByText('reviewer · v2', { exact: true })).toBeVisible({ timeout: 10000 });
+      await expect(confirm).toBeEnabled();
       await confirm.click(); await expect(dialog).toHaveCount(0);
       expect(state.imports.map(item => item.expectedBaseVersion)).toEqual([1, 2]);
       await expect(page.getByRole('dialog', { name: '职责候选、试运行与发布' }).getByRole('heading', { name: '改版核查员', exact: true })).toBeVisible();
@@ -146,6 +152,20 @@ for (const width of [1440, 430]) {
     });
   });
 }
+
+test('职责列表出现比预览更新的版本时必须重新校验', async ({ page }) => {
+  const state = await fixture(page);
+  await openDefinitions(page);
+  const dialog = await openImport(page);
+  await dialog.getByLabel('Markdown 模板内容').fill(originalMarkdown);
+  await dialog.getByRole('button', { name: '校验预览' }).click();
+  await expect(dialog.getByText(/候选基准 v1/)).toBeVisible();
+  state.definitions[0].version = 2;
+  await expect(page.getByText('reviewer · v2', { exact: true })).toBeVisible({ timeout: 10000 });
+  await expect(dialog.getByRole('button', { name: '保存 Markdown 候选' })).toBeDisabled();
+  await expect(dialog.getByRole('region', { name: '模板预览' })).toHaveCount(0);
+  expect(state.imports).toHaveLength(0);
+});
 
 test('预览及导入期间锁定输入和关闭动作，重复提交仅写入一次', async ({ page }) => {
   const state = await fixture(page);

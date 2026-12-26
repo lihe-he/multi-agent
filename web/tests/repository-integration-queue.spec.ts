@@ -598,6 +598,13 @@ for (const width of [1440, 430]) test(`预览展示前序整合范围、语义�
         reason: 'package.json 声明 dependencies:left-pad 为 ^2.0.0，但同目录 package-lock.json 记录为 ^1.3.0',
       },
       { kind: 'OPENAPI_REQUIRED_INPUT_ADDED', resource: 'openapi.json · operation:post /orders', reason: '请核对现有调用方' },
+      { kind: 'OPENAPI_REQUEST_FIELD_REQUIRED', resource: 'openapi.json · operation:post /orders · request/content/application~1json/properties/orderNo', reason: '原请求新增必填字段' },
+      { kind: 'OPENAPI_REQUEST_SCHEMA_CHANGED', resource: 'openapi.json · operation:post /orders · parameter/query:page', reason: '原请求的类型可能被拒绝' },
+      { kind: 'OPENAPI_RESPONSE_REMOVED', resource: 'openapi.json · operation:get /orders · response/202', reason: '请核对状态处理' },
+      { kind: 'OPENAPI_MEDIA_REMOVED', resource: 'openapi.json · operation:get /orders · response/200/content/text~1plain', reason: '请核对编码' },
+      { kind: 'OPENAPI_RESPONSE_FIELD_OPTIONAL', resource: 'openapi.json · operation:post /orders · response/200/content/application~1json/properties/number', reason: '响应不再保证返回此字段' },
+      { kind: 'OPENAPI_RESPONSE_FIELD_REMOVED', resource: 'openapi.json · operation:get /orders · response/200/content/application~1json/items/properties/name', reason: '请核对取值逻辑' },
+      { kind: 'OPENAPI_RESPONSE_SCHEMA_CHANGED', resource: 'openapi.json · operation:get /orders · response/200/content/application~1json/items/properties/status', reason: '响应可能返回新的枚举值' },
       { kind: 'ENUM_VALUES_REMOVED', resource: 'order.schema.json · enum:#/properties/status', reason: '请核对存量数据' },
       { kind: 'CONFIG_TYPE_CHANGED', resource: 'config.json · config:/server/port', reason: '请核对读取方' },
       { kind: 'SQL_MIGRATION_VERSION_CONFLICT', resource: 'db/migration · V1.2', reason: 'V1_2__orders.sql 与 V1.2__items.sql 使用同一迁移版本' },
@@ -619,8 +626,12 @@ for (const width of [1440, 430]) test(`预览展示前序整合范围、语义�
   await expect(panel).toContainText(`原验收版本 ${originalVersion.slice(0, 10)}`);
   await expect(panel).toContainText('已核实 2 项前序整合');
   await expect(panel).toContainText('原验证与独立审查不自动适用于新组合');
-  await expect(panel).toContainText('跨文件语义预警 · 5');
-  await expect(panel.getByRole('alert').locator('strong')).toHaveText(['依赖声明不一致', '接口新增必填项', '枚举取值变化', '配置类型变化', '迁移版本冲突']);
+  await expect(panel).toContainText('跨文件语义预警 · 12');
+  await expect(panel.getByRole('alert').locator('strong')).toHaveText([
+    '依赖声明不一致', '接口新增必填项', '请求新增必填字段', '请求约束收紧', '响应状态移除', '媒体类型移除',
+    '响应字段改为可选', '响应字段移除', '响应取值范围变化', '枚举取值变化', '配置类型变化', '迁移版本冲突',
+  ]);
+  await expect(panel).toContainText('response/200/content/application~1json/items/properties/status');
   await expect(panel).toContainText('V1_2__orders.sql 与 V1.2__items.sql');
   await expect(panel).toContainText('dependencies:left-pad');
   await expect(panel).toContainText('package-lock.json 记录为 ^1.3.0');

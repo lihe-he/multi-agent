@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.2.0-alpha.93 整合前核对接口请求和响应
+
+- 仓库队列根据所选文件和代码块重新计算 OpenAPI 3.0、3.1 预警，定位到接口、参数、状态码、媒体类型和嵌套字段。预警与覆盖范围随验证和采纳记录导出。[核对范围](docs/repository-integration-contract.md#所选组合的语义预警)
+- 修复 Windows 上 Git 父进程先退出时丢失后续输出的问题。修复职责列表轮询在追上预览版本时误清空 Markdown 预览的问题，遇到新版本仍需重新核对。
+- Linux 核心通过 2,489 项、条件跳过 30 项，Windows 定向通过 91 项，生产 Web 通过 844 项。两平台各通过 42 项协议检查和 11 项真实 Git 整合检查。[测试回执](docs/qa/alpha93-repository-integration.json)
+
 ## 0.2.0-alpha.92 本机圆桌补答与副任务交接
 
 - 本机 Ollama 的固定圆桌按缺项生成 JSON Schema。核心和独立 Worker 共同核对补答字段，原任务继续按创建时的版本执行。[补答协议](docs/task-dispatch-contract.md#本机-ollama-的圆桌补答)

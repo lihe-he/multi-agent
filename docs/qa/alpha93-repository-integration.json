@@ -1,0 +1,295 @@
+{
+  "version": "0.2.0-alpha.93",
+  "recordedAt": "2026-12-26T04:36:42.215306+00:00",
+  "sourceBase": "2eabd8d8f699b27c661f66eb739296501c3f9818",
+  "milestoneAcceptance": false,
+  "versionCheck": "node tools/verify-version.mjs",
+  "verification": {
+    "javaInputCount": 380,
+    "java": {
+      "linux": {
+        "tests": 2519,
+        "skipped": 30,
+        "failures": 0,
+        "errors": 0,
+        "passed": 2489,
+        "suiteCount": 164,
+        "jarSha256": "36621ecf82033d880684999c0cfe5927a38094205fdbe175444617d570b21e8f",
+        "logSha256": "c3a43abd8ea1eba530c5e99377f3292cc1aaf69b19da7b31c298058fed9a67b3",
+        "focusedSuites": {
+          "RepositoryIntegrationBlocksTest": {
+            "tests": 19,
+            "skipped": 0
+          },
+          "RepositoryIntegrationConflictsTest": {
+            "tests": 54,
+            "skipped": 0
+          },
+          "RepositoryIntegrationQueueTest": {
+            "tests": 47,
+            "skipped": 0
+          },
+          "RepositoryIntegrationRoutesTest": {
+            "tests": 8,
+            "skipped": 0
+          },
+          "ReviewFilesIntegrationTest": {
+            "tests": 5,
+            "skipped": 0
+          },
+          "GitCommandStreamTest": {
+            "tests": 1,
+            "skipped": 1
+          },
+          "RepositoryIntegrationRuntimeTest": {
+            "tests": 30,
+            "skipped": 2
+          }
+        },
+        "scope": "Linux x86_64, Temurin 21.0.9, Maven 3.9.11, Node 22.14.0, offline clean verify with required Linux sandbox",
+        "sandboxPassed": 25,
+        "checkedClasses": 483,
+        "inputManifestSha256": "6831b22061c9b33e2ba385a0f722a4678a6290cc5bed3d6aa220369ca4b8ef73"
+      },
+      "win32": {
+        "tests": 91,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 91,
+        "suiteCount": 8,
+        "jarSha256": "d8ade61faf8e6cf0defb382edba6abb14ba25f0c86588507ae7d4ad326794f18",
+        "logSha256": "19656440090747f88e715df3c43c7ac3b20ab3de1966061a3e7d22987deba559",
+        "focusedSuites": {
+          "RepositoryIntegrationBlocksTest": {
+            "tests": 19,
+            "skipped": 0
+          },
+          "RepositoryIntegrationConflictsTest": {
+            "tests": 54,
+            "skipped": 0
+          },
+          "RepositoryIntegrationQueueTest": {
+            "tests": 1,
+            "skipped": 0
+          },
+          "RepositoryIntegrationRoutesTest": {
+            "tests": 8,
+            "skipped": 0
+          },
+          "GitCommandStreamTest": {
+            "tests": 1,
+            "skipped": 0
+          },
+          "RuntimeIntegrationTest": {
+            "tests": 5,
+            "skipped": 0
+          },
+          "WorkbenchVersionTest": {
+            "tests": 1,
+            "skipped": 0
+          },
+          "WorkspaceProcessStreamTest": {
+            "tests": 2,
+            "skipped": 0
+          }
+        },
+        "scope": "Windows, Java 21, targeted Maven offline package on frozen sources",
+        "selection": "RepositoryIntegrationBlocksTest,RepositoryIntegrationConflictsTest,RepositoryIntegrationQueueTest#partialApiSelectionBindsOnlyTheChosenOperationChangesToReview,RepositoryIntegrationRoutesTest,WorkbenchVersionTest,WorkspaceProcessStreamTest,GitCommandStreamTest,RuntimeIntegrationTest#naturallyExitingDescendantMustFinishBeforeVerificationReturnsSuccess+parentExitWaitsForTheOriginalChildNaturalStopBeforeConfirmingTheCommand+nonzeroParentExitStillWaitsForTheOriginalChildNaturalStop+descendantWithoutExitConfirmationRemainsUnknownAfterParentSuccess"
+      }
+    },
+    "productionWeb": {
+      "command": "npm --prefix web run build + node tools/web-ui-smoke.mjs",
+      "platform": "win32",
+      "browserChannel": "chromium",
+      "stats": {
+        "startTime": "2026-12-26T03:55:52.896Z",
+        "duration": 1518941.417,
+        "expected": 844,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "receiptSha256": "4e994932b4a61910493b1d0ecf5220363dd734459e1ba11088dcca43b43559c9",
+      "testAndSourceCount": 164,
+      "assets": 49,
+      "assetManifestSha256": "34686200255fda59d54e4b41af51cfdd0a64fa47fa78b061209b092d2fb10baa",
+      "historicalImagesPreserved": 46
+    },
+    "protocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "scope": "Local deterministic model protocol",
+      "linux": {
+        "version": "0.2.0-alpha.93",
+        "jarSha256": "36621ecf82033d880684999c0cfe5927a38094205fdbe175444617d570b21e8f",
+        "exitCode": 0,
+        "reportSha256": "f6d21c7972d4324b5136325ff1490cdc74922536aa9762ba5aa93453a9759c55",
+        "lifecycleSha256": "c0041f4dce941a000f547ce04747c8356e9b7358b968fbcf19f09defdaa7dc94",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 72
+      },
+      "win32": {
+        "version": "0.2.0-alpha.93",
+        "jarSha256": "d8ade61faf8e6cf0defb382edba6abb14ba25f0c86588507ae7d4ad326794f18",
+        "exitCode": 0,
+        "reportSha256": "4704357d2325677603891cc2be89cad23fb878908fedc974984758720935951d",
+        "lifecycleSha256": "76230705b955c03a4e7120957c2c2e4e453ab8abe0589dda804f6640ebdcf903",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 72
+      }
+    },
+    "repositoryIntegration": {
+      "command": "node tools/repository-integration-smoke.mjs",
+      "scriptSha256": "55ae01df5a2a82d59730640bf5c1edf4b9c31a4dca5893e916cf87b9f2bf8bd8",
+      "scenario": "Production Web + released-format Jar + independent Workers + dirty Git clone and worktree + deterministic local model protocol",
+      "semanticWarningsByValidation": [
+        [
+          "OPENAPI_REQUEST_SCHEMA_CHANGED",
+          "OPENAPI_RESPONSE_SCHEMA_CHANGED",
+          "ENUM_VALUES_REMOVED"
+        ],
+        [
+          "CONFIG_TYPE_CHANGED"
+        ],
+        [
+          "CONFIG_KEY_REMOVED"
+        ],
+        [
+          "OPENAPI_REQUEST_SCHEMA_CHANGED",
+          "OPENAPI_RESPONSE_SCHEMA_CHANGED",
+          "ENUM_VALUES_REMOVED"
+        ]
+      ],
+      "initialVerification": "FAILED",
+      "initialReview": "NOT_RUN",
+      "writeChecks": "Three distinct approvals with matching selection, warnings, coverage, independent review file hashes, evidence IDs and written versions",
+      "archiveChecks": "Four ZIP files per system, checkpoint manifests and objects hashed, original index preserved, stale successor rejected before and after restart",
+      "linux": {
+        "recordedAt": "2026-12-26T04:00:15.922Z",
+        "resultSha256": "96f025ac5714835135f0571c6d51e994abf42458098190f6860a06a78f8ba22e",
+        "jarSha256": "36621ecf82033d880684999c0cfe5927a38094205fdbe175444617d570b21e8f",
+        "sourceCount": 301,
+        "sourceManifestSha256": "77ee3d66a582f9fca44449a5cbd551063b25e4511833a010bd43e24d6510ddc8",
+        "servedAssets": 19,
+        "checks": 11,
+        "modelCalls": 27,
+        "originalIdentitiesStopped": 927,
+        "inconclusiveIdentitiesConfirmedOnRecheck": 0,
+        "descendantsAbsentWithoutBirth": 1,
+        "approvedInWriteOrder": [
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "1104923ef35a2fdf571997f81d6f87bda1c0b35714e8dd3ba707f17d868e3c6a",
+            "version": "0118c0fe5ec4a8ecbf6c2e1b08ce0ebf374a1a589f053df96d859106c67c0954"
+          },
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "173445709fc5f1f3cbcccb681eab67144edc46986e8b917d3c935b9986e91e25",
+            "version": "5e421cee918c031c97dfdf0d8994f5e0b108468ec16465af0626a5cd8b588607"
+          },
+          {
+            "paths": [
+              "openapi.json"
+            ],
+            "selectionDigest": "a45a23fa28152697c5ea6e83993f9be0eee414e3e942c0fcd1ba58670c4b6521",
+            "version": "a89c65f3a964b4e27b50967b1273e4d7aaa94ff71c529a6d24733b032fb2e015"
+          }
+        ],
+        "archives": {
+          "CLONE-before-restart-delivery": "4aa2f1f810efa475b08ada09442e6e4ab207a6c2dcc8585503da5fd3305f65b8",
+          "CLONE-after-restart-delivery": "384db26e5e2128544f8b613212b87e38259fdeb57072191f9b94fa00225b308d",
+          "WORKTREE-before-restart-delivery": "989091640836f694406be5a33ed1b223f7093fd639dbeefdf2fb883ff9f1fe01",
+          "WORKTREE-after-restart-delivery": "1e5dc960794110ee967da61b2751e8e4cba5ed128bdb80f247639d147aedb420"
+        }
+      },
+      "win32": {
+        "recordedAt": "2026-12-26T04:25:43.403Z",
+        "resultSha256": "787db88d42a497946f0e55f25ac4b520621dcc389ef83213d6b1e05e4364d8e6",
+        "jarSha256": "d8ade61faf8e6cf0defb382edba6abb14ba25f0c86588507ae7d4ad326794f18",
+        "sourceCount": 301,
+        "sourceManifestSha256": "77ee3d66a582f9fca44449a5cbd551063b25e4511833a010bd43e24d6510ddc8",
+        "servedAssets": 19,
+        "checks": 11,
+        "modelCalls": 27,
+        "originalIdentitiesStopped": 1949,
+        "inconclusiveIdentitiesConfirmedOnRecheck": 2,
+        "descendantsAbsentWithoutBirth": 0,
+        "approvedInWriteOrder": [
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "2b42a22b2911342aa727863453c3708c09b3cf3b4f3c6e868859e4e95967e7c2",
+            "version": "0118c0fe5ec4a8ecbf6c2e1b08ce0ebf374a1a589f053df96d859106c67c0954"
+          },
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "b13d82b093af6892cf8d7e4116e94437be4ee9cc79b5c1273faf6e24766b10c0",
+            "version": "5e421cee918c031c97dfdf0d8994f5e0b108468ec16465af0626a5cd8b588607"
+          },
+          {
+            "paths": [
+              "openapi.json"
+            ],
+            "selectionDigest": "72c37b5dfbe064ff3c1184380cd6890572faca1638dba7ffbca6f3870f791f48",
+            "version": "a89c65f3a964b4e27b50967b1273e4d7aaa94ff71c529a6d24733b032fb2e015"
+          }
+        ],
+        "archives": {
+          "CLONE-before-restart-delivery": "7e2a67bec6e420ccf202db9789b209a25b91801aa067250d58c20ed21e66d26d",
+          "CLONE-after-restart-delivery": "131200f8007041f97077c09035fbb7147736c9092a2b1a79c245a0a7f217f00e",
+          "WORKTREE-before-restart-delivery": "b440c9c5e089df4a5084995f0266a4c1d1c18ffe3e49b4b3ad1e48745ed41169",
+          "WORKTREE-after-restart-delivery": "22d748961623f4cda7e928c7cbb31b02e8f6c477e68fe8fcfe90a2489db6c43d"
+        }
+      }
+    }
+  },
+  "regression": {
+    "windowsGitPreviousTimeoutLogSha256": "238d05565022b3178a81c06d93a25b2dc3aaf3d8e02decbd0c5e53906d5f0bcc",
+    "previousFullWeb_ReproducedMarkdownConflict_FixedMarkdown": [
+      {
+        "selection": [],
+        "expected": 842,
+        "unexpected": 1,
+        "receiptSha256": "0e06c98f9acec70e71cb805b64116e33a3691a68ce997cd040bf69590cc72fb0"
+      },
+      {
+        "selection": [
+          "tests/agent-markdown.spec.ts",
+          "-g",
+          "内容、项目或路由变化|职责列表出现"
+        ],
+        "expected": 1,
+        "unexpected": 2,
+        "receiptSha256": "c94d535227045a49c269fb22760531c00e39c9928307f46ad55e13f93aaa2066"
+      },
+      {
+        "selection": [
+          "tests/agent-markdown.spec.ts"
+        ],
+        "expected": 10,
+        "unexpected": 0,
+        "receiptSha256": "0526a83fbf653d39dce435571ef9aeeafc36ec78211bd0de251c17ccb736b214"
+      }
+    ]
+  },
+  "scopeLimits": [
+    "Windows 核心为定向验证，Linux 有 30 项条件跳过。生产 Web 全量使用浏览器接口夹具，真实 Java 与 Git 的组合另有双平台检查。",
+    "整合验证使用固定模型响应。实际供应商质量、三平台安装、长期负载与里程碑验收仍待核对。",
+    "进程记录涵盖核心、Worker 和任务导出的后代。Linux 有一条后代记录缺启动时间，仅核对导出及退出时进程已不存在。核心预览使用的 Git 命令没有独立 Worker 账本。",
+    "OpenAPI 核对限约定的 JSON 子集。外部引用、完整 JSON Schema 兼容性和运行中数据库状态仍需单独核对。"
+  ],
+  "research": [
+    "https://github.com/oasdiff/oasdiff/blob/c8204c4df55bc06185235b0d4be3f36d01d78e62/checker/check_response_property_enum_value_added.go",
+    "https://github.com/oasdiff/oasdiff/blob/c8204c4df55bc06185235b0d4be3f36d01d78e62/checker/check_request_parameter_enum_value_updated.go",
+    "https://github.com/OpenAPITools/openapi-diff/blob/10f9a78c8c1abe5eee499db6f21e1f47fc96a6ec/core/src/main/java/org/openapitools/openapidiff/core/model/ChangedSchema.java"
+  ]
+}
