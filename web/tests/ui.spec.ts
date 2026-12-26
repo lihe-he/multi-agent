@@ -39,9 +39,18 @@ const project = { id: 'project-fixture', name: '交互验证项目', path: 'D:\\
 const runner = { id: 'route-fixture', name: '测试路由', engine: 'API', model: 'test-model', provider: 'fixture', baseUrl: 'http://127.0.0.1:9999/v1', enabled: true };
 const cliRunner = { id: 'cli-route-fixture', name: '测试 CLI', engine: 'CODEX', model: '', enabled: true };
 
-async function fixture(page: Page, taskState = '', reviewFiles?: string[]) {
+const orderedEdits = [{ tool: 'read_file', path: 'docs/规则.md' }, { tool: 'read_file', path: 'src/service.ts' }, { tool: 'write_file', path: 'src/service.ts' }];
+
+async function fixture(page: Page, taskState = '', reviewFiles?: string[], withEdits = false) {
   const task = { id: 'task-fixture', projectId: project.id, title: '验证恢复流程', goal: '仅用于前端协议测试，不执行模型', mode: 'PIPELINE', state: taskState, contract: { scope: ['src'], acceptance: ['验证行为正确'], commands: ['npm test'] }, budget: { maxCalls: 24, reserveCalls: 4, usedCalls: 2 }, routeId: runner.id, plan: [{ id: 'implement', title: '实现', role: 'developer', state: 'COMPLETED' }], workspace: 'D:\\fixtures\\isolated-workspace' };
-  const details = { ...task, contract: { ...task.contract, reviewFiles }, evidence: [{ id: 'evidence-fixture', command: 'npm test', kind: 'VERIFICATION', exitCode: 0, status: 'PASSED', output: 'Fixture result: one check', version: 'code-version-fixture' }], context: [{ kind: 'RULE', content: '独立的固定上下文', source: 'fixture' }] };
+  const receipts = orderedEdits.map((item, index) => ({ ...item, step: index + 1, modelRequestId: 'req-' + index,
+    fileOperationId: 'file-action-' + index, toolCallId: 'tool-' + index, receiptDigest: 'f'.repeat(64) }));
+  const writer = { kind: 'AGENT', status: 'PASSED', exitCode: 0, version: 'code-version-fixture' };
+  const evidence = withEdits ? [
+    { ...writer, id: 'writer-1', stage: 'implement', editStepReceipts: receipts },
+    { ...writer, id: 'writer-2', stage: 'repair-1', editStepReceipts: [...receipts].reverse() },
+  ] : [];
+  const details = { ...task, contract: { ...task.contract, reviewFiles, editSteps: withEdits ? orderedEdits : undefined }, evidence: [...evidence, { id: 'evidence-fixture', command: 'npm test', kind: 'VERIFICATION', exitCode: 0, status: 'PASSED', output: 'Fixture result: one check', version: 'code-version-fixture' }], context: [{ kind: 'RULE', content: '独立的固定上下文', source: 'fixture' }] };
   const actions: { action: string; body: any }[] = [];
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url());
@@ -87,6 +96,62 @@ test('完成约定、锁定和预留随任务提交，创建不会自动批准',
   expect(actions[0].body.budget).toEqual({ maxCalls: 128, reserveCalls: 6 });
   expect(actions[0].body.mcpBindings).toEqual([{ serverId: 'mcp-fixture', name: 'write_note', configVersion: 3, definitionVersion: 'fixture-def', fixedArguments: { query: 'confirmed value' }, timeoutMs: 30000 }]);
   expect(actions[0].body.mcpBudget).toEqual({ maxCalls: 8, maxDurationMs: 240000 });
+});
+
+test('文件步骤按确认顺序提交，调整路由与固定动作时保留草稿', async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 900 });
+  const { actions } = await fixture(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '新建任务', exact: true }).click();
+  await page.getByLabel('任务名称', { exact: true }).fill('读规则后修复');
+  await page.getByLabel('你希望完成什么？').fill('按照规则调整服务');
+  await page.getByLabel('验收条件', { exact: true }).fill('验证正确');
+  await page.getByLabel('必要验证命令', { exact: true }).fill('npm test');
+  const add = page.getByRole('button', { name: '添加读取' });
+  const submit = page.getByRole('button', { name: '生成任务计划' });
+  const error = page.getByRole('dialog').getByRole('alert');
+  await add.click();
+  await page.getByLabel('第 1 步文件路径').fill('.env');
+  await expect(error).toContainText('敏感文件');
+  await page.getByLabel('第 1 步文件路径').fill('docs/规则.md');
+  await expect(submit).toBeDisabled();
+  await add.click();
+  await page.getByLabel('第 2 步文件路径').fill('src/service.ts');
+  await page.getByRole('button', { name: '添加写入' }).click();
+  await expect(page.getByLabel('第 3 步文件路径')).toHaveValue('src/service.ts');
+  await page.getByRole('button', { name: '上移第 3 步' }).click();
+  await expect(error).toContainText('需要先读取');
+  await expect(submit).toBeDisabled();
+  await page.getByRole('button', { name: '下移第 2 步' }).click();
+  await page.getByLabel('首选运行路由').selectOption(cliRunner.id);
+  await expect(error).toContainText('需要 API 路由');
+  await page.getByLabel('首选运行路由').selectOption(runner.id);
+  const fixedAction = page.getByRole('checkbox', { name: /测试服务 \/ write_note/ });
+  await fixedAction.check();
+  await expect(error).toContainText('MCP 固定动作');
+  await expect(submit).toBeDisabled();
+  await fixedAction.uncheck();
+  await expect(error).toHaveCount(0);
+  expect(await page.getByRole('dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await submit.click();
+  await expect.poll(() => actions.length).toBe(1);
+  expect(actions[0].body.contract.editSteps).toEqual(orderedEdits);
+});
+
+test('文件步骤回执逐项显示请求与操作标识，乱序回执提示核对', async ({ page }) => {
+  await fixture(page, 'AWAITING_ACCEPTANCE', undefined, true);
+  await page.goto('/');
+  await page.getByRole('button', { name: /验证恢复流程/ }).click();
+  await expect(page.getByRole('heading', { name: '实施与修复的文件步骤' })).toBeVisible();
+  await expect(page.locator('.edit-step-list li')).toHaveText(['读取 docs/规则.md', '读取 src/service.ts', '写入 src/service.ts']);
+  await page.getByRole('button', { name: /验证与审查/ }).click();
+  await page.getByRole('button', { name: /实施答复/ }).click();
+  await page.getByText('文件步骤回执 · 3 项').click();
+  await expect(page.getByText('file-action-2', { exact: true })).toBeVisible();
+  await expect(page.getByText('req-0', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /首次修复答复/ }).click();
+  await expect(page.getByText(/文件步骤回执缺失/)).toBeVisible();
+  await expect(page.locator('.edit-receipts')).toHaveCount(1);
 });
 
 test('审查必读文件拒绝非法路径、越界和重复项', async ({ page }) => {

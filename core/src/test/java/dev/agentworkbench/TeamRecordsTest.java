@@ -199,8 +199,14 @@ class TeamRecordsTest {
             var session = coordinator.session(taskId, runId, "workspace", map(store.get("task", taskId), "routeSnapshot"), () -> false);
             var child = completedChild(store, root);
             assertFalse(waitDescription(session).contains("已送达"));
+            assertEquals(List.of(child.get("id")), waitOptions(session));
             String request = store.beginModelRequest(taskId, runId, false, obj());
             store.finishModelRequest(request, obj("state", "SUCCEEDED"));
+            String mistyped = str(child, "id").substring(0, 30) + "-" + str(child, "id").substring(30);
+            var rejected = session.invoke("wait_agent", obj("subtaskId", mistyped), request, "invalid-wait");
+            assertEquals("REJECTED", rejected.get("state"));
+            assertEquals(List.of(child.get("id")), rejected.get("availableSubtaskIds"));
+            assertFalse(store.subtask(taskId, str(child, "id")).containsKey("waitReceipts"));
             var receipt = store.recordSubtaskWait(taskId, runId, str(child, "id"), request, "wait");
             assertTrue(waitDescription(session).contains("已送达"));
             assertEquals(receipt, store.recordSubtaskWait(taskId, runId, str(child, "id"), request, "wait"));
@@ -212,15 +218,24 @@ class TeamRecordsTest {
                 assertFalse(waitDescription(session).contains("已送达"), field);
                 store.put("subtask", current);
             }
-            store.enqueueSubtask(taskId, runId, request, "new-child", request("agent-research"));
+            var next = store.enqueueSubtask(taskId, runId, request, "new-child", request("agent-research"));
+            assertEquals(List.of(child.get("id"), next.get("id")), waitOptions(session));
             assertFalse(waitDescription(session).contains("已送达"));
         }
     }
 
     private String waitDescription(TeamCoordinator.Session session) {
+        return str(waitDefinition(session), "description");
+    }
+
+    private List<String> waitOptions(TeamCoordinator.Session session) {
+        var fields = map(map(waitDefinition(session), "parameters"), "properties");
+        return strings(map(fields, "subtaskId").get("enum"));
+    }
+
+    private Map<String, Object> waitDefinition(TeamCoordinator.Session session) {
         return session.definitions().stream().map(tool -> map(tool, "function"))
-            .filter(tool -> "wait_agent".equals(tool.get("name")))
-            .map(tool -> str(tool, "description")).findFirst().orElseThrow();
+            .filter(tool -> "wait_agent".equals(tool.get("name"))).findFirst().orElseThrow();
     }
 
     @Test

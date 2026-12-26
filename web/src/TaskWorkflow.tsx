@@ -87,7 +87,8 @@ export function TaskWorkflow({ task, project, routes, onChanged, onSelectionSave
         </div>)}</div></details>}
         {!!task.workflowHistory?.length && <details className="workflow-record"><summary>流程换版记录</summary><div className="workflow-stack">{task.workflowHistory.map((item, index) => <p className="workflow-meta" key={index}>{item.snapshot.name} v{item.snapshot.version} · {formatTime(item.createdAt)} {item.note && `· ${item.note}`}</p>)}</div></details>}
         {route?.engine === 'API' ? <div className="workflow-actions">
-          <button className="button secondary small" disabled={!settled || !editableStates.has(task.state)} onClick={() => setDialog('select')}>{restart ? '选择版本并重新开始' : '选择任务流程'}</button>
+          {task.contract?.editSteps?.length ? <p className="form-note">本任务已固定实施和修复步骤，切换流程不可用。</p>
+            : <button className="button secondary small" disabled={!settled || !editableStates.has(task.state)} onClick={() => setDialog('select')}>{restart ? '选择版本并重新开始' : '选择任务流程'}</button>}
           <button className="button secondary small" disabled={!settled || !(editableStates.has(task.state) || task.state === 'COMPLETED')} onClick={() => setDialog('generate')}>生成流程候选</button>
         </div> : <p className="form-note">使用 API 运行路由可运行版本化流程或生成候选。</p>}
         {task.pendingWorkflowGenerationId && <p className="form-note" role="status">只读生成已排队或正在执行。可使用任务顶部的暂停按钮停止生成。</p>}

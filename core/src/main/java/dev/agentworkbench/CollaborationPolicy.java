@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import static dev.agentworkbench.Json.*;
 
 /**
@@ -84,6 +85,11 @@ public final class CollaborationPolicy {
         if (!map(task, "workflow").isEmpty() || "WORKFLOW_GENERATION".equals(str(stage, "kind"))) {
             if ("WORKFLOW_GENERATION".equals(str(stage, "kind"))) actual.removeIf(capability -> !List.of("read", "search").contains(capability));
             return obj("capabilities", actual, "readScopeLayers", List.of(List.of("**")), "writeScopeLayers", List.of(AgentPermissions.scope(map(task, "contract").get("scope"))));
+        }
+        if (map(task, "contract").containsKey("editSteps") && Set.of("IMPLEMENT", "REPAIR").contains(str(stage, "kind"))) {
+            actual.retainAll(List.of("read", "write"));
+            return obj("capabilities", actual, "readScopeLayers", List.of(List.of("**")),
+                "writeScopeLayers", List.of(AgentPermissions.scope(map(task, "contract").get("scope"))));
         }
         if (isolatedRoundtableCritique(task, stage)) {
             actual.removeIf("delegate"::equals);

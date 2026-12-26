@@ -3,13 +3,14 @@ import { AlertTriangle, CalendarClock, Check, Clock3, LoaderCircle, Pause, Penci
 import { ApiError, api, currentConnection, post } from './api';
 import { startPagePolling } from './page-polling';
 import { parseReviewFiles, ReviewFilesField } from './ReviewFilesField';
-import type { Project, Route } from './types';
+import { editStepsError, EditStepList, EditStepsField } from './EditSteps';
+import type { EditStep, Project, Route } from './types';
 import { Badge, Empty, Field, formatTime, Modal, PageTitle, SaveButton, statusLabel } from './ui';
 import './schedules.css';
 
 type ScheduleTask = {
   projectId: string; routeId: string; title: string; goal: string; mode: string;
-  contract: { acceptance?: string[]; commands?: string[]; reviewFiles?: string[]; [key: string]: unknown };
+  contract: { acceptance?: string[]; commands?: string[]; reviewFiles?: string[]; editSteps?: EditStep[]; [key: string]: unknown };
   budget: { maxCalls?: number; reserveCalls?: number; [key: string]: unknown };
   locks: Record<string, string>;
   includeChanges?: boolean;
@@ -100,6 +101,7 @@ export function ScheduleManager(props: Props) {
           <div className="schedule-summary-title"><div><div className="eyebrow">SCHEDULE · V{selected.version}</div><h2>{selected.name}</h2><p><Clock3 size={14} />每天 {selected.localTime} · {selected.timezone}</p></div><Badge state={selected.enabled ? 'ACTIVE' : 'DISABLED'} /></div>
           <div className="schedule-summary-project"><span>任务项目</span><b>{props.projects.find(project => project.id === selected.task.projectId)?.name || '项目不可用'}</b><span>执行路由</span><b>{props.routes.find(route => route.id === selected.task.routeId)?.name || '路由不可用'}</b></div>
           <div className="schedule-template"><b>{selected.task.title}</b><p>{selected.task.goal}</p><small>{selected.task.contract?.acceptance?.length || 0} 项验收条件 · {selected.task.contract?.commands?.length || 0} 条验证命令{selected.task.contract?.reviewFiles?.length ? ` · ${selected.task.contract.reviewFiles.length} 个审查必读文件` : ''}</small></div>
+          {!!selected.task.contract?.editSteps?.length && <div className="schedule-template"><b>实施与修复的文件步骤</b><EditStepList steps={selected.task.contract.editSteps} /></div>}
           <footer><button className="button secondary small" onClick={() => openEditor(selected)}><Pencil size={14} />编辑计划</button><button className={`button ${selected.enabled ? 'secondary' : 'primary'} small`} onClick={() => void toggle(selected)}>{selected.enabled ? <><Pause size={14} />暂停计划</> : <><Play size={14} />启用计划</>}</button></footer>
         </article>
         <section className="card schedule-history" aria-label="定时触发历史">
@@ -184,6 +186,7 @@ function ScheduleEditor({ schedule, projects, routes, onClose, onSaved }: {
   const [acceptance, setAcceptance] = useState(original?.contract?.acceptance?.join('\n') || '关键变化已检查并记录\n所有指定验证均通过');
   const [commands, setCommands] = useState(original?.contract?.commands?.join('\n') || 'npm test');
   const [reviewFiles, setReviewFiles] = useState(original?.contract?.reviewFiles?.join('\n') || '');
+  const [editSteps, setEditSteps] = useState<EditStep[]>(original?.contract?.editSteps || []);
   const [maxCalls, setMaxCalls] = useState(original?.budget?.maxCalls || 128);
   const [reserveCalls, setReserveCalls] = useState(original?.budget?.reserveCalls || 6);
   const [includeChanges, setIncludeChanges] = useState(Boolean(original?.includeChanges));
@@ -191,10 +194,11 @@ function ScheduleEditor({ schedule, projects, routes, onClose, onSaved }: {
   const availableRoutes = routes.filter(route => route.enabled !== false || route.id === routeId);
   const selectedRoute = routes.find(route => route.id === routeId);
   const reviewFileResult = parseReviewFiles(reviewFiles, selectedRoute);
+  const stepError = editStepsError(editSteps, selectedRoute, !!original?.workflow, Array.isArray(original?.mcpBindings) && !!original.mcpBindings.length);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || reviewFileResult.error) return;
+    if (busy || reviewFileResult.error || stepError) return;
     setBusy(true); setError('');
     try {
       if (!projects.some(project => project.id === projectId)) throw new Error('请选择一个有效项目。');
@@ -202,6 +206,8 @@ function ScheduleEditor({ schedule, projects, routes, onClose, onSaved }: {
       const contract = { ...(original?.contract || {}), acceptance: lines(acceptance), commands: lines(commands) };
       if (reviewFileResult.paths.length) contract.reviewFiles = reviewFileResult.paths;
       else delete contract.reviewFiles;
+      if (editSteps.length) contract.editSteps = editSteps;
+      else delete contract.editSteps;
       const task: ScheduleTask = {
         ...(original || {}), projectId, routeId, title: title.trim(), goal: goal.trim(), mode,
         contract,
@@ -227,10 +233,12 @@ function ScheduleEditor({ schedule, projects, routes, onClose, onSaved }: {
         <Field label="完成验收条件" hint="每行一项。至少填写一项。"><textarea required rows={3} value={acceptance} onChange={event => setAcceptance(event.target.value)} /></Field>
         <Field label="验证命令" hint="每行一条。至少填写一条。"><textarea required rows={3} className="mono" value={commands} onChange={event => setCommands(event.target.value)} /></Field>
         <ReviewFilesField value={reviewFiles} onChange={setReviewFiles} error={reviewFileResult.error} />
+        {(editSteps.length > 0 || (selectedRoute?.engine === 'API' && !original?.workflow)) &&
+          <EditStepsField steps={editSteps} onChange={setEditSteps} error={stepError} disabled={busy} />}
         <div className="form-grid"><Field label="总模型调用预算"><input type="number" min={2} max={1000} value={maxCalls} onChange={event => setMaxCalls(Number(event.target.value))} /></Field><Field label="验证预留调用"><input type="number" min={1} max={999} value={reserveCalls} onChange={event => setReserveCalls(Number(event.target.value))} /></Field></div>
         {error && <p role="alert" className="form-error">{error}</p>}
       </div>
-      <footer><button type="button" className="button secondary" onClick={onClose} disabled={busy}>取消</button><SaveButton busy={busy} disabled={!!reviewFileResult.error || !projects.length || !routes.length}>{schedule ? '保存计划版本' : '创建每日计划'}</SaveButton></footer>
+      <footer><button type="button" className="button secondary" onClick={onClose} disabled={busy}>取消</button><SaveButton busy={busy} disabled={!!reviewFileResult.error || !!stepError || !projects.length || !routes.length}>{schedule ? '保存计划版本' : '创建每日计划'}</SaveButton></footer>
     </form>
   </Modal>;
 }

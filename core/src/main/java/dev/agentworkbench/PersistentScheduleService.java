@@ -213,7 +213,15 @@ public final class PersistentScheduleService {
         if (contract.containsKey("scope") && (!(contract.get("scope") instanceof List<?> scope) || scope.stream().anyMatch(value -> !(value instanceof String)))) throw new ApiException(400, "修改范围必须为相对路径清单");
         List<String> scope = strings(contract.get("scope"));
         if (scope.size() > 100) throw new ApiException(400, "完成约定过大，请拆分任务");
-        AgentPermissions.scope(scope.isEmpty() ? List.of("**") : scope);
+        var allowed = AgentPermissions.scope(scope.isEmpty() ? List.of("**") : scope);
+        var editSteps = WorkbenchCatalog.editSteps(contract, route, allowed);
+        if (editSteps.isEmpty()) contract.remove("editSteps");
+        else {
+            if (!objects(task.get("mcpBindings")).isEmpty() || task.containsKey("workflow")) {
+                throw new ApiException(400, "固定文件步骤不能与 MCP 固定动作或版本化流程同时使用");
+            }
+            contract.put("editSteps", editSteps);
+        }
         Map<String, Object> budget = map(task.get("budget"));
         if (budget.containsKey("maxCalls")) requireIntegerRange(budget, "maxCalls", 2, 1000, "总调用预算");
         if (budget.containsKey("reserveCalls")) requireIntegerRange(budget, "reserveCalls", 1, 999, "验证预留");
@@ -274,7 +282,7 @@ public final class PersistentScheduleService {
     private void validateContractShape(Map<String, Object> task) {
         if (!(task.get("contract") instanceof Map<?, ?> raw)) return;
         Map<String, Object> contract = map(raw);
-        requireKeys(contract, Set.of("scope", "acceptance", "commands", "reviewFiles"), "完成约定");
+        requireKeys(contract, Set.of("scope", "acceptance", "commands", "reviewFiles", "editSteps"), "完成约定");
     }
 
     private void validateBudgetAndLocksShape(Map<String, Object> task) {

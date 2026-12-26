@@ -270,7 +270,12 @@ final class TeamCoordinator {
                 if (!children.isEmpty() && children.stream().allMatch(Session::resultDelivered)) {
                     description += "当前全部直接副任务的结果已送达。请引用原等待结果中的 evidenceId 和 output，无需重复等待。";
                 }
-                tools.add(tool("wait_agent", description, obj("subtaskId", idField), List.of("subtaskId")));
+                var waitId = idField;
+                if (!children.isEmpty()) {
+                    waitId = obj("type", "string", "description", "按委派回执原样填写直接副任务编号，保留所有字符和连字符的位置",
+                        "enum", children.stream().map(child -> str(child, "id")).toList());
+                }
+                tools.add(tool("wait_agent", description, obj("subtaskId", waitId), List.of("subtaskId")));
             }
             boolean canAdopt = trialDelegation || children.stream().anyMatch(child -> "SUCCEEDED".equals(child.get("state"))
                 && AgentPermissions.has(map(child, "permissions"), "write") && !"ADOPTED".equals(child.get("integrationState")));
@@ -315,7 +320,7 @@ final class TeamCoordinator {
                     ? store.trialToolArgumentsDigest(taskId, runId, requestId, toolCallId, alias, input) : "";
                 return switch (alias) {
                     case "delegate_agent" -> delegate(input, requestId, toolCallId, argumentsDigest);
-                    case "wait_agent" -> awaitChild(subtaskIdArgument(input), requestId, toolCallId);
+                    case "wait_agent" -> waitForRequestedChild(input, requestId, toolCallId);
                     case "adopt_agent_changes" -> adopt(subtaskIdArgument(input), requestId, toolCallId);
                     case "send_team_message" -> obj("state", "ACKNOWLEDGED", "message", store.teamMessage(taskId, runId, str(input, "recipient"), requestId + ":" + UUID.nameUUIDFromBytes(toolCallId.getBytes(StandardCharsets.UTF_8)), catalog.redact(required(input, "content", 6000)), requestId, toolCallId));
                     case "list_team_agents" -> obj("state", "ACKNOWLEDGED", "agents",
@@ -378,6 +383,20 @@ final class TeamCoordinator {
 
         private Map<String, Object> awaitChild(String childId) throws Exception {
             return awaitChild(childId, "", "");
+        }
+
+        /**
+         * 错写编号时只返回本次父运行可选的原编号，必须由模型重新指定等待对象。
+         */
+        private Map<String, Object> waitForRequestedChild(Map<String, Object> input, String requestId, String toolCallId) throws Exception {
+            if (!trialDelegation) {
+                var ids = store.directSubtasks(taskId, runId).stream().map(child -> str(child, "id")).toList();
+                if (!ids.contains(input.get("subtaskId"))) {
+                    return obj("state", "REJECTED", "error", "等待编号与直接副任务不符。请从可选编号原样复制 subtaskId，再调用 wait_agent。",
+                        "availableSubtaskIds", ids);
+                }
+            }
+            return awaitChild(subtaskIdArgument(input), requestId, toolCallId);
         }
 
         private Map<String, Object> awaitChild(String childId, String requestId, String toolCallId) throws Exception {

@@ -127,6 +127,30 @@ test('计划编辑保留独立审查清单，切换 CLI 时必须清空或切回
   await expect(page.getByText(/2 个审查必读文件/)).toHaveCount(0);
 });
 
+test('每日计划保存、回显和移除文件步骤', async ({ page }) => {
+  const { requests } = await fixture(page, [schedule()], []);
+  const edit = page.getByRole('button', { name: '编辑计划' });
+  const save = page.getByRole('button', { name: '保存计划版本' });
+  const patches = () => requests.filter(row => row.method === 'PATCH');
+  await edit.click();
+  await page.getByRole('button', { name: '添加读取' }).click();
+  await page.getByLabel('第 1 步文件路径').fill('src/中文 模块.ts');
+  await page.getByRole('button', { name: '添加写入' }).click();
+  await save.click();
+  await expect(page.getByText('实施与修复的文件步骤', { exact: true })).toBeVisible();
+  expect(patches()[0].body?.task.contract.editSteps).toEqual([
+    { tool: 'read_file', path: 'src/中文 模块.ts' }, { tool: 'write_file', path: 'src/中文 模块.ts' },
+  ]);
+  await edit.click();
+  await expect(page.getByLabel('第 2 步文件路径')).toHaveValue('src/中文 模块.ts');
+  await page.getByRole('button', { name: '移除第 2 步' }).click();
+  await expect(save).toBeDisabled();
+  await page.getByRole('button', { name: '移除第 1 步' }).click();
+  await save.click();
+  await expect.poll(() => patches().length).toBe(2);
+  expect(patches()[1].body?.task.contract).not.toHaveProperty('editSteps');
+});
+
 test('启停使用乐观版本并保留已记录触发', async ({ page }) => {
   const data = await fixture(page, [schedule({ version: 8 })], []);
   await page.getByRole('button', { name: '暂停计划' }).click();

@@ -168,6 +168,7 @@ public class ProcessWorkspaceRuntime extends WorkspaceRuntime {
         };
         AgentToolSession tools = observer.tools();
         return objectValue(invoke("RUN", obj("route", route, "apiKey", apiKey, "workspace", workspace, "prompt", prompt, "readOnly", readOnly, "scope", scope,
+            "editSteps", observer.editSteps(),
             "hasTools", tools != null, "usesRootBuiltinTools", tools != null && tools.usesRootBuiltinTools(), "hasCheckpoints", !observer.checkpointContext().isEmpty(), "hasRetrievalSelection", observer.hasRetrievalSelection(), "hasCompletionCheck", observer.hasCompletionCheck(),
             "refreshToolDefinitions", tools != null, "definitions", tools == null ? List.of() : tools.definitions(), "permissions", tools == null ? obj() : tools.permissions(), "mcpBindings", mcpBindings),
             cancelled, log, observer, mcpInvoker));

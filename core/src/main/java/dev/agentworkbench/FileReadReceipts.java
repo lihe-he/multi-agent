@@ -27,9 +27,13 @@ final class FileReadReceipts {
     }
 
     static boolean sameRequest(Map<String, Object> operation, String stage, Map<String, Object> request, String requestId) {
+        return sameWorkerRequest(operation, stage, request, requestId) && "MODEL_RESPONSE".equals(request.get("requestKind"));
+    }
+
+    static boolean sameWorkerRequest(Map<String, Object> operation, String stage, Map<String, Object> request, String requestId) {
         if (request == null || requestId.isBlank() || !requestId.equals(request.get("id"))
                 || !"SUCCEEDED".equals(request.get("state")) || !"API".equals(request.get("engine"))
-                || !"MODEL_RESPONSE".equals(request.get("requestKind")) || !stage.equals(request.get("stage"))) return false;
+                || !stage.equals(request.get("stage"))) return false;
         for (String field : List.of("taskId", "agentRunId", "workerLeaseId", "workerId", "workerEpoch")) {
             if (str(operation, field).isBlank() || !operation.get(field).equals(request.get(field))) return false;
         }

@@ -53,12 +53,17 @@ export interface RoundtableRecord extends RoundtableOpinions {
   initialGaps?: string[]; initialOutput?: string; finalOutput?: string;
   initialRequestId?: string; finalRequestId?: string; followupCalls?: number;
 }
+export interface EditStep { tool: 'read_file' | 'write_file'; path: string }
+export interface EditStepReceipt extends EditStep {
+  step: number; fileOperationId: string; modelRequestId: string; toolCallId: string; receiptDigest: string;
+}
 export interface Evidence {
   id: string; kind?: string; stage?: string; version?: string; command?: string;
   agentRunId?: string; inputVersion?: string;
   resultVersion?: string; taskExecutionId?: string; dispatchActionId?: string;
   exitCode?: number; output?: string; createdAt?: string; status?: string;
   role?: string; roundtable?: RoundtableRecord;
+  editStepReceipts?: EditStepReceipt[];
   workerId?: string; workerLeaseId?: string; workerEpoch?: number; executionNodeId?: string; repositoryBindingId?: string; bindingVersion?: number; observedStatus?: string;
   deployment?: string; executorPid?: number; corePid?: number; processStartedAt?: string;
   workspaceWriteLeaseId?: string;
@@ -76,7 +81,7 @@ export interface Task {
   roundtableParagraphLimit?: number;
   state: string; outcome?: string; createdAt?: string; updatedAt?: string; routeId?: string;
   routeSnapshot?: Route;
-  contract?: { scope?: string[]; acceptance?: string[]; commands?: string[]; reviewFiles?: string[] };
+  contract?: { scope?: string[]; acceptance?: string[]; commands?: string[]; reviewFiles?: string[]; editSteps?: EditStep[] };
   budget?: { maxCalls?: number; reserveCalls?: number; usedCalls?: number; committedCalls?: number; developmentAvailable?: number };
   repairRounds?: number;
   pendingRepair?: { stage: string; trigger: 'verify' | 'review'; inputVersion: string; repairEvidenceCount: number; inputDigest: string };

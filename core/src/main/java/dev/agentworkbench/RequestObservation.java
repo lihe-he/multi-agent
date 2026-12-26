@@ -54,6 +54,7 @@ final class RequestObservation implements ModelCallObserver {
     private boolean implicitApiScope;
     private BooleanSupplier firstRequestInputCurrent;
     private boolean stageInputRejected;
+    private List<Map<String, Object>> editSteps = List.of();
     private String completionOutputDigest = "";
     /**
      * 核心规范摘要只随原成功压缩回执暂存，不进入实体账本。
@@ -231,7 +232,7 @@ final class RequestObservation implements ModelCallObserver {
         boolean compaction = "CONTEXT_COMPACTION".equals(str(store.get("modelRequest", requestId), "requestKind"));
         safe.remove("assistantMessageDigest"); safe.remove("toolCallSources");
         if (!compaction && "SUCCEEDED".equals(str(observation, "state")) && "API".equals(str(store.get("agentRun", runId), "engine"))) {
-            try { safe.putAll(SourceRetrievalDiagnostics.producerFacts(str(observation, "outputPreview"))); }
+            try { safe.putAll(SourceRetrievalDiagnostics.producerFacts(str(observation, "outputPreview"), !editSteps.isEmpty())); }
             catch (ApiException unavailableSource) { /* 缺少完整响应的历史或测试回执不补造工具来源。 */ }
         }
         for (String field : List.of("providerRequestId", "responseId", "responseModel", "finishReason", "outputPreview", "reason", "errorType", "errorChain")) if (safe.containsKey(field)) {
@@ -408,6 +409,9 @@ final class RequestObservation implements ModelCallObserver {
     }
 
     @Override public AgentToolSession tools() { return tools; }
+
+    void requireEditSteps(List<Map<String, Object>> steps) { editSteps = List.copyOf(steps); }
+    @Override public List<Map<String, Object>> editSteps() { return editSteps; }
     @Override public String lastRequestId() { return receiptId; }
     @Override public synchronized String redactContextSummary(String summary) {
         PreparedSummary previous = preparedSummary;

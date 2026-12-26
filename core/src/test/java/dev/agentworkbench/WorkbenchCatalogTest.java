@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -50,6 +51,38 @@ class WorkbenchCatalogTest {
                 obj("acceptance", List.of("review evidence"), "commands", List.of("node verify.mjs"), "reviewFiles", List.of())));
             assertFalse(map(emptyTask, "contract").containsKey("reviewFiles"));
         }
+    }
+
+    @Test
+    void orderedStepsNeedExactFilesMatchingPermissionsAndAReadBeforeEachWrite() {
+        var api = obj("engine", "API");
+        var scope = List.of("src/**");
+        var read = obj("tool", "read_file", "path", "src/文件 1.java");
+        var write = obj("tool", "write_file", "path", read.get("path"));
+        var rules = obj("tool", "read_file", "path", "docs/rules.md");
+        var steps = List.of(rules, read, write);
+        assertEquals(steps, WorkbenchCatalog.editSteps(obj("editSteps", steps), api, scope));
+        assertTrue(WorkbenchCatalog.editSteps(obj(), api, scope).isEmpty());
+        assertTrue(WorkbenchCatalog.editSteps(obj("editSteps", List.of()), obj("engine", "CODEX"), scope).isEmpty());
+        assertThrows(ApiException.class, () -> WorkbenchCatalog.editSteps(obj("editSteps", steps), obj("engine", "CLAUDE"), scope));
+        assertThrows(ApiException.class, () -> WorkbenchCatalog.editSteps(obj("editSteps", null), api, scope));
+        for (Object invalid : List.of("read_file", List.of("read"), List.of(write), List.of(read, read, write),
+                List.of(read, write, write), List.of(read, write, rules), List.of(rules, write),
+                List.of(rules, obj("tool", "write_file", "path", "docs/rules.md")),
+                List.of(obj("tool", "read_file", "path", "src/.env"), read, write),
+                List.of(obj("tool", "read_file", "path", "src/../file"), read, write),
+                List.of(obj("tool", "read_file", "path", "docs/*"), read, write),
+                List.of(read, obj("tool", "delete_file", "path", read.get("path")), write),
+                List.of(read, obj("tool", "write_file", "path", read.get("path"), "content", "fixed")))) {
+            assertEquals(400, assertThrows(ApiException.class,
+                () -> WorkbenchCatalog.editSteps(obj("editSteps", invalid), api, scope), invalid.toString()).status());
+        }
+        var many = new ArrayList<Map<String, Object>>();
+        IntStream.range(0, 22).forEach(i -> many.add(obj("tool", "read_file", "path", "docs/" + i)));
+        many.addAll(List.of(read, write));
+        assertEquals(many, WorkbenchCatalog.editSteps(obj("editSteps", many), api, scope));
+        many.addFirst(rules);
+        assertThrows(ApiException.class, () -> WorkbenchCatalog.editSteps(obj("editSteps", many), api, scope));
     }
 
     @Test

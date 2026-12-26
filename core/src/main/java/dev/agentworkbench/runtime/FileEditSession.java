@@ -32,7 +32,7 @@ import static dev.agentworkbench.Json.*;
  * 每次 API 执行的读回执绑定实际文件版本，过期或别的执行回执不能授权覆盖。
  */
 final class FileEditSession {
-    private static final int MAX_TEXT = 256_000;
+    static final int MAX_TEXT = 256_000;
     private static final long MAX_INSPECTION = 32L * 1024 * 1024;
     private static final ReentrantLock[] FILE_GATES = gates();
     private final Map<Path, ReadReceipt> reads = new LinkedHashMap<>();

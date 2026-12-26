@@ -95,6 +95,25 @@ class PersistentScheduleServiceTest {
     }
 
     @Test
+    void scheduledEditStepsUseOnlyTheConfirmedTemplate() {
+        var template = taskTemplate();
+        var read = obj("tool", "read_file", "path", "src/service.java");
+        var write = obj("tool", "write_file", "path", "src/service.java");
+        map(template, "contract").put("editSteps", List.of(write, read));
+        assertRejectedTemplate(template);
+        map(template, "contract").put("editSteps", List.of(read, write));
+        map(template, "contract").put("scope", List.of("tests/**"));
+        assertRejectedTemplate(template);
+        map(template, "contract").put("scope", List.of("src/**"));
+        var schedule = service.create(scheduleInput("09:00", template));
+        var expected = List.of(Map.copyOf(read), Map.copyOf(write));
+        write.put("path", "elsewhere.java");
+        assertEquals(expected, map(map(schedule, "task"), "contract").get("editSteps"));
+        service.tick(Instant.parse("2026-06-03T09:01:00Z"));
+        verify(catalog).createScheduledTask(argThat(value -> expected.equals(map(value, "contract").get("editSteps"))), anyString(), anyString());
+    }
+
+    @Test
     void scheduledReviewFilesSurviveTemplateAndOccurrenceSnapshots() {
         var template = taskTemplate();
         List<String> paths = List.of("docs/requirements.md", "src/service.java");

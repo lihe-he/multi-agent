@@ -173,6 +173,7 @@ function confirmedSave(value: unknown, pending: PendingRecord, task: Task): Task
 export function TaskMcpAuthorization({ task, connected, onSaved }: { task: Task; connected: boolean; onSaved: (task: Task) => void }) {
   const [open, setOpen] = useState(false);
   const allowed = editableStates.has(task.state), apiRoute = task.routeSnapshot?.engine === 'API';
+  if (task.contract?.editSteps?.length) return <p className="form-note">实施和修复已限定为完成约定中的文件步骤，MCP 固定动作不可用。</p>;
   return <section className="card" aria-label="根任务 MCP 授权">
     <SectionHeading title="MCP 动作授权" subtitle="可为没有绑定的任务添加固定动作，也可重新确认现有动作与工具预算。" />
     <div className="contract-content"><p className="form-note">当前 {task.mcpAuthorization?.bindings?.length || 0} 项固定动作 · 授权版本 {task.mcpAuthorization?.version ?? 1}。保存后需重新验证与审查。</p>

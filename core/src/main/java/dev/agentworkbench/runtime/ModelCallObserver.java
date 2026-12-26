@@ -1,5 +1,6 @@
 package dev.agentworkbench.runtime;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
@@ -17,6 +18,11 @@ public interface ModelCallObserver extends BooleanSupplier {
     default String activeModelRequestLeaseId() { return ""; }
     default AgentToolSession tools() { return null; }
     default String lastRequestId() { return ""; }
+
+    /**
+     * 仅根任务的实施与修复运行携带用户确认的文件步骤。
+     */
+    default List<Map<String, Object>> editSteps() { return List.of(); }
 
     /**
      * 无工具调用的成功输出可申请一次只读核查；空决定结束当前运行。

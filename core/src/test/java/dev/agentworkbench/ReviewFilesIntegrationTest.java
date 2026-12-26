@@ -37,10 +37,12 @@ import static org.junit.jupiter.api.Assertions.fail;
  * 本地 HTTP 模型通过实际 Worker 读取 Git 副本，分别核对方案和独立审查的读取来源。
  */
 class ReviewFilesIntegrationTest {
-    private enum ReviewMode { NO_READ, INSPECT_ONLY, PARTIAL_READ, FULL_READ, EDIT_AND_REVIEW }
+    private enum ReviewMode { NO_READ, INSPECT_ONLY, PARTIAL_READ, FULL_READ, EDIT_AND_REVIEW, ORDERED_REPAIR }
 
     private static final String APPROVAL = "{\"approved\":true,\"issues\":[]}";
     private static final List<String> REVIEW_FILES = List.of("rules.md", "src/source.txt", "verify.mjs");
+    private static final List<Map<String, Object>> EDIT_STEPS = List.of(obj("tool", "read_file", "path", "rules.md"),
+        obj("tool", "read_file", "path", "src/source.txt"), obj("tool", "write_file", "path", "src/source.txt"));
     private static final Map<String, String> CONTENT = Map.of(
         "rules.md", "Source must contain the verified value.\n",
         "src/source.txt", "verified value\n",
@@ -151,6 +153,54 @@ class ReviewFilesIntegrationTest {
     }
 
     @Test
+    void eachImplementationAndRepairUsesFreshOrderedReceiptsAndAcceptanceRechecksTheJournal() throws Exception {
+        var task = execute(ReviewMode.ORDERED_REPAIR);
+        assertEquals("AWAITING_ACCEPTANCE", task.get("state"), str(task, "error"));
+        assertEquals(EDIT_STEPS, map(task, "contract").get("editSteps"));
+        assertEquals(1, task.get("repairRounds"));
+        var writers = objects(task.get("evidence")).stream().filter(item -> item.containsKey("editStepReceipts")).toList();
+        assertEquals(List.of("implement", "repair-1"), writers.stream().map(item -> item.get("stage")).toList());
+        var journal = journal(str(task, "workspace"));
+        for (var writer : writers) {
+            var steps = objects(writer.get("editStepReceipts"));
+            assertEquals(3, steps.size());
+            assertEquals(3, steps.stream().map(item -> item.get("modelRequestId")).distinct().count());
+            for (int i = 0; i < steps.size(); i++) {
+                var step = steps.get(i);
+                assertEquals(i + 1, step.get("step"));
+                var entry = journal.stream().filter(item -> step.get("fileOperationId").equals(item.get("id"))).findFirst().orElseThrow();
+                assertEquals(EDIT_STEPS.get(i), obj("tool", entry.get("tool"), "path", entry.get("path")));
+                assertEquals(writer.get("agentRunId"), store.get("modelRequest", str(entry, "modelRequestId")).get("agentRunId"));
+                assertEquals(SourceRetrievalDiagnostics.canonicalDigest(entry), step.get("receiptDigest"));
+                if (i == 2) assertEquals(steps.get(1).get("fileOperationId"), map(entry, "fileReceipt").get("sourceReadOperationId"));
+            }
+        }
+        assertEquals(Set.copyOf(REVIEW_FILES), map(reviewEvidence(task), "reviewFileReads").keySet());
+        var last = objects(writers.getLast().get("editStepReceipts")).getLast();
+        var request = store.get("modelRequest", str(last, "modelRequestId"));
+        var altered = store.get("modelRequest", str(last, "modelRequestId"));
+        objects(altered.get("toolCallSources")).getFirst().put("argumentsDigest", "0".repeat(64));
+        try {
+            store.put("modelRequest", altered);
+            assertAcceptanceBlocked("AWAITING_ACCEPTANCE");
+        } finally {
+            store.put("modelRequest", request);
+        }
+        Path record = Path.of(str(task, "workspace")).getParent().resolve("operations").resolve(last.get("fileOperationId") + ".json");
+        byte[] original = Files.readAllBytes(record);
+        var replaced = mapper.readValue(original, new TypeReference<Map<String, Object>>() { });
+        replaced.put("toolOrdinal", 2);
+        try {
+            Files.write(record, mapper.writeValueAsBytes(replaced));
+            assertAcceptanceBlocked("AWAITING_ACCEPTANCE");
+        } finally {
+            Files.write(record, original);
+        }
+        assertAccepted();
+        assertEquals(CONTENT.get("src/source.txt"), Files.readString(directory.resolve("source/src/source.txt")));
+    }
+
+    @Test
     void combinationBindsOriginalWorkerPreparationAndReviewAndRejectsChangedCopies() throws Exception {
         Map<String, Object> parent = execute(ReviewMode.EDIT_AND_REVIEW);
         assertAccepted();
@@ -247,6 +297,10 @@ class ReviewFilesIntegrationTest {
                 "acceptance", List.of("Review the source and its validation rule"), "commands", List.of("node verify.mjs")),
             "budget", obj("maxCalls", 32, "reserveCalls", 8));
         if (mode == ReviewMode.EDIT_AND_REVIEW) input.put("workspaceSelection", obj("strategy", "CLONE", "ref", "HEAD"));
+        if (mode == ReviewMode.ORDERED_REPAIR) {
+            map(input, "contract").put("editSteps", EDIT_STEPS);
+            input.put("collaboration", obj("enabled", true));
+        }
         taskId = str(catalog.createTask(input), "id");
         engine.action(taskId, "approve", obj());
         return awaitTask();
@@ -284,6 +338,28 @@ class ReviewFilesIntegrationTest {
         }
         boolean review = messages.stream().anyMatch(message -> str(message, "content").contains("阶段 kind=REVIEW"));
         boolean design = messages.stream().anyMatch(message -> str(message, "content").contains("阶段 kind=DESIGN"));
+        if (mode == ReviewMode.ORDERED_REPAIR && !review && !design) {
+            var completed = messages.stream().filter(message -> "tool".equals(message.get("role"))).toList();
+            var tools = objects(payload.get("tools"));
+            if (completed.size() == EDIT_STEPS.size()) {
+                assertTrue(tools.isEmpty());
+                return answer("Change saved. Platform check pending.");
+            }
+            var step = EDIT_STEPS.get(completed.size());
+            assertEquals(1, tools.size());
+            var function = map(tools.getFirst(), "function");
+            assertEquals(step.get("tool"), function.get("name"));
+            var properties = map(map(function, "parameters"), "properties");
+            assertEquals(List.of(step.get("path")), map(properties, "path").get("enum"));
+            if ("read_file".equals(step.get("tool"))) return toolCalls("read_file", List.of(str(step, "path")));
+            Map<String, Object> read = mapper.readValue(str(completed.getLast(), "content"), new TypeReference<>() { });
+            assertEquals(List.of(read.get("readVersion")), map(properties, "expectedVersion").get("enum"));
+            boolean repair = messages.stream().anyMatch(message -> str(message, "content").contains("阶段 kind=REPAIR"));
+            var args = obj("path", step.get("path"), "expectedVersion", read.get("readVersion"),
+                "content", repair ? CONTENT.get("src/source.txt") : "needs correction\n");
+            return obj("role", "assistant", "content", null, "tool_calls", List.of(obj("id", "ordered-" + id(), "type", "function",
+                "function", obj("name", "write_file", "arguments", mapper.writeValueAsString(args)))));
+        }
         if (mode == ReviewMode.EDIT_AND_REVIEW && messages.stream().anyMatch(message -> str(message, "content").contains("阶段 kind=IMPLEMENT"))) {
             List<Map<String, Object>> tools = messages.stream().filter(message -> "tool".equals(message.get("role"))).toList();
             if (tools.isEmpty()) return toolCalls("read_file", List.of("src/source.txt"));
@@ -336,7 +412,7 @@ class ReviewFilesIntegrationTest {
                 case NO_READ -> answer(APPROVAL);
                 case INSPECT_ONLY -> toolCalls("inspect_file", REVIEW_FILES);
                 case PARTIAL_READ -> toolCalls("read_file", List.of(REVIEW_FILES.getFirst()));
-                case FULL_READ, EDIT_AND_REVIEW -> toolCalls("read_file", REVIEW_FILES);
+                case FULL_READ, EDIT_AND_REVIEW, ORDERED_REPAIR -> toolCalls("read_file", REVIEW_FILES);
             };
         }
         if (mode == ReviewMode.PARTIAL_READ && followups.isEmpty()) assertEquals(List.of(REVIEW_FILES.getFirst()), received);

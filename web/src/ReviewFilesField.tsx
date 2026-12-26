@@ -9,6 +9,18 @@ function sensitiveSegment(segment: string) {
     || name.endsWith('.pem') || name.endsWith('.key');
 }
 
+export function filePathError(path: string, label: string): string | undefined {
+  if (!path) return '请填写项目内的相对文件路径。';
+  if (path.length > 300) return '单个' + label + '路径不能超过 300 个字符。';
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return label + '路径不能包含控制字符。';
+  if (path !== path.trim()) return label + '路径首尾不能有空白。';
+  const segments = path.split('/');
+  if (/[\\:*?]/.test(path) || segments.some(segment => !segment || segment === '.' || segment === '..')) {
+    return '请填写项目内的相对文件路径，不支持绝对路径、目录跳转或通配符。';
+  }
+  if (segments.some(sensitiveSegment)) return label + '清单不能包含敏感文件或目录。';
+}
+
 export function parseReviewFiles(value: string, route?: Route): { paths: string[]; error?: string } {
   const paths = value.split(/\r?\n/).filter(Boolean);
   if (paths.length && route?.engine !== 'API') {
@@ -18,14 +30,8 @@ export function parseReviewFiles(value: string, route?: Route): { paths: string[
 
   const unique = new Set<string>();
   for (const path of paths) {
-    if (path.length > 300) return { paths, error: '单个审查文件路径不能超过 300 个字符。' };
-    if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return { paths, error: '审查文件路径不能包含控制字符。' };
-    if (path !== path.trim()) return { paths, error: '审查文件路径首尾不能有空白。' };
-    const segments = path.split('/');
-    if (/[\\:*?]/.test(path) || segments.some(segment => !segment || segment === '.' || segment === '..')) {
-      return { paths, error: '请填写项目内的相对文件路径，不支持绝对路径、目录跳转或通配符。' };
-    }
-    if (segments.some(sensitiveSegment)) return { paths, error: '审查文件清单不能包含敏感文件或目录。' };
+    const error = filePathError(path, '审查文件');
+    if (error) return { paths, error };
     if (unique.has(path)) return { paths, error: `审查文件路径重复，请移除多余的 ${path}。` };
     unique.add(path);
   }

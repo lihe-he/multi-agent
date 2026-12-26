@@ -6,6 +6,7 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Service;
 import java.net.URI;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -460,6 +461,11 @@ public class WorkbenchCatalog {
         Map<String, Object> contract = obj("id", id(), "version", 1, "scope", scope, "acceptance", acceptance, "commands", commands,
             "permissions", CONTRACT_PERMISSIONS, "createdAt", now(), "confirmed", false);
         if (!reviewFiles.isEmpty()) contract.put("reviewFiles", reviewFiles);
+        var editSteps = editSteps(requested, route, scope);
+        if (!editSteps.isEmpty()) {
+            if (body.containsKey("workflow")) throw new ApiException(400, "版本化流程的实施节点不能使用固定文件步骤");
+            contract.put("editSteps", editSteps);
+        }
         int max = num(map(body, "budget"), "maxCalls", 128), reserve = num(map(body, "budget"), "reserveCalls", 6);
         if (max < 2 || max > 1000 || reserve < 1 || reserve >= max) { throw new ApiException(400, "调用上限应为 2 至 1000，验证预留必须大于 0 且小于总额度"); }
         String mode = str(body, "mode").toUpperCase(), reason = "由用户指定协作模式";
@@ -492,6 +498,7 @@ public class WorkbenchCatalog {
             "review", obj("status", "NOT_RUN"), "planValidation", result, "workspace", "", "baseline", "", "version", "", "repairRounds", 0);
         if (!selection.isEmpty()) task.put("workspaceSelection", selection);
         task.put("mcpAuthorization", McpTaskPolicy.snapshot(store, str(project, "id"), route, body.get("mcpBindings"), 1));
+        if (!editSteps.isEmpty()) requireEditTools(task);
         task.put("mcpBudget", McpTaskPolicy.budget(map(body, "mcpBudget"), Map.of()));
         task.put("collaboration", CollaborationPolicy.snapshot(store, str(project, "id"), route, locks, map(body, "collaboration")));
         if (body.containsKey("workflow")) {
@@ -542,19 +549,75 @@ public class WorkbenchCatalog {
         if (values.size() > 12) throw new ApiException(400, "审查必读文件不能超过 12 项");
         Set<String> paths = new LinkedHashSet<>();
         for (Object value : values) {
-            if (!(value instanceof String path) || path.isBlank() || path.length() > 300
-                    || !path.equals(path.strip()) || path.indexOf('\\') >= 0 || path.indexOf(':') >= 0
-                    || path.codePoints().anyMatch(Character::isISOControl)
-                    || path.indexOf('*') >= 0 || path.indexOf('?') >= 0
-                    || SourceSnapshotCapture.sensitive(path)) {
-                throw new ApiException(400, "审查必读文件路径无效");
-            }
-            for (String part : path.split("/", -1)) {
-                if (part.isEmpty() || part.equals(".") || part.equals("..")) throw new ApiException(400, "审查必读文件必须为项目内精确文件路径");
-            }
+            String path = exactFile(value, "审查必读文件");
             if (!paths.add(path)) throw new ApiException(400, "审查必读文件路径不能重复");
         }
         return List.copyOf(paths);
+    }
+
+    private static String exactFile(Object value, String label) {
+        if (!(value instanceof String path) || path.isBlank() || path.length() > 300
+                || !path.equals(path.strip()) || path.indexOf('\\') >= 0 || path.indexOf(':') >= 0
+                || path.codePoints().anyMatch(Character::isISOControl)
+                || path.indexOf('*') >= 0 || path.indexOf('?') >= 0
+                || SourceSnapshotCapture.sensitive(path)) {
+            throw new ApiException(400, label + "路径无效");
+        }
+        for (String part : path.split("/", -1)) {
+            if (part.isEmpty() || part.equals(".") || part.equals("..")) throw new ApiException(400, label + "必须为项目内精确文件路径");
+        }
+        return path;
+    }
+
+    /**
+     * 实施和每轮修复各自执行用户确认的清单。只有先完整读取的已有文件可以被覆盖。
+     */
+    static List<Map<String, Object>> editSteps(Map<String, Object> contract, Map<String, Object> route, List<String> scope) {
+        if (!contract.containsKey("editSteps")) return List.of();
+        if (!(contract.get("editSteps") instanceof List<?> steps) || steps.size() > 24) {
+            throw new ApiException(400, "实施与修复的文件步骤须为最多 24 项的清单");
+        }
+        if (steps.isEmpty()) return List.of();
+        if (!"API".equals(route.get("engine"))) throw new ApiException(400, "固定文件步骤只支持 API 路由");
+        var reads = new LinkedHashSet<String>();
+        var writes = new LinkedHashSet<String>();
+        var ordered = new ArrayList<Map<String, Object>>();
+        var policy = obj("writeScopeLayers", List.of(scope));
+        for (Object value : steps) {
+            var step = map(value);
+            String label = "文件步骤 " + (ordered.size() + 1);
+            if (!step.keySet().equals(Set.of("tool", "path")) || !(step.get("tool") instanceof String tool)
+                    || !Set.of("read_file", "write_file").contains(tool)) {
+                throw new ApiException(400, label + "须指定 read_file 或 write_file 和相对路径");
+            }
+            String path = exactFile(step.get("path"), label);
+            try {
+                Path.of(path);
+            } catch (InvalidPathException invalidPath) {
+                throw new ApiException(400, label + "的路径在当前平台无效");
+            }
+            if ("read_file".equals(tool)) {
+                if (!reads.add(path)) throw new ApiException(400, label + "重复读取同一文件");
+            } else {
+                if (!reads.contains(path)) throw new ApiException(400, label + "需要先读取该文件");
+                if (!writes.add(path)) throw new ApiException(400, label + "重复写入同一文件");
+                if (!AgentPermissions.permits(policy, "write", path)) throw new ApiException(400, label + "超出允许修改的范围");
+            }
+            ordered.add(Map.of("tool", tool, "path", path));
+        }
+        if (!"write_file".equals(ordered.getLast().get("tool"))) throw new ApiException(400, "固定文件步骤必须以写入已有文件结束");
+        return List.copyOf(ordered);
+    }
+
+    private static void requireEditTools(Map<String, Object> task) {
+        if (!objects(map(task, "mcpAuthorization").get("bindings")).isEmpty()) {
+            throw new ApiException(400, "固定文件步骤与 MCP 固定动作不能同时使用");
+        }
+        var stage = objects(task.get("plan")).stream().filter(item -> "IMPLEMENT".equals(item.get("kind"))).findFirst().orElseThrow();
+        var policy = CollaborationPolicy.rootPermissions(task, stage);
+        if (!AgentPermissions.has(policy, "read") || !AgentPermissions.has(policy, "write")) {
+            throw new ApiException(400, "固定文件步骤需要开发者同时具有读写能力");
+        }
     }
 
     Map<String, Object> workflowReadiness(Map<String, Object> body) {

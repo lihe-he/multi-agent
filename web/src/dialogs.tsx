@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Bot, Check, FolderOpen, GitBranch, Layers3, LockKeyhole, Network, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import { api, ApiError, currentConnection, post, setConnection } from './api';
-import type { AgentDefinition, ExecutionNode, Memory, Profile, Project, RepositoryBinding, Route, Task } from './types';
+import type { AgentDefinition, EditStep, ExecutionNode, Memory, Profile, Project, RepositoryBinding, Route, Task } from './types';
 import { Field, lines, Modal, SaveButton } from './ui';
 import { WorkspacePicker } from './WorkspacePicker';
 import type { WorkspaceChoice } from './types';
@@ -10,6 +10,7 @@ import { currentWorkflowSelection, WorkflowPicker } from './WorkflowPicker';
 import type { ReviewedWorkflowSelection } from './WorkflowPicker';
 import type { RetrievalTaskDraft } from './RetrievalSelection';
 import { parseReviewFiles, ReviewFilesField } from './ReviewFilesField';
+import { editStepsError, EditStepsField } from './EditSteps';
 import './task-dialog.css';
 
 type DialogProps = { onClose: () => void; onSaved: () => void };
@@ -41,6 +42,7 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
   const [workflowInvalidation, setWorkflowInvalidation] = useState(0);
   const [scope, setScope] = useState('.'); const [acceptance, setAcceptance] = useState(''); const [commands, setCommands] = useState('');
   const [reviewFiles, setReviewFiles] = useState('');
+  const [editSteps, setEditSteps] = useState<EditStep[]>([]);
   const [maxCalls, setMaxCalls] = useState(128); const [reserveCalls, setReserveCalls] = useState(6);
   const [lockRoute, setLockRoute] = useState(!!retrieval); const [lockModel, setLockModel] = useState(false);
   const [lockEngine, setLockEngine] = useState(!!retrieval); const [lockProvider, setLockProvider] = useState(false);
@@ -55,6 +57,7 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const route = routes.find(r => r.id === routeId);
   const reviewFileResult = parseReviewFiles(reviewFiles, route);
+  const stepError = editStepsError(editSteps, route, useWorkflow, Object.keys(mcpSelections).length > 0);
   const locks = { ...(lockRoute ? { routeId } : {}), ...(lockModel && route?.model ? { model: route.model } : {}),
     ...(lockEngine && route ? { engine: route.engine } : {}), ...(lockProvider && route?.provider ? { provider: route.provider } : {}) };
   const workflowContext = projectId && route?.engine === 'API' ? { projectId, rootRoute: route, locks, routes, scope: lines(scope) } : null;
@@ -79,7 +82,7 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
     return () => { active = false; };
   }, [projectId]);
   async function submit(e: FormEvent) {
-    e.preventDefault(); if (busy || reviewFileResult.error) return;
+    e.preventDefault(); if (busy || reviewFileResult.error || stepError) return;
     setBusy(true); setError('');
     let submittedWorkflow = false;
     try {
@@ -99,7 +102,9 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
       if (mcpBindings.length && route?.engine !== 'API') throw new Error('MCP 固定动作目前只支持 API 运行路由。');
       const collaboration = { enabled: delegation && route?.engine === 'API' && selectedDefinitions.length > 0, definitionIds: selectedDefinitions, definitionVersions: Object.fromEntries(definitions.filter(definition => selectedDefinitions.includes(definition.id)).map(definition => [definition.id, definition.version])), maxActive, maxDepth, maxTotal, allowedRouteIds: definitions.filter(definition => selectedDefinitions.includes(definition.id) && definition.routeId).map(definition => definition.routeId!) };
       submittedWorkflow = useWorkflow;
-      const body = { projectId, ...(binding && executionNode ? { repositoryBindingId: binding.id, bindingVersion: binding.version, nodeVersion: executionNode.version } : {}), ...(workspaceChoice ? { workspaceSelection: workspaceChoice.input } : {}), ...(sessionId ? { sessionId } : {}), ...(useWorkflow ? { workflow } : {}), ...(retrieval ? { retrievalSelection: retrieval.references } : {}), title, goal, mode, routeId, contract: { scope: lines(scope), acceptance: lines(acceptance), commands: lines(commands), ...(reviewFileResult.paths.length ? { reviewFiles: reviewFileResult.paths } : {}) }, budget: { maxCalls, reserveCalls }, collaboration, mcpBindings, mcpBudget: { maxCalls: mcpMaxCalls, maxDurationMs: mcpMaxDurationMs }, locks, includeChanges: workspaceChoice?.includeChanges ?? includeChanges };
+      const contract = { scope: lines(scope), acceptance: lines(acceptance), commands: lines(commands),
+        ...(reviewFileResult.paths.length ? { reviewFiles: reviewFileResult.paths } : {}), ...(editSteps.length ? { editSteps } : {}) };
+      const body = { projectId, ...(binding && executionNode ? { repositoryBindingId: binding.id, bindingVersion: binding.version, nodeVersion: executionNode.version } : {}), ...(workspaceChoice ? { workspaceSelection: workspaceChoice.input } : {}), ...(sessionId ? { sessionId } : {}), ...(useWorkflow ? { workflow } : {}), ...(retrieval ? { retrievalSelection: retrieval.references } : {}), title, goal, mode, routeId, contract, budget: { maxCalls, reserveCalls }, collaboration, mcpBindings, mcpBudget: { maxCalls: mcpMaxCalls, maxDurationMs: mcpMaxDurationMs }, locks, includeChanges: workspaceChoice?.includeChanges ?? includeChanges };
       const task = await api<Task>('/tasks', { method: 'POST', body: JSON.stringify(body), signal: retrieval?.signal });
       if (retrieval?.signal.aborted) return;
       if (retrieval && task.projectId !== retrieval.projectId) throw new Error('返回的任务与资料所属项目不符，请在任务列表核对结果。');
@@ -127,6 +132,8 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
     <div className="form-grid"><Field label="验收条件" hint="每行一项，描述可以验证的结果。"><textarea required rows={4} value={acceptance} onChange={e => setAcceptance(e.target.value)} placeholder={'目标功能在正常输入下可用\n边界与错误场景有明确处理\n通过现有回归检查'} /></Field><Field label="必要验证命令" hint="每行一条，在任务工作目录内执行。"><textarea required rows={4} value={commands} onChange={e => setCommands(e.target.value)} placeholder={'npm test\nnpm run build'} className="mono" /></Field></div>
     <ReviewFilesField value={reviewFiles} onChange={setReviewFiles} error={reviewFileResult.error} />
     <Field label="允许修改的范围" hint="项目内相对路径，每行一项；“.” 表示整个项目。具体运行器的执行边界以能力探测为准。"><textarea required rows={2} className="mono" value={scope} onChange={e => setScope(e.target.value)} /></Field>
+    {(editSteps.length > 0 || (route?.engine === 'API' && !useWorkflow)) &&
+      <EditStepsField steps={editSteps} onChange={setEditSteps} error={stepError} disabled={busy} />}
     <div className="form-divider"><Network size={16} /><span>MCP 固定动作</span><small>只在实现与修复阶段调用，动作可能产生外部副作用</small></div>
     {mcpTools.length === 0 ? <div className="info-box"><TriangleAlert size={18} /><div><b>当前项目没有可用的已探测工具</b><p>在 MCP 设置中授权服务与工具并完成探测后，可返回此处选择。</p></div></div> : <div className="form-stack">
       {mcpTools.map(tool => {
@@ -156,7 +163,7 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
     {!binding && project?.dirty && <label className="checkbox-card"><input type="checkbox" checked={includeChanges} onChange={e => setIncludeChanges(e.target.checked)} /><span><b>带入当前未提交修改</b><small>在隔离副本中执行，保留原项目与暂存状态。实际支持范围由核心检查。</small></span></label>}
     <ErrorMessage error={error} />
     {!availableRoutes.length && <div className="form-error">{retrieval ? '当前没有已启用的 API 路由，请在「资源与设置」中配置后再创建任务。' : '请先在「资源与设置」中配置一个运行器。'}</div>}
-  </div><footer><span className="footer-hint">创建后仍需确认计划才会执行</span><button type="button" className="button secondary" disabled={!!retrieval && busy} onClick={close}>取消</button><SaveButton busy={busy} disabled={!!reviewFileResult.error || (useWorkflow && !workflow) || (!!retrieval && !availableRoutes.some(r => r.id === routeId))}>生成任务计划</SaveButton></footer></form></Modal>;
+  </div><footer><span className="footer-hint">创建后仍需确认计划才会执行</span><button type="button" className="button secondary" disabled={!!retrieval && busy} onClick={close}>取消</button><SaveButton busy={busy} disabled={!!reviewFileResult.error || !!stepError || (useWorkflow && !workflow) || (!!retrieval && !availableRoutes.some(r => r.id === routeId))}>生成任务计划</SaveButton></footer></form></Modal>;
 }
 
 export function RouteDialog({ route, onClose, onSaved }: DialogProps & { route?: Route }) {

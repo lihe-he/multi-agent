@@ -520,6 +520,7 @@ public final class WorkerProcessMain {
             @Override public Map<String, Object> checkpointContext() { return bool(parameters, "hasCheckpoints", false) ? valueMap(callback("CHECKPOINT_CONTEXT", obj())) : obj(); }
             @Override public void checkpoint(Map<String, Object> descriptor) { callback("CHECKPOINT", obj("descriptor", descriptor)); }
             @Override public AgentToolSession tools() { return bool(parameters, "hasTools", false) ? tools : null; }
+            @Override public List<Map<String, Object>> editSteps() { return objects(parameters.get("editSteps")); }
         }
     }
 }

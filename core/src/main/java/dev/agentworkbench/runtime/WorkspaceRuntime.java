@@ -93,7 +93,7 @@ public class WorkspaceRuntime {
         default Map<String, Object> invoke(String alias, String requestId, String toolCallId) { return invoke(alias); }
     }
     private static final int MAX_OUTPUT = 512_000;
-    private static final int MAX_FILE = 256_000;
+    public static final int MAX_FILE = FileEditSession.MAX_TEXT;
     private static final Set<String> TEAM_TOOLS = Set.of("delegate_agent", "wait_agent", "adopt_agent_changes", "send_team_message", "list_team_agents");
     private static final boolean WINDOWS = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win");
     private static final Set<String> CLAUDE_PLUGIN_DIRECTORIES = Set.of("CLAUDE_CODE_PLUGIN_DIRS", "CLAUDE_CODE_PLUGIN_SEED_DIR");
@@ -1309,6 +1309,11 @@ public class WorkspaceRuntime {
                                        List<String> scope, BooleanSupplier cancelled, Consumer<String> log, BooleanSupplier acquireCall,
                                        List<Map<String, Object>> mcpBindings, FixedToolInvoker mcpInvoker, List<Map<String, Object>> observedUsage, AgentToolSession session) {
         FileEditSession fileEdits = new FileEditSession();
+        var steps = acquireCall instanceof ModelCallObserver observer ? observer.editSteps() : List.<Map<String, Object>>of();
+        OrderedFileEdits edits = steps.isEmpty() ? null : new OrderedFileEdits(steps, json);
+        if (edits != null && (readOnly || !mcpBindings.isEmpty())) {
+            return result(-1, "固定文件步骤需要可写的独立实施或修复阶段，请核对授权。", "WAITING_INPUT");
+        }
         URI url = endpoint(str(route, "baseUrl", ""));
         if ((key == null || key.isBlank()) && !isLoopback(url)) throw new IllegalArgumentException("API 密钥未配置；请在资源设置中添加本次会话凭据。");
         String model = str(route, "model", "");
@@ -1429,14 +1434,18 @@ public class WorkspaceRuntime {
                 Set<String> sessionAliases = new HashSet<>();
                 Map<String, Object> body;
                 try (var lease = acquireRequestLease(acquireCall, session)) {
-                    List<Map<String, Object>> tools = new ArrayList<>(definitions);
-                    if (session != null) {
+                    List<Map<String, Object>> tools = edits == null ? new ArrayList<>(definitions) : edits.definitions(definitions);
+                    if (edits != null && !edits.finished() && tools.isEmpty()) {
+                        return result(-1, edits.expected() + "。本轮权限或读取回执不足。", "WAITING_INPUT");
+                    }
+                    if (session != null && edits == null) {
                         for (var definition : session.definitions()) {
                             tools.add(definition);
                             sessionAliases.add(str(map(definition, "function"), "name", ""));
                         }
                     }
-                    Map<String, Object> payload = object("model", model, "messages", messages, "tools", tools, "tool_choice", "auto");
+                    Map<String, Object> payload = object("model", model, "messages", messages);
+                    if (edits == null || !edits.finished()) payload.putAll(object("tools", tools, "tool_choice", "auto"));
                     if (followup != null && !followup.responseFormat().isEmpty()) {
                         payload.put("response_format", followup.responseFormat());
                     }
@@ -1450,8 +1459,14 @@ public class WorkspaceRuntime {
                 if (acquireCall instanceof ModelCallObserver observer && !observer.lastRequestId().isBlank()) sourceRequestIds.add(observer.lastRequestId());
                 List<Map<String, Object>> toolCalls = (List<Map<String, Object>>) message.getOrDefault("tool_calls", List.of());
                 messages.add(message);
+                if (edits != null && !edits.permits(toolCalls)) {
+                    return result(-1, edits.expected() + "。本轮答复与固定步骤不符，本批调用均已拒绝。", "WAITING_INPUT");
+                }
                 if (toolCalls.isEmpty()) {
                     String answer = Objects.toString(message.get("content"), "");
+                    if (edits != null && (!(message.get("content") instanceof String) || answer.isBlank())) {
+                        return result(-1, "文件步骤已完成，缺少实际改动和待验证项的交接说明。请核对写入结果。", "WAITING_INPUT");
+                    }
                     if (mcpBusinessError) {
                         if (fileEdits.hasConflicts()) answer = "文件版本冲突尚未重新读取处理：" + String.join("、", fileEdits.conflicts()) + "\n" + answer;
                         Map<String, Object> blocked = result(-1, "MCP 动作返回业务错误；保留模型回复并等待用户处理。\n" + answer, "WAITING_INPUT");
@@ -1650,6 +1665,14 @@ public class WorkspaceRuntime {
                     // read_file 已按文件字节数限长，再截取转义后的 JSON 会丢失已确认读取的正文。
                     String modelContent = "read_file".equals(name) ? toolResult : cap(toolResult);
                     messages.add(object("role", "tool", "tool_call_id", call.get("id"), "content", modelContent));
+                    if (edits != null) {
+                        if (!edits.confirm(entry)) {
+                            return result(-1, edits.expected() + "。未取得有效回执，请核对文件操作记录。", "WAITING_INPUT");
+                        }
+                        if (edits.finished()) {
+                            messages.add(object("role", "user", "content", "所有固定文件步骤已完成。只交接实际改动和待验证项。平台将在本次答复后验证。"));
+                        }
+                    }
                 }
             }
             return result(-1, "达到单次 AgentRun 1000 个模型请求上限，保留现场待处理。", "FAILED");

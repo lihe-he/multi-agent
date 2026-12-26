@@ -161,6 +161,10 @@ final class SourceRetrievalDiagnostics {
      * 核心从完整成功响应派生来源摘要；预览截断与脱敏不参与调用组身份。
      */
     static Map<String, Object> producerFacts(String raw) {
+        return producerFacts(raw, false);
+    }
+
+    static Map<String, Object> producerFacts(String raw, boolean orderedEdit) {
         try {
             if (raw.isBlank() || raw.length() > 4_000_000) throw denied();
             JsonNode message = JSON.readTree(raw);
@@ -171,9 +175,20 @@ final class SourceRetrievalDiagnostics {
                 for (JsonNode call : message.get("tool_calls")) {
                     String arguments = call.path("function").path("arguments").asText();
                     String argumentDigest;
-                    try { argumentDigest = canonicalDigest(JSON.readTree(arguments)); }
+                    JsonNode input = null;
+                    try {
+                        input = JSON.readTree(arguments);
+                        argumentDigest = canonicalDigest(input);
+                    }
                     catch (Exception invalidArguments) { argumentDigest = digest(arguments); }
-                    calls.add(obj("toolCallId", call.path("id").asText(), "toolName", call.path("function").path("name").asText(), "argumentsDigest", argumentDigest));
+                    var source = obj("toolCallId", call.path("id").asText(), "toolName", call.path("function").path("name").asText(), "argumentsDigest", argumentDigest);
+                    if (orderedEdit) {
+                        source.put("rawArgumentsSha256", digest(arguments));
+                        if ("write_file".equals(source.get("toolName")) && input != null && input.path("content").isTextual()) {
+                            source.put("contentSha256", digest(input.get("content").textValue()));
+                        }
+                    }
+                    calls.add(source);
                 }
             }
             return obj("assistantMessageDigest", canonicalDigest(message), "toolCallSources", calls);
