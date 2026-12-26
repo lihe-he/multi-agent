@@ -2,6 +2,16 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-26。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.96 文件写入回执、圆桌补答与会话来源
+
+API 文件工具会先核对读回执，再判断内容是否相同。重复提交保留原文件及读回执。缺少正文或传入无效文本时拒绝写入。记录页和交付 ZIP 可以区分跳过写入、版本冲突与实际变更。Windows、Linux 分别用原 JAR 和独立 Worker 验证了 11 项行为，包括 CLONE、WORKTREE 和未解决冲突。Windows 首次运行在 WORKTREE 独立审查阶段超出观察时限，第二次完整通过。[文件规则](file-version-contract.md#覆盖新建与删除) [OpenCode 编辑工具](https://github.com/anomalyco/opencode/blob/ffc000de8e446c63d41a2e352d119d9ff43530d0/packages/opencode/src/tool/edit.ts#L39-L42)
+
+本机 Ollama 圆桌按单段设置补答生成上限。两轮 Qwen3 4B 计价任务共发送 97 次请求。每轮 5 个超长文本补答后均满足 150 字限制，6 份补丁分别重放通过 14 项断言。首轮严格验收 2/3、语义复核 4/27。第二轮严格验收 0/3、语义复核 8/27。第二轮三种模式在实施或修复中都增加了指定步骤以外的工具调用。圆桌汇总同时建议固定收费和按超出里程加价，首次实施在 5 公里用例失败，一轮修复后通过。步骤遵循、反例计算与分歧处理仍需改进。[补答约定](task-dispatch-contract.md#本机-ollama-的圆桌补答) [模型与测试记录](qa/alpha96-file-roundtable.json)
+
+alpha.95 的 Windows 和 macOS CI 通过，Ubuntu 在独立桌面流程失败。本地复现时，运行记录先于任务列表返回，点击来源按钮后未打开固定委派约定。修复后入口随本会话任务同步出现，Linux 在 Xvfb 下验证浏览器与 Electron 重连、同一请求和 Worker 租约、两项副任务及一次采纳。[原 CI](https://github.com/lihe-he/multi-agent/actions/runs/51927235696) [会话来源](session-contract.md#分页与续读)
+
+首轮 Linux 核心测试发现只写阶段提示包含读取指引，已按角色收窄工具清单和调用。最终 Linux 全量 2,567 项，通过 2,537 项，条件跳过 30 项，其中必需沙箱 25 项通过。Windows 定向 149 项通过 148 项，跳过 POSIX 权限用例。生产 Web 全量 857 项通过。Windows 协议测试原先等待 30 秒仍处于首个模型请求前的准备阶段。现按普通任务额度等待原请求到达，再独立计时取消。两平台各通过 42 项，Windows 和 Linux 分别在 666 ms、166 ms 观察到取消，均未再请求模型。
+
 ## alpha.95 圆桌按提案对照质疑与共享账本并发启动
 
 固定 API 圆桌按每份提案归并三位质疑者的意见，保留末稿、补答遗漏的初稿和缺项。实施前从同版原件重建九项索引。任务详情可展开逐项对照，引用统计按原件去重。参考 LLM Council 的标签映射与 AutoGen 的同轮消息归并。交接版本 3 的历史任务仍可按原授权派发和实施。[圆桌交接](task-dispatch-contract.md#按提案核对质疑)

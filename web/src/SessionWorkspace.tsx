@@ -123,6 +123,8 @@ export function SessionWorkspace({ projectId, tasks, connected, previewVisible =
 
 function SessionPanel({ session, base, target, onLatest, tasks, connected, previewVisible, draft, onDraft, onTask, onCreate, onRename, noteRequests, onNoteSaved }: { session: Session; base: string; target: SearchTarget | null; onLatest: () => void; tasks: Task[]; connected: boolean; previewVisible: boolean; draft: string; onDraft: (value: string) => void; onTask: (task: Task) => void; onCreate: () => void; onRename: (title: string) => Promise<void>; noteRequests: Record<string, NoteRequest>; onNoteSaved: (content: string) => void }) {
   const endpoint = `${base}/${session.id}`;
+  // 运行记录与全局任务列表独立刷新，入口只指向本会话已同步的任务。
+  const sessionTasks = new Map(tasks.map(task => [task.id, task]));
   const [messages, setMessages] = useState<SessionMessage[]>([]); const [before, setBefore] = useState(0); const [hasOlder, setHasOlder] = useState(false);
   const [events, setEvents] = useState<RunEvent[]>([]); const [moreEvents, setMoreEvents] = useState(false);
   const [error, setError] = useState(''); const [readError, setReadError] = useState(''); const [busy, setBusy] = useState(false); const [name, setName] = useState(session.title);
@@ -190,14 +192,28 @@ function SessionPanel({ session, base, target, onLatest, tasks, connected, previ
       {target && <p className="form-note">正在查看搜索定位的历史记录。<button className="text-button" onClick={onLatest}>返回最新记录</button></p>}
       {hasOlder && <button className="button secondary small" disabled={busy || !loaded} onClick={() => void older()}>加载更早记录</button>}
       {!messages.length && <p className="muted-text">记录协作背景，或创建第一个研发任务。</p>}
-      {messages.map(message => <article id={`session-message-${message.id}`} tabIndex={-1} className={message.id === target?.messageId ? 'search-target' : undefined} key={message.id}><header><b>{message.kind === 'TASK_GOAL' ? '任务目标' : '协作笔记'}</b><time>{formatTime(message.createdAt)}</time></header><p>{message.content}</p>{message.taskId && tasks.find(task => task.id === message.taskId) && <button className="text-button" onClick={() => onTask(tasks.find(task => task.id === message.taskId)!)}>查看来源任务</button>}</article>)}
+      {messages.map(message => {
+        const source = message.taskId && sessionTasks.get(message.taskId);
+        return <article id={`session-message-${message.id}`} tabIndex={-1} className={message.id === target?.messageId ? 'search-target' : undefined} key={message.id}>
+          <header><b>{message.kind === 'TASK_GOAL' ? '任务目标' : '协作笔记'}</b><time>{formatTime(message.createdAt)}</time></header>
+          <p>{message.content}</p>
+          {source && <button className="text-button" onClick={() => onTask(source)}>查看来源任务</button>}
+        </article>;
+      })}
       <form onSubmit={saveNote}><Field label="协作笔记" hint="笔记保留在当前会话，不会自动发起模型请求或修改已确认的任务目标。"><textarea required rows={3} maxLength={16000} value={draft} onChange={event => onDraft(event.target.value)} /></Field><button className="button secondary" disabled={busy || !draft.trim()} type="submit">保存笔记</button></form>
     </section><section className="card session-tasks" aria-label="会话任务"><header><h2>会话任务</h2><button className="button primary small" onClick={onCreate}><Plus size={14} />新建会话任务</button></header>
       {!tasks.length && <p className="muted-text">任务仍需确认完成约定、权限与预算。</p>}
       {tasks.map(task => <button className="session-task" key={task.id} onClick={() => onTask(task)}><span>{task.title}</span><Badge state={task.state} /></button>)}
-      <AgentRuns key={session.id} endpoint={`${base}/${session.id}/agent-runs`} onTask={taskId => { const task = tasks.find(item => item.id === taskId); if (task) onTask(task); }} />
+      <AgentRuns key={session.id} endpoint={`${endpoint}/agent-runs`} sessionTasks={sessionTasks} onTask={onTask} />
       <h2>任务活动</h2><p className="form-note">显示最近 500 条已读取活动；来源链接回到实际任务。</p>
-      {events.map(event => <article className="session-event" key={event.id}><small>#{event.id} · {event.type} · {formatTime(event.createdAt)}</small><p>{event.message}</p>{tasks.find(task => task.id === event.taskId) && <button className="text-button" onClick={() => onTask(tasks.find(task => task.id === event.taskId)!)}>查看活动来源</button>}</article>)}
+      {events.map(event => {
+        const source = event.taskId && sessionTasks.get(event.taskId);
+        return <article className="session-event" key={event.id}>
+          <small>#{event.id} · {event.type} · {formatTime(event.createdAt)}</small>
+          <p>{event.message}</p>
+          {source && <button className="text-button" onClick={() => onTask(source)}>查看活动来源</button>}
+        </article>;
+      })}
       <button className="button secondary small" onClick={() => void refresh().catch(e => setError(e.message))}><RefreshCw size={13} />{moreEvents ? '读取后续活动' : '刷新活动'}</button>
     </section></div>
   </section>;

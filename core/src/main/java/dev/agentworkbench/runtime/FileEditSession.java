@@ -81,6 +81,13 @@ final class FileEditSession {
             if (present) original = requireRead(path, name, expected, true);
             else requireAbsent(path, name, expected);
             ReadReceipt priorRead = reads.get(key(path));
+            String contentHash = hash(content);
+            // 先确认仍是原文件，再比较内容。相同内容保留原文件身份和本次读取授权。
+            if (original != null && original.bytes == content.length && original.sha256.equals(contentHash)) {
+                throw new UnchangedContent(obj("path", name, "expectedReadVersion", expected,
+                    "beforeVersion", original.json(), "fileVersion", original.json(),
+                    "sourceReadOperationId", priorRead.operationId, "sourceOperationId", operationId));
+            }
             Files.createDirectories(path.getParent());
             Path temporary = Files.createTempFile(path.getParent(), ".agent-file-", ".tmp");
             try {
@@ -101,7 +108,7 @@ final class FileEditSession {
                 Version written;
                 try {
                     written = capture(path, false, name).version;
-                    if (!written.fileKey.equals(writtenKey) || !written.sha256.equals(hash(content))) throw new IOException("写入后原文件身份或内容已变化，效果保持 UNKNOWN。");
+                    if (!written.fileKey.equals(writtenKey) || !written.sha256.equals(contentHash)) throw new IOException("写入后原文件身份或内容已变化，效果保持 UNKNOWN。");
                 } catch (IllegalArgumentException exception) { throw new IOException("写入效果已发生，但最终文件回执无法核验。", exception); }
                 ReadReceipt receipt = remember(path, written, true, operationId);
                 conflicts.remove(name);
@@ -221,6 +228,15 @@ final class FileEditSession {
      */
     static final class VersionConflict extends IllegalArgumentException {
         VersionConflict(String message) { super(message); }
+    }
+
+    static final class UnchangedContent extends IllegalArgumentException {
+        final Map<String, Object> receipt;
+
+        UnchangedContent(Map<String, Object> receipt) {
+            super("提交内容与当前文件完全相同，已跳过写入。若仍需修复，请对照原始要求修改实际内容，沿用当前读回执。");
+            this.receipt = receipt;
+        }
     }
 
     private record ReadReceipt(String id, Version version, boolean contentRead, String operationId) { }

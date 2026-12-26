@@ -830,7 +830,9 @@ try {
     const start = calls.length;
     const value = (await request('/tasks', { ...definition, title: `SMOKE cancel ${Date.now()}`, goal: `${definition.goal}\nSMOKE_DELAY` }, { expected: [200, 201] })).data;
     await request(`/tasks/${value.id}/approve`, {});
-    const deadline = Date.now() + 30_000;
+    // 准备 Git 现场和基线检查使用普通任务等待额度。取消计时从确认原请求在途后开始。
+    const approvedAt = Date.now();
+    const deadline = approvedAt + taskWaitMs;
     const delayedCall = () => calls.find((call, index) => index >= start && call.delayed && Date.parse(call.arrivedAt) <= deadline);
     let observed;
     while (!delayedCall() && Date.now() < deadline) {
@@ -850,10 +852,14 @@ try {
     assert.ok(delayedCall(), `The delayed model request must actually start before cancellation; task=${value.id}, state=${observed?.state || 'UNOBSERVED'}, error=${observed?.error || ''}`);
     const pending = delayedRequests.find(request => request.callNumber === delayedCall().number);
     assert.ok(pending && !pending.releasedAt && !pending.closedAt, 'The exact delayed response must still be held when cancellation is requested');
-    cancellationObservations.push({ at: new Date().toISOString(), taskId: value.id, boundary: 'EXACT_DELAYED_RESPONSE_HELD_BEFORE_CANCEL', callNumber: pending.callNumber });
+    const cancellingAt = Date.now();
+    cancellationObservations.push({ at: new Date(cancellingAt).toISOString(), taskId: value.id, boundary: 'EXACT_DELAYED_RESPONSE_HELD_BEFORE_CANCEL',
+      callNumber: pending.callNumber, preparationMs: cancellingAt - approvedAt, preparationLimitMs: taskWaitMs });
     await request(`/tasks/${value.id}/cancel`, {});
     releaseDelayed();
     const cancelled = await untilTask(value.id, ['CANCELLED', 'UNKNOWN'], 30_000);
+    cancellationObservations.push({ at: new Date().toISOString(), taskId: value.id, boundary: 'CANCELLATION_OBSERVED',
+      callNumber: pending.callNumber, state: cancelled.state, elapsedMs: Date.now() - cancellingAt });
     assert.ok(['CANCELLED', 'UNKNOWN'].includes(cancelled.state));
     if (cancelled.state === 'UNKNOWN') assert.ok(cancelled.error || cancelled.issues?.length || cancelled.evidence?.length);
     const stoppedCalls = calls.length;

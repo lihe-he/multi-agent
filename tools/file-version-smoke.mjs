@@ -113,22 +113,28 @@ const model = createServer(async (request, response) => {
           message = unresolved ? { role: 'assistant', content: 'Incorrect final success claim must be rejected by the original runtime.' } : tool('read_file', 'fresh-read', { path: 'value.txt' }); break;
         case 3:
           assert.equal(toolResult(2).content, userText); assert.notEqual(toolResult(2).readVersion, toolResult(0).readVersion);
-          message = tool('write_file', 'fresh-write', { path: 'value.txt', content: finalText, expectedVersion: toolResult(2).readVersion }); break;
+          message = tool('write_file', 'unchanged-write', { path: 'value.txt', content: userText, expectedVersion: toolResult(2).readVersion }); break;
         case 4:
-          assert.equal(toolResult(3).error, undefined); assert.equal(readFileSync(file, 'utf8'), finalText); if (!windows) assert.equal(statSync(file).mode & 0o777, 0o750);
+          assert.equal(toolResult(3).code, 'FILE_CONTENT_UNCHANGED');
+          assert.equal(toolResult(3).expectedVersion, toolResult(2).readVersion);
+          assert.equal(toolResult(3).readVersion, undefined);
+          assert.equal(readFileSync(file, 'utf8'), userText);
+          message = tool('write_file', 'fresh-write', { path: 'value.txt', content: finalText, expectedVersion: toolResult(2).readVersion }); break;
+        case 5:
+          assert.equal(toolResult(4).error, undefined); assert.equal(readFileSync(file, 'utf8'), finalText); if (!windows) assert.equal(statSync(file).mode & 0o777, 0o750);
           utimesSync(binary, fixedTime, fixedTime); message = tool('inspect_file', 'inspect-original', { path: 'value.bin' }); break;
-        case 5: {
-          const read = toolResult(4); assert.equal(read.fileVersion.sha256, digest(originalBinary)); assert.equal(read.contentRead, false);
+        case 6: {
+          const read = toolResult(5); assert.equal(read.fileVersion.sha256, digest(originalBinary)); assert.equal(read.contentRead, false);
           const before = statSync(binary, { bigint: true }); writeFileSync(binary, userBinary); utimesSync(binary, fixedTime, fixedTime); const after = statSync(binary, { bigint: true });
           assert.equal(before.size, after.size); assert.equal(before.mtimeNs, after.mtimeNs);
           message = tool('delete_file', 'stale-delete', { path: 'value.bin', expectedVersion: read.readVersion }); break;
         }
-        case 6:
-          assert.equal(toolResult(5).code, 'FILE_VERSION_CONFLICT'); assert.deepEqual(readFileSync(binary), userBinary); message = tool('inspect_file', 'inspect-fresh', { path: 'value.bin' }); break;
         case 7:
-          assert.equal(toolResult(6).fileVersion.sha256, digest(userBinary)); message = tool('delete_file', 'fresh-delete', { path: 'value.bin', expectedVersion: toolResult(6).readVersion }); break;
+          assert.equal(toolResult(6).code, 'FILE_VERSION_CONFLICT'); assert.deepEqual(readFileSync(binary), userBinary); message = tool('inspect_file', 'inspect-fresh', { path: 'value.bin' }); break;
         case 8:
-          assert.equal(toolResult(7).error, undefined); assert.equal(existsSync(binary), false); message = { role: 'assistant', content: 'Fresh read and inspection handled the original conflicts; independent root verification remains required.' }; break;
+          assert.equal(toolResult(7).fileVersion.sha256, digest(userBinary)); message = tool('delete_file', 'fresh-delete', { path: 'value.bin', expectedVersion: toolResult(7).readVersion }); break;
+        case 9:
+          assert.equal(toolResult(8).error, undefined); assert.equal(existsSync(binary), false); message = { role: 'assistant', content: 'Fresh read and inspection handled the original conflicts; independent root verification remains required.' }; break;
         default: throw new Error('Unexpected file-version tool replay');
       }
     } else if (stage === 'REVIEW') {
@@ -170,12 +176,24 @@ try {
     const task = await api('/tasks', { projectId: project.id, routeId: route.id, title: `文件版本 ${strategy}`, goal: marker, mode: 'LEAD', workspaceSelection: { strategy, ref: 'HEAD' },
       contract: { scope: ['**'], acceptance: ['Preserve user changes and original file receipts'], commands: ['node verify.mjs'] }, budget: { maxCalls: 24, reserveCalls: 4 } });
     tasks.set(marker, task.id); await api(`/tasks/${task.id}/approve`, {}); const complete = await settled(task.id, 'AWAITING_ACCEPTANCE'); save(`${strategy}-completed.json`, complete);
-    assert.equal(complete.requests.length, 12); assert.equal(complete.task.budget.usedCalls, 12); assert.ok(complete.requests.every(request => request.state === 'SUCCEEDED'));
-    const records = complete.operations.operations; assert.equal(records.length, 9); assert.ok(records.every(record => record.sourceStatus === 'REQUEST_BOUND' && record.source.executorPid === worker.pid && record.source.processStartedAt === worker.processStartedAt));
+    assert.equal(complete.requests.length, 13); assert.equal(complete.task.budget.usedCalls, 13); assert.ok(complete.requests.every(request => request.state === 'SUCCEEDED'));
+    const records = complete.operations.operations; assert.equal(records.length, 10); assert.ok(records.every(record => record.sourceStatus === 'REQUEST_BOUND' && record.source.executorPid === worker.pid && record.source.processStartedAt === worker.processStartedAt));
     assert.equal(records.filter(record => record.state === 'REJECTED' && record.errorCode === 'FILE_VERSION_CONFLICT').length, 2);
     for (const record of records) { const sent = sentTools.get(record.toolCallId); assert.ok(sent); assert.equal(record.modelRequestId, sent.requestId); assert.equal(record.argumentDigest, sent.argumentDigest); assert.equal(record.toolOrdinal, sent.ordinal); }
     const find = suffix => records.find(record => record.toolCallId === `file-${marker}-${suffix}`), freshRead = find('fresh-read'), freshWrite = find('fresh-write'), freshInspection = find('inspect-fresh'), deletion = find('fresh-delete');
     assert.equal(freshWrite.fileReceipt.sourceReadOperationId, freshRead.id); assert.equal(freshWrite.expectedReadVersion, freshRead.fileReceipt.readVersion); assert.equal(freshWrite.fileReceipt.beforeVersion.sha256, digest(userText));
+    const skipped = find('unchanged-write');
+    assert.equal(skipped.state, 'REJECTED');
+    assert.equal(skipped.errorCode, 'FILE_CONTENT_UNCHANGED');
+    assert.equal(skipped.fileReceipt.sourceReadOperationId, freshRead.id);
+    assert.equal(skipped.fileReceipt.sourceOperationId, skipped.id);
+    assert.equal(skipped.expectedReadVersion, freshRead.fileReceipt.readVersion);
+    assert.equal(skipped.fileReceipt.readVersion, undefined);
+    assert.equal(skipped.fileReceipt.written, undefined);
+    assert.deepEqual(skipped.fileReceipt.beforeVersion, freshRead.fileReceipt.fileVersion);
+    assert.deepEqual(skipped.fileReceipt.fileVersion, freshWrite.fileReceipt.beforeVersion);
+    assert.deepEqual(freshRead.fileReceipt.fileVersion, freshWrite.fileReceipt.beforeVersion);
+    pass(`${strategy}: an identical write preserved the physical file and the original read receipt for the corrected write`);
     assert.equal(deletion.fileReceipt.sourceReadOperationId, freshInspection.id); assert.equal(deletion.fileReceipt.beforeVersion.sha256, digest(userBinary)); assert.equal(deletion.fileReceipt.fileVersion.exists, false);
     const reviewRead = find('review-read'), reviewRun = complete.runs.find(run => run.id === reviewRead.source.agentRunId);
     assert.equal(reviewRead.source.stage, 'review'); assert.ok(reviewRun);
@@ -183,7 +201,7 @@ try {
     assert.equal(reviewRead.fileReceipt.fileVersion.sha256, freshWrite.fileReceipt.fileVersion.sha256); assert.notEqual(reviewRead.fileReceipt.fileVersion.fileKey, freshWrite.fileReceipt.fileVersion.fileKey);
     if (strategy === 'WORKTREE') {
       const first = await api(`/tasks/${tasks.get('FILE_VERSION_CLONE')}/file-tool-operations?limit=100`);
-      assert.equal(first.total, 130); assert.equal(first.operations.filter(record => record.sourceStatus === 'REQUEST_BOUND').length, 9);
+      assert.equal(first.total, 131); assert.equal(first.operations.filter(record => record.sourceStatus === 'REQUEST_BOUND').length, 10);
       assert.ok(first.operations.every(record => !record.toolCallId || !record.toolCallId.includes(marker)));
       save('CLONE-history-after-other-review.json', first);
     }
@@ -191,15 +209,17 @@ try {
     assert.ok(complete.task.evidence.some(value => value.output?.includes('FILE_VERSION_NODE_VERIFIED'))); assert.equal(complete.leases[0].state, 'RELEASED'); assert.equal(complete.leases[0].protectionReleased, true);
     assert.deepEqual(sourceFacts(), sourceBefore); pass(`${strategy}: same-size restored-mtime edits rejected both stale actions and fresh receipts recovered in the original Worker`);
     const page = await api(`/tasks/${task.id}/file-tool-operations?limit=1`), older = await api(`/tasks/${task.id}/file-tool-operations?limit=100&before=${encodeURIComponent(page.cursor)}`);
-    assert.equal(page.operations.length, 1); assert.equal(older.operations.length, 8); assert.equal(older.operations.some(record => record.id === page.operations[0].id), false);
-    assert.equal((await api(`/tasks/${task.id}/file-tool-operations?state=REJECTED`)).operations.length, 2);
+    assert.equal(page.operations.length, 1); assert.equal(older.operations.length, 9); assert.equal(older.operations.some(record => record.id === page.operations[0].id), false);
+    const rejected = await api(`/tasks/${task.id}/file-tool-operations?state=REJECTED`);
+    assert.equal(rejected.operations.length, 3);
+    assert.deepEqual(rejected.operations.find(record => record.id === skipped.id), skipped);
     await api(`/tasks/${task.id}/file-tool-operations?before=invalid`, undefined, 400); await api(`/tasks/${task.id}/file-tool-operations?state=FAKE`, undefined, 400);
     pass(`${strategy}: original request IDs, tool ordinals, argument digests, version links and stable string cursors remained visible`);
     const legacyFolder = join(complete.task.workspace, '..', 'operations');
     for (let index = 0; index < 121; index++) { const id = randomUUID(); writeFileSync(join(legacyFolder, `${id}.json`), JSON.stringify({ id, tool: 'inspect_file', state: 'REJECTED', path: `legacy-${index}`, error: `Legacy ${credential}`, [credential]: 'legacy root detail', source: { workerId: 'invented-worker' }, createdAt: '2100-01-01T00:00:00Z' })); }
     const bounded = await api(`/tasks/${task.id}/file-tool-operations?limit=1000`), remaining = await api(`/tasks/${task.id}/file-tool-operations?limit=100&before=${encodeURIComponent(bounded.cursor)}`);
-    assert.equal(bounded.operations.length, 100); assert.equal(bounded.hasMore, true); assert.equal(remaining.operations.length, 30); assert.equal(new Set([...bounded.operations, ...remaining.operations].map(record => record.id)).size, 130);
-    assert.equal(bounded.total, 130); assert.equal(bounded.unattributedCount, 121); assertCredentialRedacted(bounded); assertCredentialRedacted(remaining);
+    assert.equal(bounded.operations.length, 100); assert.equal(bounded.hasMore, true); assert.equal(remaining.operations.length, 31); assert.equal(new Set([...bounded.operations, ...remaining.operations].map(record => record.id)).size, 131);
+    assert.equal(bounded.total, 131); assert.equal(bounded.unattributedCount, 121); assertCredentialRedacted(bounded); assertCredentialRedacted(remaining);
     assert.ok([...bounded.operations, ...remaining.operations].filter(record => record.sourceStatus === 'LEGACY_SOURCE_UNAVAILABLE')
       .every(record => !record.source && record.error === 'Legacy [REDACTED]' && record['[REDACTED]'] === 'legacy root detail'));
     save(`${strategy}-actual-pages.json`, { newest: page, older, fullFirst: bounded, fullRemaining: remaining });
@@ -207,11 +227,12 @@ try {
     const archive = Buffer.from(await exportResponse.arrayBuffer()); writeFileSync(join(evidence, `${strategy}-original-receipts.zip`), archive);
     const completeProcessObservations = JSON.parse(zipEntry(archive, 'process-observations.json')); completeProcessObservations.forEach(remember);
     const exported = JSON.parse(zipEntry(archive, 'file-tool-operations.json')), journals = JSON.parse(zipEntry(archive, 'file-tool-journal-sources.json'));
-    assert.equal(exported.length, 130); assert.equal(exported.filter(record => record.sourceStatus === 'REQUEST_BOUND').length, 9); assert.equal(exported.filter(record => record.errorCode === 'FILE_VERSION_CONFLICT').length, 2);
+    assert.equal(exported.length, 131); assert.equal(exported.filter(record => record.sourceStatus === 'REQUEST_BOUND').length, 10); assert.equal(exported.filter(record => record.errorCode === 'FILE_VERSION_CONFLICT').length, 2);
+    assert.deepEqual(exported.find(record => record.id === skipped.id), skipped);
     assert.ok(journals.length > 0); assertCredentialRedacted(exported); assertCredentialRedacted(journals); assert.equal(JSON.stringify(exported).includes('invented-worker'), false);
     assert.ok(exported.filter(record => record.sourceStatus === 'LEGACY_SOURCE_UNAVAILABLE').every(record => record['[REDACTED]'] === 'legacy root detail'));
     assert.ok(zipEntry(archive, 'changes.patch').toString('utf8').includes('agent addition')); save(`${strategy}-export-summary.json`, { sha256: digest(archive), bytes: archive.length, fileOperations: exported.length, journals, completeProcessObservationCount: completeProcessObservations.length, originalTaskExecutionId: complete.task.taskExecutionId });
-    pass(`${strategy}: complete ZIP retained 130 actual/legacy records, an isolated original review, conflicts and missing-source facts beyond the UI limit`);
+    pass(`${strategy}: complete ZIP retained 131 actual/legacy records, an isolated original review, conflicts and missing-source facts beyond the UI limit`);
   }
   phase = 'unresolved conflict cannot claim final success'; const marker = 'FILE_VERSION_UNRESOLVED';
   const task = await api('/tasks', { projectId: project.id, routeId: route.id, title: '未处理版本冲突', goal: marker, mode: 'LEAD', workspaceSelection: { strategy: 'CLONE', ref: 'HEAD' },

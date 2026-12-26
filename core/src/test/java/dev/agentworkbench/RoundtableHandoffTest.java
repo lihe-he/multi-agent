@@ -337,16 +337,49 @@ class RoundtableHandoffTest {
     @Test
     void onlyPinnedSchemaTasksConstrainCorrectionsWithKnownValueTypes() {
         var handoff = bind("CRITIQUE", proposals(), true);
-        for (int version : List.of(0, 1, 2, 3, 4)) {
+        for (int version : List.of(0, 1, 2, 3, 4, 5)) {
             var check = new RoundtableCompletion("CRITIQUE", handoff, 0, version);
             var decision = check.check(incompleteCritique(), "first", 1, Map.of());
-            assertEquals(version == 3, decision.containsKey("correctionFields"));
-            if (version == 3) assertEquals(List.of("P2"), decision.get("correctionFields"));
+            if (version == 3 || version == 4) assertEquals(List.of("P2"), decision.get("correctionFields"));
+            else assertFalse(decision.containsKey("correctionFields"));
+            assertFalse(decision.containsKey("correctionTextLimits"));
         }
         var plain = new RoundtableCompletion("PROPOSAL", bind("PROPOSAL", List.of(), true), 2, 3);
         assertFalse(plain.check("需要精简", "first", 1, Map.of()).containsKey("correctionFields"));
         var missing = new RoundtableCompletion("CRITIQUE", handoff, 0, 3);
         assertFalse(missing.check("{\"roundtable\":\"CRITIQUE\",\"assessments\":[]}", "first", 1, Map.of()).containsKey("correctionFields"));
+    }
+
+    @Test
+    void limitsOnlySingleParagraphCorrectionsAndRechecksTheActualResponse() {
+        String draft = "{\"short\":\"好\",\"items\":[\"🌱苗木\",\"甲乙丙\\n丁戊\",true,3]}";
+        var handoff = bind("PROPOSAL", List.of(), true);
+        var legacy = new RoundtableCompletion("PROPOSAL", handoff, 2, 3);
+        var oldDecision = legacy.check(draft, "initial", 1, Map.of());
+        assertEquals(List.of("T2", "T3"), oldDecision.get("correctionFields"));
+        assertFalse(oldDecision.containsKey("correctionTextLimits"));
+        var check = new RoundtableCompletion("PROPOSAL", handoff, 2, 4);
+        var decision = check.check(draft, "initial", 1, Map.of());
+        assertEquals(List.of("T2", "T3"), decision.get("correctionFields"));
+        assertEquals(obj("T2", 2), decision.get("correctionTextLimits"));
+        assertTrue(check.check("{\"corrections\":{\"T2\":\"🌱还是超限\",\"T3\":\"甲乙\\n丁戊\"}}", "reply", 2, Map.of()).isEmpty());
+        var item = obj("status", "PASSED");
+        check.attach(item, Map.of(), 2, observer);
+        var record = map(item, "roundtable");
+        assertEquals("INCOMPLETE", record.get("coverage"));
+        assertEquals(obj("T2", 2), map(record, "correction").get("textLimits"));
+        assertEquals(5, map(record, "paragraphCheck").get("finalLongest"));
+        assertEquals(1, record.get("followupCalls"));
+    }
+
+    @Test
+    void largeCorrectionListsRetainTheOriginalSchemaAndParagraphCheck() {
+        var check = new RoundtableCompletion("PROPOSAL", bind("PROPOSAL", List.of(), true), 1001, 4);
+        String draft = RetrievalLedger.json(List.of("甲".repeat(1002), "乙".repeat(1002)));
+        var decision = check.check(draft, "initial", 1, Map.of());
+        assertEquals(List.of("T1", "T2"), decision.get("correctionFields"));
+        assertFalse(decision.containsKey("correctionTextLimits"));
+        assertTrue(decision.get("followupPrompt").toString().contains("1001"));
     }
 
     @Test

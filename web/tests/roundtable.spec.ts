@@ -333,13 +333,13 @@ for (const width of [1440, 430]) {
     const initialOutput = JSON.stringify(draft);
     const finalOutput = JSON.stringify({ corrections: { T2: '保留换行' } });
     const record = { ...proposals[0].roundtable, initialRequestId: 'draft', finalRequestId: 'reply', initialOutput, finalOutput,
-      followupCalls: 1, correction: { requested: ['T2'], format: 'FIELDS' },
+      followupCalls: 1, correction: { requested: ['T2'], format: 'FIELDS', textLimits: { T2: 6 } },
       paragraphCheck: { limit: 6, initialLongest: 12, finalLongest: 4 } };
     const { cards, errors } = await openEvidence(page, width, [{ ...proposals[0], output, roundtable: record }]);
     const card = cards.first();
     await card.locator('.evidence-toggle').click();
     const panel = card.locator('.roundtable-evidence');
-    await expect(panel).toContainText('正文第 2 个文本值（T2）');
+    await expect(panel).toContainText('正文第 2 个文本值（T2），生成上限 6 字');
     await expect(panel).toContainText('初稿最长 12 字 · 补答最长 4 字');
     await expect(card.locator('.evidence-output')).toHaveText(output);
     await panel.getByText('补充字段原文', { exact: true }).click();

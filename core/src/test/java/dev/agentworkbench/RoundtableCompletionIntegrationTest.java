@@ -120,12 +120,12 @@ class RoundtableCompletionIntegrationTest {
         assertEquals("AWAITING_ACCEPTANCE", task.get("state"), str(task, "error"));
         assertCharges(task, 9);
         var action = store.get("dispatchAction", str(task, "dispatchActionId"));
-        assertEquals(3, map(action, "authorization").get("roundtableCorrectionVersion"));
+        assertEquals(4, map(action, "authorization").get("roundtableCorrectionVersion"));
         var item = evidence(task, "critique-architect");
         assertRequests(item, 1);
         var record = map(item, "roundtable");
         assertEquals("COMPLETE", record.get("coverage"));
-        assertEquals(obj("requested", List.of("T2"), "format", "FIELDS"), record.get("correction"));
+        assertEquals(obj("requested", List.of("T2"), "format", "FIELDS", "textLimits", obj("T2", 20)), record.get("correction"));
         assertEquals(obj("file", "sample", "bytes", 6, "verified", false, "analysis", "保留原始文件字节"),
             mapper.readValue(str(item, "output"), new TypeReference<Map<String, Object>>() { }));
     }
@@ -296,7 +296,7 @@ class RoundtableCompletionIntegrationTest {
             "collaboration", obj("enabled", scenario == Scenario.INCOMPLETE_SYNTHESIS),
             "contract", obj("scope", List.of("sample.txt"), "acceptance", List.of("字节完全一致"), "commands", List.of("node verify.mjs"))));
         assertEquals(4, task.get("roundtableHandoffVersion"));
-        assertEquals(scenario == Scenario.LOCAL_SCHEMA ? 3 : 2, task.get("roundtableCorrectionVersion"));
+        assertEquals(scenario == Scenario.LOCAL_SCHEMA ? 4 : 2, task.get("roundtableCorrectionVersion"));
         assertEquals(limited, task.containsKey("roundtableParagraphLimit"));
         String taskId = str(task, "id");
         if (scenario == Scenario.LEGACY_HANDOFF) {
@@ -370,7 +370,7 @@ class RoundtableCompletionIntegrationTest {
             var fields = map(map(schema, "properties"), "corrections");
             assertEquals(List.of("T2"), fields.get("required"));
             assertEquals(false, fields.get("additionalProperties"));
-            assertEquals(obj("T2", obj("type", "string", "minLength", 1)), fields.get("properties"));
+            assertEquals(obj("T2", obj("type", "string", "minLength", 1, "maxLength", 20)), fields.get("properties"));
         }
         if (scenario == Scenario.SHORTEN_TEXT || scenario == Scenario.LOCAL_SCHEMA) {
             if ("critique-architect".equals(stage)) {

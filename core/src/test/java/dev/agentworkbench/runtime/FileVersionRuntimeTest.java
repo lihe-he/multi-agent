@@ -80,6 +80,135 @@ class FileVersionRuntimeTest {
     }
 
     @Test
+    void writeOnlySessionAllowsCreatingAndRevisingOwnFileWithoutAdvertisingOrGrantingReads() throws Exception {
+        Path root = root("write-only");
+        Files.writeString(root.resolve("existing.txt"), "private text");
+        AgentToolSession session = new AgentToolSession() {
+            @Override public List<Map<String, Object>> definitions() { return List.of(); }
+            @Override public AutoCloseable acquireModel() { return () -> {}; }
+            @Override public Map<String, Object> invoke(String alias, Map<String, Object> arguments) { throw new AssertionError(alias); }
+            @Override public Map<String, Object> permissions() { return obj("capabilities", List.of("write")); }
+        };
+        Run run = execute(root, (round, incoming) -> {
+            var definitions = objects(incoming.get("tools"));
+            assertEquals(List.of("write_file", "delete_file"), definitions.stream().map(tool -> str(map(tool, "function"), "name")).toList());
+            assertFalse(definitions.toString().contains("read_file"));
+            assertFalse(str(objects(incoming.get("messages")).getFirst(), "content").contains("read_file"));
+            return switch (round) {
+                case 1 -> calls(tool("unexpected", "read_file", obj("path", "existing.txt")),
+                    tool("create", "write_file", obj("path", "new.txt", "content", "first", "expectedVersion", "ABSENT")));
+                case 2 -> {
+                    assertTrue(observation(incoming, "unexpected").containsKey("error"));
+                    assertFalse(observation(incoming, "unexpected").containsKey("content"));
+                    yield calls(tool("revise", "write_file", obj("path", "new.txt", "content", "second",
+                        "expectedVersion", str(observation(incoming, "create"), "readVersion"))));
+                }
+                case 3 -> done();
+                default -> throw new AssertionError("Unexpected model round " + round);
+            };
+        }, new WorkspaceRuntime(mapper, temporary.resolve("runtime").toString()), session, false);
+        assertEquals("SUCCEEDED", run.result.get("status"));
+        assertEquals("private text", Files.readString(root.resolve("existing.txt")));
+        assertEquals("second", Files.readString(root.resolve("new.txt")));
+        assertEquals("REJECTED", operation(operations(root), "unexpected").get("state"));
+    }
+
+    @Test
+    void unchangedContentPreservesTheFileAndItsReadReceiptForTheNextCorrection() throws Exception {
+        Path root = root("unchanged"), path = root.resolve("value.txt");
+        String original = "保留这段文字🌱\r\n";
+        Files.writeString(path, original);
+        String identity = WorkspaceFileIdentity.key(path);
+        FileTime modified = Files.getLastModifiedTime(path);
+        Run run = execute(root, (round, incoming) -> switch (round) {
+            case 1 -> calls(tool("read-original", "read_file", obj("path", "value.txt")));
+            case 2 -> calls(tool("unchanged", "write_file", obj("path", "value.txt", "content", original,
+                "expectedVersion", observation(incoming, "read-original").get("readVersion"))));
+            case 3 -> {
+                var refused = observation(incoming, "unchanged");
+                assertEquals("FILE_CONTENT_UNCHANGED", refused.get("code"));
+                assertFalse(refused.containsKey("written"));
+                assertFalse(refused.containsKey("readVersion"));
+                assertEquals(identity, WorkspaceFileIdentity.key(path));
+                assertEquals(modified, Files.getLastModifiedTime(path));
+                assertEquals(original, Files.readString(path));
+                String expected = str(observation(incoming, "read-original"), "readVersion");
+                assertEquals(expected, refused.get("expectedVersion"));
+                yield calls(tool("corrected", "write_file", obj("path", "value.txt", "content", original.replace("\r\n", "\n"),
+                    "expectedVersion", expected)));
+            }
+            case 4 -> done();
+            default -> throw new AssertionError("Unexpected model round " + round);
+        });
+        assertEquals("SUCCEEDED", str(run.result, "status"));
+        assertEquals(original.replace("\r\n", "\n"), Files.readString(path));
+        List<Map<String, Object>> records = operations(root);
+        var read = operation(records, "read-original");
+        var refused = operation(records, "unchanged");
+        var corrected = operation(records, "corrected");
+        assertEquals("REJECTED", refused.get("state"));
+        assertEquals("FILE_CONTENT_UNCHANGED", refused.get("errorCode"));
+        assertEquals(run.requestIds.get(1), refused.get("modelRequestId"));
+        assertEquals(map(read, "fileReceipt").get("readVersion"), refused.get("expectedReadVersion"));
+        var receipt = map(refused, "fileReceipt");
+        assertEquals(read.get("id"), receipt.get("sourceReadOperationId"));
+        assertEquals(map(read, "fileReceipt").get("fileVersion"), receipt.get("beforeVersion"));
+        assertEquals(receipt.get("beforeVersion"), receipt.get("fileVersion"));
+        assertFalse(receipt.containsKey("written") || receipt.containsKey("readVersion"));
+        assertEquals("CONFIRMED", corrected.get("state"));
+        assertEquals(read.get("id"), map(corrected, "fileReceipt").get("sourceReadOperationId"));
+        assertFalse(records.toString().contains("保留这段文字"));
+    }
+
+    @Test
+    void staleReceiptTakesPrecedenceWhenTheUserAlreadyWroteTheProposedContent() throws Exception {
+        Path root = root("stale-identical"), file = root.resolve("value.txt");
+        Files.writeString(file, "before");
+        Run run = execute(root, (round, incoming) -> switch (round) {
+            case 1 -> calls(tool("read", "read_file", obj("path", "value.txt")));
+            case 2 -> {
+                Files.writeString(file, "after");
+                yield calls(tool("write", "write_file", obj("path", "value.txt", "content", "after",
+                    "expectedVersion", observation(incoming, "read").get("readVersion"))));
+            }
+            case 3 -> done();
+            default -> throw new AssertionError("Unexpected model round " + round);
+        });
+        assertEquals("WAITING_INPUT", run.result.get("status"));
+        assertEquals("FILE_VERSION_CONFLICT", operation(operations(root), "write").get("errorCode"));
+        assertEquals("after", Files.readString(file));
+    }
+
+    @Test
+    void emptyFileCreationIsAWriteAndMalformedContentCannotEraseItOrAnotherFile() throws Exception {
+        Path root = root("empty");
+        Files.writeString(root.resolve("original.txt"), "original");
+        Run run = execute(root, (round, incoming) -> switch (round) {
+            case 1 -> calls(tool("create", "write_file", obj("path", "empty.txt", "content", "", "expectedVersion", "ABSENT")),
+                tool("read", "read_file", obj("path", "original.txt")));
+            case 2 -> {
+                String expected = str(observation(incoming, "read"), "readVersion");
+                yield calls(tool("identical", "write_file", obj("path", "empty.txt", "content", "", "expectedVersion", observation(incoming, "create").get("readVersion"))),
+                    tool("missing-content", "write_file", obj("path", "original.txt", "expectedVersion", expected)),
+                    tool("null-content", "write_file", obj("path", "original.txt", "content", null, "expectedVersion", expected)),
+                    tool("invalid-content", "write_file", obj("path", "original.txt", "content", 3, "expectedVersion", expected)));
+            }
+            case 3 -> done();
+            default -> throw new AssertionError("Unexpected model round " + round);
+        });
+        assertEquals("SUCCEEDED", run.result.get("status"));
+        var records = operations(root);
+        var creation = operation(records, "create");
+        assertEquals(true, map(creation, "fileReceipt").get("created"));
+        assertEquals(creation.get("id"), map(operation(records, "identical"), "fileReceipt").get("sourceReadOperationId"));
+        for (String call : List.of("identical", "missing-content", "null-content", "invalid-content")) {
+            assertEquals("REJECTED", operation(records, call).get("state"));
+        }
+        assertEquals("", Files.readString(root.resolve("empty.txt")));
+        assertEquals("original", Files.readString(root.resolve("original.txt")));
+    }
+
+    @Test
     void sameSizeAndRestoredMtimeCannotAuthorizeAStaleOverwrite() throws Exception {
         Path root = root("stale"), path = root.resolve("中文 文档.txt");
         Files.writeString(path, "用户原文"); FileTime originalTime = Files.getLastModifiedTime(path);

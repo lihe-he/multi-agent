@@ -21,13 +21,14 @@ final class RoundtableCorrection {
     private final Map<String, Object> originalFields;
     private final RoundtableTextRevision revision;
     private final Map<String, Object> requested = new LinkedHashMap<>();
+    private Map<String, Integer> textLimits = Map.of();
     private String format = "";
 
     private RoundtableCorrection(String phase, Object originalAnswer, RoundtableAnswer draft, int limit, int version) {
         this.phase = phase;
         this.originalAnswer = originalAnswer;
         this.originalFields = draft.fields();
-        this.revision = version == 2 || version == 3 ? RoundtableTextRevision.from(draft, originalAnswer, limit) : null;
+        this.revision = version >= 2 && version <= 4 ? RoundtableTextRevision.from(draft, originalAnswer, limit) : null;
     }
 
     static RoundtableCorrection prepare(String phase, String raw, RoundtableAnswer draft, int limit, int version) {
@@ -36,7 +37,7 @@ final class RoundtableCorrection {
             var proposal = new RoundtableCorrection(phase, raw, draft, limit, version);
             if (proposal.revision == null) return null;
             // 提案正文可以使用任意键，顶层 corrections 与补答协议重名时仅允许整份重答。
-            if (envelope == null || !envelope.containsKey("corrections")) proposal.revision.request(proposal.requested);
+            if (envelope == null || !envelope.containsKey("corrections")) proposal.requestText(version);
             return proposal;
         }
         if (draft.fields().isEmpty() || envelope == null) return null;
@@ -52,7 +53,7 @@ final class RoundtableCorrection {
             if (!remaining.remove(map(item).get(key))) return correction;
         }
         if (limit > 0 && correction.revision != null) {
-            if (!correction.revision.request(correction.requested)) return correction;
+            if (!correction.requestText(version)) return correction;
         } else if (!draft.hasBody() || limit > 0) {
             correction.requested.put("answer", "按根目标填写正文或 JSON 对象");
         }
@@ -69,6 +70,12 @@ final class RoundtableCorrection {
         return correction;
     }
 
+    private boolean requestText(int version) {
+        if (!revision.request(requested)) return false;
+        if (version == 4) textLimits = revision.singleParagraphLimits();
+        return true;
+    }
+
     boolean targeted() {
         return !requested.isEmpty();
     }
@@ -76,9 +83,10 @@ final class RoundtableCorrection {
     /**
      * 缺失的完整正文可以是文本或任意对象，保留原始作答方式。
      */
-    List<String> structuredFields() {
-        if (requested.containsKey("answer")) return List.of();
-        return List.copyOf(requested.keySet());
+    void constrainFields(Map<String, Object> decision) {
+        if (!targeted() || requested.containsKey("answer")) return;
+        decision.put("correctionFields", List.copyOf(requested.keySet()));
+        if (!textLimits.isEmpty()) decision.put("correctionTextLimits", textLimits);
     }
 
     boolean retainInitialAnswer() {
@@ -105,6 +113,9 @@ final class RoundtableCorrection {
             if (limit >= 30) {
                 prompt += "每个待精简的文本尽量在 " + (limit * 2 / 3) + " 字内用两句写完，最多 " + limit
                     + " 字。删去原程序的重复描述，保留完整语句。";
+            }
+            if (!textLimits.isEmpty()) {
+                prompt += "\n" + String.join("、", textLimits.keySet()) + " 各写一段，先写结论，句子须完整。避免照抄整段代码和已有的数值字段。";
             }
         }
         if (requested.containsKey("answer") && limit > 0) prompt += "\n正文每段最多 " + limit + " 字，保留事实、字段及类型。";
@@ -183,6 +194,7 @@ final class RoundtableCorrection {
 
     Map<String, Object> receipt() {
         var result = obj("requested", List.copyOf(requested.keySet()));
+        if (!textLimits.isEmpty()) result.put("textLimits", textLimits);
         if (!format.isEmpty()) result.put("format", format);
         return result;
     }

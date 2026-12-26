@@ -67,6 +67,35 @@ async function sessionsFixture(page: Page, loseFirstNoteResponse = false) {
   return { sessions, messages, notes, taskRequests, tasks, errors };
 }
 
+test('运行记录先到时，来源入口等本会话的对应任务可用再显示', async ({ page }) => {
+  const fixture = await sessionsFixture(page);
+  const run = { id: 'writer', taskId: 'pending', sessionId: 's1', title: '实现副任务', role: 'developer',
+    stage: 'implement', attempt: 1, state: 'RUNNING', calls: 1, createdAt: fixture.sessions[0].createdAt };
+  const otherTask = { ...fixture.tasks[0], id: 'elsewhere', title: '另一个会话的任务', sessionId: 's2' };
+  fixture.tasks.push(otherTask);
+  await page.route('**/api/projects/a/sessions/s1/agent-runs?**', route => route.fulfill({ json: {
+    runs: [run, { ...run, id: 'mismatched', taskId: otherTask.id, title: '缺少本会话来源' }], cursor: 0, hasMore: false,
+  } }));
+  await page.getByRole('tab', { name: '乙会话' }).click();
+  await page.getByRole('tab', { name: '甲会话' }).click();
+  const runs = page.getByRole('region', { name: 'Agent 运行记录' });
+  await expect(runs.getByRole('heading', { name: run.title })).toBeVisible();
+  const source = runs.getByRole('button', { name: '查看来源任务', exact: true });
+  await expect(source).toHaveCount(0);
+  const task = { ...fixture.tasks[0], id: run.taskId, title: '稍后同步的协作任务', collaboration: { enabled: true,
+    maxActive: 3, maxDepth: 2, maxTotal: 2, definitions: [{ id: 'writer', name: '实现副 Agent', version: 1,
+      role: 'developer', capabilities: ['write'], scope: ['src/'], maxCalls: 3, instructions: '遵循约定' }] } };
+  fixture.tasks.push(task);
+  await expect(source).toHaveCount(1, { timeout: 8000 });
+  await source.click();
+  await expect(page.getByRole('heading', { name: task.title })).toBeVisible();
+  await expect(page.getByRole('region', { name: '固定委派约定' }).getByText('实现副 Agent · v1')).toBeVisible();
+  await page.getByRole('button', { name: '返回会话', exact: true }).click();
+  await expect(page.getByRole('tab', { name: '甲会话' })).toHaveAttribute('aria-selected', 'true');
+  await expect(source).toHaveCount(1);
+  expect(fixture.errors).toEqual([]);
+});
+
 test('标签保留草稿，关闭后可从历史打开，刷新后记录仍在', async ({ page }) => {
   const fixture = await sessionsFixture(page);
   await page.getByLabel('协作笔记', { exact: true }).fill('甲会话的背景');

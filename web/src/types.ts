@@ -44,7 +44,7 @@ export interface RoundtableRecord extends RoundtableOpinions {
   independentSupportStatus: 'UNVERIFIED';
   comparison?: RoundtableComparison;
   sourceAccess?: boolean;
-  correction?: { requested: string[]; format?: 'FIELDS' | 'FULL' | 'INVALID' };
+  correction?: { requested: string[]; format?: 'FIELDS' | 'FULL' | 'INVALID'; textLimits?: Record<string, number> };
   retainedInitialAnswer?: boolean;
   paragraphCheck?: { limit: number; initialLongest?: number; finalLongest?: number };
   targets?: RoundtableTarget[];

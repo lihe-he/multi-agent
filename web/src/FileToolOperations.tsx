@@ -10,6 +10,13 @@ type Operation = { id: string; tool: string; path?: string; state: string; creat
 type Page = { operations: Operation[]; cursor: string; hasMore: boolean; total?: number; unattributedCount?: number; journalSources?: { workspace: string; journalPresent: boolean; operationCount: number }[] };
 const labels: Record<string, string> = { PREPARED: '准备调用', SENT: '已开始调用', CONFIRMED: '回执已保存', REJECTED: '调用被拒绝', UNKNOWN: '原结果未知', CANCELLED: '本地已取消' };
 const tools: Record<string, string> = { read_file: '读取文本', inspect_file: '读取文件版本', write_file: '写入文件', delete_file: '删除文件' };
+function operationLabel(record: Operation) {
+  if (record.state === 'REJECTED') {
+    if (record.errorCode === 'FILE_VERSION_CONFLICT') return '文件版本冲突';
+    if (record.tool === 'write_file' && record.errorCode === 'FILE_CONTENT_UNCHANGED') return '内容相同，已跳过写入';
+  }
+  return labels[record.state] || '原状态未识别';
+}
 const text = (value: unknown) => typeof value === 'string' ? value : '未提供';
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const optionalStrings = (value: Record<string, unknown>, fields: string[]) => fields.every(field => value[field] == null || typeof value[field] === 'string');
@@ -62,7 +69,7 @@ export function FileToolOperations({ taskId, onRequest }: { taskId: string; onRe
     <div className="worker-lease-list">{page?.operations.map(record => {
       const source = record.sourceStatus === 'REQUEST_BOUND' ? record.source : undefined;
       return <article className="card worker-lease file-tool-operation" key={record.id}>
-      <header><div><h3>{tools[record.tool] || text(record.tool)} · {text(record.path)}</h3><p>{formatTime(record.createdAt)}{source?.stage && ` · ${source.stage}`}</p></div><Badge state={record.state === 'REJECTED' ? 'FAILED' : record.state === 'CONFIRMED' ? 'COMPLETED' : record.state}>{record.errorCode === 'FILE_VERSION_CONFLICT' ? '文件版本冲突' : labels[record.state] || '原状态未识别'}</Badge></header>
+      <header><div><h3>{tools[record.tool] || text(record.tool)} · {text(record.path)}</h3><p>{formatTime(record.createdAt)}{source?.stage && ` · ${source.stage}`}</p></div><Badge state={record.state === 'REJECTED' ? 'FAILED' : record.state === 'CONFIRMED' ? 'COMPLETED' : record.state}>{operationLabel(record)}</Badge></header>
       {record.error && <p className="form-error">{text(record.error)}</p>}
       <dl><dt>{record.tool === 'read_file' || record.tool === 'inspect_file' ? '观察到的版本' : '修改前版本'}</dt><dd className="mono">{version(record.fileReceipt?.beforeVersion || (record.tool === 'read_file' || record.tool === 'inspect_file' ? record.fileReceipt?.fileVersion : undefined))}</dd>
         {(record.tool === 'write_file' || record.tool === 'delete_file') && <><dt>修改后观察</dt><dd className="mono">{version(record.fileReceipt?.fileVersion)}</dd></>}

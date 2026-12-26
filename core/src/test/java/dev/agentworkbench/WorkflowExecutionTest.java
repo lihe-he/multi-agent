@@ -1097,12 +1097,14 @@ class WorkflowExecutionTest {
         assertEquals(4, draft.get("roundtableHandoffVersion"));
         assertEquals(80, draft.get("roundtableParagraphLimit"));
         assertEquals(2, draft.get("roundtableCorrectionVersion"));
+        assertEquals(2, draft.get("stagePromptVersion"));
 
         engine.action(taskId, "workflow-selection", obj("selection", selection, "expectedSnapshotDigest", "", "expectedRunId", ""));
         Map<String, Object> selected = store.get("task", taskId);
         assertFalse(selected.containsKey("roundtableHandoffVersion"));
         assertFalse(selected.containsKey("roundtableParagraphLimit"));
         assertFalse(selected.containsKey("roundtableCorrectionVersion"));
+        assertFalse(selected.containsKey("stagePromptVersion"));
         String snapshotDigest = str(map(selected, "workflow"), "snapshotDigest");
         assertFalse(snapshotDigest.isBlank());
 
@@ -1113,6 +1115,7 @@ class WorkflowExecutionTest {
         assertFalse(authorization.containsKey("roundtableHandoffVersion"));
         assertFalse(authorization.containsKey("roundtableParagraphLimit"));
         assertFalse(authorization.containsKey("roundtableCorrectionVersion"));
+        assertFalse(authorization.containsKey("stagePromptVersion"));
         assertTrue(errors.isEmpty(), errors.toString());
     }
 

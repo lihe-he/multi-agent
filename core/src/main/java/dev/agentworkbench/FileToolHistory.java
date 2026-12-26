@@ -150,7 +150,7 @@ final class FileToolHistory {
             case "fileKey" -> text.matches("WINDOWS:[0-9a-f]{1,16}:[0-9a-f]{32}") || text.matches("NIO:\\(dev=[0-9a-f]+,ino=[0-9]+\\)");
             case "createdAt", "completedAt", "processStartedAt", "modifiedAt" -> validTime(text);
             case "engine" -> Set.of("API", "CODEX", "CLAUDE").contains(text);
-            case "errorCode" -> text.equals("FILE_VERSION_CONFLICT");
+            case "errorCode" -> text.equals("FILE_VERSION_CONFLICT") || text.equals("FILE_CONTENT_UNCHANGED");
             case "failedReceiptPhase" -> Set.of("PREPARE_METADATA", "SEND_METADATA", "TOOL_EXECUTION", "CONFIRM_METADATA").contains(text);
             default -> false;
         };

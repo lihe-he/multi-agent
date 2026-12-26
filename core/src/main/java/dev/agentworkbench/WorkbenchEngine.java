@@ -436,6 +436,7 @@ public class WorkbenchEngine {
             if (!map(value, "workflow").isEmpty()) history.add(obj("snapshot", value.get("workflow"), "runId", value.getOrDefault("workflowRunId", ""), "actor", "USER", "note", str(body, "note"), "createdAt", now()));
             value.put("workflowHistory", history); value.put("workflow", snapshot); value.put("plan", plan); value.put("planValidation", validation);
             value.remove("pendingRepair");
+            value.remove("stagePromptVersion");
             value.remove("roundtableHandoffVersion");
             value.remove("roundtableParagraphLimit");
             value.remove("roundtableCorrectionVersion");
@@ -1354,12 +1355,10 @@ public class WorkbenchEngine {
                     ? objects(map(task, "mcpAuthorization").get("bindings")) : List.of();
                 SourceAnalysisService.Prepared source = prepareSource(str(operation, "id"), route);
                 var observation = new AtomicReference<RequestObservation>();
-                AgentToolSession tools = source == null ? null : source.wrap(null, () -> observation.get().lastRequestId(), () -> {
+                AgentToolSession builtins = stageTools(run, readOnly, prepared.discussion() != null);
+                AgentToolSession tools = source == null ? builtins : source.wrap(builtins, () -> observation.get().lastRequestId(), () -> {
                     store.agentRunWaiting(runId, "WAITING_TOOL"); capacity.release();
                 });
-                if (tools == null && prepared.discussion() != null) {
-                    tools = new DiscussionTools(map(run, "permissions"));
-                }
                 Runnable beforeRequest = source == null && bindings.isEmpty() ? () -> { } : () -> {
                     if ("WAITING_TOOL".equals(str(store.get("agentRun", runId), "state"))) store.agentRunWaiting(runId, "WAITING_RESOURCE");
                     capacity.acquire(); store.agentRunWaiting(runId, "RUNNING");
@@ -1431,13 +1430,25 @@ public class WorkbenchEngine {
     }
 
     /**
+     * 普通根阶段保留原命令白名单。角色能力收窄时，工具清单与调用均按本次运行的权限核对。
+     */
+    private AgentToolSession stageTools(Map<String, Object> run, boolean readOnly, boolean discussion) {
+        if (!"API".equals(run.get("engine"))) return null;
+        var permissions = map(run, "permissions");
+        boolean canRead = AgentPermissions.has(permissions, "read") && AgentPermissions.has(permissions, "search")
+            && AgentPermissions.unrestricted(permissions, "read");
+        if (!discussion && canRead && (readOnly || AgentPermissions.has(permissions, "write"))) return null;
+        return new StageTools(permissions);
+    }
+
+    /**
      * 未启用团队或源码查询时，讨论和只读补证仍须遵守该角色的实际能力。
      */
-    private record DiscussionTools(Map<String, Object> permissions) implements AgentToolSession {
+    private record StageTools(Map<String, Object> permissions) implements AgentToolSession {
         @Override public List<Map<String, Object>> definitions() { return List.of(); }
         @Override public AutoCloseable acquireModel() { return () -> { }; }
         @Override public Map<String, Object> invoke(String alias, Map<String, Object> arguments) {
-            return obj("state", "REJECTED", "error", "圆桌讨论未启用此工具");
+            return obj("state", "REJECTED", "error", "本阶段未启用此工具");
         }
     }
 
@@ -1628,7 +1639,7 @@ public class WorkbenchEngine {
                 ReviewFileReads requiredReads = snapshot == null ? null : new ReviewFileReads(store, runtime, reviewFiles,
                     snapshot, store.get("operation", str(operation, "id")));
                 var observer = new RequestObservation(store, catalog, taskId, runId, true, () -> cancelled(control), denied,
-                    () -> {}, null, 0, checkpoints, nativeInput == null ? null : nativeInput::read, null,
+                    () -> {}, stageTools(run, true, false), 0, checkpoints, nativeInput == null ? null : nativeInput::read, null,
                     requiredReads == null ? null : requiredReads::followup);
                 Map<String, Object> result = runtime.run(route, catalog.credential(str(task, "routeId"), num(route, "version", 1)), copy,
                     nativeInput == null ? fullPrompt : NATIVE_STAGE_PROMPT, true, List.of("**"),
@@ -2158,8 +2169,11 @@ public class WorkbenchEngine {
                                     String extra, boolean redact) throws Exception {
         String kind = str(stage, "kind");
         RoundtableCompletion discussion = null;
+        boolean writing = Set.of("IMPLEMENT", "REPAIR").contains(kind) && AgentPermissions.has(map(run, "permissions"), "write");
+        boolean guidedWrite = writing && Integer.valueOf(2).equals(task.get("stagePromptVersion")) && "API".equals(run.get("engine"));
         StringBuilder text = new StringBuilder("你是多 Agent 研发工作台中的执行者。\n阶段 kind=").append(kind).append("，role=").append(str(stage, "role")).append("。\n");
-        text.append("根任务目标：").append(str(task, "goal")).append("\n完成约定（不得减少必要检查、权限或交付标准）：").append(promptJson(task.get("contract"), redact));
+        if (!guidedWrite) text.append("根任务目标：").append(str(task, "goal")).append('\n');
+        text.append("完成约定（不得减少必要检查、权限或交付标准）：").append(promptJson(task.get("contract"), redact));
         if (task.containsKey("integrationValidation")) {
             text.append("\n这是仓库整合的独立复审。请核对本次选中文件与目标已有内容组成的实际版本，特别检查未选中文件、接口、依赖和测试配置。")
                 .append("原任务的验证和批准不适用于本次组合。选择与预警：").append(promptJson(task.get("integrationValidation"), redact));
@@ -2233,20 +2247,30 @@ public class WorkbenchEngine {
         if (discussion == null && Set.of("PROPOSAL", "CRITIQUE", "SYNTHESIS").contains(kind)) {
             text.append("输出前逐一对照根任务目标，按原字段名和类型填全所有必填字段，再写本阶段的简短判断。已有字段中的数值无需重复，字数须在目标限制内。\n");
         }
-        if ("REVIEW".equals(kind) && !strings(map(task, "contract").get("reviewFiles")).isEmpty()) {
+        if ("REVIEW".equals(kind) && AgentPermissions.has(map(run, "permissions"), "read") && !strings(map(task, "contract").get("reviewFiles")).isEmpty()) {
             text.append("\n本次审查必须逐个调用 read_file 完整读取完成约定 reviewFiles 中的文件，path 使用清单原路径。\n");
         }
-        if (Set.of("IMPLEMENT", "REPAIR").contains(kind) && AgentPermissions.has(map(run, "permissions"), "write")) {
-            if (AgentPermissions.has(map(run, "permissions"), "read")) {
+        if (guidedWrite) {
+            // 反馈与历史建议先交接，当前目标只发送一次，紧邻本轮操作要求。
+            text.append(extra).append("\n根任务目标：").append(str(task, "goal")).append('\n');
+        }
+        if (writing) {
+            boolean canRead = AgentPermissions.has(map(run, "permissions"), "read");
+            if (canRead) {
                 text.append("\n当前只执行 ").append(kind).append(" 的步骤。按根任务目标给本阶段指定的顺序，在授权读取范围内直接读取指定文件。其他阶段的阅读清单和输出格式仅适用于相应阶段。\n");
-                if (CollaborationPolicy.structuredRoundtable(task)) {
+                if (guidedWrite) {
+                    text.append("逐条将本轮读取的原始要求转换成代码。前序建议可能有误，写入前核对条件和每个分支的实际变化。")
+                        .append("涉及分段规则时，分别计算边界值和越界后的第一个值。各段结果须符合原始要求。\n");
+                } else if (CollaborationPolicy.structuredRoundtable(task)) {
                     text.append("请以本阶段刚读取的原始资料为准，逐句将每条规则转换成代码。核对所有分支的起点和变化量，原始要求优先于圆桌意见。"
                         + "按用户为本阶段指定的工具顺序完成操作。\n");
                 }
             }
             text.append("\n请在授权写入范围内实际修改任务要求的文件，保留已有注释。涉及程序行为时，定位实际结果与期望的差异并修改实现逻辑。测试和构建配置变更必须明确说明。\n");
-            if ("API".equals(run.get("engine"))) {
+            if ("API".equals(run.get("engine")) && canRead) {
                 text.append("修改已有文本时直接调用 write_file，expectedVersion 使用本轮该文件的 readVersion。收到写入回执后再报告变更。\n");
+            } else if ("API".equals(run.get("engine"))) {
+                text.append("在允许范围内创建新文件时，expectedVersion 填 ABSENT。后续修改本轮创建的文件，使用最近一次成功写入返回的回执。\n");
             }
             text.append("文件写入回执只确认保存。平台在本阶段结束后执行必要检查。目标要求交平台验证时，写入成功后立即结束，按‘已修改〈文件〉的〈行为〉，待平台验证。’回复。\n")
                 .append("仅可引用本轮实际执行并取得同版回执的检查结果。预期、修改前的基线和其他角色的说法都不能证明修改后已通过。\n");
@@ -2254,8 +2278,12 @@ public class WorkbenchEngine {
             if (!scope.isEmpty() && scope.stream().allMatch(path -> path.endsWith(".java"))) {
                 text.append("新增 Java 文档注释必须使用标准多行格式。\n");
             }
+            if (guidedWrite && canRead) {
+                text.append("本轮 ").append(kind).append(" 从目标指定的第一步开始。做完指定读取就写入实际变更，相同内容会跳过写入。")
+                    .append("若步骤明确，请勿插入独立审查的读取或验证。交平台验证时只报告具体改动和待验证项。\n");
+            }
         }
-        text.append(extra);
+        if (!guidedWrite) text.append(extra);
         return new StagePrompt(redact ? catalog.redact(text.toString()) : text.toString(), discussion);
     }
 

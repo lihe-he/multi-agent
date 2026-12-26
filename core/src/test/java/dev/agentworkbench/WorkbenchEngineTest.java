@@ -1121,6 +1121,9 @@ class WorkbenchEngineTest {
         assertFalse(repairs.getLast().contains("original-check-failure"));
         for (String prompt : repairs) {
             assertTrue(prompt.contains("平台最新证据与审查"));
+            assertTrue(prompt.indexOf("平台最新证据与审查") < prompt.indexOf("根任务目标："));
+            assertEquals(prompt.indexOf("根任务目标："), prompt.lastIndexOf("根任务目标："));
+            assertTrue(prompt.indexOf("本轮 REPAIR") > prompt.indexOf("根任务目标："));
             assertFalse(prompt.contains("first-failed-proposal"));
             assertFalse(prompt.contains("current-proposal-"));
         }
@@ -1211,15 +1214,39 @@ class WorkbenchEngineTest {
         var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "WAITING_INPUT"));
         assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
         var prompts = ArgumentCaptor.forClass(String.class);
-        verify(runtime, times(3)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        var calls = ArgumentCaptor.forClass(BooleanSupplier.class);
+        verify(runtime, times(3)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), calls.capture());
         String design = prompts.getAllValues().getFirst();
         String implementation = prompts.getAllValues().get(1);
         assertTrue(design.contains("kind=DESIGN"));
         assertTrue(design.contains("initial assertion") && design.contains("initial regression"));
         assertFalse(implementation.contains("initial assertion") || implementation.contains("initial regression"));
         assertFalse(implementation.contains("写入前"));
+        assertFalse(implementation.contains("readVersion"));
+        assertTrue(implementation.contains("ABSENT"));
+        var session = ((ModelCallObserver) calls.getAllValues().get(1)).tools();
+        assertNotNull(session);
+        assertFalse(session.usesRootBuiltinTools());
+        assertEquals(List.of("write"), session.permissions().get("capabilities"));
+        assertEquals(2, map(store.get("dispatchAction", str(ready, "dispatchActionId")), "authorization").get("stagePromptVersion"));
         assertTrue(implementation.contains("保留已有注释"));
         assertFalse(implementation.contains("Java 文档注释"));
+    }
+
+    @Test
+    void earlierTasksKeepTheirOriginalGoalAndHandoffOrder() throws Exception {
+        String taskId = str(task(16, 5, "historical-goal"), "id");
+        store.editTask(taskId, value -> value.remove("stagePromptVersion"), "TEST_HISTORY", "升级前创建的任务");
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE", "FAILED", "WAITING_INPUT"));
+        assertEquals("AWAITING_ACCEPTANCE", ready.get("state"));
+        var prompts = ArgumentCaptor.forClass(String.class);
+        verify(runtime, times(3)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
+        String implementation = prompts.getAllValues().get(1);
+        assertTrue(implementation.contains("根任务目标：historical-goal"));
+        assertTrue(implementation.indexOf("historical-goal") < implementation.indexOf("已完成阶段交接资料"));
+        assertFalse(implementation.contains("本轮 IMPLEMENT"));
+        assertFalse(map(store.get("dispatchAction", str(ready, "dispatchActionId")), "authorization").containsKey("stagePromptVersion"));
     }
 
     @ParameterizedTest

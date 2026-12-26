@@ -45,6 +45,28 @@ class CompletionFollowupTest {
     }
 
     @Test
+    void constrainsSelectedTextFieldsWithoutChangingOtherFields() {
+        var decision = obj("followupPrompt", "补充", "correctionFields", List.of("T1", "T3", "P3"),
+            "correctionTextLimits", obj("T3", 150));
+        var correction = CompletionFollowup.parse(decision);
+        assertNotNull(correction);
+        var schema = map(map(correction.responseFormat(), "json_schema"), "schema");
+        var fields = map(map(map(schema, "properties"), "corrections"), "properties");
+        assertEquals(obj("type", "string", "minLength", 1, "maxLength", 150), fields.get("T3"));
+        assertEquals(obj("type", "string", "minLength", 1), fields.get("T1"));
+        assertFalse(map(map(map(fields, "P3"), "properties"), "quote").containsKey("maxLength"));
+        for (Object invalid : List.of(Map.of(), 2, List.of("T1"), obj("T1", null), obj("T1", false), obj("P3", 10),
+                obj("T1", 0), obj("T3", -1), obj("T1", "1"), obj("T1", 1.2), obj("T2", 10), obj("T1", 2001),
+                obj("T1", 1001, "T3", 1001))) {
+            decision.put("correctionTextLimits", invalid);
+            assertNull(CompletionFollowup.parse(decision), invalid.toString());
+        }
+        decision.put("correctionTextLimits", obj("T3", 150));
+        decision.put("response_format", "json");
+        assertNull(CompletionFollowup.parse(decision));
+    }
+
+    @Test
     void rejectsAmbiguousOrUnboundedDecisionsAndPreservesPlainChecks() {
         assertEquals(Map.of(), CompletionFollowup.parse(obj("followupPrompt", "核实")).responseFormat());
         assertNull(CompletionFollowup.parse(obj("followupPrompt", " ")));

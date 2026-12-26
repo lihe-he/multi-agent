@@ -504,10 +504,11 @@ public class WorkbenchCatalog {
         } else if ("ROUNDTABLE".equals(mode)) {
             boolean api = "API".equals(route.get("engine"));
             task.put("roundtableHandoffVersion", api ? 4 : 2);
-            if (api) task.put("roundtableCorrectionVersion", WorkspaceRuntime.localOllama(route) ? 3 : 2);
+            if (api) task.put("roundtableCorrectionVersion", WorkspaceRuntime.localOllama(route) ? 4 : 2);
             int paragraphLimit = api ? RoundtableCompletion.paragraphLimit(goal) : 0;
             if (paragraphLimit > 0) task.put("roundtableParagraphLimit", paragraphLimit);
         }
+        if (!task.containsKey("workflow") && "API".equals(route.get("engine"))) task.put("stagePromptVersion", 2);
         if (bool(map(task, "collaboration"), "enabled", false)) task.put("teamId", id());
         if (!occurrenceId.isBlank()) task.put("scheduleOccurrenceId", occurrenceId);
         String sessionId = str(body, "sessionId");

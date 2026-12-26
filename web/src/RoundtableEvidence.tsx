@@ -84,7 +84,14 @@ function correctionLabel(key: string) {
 function CorrectionSummary({ record }: { record: RoundtableRecord }) {
   const correction = record.correction;
   if (!correction || !Array.isArray(correction.requested)) return null;
-  const labels = correction.requested.map(correctionLabel).filter(Boolean);
+  const labels = correction.requested.map(key => {
+    const label = correctionLabel(key);
+    const limit = correction.textLimits?.[key];
+    if (isTextField(key) && typeof limit === 'number' && Number.isSafeInteger(limit) && limit > 0 && limit === record.paragraphCheck?.limit) {
+      return `${label}，生成上限 ${limit} 字`;
+    }
+    return label;
+  }).filter(Boolean);
   if (!labels.length) return null;
   const { format } = correction;
   return <p>

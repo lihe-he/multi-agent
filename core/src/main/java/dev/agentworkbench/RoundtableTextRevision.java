@@ -1,5 +1,6 @@
 package dev.agentworkbench;
 
+import dev.agentworkbench.runtime.CompletionFollowup;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -49,6 +50,20 @@ final class RoundtableTextRevision {
         positions.forEach((label, index) -> requested.put(label, "将最长 "
             + RoundtableAnswer.longestText(texts.get(index)) + " 字的文本精简至每段最多 " + limit + " 字"));
         return true;
+    }
+
+    /**
+     * Schema 限制整个字符串的长度。多段正文继续逐段核对，避免误删其他段落。
+     */
+    Map<String, Integer> singleParagraphLimits() {
+        Map<String, Integer> limits = new LinkedHashMap<>();
+        for (var entry : positions.entrySet()) {
+            String text = texts.get(entry.getValue());
+            if (RoundtableAnswer.longestText(text) != text.codePointCount(0, text.length())) continue;
+            limits.put(entry.getKey(), limit);
+            if (limits.size() * limit > CompletionFollowup.MAX_TEXT_REPETITIONS) return Map.of();
+        }
+        return limits;
     }
 
     Object apply(Map<String, Object> values) {

@@ -160,7 +160,7 @@ final class RoundtableCompletion {
             pending.add("开发额度已用尽，保留当前答复和缺项，待核实");
             return Map.of();
         }
-        if (correctionVersion >= 1 && correctionVersion <= 3) {
+        if (correctionVersion >= 1 && correctionVersion <= 4) {
             int shortenTo = longest != null && longest > paragraphLimit ? paragraphLimit : 0;
             correction = RoundtableCorrection.prepare(phase, output, parsed, shortenTo, correctionVersion);
         }
@@ -168,11 +168,9 @@ final class RoundtableCompletion {
         feedback = correction == null || !correction.targeted()
             ? "本轮仅一次只读补证。保留已有效的意见，修正以下缺项后按原格式交回完整答复。\n" + problems + "\n" + instructions()
             : "本轮仅一次只读补证。只补以下缺项。\n" + problems + "\n" + correction.instructions(paragraphLimit);
-        if (correctionVersion == 3 && correction != null) {
-            var fields = correction.structuredFields();
-            if (!fields.isEmpty()) return obj("followupPrompt", feedback, "correctionFields", fields);
-        }
-        return obj("followupPrompt", feedback);
+        var decision = obj("followupPrompt", feedback);
+        if (correctionVersion >= 3 && correction != null) correction.constrainFields(decision);
+        return decision;
     }
 
     void attach(Map<String, Object> evidence, Map<String, Object> reads, int calls, RequestObservation observer) {

@@ -41,6 +41,29 @@ async function openFiles(page: Page) {
 }
 
 for (const width of [1440, 430]) {
+  test(`相同内容跳过写入，显示原读取来源和实际状态 ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const fixture = await fileFixture(page);
+    const unchanged = fixture.records[64];
+    unchanged.state = 'REJECTED';
+    unchanged.errorCode = 'FILE_CONTENT_UNCHANGED';
+    unchanged.fileReceipt = { beforeVersion: version('a'), fileVersion: version('a'), sourceReadOperationId: id(365) };
+    fixture.records[62].errorCode = 'FILE_CONTENT_UNCHANGED';
+    const panel = await openFiles(page);
+    const card = panel.locator('.file-tool-operation').first();
+    await expect(card.getByText('内容相同，已跳过写入', { exact: true })).toBeVisible();
+    await expect(card.getByText('aaaaaaaaaaaa · 123 字节', { exact: true })).toHaveCount(2);
+    await card.getByText('查看读回执与执行来源', { exact: true }).click();
+    await expect(card.getByText(id(365), { exact: true })).toBeVisible();
+    await expect(card.getByText('返回的读回执', { exact: true })).toHaveCount(0);
+    await expect(panel.locator('.file-tool-operation').nth(2)).toContainText('原结果未知');
+    await panel.getByLabel('文件工具状态').selectOption('REJECTED');
+    await expect(panel.getByText('内容相同，已跳过写入', { exact: true })).toHaveCount(1);
+    await expect(panel.getByText('文件版本冲突', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(fixture.errors).toEqual([]);
+  });
+
   test(`文件冲突与实际版本来源按纯文本展示 ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 }); const fixture = await fileFixture(page), panel = await openFiles(page);
     await expect(panel.locator('.file-tool-operation')).toHaveCount(30); const current = panel.locator('.file-tool-operation').first(), conflict = panel.locator('.file-tool-operation').nth(1);
