@@ -3,6 +3,7 @@ package dev.agentworkbench;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.runtime.AgentToolSession;
 import dev.agentworkbench.runtime.ModelCallObserver;
+import dev.agentworkbench.runtime.NativeSandboxPolicy;
 import dev.agentworkbench.runtime.WorkspaceRuntime;
 import dev.agentworkbench.runtime.NativePtySession;
 import dev.agentworkbench.runtime.TerminalOutputArchive;
@@ -36,7 +37,7 @@ import static dev.agentworkbench.Json.*;
 public final class WorkerProcessMain {
     private final ObjectMapper mapper = new ObjectMapper();
     private final long pid = ProcessHandle.current().pid();
-    private final String startedAt = ProcessHandle.current().info().startInstant().map(Object::toString).orElse("");
+    private volatile WorkerProcessClock clock = WorkerProcessClock.local();
     private final CountDownLatch ended = new CountDownLatch(1);
     private final AtomicBoolean stopping = new AtomicBoolean();
     private final AtomicLong pulses = new AtomicLong();
@@ -66,11 +67,13 @@ public final class WorkerProcessMain {
         Thread hook = Thread.ofPlatform().name("workbench-process-stop").unstarted(worker::stop);
         Runtime.getRuntime().addShutdownHook(hook);
         try {
-            worker.rpc.event("HELLO", obj("protocolVersion", WorkerWire.PROTOCOL_VERSION, "pid", worker.pid, "processStartedAt", worker.startedAt,
-                "parentPid", ProcessHandle.current().parent().map(ProcessHandle::pid).orElse(-1L),
+            ProcessHandle parent = ProcessHandle.current().parent().orElseThrow();
+            Map<String, Object> hello = WorkerProcessClock.observe(ProcessHandle.current(), parent);
+            hello.putAll(obj("protocolVersion", WorkerWire.PROTOCOL_VERSION, "parentPid", parent.pid(),
                 "controlEnvironmentPresent", System.getenv().keySet().stream().anyMatch(key -> key.toUpperCase(java.util.Locale.ROOT).startsWith("WORKBENCH_")),
                 "jvmOptionsEnvironmentPresent", System.getenv().keySet().stream().anyMatch(key -> Set.of("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS").contains(key.toUpperCase(java.util.Locale.ROOT))),
                 "controlPropertiesPresent", System.getProperties().stringPropertyNames().stream().anyMatch(key -> key.startsWith("workbench."))));
+            worker.rpc.event("HELLO", hello);
             worker.ended.await();
         } finally {
             worker.stop(); worker.rpc.close();
@@ -97,20 +100,26 @@ public final class WorkerProcessMain {
     private synchronized Map<String, Object> bind(Map<String, Object> arguments) throws java.io.IOException {
         if (stopping.get() || !assignment.isEmpty()) throw new ApiException(409, "Worker 只能绑定一次原核心会话");
         Map<String, Object> worker = map(arguments, "worker");
-        if (integer(worker, "pid") != pid || !startedAt.equals(str(worker, "processStartedAt")) || integer(worker, "protocolVersion") != WorkerWire.PROTOCOL_VERSION
+        ProcessHandle parent = ProcessHandle.current().parent().orElseThrow();
+        if (integer(worker, "pid") != pid || integer(worker, "parentPid") != parent.pid() || integer(worker, "protocolVersion") != WorkerWire.PROTOCOL_VERSION
                 || !"LOCAL_PROCESS".equals(str(worker, "deployment")) || integer(worker, "epoch") < 1 || str(worker, "id").isBlank() || str(worker, "executionNodeId").isBlank()) {
             throw new ApiException(403, "绑定不属于实际 Worker 进程");
         }
         Path data = Path.of(str(arguments, "dataDirectory"));
         if (!data.isAbsolute()) throw new IllegalArgumentException("Worker 数据目录必须绝对定位");
-        runtime = new WorkspaceRuntime(mapper, data.normalize().toString()); assignment = new LinkedHashMap<>(worker);
+        clock = WorkerProcessClock.forCurrentWorker(worker);
+        runtime = new WorkspaceRuntime(mapper, data.normalize().toString(), NativeSandboxPolicy.platform(data.normalize()), clock);
+        assignment = new LinkedHashMap<>(worker);
         terminalData = data.toRealPath();
-        runtime.observeProcesses(facts -> {
-            Map<String, Object> event = identity("PROCESS_OBSERVED"); event.put("process", facts);
-            try { rpc.event("PROCESS_OBSERVED", event); } catch (Exception ignored) { stop(); }
-        });
+        runtime.observeProcesses(this::observed);
         heartbeats.scheduleWithFixedDelay(this::heartbeat, 3, 3, TimeUnit.SECONDS);
         return identity("READY");
+    }
+
+    private void observed(Map<String, Object> facts) {
+        Map<String, Object> event = identity("PROCESS_OBSERVED");
+        event.put("process", clock.report(facts));
+        try { rpc.event("PROCESS_OBSERVED", event); } catch (Exception ignored) { stop(); }
     }
 
     private Object invoke(Map<String, Object> arguments) throws Exception {
@@ -137,7 +146,7 @@ public final class WorkerProcessMain {
                 }
             }
             return obj("callId", callId, "workerId", assignment.get("id"), "workerEpoch", assignment.get("epoch"), "executorPid", pid,
-                "processStartedAt", startedAt, "workerLeaseId", lease.get("id"), "workspaceWriteLeaseId", lease.getOrDefault("workspaceWriteLeaseId", ""), "value", value);
+                "processStartedAt", clock.startedAt(), "workerLeaseId", lease.get("id"), "workspaceWriteLeaseId", lease.getOrDefault("workspaceWriteLeaseId", ""), "value", value);
         } finally { calls.remove(callId, call); claim.active.set(false); }
     }
 
@@ -239,16 +248,13 @@ public final class WorkerProcessMain {
         NativePtySession terminal;
         try {
             terminal = NativePtySession.open(terminalData, Path.of(str(call.lease, "realWorkingDirectory")), str(call.parameters, "recipe"),
-                Math.toIntExact(integer(call.parameters, "columns")), Math.toIntExact(integer(call.parameters, "rows")), facts -> {
-                    Map<String, Object> event = identity("PROCESS_OBSERVED"); event.put("process", facts);
-                    try { rpc.event("PROCESS_OBSERVED", event); } catch (Exception exception) { stop(); }
-                }, output, publish);
+                Math.toIntExact(integer(call.parameters, "columns")), Math.toIntExact(integer(call.parameters, "rows")), this::observed, output, publish);
         } catch (NativePtySession.StartupFailure failure) {
             return publishTerminalEnd(call, failure.receipt());
         } catch (java.io.IOException exception) { throw new IllegalStateException("原终端启动缺少完整身份，Worker 与原后代必须核对", exception); }
         synchronized (call.terminalAdmission) { call.terminal = terminal; call.terminalAccepting = true; }
         boolean startupAcknowledged = true;
-        try { call.callback("TERMINAL_STARTED", terminal.started()); }
+        try { call.callback("TERMINAL_STARTED", clock.report(terminal.started())); }
         catch (RuntimeException exception) { startupAcknowledged = false; call.cancelled.set(true); terminal.requestStop(); }
         Map<String, Object> result;
         try { result = terminal.execute(call::stopped, output, publish); }
@@ -270,6 +276,7 @@ public final class WorkerProcessMain {
      * 原生完整收尾后发布原结束描述，启动失败和正常停止共用原回执边界。
      */
     private Map<String, Object> publishTerminalEnd(Call call, Map<String, Object> result) {
+        if (result.containsKey("nativeProcess")) result.put("nativeProcess", clock.report(map(result, "nativeProcess")));
         try { call.callback("TERMINAL_OUTPUT_END", map(result, "outputEnd")); }
         catch (RuntimeException exception) { result.put("endPublicationAcknowledged", false); result.put("status", "UNKNOWN"); }
         return result;
@@ -311,7 +318,7 @@ public final class WorkerProcessMain {
             }
             return obj("callId", call.id, "workerLeaseId", call.lease.get("id"), "operationId", call.lease.get("operationId"), "terminalId", call.lease.get("terminalId"),
                 "requestId", action.get("requestId"), "sha256", action.get("sha256"), "sequence", action.get("sequence"), "effect", effect,
-                "executorPid", pid, "processStartedAt", startedAt, "state", "ACKNOWLEDGED");
+                "executorPid", pid, "processStartedAt", clock.startedAt(), "state", "ACKNOWLEDGED");
         } finally { call.terminalControls.decrementAndGet(); }
     }
 
@@ -346,7 +353,7 @@ public final class WorkerProcessMain {
     }
 
     private void requireBound() { if (stopping.get() || assignment.isEmpty() || runtime == null) throw new ApiException(409, "Worker 尚未绑定或已经停止"); }
-    private Map<String, Object> identity(String state) { return obj("state", state, "protocolVersion", WorkerWire.PROTOCOL_VERSION, "workerId", assignment.get("id"), "epoch", assignment.get("epoch"), "pid", pid, "processStartedAt", startedAt); }
+    private Map<String, Object> identity(String state) { return obj("state", state, "protocolVersion", WorkerWire.PROTOCOL_VERSION, "workerId", assignment.get("id"), "epoch", assignment.get("epoch"), "pid", pid, "processStartedAt", clock.startedAt()); }
 
     private void heartbeat() {
         if (stopping.get()) return;
@@ -413,7 +420,7 @@ public final class WorkerProcessMain {
                 if (stopped() && !allowedAfterStop) throw new CancellationException("原 Worker 调用已停止");
                 var result = rpc.request("CALLBACK", obj("callId", id, "workerId", assignment.get("id"), "workerEpoch", assignment.get("epoch"), "workerLeaseId", lease.get("id"),
                     "operationId", lease.get("operationId"), "operationKind", lease.get("operationKind"), "taskId", lease.get("taskId"), "workspaceWriteLeaseId", lease.getOrDefault("workspaceWriteLeaseId", ""), "executorPid", pid,
-                    "processStartedAt", startedAt, "callSequence", sequence, "callbackSequence", ++callbacks, "action", action, "arguments", arguments));
+                    "processStartedAt", clock.startedAt(), "callSequence", sequence, "callbackSequence", ++callbacks, "action", action, "arguments", arguments));
                 try {
                     // 原回执确认前保持序列锁，避免结束观测越过已发送的动作。
                     while (true) {

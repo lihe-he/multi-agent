@@ -10,6 +10,10 @@
 
 核心通过实际 Process 句柄核验 HELLO 的 PID、进程出生时间和父 PID，再由原节点账本分配 Worker 编号与 epoch，完成一次 BIND/READY 后才能执行。公开节点声明 LOCAL / LOCAL_PROCESS；Worker 保存 corePid、parentPid 与实际子进程 PID。数据目录仍保存稳定节点编号，启动新核心会创建新会话和代次。
 
+alpha.98 使用 SQLite schema 20、公开 API 1 和 WorkerWire 2。Linux 上核心与 Worker 在 HELLO 和 BIND 中各自核对父子 PID、开机标识、命名空间、时钟频率和进程启动计数。双方观察到的父进程和子进程出生时间须有相同的整秒偏移。任一方缺少可比证明或两个偏移不一致时，绑定失败。Worker 记录保留核心登记的 `processStartedAt`、`coreStartedAt`、`linuxBirth` 和 Worker 实报的 `reportedProcessStartedAt`、`reportedCoreStartedAt`。[Linux 进程核验](process-recovery-contract.md#linux-跨进程身份核验)
+
+同一启动在不同 JVM 间的时间差用于换算心跳、回调、命令后代、终端及检查点回执。实际操作进程句柄时使用本 JVM 的时间。重新注册时依据启动证明区分重复登记和 PID 复用。租约与停止回执须匹配首次登记，写入意图、实际锁、释放与重启核对保留原 Worker 的同一份证明。
+
 启动环境去除 WORKBENCH_*、JAVA_TOOL_OPTIONS、JDK_JAVA_OPTIONS 和 _JAVA_OPTIONS，仅显式传递 UTF-8 与有效 NIO 临时目录。核心配置的模型密钥经每次调用的私有帧交接，领取原凭据保存在内存，均不进入启动参数。HELLO 核验控制环境/JVM 选项环境/workbench.* 属性的布尔事实。Worker stdout 保留给协议，普通输出进入单独 stderr 管道并被排空，原始错误或私有帧不写入日志。
 
 ## 私有帧与调用

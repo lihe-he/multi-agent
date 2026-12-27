@@ -113,7 +113,7 @@ final class WorkspaceCheckpointArchive {
             if (!originalOwner.equals(finalOwner)) throw conflict("检查点捕获期间原准备归属发生变化。");
             verifyOwner(finalOwner, taskId, finalGit);
             Map<String, Object> manifest = obj("schemaVersion", 1, "id", checkpointId, "taskId", taskId, "workspace", root.toString(), "createdAt", now(),
-                "captureExecutorPid", ProcessHandle.current().pid(), "captureProcessStartedAt", ProcessHandle.current().info().startInstant().map(Object::toString).orElse(""),
+                "captureExecutorPid", ProcessHandle.current().pid(), "captureProcessStartedAt", runtime.executorStartedAt(),
                 "head", head, "objectFormat", captured.objectFormat(), "version", captured.version(), "files", files,
                 "index", obj("present", originalIndex != null, "sha256", indexHash(originalIndex), "blob", originalIndex == null ? "" : putCapturedBlob(originalIndex, capturedBlobs),
                     "entries", entries, "stagedObjects", staged, "restorable", stagedComplete, "sharedIndex", !shared.isBlank()), "metadata", metadata,

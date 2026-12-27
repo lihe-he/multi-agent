@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.AgentPermissions;
 import dev.agentworkbench.ApiException;
 import dev.agentworkbench.ManagedProcessLedger;
+import dev.agentworkbench.WorkerProcessClock;
 import dev.agentworkbench.mcp.StageInputBridgeConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -104,6 +105,7 @@ public class WorkspaceRuntime {
     private final NativeCliReceipt nativeCliReceipt;
     private final GitWorkspaces workspaces;
     private final WorkspaceWriteGuard workspaceWrites;
+    private final WorkerProcessClock processClock;
     private final GitDiffView diffViews;
     private final WorkspaceCheckpointArchive checkpoints;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NEVER).build();
@@ -116,15 +118,22 @@ public class WorkspaceRuntime {
     }
 
     public WorkspaceRuntime(ObjectMapper json, String dataDir, NativeSandboxPolicy nativeSandboxPolicy) {
+        this(json, dataDir, nativeSandboxPolicy, WorkerProcessClock.local());
+    }
+
+    public WorkspaceRuntime(ObjectMapper json, String dataDir, NativeSandboxPolicy nativeSandboxPolicy, WorkerProcessClock processClock) {
         this.json = json;
         this.data = Path.of(dataDir).toAbsolutePath().normalize();
         this.nativeSandboxPolicy = Objects.requireNonNull(nativeSandboxPolicy);
+        this.processClock = Objects.requireNonNull(processClock);
         this.nativeCliReceipt = new NativeCliReceipt(json);
         this.workspaces = new GitWorkspaces(this, json, this.data);
-        this.workspaceWrites = new WorkspaceWriteGuard(json, this.data, this::writeMetadataAtomic);
+        this.workspaceWrites = new WorkspaceWriteGuard(json, this.data, this::writeMetadataAtomic, processClock);
         this.diffViews = new GitDiffView(this, this.data);
         this.checkpoints = new WorkspaceCheckpointArchive(this, json, this.data);
     }
+
+    String executorStartedAt() { return processClock.startedAt(); }
 
     /**
      * 独立 Worker 在准备前取得整次根调用的实际文件锁，容量释放不影响此归属。

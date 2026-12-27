@@ -2,6 +2,7 @@ package dev.agentworkbench.runtime;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.WorkerProcessClock;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
@@ -18,6 +19,8 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.io.CleanupMode;
 import static dev.agentworkbench.Json.*;
@@ -99,6 +102,26 @@ class WorkspaceWriteGuardTest {
             Map<String, Object> next = identity(data, "second"); guard.acquire(next);
             assertThrows(IllegalArgumentException.class, () -> guard.enter(original)); try (var borrow = guard.enter(next)) { assertThrows(IllegalArgumentException.class, () -> guard.release(next, "checked")); }
             assertTrue(bool(guard.release(next, ""), "protectionReleased", false));
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    void unverifiedOldLinuxWriterBlocksReleaseEvenWhenTheNativeLockIsAbsent() throws Exception {
+        Path data = Files.createDirectories(directory.resolve("different-boot-second"));
+        Process child = new ProcessBuilder("node", "-e", "setInterval(() => {}, 1000)").start();
+        try (var guard = guard(data)) {
+            var old = identity(data, "old-writer");
+            old.put("executorPid", child.pid());
+            old.put("processStartedAt", child.info().startInstant().orElseThrow().plusSeconds(1).toString());
+            assertThrows(IllegalArgumentException.class, () -> guard.release(old, "checked"));
+            assertTrue(child.isAlive());
+            child.destroyForcibly();
+            assertTrue(child.waitFor(5, TimeUnit.SECONDS));
+            assertTrue(bool(guard.release(old, "checked"), "nativeOwnerAbsent", false));
+        } finally {
+            if (child.isAlive()) child.destroyForcibly();
+            assertTrue(child.waitFor(5, TimeUnit.SECONDS));
         }
     }
 
@@ -211,8 +234,19 @@ class WorkspaceWriteGuardTest {
         Path nio = data.resolve("nio-tmp");
         if (System.getProperty("os.name").startsWith("Windows")) while (nio.toString().getBytes(StandardCharsets.UTF_8).length < 120) nio = nio.resolve("workbench-jdk-loopback");
         nio = Files.createDirectories(nio).toRealPath();
-        return new ProcessBuilder(java, "-Dfile.encoding=UTF-8", "-Djdk.net.unixdomain.tmpdir=" + nio, "-Djdk.virtualThreadScheduler.parallelism=2", "-Djdk.virtualThreadScheduler.maxPoolSize=2", "-cp", classpath, Probe.class.getName(), data.toString(), reports.toString())
+        Process child = new ProcessBuilder(java, "-Dfile.encoding=UTF-8", "-Djdk.net.unixdomain.tmpdir=" + nio, "-Djdk.virtualThreadScheduler.parallelism=2", "-Djdk.virtualThreadScheduler.maxPoolSize=2", "-cp", classpath, Probe.class.getName(), data.toString(), reports.toString())
             .redirectError(reports.resolve("process.stderr").toFile()).redirectOutput(reports.resolve("process.stdout").toFile()).start();
+        try {
+            Map<String, Object> observed = WorkerProcessClock.observeChild(child.toHandle());
+            child.getOutputStream().write(mapper.writeValueAsBytes(observed));
+            child.getOutputStream().write('\n');
+            child.getOutputStream().flush();
+            return child;
+        } catch (Exception failure) {
+            child.destroyForcibly();
+            child.waitFor(5, TimeUnit.SECONDS);
+            throw failure;
+        }
     }
 
     private static void stop(Process child, String birth) throws Exception {
@@ -233,12 +267,16 @@ class WorkspaceWriteGuardTest {
     public static final class Probe {
         public static void main(String[] arguments) throws Exception {
             ObjectMapper mapper = new ObjectMapper(); Path data = Path.of(arguments[0]).toRealPath(), reports = Path.of(arguments[1]);
+            var input = new java.io.BufferedReader(new java.io.InputStreamReader(System.in, StandardCharsets.UTF_8));
+            Map<String, Object> observed = mapper.readValue(input.readLine(), new TypeReference<>() {});
+            WorkerProcessClock clock = WorkerProcessClock.forCurrentWorker(observed);
             Map<String, Object> identity = obj("schemaVersion", 1, "id", "original-child-write", "taskId", "root", "projectId", "project", "taskExecutionId", "original-child-root", "dispatchActionId", "original-child-dispatch",
-                "scopePath", data.resolve("workspaces/root/work").toString(), "workerId", "original-child", "workerEpoch", 1, "executorPid", ProcessHandle.current().pid(), "processStartedAt", ProcessHandle.current().info().startInstant().orElseThrow().toString());
-            WorkspaceRuntime runtime = new WorkspaceRuntime(mapper, data.toString());
+                "scopePath", data.resolve("workspaces/root/work").toString(), "workerId", "original-child", "workerEpoch", 1, "executorPid", ProcessHandle.current().pid(), "processStartedAt", clock.startedAt());
+            if (observed.containsKey("linuxBirth")) identity.put("linuxBirth", observed.get("linuxBirth"));
+            WorkspaceRuntime runtime = new WorkspaceRuntime(mapper, data.toString(), NativeSandboxPolicy.platform(data), clock);
             try {
                 Map<String, Object> grant = runtime.acquireWorkspaceWrite(identity); report(reports.resolve("held.json"), mapper.writeValueAsBytes(grant));
-                for (int command; (command = System.in.read()) >= 0;) {
+                for (int command; (command = input.read()) >= 0;) {
                     if (command == 'C') { runtime.closeWorkspaceWrites(); report(reports.resolve("native-closed.json"), mapper.writeValueAsBytes(obj("identity", identity, "nativeClosed", true))); }
                     else if (command == 'R') { report(reports.resolve("released.json"), mapper.writeValueAsBytes(runtime.releaseWorkspaceWrite(identity, ""))); return; }
                 }

@@ -71,6 +71,7 @@ public final class ManagedProcessLedger {
                 session.putAll(obj("state", "RUNNING", "launchPhase", "PID_RECORDED", "launchReceipt", "RECORDED", "pid", handle.pid(), "processStartedAt", birth, "launchedAt", now()));
                 Map<String, Object> observation = observation(sessionId, obj("pid", handle.pid(), "processStartedAt", birth, "observedFromPid", corePid,
                     "observedFromStartedAt", coreStartedAt), "ACTUAL_START", "ROOT");
+                if (observation.containsKey("linuxBirth")) session.put("linuxBirth", observation.get("linuxBirth"));
                 store.commitRecords(Map.of("processSession", List.of(session), "processObservation", List.of(observation)), null, null, null);
                 observed.add(str(observation, "id"));
             }
@@ -124,13 +125,31 @@ public final class ManagedProcessLedger {
         synchronized (store) {
             Map<String, Object> session = store.get("processSession", sessionId);
             long pid = number(facts, "pid"), owner = number(facts, "observedFromPid");
-            List<Map<String, Object>> previous = observations(sessionId);
-            boolean sourceKnown = owner == number(session, "pid") && str(session, "processStartedAt").equals(str(facts, "observedFromStartedAt"))
-                || previous.stream().anyMatch(item -> owner == number(item, "pid") && str(item, "processStartedAt").equals(str(facts, "observedFromStartedAt")));
-            if (pid < 1 || pid == corePid || pid == number(session, "pid") || !sourceKnown) throw new ApiException(403, "后代进程缺少原会话的观察来源");
+            String ownerStart = str(facts, "observedFromStartedAt");
+            if (pid < 1 || owner < 1 || pid == owner || pid == corePid || pid == number(session, "pid")) {
+                throw new ApiException(403, "后代进程缺少原会话的观察来源");
+            }
+            boolean rootSource = owner == number(session, "pid") && ownerStart.equals(str(session, "processStartedAt"));
+            if (!rootSource && store.processObservationsForPid(sessionId, owner).stream()
+                    .noneMatch(item -> owner == number(item, "pid") && ownerStart.equals(str(item, "processStartedAt")))) {
+                throw new ApiException(403, "后代进程缺少原会话的观察来源");
+            }
             Map<String, Object> observation = observation(sessionId, facts, origin, "DESCENDANT");
+            if ("RECOVERY_SNAPSHOT".equals(origin) && observation.containsKey("linuxBirth")) {
+                // 同一后代在另一个 JVM 中可能具有不同的 UTC 时间，保留首次观察来源。
+                for (Map<String, Object> old : store.processObservationsForPid(sessionId, pid)) {
+                    if (!old.containsKey("linuxBirth")) continue;
+                    var match = LinuxProcessBirth.compare(pid, str(old, "processStartedAt"), map(old, "linuxBirth"),
+                        str(observation, "processStartedAt"), map(observation, "linuxBirth"));
+                    if (match == LinuxProcessBirth.Match.ORIGINAL) return;
+                    if (match == LinuxProcessBirth.Match.REUSED && old.get("id").equals(observation.get("id"))) {
+                        // UTC 碰巧相同的另一次启动也需要独立的停止记录。
+                        observation.put("id", id());
+                    }
+                }
+            }
             if (store.find("processObservation", str(observation, "id")) != null) return;
-            if (previous.size() >= 32_768) throw new ApiException(409, "进程观察清单超过边界，不能继续派发");
+            if (store.processObservationCount(sessionId) >= 32_768) throw new ApiException(409, "进程观察清单超过边界，不能继续派发");
             if ("CLOSED".equals(str(session, "state")) || "RECONCILED".equals(str(session, "state"))) {
                 session.putAll(obj("state", "UNKNOWN", "lateObservationAt", now()));
                 store.commitRecords(Map.of("processSession", List.of(session), "processObservation", List.of(observation)), null, null, null);
@@ -147,7 +166,7 @@ public final class ManagedProcessLedger {
             Map<String, Object> session = legacySession(sessionId, "LEGACY_WORKER", obj("workerId", worker.get("id"), "workerEpoch", worker.get("epoch"), "executionNodeId", worker.get("executionNodeId")));
             session.putAll(obj("pid", number(worker, "pid"), "processStartedAt", str(worker, "processStartedAt")));
             List<Map<String, Object>> recorded = new ArrayList<>();
-            if (number(worker, "pid") > 0) recorded.add(observation(sessionId, obj("pid", worker.get("pid"), "processStartedAt", str(worker, "processStartedAt")), "LEGACY_RECORD", "ROOT"));
+            if (number(worker, "pid") > 0) recorded.add(observation(sessionId, worker, "LEGACY_RECORD", "ROOT"));
             for (Map<String, Object> child : objects(map(worker, "processStopFacts").get("unconfirmedProcesses"))) if (number(child, "pid") > 0) recorded.add(observation(sessionId, child, "LEGACY_RECORD", "DESCENDANT"));
             store.commitRecords(Map.of("processSession", List.of(session), "processObservation", recorded), null, null, null);
         }
@@ -260,16 +279,27 @@ public final class ManagedProcessLedger {
     }
 
     private void requestStop(Map<String, Object> item) {
-        if (!"RUNNING".equals(str(inspectProcess(item), "observation"))) return;
-        try { processes.stop(number(item, "pid"), str(item, "processStartedAt")); } catch (RuntimeException ignored) { }
+        Map<String, Object> view = inspectProcess(item);
+        if (!"RUNNING".equals(str(view, "observation"))) return;
+        try { processes.stop(number(item, "pid"), str(view, "currentProcessStartedAt")); } catch (RuntimeException ignored) { }
     }
 
     private void captureForRecovery(String sessionId) {
         try (var inspection = processes.inspection()) {
             for (Map<String, Object> item : observations(sessionId)) {
-                if (!"RUNNING".equals(str(inspectProcess(item), "observation"))) continue;
+                Map<String, Object> view = inspectProcess(item);
+                if (!"RUNNING".equals(str(view, "observation"))) continue;
                 try {
-                    for (Map<String, Object> child : processes.descendants(number(item, "pid"), str(item, "processStartedAt"))) appendObserved(sessionId, child, "RECOVERY_SNAPSHOT");
+                    String current = str(view, "currentProcessStartedAt");
+                    for (Map<String, Object> child : processes.descendants(number(item, "pid"), current)) {
+                        // 枚举用本 JVM 刚刚核验的时间，持久来源仍指向已记录的父进程。
+                        if (number(child, "observedFromPid") != number(item, "pid") || !current.equals(str(child, "observedFromStartedAt"))) {
+                            throw new ApiException(409, "恢复快照缺少当前已核验的父进程来源");
+                        }
+                        Map<String, Object> facts = new LinkedHashMap<>(child);
+                        facts.put("observedFromStartedAt", item.get("processStartedAt"));
+                        appendObserved(sessionId, facts, "RECOVERY_SNAPSHOT");
+                    }
                 } catch (ApiException exception) { throw exception; }
                 catch (RuntimeException exception) {
                     Map<String, Object> session = store.get("processSession", sessionId); session.put("recoveryEnumerationFailed", true); store.put("processSession", session);
@@ -325,11 +355,25 @@ public final class ManagedProcessLedger {
     private Map<String, Object> inspectProcess(Map<String, Object> item) {
         Map<String, Object> view = new LinkedHashMap<>(item);
         try {
-            ProcessSnapshot actual = processes.inspect(number(item, "pid"));
-            String observation = !actual.alive() ? "EXITED" : str(item, "processStartedAt").isBlank() || actual.startedAt().isBlank() ? "UNVERIFIABLE"
-                : !str(item, "processStartedAt").equals(actual.startedAt()) ? "PID_REUSED" : number(item, "pid") == corePid ? "CURRENT_CORE" : "RUNNING";
+            long pid = number(item, "pid");
+            ProcessSnapshot actual = processes.inspect(pid);
+            String observation;
+            if (!actual.alive() && LinuxProcessBirth.canConfirmAbsence(pid, item)) {
+                observation = "EXITED";
+            } else {
+                LinuxProcessBirth.Match match = match(processes, pid, item, actual);
+                observation = switch (match) {
+                    case ORIGINAL -> pid == corePid ? "CURRENT_CORE" : "RUNNING";
+                    case REUSED -> "PID_REUSED";
+                    case UNVERIFIABLE -> "UNVERIFIABLE";
+                };
+                if (actual.alive()) view.put("currentProcessStartedAt", actual.startedAt());
+                if (item.containsKey("linuxBirth") && match == LinuxProcessBirth.Match.ORIGINAL) view.put("identityBasis", "LINUX_BOOT_TICKS");
+                if (match == LinuxProcessBirth.Match.UNVERIFIABLE && processes.linuxClock()) {
+                    view.put("identityBasis", item.containsKey("linuxBirth") ? "LINUX_PROOF_UNVERIFIED" : "LINUX_LEGACY_UNVERIFIED");
+                }
+            }
             view.putAll(obj("observation", observation, "observedAt", now()));
-            if (actual.alive()) view.put("currentProcessStartedAt", actual.startedAt());
         } catch (RuntimeException exception) { view.putAll(obj("observation", "OBSERVATION_FAILED", "observedAt", now())); }
         return view;
     }
@@ -358,10 +402,35 @@ public final class ManagedProcessLedger {
     }
     private List<Map<String, Object>> observations(String sessionId) { return store.processObservations(sessionId); }
 
-    private static Map<String, Object> observation(String sessionId, Map<String, Object> facts, String origin, String role) {
-        return obj("id", observationId(sessionId, number(facts, "pid"), str(facts, "processStartedAt")), "sessionId", sessionId, "pid", number(facts, "pid"),
+    private Map<String, Object> observation(String sessionId, Map<String, Object> facts, String origin, String role) {
+        Map<String, Object> result = obj("id", observationId(sessionId, number(facts, "pid"), str(facts, "processStartedAt")), "sessionId", sessionId, "pid", number(facts, "pid"),
             "processStartedAt", str(facts, "processStartedAt"), "origin", origin, "role", role, "observedFromPid", number(facts, "observedFromPid"),
             "observedFromStartedAt", str(facts, "observedFromStartedAt"), "recordedAt", now());
+        if ("LEGACY_RECORD".equals(origin)) {
+            if (facts.containsKey("linuxBirth")) result.put("linuxBirth", facts.get("linuxBirth"));
+        } else if (processes.linuxClock()) {
+            Map<String, Object> proof = LinuxProcessBirth.capture(number(facts, "pid"), str(facts, "processStartedAt"));
+            if (!proof.isEmpty()) result.put("linuxBirth", proof);
+        }
+        return result;
+    }
+
+    private static LinuxProcessBirth.Match match(ProcessAccess processes, long pid, Map<String, Object> recorded, ProcessSnapshot actual) {
+        Map<String, Object> proof = processes.linuxClock() ? LinuxProcessBirth.capture(pid, actual.startedAt()) : null;
+        Map<String, Object> original = recorded.containsKey("linuxBirth") ? map(recorded, "linuxBirth") : null;
+        return LinuxProcessBirth.compare(pid, str(recorded, "processStartedAt"), original, actual.startedAt(), proof);
+    }
+
+    /**
+     * 写入保护可能跨 JVM 释放，须与重启时的原进程核验使用同一组证据。
+     */
+    public static boolean originalProcessStopped(long pid, Map<String, Object> identity) {
+        if (pid < 1 || pid != number(identity, "executorPid") || str(identity, "processStartedAt").isBlank()) return false;
+        try {
+            ProcessSnapshot actual = NATIVE_PROCESSES.inspect(pid);
+            if (!actual.alive()) return LinuxProcessBirth.canConfirmAbsence(pid, identity);
+            return match(NATIVE_PROCESSES, pid, identity, actual) == LinuxProcessBirth.Match.REUSED;
+        } catch (RuntimeException unavailable) { return false; }
     }
 
     private static String observationId(String sessionId, long pid, String birth) {
@@ -451,6 +520,7 @@ public final class ManagedProcessLedger {
     interface ProcessAccess {
         ProcessSnapshot inspect(long pid);
         void stop(long pid, String startedAt);
+        default boolean linuxClock() { return false; }
         default List<Map<String, Object>> descendants(long pid, String startedAt) { return List.of(); }
         default Inspection inspection() { return () -> {}; }
     }
@@ -467,6 +537,7 @@ public final class ManagedProcessLedger {
         NativeProcessAccess(boolean windows, java.util.function.Supplier<Map<Long, String>> windowsSnapshot, java.util.function.Supplier<Set<Long>> processIds) {
             this.windows = windows; this.windowsSnapshot = windowsSnapshot; this.processIds = processIds;
         }
+        @Override public boolean linuxClock() { return !windows && LinuxProcessBirth.LINUX; }
         @Override public Inspection inspection() {
             if (inspection.get() != null) return () -> {};
             inspection.set(new VisibleProcesses()); return inspection::remove;

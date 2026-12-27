@@ -78,6 +78,42 @@ test('PID 复用保留原出生和新出生信息，原停止按钮不可用', a
   await expect(panel.getByRole('button', { name: '请求停止原进程', exact: true })).toBeDisabled(); expect(f.reviewPosts).toEqual([]); expect(f.errors).toEqual([]);
 });
 
+test('Linux 启动时钟一致时展示两份时间，原进程仍需实际停止', async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 1000 });
+  const f = await fixture(page);
+  f.process.identityBasis = 'LINUX_BOOT_TICKS';
+  f.process.currentProcessStartedAt = '2026-11-08T01:02:02.004Z';
+  await openRecovery(page);
+  const panel = page.getByRole('region', { name: '旧进程核验' });
+  await expect(panel.getByText('原进程仍在运行', { exact: true })).toBeVisible();
+  await expect(panel.getByText('2026-11-08T01:02:02.004Z', { exact: true })).toBeVisible();
+  await expect(panel.getByText(/开机标识和进程启动时钟计数一致/)).toBeVisible();
+  await panel.getByRole('button', { name: '记录核对依据' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: '保存旧进程核对' })).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(f.reviewPosts).toEqual([]);
+  expect(f.errors).toEqual([]);
+});
+
+test('Linux 旧记录的整秒差和证据缺失都阻止接管', async ({ page }) => {
+  const f = await fixture(page);
+  f.process.observation = 'UNVERIFIABLE';
+  f.process.currentProcessStartedAt = '2026-11-08T01:02:04.004Z';
+  f.process.identityBasis = 'LINUX_LEGACY_UNVERIFIED';
+  await openRecovery(page);
+  const panel = page.getByRole('region', { name: '旧进程核验' });
+  await expect(panel.getByText(/旧记录缺少 Linux 启动时钟证据/)).toBeVisible();
+  await expect(panel.getByText('原 PID 已复用', { exact: true })).toHaveCount(0);
+  f.process.identityBasis = 'LINUX_PROOF_UNVERIFIED';
+  await panel.getByRole('button', { name: '重新核验进程' }).click();
+  await expect(panel.getByText(/Linux 启动时钟证据无法核实/)).toBeVisible();
+  await panel.getByRole('button', { name: '记录核对依据' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: '保存旧进程核对' })).toBeDisabled();
+  expect(f.reviewPosts).toEqual([]);
+  expect(f.stopPosts).toEqual([]);
+  expect(f.errors).toEqual([]);
+});
+
 test('服务端拒绝陈旧停止声明时保留核对依据，不自动提交', async ({ page }) => {
   const f = await fixture(page, 'stopped'); f.reject(); await openRecovery(page);
   await page.getByRole('button', { name: '记录核对依据', exact: true }).click(); const dialog = page.getByRole('dialog');

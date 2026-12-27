@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { delimiter, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { javaHome } from './java-runtime.mjs';
+import { verifyLiveBirth, verifyOriginalBirth } from './process-birth-fixture.mjs';
 import { inspectModel, zipEntry } from './team-smoke-fixture.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url))), windows = process.platform === 'win32';
@@ -36,9 +37,19 @@ async function until(name, action, timeout = 120000) {
   throw new Error(`${name} 未在有界期限内达到预期`);
 }
 async function api(path, body, expected = 200) {
-  const response = await fetch(`${baseUrl}/api${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(20000) });
-  const text = await response.text(); let result; try { result = JSON.parse(text); } catch { result = text; }
+  // 创建与批准时核对 Git 引用、暂存区和现场版本，与文件版本夹具使用同一观察期限。
+  const method = body === undefined ? 'GET' : 'POST';
+  const snapshot = windows && method === 'POST' && (path === '/tasks' || path.endsWith('/approve'));
+  const started = performance.now();
+  let response, text;
+  try {
+    response = await fetch(`${baseUrl}/api${path}`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(snapshot ? 60_000 : 20_000) });
+    text = await response.text();
+  } catch (error) {
+    throw new Error(`${method} ${path} (${Math.round(performance.now() - started)}ms): ${error.message}`, { cause: error });
+  }
+  let result; try { result = JSON.parse(text); } catch { result = text; }
   assert.equal(response.status, expected, `${path}: HTTP ${response.status}: ${text.slice(0, 500)}`); return result;
 }
 async function facts(taskId) {
@@ -93,11 +104,13 @@ function stopOriginalIdentities(name) {
   return result;
 }
 function writeProbe(mode, lease, name) {
-  const identity = Object.fromEntries(['schemaVersion', 'id', 'taskId', 'projectId', 'taskExecutionId', 'dispatchActionId', 'attempt', 'scopePath', 'scopeKey', 'workerId', 'executionNodeId', 'workerEpoch', 'executorPid', 'processStartedAt', 'ownerCoreSessionId', 'ownerCorePid', 'ownerCoreStartedAt', 'authorizationVersion', 'workspaceSelectionVersion', 'strategy', 'baseline'].map(field => [field, lease[field]]));
+  const identity = Object.fromEntries(['schemaVersion', 'id', 'taskId', 'projectId', 'taskExecutionId', 'dispatchActionId', 'attempt', 'scopePath', 'scopeKey', 'workerId', 'executionNodeId', 'workerEpoch', 'executorPid', 'processStartedAt', 'linuxBirth', 'ownerCoreSessionId', 'ownerCorePid', 'ownerCoreStartedAt', 'authorizationVersion', 'workspaceSelectionVersion', 'strategy', 'baseline'].map(field => [field, lease[field]]));
   const identityFile = join(evidence, `${name}-identity.json`); save(`${name}-identity.json`, identity);
   const parameters = mode === 'lock' ? ['lock', join(data, 'workspaces', lease.taskId, 'writer.lock')] : ['contend', data, identityFile];
   const result = JSON.parse(execFileSync(java, ['-Dfile.encoding=UTF-8', `-Djdk.net.unixdomain.tmpdir=${nioDirectory}`, '-Djdk.virtualThreadScheduler.parallelism=2', '-Djdk.virtualThreadScheduler.maxPoolSize=2', '-cp', classpath(), 'dev.agentworkbench.WorkspaceWriteProbe', ...parameters], { encoding: 'utf8', windowsHide: true, timeout: 20000 }));
-  save(`${name}.json`, result); remember(result); assert.equal(processProbe(result.pid, result.processStartedAt).originalStopped, true); return result;
+  save(`${name}.json`, result); remember(result); assert.equal(processProbe(result.pid, result.processStartedAt).originalStopped, true);
+  if (mode === 'contend') assert.match(result.rejectedReason, /原 Worker 仍持有现场写入锁|原现场写入意图尚未核对/);
+  return result;
 }
 function databaseFault(mode, taskId) { return execFileSync(java, ['-Dfile.encoding=UTF-8', '-cp', classpath(), 'dev.agentworkbench.WorkspaceWriteDatabaseFixture', data, mode, taskId], { encoding: 'utf8', windowsHide: true, timeout: 15000 }); }
 async function startCore() {
@@ -109,7 +122,13 @@ async function startCore() {
   await until('原 Jar 核心启动', () => { if (core.error) throw core.error; if (ended(core)) throw new Error(`原核心 ${number} 提前退出`); const port = core.logs.match(/Tomcat started on port (\d+)/)?.[1]; if (port) { baseUrl = `http://127.0.0.1:${port}`; return true; } });
   const health = await api('/health'); assert.equal(health.version, version); assert.equal(health.schemaVersion, 20); assert.equal(health.corePid, child.pid);
   core.worker = (await api('/workers')).find(worker => worker.state === 'RUNNING'); assert.ok(core.worker); assert.equal(core.worker.deployment, 'LOCAL_PROCESS'); assert.equal(core.worker.corePid, child.pid); assert.notEqual(core.worker.pid, child.pid);
-  remember(core.worker); assert.equal(core.identity.processStartedAt, core.worker.coreStartedAt); save(`core-${number}-started.json`, { health, worker: core.worker, identity: core.identity }); return core;
+  remember(core.worker);
+  verifyLiveBirth(core.worker);
+  if (process.platform === 'linux') {
+    const offset = Date.parse(core.identity.processStartedAt) - Date.parse(core.worker.coreStartedAt);
+    assert.ok(Number.isInteger(offset / 1000));
+  } else assert.equal(core.identity.processStartedAt, core.worker.coreStartedAt);
+  save(`core-${number}-started.json`, { health, worker: core.worker, identity: core.identity }); return core;
 }
 async function stopCore(core) {
   if (ended(core)) return;
@@ -122,6 +141,17 @@ async function createTask(project, route, marker, strategy, blocked = false) {
     workspaceSelection: { strategy, ref: 'HEAD', expectedHead: available.source.head, sourceVersion: available.source.version, sourceIndex: available.source.index },
     contract: { scope: ['**'], acceptance: ['Original writer, results and recovery receipts are preserved'], commands: ['node verify.mjs'] }, budget: { maxCalls: 12, reserveCalls: 4 } });
   tasks.set(marker, task.id); if (blocked) { let release; const promise = new Promise(done => { release = done; }); gates.set(marker, { release, promise }); } return task;
+}
+async function waitForReview(taskId) {
+  // 首次执行依次调查、读取、写入、交接、审查。释放回执的观察从原审查请求到达后开始。
+  const review = await until('原模型审查请求', () => {
+    assert.deepEqual(modelErrors, []);
+    const requests = calls.filter(call => call.taskId === taskId);
+    if (requests.length < 5) return;
+    assert.deepEqual(requests.map(call => call.stage), ['INVESTIGATE', 'IMPLEMENT', 'IMPLEMENT', 'IMPLEMENT', 'REVIEW']);
+    return requests[4];
+  });
+  save(`${review.marker}-review-dispatched.json`, review);
 }
 async function succeeded(taskId) {
   const finished = await until('原根成功结束', async () => {
@@ -209,11 +239,16 @@ try {
     await api(`/tasks/${task.id}/approve`, {}); await until('原模型 HTTP 在途窗口', () => calls.some(call => call.marker === marker));
     const held = await facts(task.id); save(`${strategy}-held-root.json`, held); const original = held.writes[0];
     assert.equal(original.state, 'HELD'); assert.equal(original.protectionReleased, false); assert.equal(original.executorPid, currentCore.worker.pid); assert.equal(original.ownerCorePid, currentCore.child.pid);
+    verifyOriginalBirth(currentCore.worker, original);
+    verifyOriginalBirth(currentCore.worker, original.grant.identity);
     assert.equal(original.grant.fileKey.startsWith(windows ? 'WINDOWS:' : 'NIO:'), true); assert.equal(held.task.workspaceWriteLeaseId, original.id); assert.equal(held.requests[0].workspaceWriteLeaseId, original.id);
     assert.equal(writeProbe('lock', original, `${strategy}-in-flight-lock`).acquired, false); assert.equal(writeProbe('contend', original, `${strategy}-in-flight-contender`).acquired, false);
     pass(`${strategy}: original HTTP request held the actual lock and rejected a second JVM writer`);
-    gates.get(marker).release(); gates.delete(marker); const completed = await succeeded(task.id); save(`${strategy}-completed-root.json`, completed); const released = completed.writes[0];
+    gates.get(marker).release(); gates.delete(marker);
+    await waitForReview(task.id);
+    const completed = await succeeded(task.id); save(`${strategy}-completed-root.json`, completed); const released = completed.writes[0];
     assert.equal(released.id, original.id); assert.equal(released.state, 'RELEASED'); assert.equal(released.protectionReleased, true); assert.equal(released.release.identity.id, original.id);
+    verifyOriginalBirth(currentCore.worker, released.release.identity);
     assert.equal(writeProbe('lock', released, `${strategy}-released-lock`).acquired, true); assert.equal(completed.requests.length, 5); assert.equal(completed.task.budget.usedCalls, 5);
     assert.equal(readFileSync(join(completed.task.workspace, 'app.txt'), 'utf8'), `owned ${marker}\n`); assert.ok(completed.task.evidence.some(value => value.output?.includes('ORIGINAL_NODE_VERIFICATION')));
     for (const kind of ['operations', 'leases', 'requests']) assert.ok(completed[kind].every(value => value.workspaceWriteLeaseId === original.id));
@@ -224,6 +259,7 @@ try {
     assert.equal(second.task.budget.usedCalls, 6); assert.equal(second.operations.filter(operation => operation.kind === 'WORKSPACE_WRITE').length, 1); assert.equal((await options(project)).worktrees.length, count); sourceUnchanged(sourceBefore);
     const exported = await archive(task.id, `${strategy}-normal-and-revalidated.zip`); assert.equal(exported['workspace-write-leases.json'].length, 2); assert.equal(exported['task-executions.json'].length, 2);
     assert.equal(exported['workspace-write-leases.json'][1].id, original.id); assert.ok(exported['model-requests.json'].every(value => exported['workspace-write-leases.json'].some(write => write.id === value.workspaceWriteLeaseId)));
+    for (const lease of exported['workspace-write-leases.json']) verifyOriginalBirth(currentCore.worker, lease);
     pass(`${strategy}: revalidation acquired a new writer for the same READY workspace and exported both original roots without another workspace`);
   }
   phase = 'write history API and production browser';
@@ -245,10 +281,14 @@ try {
   for (const strategy of ['CLONE', 'WORKTREE']) for (const window of ['grant', 'release']) {
     phase = `${strategy} ${window} SQLite receipt fault`; const marker = `WRITE_FAULT_${strategy}_${window.toUpperCase()}`, task = await createTask(project, route, marker, strategy); faultTasks.push(task); const sourceBefore = sourceFacts();
     databaseFault(`fail-${window}`, task.id); await api(`/tasks/${task.id}/approve`, {}); const parent = join(data, 'workspaces', task.id), manifestPath = join(parent, 'writer.json'), readyPath = join(parent, 'selection.json');
-    await until('原实际锁和数据库故障窗口', async () => existsSync(manifestPath) && existsSync(readyPath) && JSON.parse(readFileSync(readyPath)).state === 'READY' && (await api('/health')).status === 'DEGRADED');
+    await until('原工作区与写入锁就绪', () => existsSync(manifestPath) && existsSync(readyPath) && JSON.parse(readFileSync(readyPath)).state === 'READY');
+    if (window === 'release') await waitForReview(task.id);
+    await until('原实际锁和数据库故障窗口', async () => (await api('/health')).status === 'DEGRADED');
     const native = JSON.parse(readFileSync(manifestPath)), readyBytes = readFileSync(readyPath), ready = JSON.parse(readyBytes), original = await facts(task.id), write = original.writes[0];
     const occurredCalls = window === 'grant' ? 0 : 5; assert.equal(calls.filter(call => call.marker === marker).length, occurredCalls); assert.equal(original.task.budget.usedCalls, occurredCalls); assert.equal(original.executions[0].state, 'RUNNING');
     assert.equal(write.state, window === 'grant' ? 'PREPARED' : 'HELD'); assert.equal(write.protectionReleased, false); assert.equal(native.state, window === 'grant' ? 'HELD' : 'RELEASED'); assert.equal(native.identity.id, write.id);
+    verifyOriginalBirth(currentCore.worker, write);
+    verifyOriginalBirth(currentCore.worker, native.identity);
     if (window === 'grant') { assert.equal(original.task.workspace, ''); assert.equal(original.operations[0].state, 'DISPATCHED'); assert.equal(original.leases[0].state, 'ACTIVE'); assert.equal(write.grant, undefined); }
     const beforeProbe = processProbe(currentCore.worker.pid, currentCore.worker.processStartedAt), lockObservation = writeProbe('lock', write, `${strategy}-${window}-before-restart-lock`), afterProbe = processProbe(currentCore.worker.pid, currentCore.worker.processStartedAt);
     if (window === 'release') assert.equal(lockObservation.acquired, true);
@@ -261,6 +301,7 @@ try {
     if (window === 'grant') { writeFileSync(join(source, `source-after-${strategy.toLowerCase()}-grant.txt`), 'source moved after original READY\n'); git('add', '.'); git('commit', '-m', `source moved after ${strategy} original READY`); }
     const sourceAfter = sourceFacts(); await startCore(); const reopened = await facts(task.id); save(`${strategy}-${window}-reopened.json`, reopened);
     assert.equal(reopened.task.state, 'UNKNOWN'); assert.equal(reopened.writes[0].state, 'UNKNOWN'); assert.equal(reopened.writes[0].id, write.id); assert.equal(reopened.writes[0].protectionReleased, false);
+    verifyOriginalBirth(oldCore.worker, reopened.writes[0]);
     assert.equal(reopened.executions[0].id, original.executions[0].id); assert.equal(reopened.executions[0].state, 'UNKNOWN'); assert.equal(reopened.task.budget.usedCalls, occurredCalls); assert.deepEqual(readFileSync(readyPath), readyBytes);
     assert.equal(calls.filter(call => call.marker === marker).length, occurredCalls); await api(`/tasks/${task.id}/resume`, {}, 409);
     const oldZip = await archive(task.id, `${strategy}-${window}-unknown-original.zip`); assert.equal(oldZip['workspace-write-leases.json'][0].state, 'UNKNOWN'); assert.equal(oldZip['workspace-write-leases.json'][0].protectionReleased, false);
@@ -271,7 +312,9 @@ try {
     save(`${strategy}-${window}-model-request-reconciliation.json`, { snapshot: modelLeaseSnapshot, request: reconciliation });
     await api(`/tasks/${task.id}/reconcile`, reconciliation);
     const checked = await facts(task.id); assert.equal(checked.writes[0].state, 'UNKNOWN'); assert.equal(checked.writes[0].protectionReleased, true); assert.ok(checked.writes[0].reconciliation); const worktreeCount = (await options(project)).worktrees.length;
-    await api(`/tasks/${task.id}/resume`, {}); const recovered = await succeeded(task.id); save(`${strategy}-${window}-recovered.json`, recovered);
+    await api(`/tasks/${task.id}/resume`, {});
+    if (window === 'grant') await waitForReview(task.id);
+    const recovered = await succeeded(task.id); save(`${strategy}-${window}-recovered.json`, recovered);
     assert.equal(recovered.writes.length, 2); assert.notEqual(recovered.writes[0].id, write.id); assert.equal(recovered.writes[0].state, 'RELEASED'); assert.equal(recovered.writes[0].attempt, 2);
     assert.equal(recovered.writes[1].state, 'UNKNOWN'); assert.equal(recovered.writes[1].protectionReleased, true); assert.ok(recovered.writes[1].reconciliation); assert.equal(recovered.executions[1].state, 'UNKNOWN'); assert.ok(recovered.executions[1].reconciliation);
     assert.equal(recovered.task.budget.usedCalls, 5); assert.equal(calls.filter(call => call.marker === marker).length, 5); assert.deepEqual(readFileSync(readyPath), readyBytes); assert.deepEqual(recovered.task.workspaceOwnership, ready.facts.workspaceOwnership);
@@ -279,6 +322,8 @@ try {
     else assert.equal(recovered.operations.filter(operation => operation.kind === 'WORKSPACE_WRITE').length, 1);
     const exported = await archive(task.id, `${strategy}-${window}-unknown-and-recovered.zip`); assert.equal(exported['workspace-write-leases.json'].length, 2); assert.equal(exported['task-executions.json'].length, 2);
     assert.equal(exported['workspace-write-leases.json'][1].state, 'UNKNOWN'); assert.equal(exported['workspace-write-leases.json'][1].id, write.id); assert.equal(exported['task-executions.json'][1].budgetAtEnd.usedCalls, occurredCalls);
+    verifyOriginalBirth(oldCore.worker, exported['workspace-write-leases.json'][1]);
+    verifyOriginalBirth(currentCore.worker, exported['workspace-write-leases.json'][0]);
     assert.ok(exported['model-requests.json'].every(value => exported['workspace-write-leases.json'].some(lease => lease.id === value.workspaceWriteLeaseId)));
     pass(`${strategy} ${window}: explicit reconciliation kept UNKNOWN history, reused the same READY owner and exported two attempts with unchanged original budget`);
   }

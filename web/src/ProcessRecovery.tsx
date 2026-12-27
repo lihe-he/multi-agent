@@ -44,6 +44,9 @@ function ProcessFacts({ session }: { session: ProcessSession }) {
       <div><b>PID {process.pid}</b><Badge state={process.observation === 'RUNNING' ? 'RUNNING' : ['EXITED', 'PID_REUSED'].includes(process.observation) ? 'COMPLETED' : 'UNKNOWN'}>{observationName[process.observation] || process.observation}</Badge></div>
       <p className="form-note">{originName[process.origin] || process.origin || '历史来源未提供'} · 原出生 <span className="mono">{process.processStartedAt || '未提供'}</span></p>
       {process.currentProcessStartedAt && process.currentProcessStartedAt !== process.processStartedAt && <p className="form-note">当前 PID 的出生 <span className="mono">{process.currentProcessStartedAt}</span></p>}
+      {process.identityBasis === 'LINUX_BOOT_TICKS' && process.currentProcessStartedAt !== process.processStartedAt && <p className="form-note">两个 JVM 的时间基准不同。Linux 开机标识和进程启动时钟计数一致，已确认是原进程。</p>}
+      {process.identityBasis === 'LINUX_LEGACY_UNVERIFIED' && <p className="form-note">旧记录缺少 Linux 启动时钟证据，无法确认 PID 是否复用。请在系统中核对原进程，退出后重新核验。</p>}
+      {process.identityBasis === 'LINUX_PROOF_UNVERIFIED' && <p className="form-note">Linux 启动时钟证据无法核实。请检查进程可见性和运行环境，重新核验。</p>}
     </div>)}
     {session.processesTruncated && <p className="form-note">已记录 {session.observedProcessCount} 个进程，当前最多显示 50 条；服务端核验原清单中的全部记录。</p>}
   </div>;

@@ -2730,6 +2730,37 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     /**
+     * 登记后代只需要本会话的条数。会话索引包含已退出和未核验的原始记录。
+     */
+    synchronized int processObservationCount(String sessionId) {
+        try (var query = connection.prepareStatement("SELECT count(*) FROM entities WHERE kind='processObservation' AND json_extract(body,'$.sessionId')=?")) {
+            query.setString(1, sessionId);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) throw new IllegalStateException("无法核对原会话的进程观察数量");
+                return rows.getInt(1);
+            }
+        } catch (Exception exception) { throw failure(exception); }
+    }
+
+    /**
+     * 同一编号可能对应多次进程启动，调用方须继续核对出生证据。
+     */
+    synchronized List<Map<String, Object>> processObservationsForPid(String sessionId, long pid) {
+        try (var query = connection.prepareStatement("""
+                SELECT body FROM entities WHERE kind='processObservation' AND json_extract(body,'$.sessionId')=?
+                AND json_extract(body,'$.pid')=? ORDER BY rowid DESC
+                """)) {
+            query.setString(1, sessionId);
+            query.setLong(2, pid);
+            try (var rows = query.executeQuery()) {
+                List<Map<String, Object>> records = new ArrayList<>();
+                while (rows.next()) records.add(decode(rows.getString(1)));
+                return records;
+            }
+        } catch (Exception exception) { throw failure(exception); }
+    }
+
+    /**
      * 按原会话查询完整进程清单；显示截断不能减少停止门禁检查的记录。
      */
     synchronized List<Map<String, Object>> processObservations(String sessionId) {

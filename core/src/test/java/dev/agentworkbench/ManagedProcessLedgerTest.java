@@ -2,6 +2,8 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,6 +11,7 @@ import java.sql.DriverManager;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -247,6 +250,129 @@ class ManagedProcessLedgerTest {
     }
 
     @Test
+    @EnabledOnOs(OS.LINUX)
+    void legacyLinuxBirthWithAnAmbiguousBootSecondCannotProveReuseOrAuthorizeStop() throws Exception {
+        Process child = new ProcessBuilder("node", "-e", "setInterval(() => {}, 1000)").start();
+        try (var store = store(directory.resolve("legacy-boot-second"))) {
+            Instant observed = child.info().startInstant().orElseThrow();
+            historical(store, "old-record", child.pid(), observed.minusSeconds(1).toString());
+            var ledger = new ManagedProcessLedger(store);
+            var view = ledger.stop("old-record");
+            assertEquals("UNVERIFIABLE", objects(view.get("recordedProcesses")).getFirst().get("observation"));
+            assertTrue(child.isAlive());
+            assertFalse(ledger.dispatchAllowed());
+            assertThrows(ApiException.class, () -> ledger.reconcile("old-record", confirmation()));
+            child.destroyForcibly();
+            assertTrue(child.waitFor(5, TimeUnit.SECONDS));
+            ledger.reconcile("old-record", confirmation());
+            ledger.requireDispatch();
+        } finally {
+            if (child.isAlive()) child.destroyForcibly();
+            assertTrue(child.waitFor(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    void originalLinuxClockAndObservedParentSurviveRecoveryAfterBootSecondChanges() throws Exception {
+        Path data = directory.resolve("two-jvm-observations");
+        Process original = new ProcessBuilder("node", "-e", "setInterval(() => {}, 1000)").start();
+        try {
+            String id;
+            Instant birth = original.info().startInstant().orElseThrow();
+            try (var initial = store(data)) {
+                var ledger = new ManagedProcessLedger(initial);
+                var tracking = ledger.begin("MCP_STDIO", obj("serverId", "fixture"));
+                id = tracking.id();
+                tracking.starting();
+                tracking.launched(original.toHandle());
+                var root = initial.processObservations(id).getFirst();
+                var session = initial.get("processSession", id);
+                var proof = new LinkedHashMap<>(map(root, "linuxBirth"));
+                assertFalse(proof.isEmpty());
+                assertEquals(session.get("linuxBirth"), proof);
+                proof.put("jvmBootSecond", ((Number) proof.get("jvmBootSecond")).longValue() + 1);
+                root.putAll(obj("processStartedAt", birth.plusSeconds(1).toString(), "linuxBirth", proof));
+                session.putAll(obj("processStartedAt", root.get("processStartedAt"), "linuxBirth", proof));
+                initial.commitRecords(Map.of("processSession", List.of(session), "processObservation", List.of(root)), null, null, null);
+            }
+            try (var reopened = store(data)) {
+                var ledger = new ManagedProcessLedger(reopened);
+                var snapshot = objects(ledger.detail(id).get("processes")).getFirst();
+                assertEquals("LINUX_BOOT_TICKS", snapshot.get("identityBasis"));
+                assertEquals("RUNNING", snapshot.get("observation"));
+                assertEquals(birth.toString(), snapshot.get("currentProcessStartedAt"));
+                assertEquals(birth.plusSeconds(1).toString(), snapshot.get("processStartedAt"));
+                assertFalse(ledger.dispatchAllowed());
+                assertThrows(ApiException.class, () -> ledger.reconcile(id, confirmation()));
+                ledger.stop(id);
+                assertTrue(original.waitFor(5, TimeUnit.SECONDS));
+                assertFalse(ledger.dispatchAllowed());
+                ledger.reconcile(id, confirmation());
+                ledger.requireDispatch();
+                assertEquals(snapshot.get("processStartedAt"), reopened.processObservations(id).getFirst().get("processStartedAt"));
+            }
+        } finally {
+            if (original.isAlive()) original.destroyForcibly();
+            assertTrue(original.waitFor(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    void reusedTicksAndUnverifiableNamespacesDoNotSignalAnUnrelatedProcess() throws Exception {
+        Process child = new ProcessBuilder("node", "-e", "setInterval(() => {}, 1000)").start();
+        try (var store = store(directory.resolve("same-time-different-ticks"))) {
+            String birth = child.info().startInstant().orElseThrow().toString();
+            var proof = LinuxProcessBirth.capture(child.pid(), birth);
+            assertFalse(proof.isEmpty());
+            historical(store, "reused", child.pid(), birth);
+            var ledger = new ManagedProcessLedger(store);
+            var root = store.processObservations("reused").getFirst();
+            var replacement = new LinkedHashMap<>(proof);
+            replacement.put("jvmBootSecond", ((Number) proof.get("jvmBootSecond")).longValue() - 1);
+            replacement.put("startTicks", ((Number) proof.get("startTicks")).longValue() + ((Number) proof.get("ticksPerSecond")).longValue());
+            root.put("linuxBirth", replacement);
+            store.put("processObservation", root);
+            assertEquals("PID_REUSED", objects(ledger.stop("reused").get("recordedProcesses")).getFirst().get("observation"));
+            assertTrue(child.isAlive());
+            for (String field : List.of("pidNamespace", "timeNamespace", "bootId", "startTicks")) {
+                var invalid = new LinkedHashMap<>(proof);
+                invalid.put(field, "unreadable");
+                root.put("linuxBirth", invalid);
+                store.put("processObservation", root);
+                var observation = objects(ledger.stop("reused").get("processes")).getFirst();
+                assertEquals("UNVERIFIABLE", observation.get("observation"), field);
+                assertEquals("LINUX_PROOF_UNVERIFIED", observation.get("identityBasis"));
+                assertThrows(ApiException.class, () -> ledger.reconcile("reused", confirmation()));
+                assertTrue(child.isAlive());
+            }
+            var foreign = new LinkedHashMap<>(proof);
+            foreign.put("pidNamespace", "pid:[1]");
+            root.put("linuxBirth", foreign);
+            store.put("processObservation", root);
+            child.destroyForcibly();
+            assertTrue(child.waitFor(5, TimeUnit.SECONDS));
+            assertThrows(ApiException.class, () -> ledger.reconcile("reused", confirmation()));
+            for (String missing : List.of("startTicks", "pid", "jvmBootSecond")) {
+                var incomplete = new LinkedHashMap<>(proof);
+                incomplete.remove(missing);
+                root.put("linuxBirth", incomplete);
+                store.put("processObservation", root);
+                assertThrows(ApiException.class, () -> ledger.reconcile("reused", confirmation()), missing);
+                assertFalse(ManagedProcessLedger.originalProcessStopped(child.pid(), obj("executorPid", child.pid(),
+                    "processStartedAt", birth, "linuxBirth", incomplete)), missing);
+            }
+            root.put("linuxBirth", proof);
+            store.put("processObservation", root);
+            ledger.reconcile("reused", confirmation());
+        } finally {
+            if (child.isAlive()) child.destroyForcibly();
+            assertTrue(child.waitFor(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
     void actualRestrictedWindowsPidReuseLeavesTheReplacementRunning() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.name", "").startsWith("Windows"), "Windows restricted process identity");
         var snapshot = WindowsProcessSnapshot.capture();
@@ -399,6 +525,105 @@ class ManagedProcessLedgerTest {
             assertEquals(1, ledger.snapshot().get("pendingCount")); assertThrows(ApiException.class, ledger::requireDispatch);
             assertEquals(400, assertThrows(ApiException.class, () -> ledger.reconcile(attempted, obj("processesStopped", true, "note", "No PID was returned"))).status());
             ledger.reconcile(attempted, confirmation()); ledger.requireDispatch();
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    void resnapshotKeepsOneRecordPerLinuxBirthEvenWhenUtcLabelsCollide() throws Exception {
+        ProcessHandle root = ProcessHandle.current();
+        Process child = new ProcessBuilder("node", "-e", "setInterval(() => {}, 1000)").start();
+        try (var store = store(directory.resolve("clock-collision"))) {
+            String rootBirth = root.info().startInstant().orElseThrow().toString();
+            String childBirth = child.info().startInstant().orElseThrow().toString();
+            var observation = obj("pid", child.pid(), "processStartedAt", childBirth, "observedFromPid", root.pid(), "observedFromStartedAt", rootBirth);
+            var requests = new ArrayList<Long>();
+            var snapshot = new ManagedProcessLedger.ProcessAccess() {
+                @Override public boolean linuxClock() { return true; }
+                @Override public ManagedProcessLedger.ProcessSnapshot inspect(long pid) {
+                    return new ManagedProcessLedger.ProcessSnapshot(requests.isEmpty(), pid == root.pid() ? rootBirth : childBirth);
+                }
+                @Override public List<Map<String, Object>> descendants(long pid, String startedAt) {
+                    return pid == root.pid() ? List.of(observation, observation) : List.of();
+                }
+                @Override public void stop(long pid, String startedAt) { requests.add(pid); }
+            };
+            var ledger = new ManagedProcessLedger(store, Long.MAX_VALUE, "core", snapshot);
+            var tracking = ledger.begin("WORKER", obj());
+            tracking.starting();
+            tracking.launched(root);
+            tracking.observed(observation, "WORKER_PIPE");
+            var earlier = store.processObservations(tracking.id()).getFirst();
+            var proof = map(earlier, "linuxBirth");
+            proof.put("jvmBootSecond", ((Number) proof.get("jvmBootSecond")).longValue() - 1);
+            proof.put("startTicks", ((Number) proof.get("startTicks")).longValue() + ((Number) proof.get("ticksPerSecond")).longValue());
+            store.put("processObservation", earlier);
+            tracking.failed();
+            ledger.stop(tracking.id());
+            var children = store.processObservationsForPid(tracking.id(), child.pid());
+            assertEquals(2, children.size());
+            assertEquals("RECOVERY_SNAPSHOT", children.getFirst().get("origin"));
+            assertNotEquals(earlier.get("id"), children.getFirst().get("id"));
+            assertEquals(childBirth, children.getFirst().get("processStartedAt"));
+            assertEquals(earlier.get("id"), children.getLast().get("id"));
+            assertEquals("WORKER_PIPE", children.getLast().get("origin"));
+            assertEquals(List.of(child.pid()), requests);
+        } finally {
+            if (child.isAlive()) child.destroyForcibly();
+            assertTrue(child.waitFor(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    void registeringChildrenChecksOnlyTheirOriginalSourceAndTheIndexedSessionLimit() throws Exception {
+        Path data = directory.resolve("process-observation-limit");
+        try (var store = new ExecutionStore(mapper, data.toString()) {
+            @Override synchronized List<Map<String, Object>> processObservations(String sessionId) {
+                throw new AssertionError("Registering a child must not decode the entire session history");
+            }
+        }) {
+            var ledger = new ManagedProcessLedger(store, 100, "core", new ProcessFixture());
+            ProcessHandle root = mock(ProcessHandle.class);
+            ProcessHandle.Info info = mock(ProcessHandle.Info.class);
+            Instant birth = Instant.parse("2026-12-01T00:00:00Z");
+            when(root.pid()).thenReturn(200L);
+            when(root.info()).thenReturn(info);
+            when(info.startInstant()).thenReturn(Optional.of(birth));
+            var tracking = ledger.begin("WORKER", obj());
+            var child = obj("pid", 201L, "processStartedAt", "first", "observedFromPid", 0L, "observedFromStartedAt", "");
+            assertEquals(403, assertThrows(ApiException.class, () -> tracking.observed(child, "WORKER_PIPE")).status());
+            tracking.starting();
+            tracking.launched(root);
+            child.put("observedFromPid", root.pid());
+            child.put("observedFromStartedAt", birth.toString());
+            tracking.observed(child, "WORKER_PIPE");
+            var descendant = obj("pid", 202L, "processStartedAt", "second", "observedFromPid", 201L, "observedFromStartedAt", "wrong");
+            assertEquals(403, assertThrows(ApiException.class, () -> tracking.observed(descendant, "WORKER_PIPE")).status());
+            descendant.put("observedFromStartedAt", "first");
+            tracking.observed(descendant, "WORKER_PIPE");
+            try (var db = DriverManager.getConnection("jdbc:sqlite:" + data.resolve("workbench.sqlite"));
+                 var fill = db.prepareStatement("""
+                     WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<32764)
+                     INSERT INTO entities(kind,id,body)
+                     SELECT 'processObservation','fixture-' || i,json_object('sessionId',?,'pid',100000+i) FROM ids
+                     """)) {
+                fill.setString(1, tracking.id());
+                assertEquals(32_764, fill.executeUpdate());
+            }
+            store.put("processObservation", obj("id", "other", "pid", 203L, "processStartedAt", "foreign", "sessionId", "other-session"));
+            var next = obj("pid", 204L, "processStartedAt", "last", "observedFromPid", 203L, "observedFromStartedAt", "foreign");
+            assertEquals(403, assertThrows(ApiException.class, () -> tracking.observed(next, "WORKER_PIPE")).status());
+            next.putAll(obj("observedFromPid", 202L, "observedFromStartedAt", "second"));
+            tracking.observed(next, "WORKER_PIPE");
+            tracking.observed(next, "CORE_SNAPSHOT");
+            next.put("pid", 205L);
+            assertEquals(409, assertThrows(ApiException.class, () -> tracking.observed(next, "WORKER_PIPE")).status());
+        }
+        try (var reopened = store(data)) {
+            var records = reopened.processObservations(str(reopened.list("processSession").getFirst(), "id"));
+            assertEquals(32_768, records.size());
+            assertEquals(204, records.getFirst().get("pid"));
+            assertEquals("WORKER_PIPE", records.getFirst().get("origin"));
         }
     }
 

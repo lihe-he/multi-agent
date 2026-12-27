@@ -11,7 +11,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.sql.DriverManager;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -213,7 +212,10 @@ class WorkspaceWriteEngineTest {
     void realHeartbeatAdvancesDuringReleaseAndLateStopSettlesTheOriginalRoot(String action) throws Exception {
         ReleaseGate gate = new ReleaseGate(action);
         try (var fixture = new Fixture("CLONE", false, gate)) {
-            fixture.engine.action(fixture.taskId, "approve", obj()); assertTrue(gate.entered.await(90, TimeUnit.SECONDS)); assertTrue(gate.observed.await(9, TimeUnit.SECONDS));
+            fixture.engine.action(fixture.taskId, "approve", obj());
+            fixture.boundary(() -> fixture.httpCalls.get() == 3);
+            assertTrue(gate.entered.await(30, TimeUnit.SECONDS), "review was dispatched but the original Worker did not reach native release");
+            assertTrue(gate.observed.await(9, TimeUnit.SECONDS));
             assertFalse(gate.storeHeld, "native release must not wait while owning the global store monitor");
             assertTrue(gate.observedSequence > gate.originalSequence, "the original Worker heartbeat must reach its persisted sequence before native release");
             Map<String, Object> original = fixture.lease(); assertEquals("HELD", original.get("state")); assertFalse(fixture.store.get("taskExecution", str(original, "taskExecutionId")).containsKey("endedAt"));
@@ -243,6 +245,14 @@ class WorkspaceWriteEngineTest {
             assertEquals("HELD", original.get("state")); assertFalse(bool(original, "protectionReleased", true));
             assertNotEquals(ProcessHandle.current().pid(), ((Number) original.get("executorPid")).longValue());
             assertEquals(((Number) fixture.engine.workerIdentity().get("pid")).longValue(), ((Number) original.get("executorPid")).longValue()); assertEquals(identity, WorkspaceWriteLedger.identity(map(map(original, "grant"), "identity")));
+            if (LinuxProcessBirth.LINUX) {
+                Map<String, Object> worker = fixture.engine.workerIdentity();
+                Map<String, Object> session = fixture.store.get("processSession", str(worker, "processSessionId"));
+                assertFalse(map(worker, "linuxBirth").isEmpty());
+                assertEquals(worker.get("linuxBirth"), session.get("linuxBirth"));
+                assertEquals(worker.get("linuxBirth"), identity.get("linuxBirth"));
+                assertEquals(worker.get("linuxBirth"), map(read(fixture.manifest()), "identity").get("linuxBirth"));
+            }
             assertEquals(409, assertThrows(ApiException.class, () -> fixture.runtime.releaseWorkspaceWrite(identity, "attempted in-flight release")).status());
             assertFalse(lockAvailable(fixture.manifest().resolveSibling("writer.lock"), "held-probe"));
             Map<String, Object> request = fixture.store.list("modelRequest").getFirst(); assertEquals(original.get("id"), request.get("workspaceWriteLeaseId")); assertEquals("DISPATCHING", request.get("state"));
@@ -286,7 +296,10 @@ class WorkspaceWriteEngineTest {
     @ValueSource(strings = {"CLONE", "WORKTREE"})
     void realReleasedLockWithMissingSqliteReceiptDoesNotReplayAnyOldModel(String strategy) throws Exception {
         try (var fixture = new Fixture(strategy, false)) {
-            fixture.fault("RELEASED"); fixture.engine.action(fixture.taskId, "approve", obj()); fixture.boundary(() -> !fixture.store.healthy());
+            fixture.fault("RELEASED");
+            fixture.engine.action(fixture.taskId, "approve", obj());
+            fixture.boundary(() -> fixture.httpCalls.get() == 3);
+            fixture.boundary(() -> !fixture.store.healthy());
             Map<String, Object> original = fixture.lease(), budget = new LinkedHashMap<>(map(fixture.task(), "budget"));
             assertEquals("HELD", original.get("state")); assertFalse(bool(original, "protectionReleased", true)); assertEquals("RELEASED", read(fixture.manifest()).get("state"));
             assertTrue(lockAvailable(fixture.manifest().resolveSibling("writer.lock"), "missing-release-probe")); assertEquals(3, fixture.httpCalls.get());
@@ -312,14 +325,7 @@ class WorkspaceWriteEngineTest {
     }
 
     private boolean lockAvailable(Path lock, String name) throws Exception {
-        String java = Path.of(System.getProperty("java.home"), "bin", System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString();
-        Path output = directory.resolve(name + ".json"), error = directory.resolve(name + ".stderr");
-        Process probe = new ProcessBuilder(java, "-Dfile.encoding=UTF-8", "-Djdk.virtualThreadScheduler.parallelism=2", "-Djdk.virtualThreadScheduler.maxPoolSize=2", "-cp", System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")), LockProbe.class.getName(), lock.toString())
-            .redirectOutput(output.toFile()).redirectError(error.toFile()).start(); String birth = probe.info().startInstant().orElseThrow().toString();
-        try {
-            assertTrue(probe.waitFor(10, TimeUnit.SECONDS)); assertEquals(0, probe.exitValue(), Files.readString(error)); Map<String, Object> result = read(output);
-            assertEquals(probe.pid(), ((Number) result.get("pid")).longValue()); assertEquals(birth, result.get("processStartedAt")); return bool(result, "acquired", false);
-        } finally { if (probe.isAlive()) { assertEquals(birth, probe.info().startInstant().orElseThrow().toString()); probe.destroyForcibly(); assertTrue(probe.waitFor(5, TimeUnit.SECONDS)); } }
+        return LockProbe.available(lock, directory, name, mapper);
     }
 
     private Map<String, Object> read(Path path) throws Exception { return mapper.readValue(Files.readAllBytes(path), new TypeReference<>() {}); }
@@ -341,9 +347,36 @@ class WorkspaceWriteEngineTest {
      * 第二 JVM 只核验原锁路径的实际竞争，不根据核心文字状态推断锁已释放。
      */
     public static final class LockProbe {
+        static boolean available(Path lock, Path directory, String name, ObjectMapper mapper) throws Exception {
+            String java = Path.of(System.getProperty("java.home"), "bin", System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString();
+            Path output = directory.resolve(name + ".json"), error = directory.resolve(name + ".stderr");
+            Process probe = new ProcessBuilder(java, "-Dfile.encoding=UTF-8", "-Djdk.virtualThreadScheduler.parallelism=2", "-Djdk.virtualThreadScheduler.maxPoolSize=2", "-cp",
+                System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")), LockProbe.class.getName(), lock.toString())
+                .redirectOutput(output.toFile()).redirectError(error.toFile()).start();
+            Map<String, Object> observed = WorkerProcessClock.observeChild(probe.toHandle());
+            try {
+                assertTrue(probe.waitFor(10, TimeUnit.SECONDS));
+                assertEquals(0, probe.exitValue(), Files.readString(error));
+                Map<String, Object> result = mapper.readValue(Files.readAllBytes(output), new TypeReference<>() {});
+                assertEquals(probe.pid(), ((Number) result.get("pid")).longValue());
+                WorkerProcessClock.bind(observed, result);
+                assertInstanceOf(Boolean.class, result.get("acquired"));
+                return bool(result, "acquired", false);
+            } finally {
+                if (probe.isAlive()) {
+                    assertEquals(observed.get("processStartedAt"), probe.info().startInstant().orElseThrow().toString());
+                    probe.destroyForcibly();
+                    assertTrue(probe.waitFor(5, TimeUnit.SECONDS));
+                }
+            }
+        }
+
         public static void main(String[] arguments) throws Exception {
             try (var channel = FileChannel.open(Path.of(arguments[0]), StandardOpenOption.READ, StandardOpenOption.WRITE); var lock = channel.tryLock()) {
-                System.out.println(new ObjectMapper().writeValueAsString(obj("pid", ProcessHandle.current().pid(), "processStartedAt", ProcessHandle.current().info().startInstant().map(Instant::toString).orElseThrow(), "acquired", lock != null)));
+                ProcessHandle self = ProcessHandle.current();
+                Map<String, Object> result = WorkerProcessClock.observe(self, self.parent().orElseThrow());
+                result.put("acquired", lock != null);
+                System.out.println(new ObjectMapper().writeValueAsString(result));
             }
         }
     }

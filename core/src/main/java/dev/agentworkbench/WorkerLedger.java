@@ -9,6 +9,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import static dev.agentworkbench.Json.*;
 
@@ -36,12 +37,16 @@ final class WorkerLedger {
                     || actualPid.longValue() < 1 || str(process, "processStartedAt").isBlank() || num(process, "protocolVersion", -1) != WorkerWire.PROTOCOL_VERSION) throw new ApiException(403, "Worker 缺少已核验的实际进程身份");
             long pid = actualPid.longValue(); String processStart = str(process, "processStartedAt");
             List<Map<String, Object>> oldWorkers = store.list("worker").stream().filter(worker -> str(node, "id").equals(str(worker, "executionNodeId")) && "RUNNING".equals(str(worker, "state"))).toList();
-            if (oldWorkers.stream().anyMatch(worker -> ((Number) worker.get("pid")).longValue() == pid && processStart.equals(str(worker, "processStartedAt")))) throw new ApiException(409, "当前核心进程已有本机 Worker，请先确认旧执行停止");
+            if (oldWorkers.stream().anyMatch(worker -> alreadyRegistered(worker, process))) throw new ApiException(409, "当前核心进程已有本机 Worker，请先确认旧执行停止");
             node.put("epoch", num(node, "epoch", 0) + 1);
             Map<String, Object> worker = obj("id", id(), "executionNodeId", node.get("id"), "epoch", node.get("epoch"), "protocolVersion", WorkerWire.PROTOCOL_VERSION,
                 "deployment", process.get("deployment"), "pid", pid, "processStartedAt", processStart, "startedAt", time.toString(), "heartbeatAt", time.toString(),
                 "expiresAt", time.plusMillis(LEASE_MILLIS).toString(), "state", "RUNNING", "platform", System.getProperty("os.name"), "architecture", System.getProperty("os.arch"));
-            for (String field : List.of("parentPid", "corePid", "coreStartedAt", "processSessionId", "controlEnvironmentPresent", "jvmOptionsEnvironmentPresent", "controlPropertiesPresent")) if (process.containsKey(field)) worker.put(field, process.get(field));
+            if (process.containsKey("linuxBirth")) worker.put("linuxBirth", LinuxProcessBirth.registration(pid, processStart, map(process, "linuxBirth")));
+            for (String field : List.of("parentPid", "corePid", "coreStartedAt", "reportedProcessStartedAt", "reportedCoreStartedAt",
+                    "processSessionId", "controlEnvironmentPresent", "jvmOptionsEnvironmentPresent", "controlPropertiesPresent")) {
+                if (process.containsKey(field)) worker.put(field, process.get(field));
+            }
             worker.put("heartbeatSource", "LOCAL_PROCESS".equals(str(process, "deployment")) ? "STARTUP_HANDSHAKE" : "CORE_TIMER"); worker.put("lastHeartbeatSequence", 0L);
             node.put("workerId", worker.get("id")); node.put("lastSeenAt", time.toString()); node.put("deployment", worker.get("deployment"));
             for (Map<String, Object> old : oldWorkers) old.putAll(obj("state", "LOST", "endedAt", time.toString(), "stopState", "UNKNOWN", "reason", "核心会话更换，旧执行不自动重放"));
@@ -55,10 +60,32 @@ final class WorkerLedger {
         }
     }
 
+    /**
+     * 注册可能跨核心重启。两次观察具备可比的启动证据时，先用它判断是否重复注册。
+     */
+    private static boolean alreadyRegistered(Map<String, Object> worker, Map<String, Object> process) {
+        if (!samePid(worker, process)) return false;
+        String previous = str(worker, "processStartedAt"), current = str(process, "processStartedAt");
+        if (worker.containsKey("linuxBirth") && process.containsKey("linuxBirth")) {
+            long pid = ((Number) process.get("pid")).longValue();
+            var match = LinuxProcessBirth.compare(pid, previous, map(worker, "linuxBirth"), current, map(process, "linuxBirth"));
+            if (match != LinuxProcessBirth.Match.UNVERIFIABLE) return match == LinuxProcessBirth.Match.ORIGINAL;
+        }
+        return previous.equals(current);
+    }
+
+    /**
+     * 同一次绑定的租约和停止回执必须沿用首次登记的原件。
+     */
+    private static boolean sameBirth(Map<String, Object> worker, Map<String, Object> identity) {
+        return samePid(worker, identity) && str(worker, "processStartedAt").equals(str(identity, "processStartedAt"))
+            && Objects.equals(worker.get("linuxBirth"), identity.get("linuxBirth"));
+    }
+
     void requireOwner(Map<String, Object> identity, Instant time) {
         Map<String, Object> worker = store.get("worker", str(identity, "id")), node = store.get("executionNode", str(identity, "executionNodeId"));
         if (!"RUNNING".equals(str(worker, "state")) || !str(identity, "id").equals(str(node, "workerId")) || num(identity, "epoch", -1) != num(node, "epoch", -2)
-                || !samePid(worker, identity) || !str(identity, "processStartedAt").equals(str(worker, "processStartedAt")) || !str(identity, "deployment").equals(str(worker, "deployment"))
+                || !sameBirth(worker, identity) || !str(identity, "deployment").equals(str(worker, "deployment"))
                 || !time.isBefore(Instant.parse(str(worker, "expiresAt")))) throw new ApiException(409, "Worker 归属或租约已失效，不允许继续派发");
     }
 
@@ -223,6 +250,7 @@ final class WorkerLedger {
         synchronized (store) {
             Map<String, Object> worker = store.get("worker", str(identity, "id"));
             if (!"RUNNING".equals(str(worker, "state"))) return;
+            if (!sameBirth(worker, identity)) throw new ApiException(403, "停止事实不属于原 Worker");
             List<Map<String, Object>> leases = store.workerLeases(str(identity, "id"), "", "ACTIVE");
             boolean stopped = !"LOCAL_PROCESS".equals(str(identity, "deployment")) || Boolean.TRUE.equals(processFacts.get("treeStopped"));
             worker.putAll(obj("state", leases.isEmpty() && stopped ? "STOPPED" : "LOST", "stopState", leases.isEmpty() && stopped ? "CONFIRMED" : "UNKNOWN", "endedAt", time.toString(), "reason", reason));
@@ -236,7 +264,7 @@ final class WorkerLedger {
     void observeStopped(Map<String, Object> identity, Map<String, Object> facts, Instant time) {
         synchronized (store) {
             Map<String, Object> worker = store.get("worker", str(identity, "id"));
-            if (!samePid(identity, worker) || !str(identity, "processStartedAt").equals(str(worker, "processStartedAt"))) throw new ApiException(403, "停止事实不属于原 Worker");
+            if (!sameBirth(worker, identity)) throw new ApiException(403, "停止事实不属于原 Worker");
             worker.putAll(obj("processStopFacts", facts, "processStopObservedAt", time.toString())); store.put("worker", worker);
         }
     }

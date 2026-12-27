@@ -28,6 +28,7 @@ public class WorkspaceWriteProbe {
         } else {
             if (arguments.length != 3) throw new IllegalArgumentException("contend requires the original identity file");
             Map<String, Object> identity = new LinkedHashMap<>(mapper.readValue(Files.readAllBytes(Path.of(arguments[2])), new TypeReference<Map<String, Object>>() {}));
+            identity.remove("linuxBirth");
             identity.putAll(obj("id", UUID.randomUUID().toString(), "taskExecutionId", "independent-contender-root", "dispatchActionId", "independent-contender-action", "workerId", "independent-contender", "executorPid", ProcessHandle.current().pid(), "processStartedAt", result.get("processStartedAt")));
             WorkspaceRuntime runtime = new WorkspaceRuntime(mapper, arguments[1]);
             try {
@@ -35,7 +36,9 @@ public class WorkspaceWriteProbe {
             } catch (IllegalArgumentException exception) { result.putAll(obj("acquired", false, "rejectedReason", exception.getMessage())); }
             finally { runtime.closeWorkspaceWrites(); }
         }
-        System.out.println(mapper.writeValueAsString(result));
+        // Windows 标准输出可能使用系统代码页，管道中的 JSON 统一按 UTF-8 读写。
+        System.out.write(mapper.writeValueAsBytes(result));
+        System.out.println();
     }
 
     /**

@@ -29,6 +29,7 @@ final class WorkerProcess implements AutoCloseable {
     private final Path dataDirectory;
     private final Process process;
     private final String startedAt;
+    private final Map<String, Object> birthReceipt;
     private final WorkerRpc rpc;
     private final ManagedProcessLedger.Tracking tracking;
     private final CompletableFuture<Map<String, Object>> hello = new CompletableFuture<>();
@@ -55,7 +56,9 @@ final class WorkerProcess implements AutoCloseable {
             ProcessBuilder builder = new ProcessBuilder(command(nio)).directory(this.dataDirectory.toFile());
             builder.environment().keySet().removeIf(key -> key.toUpperCase(Locale.ROOT).startsWith("WORKBENCH_") || Set.of("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS").contains(key.toUpperCase(Locale.ROOT)));
             if (tracking != null) tracking.starting();
-            process = builder.start(); launched = process; startedAt = process.info().startInstant().map(Object::toString).orElse("");
+            process = builder.start(); launched = process;
+            Map<String, Object> observed = WorkerProcessClock.observeChild(process.toHandle());
+            startedAt = str(observed, "processStartedAt");
             if (tracking != null) tracking.launched(process.toHandle());
             Thread.ofPlatform().daemon(true).name("workbench-worker-stderr").start(() -> {
                 try (var errors = process.getErrorStream()) { byte[] buffer = new byte[4096]; while (errors.read(buffer) != -1) { } }
@@ -66,7 +69,13 @@ final class WorkerProcess implements AutoCloseable {
             channel = rpc;
             process.onExit().thenRun(() -> signalLoss("WORKER_PROCESS_EXITED"));
             Map<String, Object> actual = hello.get(10, TimeUnit.SECONDS);
-            if (startedAt.isBlank() || number(actual, "pid") != process.pid() || !startedAt.equals(str(actual, "processStartedAt"))) throw new IOException("Worker 出生回执无法对应实际进程");
+            WorkerProcessClock.bind(observed, actual);
+            if (!process.isAlive()) throw new IOException("Worker 在握手期间退出");
+            if (observed.containsKey("linuxBirth")) {
+                observed.put("reportedProcessStartedAt", actual.get("processStartedAt"));
+                observed.put("reportedCoreStartedAt", actual.get("coreStartedAt"));
+            }
+            birthReceipt = Map.copyOf(observed);
             monitor.scheduleWithFixedDelay(this::observe, 1, 1, TimeUnit.SECONDS);
         } catch (Exception exception) {
             monitor.shutdownNow();
@@ -82,10 +91,12 @@ final class WorkerProcess implements AutoCloseable {
         }
     }
 
-    Map<String, Object> processIdentity() { Map<String, Object> identity = obj("pid", process.pid(), "processStartedAt", startedAt, "deployment", "LOCAL_PROCESS", "parentPid", ProcessHandle.current().pid(),
-        "corePid", ProcessHandle.current().pid(), "coreStartedAt", ProcessHandle.current().info().startInstant().map(Object::toString).orElse(""), "protocolVersion", WorkerWire.PROTOCOL_VERSION,
-        "controlEnvironmentPresent", false, "jvmOptionsEnvironmentPresent", false, "controlPropertiesPresent", false);
-        if (tracking != null) identity.put("processSessionId", tracking.id()); return identity;
+    Map<String, Object> processIdentity() {
+        Map<String, Object> identity = new LinkedHashMap<>(birthReceipt);
+        identity.putAll(obj("deployment", "LOCAL_PROCESS", "parentPid", ProcessHandle.current().pid(), "protocolVersion", WorkerWire.PROTOCOL_VERSION,
+            "controlEnvironmentPresent", false, "jvmOptionsEnvironmentPresent", false, "controlPropertiesPresent", false));
+        if (tracking != null) identity.put("processSessionId", tracking.id());
+        return identity;
     }
     long pid() { return process.pid(); }
     boolean available() { return ready && !closing.get() && !lost.get() && process.isAlive() && rpc.open(); }
@@ -116,6 +127,7 @@ final class WorkerProcess implements AutoCloseable {
         "unconfirmedProcesses", descendants.values().stream().filter(CapturedProcess::running).limit(50).map(CapturedProcess::facts).toList(), "treeStopped", treeStopped(), "coverage", "OBSERVED_ONLY")); }
 
     void bind(Map<String, Object> worker, Consumer<Map<String, Object>> heartbeats, Consumer<String> disconnected) {
+        if (!worker.entrySet().containsAll(birthReceipt.entrySet())) throw new ApiException(403, "绑定身份与已核验的 Worker 启动回执不一致");
         assignment = new LinkedHashMap<>(worker); pulses = heartbeats; failure = disconnected;
         if (tracking != null) tracking.bind(obj("workerId", worker.get("id"), "workerEpoch", worker.get("epoch"), "executionNodeId", worker.get("executionNodeId")));
         if (lost.get()) { disconnected.accept("WORKER_STARTUP_LOST"); throw new ApiException(503, "Worker 启动会话已失效"); }

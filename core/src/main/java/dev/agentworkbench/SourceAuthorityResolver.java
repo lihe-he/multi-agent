@@ -313,6 +313,7 @@ final class SourceAuthorityResolver {
         equal(text(node, "workerId"), text(worker, "id")); equal(positive(node, "epoch"), positive(worker, "epoch"));
         equal(text(worker, "executionNodeId"), text(node, "id"));
         for (String field : List.of("id", "executionNodeId", "epoch", "deployment", "pid", "processStartedAt")) equal(required(worker, field), required(identity, field));
+        equal(worker.get("linuxBirth"), identity.get("linuxBirth"));
         positive(worker, "pid"); Instant.parse(text(worker, "processStartedAt"));
         String deployment = text(worker, "deployment");
         if (!Set.of("CORE_PROCESS", "LOCAL_PROCESS").contains(deployment)) throw denied("SOURCE Worker 部署无效");
@@ -350,6 +351,7 @@ final class SourceAuthorityResolver {
             equal(text(write, "workerId"), text(worker, "id")); equal(positive(write, "workerEpoch"), positive(worker, "epoch"));
             equal(text(write, "executionNodeId"), text(node, "id")); equal(positive(write, "executorPid"), positive(worker, "pid"));
             equal(text(write, "processStartedAt"), text(worker, "processStartedAt")); equal(integer(write, "authorizationVersion"), integer(execution, "version"));
+            equal(write.get("linuxBirth"), worker.get("linuxBirth"));
             equal(text(write, "scopePath"), text(task, "workspace"));
             writeIdentity = WorkspaceWriteLedger.identity(write);
             equal(canonical(map(lease, "workspaceWriteIdentity")), canonical(writeIdentity));

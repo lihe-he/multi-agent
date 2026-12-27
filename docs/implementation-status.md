@@ -1,6 +1,18 @@
 # 实施与验收记录
 
-产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-26。[计划书](./多Agent智能研发工作台计划书.md)
+产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-27。[计划书](./多Agent智能研发工作台计划书.md)
+
+## alpha.98 核心重启后核对同一次进程启动
+
+Linux 核心和独立 Worker 在握手时分别读取进程启动计数和父子身份。重启后，进程恢复、工作区写入保护与原会话导出使用首次登记的证明。若旧 UTC 时间存在整秒歧义，工作台会阻止确认停止，直到查明原进程状态。恢复页面可查看两次出生时间和核验依据。登记单个后代时，SQLite 使用原会话索引计数并按需读取观察来源。[恢复规则](process-recovery-contract.md#linux-跨进程身份核验) [Worker 协议](worker-process-contract.md#执行边界)
+
+本地 Linux 观察到同一 PID 和同一启动计数在两个 JVM 间相差一秒。旧实现回放时，一项 Worker 和两项写锁测试失败。修正后的早期候选在两次自然跨秒回放中分别通过 6 项和 59 项。另一次跨 JVM 重开 SQLite 时，旧根仍在运行，提前确认收到 409。原根与新观察到的后代均退出，经覆盖核对后恢复派发。alpha.97 首轮失败缺少同刻采样，具体归因仍待核实。[测试原件摘要](qa/alpha98-linux-process-birth.json)
+
+Linux 全量核心 2,589 项，通过 2,559 项、条件跳过 30 项，包含 25 项必需沙箱。Windows 核心定向 274 项，通过 266 项、条件跳过 8 项，包含 8 项写锁集成。Windows 生产 Web 862 项通过。Linux 独立桌面完成两个副任务并采纳一份成果。[生产 Web](qa/ui-production-win32.json)
+
+Windows 与 Linux 各自用打包 JAR 通过 12 项进程恢复、42 项协议、22 项写锁、16 项检查点、11 项文件版本、4 项终端和 10 项桌面预览检查。写锁验证覆盖 CLONE 与 WORKTREE 授予和释放时的四个数据库故障窗口。两个平台各核对 10 份交付包、6 次竞争拒绝的具体原因，分别确认 1,600 和 595 份原进程身份已停止。[打包测试记录](qa/alpha98-linux-process-birth.json)
+
+alpha.97 的提交 `f8824815` 已通过三个平台的 CI。[Ubuntu](https://github.com/lihe-he/multi-agent/actions/runs/51965003676/job/160666609215) [macOS](https://github.com/lihe-he/multi-agent/actions/runs/51965003676/job/160666609199) [Windows](https://github.com/lihe-he/multi-agent/actions/runs/51965003676/job/160666608940)
 
 ## alpha.97 实施和修复按确认顺序读写文件
 

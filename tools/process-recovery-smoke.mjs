@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { join, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { javaHome } from './java-runtime.mjs';
+import { verifyLiveBirth, verifyOriginalBirth } from './process-birth-fixture.mjs';
 import { zipEntry } from './team-smoke-fixture.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -118,14 +119,30 @@ async function stopCore(instance, crash = false) {
   writeFileSync(join(dir, `core-${instance.number}.log`), instance.logs.replaceAll(token, '[REDACTED]'));
 }
 
-function inspectProcess(pid, birth, mode = 'inspect') {
-  return JSON.parse(execFileSync(java, ['-Dfile.encoding=UTF-8', '-cp', probeClasses, 'ProcessRecoveryProbe', mode, String(pid), birth], { encoding: 'utf8', windowsHide: true, timeout: 30000 }));
+function inspectProcess({ pid, processStartedAt, linuxBirth }, mode = 'inspect') {
+  const args = ['-Dfile.encoding=UTF-8', '-cp', probeClasses, 'ProcessRecoveryProbe', mode, String(pid), processStartedAt];
+  if (linuxBirth !== undefined) {
+    assert.equal(linuxBirth.pid, pid);
+    args.push(linuxBirth.bootId, linuxBirth.pidNamespace, linuxBirth.timeNamespace,
+      String(linuxBirth.startTicks), String(linuxBirth.ticksPerSecond), String(linuxBirth.jvmBootSecond));
+  }
+  return JSON.parse(execFileSync(java, args, { encoding: 'utf8', windowsHide: true, timeout: 30000 }));
+}
+
+function verifyRunningBirth(original, session) {
+  verifyOriginalBirth(original, session);
+  // 历史摘要只含最新 50 条，仍在运行的根进程可能早于这一窗口。
+  const rootProcess = session.processes.find(fact => fact.role === 'ROOT');
+  verifyOriginalBirth(original, rootProcess);
+  assert.equal(rootProcess.observation, 'RUNNING');
+  if (process.platform === 'linux') assert.equal(rootProcess.identityBasis, 'LINUX_BOOT_TICKS');
+  return rootProcess;
 }
 
 function rememberFixture(session) {
   if (!session) return;
-  for (const fact of [{ pid: session.pid, processStartedAt: session.processStartedAt }, ...(session.recordedProcesses || [])]) {
-    if (fact.pid && fact.processStartedAt) fixtureIdentities.set(`${fact.pid}@${fact.processStartedAt}`, { pid: fact.pid, processStartedAt: fact.processStartedAt });
+  for (const { pid, processStartedAt, linuxBirth } of [session, ...(session.recordedProcesses || [])]) {
+    if (pid && processStartedAt) fixtureIdentities.set(`${pid}@${processStartedAt}@${linuxBirth?.startTicks ?? ''}`, { pid, processStartedAt, linuxBirth });
   }
 }
 
@@ -133,7 +150,7 @@ function cleanupFixture(suffix = '') {
   const identities = [...fixtureIdentities.values()].sort((a, b) => Number(a.pid === mcpSession.pid) - Number(b.pid === mcpSession.pid));
   const observations = [];
   for (const fact of identities) {
-    try { observations.push(inspectProcess(fact.pid, fact.processStartedAt, 'stop')); }
+    try { observations.push(inspectProcess(fact, 'stop')); }
     catch (error) { observations.push({ pid: fact.pid, originalStartedAt: fact.processStartedAt, originalStopped: false, error: error.message }); }
   }
   save(`fixture-cleanup-processes${suffix}.json`, observations);
@@ -192,7 +209,23 @@ try {
   mcpSession = (await api(`/mcp/servers/${server.id}/process-sessions`)).find(session => session.state === 'RUNNING'); assert.ok(mcpSession);
   rememberFixture(mcpSession);
   assert.equal(mcpSession.pid, Number(readFileSync(paths.pid, 'utf8'))); assert.equal(mcpSession.taskId, mcpTask.id);
-  assert.equal(inspectProcess(mcpSession.pid, mcpSession.processStartedAt).matchesOriginal, true);
+  verifyLiveBirth(mcpSession);
+  verifyRunningBirth(mcpSession, mcpSession);
+  assert.equal(inspectProcess(mcpSession).matchesOriginal, true);
+  if (process.platform === 'linux') {
+    const proof = mcpSession.linuxBirth;
+    const shifted = { pid: mcpSession.pid, processStartedAt: new Date(Date.parse(mcpSession.processStartedAt) + 1000).toISOString() };
+    const legacy = inspectProcess(shifted);
+    const verified = inspectProcess({ ...shifted, linuxBirth: { ...proof, jvmBootSecond: proof.jvmBootSecond + 1 } });
+    const differentTicks = inspectProcess({ ...mcpSession, linuxBirth: { ...proof,
+      jvmBootSecond: proof.jvmBootSecond - 1, startTicks: proof.startTicks + proof.ticksPerSecond } });
+    assert.equal(legacy.originalStopped, false);
+    assert.equal(verified.matchesOriginal, true);
+    assert.equal(differentTicks.alive, true);
+    assert.equal(differentTicks.matchesOriginal, false);
+    assert.equal(differentTicks.originalStopped, true);
+    save('linux-probe-whole-second.json', { legacy, verified, differentTicks });
+  }
   pass('Actual stdio tool dispatch recorded before core crash');
 
   heldTask = await createTask('原模型等待任务', 'RECOVERY_HOLD_MODEL'); await api(`/tasks/${heldTask.id}/approve`, {});
@@ -203,6 +236,9 @@ try {
   assert.equal(before.model.modelRequestLeases.reservations.total, 1); const originalModelLease = before.model.modelRequestLeases.reservations.items[0];
   assert.equal(originalModelLease.modelRequestId, before.model.requests[0].id); assert.equal(originalModelLease.id, before.model.requests[0].modelRequestLeaseId); assert.equal(originalModelLease.state, 'HELD');
   oldWorker = (await api('/workers')).find(worker => worker.state === 'RUNNING'); assert.ok(oldWorker);
+  verifyLiveBirth(oldWorker);
+  verifyRunningBirth(oldWorker, before.model.sessions.find(session => session.id === oldWorker.processSessionId));
+  assert.equal(inspectProcess(oldWorker).matchesOriginal, true);
   assert.equal(oldWorker.deployment, 'LOCAL_PROCESS'); assert.notEqual(oldWorker.pid, first.core.pid); assert.equal(oldWorker.corePid, first.core.pid);
   assert.ok(before.model.requests.every(request => request.workerId === oldWorker.id && request.processSessionId === oldWorker.processSessionId));
   assert.equal(before.mcpOperations.length, 1); assert.equal(before.mcpOperations[0].state, 'DISPATCHED'); assert.equal(before.mcpOperations[0].processSessionId, mcpSession.id);
@@ -212,7 +248,7 @@ try {
 
   phase = 'core crash'; await stopCore(first, true);
   await until('stdio 在核心退出后收到 EOF', () => existsSync(paths.eof) && Number(readFileSync(paths.eof, 'utf8')) === mcpSession.pid, 10000);
-  const orphan = inspectProcess(mcpSession.pid, mcpSession.processStartedAt); assert.equal(orphan.alive, true); assert.equal(orphan.matchesOriginal, true); save('after-core-crash-process.json', orphan);
+  const orphan = inspectProcess(mcpSession); assert.equal(orphan.alive, true); assert.equal(orphan.matchesOriginal, true); save('after-core-crash-process.json', orphan);
   pass('Only original core stopped; original MCP survived EOF');
 
   phase = 'reopened core'; const second = await startCore(); assert.notEqual(second.core.pid, first.core.pid);
@@ -239,6 +275,11 @@ try {
   assert.equal(after.mcpOperations[0].processSessionId, mcpSession.id); assert.equal(after.mcpOperations[0].workerId, oldWorker.id);
   assert.equal(after.recovery.dispatchAllowed, false); assert.ok(after.recovery.sessions.some(session => session.id === mcpSession.id && session.processes.some(fact => fact.pid === mcpSession.pid && fact.observation === 'RUNNING')));
   const newWorker = after.workers.find(worker => worker.state === 'RUNNING'); assert.ok(newWorker); assert.notEqual(newWorker.id, oldWorker.id); assert.notEqual(newWorker.pid, oldWorker.pid);
+  verifyLiveBirth(newWorker);
+  verifyLiveBirth(mcpSession);
+  const reopenedRoot = verifyRunningBirth(mcpSession, after.recovery.sessions.find(session => session.id === mcpSession.id));
+  verifyOriginalBirth(oldWorker, after.model.sessions.find(session => session.id === oldWorker.processSessionId));
+  verifyOriginalBirth(oldWorker, after.workers.find(worker => worker.id === oldWorker.id));
   save('after-reopen.json', after); pass('Reopen preserved UNKNOWN, original identities and debited budgets');
 
   const newTask = await createTask('核对后的新任务', 'RECOVERY_NEW_TASK');
@@ -262,6 +303,10 @@ try {
   const panel = page.getByRole('region', { name: '旧进程核验' }); const card = panel.locator('.process-recovery-card').filter({ hasText: mcpSession.id });
   const rootFact = card.locator('.process-recovery-observation').filter({ has: page.getByText(`PID ${mcpSession.pid}`, { exact: true }) });
   await rootFact.getByText('原进程仍在运行', { exact: true }).waitFor(); assert.equal(await rootFact.count(), 1); assert.ok((await rootFact.innerText()).includes(mcpSession.processStartedAt));
+  if (reopenedRoot.identityBasis === 'LINUX_BOOT_TICKS' && reopenedRoot.currentProcessStartedAt !== mcpSession.processStartedAt) {
+    assert.ok((await rootFact.innerText()).includes(reopenedRoot.currentProcessStartedAt));
+    await rootFact.getByText(/Linux 开机标识和进程启动时钟计数一致/).waitFor();
+  }
   mkdirSync(join(root, 'web/qa'), { recursive: true });
   await page.screenshot({ path: join(root, `web/qa/process-recovery-real-${process.platform}.png`), fullPage: true });
   await page.setViewportSize({ width: 430, height: 1000 }); await card.getByRole('button', { name: '记录核对依据', exact: true }).click();
@@ -273,7 +318,7 @@ try {
 
   phase = 'original process stop'; await card.getByRole('button', { name: '请求停止原进程', exact: true }).click();
   await waitForObservedStop(mcpSession.id, 'original-mcp-stop-observations.json');
-  const stopped = inspectProcess(mcpSession.pid, mcpSession.processStartedAt); assert.equal(stopped.alive, false); save('original-mcp-stopped.json', stopped);
+  const stopped = inspectProcess(mcpSession); assert.equal(stopped.originalStopped, true); save('original-mcp-stopped.json', stopped);
   await reconcileTaskEffects(mcpTask.id, 409); await api(`/tasks/${newTask.id}/approve`, {}, 409);
   await card.getByRole('button', { name: '记录核对依据', exact: true }).click(); dialog = page.getByRole('dialog');
   await dialog.getByLabel('我已核对旧执行和已记录进程停止').check(); await dialog.getByLabel('我已核对清单未列出的相关进程').check(); await dialog.getByLabel('旧进程核对依据', { exact: true }).fill(processNote);
@@ -315,6 +360,13 @@ try {
   const archive = Buffer.from(await archiveResponse.arrayBuffer()); writeFileSync(join(dir, 'original-task.zip'), archive);
   const exportedSessions = JSON.parse(zipEntry(archive, 'process-sessions.json')); assert.ok(exportedSessions.some(session => session.id === mcpSession.id && session.processStartedAt === mcpSession.processStartedAt && session.reconciliations.length === 1));
   const exportedObservations = JSON.parse(zipEntry(archive, 'process-observations.json')); assert.ok(exportedObservations.some(observation => observation.sessionId === mcpSession.id && observation.pid === mcpSession.pid && observation.processStartedAt === mcpSession.processStartedAt && observation.role === 'ROOT'));
+  for (const [sessionId, original] of [[mcpSession.id, mcpSession], [oldWorker.processSessionId, oldWorker]]) {
+    const exported = exportedSessions.find(session => session.id === sessionId);
+    verifyOriginalBirth(original, exported);
+    assert.equal(exportedObservations.filter(item => item.sessionId === sessionId).length, exported.observedProcessCount);
+    verifyOriginalBirth(original, exportedObservations.find(item => item.sessionId === sessionId && item.role === 'ROOT'));
+  }
+  pass('Worker and MCP original process receipts matched the live OS, reopened SQLite and exported ZIP');
   const exportedRequests = JSON.parse(zipEntry(archive, 'model-requests.json')); assert.deepEqual(exportedRequests.map(request => [request.id, request.state]), before.mcp.requests.map(request => [request.id, request.state]));
   const exportedExecutions = JSON.parse(zipEntry(archive, 'task-executions.json')), exportedActions = JSON.parse(zipEntry(archive, 'dispatch-actions.json'));
   assert.equal(exportedExecutions[0].id, before.mcp.taskExecutionId); assert.equal(exportedExecutions[0].state, 'UNKNOWN'); assert.ok(exportedExecutions[0].reconciliation);
@@ -329,6 +381,7 @@ try {
   report = { date: new Date().toISOString(), version, platform: process.platform, status: 'passed', jarSha256: createHash('sha256').update(readFileSync(jar)).digest('hex'), checks, schedulerParallelism: 2, schedulerMaxPoolSize: 2, originalProcessProbeCompiledOnce: true,
     originalCorePid: first.core.pid, restartedCorePids: [second.core.pid, third.core.pid], originalWorkerId: oldWorker.id, originalWorkerPid: oldWorker.pid, originalWorkerStartedAt: oldWorker.processStartedAt,
     originalWorkerSessionId: oldWorker.processSessionId, originalMcpPid: mcpSession.pid, originalMcpStartedAt: mcpSession.processStartedAt, originalMcpSessionId: mcpSession.id,
+    originalWorkerLinuxBirth: oldWorker.linuxBirth, originalMcpLinuxBirth: mcpSession.linuxBirth, reopenedMcpBasis: reopenedRoot.identityBasis, reopenedMcpStartedAt: reopenedRoot.currentProcessStartedAt,
     originalModelRequestId: before.model.requests[0].id, originalMcpOperationId: before.mcpOperations[0].id, originalModelCalls: before.modelCalls.length, originalExternalCalls: lines(paths.calls).length,
     originalModelTaskExecutionId: before.model.taskExecutionId, originalModelDispatchActionId: before.model.dispatchActionId, originalMcpTaskExecutionId: before.mcp.taskExecutionId, originalMcpDispatchActionId: before.mcp.dispatchActionId,
     newTaskId: newTask.id, newTaskCalls: finished.budget.usedCalls, processCoverage: 'OBSERVED_ONLY', processesAndEffectsReconciledSeparately: true, automaticReplay: false, pageErrors, modelErrors, evidenceDirectory: dir };

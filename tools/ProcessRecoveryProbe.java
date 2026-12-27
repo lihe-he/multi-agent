@@ -1,3 +1,8 @@
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 
@@ -5,21 +10,26 @@ import java.util.concurrent.TimeUnit;
  * 独立于核心与数据库核验测试夹具的原 PID/出生时间；失败清理也不终止复用 PID。
  */
 class ProcessRecoveryProbe {
+    private static final boolean LINUX = "Linux".equals(System.getProperty("os.name"));
+
     public static void main(String[] args) throws Exception {
         if (args.length == 2 && java.util.Set.of("inspect-all", "stop-all").contains(args[0])) { batch(args); return; }
-        if (args.length != 3 || !java.util.Set.of("inspect", "stop", "identity").contains(args[0])) throw new IllegalArgumentException("inspect|stop|identity PID original-birth");
+        if ((args.length != 3 && args.length != 9) || !java.util.Set.of("inspect", "stop", "identity").contains(args[0])) throw new IllegalArgumentException("inspect|stop|identity PID original-birth [bootId pidNamespace timeNamespace ticks frequency bootSecond]");
         long pid = Long.parseLong(args[1]);
         if ("identity".equals(args[0])) {
+            if (args.length != 3) throw new IllegalArgumentException("identity requires a PID and placeholder only");
             ProcessHandle original = ProcessHandle.of(pid).orElseThrow(); String originalBirth = original.info().startInstant().orElseThrow().toString();
             if (!original.isAlive()) throw new IllegalStateException("Original fixture process already exited");
             System.out.printf("{\"pid\":%d,\"processStartedAt\":\"%s\"}%n", pid, originalBirth); return;
         }
         String birth = Instant.parse(args[2]).toString();
-        State before = inspect(pid, birth), after = before; boolean requested = false;
-        if ("stop".equals(args[0]) && before.matchesOriginal() && before.handle() != null && birth.equals(before.handle().info().startInstant().map(Object::toString).orElse("")) && pid != ProcessHandle.current().pid()) {
-            requested = before.handle().destroyForcibly();
+        Long ticks = args.length == 9 ? verifiedTicks(args, birth) : null;
+        State before = inspect(pid, birth, ticks), after = before; boolean requested = false;
+        if ("stop".equals(args[0]) && before.matchesOriginal() && before.handle() != null && pid != ProcessHandle.current().pid()) {
+            if (before.startedAt().equals(before.handle().info().startInstant().map(Object::toString).orElse(""))
+                    && (ticks == null || ticks == startTicks(pid))) requested = before.handle().destroyForcibly();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            do { after = inspect(pid, birth); if (!after.originalStopped()) Thread.sleep(20); }
+            do { after = inspect(pid, birth, ticks); if (!after.originalStopped()) Thread.sleep(20); }
             while (!after.originalStopped() && System.nanoTime() < deadline);
         }
         System.out.printf("{\"pid\":%d,\"originalStartedAt\":\"%s\",\"currentStartedAt\":\"%s\",\"alive\":%s,\"matchesOriginal\":%s,\"stopRequested\":%s,\"beforeStopAlive\":%s,\"originalStopped\":%s}%n",
@@ -53,7 +63,7 @@ class ProcessRecoveryProbe {
                 stopRequested = before.handle().destroyForcibly();
                 long stopDeadline = Math.min(deadline, System.nanoTime() + TimeUnit.SECONDS.toNanos(5));
                 State after;
-                do { after = inspect(identity.pid(), identity.birth()); if (!after.originalStopped()) Thread.sleep(20); }
+                do { after = inspect(identity.pid(), identity.birth(), null); if (!after.originalStopped()) Thread.sleep(20); }
                 while (!after.originalStopped() && System.nanoTime() < stopDeadline);
             }
             requested.add(stopRequested);
@@ -84,7 +94,10 @@ class ProcessRecoveryProbe {
             if (!visible.metadataAttempted) { visible.metadataAttempted = true; visible.births = windowsBirths(); }
             actual = visible.births.getOrDefault(identity.pid(), "");
         }
-        boolean matches = alive && identity.birth().equals(actual), stopped = !alive || !actual.isBlank() && !identity.birth().equals(actual);
+        boolean matches = alive && identity.birth().equals(actual);
+        boolean stopped = !alive || !actual.isBlank() && !matches;
+        // 旧清单仅保存 UTC。Linux 不同 JVM 的整秒差不能单独证明原进程已停止。
+        if (alive && stopped && LINUX && Instant.parse(identity.birth()).getNano() == Instant.parse(actual).getNano()) stopped = false;
         return new State(handle, actual, alive, matches, stopped);
     }
 
@@ -133,8 +146,44 @@ class ProcessRecoveryProbe {
     /**
      * 句柄与独立 PID 枚举共同核验；缺少出生时间不能证明原进程已停止。
      */
-    private static State inspect(long pid, String birth) {
-        return inspectBatch(new Identity(pid, birth), new Visibility(visiblePids()));
+    private static State inspect(long pid, String birth, Long ticks) throws IOException {
+        State state = inspectBatch(new Identity(pid, birth), new Visibility(visiblePids()));
+        if (ticks == null || !state.alive() || state.startedAt().isBlank()) return state;
+        long current = startTicks(pid);
+        if (current < 0) {
+            // 两次读取间可能已退出。新 PID 仍可见时，保留未确认状态供下一次观察。
+            boolean visible = visiblePids().contains(pid);
+            return new State(null, "", visible, false, !visible);
+        }
+        boolean original = current == ticks;
+        return new State(state.handle(), state.startedAt(), true, original, !original);
+    }
+
+    private static long verifiedTicks(String[] args, String birth) throws IOException {
+        if (!LINUX || !Files.readString(Path.of("/proc/sys/kernel/random/boot_id")).strip().equals(args[3])
+                || !Files.readSymbolicLink(Path.of("/proc/self/ns/pid")).toString().equals(args[4])) {
+            throw new IllegalArgumentException("Fixture boot or PID namespace differs");
+        }
+        String timeNamespace;
+        try { timeNamespace = Files.readSymbolicLink(Path.of("/proc/self/ns/time")).toString(); }
+        catch (NoSuchFileException olderKernel) { timeNamespace = "unavailable"; }
+        long ticks = Long.parseLong(args[6]);
+        int frequency = Integer.parseInt(args[7]);
+        long bootSecond = Long.parseLong(args[8]);
+        if (!timeNamespace.equals(args[5]) || ticks < 0 || frequency <= 0 || bootSecond <= 0
+                || !Instant.ofEpochSecond(bootSecond).plusMillis(Math.multiplyExact(ticks, 1000L) / frequency).toString().equals(birth)) {
+            throw new IllegalArgumentException("Inconsistent fixture birth evidence");
+        }
+        return ticks;
+    }
+
+    private static long startTicks(long pid) throws IOException {
+        String stat;
+        try { stat = Files.readString(Path.of("/proc", Long.toString(pid), "stat"), StandardCharsets.ISO_8859_1); }
+        catch (NoSuchFileException exited) { return -1; }
+        int end = stat.lastIndexOf(')');
+        if (!stat.startsWith(pid + " (") || end < 0) throw new IOException("Invalid fixture process stat");
+        return Long.parseLong(stat.substring(end + 1).strip().split(" +")[19]);
     }
 
     private record State(ProcessHandle handle, String startedAt, boolean alive, boolean matchesOriginal, boolean originalStopped) { }

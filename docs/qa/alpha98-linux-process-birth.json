@@ -1,0 +1,757 @@
+{
+  "version": "0.2.0-alpha.98",
+  "recordedAt": "2026-12-27T11:14:48.905467+00:00",
+  "sourceBase": "f8824815f8eb46a0dfd85dc5f88c2a85e3629c2b",
+  "milestoneAcceptance": false,
+  "versionCheck": "node tools/verify-version.mjs",
+  "previousCI": {
+    "version": "0.2.0-alpha.97",
+    "commit": "f8824815f8eb46a0dfd85dc5f88c2a85e3629c2b",
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/51965003676",
+    "conclusion": "success",
+    "summarySha256": "3af1cc81c8ae84c613b9b9a5d31e1df8ec4918cb1a1a968444451398f76df553",
+    "jobs": {
+      "ubuntu": {
+        "jobId": 160666609215,
+        "conclusion": "success",
+        "pageSha256": "17047fb5ec085cacb2b2e95c9fdff1bd4583a8da4035026e21fd7af340f95ea8"
+      },
+      "macos": {
+        "jobId": 160666609199,
+        "conclusion": "success",
+        "pageSha256": "f527c86d6e2c1826b7799fe5dbfc2565b23adbb30a2941a686608e09368fdf65"
+      },
+      "windows": {
+        "jobId": 160666608940,
+        "conclusion": "success",
+        "pageSha256": "3a620bc100cd46b39169bb28d9f883afccfa49959b215f0572b6dffb5b4849c0"
+      }
+    }
+  },
+  "linuxClock": {
+    "scope": "实际 Docker Linux 开机基准自然变化，未调整系统时钟。跨秒回放属于登记查询优化和重复注册补强前的候选。",
+    "sameProcess": {
+      "pid": 536,
+      "startTicks": 258559,
+      "ticksPerSecond": 100,
+      "cachedBootSeconds": [
+        1798334755,
+        1798334754
+      ],
+      "observedEpochMillis": [
+        1798337340590,
+        1798337339590
+      ],
+      "logSha256": "95d6111dfb0d385d4c618af1ded349cc08bfbfa3ba7b5b641bf736182988eb48"
+    },
+    "priorReplay": {
+      "failed": 3,
+      "scope": "旧逻辑的真实 Worker 启动与两项独立 JVM 写锁测试",
+      "logSha256": "66833e77434b72cf9d4a82121d982c51d871d1f33875e1b2532f2da1ec595519"
+    },
+    "candidateReplay": [
+      {
+        "passed": 6,
+        "testReceiptsSha256": "0018ab127434178a633ee1ef4b3a7ba46e230b84fb01b9822f1ee524c02bee6e"
+      },
+      {
+        "passed": 59,
+        "cachedBootSecond": 1798334754,
+        "kernelBootSecond": 1798334753,
+        "logSha256": "d48db63a9b4ea7f2fa13f7477dad6735274d9e48a4f129baa17ec417837e8bd6"
+      }
+    ],
+    "sqliteReopen": {
+      "sessionId": "3a4ab1fa-5b47-42ff-ba47-e5f83b2a372f",
+      "pid": 2538,
+      "ticks": 1499533,
+      "originalUtc": "2026-12-27T05:35:49.330Z",
+      "currentUtc": "2026-12-27T05:35:48.330Z",
+      "basis": "LINUX_BOOT_TICKS",
+      "earlyReconcileHttpStatus": 409,
+      "childPid": 2546,
+      "descendantSourcePreserved": true,
+      "observedExited": 2,
+      "manualCoverageRequired": true,
+      "dispatchRestored": true,
+      "fixtureSha256": "4cfefda6fd198f7e2a1d54359b54ef98923879b17b3c685716588373ff62734d",
+      "logSha256": "4aacf6e018b690eb7af98aeef0d19732ccaf5e989e3b3e6e641c78f171bb9ac6"
+    }
+  },
+  "failuresAndCorrections": [
+    {
+      "scope": "Linux 旧逻辑定向回放",
+      "detail": "两项失败。旧 UTC 整秒差被认成 PID 复用，另一项错误允许解除写锁保护。",
+      "sha256": "00b68a5efa6b0ad850a9032577f16d265143bf270429173d3f96fa3a7813de29"
+    },
+    {
+      "scope": "Windows 写锁回执故障注入",
+      "detail": "WORKTREE 释放故障的 90 秒观察窗口超时。原始回执保留 3 项模型成功和 7 项操作确认。原锁释放距根启动约 92.91 秒。后续按模型与原锁阶段分别观察。耗时受多项因素影响。",
+      "sha256": "e00ae20f44cf585f551c1eb6a10787760e0410e47cc871daa6539f2f84327d05",
+      "beforeCloseSha256": "3b8a232c39399aa34bb8859f33c3252ee1408d472c7152fdcb0b541d40833eb3",
+      "writerSha256": "dc04677e500fce9f20eefe68d9a3da997260b96ace88659edd292eb3a3846acc",
+      "sessionObservations": 232,
+      "plan": "SEARCH entities USING INDEX entities_process_observation_session (<expr>=?)",
+      "elapsedSeconds": 92.906
+    },
+    {
+      "scope": "旧后代登记查询",
+      "detail": "登记单个后代仍会读取整份会话。已改用按会话计数和按 PID 查找来源。",
+      "sha256": "039041cdf068bba71f888c2ca119b341a2fa902aba392ff03b7509be0ab79d07"
+    },
+    {
+      "scope": "Windows 首轮恢复烟测",
+      "detail": "测试在最近 50 条历史中查找原根。SQLite 中原根排第 79 位。改为核对活跃进程及 ZIP 全量清单。",
+      "sha256": "65826b2c2adcb90a3f420af5f5303bf5c861d417b399277048444e591a9a9ec8"
+    },
+    {
+      "scope": "Windows 首轮写锁烟测",
+      "detail": "第二 JVM 取锁被拒，系统代码页造成中文原因乱码。探针改为直接输出 UTF-8 字节，逐次核对拒绝原因。",
+      "sha256": "e78285d3b5912c412b4011f59ce9f18497eb25c79e3ffcf82677ca0f8d946bfe"
+    },
+    {
+      "scope": "Worker 注册复查",
+      "detail": "同一启动的两份 UTC 观察可重复登记。按可比启动计数判重，相同 UTC 但不同启动计数可建立新代次。",
+      "sha256": "a91ffaa952818d7690024413985fde828d1bf683cd1bced733c47a4e8da69be6"
+    },
+    {
+      "scope": "中间候选的 JSON 数字类型",
+      "detail": "保存后读回的整数类型与测试输入的 Long 不同，导致同一所有者核对失败。登记时核实并统一为 JSON 读回类型，定向复验 196 项全部通过。",
+      "sha256": "d89761c40d3d2230037a3578bd17f42f52b070fb214c96c61e801d6bc2eafd44",
+      "retestSha256": "e0401239930c64008ca961c0012b8ec4d5fc675fcc740309e7b08d083cfd88cd",
+      "interimLinux": {
+        "tests": 2589,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 30,
+        "receiptSha256": "dba2a0a92d3d44fbdfcc8e8143728ec1c20e4a21be1f924f599862becb48ffb0"
+      },
+      "interimWindows": {
+        "tests": 274,
+        "skipped": 8,
+        "failures": 0,
+        "errors": 1,
+        "logSha256": "365f4f75c88b926e9d3706f0f45a7792cad6d4a5d19bc023fb260d75993774bd"
+      }
+    },
+    {
+      "scope": "Windows 创建写锁测试任务",
+      "detail": "CLONE 任务的客户端 20 秒请求超时。关闭时 SQLite 只保留草稿，产生时间晚于失败记录，尚未派发。Windows 创建与批准的现场快照请求沿用文件版本夹具的 60 秒期限。链路失败时记录方法、路径和耗时。",
+      "sha256": "dd1022a58d95b4ae9d8ad2a2d8c4fcd759d259452c157a4ebd0671542de5997e",
+      "jarSha256": "c1bf2648304c3f2700bf8d0ea766a5f765ced71e9b4173fd6c8c7a7425ac8258",
+      "scriptSha256": "4b4f82cfec3bfc96ccdfe7dafc0db4b0a5801f2bae93c26a61419f607b6816fe",
+      "failureAt": "2026-12-27T10:13:38.571Z",
+      "draftAt": "2026-12-27T10:13:39.382496400Z"
+    },
+    {
+      "scope": "Windows 原锁释放故障窗口",
+      "detail": "WORKTREE 记录 5 次成功模型调用和 7 项已确认操作。原生锁在测试的两分钟观察结束后释放。按工作区就绪、原审查到达及释放回执分别核对，保存六份原审查派发记录。",
+      "sha256": "7f91f364f5e522209af75a522fbdd6449e6c359ffecf3c2f6953253cc03424b5",
+      "jarSha256": "c1bf2648304c3f2700bf8d0ea766a5f765ced71e9b4173fd6c8c7a7425ac8258",
+      "scriptSha256": "7dbd171231a2529e31c59c73dedd2df34a8c015adc48a9387d86dc1a25b9b315",
+      "executionAt": "2026-12-27T10:43:26.187168+00:00",
+      "failureAt": "2026-12-27T10:45:26.244Z",
+      "nativeReleasedAt": "2026-12-27T10:45:31.599861200Z",
+      "nativeSha256": "ebbc369fbeb5f7edea264c23b0a927f61ca39da891e1ffe0ec12ded4be573fed",
+      "modelResponses": 5,
+      "acknowledgedOperations": 7,
+      "checkedStopped": 1209
+    }
+  ],
+  "verification": {
+    "javaInputCount": 389,
+    "java": {
+      "linux": {
+        "scope": "Linux x86_64, offline clean verify with required sandbox",
+        "tests": 2589,
+        "passed": 2559,
+        "skipped": 30,
+        "failures": 0,
+        "errors": 0,
+        "suiteCount": 167,
+        "jarSha256": "dcd60007398bee2e7e79ab337aeec0dc543758f735a5098551ae26a69f24c38b",
+        "logSha256": "135385880f741a22c031257f7c61d17e6690abd8b2418df8b5ec2f7afde2b7cd",
+        "checkedClasses": 500,
+        "focusedSuites": {
+          "CheckpointEngineTest": {
+            "tests": 21,
+            "skipped": 0
+          },
+          "LinuxBubblewrapSandboxPolicyTest": {
+            "tests": 18,
+            "skipped": 0
+          },
+          "LinuxNativeSandboxWorkerTest": {
+            "tests": 7,
+            "skipped": 0
+          },
+          "LinuxProcessBirthTest": {
+            "tests": 11,
+            "skipped": 0
+          },
+          "ManagedProcessLedgerTest": {
+            "tests": 31,
+            "skipped": 3
+          },
+          "NativeProcessAccessTest": {
+            "tests": 3,
+            "skipped": 0
+          },
+          "ProcessWorkspaceRuntimeTest": {
+            "tests": 38,
+            "skipped": 0
+          },
+          "SourceAuthorityResolverTest": {
+            "tests": 158,
+            "skipped": 0
+          },
+          "TeamExecutionTest": {
+            "tests": 16,
+            "skipped": 0
+          },
+          "TerminalEngineTest": {
+            "tests": 10,
+            "skipped": 0
+          },
+          "WorkbenchEngineTest": {
+            "tests": 166,
+            "skipped": 0
+          },
+          "WorkbenchVersionTest": {
+            "tests": 1,
+            "skipped": 0
+          },
+          "WorkerCallbackCancellationTest": {
+            "tests": 6,
+            "skipped": 0
+          },
+          "WorkerLeaseTest": {
+            "tests": 16,
+            "skipped": 0
+          },
+          "WorkerProcessTest": {
+            "tests": 8,
+            "skipped": 0
+          },
+          "WorkerRpcTest": {
+            "tests": 4,
+            "skipped": 0
+          },
+          "WorkerWireTest": {
+            "tests": 3,
+            "skipped": 0
+          },
+          "WorkflowExecutionTest": {
+            "tests": 20,
+            "skipped": 0
+          },
+          "WorkspaceWriteEngineTest": {
+            "tests": 8,
+            "skipped": 0
+          },
+          "WorkspaceWriteGuardTest": {
+            "tests": 9,
+            "skipped": 0
+          },
+          "WorkspaceWriteLedgerTest": {
+            "tests": 15,
+            "skipped": 1
+          }
+        },
+        "sandboxPassed": 25,
+        "archiveReceiptSha256": "0f3a89e35aa9d9d4c030785454973a99ccf53a42fc4b7d5f365f0185e14882e7",
+        "inputManifestSha256": "1498408e84ed63967f202bd69df8f1c1c9b9cec3562d12528e3ab41ef8d1232e"
+      },
+      "win32": {
+        "scope": "Windows Java 21, clean build and packaging using -Dtest selection",
+        "tests": 274,
+        "passed": 266,
+        "skipped": 8,
+        "failures": 0,
+        "errors": 0,
+        "suiteCount": 16,
+        "jarSha256": "c1bf2648304c3f2700bf8d0ea766a5f765ced71e9b4173fd6c8c7a7425ac8258",
+        "logSha256": "203da03035487106dbc0fba93ccaa46cd9302204997feace3d75ef0c89511c41",
+        "checkedClasses": 500,
+        "focusedSuites": {
+          "CheckpointEngineTest": {
+            "tests": 2,
+            "skipped": 0
+          },
+          "LinuxProcessBirthTest": {
+            "tests": 7,
+            "skipped": 2
+          },
+          "ManagedProcessLedgerTest": {
+            "tests": 31,
+            "skipped": 5
+          },
+          "NativeProcessAccessTest": {
+            "tests": 3,
+            "skipped": 0
+          },
+          "ProcessWorkspaceRuntimeTest": {
+            "tests": 1,
+            "skipped": 0
+          },
+          "SourceAuthorityResolverTest": {
+            "tests": 158,
+            "skipped": 0
+          },
+          "TeamExecutionTest": {
+            "tests": 1,
+            "skipped": 0
+          },
+          "TerminalEngineTest": {
+            "tests": 2,
+            "skipped": 0
+          },
+          "WorkerCallbackCancellationTest": {
+            "tests": 6,
+            "skipped": 0
+          },
+          "WorkerLeaseTest": {
+            "tests": 16,
+            "skipped": 0
+          },
+          "WorkerProcessTest": {
+            "tests": 8,
+            "skipped": 0
+          },
+          "WorkerRpcTest": {
+            "tests": 4,
+            "skipped": 0
+          },
+          "WorkerWireTest": {
+            "tests": 3,
+            "skipped": 0
+          },
+          "WorkspaceWriteEngineTest": {
+            "tests": 8,
+            "skipped": 0
+          },
+          "WorkspaceWriteGuardTest": {
+            "tests": 9,
+            "skipped": 1
+          },
+          "WorkspaceWriteLedgerTest": {
+            "tests": 15,
+            "skipped": 0
+          }
+        },
+        "selection": "ManagedProcessLedgerTest,WorkspaceWriteGuardTest,WorkerProcessTest,NativeProcessAccessTest,WorkerCallbackCancellationTest,LinuxProcessBirthTest,WorkspaceWriteLedgerTest,WorkspaceWriteEngineTest,WorkerLeaseTest,WorkerRpcTest,WorkerWireTest,SourceAuthorityResolverTest,TeamExecutionTest#twoParentsWaitingForChildrenMakeProgressAtCapacityTwo,ProcessWorkspaceRuntimeTest#baselineWaitsForTheOriginalWorkerLogReceipt,CheckpointEngineTest#actualFullPlanToolSnapshotsAndUndoRetainOriginalBudgetHistoryAndRootOwnership,TerminalEngineTest#originalWorkerKeepsOneRealShellAndDurableInputAcrossOutputReaderDetach",
+        "inputManifestSha256": "95ad43ccfd3b78deb2b3943675a3fcff91d50aadb169d805ce203e191b5c05df"
+      }
+    },
+    "productionWeb": {
+      "command": "npm --prefix web run build + node tools/web-ui-smoke.mjs",
+      "platform": "win32",
+      "browserChannel": "msedge",
+      "stats": {
+        "startTime": "2026-12-27T05:34:40.579Z",
+        "duration": 947001.634,
+        "expected": 862,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "receiptSha256": "3f4162dc21b6ede97b24387c986fddec3e49b6c03282dda821887c13a31105db",
+      "testAndSourceCount": 168,
+      "assets": 49,
+      "assetManifestSha256": "6c3b065da7da0fd2a4d138244fedd57f64f72a051c9c2798761f34bebcea8ab0",
+      "historicalImagesPreserved": 46
+    },
+    "protocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "scope": "Deterministic model protocol, local HTTP and independent Worker",
+      "linux": {
+        "version": "0.2.0-alpha.98",
+        "jarSha256": "dcd60007398bee2e7e79ab337aeec0dc543758f735a5098551ae26a69f24c38b",
+        "exitCode": 0,
+        "reportSha256": "b12f78588d7add15c30bba23df47139ea586c5ebd90d804328dd8c5fad5dcf5a",
+        "lifecycleSha256": "0f5bae40971d6d94cab2a312e0b1e27f248b99a743b5bf6cfe781604665dccc4",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 72,
+        "cancel": {
+          "state": "CANCELLED",
+          "originalRequestHeld": true,
+          "elapsedMs": 168,
+          "preparationMs": 318,
+          "preparationLimitMs": 120000,
+          "followupRequests": 0
+        }
+      },
+      "win32": {
+        "version": "0.2.0-alpha.98",
+        "jarSha256": "c1bf2648304c3f2700bf8d0ea766a5f765ced71e9b4173fd6c8c7a7425ac8258",
+        "exitCode": 0,
+        "reportSha256": "84d8d72e0c96672d3e9147b41d3a1aa0ed3be2083522128c1a5376d81ce1f031",
+        "lifecycleSha256": "c6a2b9b3b41bf026a0d27d9003e969261535a05477c68db51da654cbdb45d56a",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 72,
+        "cancel": {
+          "state": "CANCELLED",
+          "originalRequestHeld": true,
+          "elapsedMs": 235,
+          "preparationMs": 6312,
+          "preparationLimitMs": 240000,
+          "followupRequests": 0
+        }
+      },
+      "sourceSha256": "cbfcb1860772674f83daec7b689feb57d5c2b81fa272c7c1a712c41502f0fc6c"
+    },
+    "fileVersions": {
+      "command": "node tools/file-version-smoke.mjs",
+      "scope": "Original local Jar and independent Worker with deterministic HTTP responses",
+      "linux": {
+        "passed": 11,
+        "modelRequests": 30,
+        "jarSha256": "dcd60007398bee2e7e79ab337aeec0dc543758f735a5098551ae26a69f24c38b",
+        "sourceSha256": "9d34675b307025be5f55ac6ee467c9c2514b64e34a4ee04426084e15e60a5c0b",
+        "reportSha256": "55d68195f238b24cdb6e824ebd74d07d421fec0e15e391c05777abda83bd9d27",
+        "verifiedStopped": 277,
+        "stopScope": "OBSERVED_ONLY",
+        "exports": {
+          "CLONE": {
+            "archiveSha256": "85f456d0298ede0e813064638d24b0b7380fb3b4814d90c9def6412b4f917619",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 102
+          },
+          "WORKTREE": {
+            "archiveSha256": "8844339b0281ef4e90ff9137c5683da1e84344d9f8fe538111f1350eee048431",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 220
+          },
+          "unresolved": {
+            "archiveSha256": "cd5b33bb3e101d287a42078cc9e59c4235ab4dc604a798f9194670bd2750a27d",
+            "fileOperations": 2,
+            "state": "WAITING_INPUT",
+            "processObservations": 277
+          }
+        }
+      },
+      "win32": {
+        "passed": 11,
+        "modelRequests": 30,
+        "jarSha256": "c1bf2648304c3f2700bf8d0ea766a5f765ced71e9b4173fd6c8c7a7425ac8258",
+        "sourceSha256": "9d34675b307025be5f55ac6ee467c9c2514b64e34a4ee04426084e15e60a5c0b",
+        "reportSha256": "22fa112afdc60f7b0882f847961720955346cd8e199393b5a154bb8351c1fa93",
+        "verifiedStopped": 587,
+        "stopScope": "OBSERVED_ONLY",
+        "exports": {
+          "CLONE": {
+            "archiveSha256": "d0685e92fc5c76e0618d0f7538c7828514e1fc457b2d257e05503c0f68a555c8",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 220
+          },
+          "WORKTREE": {
+            "archiveSha256": "b1dfb21c868971fb9bd06232998a084d2da9aa0956d99befe032446129f86b1b",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 467
+          },
+          "unresolved": {
+            "archiveSha256": "6907729d39f39a02e11f6c13c5e9a42dbc739b99e179a80c6f4d17986c18513b",
+            "fileOperations": 2,
+            "state": "WAITING_INPUT",
+            "processObservations": 586
+          }
+        }
+      }
+    },
+    "standaloneLinux": {
+      "command": "xvfb-run -a node tools/standalone-smoke.mjs",
+      "receiptSha256": "5100185fb73983b212b9b94592225f763d07f79cf21b4dcda76a5d03a2953c97",
+      "naturalExit": true,
+      "successfulChildren": 2,
+      "adoptedChildren": 1,
+      "readerWaitConfirmed": true,
+      "agentRunActivityThroughProxy": true,
+      "parentWaitReleasesModelCapacity": true,
+      "parentWaitBeforeChildFinalResponse": true,
+      "teamDependencyAdoptionThroughProxy": true,
+      "sessionClosePreservesRunningTask": true,
+      "desktopExitPreservesCore": true,
+      "clientExitPreservesRunningTask": true,
+      "desktopUsesExistingCoreWithoutJava": true,
+      "mcpActualChildSourceThroughProxy": true,
+      "driverSha256": "e0196b14d72ced783c83f0189d8f6b94de6cabdf80659ccf0bbb1989f9d63cb8",
+      "teamFixtureSha256": "7a407cacbee63c7d3cf126822218aa44014f1ec01d28b712eec1b765cb0a572e",
+      "jarSha256": "dcd60007398bee2e7e79ab337aeec0dc543758f735a5098551ae26a69f24c38b",
+      "teamRootCalls": 19,
+      "workerReceiptsVerified": 13,
+      "workerDeployment": "LOCAL_PROCESS",
+      "status": "passed"
+    },
+    "runtime": {
+      "linux": {
+        "inputCount": 692,
+        "manifestSha256": "2b884b7b01b5cfb2c876555d8c51d16897187d0f28c5bfd2766319d8d0c39cce",
+        "commands": {
+          "ci": {
+            "source": "tools/ci-smoke.mjs",
+            "sha256": "8d9f4dfb4cc3f2f4c421217480aa84f6024da56a26d68b6f2676260ac34174b9",
+            "exit": 0
+          },
+          "recovery": {
+            "source": "tools/process-recovery-smoke.mjs",
+            "sha256": "041e254004929983c9364654f5eaca7757ca77f720e3a22d3063a70b8a20206b",
+            "exit": 0
+          },
+          "writes": {
+            "source": "tools/workspace-write-smoke.mjs",
+            "sha256": "7b8682e16f993533a5af81efa81b0a006e70a10a15c174d6ce426930aba5d766",
+            "exit": 0
+          },
+          "files": {
+            "source": "tools/file-version-smoke.mjs",
+            "sha256": "9d34675b307025be5f55ac6ee467c9c2514b64e34a4ee04426084e15e60a5c0b",
+            "exit": 0
+          },
+          "checkpoints": {
+            "source": "tools/checkpoint-smoke.mjs",
+            "sha256": "fc9a1e68ea5a0ee03696a5db1743e11373a93a86e7d9a7ac6ba89140915cce8e",
+            "exit": 0
+          },
+          "terminal": {
+            "source": "tools/terminal-http-smoke.mjs",
+            "sha256": "fc159447b91530696fe1e0984307d0fd72de4f55e232ba51f0833e179ff08382",
+            "exit": 0
+          },
+          "preview": {
+            "source": "tools/preview-native-smoke.cjs",
+            "sha256": "992faf563ae50451942bd584e28c1148a7a2bf4742b68ad84261b0e7ebfcf58d",
+            "exit": 0
+          },
+          "desktop": {
+            "source": "tools/standalone-smoke.mjs",
+            "sha256": "e0196b14d72ced783c83f0189d8f6b94de6cabdf80659ccf0bbb1989f9d63cb8",
+            "exit": 0
+          }
+        },
+        "recovery": {
+          "passed": 12,
+          "reportSha256": "e737ed814473db9bf14156d3d79abacffc800bbfc640759a3b2bd52a32a90d01",
+          "restarts": 2,
+          "workerSessionId": "a8ad5702-ff48-4083-9a76-d48c6514fdea",
+          "mcpSessionId": "4c3ad02f-89ef-4b38-9f4a-a983d86ea519",
+          "originalExternalCalls": 1,
+          "automaticReplay": false,
+          "processCoverage": "OBSERVED_ONLY",
+          "originalsStopped": {
+            "count": 1,
+            "sha256": "a59d2f26bac37400e0b0734ffa57e817cb9b6fa8510d8b01701bc9f1cbc23f31"
+          },
+          "displayedWorkerObservations": 31,
+          "exportedWorkerObservations": 31,
+          "allObservations": 32,
+          "observedLinuxBirths": 9,
+          "archiveSha256": "812019a7e2254d54efe16585bfdcb2437b4dbd995e4b54e5c81082fd2fe989bb",
+          "reopenedMcpBasis": "LINUX_BOOT_TICKS",
+          "clockTicksPerSecond": 100,
+          "independentProbeSha256": "48681bff6e9acc8e4269ba651ce5ff2c726fa5b1f0e10836d5917416d9445fc2"
+        },
+        "writes": {
+          "passed": 22,
+          "reportSha256": "80e9ba7f7bdb8cb57586691c8c0495e8a108c97d76076730b024f41e7f73b51c",
+          "firstReviewDispatches": 6,
+          "reviewManifestSha256": "93b787c5777cddff499543bec0d861e2fb7504b6a6eedf8681b2bc17b755078c",
+          "coreStarts": 5,
+          "modelCalls": 32,
+          "faultWindows": 4,
+          "contenderRejections": {
+            "原现场写入意图尚未核对": 4,
+            "原 Worker 仍持有现场写入锁": 2
+          },
+          "automaticReplay": false,
+          "verifiedStopped": {
+            "count": 595,
+            "sha256": "11ca0a2761654e02b5a48836f2d0a6a5789dbd581f2f5656932deb47f00d3cfb"
+          },
+          "exportsVerified": 10,
+          "exportsDigest": "43b9fcf6b88ae3e6146947eb2af6d8db4a4c1c46906ba873e7be24665725bbda"
+        },
+        "checkpoints": {
+          "passed": 16,
+          "reportSha256": "8c802577abdbdac5a2f71cfb815897613f40537db0414381bf69ba6b1c665f28",
+          "verifiedStopped": {
+            "count": 531,
+            "sha256": "c885547aee35e90a8c2485fc9520338e194e99839dbe6d9532263be5f927cc3c"
+          },
+          "modelCalls": 32,
+          "coreStarts": 3,
+          "exportsVerified": 4
+        },
+        "terminal": {
+          "passed": 4,
+          "reportSha256": "db2b8321a87db49e3c77c943f88aeb539acc2f64e2e48509ee49ff3db3869477",
+          "verifiedStopped": {
+            "count": 190,
+            "sha256": "fe9521c9d9a9059ea3992891ec7668863ebbd81ba026229ce67271f2c472fa9e"
+          },
+          "modelCalls": 6,
+          "exportsVerified": 3
+        },
+        "preview": {
+          "passed": 10,
+          "reportSha256": "5f65444d4d7fc324daf6249a8664095e7ceb681509408c81f58e864e8f4ecf5c",
+          "launches": 3,
+          "operations": 27,
+          "originalsStopped": true,
+          "sourcesUnchanged": true
+        }
+      },
+      "win32": {
+        "inputCount": 692,
+        "manifestSha256": "d2a46431ff27e49fc4737b4243aa83f9b00b89a7cce2afe78f9f564c46c2dd1e",
+        "commands": {
+          "ci": {
+            "source": "tools/ci-smoke.mjs",
+            "sha256": "8d9f4dfb4cc3f2f4c421217480aa84f6024da56a26d68b6f2676260ac34174b9",
+            "exit": 0
+          },
+          "recovery": {
+            "source": "tools/process-recovery-smoke.mjs",
+            "sha256": "041e254004929983c9364654f5eaca7757ca77f720e3a22d3063a70b8a20206b",
+            "exit": 0
+          },
+          "files": {
+            "source": "tools/file-version-smoke.mjs",
+            "sha256": "9d34675b307025be5f55ac6ee467c9c2514b64e34a4ee04426084e15e60a5c0b",
+            "exit": 0
+          },
+          "checkpoints": {
+            "source": "tools/checkpoint-smoke.mjs",
+            "sha256": "fc9a1e68ea5a0ee03696a5db1743e11373a93a86e7d9a7ac6ba89140915cce8e",
+            "exit": 0
+          },
+          "terminal": {
+            "source": "tools/terminal-http-smoke.mjs",
+            "sha256": "fc159447b91530696fe1e0984307d0fd72de4f55e232ba51f0833e179ff08382",
+            "exit": 0
+          },
+          "preview": {
+            "source": "tools/preview-native-smoke.cjs",
+            "sha256": "992faf563ae50451942bd584e28c1148a7a2bf4742b68ad84261b0e7ebfcf58d",
+            "exit": 0
+          },
+          "writes": {
+            "source": "tools/workspace-write-smoke.mjs",
+            "sha256": "7b8682e16f993533a5af81efa81b0a006e70a10a15c174d6ce426930aba5d766",
+            "exit": 0
+          }
+        },
+        "recovery": {
+          "passed": 12,
+          "reportSha256": "581ff2bde3a4d7ba3872c80e8897ac6e2a97962d29496cbe1c19db0343595c43",
+          "restarts": 2,
+          "workerSessionId": "ff54cdf8-7275-4ad1-8e99-9183db2e5ebe",
+          "mcpSessionId": "87ab7328-ce86-421e-9bed-d32634bd61cb",
+          "originalExternalCalls": 1,
+          "automaticReplay": false,
+          "processCoverage": "OBSERVED_ONLY",
+          "originalsStopped": {
+            "count": 2,
+            "sha256": "84426003b6ad4b1e2483d81ba54deaf841c948f7bf568f65361b1601ca489b50"
+          },
+          "displayedWorkerObservations": 50,
+          "exportedWorkerObservations": 89,
+          "allObservations": 91,
+          "observedLinuxBirths": 0,
+          "archiveSha256": "6af939d4fd597f628826441629b6f4a7c62ac481d8393369ac67436ca6d205f9"
+        },
+        "checkpoints": {
+          "passed": 16,
+          "reportSha256": "9f87ebbd3794f9fa5cd25f4af6010a5e0c6f83cb1e508c66c1014ef9dc583379",
+          "verifiedStopped": {
+            "count": 1116,
+            "sha256": "33155010618a10d6033ce66ebab3f99ec7851003b0f3c21ffd6654d056e22bec"
+          },
+          "modelCalls": 32,
+          "coreStarts": 3,
+          "exportsVerified": 4
+        },
+        "terminal": {
+          "passed": 4,
+          "reportSha256": "c4c5279cf8ede0251a819fd4f422e3cc3ab61918e9003b1b866c964ae2e07b11",
+          "verifiedStopped": {
+            "count": 412,
+            "sha256": "10b15747a1aef92a3567c42fb253008e3830dd6e72babbb895acd1b5aa62735d"
+          },
+          "modelCalls": 6,
+          "exportsVerified": 3
+        },
+        "preview": {
+          "passed": 10,
+          "reportSha256": "e8b9a62a17e604e23c2ae662bf9c859b6cd9798bb82ae45de24eb893a2634764",
+          "launches": 3,
+          "operations": 27,
+          "originalsStopped": true,
+          "sourcesUnchanged": true
+        },
+        "writes": {
+          "passed": 22,
+          "reportSha256": "5b7493427dd1cd8cd6d44f50c8229053e579f6ffb837f50a0e125197d57107d8",
+          "firstReviewDispatches": 6,
+          "reviewManifestSha256": "4e4c8b25b02ad3fd294b62b80d89177e9ddfd098a3022b8e43c13e279e4e8a17",
+          "coreStarts": 5,
+          "modelCalls": 32,
+          "faultWindows": 4,
+          "contenderRejections": {
+            "原现场写入意图尚未核对": 4,
+            "原 Worker 仍持有现场写入锁": 2
+          },
+          "automaticReplay": false,
+          "verifiedStopped": {
+            "count": 1600,
+            "sha256": "30a3546ba8c9eefd69b2c35df93ae3d60adfb26dbf474e7980fc99d26b715717"
+          },
+          "exportsVerified": 10,
+          "exportsDigest": "c2dd0e065b31ca2fc7f4d6430aea0e6935e01a464180a04a2cfb5423102882b4"
+        },
+        "writesInputs": {
+          "inputCount": 692,
+          "manifestSha256": "6efda2d589c2e7491ea73e374436d2871b3146183fcf8f77f5920f64ef62180f"
+        }
+      }
+    }
+  },
+  "limits": [
+    "自然整秒变化在本机 Linux 容器内复现。alpha.97 首次失败时缺少同刻内核采样。",
+    "进程覆盖限于观察到的原件。短命进程可能在登记前退出，旧 UTC 记录遇到整秒差时仍须重新核验。",
+    "本地 Windows 只选取相关 Java 套件与用例。两平台的协议与重启测试使用本地模型响应夹具。生产 Web 快照使用模拟接口。桌面预览使用开发桌面。",
+    "前一提交的 CI 单独列出。alpha.96 Windows 预览失败原因仍未确定。完整 T04、T25、T26 及里程碑验收继续进行。"
+  ],
+  "research": [
+    {
+      "source": "https://github.com/openjdk/jdk21u/blob/7f14648260ffffc62a791fc357ab778063e4aa44/src/java.base/linux/native/libjava/ProcessHandleImpl_linux.c#L129",
+      "sha256": "f2c2d2c2e28e12f134dc35a9794cec56c8e254da96283b8312e61008e6b5cd2f",
+      "applied": "核对 Linux ProcessHandle 按 JVM 缓存开机基准，结合时钟计数换算时间。"
+    },
+    {
+      "source": "https://github.com/giampaolo/psutil/blob/5904ff94e3fd0fea3d0734a936834bef6e63369a/psutil/_pslinux.py#L1886-L1900",
+      "sha256": "1458eb9721fcfef66775abb90c12e95c5c5e3d9d00a330c82ad1744e7d3f0603",
+      "applied": "保留可直接比较的进程启动计数和原始时间。"
+    },
+    {
+      "source": "https://github.com/prometheus/procfs/blob/cff69b9d9aa77a0793276da74310e38422864e28/proc_stat.go#L141-L176",
+      "sha256": "bacd2456e8f63879a3097e3e5bd7c309326f92385db732aae99e8bf566d1aedb",
+      "applied": "从进程名尾部定位实际字段，覆盖右括号和空格。"
+    },
+    {
+      "source": "https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/fs/proc/array.c#L585-L612",
+      "sha256": "23fa35a9e22158c2bee2bf183c748b82438e4919571eac9c04a4028d24764549",
+      "applied": "核对内核对启动时间、时间命名空间和用户时钟计数的处理。"
+    },
+    {
+      "source": "https://github.com/sqlite/sqlite/blob/version-3.50.3/test/indexexpr1.test",
+      "sha256": "772b9333fc5f8d9300ae6211bf4255705806ed199b082d34c26cfcbdbc60a62e",
+      "applied": "复用原会话表达式索引，在故障数据库复查计数的查询计划。"
+    }
+  ]
+}

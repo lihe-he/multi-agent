@@ -179,25 +179,7 @@ class TeamExecutionTest {
     }
 
     private boolean lockAvailable(Path lock, String name) throws Exception {
-        String java = Path.of(System.getProperty("java.home"), "bin", System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString();
-        Path output = directory.resolve(name + ".json"), error = directory.resolve(name + ".stderr");
-        Process probe = new ProcessBuilder(java, "-Dfile.encoding=UTF-8", "-Djdk.virtualThreadScheduler.parallelism=2", "-Djdk.virtualThreadScheduler.maxPoolSize=2", "-cp", System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")), LockProbe.class.getName(), lock.toString())
-            .redirectOutput(output.toFile()).redirectError(error.toFile()).start();
-        String birth = probe.info().startInstant().orElseThrow().toString();
-        try {
-            assertTrue(probe.waitFor(10, TimeUnit.SECONDS));
-            assertEquals(0, probe.exitValue(), Files.readString(error));
-            Map<String, Object> result = mapper.readValue(Files.readAllBytes(output), new TypeReference<>() {});
-            assertEquals(probe.pid(), ((Number) result.get("pid")).longValue());
-            assertEquals(birth, result.get("processStartedAt"));
-            return bool(result, "acquired", false);
-        } finally {
-            if (probe.isAlive()) {
-                assertEquals(birth, probe.info().startInstant().orElseThrow().toString());
-                probe.destroyForcibly();
-                assertTrue(probe.waitFor(5, TimeUnit.SECONDS));
-            }
-        }
+        return LockProbe.available(lock, directory, name, mapper);
     }
 
     private void assertOriginalModelLease(HttpRequestObservation observation) {

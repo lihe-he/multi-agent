@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import static dev.agentworkbench.Json.*;
 
@@ -18,7 +19,7 @@ import static dev.agentworkbench.Json.*;
 final class WorkspaceWriteLedger {
     static final Set<String> STATES = Set.of("PREPARED", "HELD", "RELEASED", "UNKNOWN");
     private static final List<String> IDENTITY_FIELDS = List.of("schemaVersion", "id", "taskId", "projectId", "taskExecutionId", "dispatchActionId", "attempt",
-        "scopePath", "scopeKey", "workerId", "executionNodeId", "workerEpoch", "executorPid", "processStartedAt",
+        "scopePath", "scopeKey", "workerId", "executionNodeId", "workerEpoch", "executorPid", "processStartedAt", "linuxBirth",
         "ownerCoreSessionId", "ownerCorePid", "ownerCoreStartedAt", "authorizationVersion", "workspaceSelectionVersion", "strategy", "baseline");
     private final ExecutionStore store;
 
@@ -63,13 +64,15 @@ final class WorkspaceWriteLedger {
         String coreBirth = ProcessHandle.current().info().startInstant().map(Instant::toString).orElse("");
         if (coreBirth.isBlank()) throw new ApiException(409, "核心出生身份不可核验，不能分配现场写入归属");
         Map<String, Object> selection = map(task, "workspaceSelection");
-        return obj("schemaVersion", 1, "id", id(), "taskId", task.get("id"), "projectId", task.get("projectId"),
+        Map<String, Object> intent = obj("schemaVersion", 1, "id", id(), "taskId", task.get("id"), "projectId", task.get("projectId"),
             "taskExecutionId", execution.get("id"), "dispatchActionId", action.get("id"), "attempt", num(execution, "attempt", 1), "scopePath", scope.toString(), "scopeKey", scopeKey,
             "workerId", worker.get("id"), "executionNodeId", worker.get("executionNodeId"), "workerEpoch", worker.get("epoch"),
             "executorPid", executorPid, "processStartedAt", worker.get("processStartedAt"), "ownerCoreSessionId", store.coreSessionId(),
             "ownerCorePid", ProcessHandle.current().pid(), "ownerCoreStartedAt", coreBirth, "authorizationVersion", num(map(task, "execution"), "version", 0),
             "workspaceSelectionVersion", num(selection, "version", 0), "strategy", selection.getOrDefault("strategy", "CLONE"), "baseline", selection.getOrDefault("baseline", task.getOrDefault("baseline", "")),
             "state", "PREPARED", "protectionReleased", false, "createdAt", now());
+        if (worker.containsKey("linuxBirth")) intent.put("linuxBirth", worker.get("linuxBirth"));
+        return intent;
     }
 
     /**
@@ -97,6 +100,7 @@ final class WorkspaceWriteLedger {
                 || !str(worker, "executionNodeId").equals(str(lease, "executionNodeId"))
                 || num(worker, "epoch", -1) != num(lease, "workerEpoch", -2) || positive(worker, "pid") != positive(lease, "executorPid")
                 || !str(worker, "processStartedAt").equals(str(lease, "processStartedAt"))
+                || !Objects.equals(worker.get("linuxBirth"), lease.get("linuxBirth"))
                 || num(map(task, "execution"), "version", 0) != num(lease, "authorizationVersion", -1)
                 || num(map(task, "workspaceSelection"), "version", 0) != num(lease, "workspaceSelectionVersion", -1)
                 || !scope(task).toString().equals(str(lease, "scopePath"))) throw new ApiException(409, "原根现场写入归属已失效，不允许继续调用");

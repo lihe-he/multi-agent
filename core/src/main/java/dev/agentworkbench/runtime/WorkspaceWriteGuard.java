@@ -2,6 +2,8 @@ package dev.agentworkbench.runtime;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.ManagedProcessLedger;
+import dev.agentworkbench.WorkerProcessClock;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -13,7 +15,6 @@ import java.nio.file.LinkOption;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -31,11 +32,17 @@ public final class WorkspaceWriteGuard implements AutoCloseable {
     private final ObjectMapper mapper;
     private final Path data;
     private final MetadataWriter metadata;
+    private final WorkerProcessClock clock;
     private final ReentrantLock gate = new ReentrantLock();
     private final Map<String, Holder> held = new LinkedHashMap<>();
 
     public WorkspaceWriteGuard(ObjectMapper mapper, Path data, MetadataWriter metadata) {
+        this(mapper, data, metadata, WorkerProcessClock.local());
+    }
+
+    WorkspaceWriteGuard(ObjectMapper mapper, Path data, MetadataWriter metadata, WorkerProcessClock clock) {
         this.mapper = mapper; this.data = data; this.metadata = metadata;
+        this.clock = Objects.requireNonNull(clock);
     }
 
     /**
@@ -44,7 +51,7 @@ public final class WorkspaceWriteGuard implements AutoCloseable {
     public Map<String, Object> acquire(Map<String, Object> identity) {
         gate.lock();
         try {
-            requireExecutor(identity);
+            clock.requireExecutor(identity);
             Holder previous = held.get(str(identity, "id"));
             if (previous != null) { require(previous, identity); return new LinkedHashMap<>(previous.record); }
             Path parent = parent(identity, true), lockPath = parent.resolve("writer.lock"), manifest = parent.resolve("writer.json");
@@ -79,7 +86,7 @@ public final class WorkspaceWriteGuard implements AutoCloseable {
                 requireMarker(channel, lockPath, marker, originalKey);
                 if (!key.equals(fileKey(lockPath))) throw new IllegalArgumentException("原文件描述符与实际锁路径不一致");
                 Map<String, Object> record = obj("schemaVersion", 1, "state", "HELD", "identity", identity, "lockPath", lockPath.toString(), "manifestPath", manifest.toString(),
-                    "fileKey", key, "lockMarker", marker, "executorPid", ProcessHandle.current().pid(), "processStartedAt", birth(), "lockValid", true, "grantedAt", now());
+                    "fileKey", key, "lockMarker", marker, "executorPid", ProcessHandle.current().pid(), "processStartedAt", clock.startedAt(), "lockValid", true, "grantedAt", now());
                 metadata.write(manifest, mapper.writeValueAsBytes(record));
                 Holder holder = new Holder(new LinkedHashMap<>(identity), parent, channel, lock, key, record);
                 held.put(str(identity, "id"), holder); require(holder, identity); return new LinkedHashMap<>(record);
@@ -150,7 +157,7 @@ public final class WorkspaceWriteGuard implements AutoCloseable {
 
     private Map<String, Object> receipt(Map<String, Object> identity, Map<String, Object> record, boolean absent) {
         return obj("identity", identity, "protectionReleased", true, "nativeOwnerAbsent", absent, "manifest", record,
-            "receiptExecutorPid", ProcessHandle.current().pid(), "receiptProcessStartedAt", birth(), "observedAt", now());
+            "receiptExecutorPid", ProcessHandle.current().pid(), "receiptProcessStartedAt", clock.startedAt(), "observedAt", now());
     }
 
     private void require(Holder holder, Map<String, Object> identity) throws IOException {
@@ -230,18 +237,11 @@ public final class WorkspaceWriteGuard implements AutoCloseable {
         return lock;
     }
 
-    private static void requireExecutor(Map<String, Object> identity) {
-        if (!(identity.get("executorPid") instanceof Number pid) || pid.longValue() != ProcessHandle.current().pid() || !birth().equals(str(identity, "processStartedAt"))) throw new IllegalArgumentException("写入锁不属于当前实际 Worker 进程");
-    }
-
     private static void requireOriginalStopped(Map<String, Object> identity) {
-        if (!(identity.get("executorPid") instanceof Number pid) || str(identity, "processStartedAt").isBlank()) throw new IllegalArgumentException("原写入者的出生身份缺失");
-        boolean alive = ProcessHandle.of(pid.longValue()).filter(ProcessHandle::isAlive).map(process -> process.info().startInstant()
-            .map(value -> value.toString().equals(str(identity, "processStartedAt"))).orElse(true)).orElse(false);
-        if (alive) throw new IllegalArgumentException("原写入者仍存活或出生身份无法核验，不能以说明解除保护");
+        long pid = number(identity, "executorPid");
+        if (str(identity, "processStartedAt").isBlank()) throw new IllegalArgumentException("原写入者的出生身份缺失");
+        if (!ManagedProcessLedger.originalProcessStopped(pid, identity)) throw new IllegalArgumentException("原写入者仍存活或出生身份无法核验，不能以说明解除保护");
     }
-
-    private static String birth() { return ProcessHandle.current().info().startInstant().map(Instant::toString).orElseThrow(); }
 
     private static long number(Map<String, Object> value, String field) {
         if (!(value.get(field) instanceof Number number) || number.longValue() < 1) throw new IllegalArgumentException("写入归属缺少原进程身份");
