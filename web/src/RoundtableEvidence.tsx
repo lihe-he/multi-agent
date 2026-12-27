@@ -33,7 +33,8 @@ function OriginalEvidence({ task, label, evidenceId, target }: {
 
 function RoundtableReferences({ task, record }: { task: Task; record: RoundtableRecord }) {
   const references = new Map<string, { label: string; target?: RoundtableTarget }>();
-  for (const target of record.targets || []) {
+  for (const target of Array.isArray(record.targets) ? record.targets : []) {
+    if (!target?.evidenceId) continue;
     references.set(target.evidenceId, { label: target.label, target });
   }
   // 部分记录只保留了逐条质疑或取舍中的原证据编号。
@@ -45,7 +46,8 @@ function RoundtableReferences({ task, record }: { task: Task; record: Roundtable
       if (!references.has(decision.evidenceId)) references.set(decision.evidenceId, { label: decision.critique });
     }
   }
-  if (!references.size && !record.sources?.length) return null;
+  const sources = Array.isArray(record.sources) ? record.sources.filter(source => source?.label) : [];
+  if (!references.size && !sources.length) return null;
   return <div className="roundtable-references">
     <strong>可用原件</strong>
     {Array.from(references, ([evidenceId, { label, target }]) => {
@@ -54,7 +56,7 @@ function RoundtableReferences({ task, record }: { task: Task; record: Roundtable
       return <OriginalEvidence key={evidenceId} task={task} evidenceId={evidenceId} target={target}
         label={role ? `${title} · ${roles.get(role) || role}` : title} />;
     })}
-    {record.sources?.map(source => {
+    {sources.map(source => {
       const readers = new Set(Array.isArray(source.proposals) ? source.proposals.filter(label => /^P[123]$/.test(label)) : []);
       const proposals = readers.size ? ` · ${[...readers].join('、')}${readers.size > 1 ? ' 共用同一原件' : ''}` : '';
       if (source.kind === 'BASELINE') return <OriginalEvidence key={source.label} task={task}
@@ -166,6 +168,11 @@ function ProposalComparison({ task, record, item }: EvidenceProps) {
     <strong>按提案对照质疑</strong>
     {record.sourceAccess && <p>末稿有来源的 {comparison.references} 条引用指向 {comparison.labels.length} 份原件
       {!!comparison.labels.length && <>（{comparison.labels.join('、')}）</>}</p>}
+    {comparison.summary && comparison.references > 0 && <p>
+      {comparison.summary.baselineReferences > 0 && <>修改前的命令结果被引用 {comparison.summary.baselineReferences} 次。</>}
+      {comparison.summary.fileReferences > 0 && <>文件引用覆盖 {comparison.summary.distinctFileContents} 种内容，
+        其中 {comparison.summary.confirmedFileReferences}/{comparison.summary.fileReferences} 条有质疑者本轮的完整读取回执。</>}
+    </p>}
     {comparison.rows.map(row => <details key={row.proposal}>
       <summary>{row.proposal} · {roles.get(row.role) || row.role} · 末稿 {row.finalCount}/3
         {row.draftCount > 0 && <span className="roundtable-warning"> · 初稿待核实 {row.draftCount}</span>}
@@ -176,10 +183,19 @@ function ProposalComparison({ task, record, item }: EvidenceProps) {
           <p><strong>{check.critique} · {roles.get(check.role) || check.role}</strong>
             {check.state === 'DRAFT' && <span className="roundtable-warning"> · 初稿待核实</span>}
             {check.source && <> · {check.source === 'UNKNOWN' ? '来源未知' : '来源 ' + check.source}</>}
+            {check.basis === 'BASELINE' && <> · 修改前的命令结果</>}
+            {check.basis === 'FILE_READ' && <> · 已完整读取同版文件</>}
+            {check.basis === 'FILE_UNCONFIRMED' && <span className="roundtable-warning"> · 缺少同版读取回执</span>}
           </p>
           {check.state === 'MISSING' ? <p className="roundtable-warning">未收到有效质疑</p> : <>
             <blockquote>{check.quote}</blockquote><p>{check.test}</p>
           </>}
+          {check.file?.receipt && <details className="roundtable-reference">
+            <summary>{check.critique} 的读取回执 · {check.file.path}</summary>
+            <p>文件操作 <code>{check.file.receipt.fileOperationId}</code></p>
+            <p>模型请求 <code>{check.file.receipt.modelRequestId}</code></p>
+            <p>回执 SHA-256 <code>{check.file.receipt.receiptDigest}</code></p>
+          </details>}
         </div>)}
       </div>
     </details>)}

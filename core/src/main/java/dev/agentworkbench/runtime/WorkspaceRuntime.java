@@ -1679,7 +1679,10 @@ public class WorkspaceRuntime {
                             return result(-1, edits.expected() + "。未取得有效回执，请核对文件操作记录。", "WAITING_INPUT");
                         }
                         if (edits.finished()) {
-                            messages.add(object("role", "user", "content", "所有固定文件步骤已完成。只交接实际改动和待验证项。平台将在本次答复后验证。"));
+                            String handoff = "本轮确认的文件操作如下。引用文件时按路径核对 fileOperationId，基线编号仅指修改前的命令。\n"
+                                + json.writeValueAsString(edits.receipts())
+                                + "\n本轮仅完成读写，新版验证尚未开始。用一句话报告修改的行为，结尾写‘待平台验证’。";
+                            messages.add(object("role", "user", "content", handoff));
                         }
                     }
                 }

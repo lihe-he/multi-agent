@@ -2,6 +2,16 @@
 
 产品基线为多 Agent 智能研发工作台计划书 1.2。本文记录实现和实际验证范围，更新日期为 2026-12-27。[计划书](./多Agent智能研发工作台计划书.md)
 
+## alpha.99 圆桌逐条核对引用和读取回执
+
+固定 API 圆桌的交接版本升至 5。任务详情按提案并排显示三条质疑，标明改前命令、质疑者完整读取的文件和缺少同版回执的引用。工作台按路径核对原操作和模型请求，按内容归并副本。多条引用只指向同一份命令结果或一种文件内容时，汇总会留下独立验证待办。实施者按自己的读取权限接收材料。历史版本 4 继续使用原审批和交接索引。[交接规则](task-dispatch-contract.md#核对质疑者的读取回执)
+
+Windows 和 Linux 各通过 42 项打包协议、11 项文件版本检查。Windows 核心最终定向 93 项、生产 Web 866 项通过。Linux 全量核心 2,595 项，通过 2,565 项、条件跳过 30 项，包含 25 项必需沙箱。Linux 独立桌面完成两个副任务并采纳一份，原生预览三次启动通过 10 项检查。[验证记录](qa/alpha99-roundtable-sources.json) [生产 Web](qa/ui-production-win32.json)
+
+本机 Qwen3 4B 两轮共 94 次请求，使用相同计价样例。流水线、主副和圆桌的六份补丁各自重放通过 14 项断言。两轮严格自动检查各通过 3/3，六次实施答复均注明待验证，主调查引用了对应的子任务等待证据。逐项语义复核分别通过 8/26 和 12/26。首轮的九条质疑引用同一份源码，三人均漏掉仅改条件时仍然多收费的反例。第二轮的九条引用来自两种文件内容，汇总把与自己复算结果相反的意见写成采纳。第 9 项仍需核对反例和异议归属。[逐项复核](qa/alpha99-roundtable-sources.json)
+
+alpha.98 的提交 `3e0143e` 在 Ubuntu 通过。GitHub 多次未分配到 macOS 托管执行机，该作业已取消。Windows 的 `Core tests and package` 步骤以退出码 1 结束，公开注释未列出具体测试和原因。alpha.99 增加 CI 失败注释，从 Surefire 报告中提取测试类名和方法名。本地以旧失败报告、通过报告及不完整报告验证了提取和去重。[Ubuntu](https://github.com/lihe-he/multi-agent/actions/runs/52100734930/job/161100823484) [macOS](https://github.com/lihe-he/multi-agent/actions/runs/52100734930/job/161100823556) [Windows](https://github.com/lihe-he/multi-agent/actions/runs/52100734930/job/161100823165)
+
 ## alpha.98 核心重启后核对同一次进程启动
 
 Linux 核心和独立 Worker 在握手时分别读取进程启动计数和父子身份。重启后，进程恢复、工作区写入保护与原会话导出使用首次登记的证明。若旧 UTC 时间存在整秒歧义，工作台会阻止确认停止，直到查明原进程状态。恢复页面可查看两次出生时间和核验依据。登记单个后代时，SQLite 使用原会话索引计数并按需读取观察来源。[恢复规则](process-recovery-contract.md#linux-跨进程身份核验) [Worker 协议](worker-process-contract.md#执行边界)

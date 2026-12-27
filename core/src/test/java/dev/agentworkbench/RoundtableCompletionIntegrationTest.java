@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  * 独立 Worker 通过本地 HTTP 接口补证，按真实派发逐笔核对原件、工具权限和根预算。
  */
 class RoundtableCompletionIntegrationTest {
-    private enum Scenario { READ_AND_CORRECT, INCOMPLETE_SYNTHESIS, NO_DEVELOPMENT_BUDGET, SHORTEN_PROPOSAL, CORRECT_QUOTE, SHORTEN_TEXT, LOCAL_SCHEMA, LEGACY_HANDOFF }
+    private enum Scenario { READ_AND_CORRECT, INCOMPLETE_SYNTHESIS, NO_DEVELOPMENT_BUDGET, SHORTEN_PROPOSAL, CORRECT_QUOTE, SHORTEN_TEXT, LOCAL_SCHEMA, LEGACY_HANDOFF, LEGACY_COMPARISON }
 
     private static final String FIXTURE_KEY = "roundtable-fixture-key";
     private static final String CUSTOM_ANSWER = "{\"answer\":\"保留结尾\",\"note\":\"" + FIXTURE_KEY + "\"}";
@@ -80,12 +80,24 @@ class RoundtableCompletionIntegrationTest {
     }
 
     @Test
+    void previousComparisonKeepsItsApprovedVersionThroughImplementation() throws Exception {
+        var task = execute(Scenario.LEGACY_COMPARISON, 24);
+        assertEquals("AWAITING_ACCEPTANCE", task.get("state"), str(task, "error"));
+        var action = store.get("dispatchAction", str(task, "dispatchActionId"));
+        assertEquals(4, map(action, "authorization").get("roundtableHandoffVersion"));
+        var comparison = map(map(evidence(task, "synthesis"), "roundtable"), "comparison");
+        assertEquals(9, objects(comparison.get("entries")).size());
+        assertFalse(comparison.containsKey("sourceSummary"));
+        assertCharges(task, 8);
+    }
+
+    @Test
     void targetedQuoteCorrectionKeepsTheBodyAndReachesSynthesisWithBothRequestIds() throws Exception {
         var task = execute(Scenario.CORRECT_QUOTE, 24);
         assertEquals("AWAITING_ACCEPTANCE", task.get("state"), str(task, "error"));
         assertCharges(task, 9);
         var action = store.get("dispatchAction", str(task, "dispatchActionId"));
-        assertEquals(4, map(action, "authorization").get("roundtableHandoffVersion"));
+        assertEquals(5, map(action, "authorization").get("roundtableHandoffVersion"));
         assertEquals(2, map(action, "authorization").get("roundtableCorrectionVersion"));
         var item = evidence(task, "critique-architect");
         assertRequests(item, 1);
@@ -106,6 +118,8 @@ class RoundtableCompletionIntegrationTest {
         var comparison = map(map(evidence(task, "synthesis"), "roundtable"), "comparison");
         assertEquals(0, comparison.get("references"));
         assertEquals(List.of(), comparison.get("citedSources"));
+        assertEquals(obj("baselineReferences", 0, "fileReferences", 0, "confirmedFileReferences", 0,
+            "distinctFileContents", 0), comparison.get("sourceSummary"));
         var index = objects(comparison.get("entries"));
         assertEquals(9, index.size());
         assertEquals("P2", index.get(3).get("proposal"));
@@ -295,12 +309,14 @@ class RoundtableCompletionIntegrationTest {
             "title", "核对文件内容", "goal", goal, "budget", obj("maxCalls", maxCalls, "reserveCalls", 1),
             "collaboration", obj("enabled", scenario == Scenario.INCOMPLETE_SYNTHESIS),
             "contract", obj("scope", List.of("sample.txt"), "acceptance", List.of("字节完全一致"), "commands", List.of("node verify.mjs"))));
-        assertEquals(4, task.get("roundtableHandoffVersion"));
+        assertEquals(5, task.get("roundtableHandoffVersion"));
         assertEquals(scenario == Scenario.LOCAL_SCHEMA ? 4 : 2, task.get("roundtableCorrectionVersion"));
         assertEquals(limited, task.containsKey("roundtableParagraphLimit"));
         String taskId = str(task, "id");
         if (scenario == Scenario.LEGACY_HANDOFF) {
             store.editTask(taskId, draft -> draft.put("roundtableHandoffVersion", 3), null, "");
+        } else if (scenario == Scenario.LEGACY_COMPARISON) {
+            store.editTask(taskId, draft -> draft.put("roundtableHandoffVersion", 4), null, "");
         }
         engine.action(taskId, "approve", obj());
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(240);

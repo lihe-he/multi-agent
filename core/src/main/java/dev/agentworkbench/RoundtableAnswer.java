@@ -182,7 +182,7 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
         String quote = entry.get("quote") instanceof String text ? text : "";
         String source = entry.get("source") instanceof String text ? text : "";
         boolean quoted = validQuote(visible, quote);
-        boolean known = validSource(sources, label, source);
+        boolean known = "UNKNOWN".equals(source) || !sourceFor(sources, label, source).isEmpty();
         if (!quoted) {
             gaps.add(label + " 的 quote 请逐字摘录该提案可见原文中的连续片段，限 " + MAX_QUOTE + " 字符");
         }
@@ -199,9 +199,11 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
             && visible.indexOf(quote, 0, Math.min(visible.length(), VISIBLE_LIMIT)) >= 0;
     }
 
-    static boolean validSource(List<Map<String, Object>> sources, String label, String source) {
-        return "UNKNOWN".equals(source) || sources.stream().anyMatch(original ->
-            source.equals(original.get("label")) && strings(original.get("proposals")).contains(label));
+    static Map<String, Object> sourceFor(List<Map<String, Object>> sources, String proposal, String label) {
+        for (var source : sources) {
+            if (label.equals(source.get("label")) && strings(source.get("proposals")).contains(proposal)) return source;
+        }
+        return Map.of();
     }
 
     static boolean validDetail(String text) {

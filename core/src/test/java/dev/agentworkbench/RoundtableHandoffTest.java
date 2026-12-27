@@ -86,9 +86,11 @@ class RoundtableHandoffTest {
     @Test
     void comparisonAlignsEachCritiqueWithItsProposalAndCountsOnlyCitedOriginals() {
         var inputs = comparisonInputs();
-        var handoff = new RoundtableHandoff(READ, true);
+        var handoff = new RoundtableHandoff(READ, 4);
         assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
         var index = handoff.comparison();
+        assertFalse(index.containsKey("sourceSummary"));
+        assertFalse(index.toString().contains("basis"));
         assertEquals(3, index.get("references"));
         assertEquals(List.of("S2"), index.get("citedSources"));
         assertTrue(handoff.comparisonReminder().contains("3 条引用指向 1 份原件（S2）"));
@@ -117,10 +119,139 @@ class RoundtableHandoffTest {
     }
 
     @Test
+    void comparisonSeparatesBaselineFileReceiptsAndUnconfirmedCitations() {
+        var inputs = comparisonInputs();
+        var reader = map(inputs.get(3), "roundtable");
+        String digest = RetrievalLedger.digest("C1 的读取回执");
+        reader.put("fileReads", obj("sample.txt", obj("sha256", SHA, "receiptDigest", digest)));
+        map(inputs.get(5), "roundtable").put("fileReads", obj("other.txt", obj("sha256", SHA, "receiptDigest", digest)));
+        var handoff = new RoundtableHandoff(READ, 5);
+        assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
+        var comparison = handoff.comparison();
+        assertEquals(obj("baselineReferences", 0, "fileReferences", 3, "confirmedFileReferences", 1,
+            "distinctFileContents", 1), comparison.get("sourceSummary"));
+        var entries = objects(comparison.get("entries"));
+        assertEquals("FILE_READ", entries.getFirst().get("basis"));
+        assertEquals(digest, entries.getFirst().get("readReceiptDigest"));
+        assertEquals("FILE_UNCONFIRMED", entries.get(2).get("basis"));
+        assertFalse(entries.get(2).containsKey("readReceiptDigest"));
+        assertFalse(entries.get(3).containsKey("basis"));
+        assertEquals("DRAFT", entries.get(6).get("state"));
+        assertEquals("BASELINE", entries.get(6).get("basis"));
+        var checks = objects(handoff.materials().getFirst().get("crossChecks"));
+        assertEquals("FILE_READ", checks.getFirst().get("basis"));
+        assertEquals("FILE_UNCONFIRMED", checks.getLast().get("basis"));
+        assertFalse(handoff.materials().toString().contains(digest));
+        assertTrue(handoff.comparisonReminder().contains("3 条文件引用中，1 条有质疑者本轮的完整读取回执"));
+        assertTrue(handoff.pending().contains("C3 对 P1 的引用需回查原件"));
+        assertTrue(handoff.pending().contains("C3 对 P3 的引用需回查原件"));
+        assertFalse(handoff.pending().contains("C1 对 P1 的引用需回查原件"));
+        assertTrue(handoff.pending().contains("请用独立验证核对同源质疑的结论"));
+    }
+
+    @Test
+    void sharedContentNeedsIndependentVerificationEvenWithCompleteReadReceipts() {
+        var inputs = comparisonInputs();
+        for (int index : List.of(3, 5)) {
+            map(inputs.get(index), "roundtable").put("fileReads", obj("sample.txt",
+                obj("sha256", SHA, "receiptDigest", RetrievalLedger.digest("读取" + index))));
+        }
+        var handoff = new RoundtableHandoff(READ, 5);
+        assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
+        var completion = new RoundtableCompletion("SYNTHESIS", handoff, 0);
+        String response = """
+            {"roundtable":"SYNTHESIS","answer":"意见一致","recommendation":"采纳","counterexample":"若有不符则撤回","unknowns":"无",
+             "decisions":[{"critique":"C1","reason":"采纳"},{"critique":"C2","reason":"采纳"},{"critique":"C3","reason":"采纳"}]}
+            """;
+        assertTrue(completion.check(response, "summary", 1, Map.of()).isEmpty());
+        var item = evidence("S", "SYNTHESIS", handoff);
+        completion.attach(item, Map.of(), 1, observer);
+        var record = map(item, "roundtable");
+        assertEquals("COMPLETE", record.get("coverage"));
+        assertEquals("UNVERIFIED", record.get("independentSupportStatus"));
+        assertEquals(List.of("请用独立验证核对同源质疑的结论", "无"), record.get("pending"));
+        for (var earlier : List.of(new RoundtableHandoff(READ, 4), new RoundtableHandoff(Map.of(), 5))) {
+            assertTrue(earlier.bind("SYNTHESIS", inputs, BASELINE));
+            assertTrue(earlier.pending().isEmpty());
+        }
+        inputs.add(item);
+        var restricted = new RoundtableHandoff(Map.of(), 5);
+        assertTrue(restricted.bind("IMPLEMENT", inputs, BASELINE));
+        assertEquals(List.of("无"), restricted.materials().getLast().get("pending"));
+        assertFalse(restricted.comparisonReminder().contains("同源"));
+        assertTrue(strings(record.get("pending")).contains("请用独立验证核对同源质疑的结论"));
+    }
+
+    @Test
+    void repeatedBaselineNeedsIndependentVerificationAfterTheFirstCitation() {
+        var inputs = withCritiques(proposals());
+        map(inputs.get(3), "roundtable").put("assessments", List.of(opinion("P1", "原始失败", "S1")));
+        var single = new RoundtableHandoff(READ, 5);
+        assertTrue(single.bind("SYNTHESIS", inputs, BASELINE));
+        assertTrue(single.pending().isEmpty());
+        map(inputs.get(5), "roundtable").put("assessments", List.of(opinion("P3", "复述失败", "S1")));
+        var repeated = new RoundtableHandoff(READ, 5);
+        assertTrue(repeated.bind("SYNTHESIS", inputs, BASELINE));
+        assertTrue(repeated.comparisonReminder().contains("请用独立验证核对同源质疑的结论"));
+        assertEquals(2, map(repeated.comparison(), "sourceSummary").get("baselineReferences"));
+        assertEquals(List.of("S1"), repeated.comparison().get("citedSources"));
+    }
+
+    @Test
+    void identicalContentUnderTwoPathsSharesOneContentCountButRequiresSeparateReads() {
+        var proposals = proposals();
+        var reads = obj("copy.txt", obj("sha256", SHA), "sample.txt", obj("sha256", SHA));
+        map(proposals.getFirst(), "roundtable").put("fileReads", reads);
+        var inputs = withCritiques(proposals);
+        var review = map(inputs.get(3), "roundtable");
+        review.put("assessments", List.of(opinion("P1", "核对副本", "S2"), opinion("P3", "核对原件", "S3")));
+        review.put("fileReads", obj("sample.txt", obj("sha256", SHA, "receiptDigest", RetrievalLedger.digest("sample"))));
+        var identical = new RoundtableHandoff(READ, 5);
+        assertTrue(identical.bind("SYNTHESIS", inputs, BASELINE));
+        assertTrue(identical.pending().contains("请用独立验证核对同源质疑的结论"));
+        map(inputs.get(5), "roundtable").put("assessments", List.of(opinion("P3", "查看改前命令", "S1")));
+        var handoff = new RoundtableHandoff(READ, 5);
+        assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
+        var index = handoff.comparison();
+        assertEquals(List.of("S2", "S3", "S1"), index.get("citedSources"));
+        assertEquals(obj("baselineReferences", 1, "fileReferences", 2, "confirmedFileReferences", 1,
+            "distinctFileContents", 1), index.get("sourceSummary"));
+        var entries = objects(index.get("entries"));
+        assertEquals("FILE_UNCONFIRMED", entries.getFirst().get("basis"));
+        assertEquals("FILE_READ", entries.get(6).get("basis"));
+        assertEquals("BASELINE", entries.getLast().get("basis"));
+        assertFalse(handoff.pending().contains("请用独立验证核对同源质疑的结论"));
+    }
+
+    @Test
+    void implementationRechecksTheOriginalReadReceiptBeforeApplyingItsOwnScope() {
+        var inputs = comparisonInputs();
+        var receipt = obj("sha256", SHA, "receiptDigest", RetrievalLedger.digest("原回执"));
+        map(inputs.get(3), "roundtable").put("fileReads", obj("sample.txt", receipt));
+        var handoff = new RoundtableHandoff(READ, 5);
+        assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
+        var summary = evidence("S", "SYNTHESIS", handoff);
+        map(summary, "roundtable").put("comparison", handoff.comparison());
+        inputs.add(summary);
+        var restricted = new RoundtableHandoff(Map.of(), 5);
+        assertTrue(restricted.bind("IMPLEMENT", inputs, BASELINE));
+        assertFalse(restricted.comparison().containsKey("sourceSummary"));
+        assertFalse(restricted.comparison().toString().contains("basis"));
+        assertFalse(restricted.materials().toString().contains("FILE_READ"));
+        assertFalse(restricted.materials().toString().contains("receiptDigest"));
+        assertFalse(restricted.comparisonReminder().contains("文件引用"));
+        receipt.put("receiptDigest", RetrievalLedger.digest("后来读取同一文件"));
+        assertFalse(new RoundtableHandoff(Map.of(), 5).bind("IMPLEMENT", inputs, BASELINE));
+        receipt.put("receiptDigest", RetrievalLedger.digest("原回执"));
+        receipt.put("sha256", RetrievalLedger.digest("其他内容"));
+        assertFalse(new RoundtableHandoff(READ, 5).bind("IMPLEMENT", inputs, BASELINE));
+    }
+
+    @Test
     void implementationRebuildsTheSynthesisIndexBeforeApplyingCurrentReadScope() {
         for (boolean readable : List.of(true, false)) {
             var inputs = comparisonInputs();
-            var handoff = new RoundtableHandoff(readable ? READ : Map.of(), true);
+            var handoff = new RoundtableHandoff(readable ? READ : Map.of(), 4);
             assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
             var synthesis = evidence("S", "SYNTHESIS", handoff);
             var completion = new RoundtableCompletion("SYNTHESIS", handoff, 0);
@@ -131,7 +262,7 @@ class RoundtableHandoffTest {
             assertEquals(readable, index.containsKey("references"));
             assertEquals(readable, index.toString().contains("S2"));
             inputs.add(synthesis);
-            var implement = new RoundtableHandoff(readable ? Map.of() : READ, true);
+            var implement = new RoundtableHandoff(readable ? Map.of() : READ, 4);
             assertTrue(implement.bind("IMPLEMENT", inputs, BASELINE));
             var check = objects(implement.materials().getFirst().get("crossChecks")).getFirst();
             assertEquals(!readable, check.containsKey("source"));
@@ -139,7 +270,7 @@ class RoundtableHandoffTest {
             assertEquals("适用范围过窄", check.get("test"));
             assertEquals(!readable, implement.comparisonReminder().contains("S2"));
             objects(map(inputs.get(3), "roundtable").get("assessments")).getFirst().put("test", "替换原意见");
-            assertFalse(new RoundtableHandoff(READ, true).bind("IMPLEMENT", inputs, BASELINE));
+            assertFalse(new RoundtableHandoff(READ, 4).bind("IMPLEMENT", inputs, BASELINE));
         }
     }
 
@@ -152,12 +283,12 @@ class RoundtableHandoffTest {
         var opinion = opinion("P1", "复算\n\u001f", "S1");
         opinion.put("quote", phrase);
         map(inputs.get(3), "roundtable").put("assessments", List.of(opinion));
-        var comparison = new RoundtableHandoff(READ, true);
+        var comparison = new RoundtableHandoff(READ, 4);
         assertTrue(comparison.bind("SYNTHESIS", inputs, BASELINE));
         var entry = objects(comparison.comparison().get("entries")).getFirst();
         assertEquals(RetrievalLedger.digest("4:新🌱枝复算\n\u001f"), entry.get("opinionSha256"));
         opinion.put("quote", phrase + "不");
-        assertFalse(new RoundtableHandoff(READ, true).bind("SYNTHESIS", inputs, BASELINE));
+        assertFalse(new RoundtableHandoff(READ, 4).bind("SYNTHESIS", inputs, BASELINE));
     }
 
     @Test
@@ -166,17 +297,17 @@ class RoundtableHandoffTest {
             var inputs = comparisonInputs();
             var entry = objects(map(inputs.get(3), "roundtable").get("assessments")).getFirst();
             entry.put(key, "source".equals(key) ? "S9" : "");
-            assertFalse(new RoundtableHandoff(READ, true).bind("SYNTHESIS", inputs, BASELINE), key);
+            assertFalse(new RoundtableHandoff(READ, 4).bind("SYNTHESIS", inputs, BASELINE), key);
         }
         var inputs = comparisonInputs();
         var critique = map(inputs.get(3), "roundtable");
         var first = objects(critique.get("assessments")).getFirst();
         first.put("quote", "原文P2");
-        assertFalse(new RoundtableHandoff(READ, true).bind("SYNTHESIS", inputs, BASELINE));
+        assertFalse(new RoundtableHandoff(READ, 4).bind("SYNTHESIS", inputs, BASELINE));
         first.put("quote", "原文P1");
         critique.put("unresolvedDraft", obj("assessments", critique.get("assessments")));
-        assertFalse(new RoundtableHandoff(READ, true).bind("SYNTHESIS", inputs, BASELINE));
-        assertFalse(new RoundtableHandoff(READ, true).bind("PROPOSAL", List.of(), List.of(BASELINE.getFirst(), BASELINE.getFirst())));
+        assertFalse(new RoundtableHandoff(READ, 4).bind("SYNTHESIS", inputs, BASELINE));
+        assertFalse(new RoundtableHandoff(READ, 4).bind("PROPOSAL", List.of(), List.of(BASELINE.getFirst(), BASELINE.getFirst())));
     }
 
     @Test

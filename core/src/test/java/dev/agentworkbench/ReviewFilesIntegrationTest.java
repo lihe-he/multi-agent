@@ -343,6 +343,18 @@ class ReviewFilesIntegrationTest {
             var tools = objects(payload.get("tools"));
             if (completed.size() == EDIT_STEPS.size()) {
                 assertTrue(tools.isEmpty());
+                var handoff = messages.getLast();
+                assertEquals("user", handoff.get("role"));
+                var lines = str(handoff, "content").lines().toList();
+                assertTrue(lines.getLast().contains("新版验证尚未开始"));
+                var expected = new ArrayList<Map<String, Object>>();
+                for (int i = 0; i < completed.size(); i++) {
+                    var step = EDIT_STEPS.get(i);
+                    var receipt = mapper.readTree(str(completed.get(i), "content"));
+                    expected.add(obj("tool", step.get("tool"), "path", step.get("path"),
+                        "fileOperationId", receipt.get("sourceOperationId").asText()));
+                }
+                assertEquals(expected, mapper.readValue(lines.get(1), new TypeReference<List<Map<String, Object>>>() { }));
                 return answer("Change saved. Platform check pending.");
             }
             var step = EDIT_STEPS.get(completed.size());

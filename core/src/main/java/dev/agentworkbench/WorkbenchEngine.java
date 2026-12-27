@@ -2264,14 +2264,15 @@ public class WorkbenchEngine {
             var baseline = baselineChecks(task, run, allEvidence);
             if (!baseline.isEmpty()) {
                 text.append("\n本次输入版本的必要检查基线：\n").append(promptJson(baseline, redact));
-                text.append("\n先核对基线输出中的实际结果，再在授权范围内确认期望。引用证据编号并保留原始状态，区分修改前的事实、期望和修改后的复验结果。正文与结构化字段须一致。\n");
+                text.append("\n基线 id 只对应修改前的命令和结果。引用文件时用原路径，引用副任务时用等待回执的 evidenceId。")
+                    .append("先核对实际输出，再在授权范围内确认期望。区分修改前的事实、期望和修改后的复验结果。正文与结构化字段须一致。\n");
             }
             RoundtableHandoff handoff = null;
             if (CollaborationPolicy.fixedRoundtableHandoff(task)) {
                 if (ROUNDTABLE_STAGES.contains(kind)) {
                     evidence = roundtableInputs(task, stage, str(run, "inputVersion"), evidence);
                     if (CollaborationPolicy.structuredRoundtable(task) && "API".equals(run.get("engine"))) {
-                        handoff = new RoundtableHandoff(map(run, "permissions"), Integer.valueOf(4).equals(task.get("roundtableHandoffVersion")));
+                        handoff = new RoundtableHandoff(map(run, "permissions"), num(task, "roundtableHandoffVersion", 0));
                         var allChecks = handoff.sourceAccess() ? baseline
                             : verifiedBaselineChecks(task, str(run, "inputVersion"), allEvidence);
                         if (!RoundtableFileReads.originalsMatch(store, runtime, str(task, "workspace"), str(run, "inputVersion"), evidence)) {

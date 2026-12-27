@@ -33,9 +33,13 @@ export interface RoundtableOpinions {
 export interface RoundtableComparison {
   entries: {
     proposal: string; critique: string; state: 'FINAL' | 'DRAFT' | 'MISSING'; source?: string; opinionSha256?: string;
+    basis?: 'BASELINE' | 'FILE_READ' | 'FILE_UNCONFIRMED'; readReceiptDigest?: string;
   }[];
   references?: number;
   citedSources?: string[];
+  sourceSummary?: {
+    baselineReferences: number; fileReferences: number; confirmedFileReferences: number; distinctFileContents: number;
+  };
 }
 export interface RoundtableRecord extends RoundtableOpinions {
   schemaVersion: 1;
@@ -44,6 +48,7 @@ export interface RoundtableRecord extends RoundtableOpinions {
   independentSupportStatus: 'UNVERIFIED';
   comparison?: RoundtableComparison;
   sourceAccess?: boolean;
+  fileReads?: Record<string, { fileOperationId: string; modelRequestId: string; sha256: string; receiptDigest: string }>;
   correction?: { requested: string[]; format?: 'FIELDS' | 'FULL' | 'INVALID'; textLimits?: Record<string, number> };
   retainedInitialAnswer?: boolean;
   paragraphCheck?: { limit: number; initialLongest?: number; finalLongest?: number };
@@ -78,6 +83,7 @@ export interface WriterReport {
 }
 export interface Task {
   id: string; projectId: string; sessionId?: string; title: string; goal: string; mode: string; modeReason?: string;
+  roundtableHandoffVersion?: number;
   roundtableParagraphLimit?: number;
   state: string; outcome?: string; createdAt?: string; updatedAt?: string; routeId?: string;
   routeSnapshot?: Route;

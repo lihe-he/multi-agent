@@ -89,27 +89,64 @@ final class RoundtableCompletion {
         return rules + "本轮只读。建议尚未运行，推演只写预期，声称已验证须有同版执行回执。\n";
     }
 
+    private String proposalInstructions() {
+        if (handoff.trackSourceReceipts()) {
+            return "按目标指定的格式独立提案。说明用三句：第一句写修改后的完整表达式，含各分支条件和计算式。"
+                + "第二句写来源及改前错误。第三句列两项预期不同的输入及其代入新表达式的预测。"
+                + "涉及边界时取边界值和越界后的第一项，核对条件和计算起点。\n";
+        }
+        return "按目标指定的格式独立提交提案。若指定 JSON，整个回复只含用户要求的一个 JSON 对象。"
+            + "在指定的分析字段内先写完整改法，包含所有分支，再引用原始依据。涉及边界时，取边界值和越界后的第一项，分支条件和计算起点都要核对。"
+            + "对每项先从源码抄出原式，逐步代入，再按规则算预期，核对改法。只陈述有原始依据的结果。\n";
+    }
+
+    private String critiqueInstructions() {
+        if (handoff.trackSourceReceipts()) {
+            return """
+                answer 按用户指定字段填写，纯文本任务用字符串。说明写两句：哪些 P 共用哪些 S、同源只计一次；哪项改法有遗漏或矛盾。
+                quote 逐字复制对应提案 output 中的改法。source 填直接依据的 S 编号，须列有该提案。BASELINE 只记录改前执行，文件按 FILE 的 path 选择。缺证填 UNKNOWN。
+                三项 test 分别检验同一输入，优先取越过边界后的第一项。每项写清规则预期、提案原式代入过程、预测、是否相符。
+                若提案只改条件，先代入源码中保留的计算式，再核对提案声称的数值。缺少分支时注明假设和遗漏。不要把自己的修正当成原提案。
+                """;
+        }
+        return """
+            answer 按用户指定字段填写，纯文本任务用字符串。共用来源及其对独立证据数量的影响须写在 answer 的分析字段内，再写主要分歧。
+            每项 quote 从对应提案 output 逐字复制一小段建议，保留标点和空格。source 只填一个 S 编号，须列有该提案。缺证填 UNKNOWN。
+            在 test 中针对这份提案改法举反例。先从原始资料独立计算预期，再将同一输入代入提案。若提案只改条件，须代入沿用原式的分支。写清哪个分支成立或仍有错，缺少改法时说明后果。核实原式时从源码代入，逐步复算各方给出的数值。
+            """;
+    }
+
+    private String synthesisInstructions() {
+        if (handoff.trackSourceReceipts()) {
+            return """
+                answer 按用户指定字段填写，纯文本任务用字符串。说明写两句：采用的完整改法和依据；仍有争议或遗漏的提案。
+                逐项读 crossChecks。每条 reason 写明该 C 对哪个 P 的主张、复算及采纳或驳回原因。检查仅改条件时保留的原式，指出质疑者替提案补出的假设。保留少数异议。
+                recommendation 给出所有分支和依据。counterexample 用“若输入…实际结果偏离…，则推翻…”给出判错条件。unknowns 列出尚未执行的检查和验证方法。原件已明确的事实无需再假设。
+                """;
+        }
+        return """
+            answer 严格按用户指定字段填写，纯文本任务用字符串。在说明中点名存在分歧、缺少具体改法或依据不足的提案。
+            逐份查看 P1、P2、P3 的 output 及其 crossChecks。将同一输入的各方说法与原式、规则逐项对照。各 C 编号的 reason 写明针对哪个 P 编号、复算过程及采纳或驳回原因。保留少数异议和待核实意见。
+            recommendation 写完整分支及依据。counterexample 直接检验你推荐的新方案，列出可能出错的输入、建议式代入过程、预期及可推翻建议的实际结果。涉及边界时须检验越界后的分支。unknowns 写待执行的验证或待确认的偏好。
+            """;
+    }
+
     private String comparisonInstructions() {
         String rules = switch (phase) {
-            case "PROPOSAL" -> "按目标指定的格式独立提交提案。若指定 JSON，整个回复只含用户要求的一个 JSON 对象。"
-                + "在指定的分析字段内先写完整改法，包含所有分支，再引用原始依据。涉及边界时，取边界值和越界后的第一项，分支条件和计算起点都要核对。"
-                + "对每项先从源码抄出原式，逐步代入，再按规则算预期，核对改法。只陈述有原始依据的结果。\n";
+            case "PROPOSAL" -> proposalInstructions();
             case "CRITIQUE" -> handoff.sharedSourceReminder() + """
                 交回一个 JSON 对象，格式为 {"answer":{},"roundtable":"CRITIQUE","assessments":[{"proposal":"P1","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P2","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P3","quote":"短引","test":"检验","source":"UNKNOWN"}]}。
-                answer 按用户指定字段填写，纯文本任务用字符串。共用来源及其对独立证据数量的影响须写在 answer 的分析字段内，再写主要分歧。
-                每项 quote 从对应提案 output 逐字复制一小段建议，保留标点和空格。source 只填一个 S 编号，须列有该提案。缺证填 UNKNOWN。
-                在 test 中针对这份提案改法举反例。先从原始资料独立计算预期，再将同一输入代入提案。若提案只改条件，须代入沿用原式的分支。写清哪个分支成立或仍有错，缺少改法时说明后果。核实原式时从源码代入，逐步复算各方给出的数值。
-                """;
+                """ + critiqueInstructions();
             case "SYNTHESIS" -> """
                 交回一个 JSON 对象，格式为 {"answer":{},"roundtable":"SYNTHESIS","decisions":[{"critique":"C1","reason":"理由"},{"critique":"C2","reason":"理由"},{"critique":"C3","reason":"理由"}],"recommendation":"建议","counterexample":"反证","unknowns":"未知"}。
-                answer 严格按用户指定字段填写，纯文本任务用字符串。在说明中点名存在分歧、缺少具体改法或依据不足的提案。
-                逐份查看 P1、P2、P3 的 output 及其 crossChecks。将同一输入的各方说法与原式、规则逐项对照。各 C 编号的 reason 写明针对哪个 P 编号、复算过程及采纳或驳回原因。保留少数异议和待核实意见。
-                recommendation 写完整分支及依据。counterexample 直接检验你推荐的新方案，列出可能出错的输入、建议式代入过程、预期及可推翻建议的实际结果。涉及边界时须检验越界后的分支。unknowns 写待执行的验证或待确认的偏好。
-                """;
+                """ + synthesisInstructions();
             default -> "";
         };
         if (paragraphLimit > 0) {
             rules += "正文每段最多 " + paragraphLimit + " 字，含空格和标点。JSON 的文本值分别计长，逐项意见写入对应字段。\n";
+            if (handoff.trackSourceReceipts() && paragraphLimit >= 30) {
+                rules += "说明尽量在 " + (paragraphLimit * 2 / 3) + " 字内写完，省去已有数值字段和逐项意见的重复内容。\n";
+            }
         }
         rules += "本轮只读，建议尚待执行。原程序的实际结果只取修改前的事实。若目标指定 JSON 字段，按要求的顺序和类型先写事实，再在指定文本字段内写结论。\n";
         if ("PROPOSAL".equals(phase)) {

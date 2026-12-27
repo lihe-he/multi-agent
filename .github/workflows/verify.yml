@@ -73,6 +73,31 @@ jobs:
         run: |
           mkdir -p .runtime
           mvn -B -ntp -f core/pom.xml verify 2>&1 | tee .runtime/maven-verify.log
+      - name: Identify failed core tests
+        if: failure()
+        shell: python
+        run: |
+          import re
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          # Limit public annotations to Java identifiers. Full reports stay in the evidence artifact.
+          failures = set()
+          for report in sorted(Path('core/target/surefire-reports').glob('TEST-*.xml')):
+              try:
+                  suite = ET.parse(report).getroot()
+              except (ET.ParseError, OSError):
+                  print('::warning::Incomplete Surefire report. Check the Maven log in the evidence artifact.')
+                  continue
+              for case in suite.findall('testcase'):
+                  if case.find('failure') is None and case.find('error') is None:
+                      continue
+                  name = case.get('classname', '')
+                  method = re.match(r'[A-Za-z_$][A-Za-z0-9_$]*', case.get('name', ''))
+                  if re.fullmatch(r'dev[.]agentworkbench[.][A-Za-z0-9_.$]+', name) and method:
+                      failures.add(f'{name}#{method.group()}')
+          for name in sorted(failures):
+              print(f'::error title=Core test failed::{name}')
       - name: Packaged Java compiler runtime lifecycle guards
         run: node --test tools/packaged-java-runtime.test.mjs
       - name: Web dependency install

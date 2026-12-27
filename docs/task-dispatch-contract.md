@@ -62,7 +62,7 @@ API Worker 取得本轮模型容量后，在请求序列化和计费前读取最
 
 ## 圆桌阶段交接
 
-alpha.95 起，新建的固定 API 圆桌保存 `roundtableHandoffVersion=4`。原生 CLI 圆桌使用版本 2。根派发动作的授权快照和待发修复摘要均包含该版本。历史任务沿用创建时的交接方式，包括版本 3、版本 2 和缺少该字段的任务。自定义 Workflow 按流程定义传递材料。
+alpha.99 起，新建的固定 API 圆桌保存 `roundtableHandoffVersion=5`。原生 CLI 圆桌使用版本 2。根派发动作的授权快照和待发修复摘要均包含该版本。历史任务沿用创建时的交接方式，包括版本 4、版本 3、版本 2 和缺少该字段的任务。自定义 Workflow 按流程定义传递材料。
 
 | 阶段 | 可见的阶段成果 | 团队消息 |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ alpha.95 起，新建的固定 API 圆桌保存 `roundtableHandoffVersion=4`。�
 
 ### 逐项质疑与来源
 
-版本 3 和 4 将用户正文放在 `evidence.output`，将引用、待核实事项和补证记录放在 `evidence.roundtable`。讨论记录的 `schemaVersion` 为 1。提案仍按用户的格式作答。质疑和汇总交回单个 JSON 对象，`answer` 为用户所需的字符串或对象。缺少对应 `roundtable` 标记或 JSON 无法解析时保留原答复，便于核对格式和缺项。
+版本 3 至 5 将用户正文放在 `evidence.output`，将引用、待核实事项和补证记录放在 `evidence.roundtable`。讨论记录的 `schemaVersion` 为 1。提案仍按用户的格式作答。质疑和汇总交回单个 JSON 对象，`answer` 为用户所需的字符串或对象。缺少对应 `roundtable` 标记或 JSON 无法解析时保留原答复，便于核对格式和缺项。
 
 | 阶段 | 逐项回应 | 核对方式 |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ alpha.95 起，新建的固定 API 圆桌保存 `roundtableHandoffVersion=4`。�
 
 ### 按提案核对质疑
 
-交接版本 4 将三份质疑各自的 `assessments` 按提案归并。汇总者在每份提案的 `crossChecks` 下依次看到 C1、C2、C3 的短引与检验。实施者可直接对照提案原文，省略重复短引。质疑者的正文、初稿、末稿和请求编号保存在各自原件中。汇总与实施均能看到尚未解决的意见。
+交接版本 4 和 5 将三份质疑各自的 `assessments` 按提案归并。汇总者在每份提案的 `crossChecks` 下依次看到 C1、C2、C3 的短引与检验。实施者可直接对照提案原文，省略重复短引。质疑者的正文、初稿、末稿和请求编号保存在各自原件中。汇总与实施均能看到尚未解决的意见。
 
 | 状态 | 依据 | 计入末稿引用数的条件 |
 | --- | --- | --- |
@@ -110,6 +110,22 @@ alpha.95 起，新建的固定 API 圆桌保存 `roundtableHandoffVersion=4`。�
 汇总记录的 `comparison.entries` 按 P1 到 P3、每份提案内按 C1 到 C3 保存九个位置。有效意见的 `opinionSha256` 对“短引的 UTF-16 单元数、英文冒号、短引、检验正文”拼接后的 UTF-8 字节计算。来源可见时，`references` 仅计已标明原件的末稿引用，`citedSources` 按首次出现保留不同的来源编号，`UNKNOWN` 单独显示。九次引用可以只指向一份原件。平台将独立支持度保留为 `UNVERIFIED`。
 
 实施前按汇总者当时的读取权限重建九项索引，复核六份原件、相应版本、逐字短引、检验与来源。重复归属、原件错配或索引不符时进入 `WAITING_INPUT`。实施者实际收到的来源字段按自己的权限生成。任务详情的「验证与审查」可展开汇总中的「按提案对照质疑」。原件失效或摘要核对失败时，面板给出提示，仍可查看历史原文。
+
+### 核对质疑者的读取回执
+
+交接版本 5 在接收者有来源读取权限时，按原件类型和质疑者本轮的读取记录生成 `basis`。提案者和质疑者各有自己的读文件操作。引用的编号须属于该提案收到的基线或完整读过的文件。
+
+| 核对结果 | 可追溯的事实 |
+| --- | --- |
+| `BASELINE` | 修改前在当前输入版本运行的命令及结果 |
+| `FILE_READ` | 质疑者本轮完整读取了同路径、同内容的文件。`readReceiptDigest` 对应其 `fileReads` 中的原回执摘要 |
+| `FILE_UNCONFIRMED` | 提案有文件来源，质疑者缺少该路径的同版完整读取回执。末稿的相应意见进入待办 |
+
+`comparison.sourceSummary` 统计有编号的末稿引用。`baselineReferences` 与 `fileReferences` 之和等于 `references`。`confirmedFileReferences` 是有质疑者同版完整读取回执的文件引用次数，`distinctFileContents` 按内容 SHA-256 归并所有被引用文件。同版同路径的多次读取分别有回执，同内容的另一条路径仍需单独查证。`UNKNOWN` 和初稿意见留在逐项记录中。
+
+多条有编号的引用都来自同一条命令结果，或都指向一种文件内容时，平台在汇总待办中要求独立验证。即便模型宣称意见一致，读取回执也只证明读取行为。交付仍要经过实际验证和独立审查。原读取回执损坏、被替换或版本不匹配时，核心会阻止后续交接。页面停止显示无法复核的对照，保留原答复。接收者只有局部读取权限时，交接索引省去来源、摘要和统计，平台按接收者权限重建来源待办。
+
+交叉质疑按提案逐条对照，汇总按原件归并并保留异议。设计参考 AutoGen 的分轮提案和汇总、Open Deep Research 的来源去重、Ragas 的逐条主张核对。[AutoGen](https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/python/docs/src/user-guide/core-user-guide/design-patterns/multi-agent-debate.ipynb) [Open Deep Research](https://github.com/langchain-ai/open_deep_research/blob/1b7d2e80db9faa586165c60e09096dbbfd483a64/src/open_deep_research/utils.py#L70-L83) [Ragas](https://github.com/vibrantlabsai/ragas/blob/8c63f10d500c44efbf24fdb9e2920de2104c321c/src/ragas/metrics/_faithfulness.py#L34-L80)
 
 ### 圆桌按缺项补答
 

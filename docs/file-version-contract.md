@@ -52,6 +52,8 @@ alpha.96 起，`content` 须是可编码为 UTF-8 的完整字符串。清空文
 
 阶段证据的 `editStepReceipts` 按顺序保存步号、工具、路径、模型请求编号、工具调用编号、文件操作编号、原请求摘要 `modelRequestDigest` 和日志摘要 `receiptDigest`。核心核对同一 Worker 租约、请求序号、实际读取版本、写入字节摘要及前后工作区清单。进入验收时再核对有效实施、修复原件及最后交付版本。原始请求或日志缺失、摘要不符时，人工验收返回 409。任务详情可展开「文件步骤回执」逐项查看。
 
+alpha.99 起，最后一步确认后，API 实施者会收到本轮各步的工具、路径和 `fileOperationId`。实施者据此交接实际改动，注明待平台验证。基线编号只指向修改前的命令，主调查的子任务依据取自等待回执的 `evidenceId`。交付时可按答复和命令的时间顺序核实验证声明。[验证时间线](task-dispatch-contract.md)
+
 ## 查询、来源与完整导出
 
 认证接口 `GET /api/tasks/{taskId}/file-tool-operations?limit=30&before=&state=` 返回本任务根现场及同任务所有 AgentRun 现场的四种文件工具记录。单页最多 100 条。历史按原 SQLite entities rowid、受限工具序号与 UUID 排序；游标使用完整长整数，稳定分页不依赖可变更新时间。

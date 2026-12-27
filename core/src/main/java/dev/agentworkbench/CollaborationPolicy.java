@@ -65,7 +65,7 @@ public final class CollaborationPolicy {
 
     static boolean structuredRoundtable(Map<String, Object> task) {
         Object version = task.get("roundtableHandoffVersion");
-        return Integer.valueOf(3).equals(version) || Integer.valueOf(4).equals(version);
+        return version instanceof Integer number && number >= 3 && number <= RoundtableHandoff.CURRENT_VERSION;
     }
 
     /**

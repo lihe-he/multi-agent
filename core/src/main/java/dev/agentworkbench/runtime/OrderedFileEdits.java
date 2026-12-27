@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +20,7 @@ final class OrderedFileEdits {
     private final List<Map<String, Object>> steps;
     private final Map<String, String> readVersions = new HashMap<>();
     private final ObjectReader arguments;
-    private int completed;
+    private final List<Map<String, Object>> receipts = new ArrayList<>();
 
     OrderedFileEdits(List<Map<String, Object>> steps, ObjectMapper mapper) {
         this.steps = List.copyOf(steps);
@@ -28,12 +29,14 @@ final class OrderedFileEdits {
             .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     }
 
-    boolean finished() { return completed == steps.size(); }
+    boolean finished() { return receipts.size() == steps.size(); }
+
+    List<Map<String, Object>> receipts() { return List.copyOf(receipts); }
 
     String expected() {
         if (finished()) return "文件步骤已完成，只能交接改动和待验证项";
-        var step = steps.get(completed);
-        return "文件步骤 " + (completed + 1) + "/" + steps.size() + " 需要单独调用 " + str(step, "tool") + "，路径为 " + str(step, "path");
+        var step = steps.get(receipts.size());
+        return "文件步骤 " + (receipts.size() + 1) + "/" + steps.size() + " 需要单独调用 " + str(step, "tool") + "，路径为 " + str(step, "path");
     }
 
     /**
@@ -41,7 +44,7 @@ final class OrderedFileEdits {
      */
     List<Map<String, Object>> definitions(List<Map<String, Object>> available) {
         if (finished()) return List.of();
-        var step = steps.get(completed);
+        var step = steps.get(receipts.size());
         String path = str(step, "path"), tool = str(step, "tool");
         var function = available.stream().map(item -> map(item, "function"))
             .filter(item -> tool.equals(item.get("name"))).findFirst().orElse(null);
@@ -56,7 +59,7 @@ final class OrderedFileEdits {
             fields.put("content", properties.get("content"));
             fields.put("expectedVersion", obj("type", "string", "enum", List.of(version)));
         }
-        String description = "文件步骤 " + (completed + 1) + "/" + steps.size()
+        String description = "文件步骤 " + (receipts.size() + 1) + "/" + steps.size()
             + ("write_file".equals(tool) ? "。提交有实际改动的完整内容，照抄该文件本轮读取版本。" : "。读取完整文本和版本。");
         var parameters = obj("type", "object", "properties", fields, "required", List.copyOf(fields.keySet()), "additionalProperties", false);
         return List.of(obj("type", "function", "function", obj("name", tool, "description", description, "parameters", parameters)));
@@ -69,7 +72,7 @@ final class OrderedFileEdits {
         if (finished()) return calls.isEmpty();
         if (calls.size() != 1) return false;
         var function = map(calls.getFirst(), "function");
-        var step = steps.get(completed);
+        var step = steps.get(receipts.size());
         if (!step.get("tool").equals(function.get("name"))) return false;
         try {
             Map<String, Object> args = arguments.readValue(str(function, "arguments"));
@@ -86,7 +89,7 @@ final class OrderedFileEdits {
 
     boolean confirm(Map<String, Object> entry) {
         if (finished() || entry == null || !"CONFIRMED".equals(entry.get("state"))) return false;
-        var step = steps.get(completed);
+        var step = steps.get(receipts.size());
         var receipt = map(entry, "fileReceipt");
         String path = str(step, "path");
         if (!step.get("tool").equals(entry.get("tool")) || !path.equals(entry.get("path")) || !path.equals(receipt.get("path"))
@@ -96,7 +99,7 @@ final class OrderedFileEdits {
             readVersions.put(path, str(receipt, "readVersion"));
         } else if (!path.equals(receipt.get("written")) || !Boolean.FALSE.equals(receipt.get("created"))
                 || !str(receipt, "expectedReadVersion").equals(readVersions.get(path))) return false;
-        completed++;
+        receipts.add(obj("tool", step.get("tool"), "path", path, "fileOperationId", entry.get("id")));
         return true;
     }
 }
