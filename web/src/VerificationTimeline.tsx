@@ -30,6 +30,12 @@ function matchesTiming(check: PlatformCheckTime, writer: Evidence, original: Evi
   return check.timing === 'AFTER' && checked > reported && items.indexOf(original) > items.indexOf(writer);
 }
 
+export function sameEvidenceExecution(left: Evidence | Task, right: Evidence) {
+  return typeof left.taskExecutionId === 'string' && !!left.taskExecutionId.trim() && left.taskExecutionId === right.taskExecutionId
+    && typeof left.dispatchActionId === 'string' && !!left.dispatchActionId.trim() && left.dispatchActionId === right.dispatchActionId
+    && left.workspaceWriteLeaseId === right.workspaceWriteLeaseId;
+}
+
 function PlatformCheck({ check, writer, task }: { check: PlatformCheckTime; writer: Evidence; task: Task }) {
   const items = task.evidence || [];
   const matches = items.filter(item => item.id === check.evidenceId);
@@ -39,9 +45,7 @@ function PlatformCheck({ check, writer, task }: { check: PlatformCheckTime; writ
   }
   if (matches.length !== 1 || original.kind !== 'VERIFICATION' || original.stage !== 'verify'
     || original.command !== check.command || !task.contract?.commands?.includes(check.command)
-    || !writer.taskExecutionId || writer.taskExecutionId !== original.taskExecutionId
-    || !writer.dispatchActionId || writer.dispatchActionId !== original.dispatchActionId
-    || writer.workspaceWriteLeaseId !== original.workspaceWriteLeaseId
+    || !sameEvidenceExecution(writer, original)
     || writer.version !== original.version || writer.version !== original.resultVersion
     || !check.checkedAt || check.checkedAt !== original.createdAt || !matchesTiming(check, writer, original, items)
     || check.status !== original.status

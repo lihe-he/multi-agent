@@ -67,6 +67,8 @@ export interface EditStepReceipt extends EditStep {
 }
 export interface Evidence {
   id: string; kind?: string; stage?: string; version?: string; command?: string;
+  environment?: { os: string; java: string; workspace: string };
+  independent?: boolean; handoffRestricted?: boolean;
   agentRunId?: string; inputVersion?: string;
   resultVersion?: string; taskExecutionId?: string; dispatchActionId?: string;
   exitCode?: number; output?: string; createdAt?: string; status?: string;
@@ -105,6 +107,10 @@ export interface Task {
   contract?: { scope?: string[]; acceptance?: string[]; commands?: string[]; reviewFiles?: string[]; editSteps?: EditStep[] };
   budget?: { maxCalls?: number; reserveCalls?: number; usedCalls?: number; committedCalls?: number; developmentAvailable?: number };
   repairRounds?: number;
+  repairReplan?: {
+    schemaVersion: 1; taskId: string; taskExecutionId: string; version: string; trigger: 'verify' | 'review';
+    createdAt: string; failureEvidenceIds: string[]; steps: string[];
+  };
   pendingRepair?: { stage: string; trigger: 'verify' | 'review'; inputVersion: string; repairEvidenceCount: number; inputDigest: string };
   evidenceCount?: number;
   mcpAuthorization?: { version?: number; bindings?: { serverId: string; serverName?: string; name: string; actionKey: string; fixedArguments: Record<string, unknown>; timeoutMs: number }[] };

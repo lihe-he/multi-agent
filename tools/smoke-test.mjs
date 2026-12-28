@@ -189,6 +189,12 @@ async function startFixture() {
         delayedRequests.push(pending); response.once('close', () => { pending.closedAt = new Date().toISOString(); });
         await delayedResponseGate; pending.releasedAt = new Date().toISOString();
       }
+      if (prompt.includes('SMOKE_REPLAN') && completedTools.length === 1 && (reviewing || stage === 'REPAIR')) {
+        assert.equal(JSON.parse(completedTools[0].content).content, 'hello agent\n');
+        const rejection = { approved: false, issues: [{ title: '文案尚未确认', severity: 'blocking', evidence: 'src/greeting.txt' }] };
+        reply(response, { content: reviewing ? JSON.stringify(rejection) : '没有新的文案依据，保留原文件。' });
+        return;
+      }
       if (completedTools.length === 0 && toolNames.includes('read_file')) {
         reply(response, { content: null, tool_calls: [tool('read_file', { path: 'src/greeting.txt' })] });
       } else if (writable && completedTools.length === 1) {
@@ -221,11 +227,11 @@ async function untilTask(id, states, timeout = taskWaitMs) {
   while (Date.now() < Math.max(deadline, settlementDeadline)) {
     task = (await request(`/tasks/${id}`)).data;
     if (states.includes(task.state)) {
-      if (task.state !== 'AWAITING_ACCEPTANCE' || task.taskExecution?.state === 'SUCCEEDED') return task;
+      const settled = { AWAITING_ACCEPTANCE: 'SUCCEEDED', WAITING_INPUT: 'WAITING_INPUT' }[task.state];
+      if (!settled || task.taskExecution?.state === settled) return task;
       // The final checkpoint and workspace release precede dispatch settlement.
       if (!settlementDeadline) settlementDeadline = Date.now() + 30_000;
-    }
-    if (['FAILED', 'UNKNOWN', 'WAITING_INPUT'].includes(task.state)) {
+    } else if (['FAILED', 'UNKNOWN', 'WAITING_INPUT'].includes(task.state)) {
       throw new Error(`Task ${id} stopped in ${task.state}: ${task.error || JSON.stringify(task.issues || [])}`);
     }
     await new Promise(resolve => setTimeout(resolve, 150));
@@ -1006,6 +1012,44 @@ try {
     assert.notEqual(replacement.id, created.id);
     assert.equal(replacement.state, 'DRAFT');
     assert.equal(calls.length, previousCalls);
+  });
+  await check('Three identical reviews produce one replan with original evidence and no extra model request', async () => {
+    const draft = { ...definition, title: 'SMOKE replan', goal: definition.goal + '\nSMOKE_REPLAN' };
+    const start = calls.length;
+    const created = (await request('/tasks', draft, { expected: [200, 201] })).data;
+    const endpoint = '/tasks/' + created.id;
+    await request(endpoint + '/approve', {});
+    const waiting = await untilTask(created.id, ['WAITING_INPUT'], collaborationWaitMs);
+    assert.equal(waiting.taskExecution.state, 'WAITING_INPUT');
+    const plan = waiting.repairReplan;
+    assert.equal(waiting.repairRounds, 2);
+    assert.equal(waiting.review.status, 'CHANGES_REQUESTED');
+    assert.equal(waiting.pendingRepair, undefined);
+    assert.equal(plan.schemaVersion, 1);
+    assert.equal(plan.trigger, 'review');
+    assert.equal(plan.taskId, created.id);
+    assert.equal(plan.taskExecutionId, waiting.taskExecutionId);
+    assert.equal(plan.version, waiting.version);
+    assert.equal(plan.steps.length, 3);
+    const reviews = waiting.evidence.filter(item => item.kind === 'REVIEW');
+    assert.equal(reviews.length, 3);
+    assert.equal(new Set(reviews.map(item => item.output)).size, 1);
+    assert.deepEqual(plan.failureEvidenceIds, reviews.map(item => item.id));
+    assert.equal(calls.length - start, waiting.budget.usedCalls);
+    assert.equal(calls.slice(start).filter(call => call.stage === 'REPAIR' && !call.completedTools).length, 2);
+    const summary = (await request('/state')).data.tasks.find(item => item.id === created.id);
+    assert.equal(summary.repairReplan, undefined);
+    await request(endpoint + '/accept', {}, { expected: 409 });
+    const archive = await deliveryArchive(created.id);
+    const json = name => JSON.parse(zipEntry(archive, name).toString('utf8'));
+    assert.deepEqual(json('task.json').repairReplan, plan);
+    const events = zipEntry(archive, 'events.jsonl').toString('utf8').trim().split('\n').map(line => JSON.parse(line));
+    assert.equal(events.filter(event => event.type === 'REPAIR_REPLAN').length, 1);
+    assert.equal(json('repository-integrations.json').candidates.length, 0);
+    assert.equal(json('model-requests.json').length, waiting.budget.usedCalls);
+    assert.equal(calls.length - start, waiting.budget.usedCalls);
+    assert.equal(git('status', '--porcelain'), '');
+    await writeFile(path.join(fixture, 'repair-replan.zip'), archive);
   });
   await check('Cancel an in-flight task and keep source intact', async () => {
     const start = calls.length;

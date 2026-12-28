@@ -80,6 +80,7 @@ public class WorkbenchController {
             Map<String, Object> value = taskSnapshot(task);
             value.remove("partialDelivery");
             value.remove("blockedDelivery");
+            value.remove("repairReplan");
             value.remove("evidence"); value.remove("context"); value.remove("profileSnapshot"); value.remove("routeSnapshot");
             if (value.containsKey("workflow")) { Map<String, Object> workflow = new java.util.LinkedHashMap<>(map(value, "workflow")); workflow.remove("dsl"); workflow.remove("bindings"); workflow.remove("agentDefinitions"); value.put("workflow", workflow); }
             value.remove("workflowHistory");

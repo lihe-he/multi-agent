@@ -1126,6 +1126,88 @@ class WorkbenchEngineTest {
         assertEquals("WAITING_INPUT", str(result, "state")); assertEquals(2, num(result, "repairRounds", -1));
         assertEquals("CHANGES_REQUESTED", str(map(result, "review"), "status"));
         assertEquals(3, objects(result.get("evidence")).stream().filter(item -> "REVIEW".equals(str(item, "kind"))).count());
+        assertFalse(result.containsKey("repairReplan"), "每次修复都产生了新的文件版本");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"verify", "review"})
+    void repeatedFailureReplansOnceWithoutSpendingMoreOrResettingRepairs(String trigger) throws Exception {
+        String taskId = str(task(16, 5), "id");
+        repeatFailedCheck(trigger);
+        engine.action(taskId, "approve", obj());
+        var waiting = await(taskId, Set.of("WAITING_INPUT", "FAILED", "UNKNOWN"));
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        assertEquals(2, waiting.get("repairRounds"));
+        assertFalse(waiting.containsKey("pendingRepair"));
+        var replan = map(waiting, "repairReplan");
+        assertEquals(trigger, replan.get("trigger"));
+        assertEquals(taskId, replan.get("taskId"));
+        assertEquals(waiting.get("version"), replan.get("version"));
+        assertEquals(waiting.get("taskExecutionId"), replan.get("taskExecutionId"));
+        assertEquals(3, strings(replan.get("steps")).size());
+        var failures = objects(waiting.get("evidence")).stream().filter(e -> trigger.equals(e.get("stage"))).toList();
+        assertEquals(3, failures.size());
+        assertEquals(failures.stream().map(e -> e.get("id")).toList(), replan.get("failureEvidenceIds"));
+        assertEquals("verify".equals(trigger) ? 4 : 7, map(waiting, "budget").get("usedCalls"));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "accept", obj())).status());
+        if ("verify".equals(trigger)) {
+            var paused = engine.action(taskId, "revalidate", obj());
+            assertEquals(replan, paused.get("repairReplan"));
+            engine.action(taskId, "resume", obj());
+            var retry = await(taskId, Set.of("WAITING_INPUT", "FAILED", "UNKNOWN"));
+            assertEquals("WAITING_INPUT", retry.get("state"));
+            assertEquals(map(waiting, "budget").get("usedCalls"), map(retry, "budget").get("usedCalls"));
+            assertEquals(2, retry.get("repairRounds"));
+            assertEquals(replan, retry.get("repairReplan"));
+        }
+        assertEquals(1, objects(store.events(taskId, 0, 1000).get("events")).stream()
+            .filter(event -> "REPAIR_REPLAN".equals(event.get("type"))).count());
+    }
+
+    @Test
+    void repeatedFailureRequiresMatchingOriginalReceiptsForEveryRequiredCommand() throws Exception {
+        repeatFailedCheck("verify");
+        var task = catalog.createTask(obj("projectId", project.get("id"), "title", "repeated failures", "goal", "check both samples",
+            "mode", "LEAD", "routeId", route.get("id"), "contract", obj("acceptance", List.of("both samples work"),
+                "commands", List.of("node verify.js", "node second.js")), "budget", obj("maxCalls", 16, "reserveCalls", 5)));
+        String taskId = str(task, "id");
+        engine.action(taskId, "approve", obj());
+        var waiting = await(taskId, Set.of("WAITING_INPUT", "FAILED", "UNKNOWN"));
+        assertEquals("WAITING_INPUT", waiting.get("state"));
+        var checks = objects(waiting.get("evidence")).stream().filter(e -> "verify".equals(e.get("stage"))).toList();
+        assertEquals(6, checks.size());
+        assertEquals(List.of(checks.get(0).get("id"), checks.get(2).get("id"), checks.get(4).get("id")),
+            map(waiting, "repairReplan").get("failureEvidenceIds"));
+        waiting.remove("repairReplan");
+        var changed = checks.get(3);
+        assertTrue(RepairReplan.propose(waiting, "verify", item -> item != changed).isEmpty());
+        for (var entry : obj("version", "v3", "resultVersion", "v3", "command", "node other.js", "exitCode", 2,
+                "output", "additional diagnostic", "environment", obj("java", "other"), "id", checks.getFirst().get("id"),
+                "taskExecutionId", "old", "dispatchActionId", "other", "workspaceWriteLeaseId", "other", "handoffRestricted", true).entrySet()) {
+            String key = entry.getKey();
+            boolean present = changed.containsKey(key);
+            var old = changed.put(key, entry.getValue());
+            assertTrue(RepairReplan.propose(waiting, "verify", item -> true).isEmpty(), key);
+            if (present) changed.put(key, old); else changed.remove(key);
+        }
+        assertFalse(RepairReplan.propose(waiting, "verify", item -> true).isEmpty());
+        waiting.put("invalidatedEvidence", List.of(changed.get("id")));
+        assertTrue(RepairReplan.propose(waiting, "verify", item -> true).isEmpty());
+    }
+
+    private void repeatFailedCheck(String trigger) throws Exception {
+        if ("verify".equals(trigger)) {
+            when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(ignored -> "version-1".equals(version.get())
+                ? success("baseline") : obj("status", "FAILED", "exitCode", 1, "output", "sample assertion failed"));
+        }
+        doAnswer(invocation -> {
+            BooleanSupplier acquire = invocation.getArgument(8);
+            assertTrue(acquire.getAsBoolean());
+            completeModelResponse(acquire);
+            String prompt = invocation.getArgument(3);
+            if (prompt.contains("kind=IMPLEMENT")) version.set("version-2");
+            return success(prompt.contains("kind=REVIEW") ? "{\"approved\":false,\"issues\":[]}" : "same files");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
     }
 
     private String roundtableTask() {

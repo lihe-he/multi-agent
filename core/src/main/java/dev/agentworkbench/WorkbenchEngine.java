@@ -920,14 +920,14 @@ public class WorkbenchEngine {
                     case "VERIFY" -> {
                         boolean passed = verification(taskId, stageId, false, control, repairAllowed);
                         if (!passed) {
-                            if (!repairAllowed) { waitInput(taskId, "必要验证仍有失败或不稳定结果，已达到两轮自动修复上限"); return; }
+                            if (!repairAllowed) { waitAfterRepairs(control, stageId, "必要验证仍有失败或不稳定结果，已达到两轮自动修复上限"); return; }
                             continue;
                         }
                     }
                     case "REVIEW" -> {
                         boolean approved = review(taskId, stageId, control, repairAllowed);
                         if (!approved) {
-                            if (!repairAllowed) { waitInput(taskId, "独立审查仍有阻断问题或审查结果无法解析，已达到两轮修复上限"); return; }
+                            if (!repairAllowed) { waitAfterRepairs(control, stageId, "独立审查仍有阻断问题或审查结果无法解析，已达到两轮修复上限"); return; }
                             continue;
                         }
                     }
@@ -1828,13 +1828,13 @@ public class WorkbenchEngine {
             // 完整历史已参与摘要核验。模型答复只从阶段交接进入提示，平台证据仅列本版检查和审查。
             String version = str(repair, "inputVersion");
             var checks = objects(details.get("evidence")).stream()
-                .filter(item -> currentRoundtableCheck(task, item, version)).toList();
+                .filter(item -> originalStageCheck(task, item, version)).toList();
             details.put("evidence", checks);
         }
         modelStage(str(task, "id"), stage, control, false, repairExtra(reason, details, false), () -> repairExtra(reason, details, true));
     }
 
-    private boolean currentRoundtableCheck(Map<String, Object> task, Map<String, Object> item, String version) {
+    private boolean originalStageCheck(Map<String, Object> task, Map<String, Object> item, String version) {
         if (!version.equals(item.get("version")) || !version.equals(item.get("resultVersion"))) return false;
         if ("VERIFICATION".equals(item.get("kind"))) {
             return "verify".equals(item.get("stage")) && Set.of("PASSED", "FAILED").contains(str(item, "status"))
@@ -2803,6 +2803,28 @@ public class WorkbenchEngine {
 
     private void resetRunningStages(Map<String, Object> task) {
         for (Map<String, Object> stage : objects(task.get("plan"))) { if (Set.of("RUNNING", "FAILED").contains(str(stage, "state"))) { stage.put("state", "PENDING"); } }
+    }
+
+    private void waitAfterRepairs(Control control, String stageId, String reason) {
+        synchronized (store) {
+            checkStopped(control);
+            String taskId = control.taskId;
+            var task = store.get("task", taskId);
+            var proposal = RepairReplan.propose(task, stageId, item -> "AGENT".equals(item.get("kind"))
+                ? originalWriterResult(task, item) : originalStageCheck(task, item, str(task, "version")));
+            if (proposal.isEmpty()) {
+                waitInput(taskId, reason);
+                return;
+            }
+            task.put("repairReplan", proposal);
+            task.put("state", "WAITING_INPUT");
+            task.put("error", reason);
+            task.put("updatedAt", now());
+            resetRunningStages(task);
+            store.commitRecords(Map.of("task", List.of(task)), taskId, List.of(
+                obj("type", "REPAIR_REPLAN", "message", "同一文件版本连续三次出现相同结果，已根据原证据重新规划，等待用户决定"),
+                obj("type", "NEEDS_ATTENTION", "message", reason)));
+        }
     }
 
     private void waitInput(String taskId, String reason) {

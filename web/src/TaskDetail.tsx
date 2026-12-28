@@ -20,6 +20,7 @@ import { RetrievalSelectionList } from './RetrievalSelection';
 import { RetrievalDiagnostics } from './RetrievalDiagnostics';
 import { RoundtableEvidence, roundtableTitle } from './RoundtableEvidence';
 import { VerificationTimeline, writerTitle } from './VerificationTimeline';
+import { RepairReplan } from './RepairReplan';
 import { EditReceipts, EditStepList } from './EditSteps';
 import './task-detail.css';
 import type { Evidence, Project, Route, RunEvent, Stage, Task } from './types';
@@ -166,6 +167,7 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
       onEvidence={id => { setEvidenceTarget(id); setTab('evidence'); }} onRequest={id => { setRequestFocus(id); setTab('requests'); }} />}
     {tab === 'overview' && <div className="detail-grid"><div className="detail-main">
       {task.state === 'CLOSED' && (task.outcome === 'PARTIAL' || task.outcome === 'BLOCKED') && <DeliveryRecord task={task} />}
+      <RepairReplan task={task} onEvidence={id => { setEvidenceTarget(id); setTab('evidence'); }} />
       <section className="card"><SectionHeading title="协作流程" subtitle={task.modeReason || '各阶段按依赖推进，验证与审查结果单独保存。'} /><div className="pipeline">{stages.length ? stages.map((stage, i) => <div className={`pipeline-step ${stage.state?.toLowerCase() || 'pending'}`} key={stage.id}><div className="stage-rail"><span>{['COMPLETED', 'SUCCEEDED'].includes(stage.state || '') ? <Check size={15} /> : String(i + 1).padStart(2, '0')}</span>{i < stages.length - 1 && <i />}</div><div className="stage-content"><div><h3>{stage.title || stage.id}</h3><Badge state={stage.state || 'PENDING'} /></div><p>{stage.role || 'Agent'}{stage.dependencies?.length ? <><span className="dot-sep">·</span>依赖 {stage.dependencies.join('、')}</> : <><span className="dot-sep">·</span>可独立开始</>}</p></div></div>) : <Empty icon={<GitBranch size={25} />} title="计划准备中" description="核心生成的执行阶段将在这里显示。" />}</div></section>
       <section className="card"><SectionHeading title="完成约定" subtitle="验证和独立审查始终以这份约定为准。" />
         <div className="contract-content">

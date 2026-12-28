@@ -86,6 +86,88 @@ const partialNotes = {
 
 const deliveryLabels = ['已确认事实', '失败尝试', '未解决问题', '现有成果', '恢复条件'];
 
+async function replanFixture(page: Page, trigger = 'verify') {
+  const { actions, task, details } = await fixture(page, 'WAITING_INPUT');
+  const version = 'version-2';
+  const taskExecutionId = 'current-attempt';
+  const review = trigger === 'review';
+  const ids = ['failed-1', 'failed-2', 'failed-3'];
+  const evidence = ids.map(id => ({
+    id, taskExecutionId, version, resultVersion: version, stage: trigger,
+    dispatchActionId: 'current-dispatch', workspaceWriteLeaseId: 'current-workspace',
+    environment: review ? undefined : { os: 'Windows 11', java: '21', workspace: task.workspace },
+    independent: review, inputVersion: review ? version : undefined,
+    kind: review ? 'REVIEW' : 'VERIFICATION', command: review ? '' : 'npm test',
+    status: review ? 'PASSED' : 'FAILED', exitCode: review ? 0 : 1,
+    output: review ? '{"approved":false,"issues":[]}' : 'expected 12, got 14',
+  }));
+  const proposal = {
+    schemaVersion: 1, taskId: task.id, taskExecutionId, version, trigger, failureEvidenceIds: ids,
+    createdAt: '2026-12-28T10:00:00Z', steps: ['对照原始结果', '核实四公里的计价条件', '取得新证据后再验证'],
+  };
+  Object.assign(task, { taskExecutionId, version, repairRounds: 2, dispatchActionId: 'current-dispatch', workspaceWriteLeaseId: 'current-workspace' });
+  Object.assign(details, task, { evidence, repairReplan: proposal });
+  return { task, details, proposal, evidence, actions };
+}
+
+for (const width of [1440, 430]) {
+  test('重新规划显示三个原始失败并可定位第二轮证据 ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 840 });
+    const { task, actions } = await replanFixture(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: new RegExp(task.title) }).click();
+    const plan = page.getByRole('region', { name: '重新规划' });
+    await expect(plan).toContainText('必要验证');
+    await expect(plan).toContainText('npm test');
+    await expect(plan.getByRole('listitem')).toHaveCount(3);
+    await expect(plan).toContainText('核实四公里的计价条件');
+    await expect(plan.getByRole('button')).toHaveCount(3);
+    expect(await plan.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await plan.getByRole('button', { name: '第 2 次' }).click();
+    await expect(page.locator('.evidence-card').nth(1)).toBeFocused();
+    await expect(page.locator('.evidence-card.expanded')).toHaveCount(1);
+    await expect(page.locator('.evidence-card.expanded')).toContainText('expected 12, got 14');
+    expect(actions).toEqual([]);
+  });
+}
+
+for (const [trigger, change, name] of [
+  ['verify', { dispatchActionId: 'other' }, '派发动作不同'],
+  ['verify', { workspaceWriteLeaseId: 'other' }, '工作区租约不同'],
+  ['verify', { environment: { java: '17' } }, '验证环境不同'],
+  ['review', { independent: false }, '缺少独立审查'],
+  ['review', { inputVersion: 'other-version' }, '审查输入版本不同'],
+  ['review', { handoffRestricted: true }, '证据已限制交接'],
+] as const) {
+  test('重新规划拒绝' + name + '的记录', async ({ page }) => {
+    const { task, evidence, actions } = await replanFixture(page, trigger);
+    Object.assign(evidence[1], change);
+    await page.goto('/');
+    await page.getByRole('button', { name: new RegExp(task.title) }).click();
+    const plan = page.getByRole('region', { name: '重新规划' });
+    await expect(plan).toContainText('请核对原始证据');
+    await expect(plan.getByRole('button')).toHaveCount(0);
+    expect(actions).toEqual([]);
+  });
+}
+
+test('重新规划只展示历史审查记录，拒绝其他轮次的证据', async ({ page }) => {
+  const { task, details, evidence, actions } = await replanFixture(page, 'review');
+  Object.assign(task, { taskExecutionId: 'next-attempt' });
+  Object.assign(details, task);
+  await page.goto('/');
+  await page.getByRole('button', { name: new RegExp(task.title) }).click();
+  const plan = page.getByRole('region', { name: '重新规划' });
+  await expect(plan).toContainText('历史记录');
+  await expect(plan).toContainText('独立审查');
+  await expect(plan.getByRole('button')).toHaveCount(3);
+  evidence[1].taskExecutionId = 'next-attempt';
+  await expect(plan).toContainText('请核对原始证据');
+  await expect(plan.getByRole('button')).toHaveCount(0);
+  await expect(plan).not.toContainText('核实四公里的计价条件');
+  expect(actions).toEqual([]);
+});
+
 for (const width of [1440, 430]) {
   test('需求失效时建议停止投入，保留草稿和恢复条件 ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 840 });
