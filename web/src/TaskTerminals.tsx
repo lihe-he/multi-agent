@@ -61,7 +61,7 @@ export function TaskTerminals({ task, onChanged }: { task: Task; onChanged: () =
       setBefore(0); setPrevious([]); setRevision(value => value + 1);
     } finally { if (active.current) setStarting(false); }
   }
-  const canStart = !!task.workspace && !task.pendingTerminalId && !['UNKNOWN', 'RUNNING', 'QUEUED', 'CANCELLING', 'COMPLETED'].includes(task.state) && !unresolvedStart.current;
+  const canStart = !!task.workspace && !task.pendingTerminalId && !['UNKNOWN', 'RUNNING', 'QUEUED', 'CANCELLING', 'COMPLETED', 'CLOSED'].includes(task.state) && !unresolvedStart.current;
   const options = page.terminals.some(terminal => terminal.id === selected) || !task.terminal || task.terminal.id !== selected ? page.terminals : [task.terminal, ...page.terminals];
   return <section className="task-terminals">
     <SectionHeading title="任务终端" subtitle="查看原 shell 与已保存输出，手动操作使用独立的活动记录。" action={supported ? <button className="button secondary" disabled={starting || !canStart} onClick={() => void start()}><Play size={15} />{starting ? '正在建立原启动记录…' : '新建终端'}</button> : undefined} />

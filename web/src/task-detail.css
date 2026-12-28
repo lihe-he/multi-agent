@@ -8,6 +8,17 @@
   flex-shrink: 0;
 }
 
+.partial-delivery dl {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.partial-delivery dt { margin-top: 10px; font-weight: 600; }
+.partial-delivery dd { margin: 0; color: var(--text-secondary); white-space: pre-wrap; }
+
 .pending-repair {
   display: grid;
   gap: 8px;

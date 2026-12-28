@@ -248,11 +248,26 @@ try {
   save('final-source.json', sourceFacts());
   save('sent-file-tools.json', [...sentTools.values()]);
   assert.deepEqual(errors, []); assert.equal(digest(readFileSync(jar)), jarSha256); assert.equal(digest(readFileSync(fileURLToPath(import.meta.url))), scriptSha256);
-  await api('/shutdown', {}); await until('Original core shutdown', ended, 30000); const stopped = checkOriginalIdentities('independent-original-stop'); assert.ok(stopped.every(value => value.originalStopped));
+  await api('/shutdown', {});
+  await until('Original core shutdown', ended, 30000);
+  const stopped = checkOriginalIdentities('independent-original-stop');
+  const rechecks = [];
+  for (const value of stopped) {
+    if (value.originalStopped) continue;
+    // The PID list can still contain an exited process. Only an inconclusive birth lookup warrants a fresh observation.
+    assert.ok(value.alive && !value.currentStartedAt && !value.matchesOriginal, 'Original process still running: ' + value.pid);
+    const checked = processProbe('inspect', value.pid, value.originalStartedAt);
+    rechecks.push(checked);
+    save('independent-original-stop-rechecks.json', rechecks);
+    assert.equal(checked.pid, value.pid);
+    assert.equal(checked.originalStartedAt, value.originalStartedAt);
+    assert.ok(checked.originalStopped && !checked.stopRequested, 'Unconfirmed original process: ' + value.pid);
+  }
   pass('Original core/Worker/observed descendants independently stopped and final Jar/source bytes remained unchanged');
   report = { recordedAt: new Date().toISOString(), version, platform: process.platform, status: 'passed', scope: 'ACTUAL_FINAL_JAR_ORIGINAL_WORKER_FILE_VERSIONS_AND_HISTORY', jarSha256, scriptSha256,
     schedulerParallelism: 2, schedulerMaxPoolSize: 2, checks, taskIds: [...tasks.values()], calls, originalCore: coreIdentity, originalWorker: worker, processCoverage: 'OBSERVED_ONLY',
-    originalIdentities: [...identities.values()], originalIdentitiesVerifiedStopped: stopped.length, modelErrors: errors, automaticReplay: false, evidenceDirectory: evidence };
+    originalIdentities: [...identities.values()], originalIdentitiesVerifiedStopped: stopped.length, originalIdentitiesRechecked: rechecks.length,
+    modelErrors: errors, automaticReplay: false, evidenceDirectory: evidence };
   save('report.json', report); writeFileSync(join(root, `docs/qa/file-versions-${process.platform}.json`), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify({ status: report.status, checks: checks.length, modelRequests: calls.length, originalIdentitiesVerifiedStopped: stopped.length, jarSha256, evidenceDirectory: evidence }));
 } catch (error) {

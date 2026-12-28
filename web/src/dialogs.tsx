@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { Bot, Check, FolderOpen, GitBranch, Layers3, LockKeyhole, Network, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import { api, ApiError, currentConnection, post, setConnection } from './api';
 import type { AgentDefinition, EditStep, ExecutionNode, Memory, Profile, Project, RepositoryBinding, Route, Task } from './types';
-import { Badge, Field, lines, Modal, SaveButton } from './ui';
+import { Field, lines, Modal, SaveButton, TaskBadge } from './ui';
 import { WorkspacePicker } from './WorkspacePicker';
 import type { WorkspaceChoice } from './types';
 import { currentWorkflowSelection, WorkflowPicker } from './WorkflowPicker';
@@ -44,7 +44,7 @@ function matchingGoal(tasks: Task[], projectId: string, value: string) {
   // 状态接口按新建顺序倒序返回，失败或取消的记录不能遮住仍需处理的任务。
   for (const task of tasks) {
     if (task.projectId !== projectId || task.goal !== goal) continue;
-    if (task.state !== 'FAILED' && task.state !== 'CANCELLED') return { task, blocksCreation: true };
+    if (!['FAILED', 'CANCELLED', 'CLOSED'].includes(task.state)) return { task, blocksCreation: true };
     previous ??= task;
   }
   if (previous) return { task: previous, blocksCreation: false };
@@ -53,6 +53,7 @@ function matchingGoal(tasks: Task[], projectId: string, value: string) {
 function existingTaskHint(task: Task) {
   switch (task.state) {
     case 'FAILED': case 'CANCELLED': return '可查看原记录，也可以重新生成计划。';
+    case 'CLOSED': return '请核对原任务的遗留问题和恢复条件，也可以重新生成计划。';
     case 'UNKNOWN': return '请先核对原任务的执行结果。';
     case 'AWAITING_ACCEPTANCE': return '请查看原任务的验证与审查结果，确认是否验收。';
     case 'COMPLETED': return task.acceptedAt?.trim() ? '原任务已验收，请核对成果是否可复用。' : '请查看原任务的完成记录。';
@@ -163,7 +164,7 @@ export function TaskDialog({ projects, tasks, routes, bindings = [], nodes = [],
     {binding && <WorkspacePicker key={binding.id} bindingId={binding.id} bindingVersion={binding.version} onChange={setWorkspaceChoice} />}
     <Field label="你希望完成什么？"><textarea className="goal-input" required rows={3} value={goal} onChange={e => setGoal(e.target.value)} placeholder="描述用户行为、现有问题、预期结果，以及需要遵守的约束…" /></Field>
     {match && <section className="info-box matching-task" aria-label="相同目标任务" aria-live="polite">
-      <div><b>相同目标 · {match.task.title}</b> <Badge state={match.task.state} /><p>{existingTaskHint(match.task)}</p></div>
+      <div><b>相同目标 · {match.task.title}</b> <TaskBadge task={match.task} /><p>{existingTaskHint(match.task)}</p></div>
       <button className="button secondary small" type="button" disabled={busy} onClick={() => { onOpenExisting(match.task); onClose(); }}>打开原任务</button>
     </section>}
     {!useWorkflow && <fieldset className="field task-mode"><legend>协作方式</legend><div className="mode-picker">{[

@@ -1,11 +1,12 @@
 import { Children, cloneElement, isValidElement, useEffect, useId, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { ArrowUpRight, Check, Circle, LoaderCircle, X } from 'lucide-react';
+import type { Task } from './types';
 
 const labels: Record<string, string> = {
   DRAFT: '待确认计划', QUEUED: '排队中', DISPATCHING: '派发中', RUNNING: '执行中', PAUSING: '正在暂停', PAUSED: '已暂停',
   WAITING_INPUT: '需要你处理', WAITING_RESOURCE: '等待资源', UNKNOWN: '结果待核对',
-  CANCELLING: '正在取消', CANCELLED: '已取消', FAILED: '执行失败',
+  CANCELLING: '正在取消', CANCELLED: '已取消', FAILED: '执行失败', CLOSED: '已结束',
   AWAITING_ACCEPTANCE: '待验收', COMPLETED: '已完成', SUCCEEDED: '已通过', PASSED: '已通过',
   PENDING: '尚未执行', ACTIVE: '有效', DISABLED: '已停用', NEEDS_REVIEW: '待核验',
   APPROVED: '审查通过', REJECTED: '需要修复', BLOCKED: '受阻', VERIFIED: '已验证',
@@ -24,6 +25,10 @@ export const formatTime = (date?: string) => {
 };
 export const shortHash = (value?: unknown) => value !== undefined && value !== null && value !== '' ? String(value).slice(0, 10) : '待生成';
 export const lines = (text: string) => text.split('\n').map(s => s.trim()).filter(Boolean);
+
+export function TaskBadge({ task }: { task: Pick<Task, 'state' | 'outcome'> }) {
+  return <Badge state={task.state}>{task.state === 'CLOSED' && task.outcome === 'PARTIAL' ? '部分交付' : null}</Badge>;
+}
 
 export function Badge({ state, children }: { state?: string; children?: ReactNode }) {
   const tone = ['COMPLETED', 'SUCCEEDED', 'PASSED', 'APPROVED', 'ACTIVE', 'VERIFIED'].includes(state || '') ? 'success'

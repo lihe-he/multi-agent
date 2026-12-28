@@ -17,6 +17,7 @@ import dev.agentworkbench.mcp.McpManager;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -268,6 +269,9 @@ public class WorkbenchEngine {
         String state = str(task, "state");
         if (task.containsKey("integrationValidation") && !Set.of("cancel", "reconcile").contains(action))
             throw new ApiException(409, "组合验证只允许取消或核对未知结果，请从仓库整合队列选择要验证的文件");
+        if ("CLOSED".equals(state) && !"partial-delivery".equals(action)) {
+            throw new ApiException(409, "任务已结束。请查看部分交付记录，或另建任务继续。");
+        }
         if (Set.of("approve", "resume").contains(action)) processLedger.requireDispatch();
         if (Set.of("accept", "revalidate", "budget", "mcp-authorization", "execution-authorization", "workspace-selection", "workflow-selection", "workflow-restart").contains(action)) requireExecutionSettled(taskId);
         switch (action) {
@@ -283,6 +287,7 @@ public class WorkbenchEngine {
             }
             case "pause", "cancel" -> { requestStop(taskId, action); if (!controls.containsKey(taskId)) checkpoints.stopBeforeUndo(taskId); }
             case "accept" -> accept(taskId, task);
+            case "partial-delivery" -> closeWithPartialDelivery(taskId, task, body);
             case "reconcile" -> reconcile(taskId, task, body);
             case "budget" -> {
                 requireState(state, Set.of("DRAFT", "PAUSED", "WAITING_INPUT", "FAILED"));
@@ -1914,6 +1919,69 @@ public class WorkbenchEngine {
             enforceGates(value);
             value.put("state", "AWAITING_ACCEPTANCE"); value.put("outcome", "UNDETERMINED"); value.put("readyAt", now());
         }, "READY_FOR_ACCEPTANCE", "必要验证和独立审查通过，等待用户验收；尚未写入原项目");
+    }
+
+    /**
+     * 用户可以保留受阻任务的现场和证据。只有完整验收才产生验收记录和仓库整合候选。
+     */
+    private void closeWithPartialDelivery(String taskId, Map<String, Object> task, Map<String, Object> body) {
+        Map<String, Object> receipt = partialDeliveryInput(body);
+        if ("CLOSED".equals(task.get("state"))) {
+            // 响应丢失时，同一快照上的相同说明只返回原记录。
+            if ("PARTIAL".equals(task.get("outcome")) && map(task, "partialDelivery").entrySet().containsAll(receipt.entrySet())) return;
+            throw new ApiException(409, "任务已经结束，请核对原交付说明");
+        }
+        requireState(str(task, "state"), Set.of("PAUSED", "WAITING_INPUT", "FAILED", "AWAITING_ACCEPTANCE"));
+        if (!receipt.get("sourceState").equals(task.get("state")) || !receipt.get("sourceUpdatedAt").equals(task.get("updatedAt"))
+                || !receipt.get("version").equals(str(task, "version"))) {
+            throw new ApiException(409, "任务已变化，请刷新后重新核对现场和交付说明");
+        }
+        requireExecutionSettled(taskId);
+        teams.requireStopped(taskId);
+        processLedger.requireTaskStopped(taskId);
+        executionWorker.requireStopped(taskId);
+        if (mcp != null) mcp.requireTaskCallsReturned(taskId);
+        String workspace = str(task, "workspace");
+        if (!workspace.isBlank()) {
+            runtime.requireWorkspaceOwnership(taskId, workspace, task);
+            String version = str(task, "version");
+            if (version.isBlank() || !version.equals(runtime.fingerprint(workspace))) {
+                throw new ApiException(409, "当前文件与记录版本不同，请重新核对现场后再结束任务");
+            }
+        }
+        store.editTask(taskId, current -> {
+            if (!task.equals(current) || current.containsKey("acceptanceRecord") || !str(current, "acceptedAt").isBlank()) {
+                throw new ApiException(409, "任务已变化，请重新查看交付记录");
+            }
+            if (!str(current, "activeOperation").isBlank() || !str(current, "pendingCheckpointRestoreId").isBlank()
+                    || !str(current, "pendingTerminalId").isBlank()
+                    || store.hasOpenDeliveryResources(taskId) || hasUnknownOperation(taskId)) {
+                throw new ApiException(409, "执行、资源或外部操作仍待核对，请核对原结果后再结束任务");
+            }
+            receipt.putAll(obj("id", id(), "actor", "USER", "createdAt", now(), "taskExecutionId", str(current, "taskExecutionId")));
+            current.put("state", "CLOSED");
+            current.put("outcome", "PARTIAL");
+            current.put("partialDelivery", receipt);
+            current.remove("pendingRepair");
+        }, "PARTIAL_DELIVERY", "用户选择以部分交付结束任务，原现场和证据已保留");
+    }
+
+    private Map<String, Object> partialDeliveryInput(Map<String, Object> body) {
+        var fields = List.of("confirmedFacts", "failedAttempts", "openIssues", "artifacts", "resumeConditions");
+        if (body.size() != fields.size() + 3 || !(body.get("expectedState") instanceof String state)
+                || !(body.get("expectedUpdatedAt") instanceof String updatedAt) || updatedAt.isBlank()
+                || !(body.get("expectedVersion") instanceof String version)) {
+            throw new ApiException(400, "请提交当前任务状态、更新时间、文件版本和五项交付说明");
+        }
+        var receipt = obj("sourceState", state, "sourceUpdatedAt", updatedAt, "version", version);
+        for (String key : fields) {
+            if (!(body.get(key) instanceof String text) || text.isBlank() || text.length() > 2000
+                    || text.indexOf('\0') >= 0 || !StandardCharsets.UTF_8.newEncoder().canEncode(text)) {
+                throw new ApiException(400, "每项交付说明都需填写有效文本，最多 2000 个字符");
+            }
+            receipt.put(key, catalog.redact(text.strip()));
+        }
+        return receipt;
     }
 
     private void accept(String taskId, Map<String, Object> task) {

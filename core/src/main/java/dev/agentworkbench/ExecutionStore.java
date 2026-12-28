@@ -274,7 +274,7 @@ public class ExecutionStore implements AutoCloseable {
             SELECT id, json_extract(body,'$.title'), json_extract(body,'$.state'), json_extract(body,'$.acceptedAt')
             FROM entities
             WHERE kind='task' AND json_extract(body,'$.projectId')=? AND json_extract(body,'$.goal')=?
-              AND coalesce(json_extract(body,'$.state'),'') NOT IN ('FAILED','CANCELLED')
+              AND coalesce(json_extract(body,'$.state'),'') NOT IN ('FAILED','CANCELLED','CLOSED')
             ORDER BY rowid DESC LIMIT 1
             """;
         try (var query = connection.prepareStatement(sql)) {
@@ -2373,6 +2373,37 @@ public class ExecutionStore implements AutoCloseable {
         Map<String, Object> source = obj("agentRunId", run.get("id"), "modelRequestId", requestId, "toolCallId", toolCallId, "rootTaskId", run.get("rootTaskId"), "actorKind", run.get("kind"));
         for (String key : List.of("taskExecutionId", "dispatchActionId", "workspaceWriteLeaseId", "teamId", "subtaskId", "parentRunId", "definitionId", "definitionVersion", "depth", "workflowRunId", "workflowNodeId", "workflowNodeAttemptId", "sessionId", "workerLeaseId", "workerId", "workerEpoch", "executionNodeId", "repositoryBindingId", "bindingVersion", "deployment", "executorPid", "processStartedAt", "corePid")) if (run.containsKey(key)) source.put(key, run.get(key));
         return source;
+    }
+
+    /**
+     * 结束任务前核对所有尝试的在途记录，原资源仍受保护时保留恢复入口。
+     */
+    synchronized boolean hasOpenDeliveryResources(String taskId) {
+        String sql = """
+            SELECT 1 FROM entities AS record
+            WHERE record.kind IN ('taskExecution','dispatchAction','agentRun','subtask','workerLease','workspaceWriteLease',
+                'modelRequestLease','workflowResourceLease','terminalSession','terminalAction')
+              AND json_extract(record.body,'$.taskId')=? AND (
+                (record.kind='taskExecution' AND json_extract(record.body,'$.state') IN ('QUEUED','RUNNING'))
+                OR (record.kind='dispatchAction' AND json_extract(record.body,'$.state') IN ('PENDING','CLAIMED'))
+                OR (record.kind='agentRun' AND json_extract(record.body,'$.state') IN
+                    ('RUNNING','WAITING_RESOURCE','WAITING_TOOL','WAITING_CHILDREN','WAITING_DEPENDENCY'))
+                OR (record.kind='subtask' AND json_extract(record.body,'$.endedAt') IS NULL)
+                OR (record.kind='workerLease' AND json_extract(record.body,'$.state') IN ('ACTIVE','UNKNOWN'))
+                OR (record.kind='workspaceWriteLease' AND json_extract(record.body,'$.protectionReleased') IS NOT 1)
+                OR (record.kind IN ('modelRequestLease','workflowResourceLease') AND json_extract(record.body,'$.state') IS NOT 'RELEASED')
+                OR (record.kind='terminalSession' AND json_extract(record.body,'$.state') IN ('QUEUED','STARTING','RUNNING','STOPPING'))
+                OR (record.kind='terminalAction' AND json_extract(record.body,'$.state')='DISPATCHED')
+            ) LIMIT 1
+            """;
+        try (var query = connection.prepareStatement(sql)) {
+            query.setString(1, taskId);
+            try (var rows = query.executeQuery()) {
+                return rows.next();
+            }
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
     }
 
     public synchronized boolean hasUnknownEffects(String taskId) {

@@ -73,8 +73,116 @@ async function fixture(page: Page, taskState = '', reviewFiles?: string[], withE
     }
     return route.fulfill({ json: {} });
   });
-  return { actions, task, tasks, projects };
+  return { actions, task, tasks, projects, details };
 }
+
+const partialNotes = {
+  confirmedFacts: '已复现四公里计价偏差',
+  failedAttempts: '修改条件后重新运行，差额仍在',
+  openIssues: '起算点需要业务确认',
+  artifacts: '本地测试结果与 <em>未验收补丁</em>',
+  resumeConditions: '取得样例后复测四、五公里',
+};
+
+const deliveryLabels = ['已确认事实', '失败尝试', '未解决问题', '现有成果', '恢复条件'];
+
+for (const width of [1440, 430]) {
+  test('部分交付保留说明并从验收统计中排除 ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 840 });
+    const { actions, task, details, tasks } = await fixture(page, 'WAITING_INPUT');
+    const snapshot = { partialDeliveryProtocolVersion: 1, taskExecutionId: 'execution-fixture', updatedAt: '2026-12-28T09:02:35.123456789Z', version: 'fixture-version' };
+    Object.assign(task, snapshot);
+    Object.assign(details, snapshot);
+    tasks.push({ ...task, id: 'accepted', goal: '其他目标', title: '原已验收任务', state: 'COMPLETED', acceptedAt: '2026-12-27T08:00:00Z' });
+    tasks.push({ ...task, id: 'internal', goal: '另一个目标', title: '仅结束的组合验证', state: 'COMPLETED' });
+    await page.route('**/api/tasks/task-fixture/partial-delivery', async route => {
+      const body = route.request().postDataJSON();
+      actions.push({ action: 'partial-delivery', body });
+      const closed = {
+        state: 'CLOSED', outcome: 'PARTIAL', updatedAt: '2026-12-28T09:02:40Z',
+        partialDelivery: { ...partialNotes, id: 'receipt-id', actor: 'USER', sourceState: 'WAITING_INPUT',
+          version: snapshot.version, sourceUpdatedAt: snapshot.updatedAt, taskExecutionId: snapshot.taskExecutionId, createdAt: '2026-12-28T09:02:40Z' },
+      };
+      Object.assign(task, closed);
+      Object.assign(details, closed);
+      await route.fulfill({ json: details });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: new RegExp(task.title) }).click();
+    await page.getByRole('button', { name: '部分交付', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '以部分交付结束任务' });
+    await expect(dialog).toContainText('不计入已验收交付');
+    const submit = dialog.getByRole('button', { name: '保存并结束任务' });
+    await expect(submit).toBeDisabled();
+    for (const [index, text] of Object.values(partialNotes).entries()) await dialog.getByLabel(deliveryLabels[index]).fill(text);
+    expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    await submit.click();
+    await expect(dialog).toBeHidden();
+    const receipt = page.getByRole('region', { name: '部分交付记录' });
+    for (const note of Object.values(partialNotes)) await expect(receipt).toContainText(note);
+    await expect(receipt.locator('em')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(核验并继续|验收交付|取消任务|部分交付)$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '导出', exact: true })).toBeVisible();
+    expect(actions).toEqual([{ action: 'partial-delivery', body: { ...partialNotes, expectedState: 'WAITING_INPUT',
+      expectedVersion: snapshot.version, expectedUpdatedAt: snapshot.updatedAt } }]);
+    await page.reload();
+    await expect(page.locator('.stat-card').filter({ hasText: '已验收交付' }).locator('strong')).toHaveText('01');
+    await expect(page.getByRole('row').filter({ hasText: task.title })).toContainText('部分交付');
+    await page.getByRole('button', { name: '新建任务', exact: true }).click();
+    const create = page.getByRole('dialog', { name: '创建研发任务' });
+    await create.getByLabel('你希望完成什么？').fill(task.goal);
+    const match = create.getByRole('region', { name: '相同目标任务' });
+    await expect(match).toContainText('部分交付');
+    await expect(create.getByRole('button', { name: '生成任务计划' })).toBeEnabled();
+  });
+}
+
+test('部分交付拒绝其他执行的回执，保留说明供人工核对', async ({ page }) => {
+  const { task, details } = await fixture(page, 'AWAITING_ACCEPTANCE');
+  const snapshot = { partialDeliveryProtocolVersion: 1, taskExecutionId: 'execution-current', updatedAt: '2026-12-28T09:02:35Z', version: 'fixture-version' };
+  Object.assign(task, snapshot);
+  Object.assign(details, snapshot);
+  let submissions = 0;
+  await page.route('**/api/tasks/task-fixture/partial-delivery', route => {
+    submissions++;
+    return route.fulfill({ json: {
+      ...details, state: 'CLOSED', outcome: 'PARTIAL', updatedAt: '2026-12-28T09:02:40Z',
+      partialDelivery: { ...partialNotes, id: 'previous-receipt', actor: 'USER', sourceState: 'AWAITING_ACCEPTANCE',
+        taskExecutionId: 'execution-previous', version: snapshot.version, sourceUpdatedAt: snapshot.updatedAt, createdAt: '2026-12-28T09:02:40Z' },
+    } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: new RegExp(task.title) }).click();
+  await page.getByRole('button', { name: '部分交付', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '以部分交付结束任务' });
+  for (const [index, text] of Object.values(partialNotes).entries()) await dialog.getByLabel(deliveryLabels[index]).fill(text);
+  await dialog.getByRole('button', { name: '保存并结束任务' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('交付回执与原任务不符');
+  await expect(dialog.getByLabel('恢复条件')).toHaveValue(partialNotes.resumeConditions);
+  await expect(page.getByRole('region', { name: '部分交付记录' })).toHaveCount(0);
+  expect(submissions).toBe(1);
+});
+
+test('部分交付核对打开时的任务快照，轮询变化保留说明并阻止提交', async ({ page }) => {
+  const { task, details, actions } = await fixture(page, 'FAILED');
+  const snapshot = { partialDeliveryProtocolVersion: 1, updatedAt: '2026-12-28T09:02:35Z', version: '' };
+  Object.assign(task, snapshot);
+  Object.assign(details, snapshot);
+  await page.goto('/');
+  await page.getByRole('button', { name: new RegExp(task.title) }).click();
+  await page.getByRole('button', { name: '部分交付', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '以部分交付结束任务' });
+  for (const [index, text] of Object.values(partialNotes).entries()) await dialog.getByLabel(deliveryLabels[index]).fill(text);
+  const submit = dialog.getByRole('button', { name: '保存并结束任务' });
+  await expect(submit).toBeEnabled();
+  Object.assign(details, { updatedAt: '2026-12-28T09:02:36Z', state: 'UNKNOWN' });
+  await expect(dialog).toContainText('任务已变化');
+  await expect(submit).toBeDisabled();
+  await expect(dialog.getByLabel('现有成果')).toHaveValue(partialNotes.artifacts);
+  await dialog.getByRole('button', { name: '返回任务' }).click();
+  await expect(page.getByRole('button', { name: '部分交付', exact: true })).toHaveCount(0);
+  expect(actions).toEqual([]);
+});
 
 for (const width of [1440, 430]) {
   test('创建时可核对同项目的相同目标，打开原任务只读取进度 ' + width + 'px', async ({ page }) => {

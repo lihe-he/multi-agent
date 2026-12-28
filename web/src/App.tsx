@@ -3,7 +3,7 @@ import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, Bell, BookOpen, Bo
 import type { LucideIcon } from 'lucide-react';
 import { api, currentConnection, initializeConnection, post } from './api';
 import type { Memory, Profile, Project, Route, Task, WorkbenchState } from './types';
-import { Badge, Empty, formatTime, kindLabel, LinkButton, modeLabel, PageTitle, SectionHeading, shortHash, TabBar } from './ui';
+import { Badge, Empty, formatTime, kindLabel, LinkButton, modeLabel, PageTitle, SectionHeading, shortHash, TabBar, TaskBadge } from './ui';
 import { ConnectionDialog, MemoryDialog, ProfileDialog, ProjectDialog, RouteDialog, TaskDialog } from './dialogs';
 import { lazyPanel } from './lazyPanel';
 import { ProfileImport } from './ProfileImport';
@@ -153,7 +153,7 @@ export default function App() {
 function Home({ state, project, tasks, connected, onImport, onCreate, onTask, onTasks, onSettings, onScan }: { state: WorkbenchState; project?: Project; tasks: Task[]; connected: boolean; onImport: () => void; onCreate: () => void; onTask: (task: Task) => void; onTasks: () => void; onSettings: () => void; onScan: () => void }) {
   const active = tasks.filter(t => activeStates.includes(t.state)).length;
   const attention = tasks.filter(t => attentionStates.includes(t.state)).length;
-  const finished = tasks.filter(t => t.state === 'COMPLETED').length;
+  const finished = tasks.filter(acceptedDelivery).length;
   const memoryCount = state.memories.filter(m => m.projectId === project?.id && m.status !== 'DISABLED').length;
   return <><PageTitle eyebrow="PROJECT OVERVIEW" title={project ? `${project.name}，一览全局` : '开始下一次出色的交付'} description="连接你的项目，让多个 Agent 围绕同一个目标协作。"><button className="button secondary" disabled={!connected} onClick={onImport}><FolderOpen size={16} />导入项目</button><button className="button primary" disabled={!connected || !project} onClick={onCreate}><Plus size={17} />新建任务</button></PageTitle>
     <div className="overview-grid"><section className="workspace-hero"><div className="hero-grid-pattern" /><div className="hero-top"><span className="hero-kicker"><span />YOUR DEVELOPMENT SPACE</span><span className="hero-badge">LOCAL FIRST</span></div><div className="hero-content"><div className="hero-project-icon"><FolderGit2 size={29} /></div><h2>{project?.name || '你的项目，即将有一支 Agent 团队'}</h2><p>{project?.path || '从本地代码出发，连接目标、知识与执行。'}</p><div className="hero-meta">{project ? <><span><GitBranch size={14} />{project.branch || 'HEAD'}</span><span>{project.fileCount ?? project.files?.length ?? 0} 个文件</span><span>{project.dirty ? '含未提交改动' : '工作区干净'}</span></> : <><span><Code2 size={14} />理解项目</span><span><Network size={14} />有序协作</span><span><ShieldCheck size={14} />可信交付</span></>}</div></div><div className="hero-bottom"><span>{project ? `索引更新于 ${formatTime(project.indexedAt)}` : '导入一个可信的 Git 仓库，即可开始'}</span><button onClick={project ? onScan : onImport} disabled={!connected}>{project ? <><RefreshCw size={13} />更新项目索引</> : <>连接第一个项目<ArrowRight size={15} /></>}</button></div><div className="hero-orbit"><div /><div /><div /><Network size={52} strokeWidth={1} /></div></section>
@@ -165,8 +165,15 @@ function Home({ state, project, tasks, connected, onImport, onCreate, onTask, on
   </>;
 }
 
+function acceptedDelivery(task: Task) {
+  // 历史任务可能只有人工验收时间，组合验证只保存执行结果。
+  return task.state === 'COMPLETED' && !task.integrationValidation
+    && typeof task.acceptedAt === 'string' && Number.isFinite(Date.parse(task.acceptedAt))
+    && (task.outcome === undefined || task.outcome === 'SUCCESS');
+}
+
 function TaskTable({ tasks, projects, onTask, compact = false }: { tasks: Task[]; projects: Project[]; onTask: (task: Task) => void; compact?: boolean }) {
-  return <section className={`card task-table-card ${compact ? 'compact-table' : ''}`}>{tasks.length ? <table className="task-table"><thead><tr><th>任务</th><th>协作方式</th><th>状态</th><th>最近更新</th><th /></tr></thead><tbody>{tasks.map(task => <tr key={task.id} onClick={() => onTask(task)}><td><button className="task-cell" onClick={e => { e.stopPropagation(); onTask(task); }}><span className={`task-symbol ${task.state === 'COMPLETED' ? 'completed' : ''}`}>{task.state === 'COMPLETED' ? <CheckCheck size={17} /> : <Layers3 size={17} />}</span><span><strong>{task.title}</strong><small>{projects.find(p => p.id === task.projectId)?.name || '项目'}<span>·</span>{task.id.slice(0, 8)}</small></span></button></td><td><span className="table-mode">{task.mode === 'ROUNDTABLE' ? <UsersRound size={14} /> : task.mode === 'PIPELINE' ? <GitBranch size={14} /> : <Network size={14} />}{modeLabel(task.mode)}</span></td><td><Badge state={task.state} /></td><td className="table-time">{formatTime(task.updatedAt || task.createdAt)}</td><td><ArrowUpRight size={16} /></td></tr>)}</tbody></table> : <Empty icon={<Layers3 size={29} />} title="还没有研发任务" description="把一个清晰的目标交给 Agent，从计划开始推进到交付。" />}</section>;
+  return <section className={`card task-table-card ${compact ? 'compact-table' : ''}`}>{tasks.length ? <table className="task-table"><thead><tr><th>任务</th><th>协作方式</th><th>状态</th><th>最近更新</th><th /></tr></thead><tbody>{tasks.map(task => <tr key={task.id} onClick={() => onTask(task)}><td><button className="task-cell" onClick={e => { e.stopPropagation(); onTask(task); }}><span className={`task-symbol ${acceptedDelivery(task) ? 'completed' : ''}`}>{acceptedDelivery(task) ? <CheckCheck size={17} /> : <Layers3 size={17} />}</span><span><strong>{task.title}</strong><small>{projects.find(p => p.id === task.projectId)?.name || '项目'}<span>·</span>{task.id.slice(0, 8)}</small></span></button></td><td><span className="table-mode">{task.mode === 'ROUNDTABLE' ? <UsersRound size={14} /> : task.mode === 'PIPELINE' ? <GitBranch size={14} /> : <Network size={14} />}{modeLabel(task.mode)}</span></td><td><TaskBadge task={task} /></td><td className="table-time">{formatTime(task.updatedAt || task.createdAt)}</td><td><ArrowUpRight size={16} /></td></tr>)}</tbody></table> : <Empty icon={<Layers3 size={29} />} title="还没有研发任务" description="把一个清晰的目标交给 Agent，从计划开始推进到交付。" />}</section>;
 }
 
 function Knowledge({ project, memories, onAdd, onEdit, onCreateTask, onRefresh, onNotice, connected, connectionAttempt }: { project?: Project; memories: Memory[]; onAdd: () => void; onEdit: (memory: Memory) => void; onCreateTask: (draft: RetrievalTaskDraft) => void; onRefresh: () => Promise<void>; onNotice: (message: string, error?: boolean) => void; connected: boolean; connectionAttempt: number }) {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, History, LockKeyhole, MessageSquare, Plus, RefreshCw, RotateCw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { api, currentConnection, post } from './api';
 import type { PreviewEvent, PreviewSession, PreviewTab, RunEvent, Session, SessionMessage, SessionSearchResult, Task } from './types';
-import { Badge, Empty, Field, formatTime, PageTitle } from './ui';
+import { Empty, Field, formatTime, PageTitle, TaskBadge } from './ui';
 import './sessions.css';
 import { AgentRuns } from './AgentRuns';
 import { readBrowserValue, writeBrowserValue } from './browser-storage';
@@ -203,7 +203,7 @@ function SessionPanel({ session, base, target, onLatest, tasks, connected, previ
       <form onSubmit={saveNote}><Field label="协作笔记" hint="笔记保留在当前会话，不会自动发起模型请求或修改已确认的任务目标。"><textarea required rows={3} maxLength={16000} value={draft} onChange={event => onDraft(event.target.value)} /></Field><button className="button secondary" disabled={busy || !draft.trim()} type="submit">保存笔记</button></form>
     </section><section className="card session-tasks" aria-label="会话任务"><header><h2>会话任务</h2><button className="button primary small" onClick={onCreate}><Plus size={14} />新建会话任务</button></header>
       {!tasks.length && <p className="muted-text">任务仍需确认完成约定、权限与预算。</p>}
-      {tasks.map(task => <button className="session-task" key={task.id} onClick={() => onTask(task)}><span>{task.title}</span><Badge state={task.state} /></button>)}
+      {tasks.map(task => <button className="session-task" key={task.id} onClick={() => onTask(task)}><span>{task.title}</span><TaskBadge task={task} /></button>)}
       <AgentRuns key={session.id} endpoint={`${endpoint}/agent-runs`} sessionTasks={sessionTasks} onTask={onTask} />
       <h2>任务活动</h2><p className="form-note">显示最近 500 条已读取活动；来源链接回到实际任务。</p>
       {events.map(event => {

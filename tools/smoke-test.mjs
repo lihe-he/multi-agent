@@ -896,6 +896,62 @@ try {
     teamReports.push({ taskId: created.id, teamId: created.teamId, rootCalls: result.budget.usedCalls, children: observed.team.agents.map(agent => ({ id: agent.id, agentRunId: agent.agentRunId, state: agent.state, dependsOn: agent.dependsOn, integrationState: agent.integrationState })), mcpSource: observed.mcp[0], calls: teamProtocol.calls, externalMcpCalls: teamProtocol.mcpCalls.length, zipSourcesVerified: true });
     await api('/mcp/servers', { ...mcp.server, enabled: false });
   });
+  await check('Partial delivery preserves the exact patch and receipt once without accepting or adopting it', async () => {
+    const draft = { ...definition, title: 'SMOKE partial delivery', goal: definition.goal + '\n保留待确认的文案。' };
+    const created = (await request('/tasks', draft, { expected: [200, 201] })).data;
+    const endpoint = '/tasks/' + created.id;
+    const submit = endpoint + '/partial-delivery';
+    await request(endpoint + '/approve', {});
+    const before = await untilTask(created.id, ['AWAITING_ACCEPTANCE']);
+    assert.equal(before.partialDeliveryProtocolVersion, 1);
+    const previousCalls = calls.length;
+    const body = {
+      expectedState: before.state, expectedVersion: before.version, expectedUpdatedAt: before.updatedAt,
+      confirmedFacts: '已更新问候并完成约定验证。', failedAttempts: '尚未取得最终文案确认。',
+      openIssues: '确认问候内容。', artifacts: 'src/greeting.txt 和验证记录', resumeConditions: '取得新文案后重新验证。',
+    };
+    await request(submit, body, { authorized: false, expected: 401 });
+    await request(submit, { ...body, expectedUpdatedAt: 'old' }, { expected: 409 });
+    await request(submit, { ...body, openIssues: '' }, { expected: 400 });
+    const [first, retry] = await Promise.all([request(submit, body), request(submit, body)]);
+    const closed = (await request(endpoint)).data;
+    assert.equal(closed.state, 'CLOSED');
+    assert.equal(closed.outcome, 'PARTIAL');
+    assert.equal(closed.acceptanceRecord, undefined);
+    assert.equal(closed.acceptedAt, undefined);
+    assert.ok(closed.partialDelivery.id);
+    assert.equal(closed.partialDelivery.sourceUpdatedAt, before.updatedAt);
+    assert.equal(closed.partialDelivery.sourceState, before.state);
+    assert.equal(closed.partialDelivery.taskExecutionId, before.taskExecutionId);
+    assert.equal(closed.partialDelivery.version, before.version);
+    assert.equal(closed.partialDelivery.openIssues, body.openIssues);
+    assert.deepEqual(first.data.partialDelivery, closed.partialDelivery);
+    assert.deepEqual(retry.data.partialDelivery, closed.partialDelivery);
+    assert.deepEqual(closed.budget, before.budget);
+    assert.deepEqual(closed.evidence, before.evidence);
+    const summary = (await request('/state')).data.tasks.find(item => item.id === created.id);
+    assert.equal(summary.outcome, 'PARTIAL');
+    assert.equal(summary.partialDelivery, undefined);
+    await request(submit, { ...body, artifacts: '替换说明' }, { expected: 409 });
+    await request(endpoint + '/accept', {}, { expected: 409 });
+    await request(endpoint + '/resume', {}, { expected: 409 });
+    const archive = await deliveryArchive(created.id);
+    const json = name => JSON.parse(zipEntry(archive, name).toString('utf8'));
+    const events = zipEntry(archive, 'events.jsonl').toString('utf8').trim().split('\n').map(line => JSON.parse(line));
+    assert.equal(events.filter(event => event.type === 'PARTIAL_DELIVERY').length, 1);
+    assert.equal(events.some(event => event.type === 'ACCEPTED'), false);
+    assert.equal(json('manifest.json').outcome, 'PARTIAL');
+    assert.equal(json('manifest.json').workspaceMatchesRecordedVersion, true);
+    assert.deepEqual(json('task.json').partialDelivery, closed.partialDelivery);
+    assert.deepEqual(json('repository-integrations.json').candidates, []);
+    assert.match(zipEntry(archive, 'changes.patch').toString('utf8'), /hello agent/);
+    await writeFile(path.join(fixture, 'partial-delivery.zip'), archive);
+    const replacement = (await request('/tasks', draft, { expected: [200, 201] })).data;
+    assert.notEqual(replacement.id, created.id);
+    assert.equal(replacement.state, 'DRAFT');
+    assert.equal(calls.length, previousCalls);
+    assert.equal(git('status', '--porcelain'), '');
+  });
   await check('Cancel an in-flight task and keep source intact', async () => {
     const start = calls.length;
     const value = (await request('/tasks', { ...definition, title: `SMOKE cancel ${Date.now()}`, goal: `${definition.goal}\nSMOKE_DELAY` }, { expected: [200, 201] })).data;

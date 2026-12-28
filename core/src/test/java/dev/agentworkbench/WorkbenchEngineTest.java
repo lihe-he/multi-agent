@@ -124,6 +124,152 @@ class WorkbenchEngineTest {
 
     private static Map<String, Object> success(String output) { return obj("status", "SUCCEEDED", "exitCode", 0, "output", output, "usage", obj("cost", "UNKNOWN")); }
 
+    private Map<String, Object> partialDelivery(Map<String, Object> snapshot) {
+        return obj("expectedState", snapshot.get("state"), "expectedUpdatedAt", snapshot.get("updatedAt"),
+            "expectedVersion", str(snapshot, "version"), "confirmedFacts", "已复现输入问题",
+            "failedAttempts", "原方案未通过边界测试", "openIssues", "等待计价规则",
+            "artifacts", "保留工作区和原始测试记录", "resumeConditions", "明确边界后重跑");
+    }
+
+    @Test
+    void partialDeliveryKeepsEvidenceWithoutAcceptingOrDispatchingAgain() throws Exception {
+        String taskId = str(task(12, 2), "id");
+        engine.action(taskId, "approve", obj());
+        var before = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        var body = partialDelivery(before);
+        var executions = store.taskDispatchRecords("taskExecution", taskId);
+        long cursor = store.latestEvent();
+        var result = engine.action(taskId, "partial-delivery", body);
+        assertEquals("CLOSED", result.get("state"));
+        assertEquals("PARTIAL", result.get("outcome"));
+        assertFalse(result.containsKey("acceptedAt"));
+        assertFalse(result.containsKey("acceptanceRecord"));
+        assertTrue(store.list("repositoryIntegrationCandidate").isEmpty());
+        for (String key : List.of("plan", "budget", "evidence", "review", "verification", "version", "workspace")) {
+            assertEquals(before.get(key), result.get(key), key);
+        }
+        var receipt = map(result, "partialDelivery");
+        assertEquals(before.get("taskExecutionId"), receipt.get("taskExecutionId"));
+        assertEquals(before.get("version"), receipt.get("version"));
+        assertEquals(before.get("updatedAt"), receipt.get("sourceUpdatedAt"));
+        assertEquals("AWAITING_ACCEPTANCE", receipt.get("sourceState"));
+        assertEquals("USER", receipt.get("actor"));
+        assertEquals(body.get("openIssues"), receipt.get("openIssues"));
+        assertEquals(result, engine.action(taskId, "partial-delivery", body));
+        body.put("artifacts", "替换结果");
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", body)).status());
+        for (String action : List.of("accept", "pause", "cancel", "approve", "resume", "revalidate", "budget")) {
+            assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, action, obj())).status(), action);
+        }
+        assertEquals(executions, store.taskDispatchRecords("taskExecution", taskId));
+        assertEquals(result, store.get("task", taskId));
+        var events = objects(store.events(taskId, cursor, 10).get("events"));
+        assertEquals(List.of("PARTIAL_DELIVERY"), events.stream().map(event -> event.get("type")).toList());
+        assertNotEquals(taskId, task(12, 2).get("id"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PAUSED", "WAITING_INPUT", "FAILED"})
+    void partialDeliveryClosesExplainedBlockersWithoutWorkspace(String state) {
+        String taskId = str(task(12, 2), "id");
+        var before = store.editTask(taskId, value -> {
+            value.put("state", state);
+            value.put("error", "缺少环境");
+            value.put("pendingRepair", obj("stage", "repair-1"));
+        }, null, "");
+        var result = engine.action(taskId, "partial-delivery", partialDelivery(before));
+        assertEquals("CLOSED", result.get("state"));
+        assertFalse(result.containsKey("pendingRepair"));
+        assertEquals("缺少环境", result.get("error"));
+        assertEquals(state, map(result, "partialDelivery").get("sourceState"));
+        assertTrue(store.taskDispatchRecords("taskExecution", taskId).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DRAFT", "UNKNOWN", "QUEUED", "RUNNING", "CANCELLING", "PAUSING", "COMPLETED", "CANCELLED"})
+    void partialDeliveryRequiresStoppedAndUnacceptedTask(String state) {
+        String taskId = str(task(12, 2), "id");
+        var before = store.editTask(taskId, value -> value.put("state", state), null, "");
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", partialDelivery(before))).status());
+        assertEquals(before, store.get("task", taskId));
+    }
+
+    @Test
+    void partialDeliveryRejectsInvalidInputAndChangedSnapshot() {
+        String taskId = str(task(12, 2), "id");
+        var before = store.editTask(taskId, value -> value.put("state", "PAUSED"), null, "");
+        var body = partialDelivery(before);
+        for (String key : body.keySet()) {
+            var invalid = new LinkedHashMap<>(body);
+            invalid.remove(key);
+            assertEquals(400, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", invalid)).status(), key);
+            invalid.put(key, List.of("文本"));
+            assertEquals(400, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", invalid)).status(), key);
+        }
+        for (String text : List.of(" ", "　", "x".repeat(2001))) {
+            body.put("openIssues", text);
+            assertEquals(400, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", body)).status());
+        }
+        body.put("openIssues", "尚未验证");
+        body.put("acceptedAt", now());
+        assertEquals(400, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", body)).status());
+        body.remove("acceptedAt");
+        for (String key : List.of("expectedVersion", "expectedUpdatedAt", "expectedState")) {
+            var stale = new LinkedHashMap<>(body);
+            stale.put(key, "changed");
+            assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", stale)).status(), key);
+        }
+        assertEquals(before, store.get("task", taskId));
+    }
+
+    @Test
+    void partialDeliveryRequiresMatchingFilesAndReleasedWriteProtection() throws Exception {
+        String taskId = str(task(12, 2), "id");
+        engine.action(taskId, "approve", obj());
+        var before = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        version.set("changed");
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", partialDelivery(before))).status());
+        assertEquals(before, store.get("task", taskId));
+        version.set(str(before, "version"));
+        persistedWriteProtection(taskId);
+        var held = store.get("task", taskId);
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", partialDelivery(held))).status());
+        assertEquals(held, store.get("task", taskId));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"operation,PREPARED", "teamOperation,DISPATCHED", "mcpOperation,UNKNOWN", "modelRequestLease,HELD",
+        "modelRequestLease,UNKNOWN", "workerLease,UNKNOWN", "terminalSession,RUNNING", "dispatchAction,PENDING",
+        "taskExecution,RUNNING", "workflowResourceLease,HELD", "agentRun,WAITING_CHILDREN", "subtask,RUNNING"})
+    void partialDeliveryBlocksUnsettledEffects(String kind, String state) {
+        String taskId = str(task(12, 2), "id");
+        var before = store.editTask(taskId, value -> value.put("state", "FAILED"), null, "");
+        store.put(kind, obj("id", id(), "taskId", taskId, "state", state));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", partialDelivery(before))).status());
+        assertEquals(before, store.get("task", taskId));
+    }
+
+    @Test
+    void partialDeliveryStaysClosedAfterRestartAndKeepsTheFirstReceipt() throws Exception {
+        String taskId = str(task(12, 2), "id");
+        var before = store.editTask(taskId, value -> value.put("state", "WAITING_INPUT"), null, "");
+        var request = partialDelivery(before);
+        var closed = engine.action(taskId, "partial-delivery", request);
+        long cursor = store.latestEvent();
+        engine.shutdown();
+        store.close();
+        ObjectMapper mapper = new ObjectMapper();
+        store = new ExecutionStore(mapper, directory.resolve("data").toString());
+        catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+        resources = new ResourceManager();
+        engine = new WorkbenchEngine(store, catalog, runtime, resources, mapper, null, Executors.newVirtualThreadPerTaskExecutor(), ignored -> null);
+        engine.recover();
+        assertEquals(closed, store.get("task", taskId));
+        assertEquals(closed, engine.action(taskId, "partial-delivery", request));
+        assertTrue(objects(store.events(taskId, cursor, 10).get("events")).isEmpty());
+        assertTrue(store.taskDispatchRecords("taskExecution", taskId).isEmpty());
+    }
+
     private String persistedAnalysis(String taskId, String state) {
         Map<String, Object> task = store.get("task", taskId); String sessionId = id();
         store.put("processSession", obj("id", sessionId, "type", "LANGUAGE_ANALYSIS", "taskId", taskId, "projectId", task.get("projectId"),
