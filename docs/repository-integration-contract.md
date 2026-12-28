@@ -75,11 +75,26 @@
 
 资源名包含方法、路径及采用 JSON Pointer 转义的字段位置。例如 `operation:get /orders · response/200/content/application~1json/items/properties/id` 指向订单列表中每项的 `id`。记录保留资源名、原因和两侧文件摘要，枚举值只在比较时使用。
 
-参数、请求体、响应和模型可引用同一文件中对应的 `components` 分组，单条引用链最多 16 跳。遇到外部引用、组合或条件模型及超限等情况，预览在 `semanticCoverage.issues` 列出缺口。单个方向的模型无法展开时，另一方向仍可给出已知预警。校验范围限于以上规则，数值区间、正则、额外属性和业务约束需要另行检查。
+参数、请求体、响应和模型可引用同一文件中对应的 `components` 分组，单条引用链最多 16 跳。遇到外部引用、组合或条件模型及超限等情况，预览在 `semanticCoverage.issues` 列出缺口。单个方向的模型无法展开时，另一方向仍可给出已知预警。正则、额外属性和业务约束需要另行检查。
 
 接口与配置类 JSON 单文件上限 2 MiB，每批最多 64 份，每份最多 4,096 个资源。接口使用位置展开另限 4,096 个字段节点、32 层嵌套和 8,192 项参数计数。预警列表最多展示 256 项，超出时标记覆盖不足。
 
 适用的预警和覆盖信息进入 `selectionDigest`。重新预览时，即使目标版本相同，覆盖范围或预警变化也会使旧审批失效。无适用检查且无预警的组合沿用原摘要规则。前序候选完成后，只有在预检前后目标快照一致时才推进后续候选或确认全部文件冲突。读取快照失败返回 HTTP 409，可重新预览。
+
+### 接口边界预警
+
+`alpha.100` 从调用方的角度核对同一操作下的参数、请求体和响应。选择部分代码块时，工作台以选中块合成的文件作为新版本。只选请求上限所在的块时，预警和审批摘要只反映这次选择。用整文件的摘要发起局部验证会收到 HTTP 409。
+
+| 队列提示 | 需要核对的变化 | 示例 |
+| --- | --- | --- |
+| 请求边界收紧 `OPENAPI_REQUEST_LIMIT_TIGHTENED` | 新接口可能拒绝原来允许的输入 | `limit` 上限从 100 调至 50，仍提交 80 的旧客户端会失败。 |
+| 响应边界放宽 `OPENAPI_RESPONSE_LIMIT_RELAXED` | 新响应可能超出旧客户端接受的范围 | 列表长度上限从 8 调至 9，同时允许重复项，旧客户端要核对容量和去重逻辑。 |
+
+核对项包括数值上下限及 `multipleOf`、字符串长度、数组长度与唯一性、对象属性数。工作台按使用方向比较可发送的类型，类型范围不兼容时先提示类型变化。数值使用精确十进制。OpenAPI 3.0 的排他标记与相应上下限一起使用，3.1 的排他边界为数值，同时存在的边界取较严者。整数和指定倍数的模型按实际可达值比较。例如整数条件 `> 0` 与 `>= 1` 等价，步长 `0.3` 的每个合法输入也满足步长 `0.1`。字符串枚举按 Unicode 码点计长，数组最多有一项时切换唯一性不会引入重复项。对象的必填字段会提高其实际属性数量下限。
+
+预警保留限制类别、字段位置和两侧文件摘要。具体数值可在已授权的文件预览中核对。数值精度和小数位数绝对值各限 512。格式错误、负数长度、非正倍数及无可用取值的数值区间均报告覆盖不足。工作台只比较声明的约束，实际接受的数据还取决于服务器实现和客户端校验。采纳仍需通过所选组合的命令验证与独立复审。
+
+方向与精确倍数比较参考 oasdiff，兼容分类参考 OpenAPITools。计数和边界测试参考 JSON Schema Test Suite。[oasdiff](https://github.com/oasdiff/oasdiff/blob/b5074e7c2022a8d5c00060393b69ac9c0a5081c1/checker/internal/bound/integer_multiple.go) [OpenAPITools](https://github.com/OpenAPITools/openapi-diff/blob/3111b297b8a64b16112c1d3c9e027f4e6a0e9103/core/src/main/java/org/openapitools/openapidiff/core/model/schema/ChangedMultipleOf.java) [JSON Schema](https://github.com/json-schema-org/JSON-Schema-Test-Suite/blob/5010d028b8ad1ae1cce4ee85e495730cd38f374a/validation/tests/maxLength.json)
 
 ### SQL 迁移的结构预警
 

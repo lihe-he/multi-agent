@@ -238,6 +238,157 @@ class RepositoryIntegrationConflictsTest {
     }
 
     @Test
+    void boundsAreComparedExactlyInTheDirectionOfUseWithoutExposingValues() throws Exception {
+        String wide = """
+            {"type":"number","minimum":0.123456789012345678901,"maximum":99999999999999999999}
+            """;
+        String narrow = """
+            {"type":"number","minimum":0.123456789012345678902,"exclusiveMaximum":99999999999999999999}
+            """;
+        var warnings = limitWarnings(wide, narrow);
+        for (var warning : warnings) {
+            assertTrue(warning.get("reason").toString().contains("数值下限"));
+            assertTrue(warning.get("reason").toString().contains("数值上限"));
+        }
+        assertFalse(warnings.toString().contains("123456789"));
+        assertFalse(warnings.toString().contains("99999999"));
+    }
+
+    @Test
+    void exclusiveBoundsUseTheDocumentVersionAndTheStrongerApplicableEdge() throws Exception {
+        String old = """
+            {"type":"number","minimum":-2,"exclusiveMinimum":true,"maximum":4,"exclusiveMaximum":false}
+            """;
+        String modern = """
+            {"type":"number","minimum":-3,"exclusiveMinimum":-2.00,"maximum":4.0,"exclusiveMaximum":5}
+            """;
+        String v30 = api(old, old).replace("3.1.0", "3.0.3");
+        assertTrue(openApiWarnings(v30, api(modern, modern)).isEmpty());
+        assertTrue(openApiWarnings(api(modern, modern), v30).isEmpty());
+        String loose = old.replace("true", "false");
+        var warnings = openApiWarnings(api(loose, old).replace("3.1.0", "3.0.3"),
+            api(old, loose).replace("3.1.0", "3.0.3"));
+        assertEquals(List.of("OPENAPI_REQUEST_LIMIT_TIGHTENED", "OPENAPI_RESPONSE_LIMIT_RELAXED"), kinds(warnings));
+    }
+
+    @Test
+    void integerAndDecimalStepsConsiderTheValuesReachableWithinTheBounds() throws Exception {
+        String integers = """
+            {"type":"integer","minimum":-3,"maximum":3,"multipleOf":1.5}
+            """;
+        String equivalent = """
+            {"type":"integer","exclusiveMinimum":-4,"maximum":3.99,"multipleOf":3}
+            """;
+        assertTrue(openApiWarnings(api(integers, integers), api(equivalent, equivalent)).isEmpty());
+        String step = "{\"type\":\"number\",\"multipleOf\":0.1}";
+        var warnings = limitWarnings(step, step.replace("0.1", "0.3"));
+        assertTrue(warnings.getFirst().get("reason").toString().contains("倍数"));
+        String single = "{\"type\":\"number\",\"exclusiveMinimum\":-0.1,\"maximum\":0.05,\"multipleOf\":0.1}";
+        String zero = "{\"type\":\"number\",\"minimum\":0,\"maximum\":0,\"multipleOf\":0.3}";
+        assertTrue(openApiWarnings(api(single, single), api(zero, zero)).isEmpty());
+        String natural = "{\"type\":\"integer\",\"minimum\":0}";
+        String fractions = "{\"type\":\"integer\",\"exclusiveMinimum\":-1,\"multipleOf\":0.25}";
+        assertTrue(openApiWarnings(api(natural, natural), api(fractions, fractions)).isEmpty());
+    }
+
+    @Test
+    void stringArrayAndObjectLimitsApplyOnlyToTheirOwnTypes() throws Exception {
+        String free = "{}";
+        String narrow = """
+            {"minLength":1,"maxLength":12,"minItems":2,"maxItems":9,"uniqueItems":true,
+             "minProperties":1,"maxProperties":3}
+            """;
+        var warnings = limitWarnings(free, narrow);
+        for (String description : List.of("字符串长度", "数组元素数量", "数组元素唯一性", "对象属性数量")) {
+            assertTrue(warnings.getFirst().get("reason").toString().contains(description));
+        }
+        String string = "{\"type\":\"string\"}";
+        String unaffected = "{\"type\":\"string\",\"minimum\":1,\"maxItems\":9,\"minLength\":0.0}";
+        assertTrue(openApiWarnings(api(string, string), api(unaffected, unaffected)).isEmpty());
+        String one = "{\"type\":\"array\",\"maxItems\":1}";
+        String unique = "{\"type\":\"array\",\"maxItems\":1,\"uniqueItems\":true}";
+        assertTrue(openApiWarnings(api(one, unique), api(unique, one)).isEmpty());
+    }
+
+    @Test
+    void enumLengthsUseUnicodeCodePointsAndObjectLimitsRespectRequiredFields() throws Exception {
+        String values = "{\"enum\":[\"🍋\",\"🐈\"]}";
+        String one = "{\"enum\":[\"🍋\",\"🐈\"],\"minLength\":1,\"maxLength\":1,\"minimum\":0}";
+        assertTrue(openApiWarnings(api(values, one), api(one, values)).isEmpty());
+        String names = "{\"type\":\"string\",\"enum\":[\"a\",\"bc\"]}";
+        String shortNames = names.replace("{", "{\"maxLength\":1,");
+        limitWarnings(names, shortNames);
+        String required = "{\"type\":\"object\",\"required\":[\"name\"]}";
+        String minimum = required.replace("{", "{\"minProperties\":1,");
+        assertTrue(openApiWarnings(api(required, minimum), api(minimum, required)).isEmpty());
+        String text = "{\"type\":\"string\",\"minimum\":0.1,\"maximum\":0.2}";
+        assertTrue(openApiWarnings(api(text, text), api(text, text)).isEmpty());
+    }
+
+    @Test
+    void decimalStepsApplyToNegativeRangesAndAreCheckedInBothDirections() throws Exception {
+        String cents = "{\"multipleOf\":0.01,\"minimum\":-6.02,\"maximum\":-5.99}";
+        String half = "{\"multipleOf\":0.50,\"exclusiveMinimum\":-6.5,\"exclusiveMaximum\":-5.5}";
+        limitWarnings(cents, half);
+        String quarters = "{\"type\":\"number\",\"multipleOf\":0.25}";
+        String tenths = "{\"type\":\"number\",\"multipleOf\":1e-1}";
+        for (String first : List.of(quarters, tenths)) {
+            String second = first.equals(quarters) ? tenths : quarters;
+            var warnings = openApiWarnings(api(first, first), api(second, second));
+            assertEquals(List.of("OPENAPI_REQUEST_LIMIT_TIGHTENED", "OPENAPI_RESPONSE_LIMIT_RELAXED"), kinds(warnings));
+        }
+    }
+
+    @Test
+    void invalidLegacyOrModernExclusiveEdgesCannotApproveAComparison() throws Exception {
+        String legacy = api("{}", "{}").replace("3.1.0", "3.0.2");
+        for (String invalid : List.of("{\"exclusiveMaximum\":true}", "{\"exclusiveMinimum\":2}")) {
+            var result = contract("openapi.json", legacy, api(invalid, "{}").replace("3.1.0", "3.0.2"));
+            assertInsufficient(result, "openapi.json", "UNSUPPORTED_FORMAT");
+        }
+        String empty = "{\"type\":\"number\",\"exclusiveMaximum\":2,\"minimum\":2}";
+        assertInsufficient(contract("openapi.json", api("{}", "{}"), api(empty, "{}")), "openapi.json", "UNSUPPORTED_FORMAT");
+    }
+
+    @Test
+    void referencedLimitsKeepTheParameterAndEscapedNestedItemLocations() throws Exception {
+        String before = """
+            {"openapi":"3.1.0","paths":{"/orders":{"get":{
+              "parameters":[{"name":"page","in":"query","schema":{"$ref":"#/components/schemas/Page"}}],
+              "responses":{"200":{"content":{"application/json":{"schema":{"type":"array","items":{
+                "properties":{"a/b~":{"type":"string","maxLength":10}}}}}}}}}}},
+             "components":{"schemas":{"Page":{"type":"integer","minimum":1}}}}
+            """;
+        String after = before.replace("\"minimum\":1", "\"minimum\":2").replace("\"maxLength\":10", "\"maxLength\":20");
+        var warnings = openApiWarnings(before, after);
+        assertEquals(List.of("OPENAPI_REQUEST_LIMIT_TIGHTENED", "OPENAPI_RESPONSE_LIMIT_RELAXED"), kinds(warnings));
+        assertTrue(warnings.getFirst().get("resource").toString().endsWith("parameter/query:page"));
+        assertTrue(warnings.getLast().get("resource").toString().endsWith("/items/properties/a~1b~0"));
+        String noItems = "{\"type\":\"array\"}";
+        String limits = "{\"type\":\"array\",\"items\":{\"minimum\":2}}";
+        assertEquals(2, openApiWarnings(api(noItems, limits), api(limits, noItems)).size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"exclusiveMinimum\":true}", "{\"minimum\":null}", "{\"maximum\":\"private\"}",
+        "{\"multipleOf\":0}", "{\"multipleOf\":-0.5}", "{\"maxLength\":-1}", "{\"maxProperties\":1.1}",
+        "{\"minItems\":3,\"maxItems\":2}", "{\"uniqueItems\":0}", "{\"minimum\":1e999999}",
+        "{\"type\":\"integer\",\"minimum\":0.1,\"exclusiveMaximum\":1}"})
+    void invalidOrUnboundedWorkOnLimitsRetainsOtherDirectionAndReportsMissingCoverage(String invalid) throws Exception {
+        var result = contract("openapi.json", api("{}", "{\"minLength\":1}"), api(invalid, "{}"));
+        assertEquals("INSUFFICIENT_COVERAGE", map(result, "coverage").get("status"));
+        assertEquals(List.of("OPENAPI_RESPONSE_LIMIT_RELAXED"), kinds(objects(result.get("warnings"))));
+        assertFalse(result.toString().contains("private"));
+    }
+
+    private List<Map<String, Object>> limitWarnings(String broad, String narrow) throws Exception {
+        var warnings = openApiWarnings(api(broad, narrow), api(narrow, broad));
+        assertEquals(List.of("OPENAPI_REQUEST_LIMIT_TIGHTENED", "OPENAPI_RESPONSE_LIMIT_RELAXED"), kinds(warnings));
+        assertTrue(openApiWarnings(api(narrow, broad), api(broad, narrow)).isEmpty());
+        return warnings;
+    }
+
+    @Test
     void requiredPropertiesAreComparedAtTheirEscapedArrayPath() throws Exception {
         String old = """
             {"type":"array","items":{"type":"object","properties":{"p~/x":{"type":"string"}}}}

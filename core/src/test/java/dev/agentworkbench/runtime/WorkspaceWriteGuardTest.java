@@ -2,6 +2,7 @@ package dev.agentworkbench.runtime;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.agentworkbench.ManagedProcessLedger;
 import dev.agentworkbench.WorkerProcessClock;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -54,10 +55,37 @@ class WorkspaceWriteGuardTest {
         assertEquals(mapper.readValue(mapper.writeValueAsBytes(expected), new TypeReference<Map<String, Object>>() {}), actual);
     }
 
-    private void await(BooleanSupplier condition) throws Exception {
+    private void await(BooleanSupplier condition, String message) throws Exception {
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (System.nanoTime() < until) { if (condition.getAsBoolean()) return; Thread.sleep(20); }
-        fail("original guard process did not reach its recorded boundary");
+        while (System.nanoTime() < until) {
+            if (condition.getAsBoolean()) return;
+            Thread.sleep(20);
+        }
+        fail(message);
+    }
+
+    /**
+     * 进程句柄返回退出后，系统进程清单仍可能短暂保留原身份。只轮询观察结果，释放原意图仅执行一次。
+     */
+    private void stopAndConfirm(Process child, Map<String, Object> identity) throws Exception {
+        assertTrue(child.isAlive());
+        assertEquals(child.pid(), ((Number) identity.get("executorPid")).longValue());
+        stop(child, str(identity, "processStartedAt"));
+        await(() -> ManagedProcessLedger.originalProcessStopped(child.pid(), identity),
+            "系统清单仍无法确认原写入者已停止，PID " + child.pid());
+    }
+
+    private Map<String, Object> awaitReport(Process child, Path report, int seconds) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+        while (child.isAlive()) {
+            if (Files.isRegularFile(report, LinkOption.NOFOLLOW_LINKS)) return read(report);
+            if (System.nanoTime() >= deadline) {
+                fail("子进程 " + child.pid() + " 在 " + seconds + " 秒内未交回 " + report.getFileName());
+            }
+            child.waitFor(20, TimeUnit.MILLISECONDS);
+        }
+        return fail("等待 " + report.getFileName() + " 时子进程退出，退出码 " + child.exitValue()
+            + "，请核对 " + report.resolveSibling("process.stderr"));
     }
 
     /**
@@ -74,7 +102,7 @@ class WorkspaceWriteGuardTest {
                         assertEquals(expectedKey, WorkspaceFileIdentity.key(lock)); return true;
                     }
                 } catch (IOException exception) { throw new UncheckedIOException(exception); }
-            });
+            }, "原进程已退出，但同一锁文件的原生锁仍不可用");
         }
     }
 
@@ -130,16 +158,20 @@ class WorkspaceWriteGuardTest {
         Path data = Files.createDirectories(directory.resolve("data")), reports = Files.createDirectories(directory.resolve("reports"));
         Process child = child(data, reports); Map<String, Object> grant;
         try {
-            await(() -> Files.exists(reports.resolve("held.json"))); grant = read(reports.resolve("held.json")); Map<String, Object> old = map(grant, "identity");
+            grant = awaitReport(child, reports.resolve("held.json"), 10);
+            Map<String, Object> old = map(grant, "identity");
             assertEquals(child.pid(), ((Number) grant.get("executorPid")).longValue()); assertEquals(child.info().startInstant().orElseThrow().toString(), grant.get("processStartedAt"));
-            child.getOutputStream().write('C'); child.getOutputStream().flush(); await(() -> Files.exists(reports.resolve("native-closed.json")));
+            child.getOutputStream().write('C'); child.getOutputStream().flush();
+            var closed = awaitReport(child, reports.resolve("native-closed.json"), 10);
+            assertEquals(true, closed.get("nativeClosed"));
+            assertIdentity(old, map(closed, "identity"));
             Path lock = Path.of(str(grant, "lockPath"));
             try (var channel = FileChannel.open(lock, StandardOpenOption.WRITE); FileLock nativeLock = channel.tryLock()) { assertNotNull(nativeLock, "original native lock must actually be closed"); }
             try (var competitor = guard(data)) {
                 assertThrows(IllegalArgumentException.class, () -> competitor.acquire(identityUnchecked(data, "new-root")));
                 assertThrows(IllegalArgumentException.class, () -> competitor.release(old, "checked while old process is alive"));
                 assertEquals("HELD", read(Path.of(str(grant, "manifestPath"))).get("state"));
-                stop(child, str(grant, "processStartedAt"));
+                stopAndConfirm(child, old);
                 assertTrue(bool(competitor.release(old, "original process and effects checked"), "protectionReleased", false));
                 Map<String, Object> next = identity(data, "new-root"); competitor.acquire(next); competitor.release(next, "");
             }
@@ -151,10 +183,10 @@ class WorkspaceWriteGuardTest {
         Path data = Files.createDirectories(directory.resolve("data")).toRealPath(), reports = Files.createDirectories(directory.resolve("reports")), alias = directory.resolve("alias");
         alias(alias, data); assertEquals(data, alias.toRealPath()); Process child = child(data, reports);
         try {
-            await(() -> Files.exists(reports.resolve("held.json"))); Map<String, Object> grant = read(reports.resolve("held.json")), original = map(grant, "identity");
+            Map<String, Object> grant = awaitReport(child, reports.resolve("held.json"), 10), original = map(grant, "identity");
             try (var competitor = guard(alias)) {
                 assertThrows(IllegalArgumentException.class, () -> competitor.acquire(identityUnchecked(data, "alias-competitor")));
-                stop(child, str(grant, "processStartedAt"));
+                stopAndConfirm(child, original);
                 awaitNativeLock(grant);
                 assertThrows(IllegalArgumentException.class, () -> competitor.acquire(identityUnchecked(data, "alias-competitor")));
                 assertIdentity(original, map(read(Path.of(str(grant, "manifestPath"))), "identity"));
@@ -241,8 +273,14 @@ class WorkspaceWriteGuardTest {
             child.getOutputStream().write(mapper.writeValueAsBytes(observed));
             child.getOutputStream().write('\n');
             child.getOutputStream().flush();
+            // 子 JVM 完成启动并核对实际目录后，才开始计量申请原生锁的时间。
+            var ready = awaitReport(child, reports.resolve("ready.json"), 60);
+            assertIdentity(observed, map(ready, "observed"));
+            assertEquals(WorkspaceFileIdentity.directoryKey(data.toRealPath()), ready.get("directoryKey"));
+            child.getOutputStream().write('A');
+            child.getOutputStream().flush();
             return child;
-        } catch (Exception failure) {
+        } catch (Exception | AssertionError failure) {
             child.destroyForcibly();
             child.waitFor(5, TimeUnit.SECONDS);
             throw failure;
@@ -275,6 +313,9 @@ class WorkspaceWriteGuardTest {
             if (observed.containsKey("linuxBirth")) identity.put("linuxBirth", observed.get("linuxBirth"));
             WorkspaceRuntime runtime = new WorkspaceRuntime(mapper, data.toString(), NativeSandboxPolicy.platform(data), clock);
             try {
+                var ready = obj("observed", observed, "directoryKey", WorkspaceFileIdentity.directoryKey(data));
+                report(reports.resolve("ready.json"), mapper.writeValueAsBytes(ready));
+                if (input.read() != 'A') throw new IllegalStateException("未收到申请原生锁的指令");
                 Map<String, Object> grant = runtime.acquireWorkspaceWrite(identity); report(reports.resolve("held.json"), mapper.writeValueAsBytes(grant));
                 for (int command; (command = input.read()) >= 0;) {
                     if (command == 'C') { runtime.closeWorkspaceWrites(); report(reports.resolve("native-closed.json"), mapper.writeValueAsBytes(obj("identity", identity, "nativeClosed", true))); }

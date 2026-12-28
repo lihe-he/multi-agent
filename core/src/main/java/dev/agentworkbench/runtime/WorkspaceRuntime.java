@@ -108,7 +108,7 @@ public class WorkspaceRuntime {
     private final WorkerProcessClock processClock;
     private final GitDiffView diffViews;
     private final WorkspaceCheckpointArchive checkpoints;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NEVER).build();
+    private HttpClient modelClient;
     private final ConcurrentMap<Long, RunningCommand> processes = new ConcurrentHashMap<>();
     private volatile Consumer<Map<String, Object>> processObserver = ignored -> {};
 
@@ -1757,6 +1757,21 @@ public class WorkspaceRuntime {
         }
     }
 
+    /**
+     * 本地文件与仓库操作无需 HTTP 连接。首次请求在占用预算前初始化客户端，后续请求复用连接池。
+     */
+    private synchronized HttpClient modelHttpClient() {
+        if (modelClient == null) {
+            try {
+                modelClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15))
+                    .followRedirects(HttpClient.Redirect.NEVER).build();
+            } catch (RuntimeException failure) {
+                throw new ModelCallFailure(result(-1, "模型客户端初始化失败，本次请求未发送。" + failureTypes(failure), "FAILED"));
+            }
+        }
+        return modelClient;
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> apiExchange(URI url, String key, Map<String, Object> payload, int round, BooleanSupplier cancelled,
             Consumer<String> log, BooleanSupplier acquireCall, List<Map<String, Object>> observedUsage,
@@ -1773,6 +1788,7 @@ public class WorkspaceRuntime {
             if (reference != null) { var binding = new LinkedHashMap<>(reference); binding.put("messageIndex", index); sourceBindings.add(binding); }
         }
         if (!sourceBindings.isEmpty()) requestMetadata.put("sourceToolBindings", sourceBindings);
+        HttpClient http = modelHttpClient();
         boolean authorized;
         if (acquireCall instanceof ModelCallObserver observer && observer.hasRetrievalSelection()) {
             var decision = observer.beginSelectedApiRequest(requestMetadata);

@@ -35,17 +35,24 @@ const resultApp = strategy => jsonFile({ port: updatedPort(strategy), enabled: t
 const resultSecond = strategy => {
   const state = { $ref: '#/components/schemas/Status' };
   const response = { description: 'Current status', content: { 'application/json': { schema: state } } };
+  const original = strategy === 'legacy';
+  const pageSize = { type: 'integer', maximum: original ? 1000007 : 1000006 };
+  const results = { type: 'array', items: { type: 'string' }, maxItems: original ? 8 : 9, uniqueItems: original };
   return jsonFile({
     openapi: '3.1.0', info: { title: 'Integration', version: '1' },
-    paths: { '/status': { get: {
-      parameters: [{ in: 'query', name: 'filter', schema: state }],
-      responses: { 200: response }
-    } } },
+    paths: {
+      '/status': { get: { parameters: [{ in: 'query', name: 'filter', schema: state }], responses: { 200: response } } },
+      '/products': { get: {
+        parameters: [{ in: 'query', name: 'limit', schema: pageSize }],
+        responses: { 200: { description: 'Products', content: { 'application/json': { schema: results } } } }
+      } }
+    },
     components: { schemas: { Status: { type: 'string', enum: ['ready', strategy] } } }
   });
 };
 const beforeSecond = resultSecond('legacy');
-const apiWarnings = ['OPENAPI_REQUEST_SCHEMA_CHANGED', 'OPENAPI_RESPONSE_SCHEMA_CHANGED', 'ENUM_VALUES_REMOVED'];
+const apiWarnings = ['OPENAPI_REQUEST_SCHEMA_CHANGED', 'OPENAPI_RESPONSE_SCHEMA_CHANGED',
+  'OPENAPI_REQUEST_LIMIT_TIGHTENED', 'OPENAPI_RESPONSE_LIMIT_RELAXED', 'ENUM_VALUES_REMOVED'];
 const migrationPath = 'db/migration/V2__orders.sql';
 const beforeSql = 'CREATE TABLE orders (id int, buyer int);\nCREATE TABLE stores (id int);\nCREATE TABLE legacy (id int);\n';
 const partialSql = beforeSql.replace('buyer int', 'buyer int REFERENCES users(id)');
@@ -451,7 +458,7 @@ try {
     modelScope: 'DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION', schedulerParallelism: 2, schedulerMaxPoolSize: 2,
     sourceBaseCommit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, windowsHide: true, encoding: 'utf8' }).trim(),
     fixtureClassesCompiledOnce: true, fixtureClasses: readdirSync(classes, { recursive: true }).filter(file => file.endsWith('.class')).map(file => ({ file: file.replaceAll('\\', '/'), sha256: digest(readFileSync(join(classes, file))) })),
-    productionClasses: ['dev/agentworkbench/IntegrationContracts.class', 'dev/agentworkbench/OpenApiContract.class', 'dev/agentworkbench/IntegrationMigrations.class', 'dev/agentworkbench/SqlMigrationContract.class', 'dev/agentworkbench/RepositoryIntegrationBlocks.class', 'dev/agentworkbench/RepositoryIntegrationQueue.class', 'dev/agentworkbench/RepositoryIntegrationValidation.class', 'dev/agentworkbench/RepositoryIntegrationFiles.class', 'dev/agentworkbench/WorkbenchController.class', 'dev/agentworkbench/WorkerProcessMain.class', 'dev/agentworkbench/runtime/WorkspaceRuntime.class']
+    productionClasses: ['dev/agentworkbench/IntegrationContracts.class', 'dev/agentworkbench/OpenApiContract.class', 'dev/agentworkbench/OpenApiLimits.class', 'dev/agentworkbench/IntegrationMigrations.class', 'dev/agentworkbench/SqlMigrationContract.class', 'dev/agentworkbench/RepositoryIntegrationBlocks.class', 'dev/agentworkbench/RepositoryIntegrationQueue.class', 'dev/agentworkbench/RepositoryIntegrationValidation.class', 'dev/agentworkbench/RepositoryIntegrationFiles.class', 'dev/agentworkbench/WorkbenchController.class', 'dev/agentworkbench/WorkerProcessMain.class', 'dev/agentworkbench/runtime/WorkspaceRuntime.class']
       .map(file => ({ file, sha256: digest(zipEntry(readFileSync(jar), `BOOT-INF/classes/${file}`)) })), processCoverage: 'ORIGINAL_CORES_WORKERS_AND_COMPLETE_EXPORTED_TASK_OBSERVATIONS; CORE_PREVIEW_GIT_PROCESSES_NOT_PERSISTED_IN_WORKER_LEDGER' });
   phase = 'real dirty source'; mkdirSync(source); writeFileSync(join(source, '.gitattributes'), '* -text\n');
   writeFileSync(join(source, 'config.json'), originalApp); writeFileSync(join(source, 'openapi.json'), beforeSecond);
@@ -534,6 +541,24 @@ console.log('INTEGRATION_NODE_VERIFIED ' + JSON.stringify({pid: process.pid, par
   await api(firstPath + '/validate', { ...migrationChoice, selectionDigest: ready.selectionDigest }, 409);
   save('partial-migration-preview.json', selectedSql);
   pass('Migration block preview bound only the chosen foreign key and rejected the full-file approval digest');
+  const contract = await filePreview(firstCandidate, 'openapi.json', 'CLONE');
+  assert.equal(contract.blocks.length, 3);
+  const selectedApi = { ...selectionBody(firstCandidate, ['openapi.json']),
+    blocks: [{ path: 'openapi.json', ids: [contract.blocks[0].id] }] };
+  const limited = await api(firstPath + '/selection-preview', selectedApi);
+  const limitedSha = digest(beforeSecond.replace('"maximum": 1000007', '"maximum": 1000006'));
+  assert.deepEqual(limited.semanticCoverage, { status: 'CHECKED', checkedPairs: 1, issues: [] });
+  assert.deepEqual(limited.semanticWarnings.map(item => item.kind), ['OPENAPI_REQUEST_LIMIT_TIGHTENED']);
+  assert.equal(limited.semanticWarnings[0].resource, 'openapi.json · operation:get /products · parameter/query:limit');
+  assert.equal(limited.semanticWarnings[0].beforeSha256, digest(beforeSecond));
+  assert.equal(limited.semanticWarnings[0].afterSha256, limitedSha);
+  assert.equal(limited.partialFiles[0].afterSha256, limitedSha);
+  assert.notEqual(limited.selectionDigest, ready.selectionDigest);
+  const fullApi = await api(firstPath + '/selection-preview', selectionBody(firstCandidate, ['openapi.json']));
+  assert.notEqual(limited.selectionDigest, fullApi.selectionDigest);
+  await api(firstPath + '/validate', { ...selectedApi, selectionDigest: fullApi.selectionDigest }, 409);
+  save('partial-api-preview.json', { limited, fullApi });
+  pass('The selected request limit used projected bytes, excluded response and enum changes and rejected the full API digest');
   await api(`${firstPath}/adopt`, adoptBody(firstCandidate, ['config.json']), 409);
   const unauthorized = await fetch(`${baseUrl}/api/repository-integration-queue?bindingId=${project.repositoryBindingId}`, { signal: AbortSignal.timeout(15000) }); assert.equal(unauthorized.status, 401);
   const invalidSelections = [];
@@ -554,10 +579,16 @@ console.log('INTEGRATION_NODE_VERIFIED ' + JSON.stringify({pid: process.pid, par
     assert.equal(warning.afterSha256, digest(resultSql('CLONE')));
   }
   const apiChanges = reversed.semanticWarnings.filter(item => item.path === 'openapi.json');
-  assert.deepEqual(apiChanges.slice(0, 2).map(item => item.resource), [
+  assert.deepEqual(apiChanges, fullApi.semanticWarnings);
+  assert.deepEqual(apiChanges.slice(0, 4).map(item => item.resource), [
     'openapi.json · operation:get /status · parameter/query:filter',
-    'openapi.json · operation:get /status · response/200/content/application~1json'
+    'openapi.json · operation:get /status · response/200/content/application~1json',
+    'openapi.json · operation:get /products · parameter/query:limit',
+    'openapi.json · operation:get /products · response/200/content/application~1json'
   ]);
+  assert.ok(apiChanges[2].reason.includes('数值上限'));
+  assert.ok(apiChanges[3].reason.includes('数组元素数量上限、数组元素唯一性'));
+  assert.doesNotMatch(JSON.stringify(apiChanges.map(item => item.reason)), /100000[67]/);
   for (const warning of apiChanges) {
     assert.equal(warning.beforeSha256, digest(beforeSecond));
     assert.equal(warning.afterSha256, digest(resultSecond('CLONE')));
@@ -589,6 +620,11 @@ console.log('INTEGRATION_NODE_VERIFIED ' + JSON.stringify({pid: process.pid, par
     await expect(panel.getByText('枚举取值变化', { exact: true })).toBeVisible();
     await expect(panel.getByText('请求约束收紧', { exact: true })).toBeVisible();
     await expect(panel.getByText('响应取值范围变化', { exact: true })).toBeVisible();
+    await expect(panel.getByText('请求边界收紧', { exact: true })).toBeVisible();
+    await expect(panel.getByText('响应边界放宽', { exact: true })).toBeVisible();
+    const warnings = panel.getByRole('alert').filter({ hasText: '跨文件语义预警' });
+    await expect(warnings).toContainText('数组元素数量上限、数组元素唯一性');
+    await expect(panel.getByRole('alert').filter({ hasText: '组合版本存在未通过的必要检查' })).toBeVisible();
     await panel.getByRole('button', { name: '查看内容 · config.json', exact: true }).click(); const content = panel.getByRole('region', { name: '候选文件内容', exact: true });
     await expect(content.getByRole('checkbox')).toHaveCount(2);
     await expect(content.locator('.integration-file-grid pre')).toHaveCount(2); assert.equal(await content.getByRole('region', { name: '任务开始时', exact: true }).locator('pre').textContent(), beforeApp);

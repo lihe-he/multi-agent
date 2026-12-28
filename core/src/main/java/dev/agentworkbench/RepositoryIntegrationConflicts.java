@@ -36,6 +36,7 @@ final class RepositoryIntegrationConflicts {
         "dependencies", "devDependencies", "optionalDependencies", "peerDependencies");
     private static final ObjectReader JSON_OBJECT = new ObjectMapper().readerFor(new TypeReference<Map<String, Object>>() {})
         .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+        .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
         .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     private RepositoryIntegrationConflicts() {

@@ -1,13 +1,13 @@
 {
-  "startedAt": "2026-12-27T11:53:39.083Z",
-  "recordedAt": "2026-12-27T12:18:16.270Z",
+  "startedAt": "2026-12-27T13:32:36.582Z",
+  "recordedAt": "2026-12-27T13:57:05.567Z",
   "status": "passed",
   "exitCode": 0,
   "signal": null,
-  "version": "0.2.0-alpha.99",
+  "version": "0.2.0-alpha.100",
   "platform": "win32",
-  "baseCommit": "3e0143e297fc5dfd46a377669f4b04349f1d9f7f",
-  "baseUrl": "http://127.0.0.1:65263",
+  "baseCommit": "88e62ea9c86e4fc4fd90bfe808ce18142c33a757",
+  "baseUrl": "http://127.0.0.1:57226",
   "productionDist": "D:\\Projects\\多Agent研发工作台\\web\\dist",
   "serverOwnedByRunner": true,
   "reusedServer": false,
@@ -22,13 +22,13 @@
     },
     {
       "file": "web/package-lock.json",
-      "bytes": 31557,
-      "sha256": "b4b5e990e7acc6a3314bed8c6cf371475c9acb295686071d7c1a6d669bc1780d"
+      "bytes": 31559,
+      "sha256": "a5c28e250e98d22f69f6bec4caffdf79429875db952e4a65e7b6767115a33c9c"
     },
     {
       "file": "web/package.json",
-      "bytes": 685,
-      "sha256": "6c74f65a6cfcaae0e198a0506af25beeade4a53dbb4df0afdc610d6dab330788"
+      "bytes": 686,
+      "sha256": "f301fe8bec576eb99cb149dca6bec45e651a03131063bc0b86b39387150d2898"
     },
     {
       "file": "web/playwright.config.ts",
@@ -227,8 +227,8 @@
     },
     {
       "file": "web/src/RepositoryIntegrationQueue.tsx",
-      "bytes": 61929,
-      "sha256": "38660296d66d1b0e21e049234a8cc5450df0eda26677bbba7c73305d2cba0224"
+      "bytes": 62041,
+      "sha256": "702fb59279d897d1b8e2c577ec3e8d9bb82b25c882ba9c999b37ec22937fbbd4"
     },
     {
       "file": "web/src/ResourceDiagnostics.tsx",
@@ -722,8 +722,8 @@
     },
     {
       "file": "web/tests/repository-integration-queue.spec.ts",
-      "bytes": 62205,
-      "sha256": "47799523f7b4a2b3be3a4195ff6c6c04e821b7c04ae0342ac9359b53aa20fddc"
+      "bytes": 62908,
+      "sha256": "6787188af77ce3df2340d30fa774cecc4b16ad1a37528b3d9210ca590a8002c0"
     },
     {
       "file": "web/tests/resource-diagnostics.spec.ts",
@@ -917,9 +917,9 @@
       "sha256": "a7911c14ab0c8bc513f8ce599d7d979f9cf374175592308802772f43d84ab89b"
     },
     {
-      "file": "assets/AgentDefinitions-Uh9ho74M.js",
+      "file": "assets/AgentDefinitions-DWRJzJBi.js",
       "bytes": 59196,
-      "sha256": "260431486d9af465abda57afcce63505db060569d9cdfe9c9453839674f24294"
+      "sha256": "4f7499044b854764f072e588dde40caf17123dc5d7355293b512b4ccd57dd906"
     },
     {
       "file": "assets/AgentDefinitions-X7fMvdUZ.css",
@@ -927,24 +927,24 @@
       "sha256": "aa77d4c3c8971047be3e8519f50d4e0fb0985f76f142a2ae94d2e3f5ae5d0d2c"
     },
     {
-      "file": "assets/AgentRuns-YGzizwbN.js",
+      "file": "assets/AgentRuns-9JGyxTnT.js",
       "bytes": 14006,
-      "sha256": "621f3ff2634e51f8d5b43341061cb0d211f992ef3715070c64d44911dceaaa0e"
+      "sha256": "28aa8e5096fedca63300117eae6ad940e0632ef1656886522c2c933f57b3d39e"
     },
     {
-      "file": "assets/copy-BeyeggGU.js",
+      "file": "assets/copy-DL8Ektt2.js",
       "bytes": 226,
-      "sha256": "4ba3cc603cd3a916d11d78f2b942fe32e1250f538bcc0855db41f1c3bf38bd51"
+      "sha256": "98a6245a5ab3d575cef5877bc15c7c4f11ef375dc04a42a4352d331c1f124300"
     },
     {
-      "file": "assets/execution-source-6TdlZG-F.js",
+      "file": "assets/execution-source-Bf-w2xZY.js",
       "bytes": 288,
-      "sha256": "e6edeaf81af27db92fa9ee9fbb2bffb2af27d2274da1134bdc94a9edc13a0ba0"
+      "sha256": "77251bfc1c9b247a3fa81d70a28ba2849323e648ae1f52806a43e2e9bf9975f0"
     },
     {
-      "file": "assets/ExecutionResources-Cjv3damw.js",
+      "file": "assets/ExecutionResources-DRHX0ugi.js",
       "bytes": 15973,
-      "sha256": "bf63855e496bb449fc7e2fc335b3eb933303a182834e0f93395fa0e82ce10020"
+      "sha256": "48edac1cf1108dd0df2da2e18416a9627196c07bcdfcc784c3b8b3fe90901527"
     },
     {
       "file": "assets/ExecutionResources-KbT8oB6P.css",
@@ -952,14 +952,9 @@
       "sha256": "f165907870dc3f96d8c2ea0efed784b78182e27d4b3cd15f43767ec7bb94373d"
     },
     {
-      "file": "assets/eye-B17vqSuq.js",
+      "file": "assets/eye-SmuFqtXV.js",
       "bytes": 246,
-      "sha256": "deac570537b4f5f2bd6176ec32be89c4126adef428853a50c02f03231fc270aa"
-    },
-    {
-      "file": "assets/index-4uU0fgEu.js",
-      "bytes": 322115,
-      "sha256": "f8129701ff09335e8e792c2991cf7c0aea21f7e2d64f14a15d5165d968bef5fd"
+      "sha256": "501b985d63121a6bd6c1c81b7d784a3fa8978ffefdfea13e901172e6ae7fcffd"
     },
     {
       "file": "assets/index-Dta0GnWe.css",
@@ -967,19 +962,24 @@
       "sha256": "d70ee390304a5ffc951b0ac4607ab69abff20c2ecf0150f197efa7c82b582b07"
     },
     {
-      "file": "assets/McpPanel-sR5AQPmT.js",
+      "file": "assets/index-DtbgOVpd.js",
+      "bytes": 322116,
+      "sha256": "1bec03e22e5f8f43fe5b3bc58794f01418758780360aaa4286dc761052e94636"
+    },
+    {
+      "file": "assets/McpPanel-ClyYOjU1.js",
       "bytes": 13437,
-      "sha256": "2c201b442da4f6614bda7ce5f99fbc54643269dd5e047f96199be2161fe0fe99"
+      "sha256": "85e6db59331563a93ed6beb2db5630e9231ab83615998ce79cfde9a678830d50"
     },
     {
-      "file": "assets/play-CrE1cNYc.js",
+      "file": "assets/play-DhPBO9ov.js",
       "bytes": 282,
-      "sha256": "645dd7794a770d7c177d3b14e831d54a77ee1be3e1982bad7548bbae17641f1f"
+      "sha256": "7d047eb9403c13482cd9431864b1f9766d0523798dae466807bc435b0364812c"
     },
     {
-      "file": "assets/ProjectQuery-BlbW-3Vj.js",
+      "file": "assets/ProjectQuery-Ct0XePI6.js",
       "bytes": 39482,
-      "sha256": "8bdfe3867d491abd64e82c1a030366fb9bd1a1db22e9a134da20b0fe41723117"
+      "sha256": "b855734f1e5838e16d516add0f38e9135a35fde32077aa5b2e9cf87b980feadf"
     },
     {
       "file": "assets/ProjectQuery-CTn6TKBd.css",
@@ -992,9 +992,9 @@
       "sha256": "bea681e2b281296e6e5de8e8d9fdb73a45a2fdb082a2a701932b5509b3c5e494"
     },
     {
-      "file": "assets/RepositoryIntegrationQueue-D6pDhrn4.js",
-      "bytes": 44657,
-      "sha256": "c3a81d15383a715af8f4d48ba6586caecc4d1a159dca8dc30f827f4c1ef847a0"
+      "file": "assets/RepositoryIntegrationQueue-DpITEDct.js",
+      "bytes": 44762,
+      "sha256": "76983e10d8bf1e01a3b17a775706b5d62d98259c3ae315c92d2c2b30fe18b337"
     },
     {
       "file": "assets/resource-diagnostics-Cvj2Rj_V.css",
@@ -1002,24 +1002,19 @@
       "sha256": "f31c2aa6987c5917ccd470fa33158b3c101dd4f346136460ad68929c226ff082"
     },
     {
-      "file": "assets/resource-diagnostics-I6Hpes9l.js",
+      "file": "assets/resource-diagnostics-DwFVvLIR.js",
       "bytes": 18348,
-      "sha256": "d1884aa4cf4d8b789c493112148b5e180e598005d53ac774f98d12066efdf008"
+      "sha256": "05d8acc8747b46040e18eb5cd956e835e8cc5a4dc0af0b9d8a3cc5aae5ee40d8"
     },
     {
-      "file": "assets/ResourceDiagnostics-De1ZtvGR.js",
+      "file": "assets/ResourceDiagnostics-Bx7L4jag.js",
       "bytes": 41583,
-      "sha256": "e4d136c25e8306e31642a5ef1e3b75797751bcfd21d342efa502e0079ccb45dc"
+      "sha256": "f8fc31ed3bc31216abef33df44760b05d5e5415114676b41291c99fff5e90fbe"
     },
     {
-      "file": "assets/RetrievalSelection-By8xznBn.js",
+      "file": "assets/RetrievalSelection-D5eDmcx4.js",
       "bytes": 1335,
-      "sha256": "f3318864ea33d521a8097b598e9beb99ad80c702f084dd2a7e8876179d90ec0c"
-    },
-    {
-      "file": "assets/ScheduleManager-BHxZmP8J.js",
-      "bytes": 18420,
-      "sha256": "8272999792e68412542429fc010329bbafc37a246fd1a14d504de1bcebac625e"
+      "sha256": "15aa9f82274ce7a852026dfe12b760877f70e101f156651e2eff3a01177429e5"
     },
     {
       "file": "assets/ScheduleManager-CTmk_BEP.css",
@@ -1027,9 +1022,14 @@
       "sha256": "5d13f4f3ccb8560d78f9309ed6d63745ee0edb0445ec7006649c4ca404ce217a"
     },
     {
-      "file": "assets/SessionWorkspace-CRV3zl3Y.js",
+      "file": "assets/ScheduleManager-DsLbgyuq.js",
+      "bytes": 18420,
+      "sha256": "a0aefebac781112c9c69581b699036ac0013fcbc6feb43f93c3ce680babe7ab2"
+    },
+    {
+      "file": "assets/SessionWorkspace-Dxr8XhGN.js",
       "bytes": 22169,
-      "sha256": "cab66c6c81235d6a7ac3b17d8579ae2994a2d4be4b20a580467fa8b9fc4ee50b"
+      "sha256": "89602dc340275c47c876ebcb6aba62b9a09f2e7b2bcd1dcb30fc0e8eece1fba0"
     },
     {
       "file": "assets/SessionWorkspace-fA9aNwjV.css",
@@ -1037,14 +1037,9 @@
       "sha256": "b63ef38ed264e9ebfc0d39d96eecc8b6b2cd93f5e50678fcac70ff7dfa6b2b1b"
     },
     {
-      "file": "assets/StageResourceRegistry-CGVEvSGH.js",
+      "file": "assets/StageResourceRegistry-BfjTwlCE.js",
       "bytes": 8704,
-      "sha256": "b60050504ff974609b42d92e47244dd0268685db61e3aa1f3ac8b87242731c08"
-    },
-    {
-      "file": "assets/TaskDetail-B3WM2aAt.js",
-      "bytes": 179873,
-      "sha256": "75e4f8936b45bd48c51353b85df56906b1cd827763342fa26bad0de45a42edc1"
+      "sha256": "8fb41e2efe4de90e6d6a990be04ed1dd0a7b45ae822f17f3d98bbe83b1870fad"
     },
     {
       "file": "assets/TaskDetail-BTY5hHS_.css",
@@ -1052,19 +1047,24 @@
       "sha256": "dffda8fd20e575e2d71066896e3454f91f650fa27af931cdfe9e9761114a5180"
     },
     {
+      "file": "assets/TaskDetail-ZPuCfS0p.js",
+      "bytes": 179873,
+      "sha256": "f749b0b4fd0e6b8b9b057a9844435837d66dcb63afd661cf0f93efb4aa510992"
+    },
+    {
       "file": "assets/TaskTerminals-BbT8zRoT.css",
       "bytes": 8158,
       "sha256": "cbbcf611656957e8adacaefc7849df70e70db93aa2a6832b5ed771534dddabe5"
     },
     {
-      "file": "assets/TaskTerminals-CnUhCEs0.js",
+      "file": "assets/TaskTerminals-BlPNSzct.js",
       "bytes": 360670,
-      "sha256": "2cfa915c86413e896404720384f2c2da7d5f2b393d8d87243c306d89b97ff24c"
+      "sha256": "398b1205e4ec6661cb62b940d4f1d9b0a72f15a4958784ff6af0cebf0686f277"
     },
     {
-      "file": "assets/UsageTrends-DbDnJMfm.js",
+      "file": "assets/UsageTrends-fMLyPRYK.js",
       "bytes": 15778,
-      "sha256": "35cdbc3579f0ab7aade4eec152b05748a1d60609e8cae7179f1e30aacebec8f7"
+      "sha256": "f7cb08e27394fa9edeceaec5dbe4c455e3882612bff78365e5d5f6f722857f04"
     },
     {
       "file": "assets/UsageTrends-GEgFVxgO.css",
@@ -1072,14 +1072,14 @@
       "sha256": "aa66469547240b9fd69add3e09acc2c8aae7cdfb971f0dd5148cd2168f636a5b"
     },
     {
-      "file": "assets/WorkflowLibrary-6DwM-lfq.js",
+      "file": "assets/WorkflowLibrary-9u2qmD1O.js",
       "bytes": 14330,
-      "sha256": "f7d86fc21a7d57cae5e27f531cea862a5c9d3f2ce74281d3577107ed4aa93bc2"
+      "sha256": "c588ba2a8f459d6d505672c516779195ba05838053af37ef32e2e8648d5a1995"
     },
     {
       "file": "index.html",
       "bytes": 791,
-      "sha256": "c47f201fc6cdae689c82a6febfed3c2662a7dc08334da6f81afeb1f48ad52253"
+      "sha256": "9781b84e93c7380ab16ad01d472cb84cf19b04a67befc221678dff0dc7a1a339"
     },
     {
       "file": "theme-init.js",
@@ -1159,8 +1159,8 @@
   ],
   "assetsUnchanged": true,
   "stats": {
-    "startTime": "2026-12-27T11:53:41.760Z",
-    "duration": 1473761.9470000002,
+    "startTime": "2026-12-27T13:32:39.376Z",
+    "duration": 1464044.1439999999,
     "expected": 866,
     "skipped": 0,
     "unexpected": 0,
@@ -1169,6 +1169,6 @@
   "selection": [],
   "originalHistoricalImagesPreserved": 46,
   "runnerSha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9",
-  "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\ui-production-HU7zcN",
+  "directory": "D:\\Projects\\多Agent研发工作台\\.runtime\\ui-production-NyemRi",
   "scope": "COMPLETE_ACTUAL_PRODUCTION_WEB_UI_CORPUS_WITH_BROWSER_PROTOCOL_FIXTURES; REAL_NATIVE_AND_RELEASE_ACCEPTANCE_SEPARATE"
 }

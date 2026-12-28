@@ -6,7 +6,10 @@ import dev.agentworkbench.runtime.WorkspaceRuntime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.UncheckedIOException;
+import java.net.BindException;
 import java.net.InetSocketAddress;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,10 +21,44 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mockStatic;
 
 class SelectedRequestDispatchTest {
     @TempDir Path directory;
     private final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void unavailableModelClientLeavesLocalWorkUsableAndRequestBudgetUnspent() throws Exception {
+        Path data = directory.resolve("client-data");
+        Path workspace = Files.createDirectory(directory.resolve("client-workspace"));
+        var route = obj("engine", "API", "model", "fixture", "baseUrl", "http://127.0.0.1:1/v1");
+        try (var store = new ExecutionStore(json, data.toString()); var clients = mockStatic(HttpClient.class)) {
+            clients.when(HttpClient::newBuilder).thenThrow(new UncheckedIOException(new BindException("private address")));
+            var runtime = new WorkspaceRuntime(json, data.toString());
+            var catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+            Files.writeString(workspace.resolve("openapi.json"), "{}");
+            assertArrayEquals(new byte[] { '{', '}' }, runtime.readIntegrationCompanion(workspace.toString(), "openapi.json", 10));
+            clients.verifyNoInteractions();
+            store.createTask(obj("id", "task", "projectId", "project", "routeSnapshot", route,
+                "budget", obj("maxCalls", 5, "reserveCalls", 1, "usedCalls", 0, "usedDevelopmentCalls", 0, "usedReservedCalls", 0)));
+            ApiModelRequestFixture.claim(store, "task");
+            var resources = new ResourceManager();
+            store.installModelRequestLeases(resources).recover();
+            String run = str(store.queueAgentRun("task", obj("id", "analysis", "kind", "INVESTIGATE", "role", "lead"),
+                workspace.toString(), "version", false), "id");
+            store.beginOperation("task", "analysis", "MODEL", workspace.toString(), run);
+            var observer = new RequestObservation(store, catalog, "task", run, false, () -> false, new AtomicBoolean(), () -> {}, null, 0);
+            var result = runtime.run(route, "", workspace.toString(), "local task", true, List.of("**"), () -> false, ignored -> {}, observer);
+            clients.verify(HttpClient::newBuilder);
+            assertEquals("FAILED", result.get("status"));
+            assertTrue(str(result, "output").contains("未发送"));
+            assertFalse(result.toString().contains("private address"));
+            assertEquals(0, num(map(store.get("task", "task"), "budget"), "usedCalls", -1));
+            assertTrue(store.list("modelRequest").isEmpty());
+            assertTrue(store.list("modelRequestLease").isEmpty());
+            assertEquals(0, resources.activeModels());
+        }
+    }
 
     @Test
     void actualHttpBytesMatchDurableReceiptAndWithdrawalBetweenToolRoundsStopsBeforeNextBudget() throws Exception {

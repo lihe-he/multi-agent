@@ -52,9 +52,11 @@ final class OpenApiContract {
 
     private enum Kind { PARAMETER, STATUS, MEDIA, PROPERTY, ITEMS }
 
-    private record Field(Kind kind, String parent, Set<String> types, Set<String> required, Set<String> values, String format) {
+    private record Field(Kind kind, String parent, Set<String> types, Set<String> required, Set<String> values,
+                         String format, OpenApiLimits limits) {
         boolean constrained() {
-            return !types.equals(ALL_TYPES) || !required.isEmpty() || !values.isEmpty() || !format.isEmpty();
+            return !types.equals(ALL_TYPES) || !required.isEmpty() || !values.isEmpty() || !format.isEmpty()
+                || !limits.equals(OpenApiLimits.UNRESTRICTED);
         }
 
         boolean accepts(Field other) {
@@ -82,6 +84,16 @@ final class OpenApiContract {
                     changes.add(new Change("OPENAPI_RESPONSE_SCHEMA_CHANGED", key, "响应数组不再声明原元素约束"));
                 }
                 continue;
+            }
+            Field receiver = response ? before : after;
+            Field sender = response ? after : before;
+            if (receiver.types.containsAll(sender.types)) {
+                String limits = receiver.limits.restrictionsOn(sender.limits, sender.types, sender.values, sender.required.size());
+                if (!limits.isEmpty()) {
+                    changes.add(response
+                        ? new Change("OPENAPI_RESPONSE_LIMIT_RELAXED", key, "响应可能超出原客户端接受的限制（" + limits + "）")
+                        : new Change("OPENAPI_REQUEST_LIMIT_TIGHTENED", key, "原请求可能违反新的限制（" + limits + "）"));
+                }
             }
             if (response) {
                 if (!before.accepts(after)) {
@@ -244,7 +256,8 @@ final class OpenApiContract {
         if (node.containsKey("items")) {
             schema(fields, key + "/items", key, Kind.ITEMS, resolve(node.get("items"), "schemas"), response, depth + 1);
         }
-        Field value = new Field(kind, parent, types(node), required, values, format);
+        Set<String> types = types(node);
+        Field value = new Field(kind, parent, types, required, values, format, OpenApiLimits.read(node, version31, types));
         if (fields.putIfAbsent(key, value) != null) throw new IllegalArgumentException("接口媒体或字段重复声明");
     }
 
@@ -273,7 +286,7 @@ final class OpenApiContract {
         return values;
     }
 
-    private static boolean flag(Map<?, ?> node, String name) {
+    static boolean flag(Map<?, ?> node, String name) {
         if (!node.containsKey(name)) return false;
         if (node.get(name) instanceof Boolean value) return value;
         throw new IllegalArgumentException("接口标记必须为布尔值");
