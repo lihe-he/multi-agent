@@ -12,6 +12,12 @@ import java.util.Map;
  */
 @RestControllerAdvice
 public class ApiErrors {
+    @ExceptionHandler(DuplicateTaskGoalException.class)
+    public ResponseEntity<Map<String, Object>> duplicateGoal(DuplicateTaskGoalException exception) {
+        return ResponseEntity.status(exception.status()).body(Json.obj("error", exception.getMessage(), "status", exception.status(),
+            "code", "DUPLICATE_TASK_GOAL", "existingTaskId", exception.existingTaskId()));
+    }
+
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String, Object>> api(ApiException exception) { return ResponseEntity.status(exception.status()).body(Json.obj("error", exception.getMessage(), "status", exception.status())); }
 

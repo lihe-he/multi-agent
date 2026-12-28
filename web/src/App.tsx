@@ -140,7 +140,9 @@ export default function App() {
     </main></div>
     {notice && <div className={`toast ${notice.error ? 'error' : ''}`} role={notice.error ? 'alert' : 'status'}>{notice.error ? <TriangleAlert size={18} /> : <Check size={18} />}<span>{notice.message}</span><button className="icon-button" aria-label="关闭提示" onClick={() => setNotice(null)}><X size={15} /></button></div>}
     {dialog?.type === 'project' && <ProjectDialog onClose={onClose} onSaved={saved} />}
-    {dialog?.type === 'task' && (!retrievalDraft || (connected && retrievalDraft.projectId === projectId && !retrievalDraft.signal.aborted)) && <TaskDialog projects={state.projects} routes={state.routes} bindings={state.repositoryBindings || []} nodes={state.executionNodes || []} selectedProject={projectId} sessionId={dialog.sessionId} retrieval={retrievalDraft} onClose={onClose} onCreated={task => { setState(old => ({ ...old, tasks: [task, ...old.tasks] })); if (dialog.sessionId) { setPage('sessions'); setTaskId(task.id); } else openTask(task); void refresh(); notify('任务计划已生成，请检查并确认执行'); }} />}
+    {dialog?.type === 'task' && (!retrievalDraft || (connected && retrievalDraft.projectId === projectId && !retrievalDraft.signal.aborted)) && <TaskDialog projects={state.projects} tasks={state.tasks} routes={state.routes} bindings={state.repositoryBindings || []} nodes={state.executionNodes || []} selectedProject={projectId} sessionId={dialog.sessionId} retrieval={retrievalDraft} onClose={onClose}
+      onDuplicate={refresh} onOpenExisting={task => { setProjectId(task.projectId); openTask(task); }}
+      onCreated={task => { setState(old => ({ ...old, tasks: [task, ...old.tasks] })); if (dialog.sessionId) { setPage('sessions'); setTaskId(task.id); } else openTask(task); void refresh(); notify('任务计划已生成，请检查并确认执行'); }} />}
     {dialog?.type === 'route' && <RouteDialog route={dialog.route} onClose={onClose} onSaved={saved} />}
     {dialog?.type === 'memory' && <MemoryDialog memory={dialog.memory} projectId={projectId} onClose={onClose} onSaved={saved} />}
     {dialog?.type === 'profile' && <ProfileDialog profile={dialog.profile} onClose={onClose} onSaved={saved} />}

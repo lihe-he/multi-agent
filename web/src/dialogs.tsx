@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { Bot, Check, FolderOpen, GitBranch, Layers3, LockKeyhole, Network, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import { api, ApiError, currentConnection, post, setConnection } from './api';
 import type { AgentDefinition, EditStep, ExecutionNode, Memory, Profile, Project, RepositoryBinding, Route, Task } from './types';
-import { Field, lines, Modal, SaveButton } from './ui';
+import { Badge, Field, lines, Modal, SaveButton } from './ui';
 import { WorkspacePicker } from './WorkspacePicker';
 import type { WorkspaceChoice } from './types';
 import { currentWorkflowSelection, WorkflowPicker } from './WorkflowPicker';
@@ -33,9 +33,43 @@ export function ProjectDialog({ onClose, onSaved }: DialogProps) {
   </form></Modal>;
 }
 
-export function TaskDialog({ projects, routes, bindings = [], nodes = [], selectedProject, sessionId, retrieval, onClose, onCreated }: { projects: Project[]; routes: Route[]; bindings?: RepositoryBinding[]; nodes?: ExecutionNode[]; selectedProject: string; sessionId?: string; retrieval?: RetrievalTaskDraft; onClose: () => void; onCreated: (task: Task) => void }) {
+function matchingGoal(tasks: Task[], projectId: string, value: string) {
+  // 与核心 String.trim() 一致，保留全角空格和目标内部的原文。
+  let start = 0, end = value.length;
+  while (start < end && value.charCodeAt(start) <= 32) start++;
+  while (end > start && value.charCodeAt(end - 1) <= 32) end--;
+  const goal = value.slice(start, end);
+  if (!goal || !projectId) return;
+  let previous: Task | undefined;
+  // 状态接口按新建顺序倒序返回，失败或取消的记录不能遮住仍需处理的任务。
+  for (const task of tasks) {
+    if (task.projectId !== projectId || task.goal !== goal) continue;
+    if (task.state !== 'FAILED' && task.state !== 'CANCELLED') return { task, blocksCreation: true };
+    previous ??= task;
+  }
+  if (previous) return { task: previous, blocksCreation: false };
+}
+
+function existingTaskHint(task: Task) {
+  switch (task.state) {
+    case 'FAILED': case 'CANCELLED': return '可查看原记录，也可以重新生成计划。';
+    case 'UNKNOWN': return '请先核对原任务的执行结果。';
+    case 'AWAITING_ACCEPTANCE': return '请查看原任务的验证与审查结果，确认是否验收。';
+    case 'COMPLETED': return task.acceptedAt?.trim() ? '原任务已验收，请核对成果是否可复用。' : '请查看原任务的完成记录。';
+    default: return '请打开原任务查看计划和进度。';
+  }
+}
+
+export function TaskDialog({ projects, tasks, routes, bindings = [], nodes = [], selectedProject, sessionId, retrieval, onClose, onDuplicate, onOpenExisting, onCreated }: {
+  projects: Project[]; tasks: Task[]; routes: Route[]; bindings?: RepositoryBinding[]; nodes?: ExecutionNode[];
+  selectedProject: string; sessionId?: string; retrieval?: RetrievalTaskDraft;
+  onClose: () => void; onDuplicate: () => Promise<void>; onOpenExisting: (task: Task) => void; onCreated: (task: Task) => void;
+}) {
   const [projectId, setProjectId] = useState(selectedProject || projects[0]?.id || '');
   const [title, setTitle] = useState(''); const [goal, setGoal] = useState('');
+  const match = matchingGoal(tasks, projectId, goal);
+  const [duplicate, setDuplicate] = useState<{ projectId: string; goal: string; message: string }>();
+  const duplicateMessage = duplicate?.projectId === projectId && duplicate.goal === goal && !match ? duplicate.message : '';
   const availableRoutes = routes.filter(r => r.enabled !== false && (!retrieval || r.engine === 'API'));
   const [mode, setMode] = useState(retrieval ? 'LEAD' : 'AUTO'); const [routeId, setRouteId] = useState(availableRoutes[0]?.id || '');
   const [useWorkflow, setUseWorkflow] = useState(false); const [reviewedWorkflow, setReviewedWorkflow] = useState<ReviewedWorkflowSelection | null>(null);
@@ -82,8 +116,8 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
     return () => { active = false; };
   }, [projectId]);
   async function submit(e: FormEvent) {
-    e.preventDefault(); if (busy || reviewFileResult.error || stepError) return;
-    setBusy(true); setError('');
+    e.preventDefault(); if (busy || match?.blocksCreation || reviewFileResult.error || stepError) return;
+    setBusy(true); setError(''); setDuplicate(undefined);
     let submittedWorkflow = false;
     try {
       if (retrieval && (retrieval.signal.aborted || retrieval.projectId !== projectId || !availableRoutes.some(r => r.id === routeId) || !['LEAD', 'PIPELINE'].includes(mode) || useWorkflow || delegation)) throw new Error('请核对资料所属项目、API 路由和运行阶段。');
@@ -110,6 +144,12 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
       if (retrieval && task.projectId !== retrieval.projectId) throw new Error('返回的任务与资料所属项目不符，请在任务列表核对结果。');
       onCreated(task); onClose();
     } catch (e) {
+      // 并发创建只影响目标，资料和流程选择仍由下次提交重新核验。
+      if (e instanceof ApiError && e.existingTaskId) {
+        setDuplicate({ projectId, goal, message: e.message });
+        await onDuplicate();
+        return;
+      }
       if (retrieval && e instanceof ApiError && [401, 403, 404, 409].includes(e.status)) { retrieval.reject(`${e.message}。请重新检索并核对资料。`); return; }
       if (submittedWorkflow) { setReviewedWorkflow(null); setWorkflowInvalidation(value => value + 1); }
       setError((e as Error).message);
@@ -122,6 +162,10 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
     {binding && <><Field label="执行仓库绑定"><select value={binding.id} onChange={event => setBindingId(event.target.value)}>{availableBindings.map(binding => <option key={binding.id} value={binding.id}>{binding.name} · v{binding.version}</option>)}</select></Field><p className="form-note execution-source">{executionNode?.name || binding.executionNodeId} · 节点 v{executionNode?.version} · <code>{binding.path}</code></p></>}
     {binding && <WorkspacePicker key={binding.id} bindingId={binding.id} bindingVersion={binding.version} onChange={setWorkspaceChoice} />}
     <Field label="你希望完成什么？"><textarea className="goal-input" required rows={3} value={goal} onChange={e => setGoal(e.target.value)} placeholder="描述用户行为、现有问题、预期结果，以及需要遵守的约束…" /></Field>
+    {match && <section className="info-box matching-task" aria-label="相同目标任务" aria-live="polite">
+      <div><b>相同目标 · {match.task.title}</b> <Badge state={match.task.state} /><p>{existingTaskHint(match.task)}</p></div>
+      <button className="button secondary small" type="button" disabled={busy} onClick={() => { onOpenExisting(match.task); onClose(); }}>打开原任务</button>
+    </section>}
     {!useWorkflow && <fieldset className="field task-mode"><legend>协作方式</legend><div className="mode-picker">{[
       { id: 'AUTO', title: '自动选择', sub: '根据任务推荐', icon: Sparkles }, { id: 'LEAD', title: '主副协作', sub: '调查、拆分与实现', icon: Network },
       { id: 'ROUNDTABLE', title: '圆桌讨论', sub: '独立提案与质疑', icon: Bot }, { id: 'PIPELINE', title: '研发流水线', sub: '明确阶段与门禁', icon: Layers3 },
@@ -161,9 +205,9 @@ export function TaskDialog({ projects, routes, bindings = [], nodes = [], select
     {delegation && route?.engine === 'API' && <><div className="checkbox-row">{definitions.map(definition => <label key={definition.id}><input type="checkbox" checked={selectedDefinitions.includes(definition.id)} onChange={event => setSelectedDefinitions(current => event.target.checked ? [...current, definition.id] : current.filter(id => id !== definition.id))} />{definition.name} v{definition.version} · {routes.find(value => value.id === definition.routeId)?.name || '根任务路由'}</label>)}</div><div className="form-grid three"><Field label="活动或排队 Agent 上限"><input type="number" min={2} max={6} value={maxActive} onChange={event => setMaxActive(Number(event.target.value))} /></Field><Field label="最大委派深度"><input type="number" min={1} max={4} value={maxDepth} onChange={event => setMaxDepth(Number(event.target.value))} /></Field><Field label="根累计委派上限"><input type="number" min={1} max={64} value={maxTotal} onChange={event => setMaxTotal(Number(event.target.value))} /></Field></div></>}
     </>}
     {!binding && project?.dirty && <label className="checkbox-card"><input type="checkbox" checked={includeChanges} onChange={e => setIncludeChanges(e.target.checked)} /><span><b>带入当前未提交修改</b><small>在隔离副本中执行，保留原项目与暂存状态。实际支持范围由核心检查。</small></span></label>}
-    <ErrorMessage error={error} />
+    <ErrorMessage error={error || duplicateMessage} />
     {!availableRoutes.length && <div className="form-error">{retrieval ? '当前没有已启用的 API 路由，请在「资源与设置」中配置后再创建任务。' : '请先在「资源与设置」中配置一个运行器。'}</div>}
-  </div><footer><span className="footer-hint">创建后仍需确认计划才会执行</span><button type="button" className="button secondary" disabled={!!retrieval && busy} onClick={close}>取消</button><SaveButton busy={busy} disabled={!!reviewFileResult.error || !!stepError || (useWorkflow && !workflow) || (!!retrieval && !availableRoutes.some(r => r.id === routeId))}>生成任务计划</SaveButton></footer></form></Modal>;
+  </div><footer><span className="footer-hint">创建后仍需确认计划才会执行</span><button type="button" className="button secondary" disabled={!!retrieval && busy} onClick={close}>取消</button><SaveButton busy={busy} disabled={match?.blocksCreation || !!reviewFileResult.error || !!stepError || (useWorkflow && !workflow) || (!!retrieval && !availableRoutes.some(r => r.id === routeId))}>生成任务计划</SaveButton></footer></form></Modal>;
 }
 
 export function RouteDialog({ route, onClose, onSaved }: DialogProps & { route?: Route }) {

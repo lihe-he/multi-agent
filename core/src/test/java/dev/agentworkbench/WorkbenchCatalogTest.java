@@ -25,6 +25,62 @@ class WorkbenchCatalogTest {
     @TempDir Path directory;
 
     @Test
+    void duplicateGoalsKeepTheOriginalTaskAndAllowANewPlanAfterCancellationOrFailure() throws Exception {
+        var mapper = new ObjectMapper();
+        WorkspaceRuntime runtime = mock(WorkspaceRuntime.class);
+        Path source = Files.createDirectory(directory.resolve("task-project"));
+        when(runtime.inspect(anyString())).thenReturn(obj("path", source.toString(), "head", "fixture-head", "branch", "main",
+            "dirty", false, "fileCount", 1, "files", List.of("README.md"), "modules", List.of()));
+        try (var store = new ExecutionStore(mapper, directory.resolve("task-store").toString())) {
+            var catalog = new WorkbenchCatalog(store, runtime, new PlanValidator());
+            catalog.defaults();
+            var project = catalog.importProject(obj("name", "任务准入", "path", source.toString()));
+            var route = catalog.saveRoute(obj("name", "route", "engine", "API", "model", "fixture", "provider", "fixture",
+                "baseUrl", "http://127.0.0.1:18902/v1", "enabled", true));
+            String goal = "核对 'case' 的 100% 边界\n保留原文";
+            var request = obj("projectId", project.get("id"), "routeId", route.get("id"), "title", "首次计划", "goal", goal,
+                "contract", obj("acceptance", List.of("检查边界"), "commands", List.of("npm test")));
+            store.put("task", obj("id", "another-project", "projectId", "other", "goal", goal, "state", "COMPLETED"));
+            var original = catalog.createTask(request);
+            String id = str(original, "id");
+            request.put("goal", " \t" + goal + "\n");
+            request.put("title", "同一目标换个标题");
+            long events = store.latestEvent();
+            var duplicate = assertThrows(DuplicateTaskGoalException.class, () -> catalog.createTask(request));
+            assertEquals(409, duplicate.status());
+            assertEquals(id, duplicate.existingTaskId());
+            assertTrue(duplicate.getMessage().contains(id));
+            assertEquals(events, store.latestEvent());
+            assertEquals(1, store.list("session").size());
+            store.editTask(id, task -> task.put("state", "UNKNOWN"), "TEST_UNKNOWN", "核对原执行");
+            var unknown = assertThrows(ApiException.class, () -> catalog.createTask(request));
+            assertTrue(unknown.getMessage().contains("核对"));
+            assertFalse(unknown.getMessage().contains("直接复用"));
+            assertEquals("UNKNOWN", store.get("task", id).get("state"));
+            store.editTask(id, task -> task.put("state", "FAILED"), "TEST_FAILED", "已确认失败");
+            var second = catalog.createTask(request);
+            store.editTask(str(second, "id"), task -> task.put("state", "CANCELLED"), "TEST_CANCELLED", "已取消");
+            var third = catalog.createTask(request);
+            store.editTask(str(third, "id"), task -> task.put("state", "COMPLETED"), "TEST_COMPLETED", "已完成");
+            assertFalse(assertThrows(ApiException.class, () -> catalog.createTask(request)).getMessage().contains("已验收"));
+            store.editTask(str(third, "id"), task -> task.put("acceptedAt", now()), "TEST_ACCEPTED", "已验收");
+            var completed = assertThrows(ApiException.class, () -> catalog.createTask(request));
+            assertTrue(completed.getMessage().contains(str(third, "id")));
+            assertTrue(completed.getMessage().contains("已验收"));
+            var scheduled = catalog.createScheduledTask(request, "occurrence-1", "12:00");
+            assertEquals("occurrence-1", scheduled.get("scheduleOccurrenceId"));
+            assertTrue(assertThrows(ApiException.class, () -> catalog.createTask(request)).getMessage().contains(str(scheduled, "id")));
+            store.editTask(str(scheduled, "id"), task -> task.put("state", "FAILED"), "TEST_FAILED", "定时任务失败");
+            assertTrue(assertThrows(ApiException.class, () -> catalog.createTask(request)).getMessage().contains(str(third, "id")));
+            request.put("goal", goal + "，另验空输入");
+            assertEquals("DRAFT", catalog.createTask(request).get("state"));
+            assertEquals(5, store.list("session").size());
+            assertEquals("FAILED", store.get("task", id).get("state"));
+            assertEquals("CANCELLED", store.get("task", str(second, "id")).get("state"));
+        }
+    }
+
+    @Test
     void taskCreationStoresOnlyValidApiReviewFiles() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         WorkspaceRuntime runtime = mock(WorkspaceRuntime.class);

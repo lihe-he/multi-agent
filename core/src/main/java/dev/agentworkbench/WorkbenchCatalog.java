@@ -432,11 +432,7 @@ public class WorkbenchCatalog {
         Map<String, Object> execution = nodes.snapshot(str(project, "id"), body, 1);
         Map<String, Object> selection = body.containsKey("workspaceSelection") ? workspaceSelection(str(execution, "sourcePath"), body, bool(body, "includeChanges", false), 1) : Map.of();
         String goal = required(body, "goal", 40000), title = required(body, "title", 200);
-        for (Map<String, Object> task : store.list("task")) {
-            if (!scheduled && str(task, "projectId").equals(str(project, "id")) && goal.equals(str(task, "goal")) && !Set.of("CANCELLED", "FAILED").contains(str(task, "state"))) {
-                throw new ApiException(409, "已有相同目标任务，可直接复用：" + str(task, "title") + " (" + str(task, "id") + ")");
-            }
-        }
+        if (!scheduled) checkDuplicateGoal(str(project, "id"), goal);
         Map<String, Object> route = store.get("route", required(body, "routeId", 100));
         boolean hasSelection = body.containsKey("retrievalSelection");
         if (hasSelection) {
@@ -526,6 +522,22 @@ public class WorkbenchCatalog {
             task.put("retrievalSelection", references);
         }
         return store.createTask(task);
+    }
+
+    /**
+     * 每个定时触发有独立的执行依据。手工任务优先引导到原记录，只有人工验收后才提示复用成果。
+     */
+    private void checkDuplicateGoal(String projectId, String goal) {
+        var task = store.existingTaskForGoal(projectId, goal);
+        if (task.isEmpty()) return;
+        String next = switch (str(task, "state")) {
+            case "UNKNOWN" -> "请先核对原任务的执行结果";
+            case "AWAITING_ACCEPTANCE" -> "请查看原任务的验证与审查结果，确认是否验收";
+            case "COMPLETED" -> str(task, "acceptedAt").isBlank() ? "请查看原任务的完成记录" : "原任务已验收，请核对成果是否可复用";
+            default -> "请打开原任务查看计划和进度";
+        };
+        String taskId = str(task, "id");
+        throw new DuplicateTaskGoalException(taskId, "已有相同目标任务：" + str(task, "title") + " (" + taskId + ")。" + next + "。");
     }
 
     private List<String> contractScope(Map<String, Object> input) {

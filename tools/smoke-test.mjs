@@ -379,8 +379,20 @@ try {
     locks: { engine: 'API', model: 'smoke-model', routeId }, includeChanges: false,
   };
   const task = await check('Create task with fixed contract and route locks', async () => {
-    const value = (await request('/tasks', definition, { expected: [200, 201] })).data;
+    const results = await Promise.all([
+      request('/tasks', definition, { expected: [200, 201, 409] }),
+      request('/tasks', { ...definition, goal: '  ' + definition.goal + '\n' }, { expected: [200, 201, 409] }),
+    ]);
+    const created = results.filter(result => result.response.ok);
+    assert.equal(created.length, 1);
+    const value = created[0].data;
     assert.ok(value.id);
+    const duplicate = results.find(result => result.response.status === 409);
+    assert.equal(duplicate.data.code, 'DUPLICATE_TASK_GOAL');
+    assert.equal(duplicate.data.existingTaskId, value.id);
+    assert.ok(duplicate.data.error.includes(value.id));
+    assert.ok(duplicate.data.error.includes('计划和进度'));
+    assert.equal(value.goal, definition.goal);
     assert.equal(value.state, 'DRAFT');
     assert.ok(value.context.some(item => item.id === memory.id));
     assert.ok(value.sessionId);
@@ -592,6 +604,19 @@ try {
     const value = (await request(`/tasks/${task.id}`)).data;
     assert.equal(value.state, 'COMPLETED');
     assert.equal(await readFile(path.join(projectPath, 'src/greeting.txt'), 'utf8'), 'hello\n');
+  });
+  await check('Repeated goal points to the accepted result without creating a task or requesting a model', async () => {
+    const before = calls.length;
+    const duplicate = await request('/tasks', { ...definition, title: 'Another title for the original goal' }, { expected: 409 });
+    assert.ok(duplicate.data.error.includes(task.id));
+    assert.ok(duplicate.data.error.includes('已验收'));
+    const state = (await request('/state')).data;
+    const matches = state.tasks.filter(item => item.projectId === project.id && item.goal === definition.goal);
+    assert.deepEqual(matches.map(item => item.id), [task.id]);
+    assert.equal(matches[0].state, 'COMPLETED');
+    assert.ok(matches[0].acceptedAt);
+    assert.equal(matches[0].sessionId, task.sessionId);
+    assert.equal(calls.length, before);
   });
   await check('Export portable delivery archive', async () => {
     const archive = await deliveryArchive(task.id);

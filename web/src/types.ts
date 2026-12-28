@@ -88,7 +88,7 @@ export interface Task {
   id: string; projectId: string; sessionId?: string; title: string; goal: string; mode: string; modeReason?: string;
   roundtableHandoffVersion?: number;
   roundtableParagraphLimit?: number;
-  state: string; outcome?: string; createdAt?: string; updatedAt?: string; routeId?: string;
+  state: string; outcome?: string; createdAt?: string; updatedAt?: string; acceptedAt?: string; routeId?: string;
   routeSnapshot?: Route;
   contract?: { scope?: string[]; acceptance?: string[]; commands?: string[]; reviewFiles?: string[]; editSteps?: EditStep[] };
   budget?: { maxCalls?: number; reserveCalls?: number; usedCalls?: number; committedCalls?: number; developmentAvailable?: number };

@@ -267,6 +267,27 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     /**
+     * 沿用项目索引，只读取最近一条阻止重复建单的任务。历史证据和上下文无需反序列化。
+     */
+    synchronized Map<String, Object> existingTaskForGoal(String projectId, String goal) {
+        String sql = """
+            SELECT id, json_extract(body,'$.title'), json_extract(body,'$.state'), json_extract(body,'$.acceptedAt')
+            FROM entities
+            WHERE kind='task' AND json_extract(body,'$.projectId')=? AND json_extract(body,'$.goal')=?
+              AND coalesce(json_extract(body,'$.state'),'') NOT IN ('FAILED','CANCELLED')
+            ORDER BY rowid DESC LIMIT 1
+            """;
+        try (var query = connection.prepareStatement(sql)) {
+            query.setString(1, projectId);
+            query.setString(2, goal);
+            try (var row = query.executeQuery()) {
+                if (!row.next()) return Map.of();
+                return obj("id", row.getString(1), "title", row.getString(2), "state", row.getString(3), "acceptedAt", row.getString(4));
+            }
+        } catch (Exception exception) { throw failure(exception); }
+    }
+
+    /**
      * 按操作创建顺序读取最近一次根审查及其前一轮必要验证。单独重试审查可复用同轮验证。
      */
     synchronized List<Map<String, Object>> latestGateOperations(String taskId, int commandCount) {

@@ -441,6 +441,44 @@ test('跨页选择有上限，过期记录从清单移除，草稿仅提交引�
   await page.screenshot({ path: testInfo.outputPath('retrieval-receipt-430.png') });
 });
 
+test('同目标任务并发创建时保留检索选择和原完成约定，修改目标后可以继续提交', async ({ page }) => {
+  const tasks: Task[] = [];
+  const requests: Record<string, unknown>[] = [];
+  await page.route('**/api/projects/a/queries', route => route.fulfill({
+    json: record((route.request().postDataJSON() as Body).condition, [candidate('PROJECT_FILES', 1, '候选摘录')]),
+  }));
+  await page.route('**/api/mcp/task-tools?*', route => route.fulfill({ json: { tools: [] } }));
+  await page.route('**/api/tasks', route => {
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    if (requests.length === 1) {
+      tasks.push({ ...body, id: 'original', state: 'DRAFT', title: '另一窗口的原任务' });
+      return route.fulfill({ status: 409, json: { code: 'DUPLICATE_TASK_GOAL', existingTaskId: 'original', error: '原任务已存在' } });
+    }
+    return route.fulfill({ status: 409, json: { error: '所选来源已变化' } });
+  });
+  await openKnowledge(page, [], [apiRoute], tasks);
+  await input(page).fill('核对');
+  await button(page, '检索').click();
+  await pick(page, 1).check();
+  await draftButton(page).click();
+  await fillTask(page);
+  const dialog = page.getByRole('dialog');
+  const submit = button(page, '生成任务计划');
+  await submit.click();
+  await expect(dialog.getByRole('region', { name: '相同目标任务' })).toContainText('另一窗口的原任务');
+  await expect(submit).toBeDisabled();
+  await expect(dialog.getByLabel('验收条件', { exact: true })).toHaveValue('固定原结果');
+  await dialog.getByLabel('你希望完成什么？').fill('核对另外一处代码');
+  await expect(dialog.getByText('原任务已存在')).toHaveCount(0);
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('alert')).toContainText('所选来源已变化');
+  expect(requests).toHaveLength(2);
+  expect(requests[0].retrievalSelection).toEqual([{ queryId: 'query-a', candidateId: 'PROJECT_FILES-1' }]);
+  expect(requests[1]).toEqual({ ...requests[0], goal: '核对另外一处代码' });
+});
+
 test('授权变更使已打开的选择草稿失效，不创建无资料的任务', async ({ page }) => {
   let creates = 0;
   await page.route('**/api/projects/a/queries', route => route.fulfill({ json: record((route.request().postDataJSON() as Body).condition, [candidate('PROJECT_FILES', 1, '旧授权摘录')]) }));

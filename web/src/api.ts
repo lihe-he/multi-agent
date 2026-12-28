@@ -2,7 +2,7 @@ import type { Connection } from './types';
 import { readBrowserValue, writeBrowserValue } from './browser-storage';
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(message: string, readonly status: number, readonly existingTaskId?: string) { super(message); }
 }
 
 let connection: Connection = {
@@ -86,12 +86,16 @@ export async function api<T>(path: string, options: RequestInit = {}, timeoutMs 
   });
   if (!response.ok) {
     let message = response.status === 401 ? '连接令牌无效，请在连接设置中更新。' : `请求未完成（${response.status}）`;
+    let existingTaskId: string | undefined;
     try {
       const data = await response.json();
       message = data.message || data.error || message;
       if (typeof message !== 'string') message = JSON.stringify(message);
+      if (response.status === 409 && data.code === 'DUPLICATE_TASK_GOAL' && typeof data.existingTaskId === 'string') {
+        existingTaskId = data.existingTaskId.trim();
+      }
     } catch { /* A failed proxy may return an empty response. */ }
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, existingTaskId);
   }
   if (response.status === 204) return undefined as T;
   const text = await response.text();

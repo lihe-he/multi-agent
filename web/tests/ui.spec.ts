@@ -42,7 +42,7 @@ const cliRunner = { id: 'cli-route-fixture', name: '测试 CLI', engine: 'CODEX'
 const orderedEdits = [{ tool: 'read_file', path: 'docs/规则.md' }, { tool: 'read_file', path: 'src/service.ts' }, { tool: 'write_file', path: 'src/service.ts' }];
 
 async function fixture(page: Page, taskState = '', reviewFiles?: string[], withEdits = false) {
-  const task = { id: 'task-fixture', projectId: project.id, title: '验证恢复流程', goal: '仅用于前端协议测试，不执行模型', mode: 'PIPELINE', state: taskState, contract: { scope: ['src'], acceptance: ['验证行为正确'], commands: ['npm test'] }, budget: { maxCalls: 24, reserveCalls: 4, usedCalls: 2 }, routeId: runner.id, plan: [{ id: 'implement', title: '实现', role: 'developer', state: 'COMPLETED' }], workspace: 'D:\\fixtures\\isolated-workspace' };
+  const task = { id: 'task-fixture', projectId: project.id, title: '验证恢复流程', goal: '仅用于前端协议测试，不执行模型', mode: 'PIPELINE', state: taskState, acceptedAt: taskState === 'COMPLETED' ? '2026-12-28T07:00:00Z' : undefined, contract: { scope: ['src'], acceptance: ['验证行为正确'], commands: ['npm test'] }, budget: { maxCalls: 24, reserveCalls: 4, usedCalls: 2 }, routeId: runner.id, plan: [{ id: 'implement', title: '实现', role: 'developer', state: 'COMPLETED' }], workspace: 'D:\\fixtures\\isolated-workspace' };
   const receipts = orderedEdits.map((item, index) => ({ ...item, step: index + 1, modelRequestId: 'req-' + index,
     fileOperationId: 'file-action-' + index, toolCallId: 'tool-' + index, receiptDigest: 'f'.repeat(64) }));
   const writer = { kind: 'AGENT', status: 'PASSED', exitCode: 0, version: 'code-version-fixture' };
@@ -52,6 +52,8 @@ async function fixture(page: Page, taskState = '', reviewFiles?: string[], withE
   ] : [];
   const details = { ...task, contract: { ...task.contract, reviewFiles, editSteps: withEdits ? orderedEdits : undefined }, evidence: [...evidence, { id: 'evidence-fixture', command: 'npm test', kind: 'VERIFICATION', exitCode: 0, status: 'PASSED', output: 'Fixture result: one check', version: 'code-version-fixture' }], context: [{ kind: 'RULE', content: '独立的固定上下文', source: 'fixture' }] };
   const actions: { action: string; body: any }[] = [];
+  const projects = [project];
+  const tasks = taskState ? [task] : [];
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace('/api', '');
@@ -59,7 +61,7 @@ async function fixture(page: Page, taskState = '', reviewFiles?: string[], withE
     if (path.endsWith('/model-requests')) return route.fulfill({ json: { requests: [], cursor: 0, hasMore: false } });
     if (path.endsWith('/model-request-leases')) return route.fulfill({ json: emptyModelRequestLeases(path === '/resources/model-request-leases' ? '' : 'task-fixture') });
     if (path === '/resources/shared-model-capacity') return route.fulfill({ json: emptySharedModelCapacity() });
-    if (path === '/state') return route.fulfill({ json: { projects: [project], tasks: taskState ? [task] : [], routes: [runner, cliRunner], memories: [], profiles: [], system: { modelCapacity: 2, activeModels: 0, version: 'ui-test', storageHealthy: true } } });
+    if (path === '/state') return route.fulfill({ json: { projects, tasks, routes: [runner, cliRunner], memories: [], profiles: [], system: { modelCapacity: 2, activeModels: 0, version: 'ui-test', storageHealthy: true } } });
     if (path === '/mcp/task-tools') return route.fulfill({ json: { tools: [{ serverId: 'mcp-fixture', serverName: '测试服务', name: 'write_note', description: '写入笔记', configVersion: 3, definitionVersion: 'fixture-def', inputSchema: { type: 'object' }, available: true }] } });
     if (path.endsWith('/mcp-operations')) return route.fulfill({ json: [] });
     if (path === '/tasks/task-fixture' && route.request().method() === 'GET') return route.fulfill({ json: details });
@@ -71,8 +73,83 @@ async function fixture(page: Page, taskState = '', reviewFiles?: string[], withE
     }
     return route.fulfill({ json: {} });
   });
-  return { actions };
+  return { actions, task, tasks, projects };
 }
+
+for (const width of [1440, 430]) {
+  test('创建时可核对同项目的相同目标，打开原任务只读取进度 ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { actions, task } = await fixture(page, 'UNKNOWN');
+    await page.goto('/');
+    await page.getByRole('button', { name: '新建任务', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '创建研发任务' });
+    const goal = dialog.getByLabel('你希望完成什么？');
+    const match = dialog.getByRole('region', { name: '相同目标任务' });
+    const submit = dialog.getByRole('button', { name: '生成任务计划' });
+    await goal.fill(' \n' + task.goal + ' ');
+    await expect(match).toContainText(task.title);
+    await expect(match).toContainText('结果待核对');
+    await expect(submit).toBeDisabled();
+    await goal.fill(task.goal + '，另验空参数');
+    await expect(match).toBeHidden();
+    await expect(submit).toBeEnabled();
+    await goal.fill('　' + task.goal);
+    await expect(match).toBeHidden();
+    await goal.fill(task.goal);
+    await expect(match).toBeVisible();
+    expect(await match.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    await match.getByRole('button', { name: '打开原任务' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('heading', { name: task.title, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '核对未知操作' })).toBeVisible();
+    expect(actions).toEqual([]);
+  });
+}
+
+test('同目标任务以所选项目为准，较新的失败记录不能遮住已验收成果', async ({ page }) => {
+  const { actions, task, tasks, projects } = await fixture(page, 'COMPLETED');
+  projects.push({ ...project, id: 'other', name: '另一个项目' });
+  tasks.unshift({ ...task, id: 'later', title: '同项目后续失败', state: 'FAILED', acceptedAt: undefined });
+  tasks.unshift({ ...task, id: 'other-task', projectId: 'other', title: '已完成的组合验证', acceptedAt: undefined });
+  await page.goto('/');
+  await page.getByRole('button', { name: '新建任务', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '创建研发任务' });
+  const match = dialog.getByRole('region', { name: '相同目标任务' });
+  const submit = dialog.getByRole('button', { name: '生成任务计划' });
+  await dialog.getByLabel('你希望完成什么？').fill(task.goal);
+  await expect(match).toContainText(task.title);
+  await expect(match).toContainText('已验收');
+  await expect(match).not.toContainText('同项目后续失败');
+  await expect(submit).toBeDisabled();
+  await dialog.getByLabel('所属项目').selectOption('other');
+  await expect(match).toContainText('已完成的组合验证');
+  await expect(match).not.toContainText('已验收');
+  await expect(submit).toBeDisabled();
+  expect(actions).toEqual([]);
+});
+
+test('同目标任务取消后可在保留输入的情况下重新建计划', async ({ page }) => {
+  const { actions, task } = await fixture(page, 'DRAFT');
+  await page.goto('/');
+  await page.getByRole('button', { name: '新建任务', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '创建研发任务' });
+  const match = dialog.getByRole('region', { name: '相同目标任务' });
+  const submit = dialog.getByRole('button', { name: '生成任务计划' });
+  await dialog.getByLabel('任务名称').fill('新计划');
+  await dialog.getByLabel('你希望完成什么？').fill(task.goal);
+  await expect(match).toContainText('待确认计划');
+  await expect(submit).toBeDisabled();
+  task.state = 'CANCELLED';
+  await expect(match).toContainText('已取消', { timeout: 10000 });
+  await expect(submit).toBeEnabled();
+  await dialog.getByLabel('验收条件', { exact: true }).fill('检查边界');
+  await dialog.getByLabel('必要验证命令', { exact: true }).fill('npm test');
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  expect(actions.map(item => item.action)).toEqual(['/tasks']);
+  expect(actions[0].body.goal).toBe(task.goal);
+  expect(actions[0].body.title).toBe('新计划');
+});
 
 test('完成约定、锁定和预留随任务提交，创建不会自动批准', async ({ page }) => {
   const { actions } = await fixture(page);
