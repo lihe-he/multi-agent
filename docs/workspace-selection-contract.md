@@ -32,6 +32,16 @@ alpha.13 对显式 `workspaceSelection` 保存实际提交和源快照，支持�
 
 未提交修改必须明确带入，且所选 baseline 要与当前 HEAD 相同。带入只复制已允许的文件变化，不改原 index；敏感文件、符号链接、特殊文件、子模块及超限文件按运行时边界拒绝。选择其他提交时，项目 AGENTS.md 从该提交读取，并把完整 ref 与 baseline 保存进任务上下文。
 
+## 带入未提交修改
+
+例如，原项目把 `old.txt` 暂存重命名为 `new.txt`，之后又编辑了新文件。勾选带入后，任务及独立审查副本使用 `new.txt` 的最新工作区内容，旧路径消失。原项目仍可分别查看暂存的重命名和未暂存的编辑。副本中的暂存状态用于构建与审查，原项目的分层改动以其自身的 index 为准。
+
+准备器关闭差异列表的重命名合并，先移除副本中的旧路径和空父目录，再复制可见文件。文件与目录同名互换时也按这个顺序处理。已从 index 移除的文件，若仍可见，则作为未跟踪文件带入。被忽略的同名文件留在源仓库。更新副本的 index 时按移除、普通文件和可执行文件分组，通过 NUL 分隔的路径传给 Git。
+
+带入后，核心把副本内容版本与原现场比对。例如，设有 `assume-unchanged` 的文件可能有本地改动，Git 差异列表却没有列出。此时准备记录停在 `PREPARED`，请核对原文件、Git 标记和已选现场。重新选择现场仍受已有准备记录和目录归属约束。
+
+组合读取 HEAD、index 路径及仓库目录时，快照前后各独立检查一次。路径与执行位处理参考 Git 2.51 的命令约定和 VS Code Git 扩展。实测样例、固定源码摘要与对照次数见[工作区验证记录](qa/alpha102-workspace-copy.json)。[Git rev-parse](https://github.com/git/git/blob/c44beea485f0f2feaf460e2ac87fdd5608d63cf0/Documentation/git-rev-parse.adoc) · [Git update-index](https://github.com/git/git/blob/c44beea485f0f2feaf460e2ac87fdd5608d63cf0/Documentation/git-update-index.adoc) · [VS Code](https://github.com/microsoft/vscode/blob/e3550cfac4b63ca4eafca7b601f0d2885817fd1f/extensions/git/src/git.ts)
+
 ## 准备与归属
 
 准备命令使用已固定 commit SHA，不重新解析 ref。clone 独立获取该对象，包括只在远程跟踪引用中出现的提交；副本移除 origin，仅在自己的 Git 配置中写入任务用户和 hooks 设置。worktree 使用 `add --detach --lock --reason`，HEAD/index 独立，普通 Git 历史和配置共享；准备器不写原共享 user/config，也不创建或改变源分支。Windows 先用 `--no-checkout` 注册锁定的 detached worktree，再从工作目录对固定 SHA 执行 `reset --hard --no-recurse-submodules`，避开 Git Windows 子进程对绝对 `GIT_DIR` 的 `PATH_MAX - 40`（260 - 40）字节限制，同时沿用原对象库与 index。

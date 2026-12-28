@@ -262,7 +262,7 @@ public class WorkspaceRuntime {
                 requireIntegrationBefore(root, file, selected);
                 if (!file.afterExists()) {
                     Files.deleteIfExists(destination);
-                    removeEmptyIntegrationParents(root, destination.getParent());
+                    removeEmptyParents(root, destination.getParent());
                 } else {
                     if (Files.isDirectory(destination, LinkOption.NOFOLLOW_LINKS)) removeIntegrationDirectory(root, destination);
                     createIntegrationParents(root, destination.getParent());
@@ -415,7 +415,7 @@ public class WorkspaceRuntime {
         }
     }
 
-    private void removeEmptyIntegrationParents(Path root, Path directory) throws IOException {
+    private void removeEmptyParents(Path root, Path directory) throws IOException {
         while (!directory.equals(root)) {
             safePath(root, root.relativize(directory).toString(), false);
             try { Files.delete(directory); }
@@ -551,9 +551,8 @@ public class WorkspaceRuntime {
             if (dirty && !includeChanges) throw new IllegalArgumentException("项目有未提交改动，请选择带入当前改动或先整理工作区。");
             writeMetadataAtomic(manifest, json.writeValueAsBytes(object("taskId", taskId, "source", root.toString(), "baseline", baseline, "sourceDirty", dirty, "state", "PREPARED")));
             ensureSpace();
-            cloneRepository(root, dest, baseline, true);
-            git(dest, "checkout", "--detach", baseline);
-            git(dest, "remote", "remove", "origin");
+            cloneRepository(root, dest, baseline, false);
+            if (!WINDOWS) git(dest, "checkout", "--detach", baseline);
             git(dest, "config", "user.name", "Agent Workbench");
             git(dest, "config", "user.email", "workbench@localhost");
             git(dest, "config", "core.hooksPath", "/dev/null");
@@ -562,26 +561,66 @@ public class WorkspaceRuntime {
                 throw new IllegalStateException("原项目在快照过程中变化，请重新创建任务；原目录未被修改。");
             }
             String version = fingerprint(dest.toString());
+            // Git 的差异清单可能遗漏带 assume-unchanged 标记的内容，带入后的文件必须与原现场相符。
+            if (includeChanges && !version.equals(fingerprint(root.toString()))) throw new WorkspaceSelectionConflict();
             writeMetadataAtomic(manifest, json.writeValueAsBytes(object("taskId", taskId, "source", root.toString(), "baseline", baseline, "sourceDirty", dirty, "state", "READY", "version", version)));
             return object("workspace", dest.toString(), "baseline", baseline, "version", version, "sourceDirty", dirty);
         } catch (IOException e) { throw failure(e); }
     }
 
     void copyChanges(Path source, Path target) throws IOException {
-        String changed = git(source, "diff", "--name-only", "-z", "HEAD");
-        String untracked = git(source, "ls-files", "--others", "--exclude-standard", "-z");
-        Map<String, String> modes = fileModes(source);
-        for (String name : (changed + untracked).split("\0")) {
+        // 重命名按旧路径删除和新路径新增处理，避免副本保留改名前的文件。
+        String changed = git(source, "diff", "--no-renames", "--name-only", "-z", "HEAD", "--");
+        GitFiles listing = fingerprintListing(source);
+        Set<String> paths = new LinkedHashSet<>(Arrays.asList(changed.split("\0")));
+        StringBuilder removed = new StringBuilder();
+        for (String name : paths) {
+            if (!name.isBlank() && !listing.modes().containsKey(name)) removed.append(name).append('\0');
+        }
+        for (String name : listing.paths()) {
+            if (!listing.modes().containsKey(name)) paths.add(name);
+        }
+        // 文件和目录可互换。先清理副本中已删的文件及其空父目录，再建立新路径。
+        List<String> copies = new ArrayList<>();
+        for (String name : paths) {
             if (name.isBlank()) continue;
             Path from = safePath(source, name, false);
-            Path to = safePath(target, name, false);
             if (sensitive(name)) throw new IllegalArgumentException("当前改动包含敏感或内部配置，不能自动带入：" + name);
-            if (!Files.exists(from)) { Files.deleteIfExists(to); continue; }
+            // 已从 index 移除的路径可能被同名忽略文件占用，副本只接收内容清单中的文件。
+            if (!listing.paths().contains(name) || !Files.exists(from) || Files.isDirectory(from)) {
+                Path to = safePath(target, name, false);
+                if (Files.deleteIfExists(to)) removeEmptyParents(target, to.getParent());
+            } else {
+                copies.add(name);
+            }
+        }
+        StringBuilder regular = new StringBuilder();
+        StringBuilder executable = new StringBuilder();
+        for (String name : copies) {
+            Path from = safePath(source, name, true);
+            Path to = safePath(target, name, false);
             if (Files.size(from) > 10_000_000) throw new IllegalArgumentException("改动文件超过 10 MB，请缩小带入范围：" + name);
             Files.createDirectories(to.getParent());
             Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-            if (modes.containsKey(name)) git(target, "update-index", "--add", "--chmod=" + (modes.get(name).equals("100755") ? "+x" : "-x"), "--", name);
+            if (listing.modes().containsKey(name)) {
+                StringBuilder group = "100755".equals(listing.modes().get(name)) ? executable : regular;
+                group.append(name).append('\0');
+            }
         }
+        updateCopiedIndex(target, removed, "--force-remove");
+        updateCopiedIndex(target, regular, "--add", "--chmod=-x");
+        updateCopiedIndex(target, executable, "--add", "--chmod=+x");
+    }
+
+    /**
+     * 只暂存已跟踪文件。路径按执行位分组，NUL 分隔符保留换行、空格和前导连字符。
+     */
+    private void updateCopiedIndex(Path target, StringBuilder paths, String... options) {
+        if (paths.isEmpty()) return;
+        List<String> command = gitCommand("update-index");
+        command.addAll(List.of(options));
+        command.addAll(List.of("-z", "--stdin"));
+        requireGitSuccess(execute(command, target, paths.toString(), () -> false, ignored -> {}, Duration.ofMinutes(2), false));
     }
 
     /**
@@ -915,8 +954,7 @@ public class WorkspaceRuntime {
         Path target = data.resolve("reviews").resolve(taskId + "-" + UUID.randomUUID()).resolve("work");
         try {
             Files.createDirectories(target.getParent());
-            cloneRepository(source, target, git(source, "rev-parse", "HEAD").strip(), true);
-            git(target, "remote", "remove", "origin");
+            cloneRepository(source, target, git(source, "rev-parse", "HEAD").strip(), false);
             copyChanges(source, target);
             if (!fingerprint(target.toString()).equals(version)) throw new IllegalStateException("审查快照与交付内容不一致。");
             return target.toString();
@@ -2068,11 +2106,14 @@ public class WorkspaceRuntime {
     }
 
     public List<String> delegationChanges(String baseline, String working, Map<String, Object> permissions) {
-        Path base = Path.of(baseline), work = Path.of(working); SortedSet<String> paths = versionedPaths(base); paths.addAll(versionedPaths(work));
-        Map<String, String> baseModes = fileModes(base), workModes = fileModes(work);
+        Path base = Path.of(baseline), work = Path.of(working);
+        GitFiles original = fingerprintListing(base), result = fingerprintListing(work);
+        SortedSet<String> paths = new TreeSet<>(original.paths());
+        paths.addAll(result.paths());
+        paths.removeIf(String::isBlank);
         List<String> changed = new ArrayList<>();
         try {
-            for (String name : paths) if (!fileStamp(base, name, baseModes).equals(fileStamp(work, name, workModes))) {
+            for (String name : paths) if (!fileStamp(base, name, original.modes()).equals(fileStamp(work, name, result.modes()))) {
                 if (sensitive(name) || !AgentPermissions.has(permissions, "write") || !AgentPermissions.permits(permissions, "write", name)) throw new IllegalArgumentException("副 Agent 修改越过实际范围：" + name);
                 Path file = safePath(work, name, false);
                 if (Files.exists(file) && Files.size(file) > MAX_FILE) throw new IllegalArgumentException("副 Agent 修改文件超过单文件限制");
@@ -2203,11 +2244,16 @@ public class WorkspaceRuntime {
             if (!Files.isDirectory(root)) throw new IllegalArgumentException("项目路径不是目录。");
             String top = git(root, "rev-parse", "--show-toplevel").strip();
             if (!Path.of(top).toRealPath().equals(root)) throw new IllegalArgumentException("请导入 Git 仓库根目录：" + top);
-            // 索引中的 gitlink 模式直接识别实际子模块，未初始化或未合并项也不能放行。
-            for (String entry : git(root, "ls-files", "--stage", "-z").split("\0"))
-                if (entry.startsWith("160000 ")) throw new IllegalArgumentException("首版暂不支持含子模块的项目。");
+            requireNoSubmodules(root);
             return root;
         } catch (IOException e) { throw failure(e); }
+    }
+
+    void requireNoSubmodules(Path root) {
+        // 索引中的 gitlink 模式直接识别实际子模块，未初始化或未合并项也不能放行。
+        for (String entry : git(root, "ls-files", "--stage", "-z").split("\0")) {
+            if (entry.startsWith("160000 ")) throw new IllegalArgumentException("首版暂不支持含子模块的项目。");
+        }
     }
 
     /**
@@ -2279,29 +2325,31 @@ public class WorkspaceRuntime {
     /**
      * Windows 在目标中初始化独立对象库，避免 clone 子进程的绝对 GIT_DIR 长度限制。
      */
-    void cloneRepository(Path source, Path target, String baseline, boolean checkout) throws IOException {
-        if (!WINDOWS) {
+    void cloneRepository(Path source, Path target, String baseline, boolean selectedRef) throws IOException {
+        if (WINDOWS) {
+            String format = git(source, "rev-parse", "--show-object-format").strip();
+            if (!Set.of("sha1", "sha256").contains(format)) throw new IllegalArgumentException("不支持的 Git 对象格式。");
+            Files.createDirectories(target);
+            git(target, "init", "--object-format=" + format);
+        } else {
             List<String> arguments = new ArrayList<>(List.of("-c", "protocol.file.allow=always", "clone"));
-            if (!checkout) arguments.add("--no-checkout");
+            if (selectedRef) arguments.add("--no-checkout");
             arguments.addAll(List.of("--no-hardlinks", "--no-local", "--", source.toString(), target.toString()));
             git(target.getParent(), arguments.toArray(String[]::new));
-            return;
         }
-        String format = git(source, "rev-parse", "--show-object-format").strip();
-        if (!Set.of("sha1", "sha256").contains(format)) throw new IllegalArgumentException("不支持的 Git 对象格式。");
-        Files.createDirectories(target);
-        git(target, "init", "--object-format=" + format);
-        git(target, "remote", "add", "origin", source.toString());
-        if (checkout) {
+        if (WINDOWS || selectedRef) {
+            // 远程跟踪引用的提交可能未被普通 clone 下载，仍按原 SHA 获取，不重新解析分支。
             fetchLocalRepository(target, source, baseline);
             git(target, "checkout", "--detach", baseline);
         }
+        // Windows 直接从源路径取回提交，只有实际 clone 建立了 origin。
+        if (!WINDOWS) git(target, "remote", "remove", "origin");
     }
 
     /**
      * 固定提交通过原本地 Git 传输读取；上传端也显式启用 Windows 长路径。
      */
-    void fetchLocalRepository(Path target, Path source, String baseline) {
+    private void fetchLocalRepository(Path target, Path source, String baseline) {
         List<String> arguments = new ArrayList<>(List.of("-c", "protocol.file.allow=always", "fetch", "--no-tags", "--no-write-fetch-head"));
         if (WINDOWS) arguments.add("--upload-pack=git -c core.longpaths=true -c core.hooksPath=/dev/null upload-pack");
         arguments.addAll(List.of("--", source.toString(), baseline));
@@ -2311,6 +2359,10 @@ public class WorkspaceRuntime {
     String git(Path cwd, String... args) {
         Map<String, Object> result = List.of(args).contains("diff") && !List.of(args).contains("--no-index") ? gitWithPrivateIndex(cwd, args)
                 : execute(gitCommand(args), cwd, "", () -> false, x -> {}, Duration.ofMinutes(2), false);
+        return requireGitSuccess(result);
+    }
+
+    private String requireGitSuccess(Map<String, Object> result) {
         if (Boolean.TRUE.equals(result.get("truncated"))) throw new IllegalStateException("Git 元数据超过读取上限，不能基于不完整文件清单生成版本或快照。");
         if (!"SUCCEEDED".equals(result.get("status")) || ((Number) result.get("exitCode")).intValue() != 0) throw new IllegalArgumentException("Git 操作失败：" + result.get("output"));
         return result.get("stdout").toString();

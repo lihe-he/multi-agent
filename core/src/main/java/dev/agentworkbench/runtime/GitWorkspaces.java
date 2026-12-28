@@ -50,23 +50,25 @@ final class GitWorkspaces {
         try {
             Path supplied = Path.of(projectPath).toAbsolutePath().normalize();
             requireOrdinarySourceDirectory(supplied);
-            Path source = runtime.projectRoot(projectPath);
+            Path source = Path.of(projectPath).toRealPath();
             String sourceIdentity = SourceWorkspaceIdentity.directoryKey(source);
             Path marker = source.resolve(".git");
             if (Files.isSymbolicLink(marker) || (!Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS) && !Files.isDirectory(marker, LinkOption.NOFOLLOW_LINKS)))
                 throw new IllegalArgumentException("Git 入口包含链接或特殊文件");
             GitDirectories directories = gitDirectories(source);
+            runtime.requireNoSubmodules(source);
             Path gitDirectory = Path.of(directories.git()), commonDirectory = Path.of(directories.common());
             String gitIdentity = SourceWorkspaceIdentity.directoryKey(gitDirectory);
             String commonIdentity = SourceWorkspaceIdentity.directoryKey(commonDirectory);
             Map<String, Object> snapshot = sourceSnapshot(source);
             requireOrdinarySourceDirectory(supplied);
-            Path currentSource = runtime.projectRoot(projectPath);
+            Path currentSource = Path.of(projectPath).toRealPath();
             if (!source.equals(currentSource) || !sourceIdentity.equals(SourceWorkspaceIdentity.directoryKey(currentSource))
                     || !directories.equals(gitDirectories(source))
                     || !gitIdentity.equals(SourceWorkspaceIdentity.directoryKey(gitDirectory))
                     || !commonIdentity.equals(SourceWorkspaceIdentity.directoryKey(commonDirectory)))
                 throw new WorkspaceSelectionConflict();
+            runtime.requireNoSubmodules(currentSource);
             return obj("schemaVersion", 1, "sourcePath", source.toString(), "sourceDirectoryIdentity", sourceIdentity,
                 "gitDirectory", directories.git(), "gitDirectoryIdentity", gitIdentity,
                 "commonDirectory", directories.common(), "commonDirectoryIdentity", commonIdentity, "source", snapshot);
@@ -152,23 +154,25 @@ final class GitWorkspaces {
             if ("WORKTREE".equals(str(selection, "strategy"))) {
                 runtime.addWorktree(source, target, str(selection, "baseline"), reason);
             } else {
-                runtime.cloneRepository(source, target, str(selection, "baseline"), false);
-                // 远程跟踪引用的提交可能未被普通 clone 下载，仍按原 SHA 获取，不重新解析分支。
-                runtime.fetchLocalRepository(target, source, str(selection, "baseline"));
-                runtime.git(target, "checkout", "--detach", str(selection, "baseline"));
-                runtime.git(target, "remote", "remove", "origin");
+                runtime.cloneRepository(source, target, str(selection, "baseline"), true);
                 runtime.git(target, "config", "user.name", "Agent Workbench");
                 runtime.git(target, "config", "user.email", "workbench@localhost");
                 runtime.git(target, "config", "core.hooksPath", "/dev/null");
             }
             if (includeChanges && bool(map(selection, "source"), "dirty", false)) runtime.copyChanges(source, target);
             requireSource(source, selection);
-            String content = selection.containsKey("integrationChanges")
-                ? prepareCombination(source, target, selection) : runtime.fingerprint(target.toString());
+            String content;
+            if (selection.containsKey("integrationChanges")) {
+                content = prepareCombination(source, target, selection);
+            } else {
+                content = runtime.fingerprint(target.toString());
+                if (includeChanges && !content.equals(map(selection, "source").get("version"))) throw new WorkspaceSelectionConflict();
+            }
+            GitDirectories directories = gitDirectories(target);
             Map<String, Object> facts = obj("workspace", target.toRealPath().toString(), "baseline", selection.get("baseline"), "version", content,
                 "sourceDirty", map(selection, "source").get("dirty"), "workspaceSelection", selection,
                 "workspaceOwnership", obj("schemaVersion", 1, "owner", owner, "taskId", taskId, "strategy", selection.get("strategy"), "sourcePath", source.toString(),
-                    "gitDirectory", gitDirectory(target, "--git-dir"), "commonDirectory", gitDirectory(target, "--git-common-dir"), "lockReason", "WORKTREE".equals(str(selection, "strategy")) ? reason : ""));
+                    "gitDirectory", directories.git(), "commonDirectory", directories.common(), "lockReason", "WORKTREE".equals(str(selection, "strategy")) ? reason : ""));
             if (selection.containsKey("integrationChanges")) facts.put("preparedIntegrationVersion", content);
             record.putAll(obj("state", "READY", "version", content, "facts", facts, "completedAt", now()));
             save(manifest, record); owned(taskId, target.toString(), facts); return facts;
@@ -247,12 +251,15 @@ final class GitWorkspaces {
     }
 
     private Map<String, Object> sourceSnapshot(Path source) {
-        String head = runtime.git(source, "rev-parse", "HEAD").strip(), branch = runtime.git(source, "branch", "--show-current").strip();
-        String status = runtime.git(source, "status", "--porcelain=v1", "-uall"), index = index(source), version = runtime.fingerprint(source.toString());
-        if (!head.equals(runtime.git(source, "rev-parse", "HEAD").strip()) || !branch.equals(runtime.git(source, "branch", "--show-current").strip())
-                || !status.equals(runtime.git(source, "status", "--porcelain=v1", "-uall")) || !index.equals(index(source))
+        HeadAndIndex baseline = headAndIndex(source);
+        String branch = runtime.git(source, "branch", "--show-current").strip();
+        String status = runtime.git(source, "status", "--porcelain=v1", "-uall");
+        String index = indexDigest(baseline.index()), version = runtime.fingerprint(source.toString());
+        HeadAndIndex current = headAndIndex(source);
+        if (!baseline.equals(current) || !branch.equals(runtime.git(source, "branch", "--show-current").strip())
+                || !status.equals(runtime.git(source, "status", "--porcelain=v1", "-uall")) || !index.equals(indexDigest(current.index()))
                 || !version.equals(runtime.fingerprint(source.toString()))) throw new WorkspaceSelectionConflict();
-        return obj("head", head, "branch", branch, "statusDigest", digest(status.getBytes(StandardCharsets.UTF_8)), "dirty", !status.isBlank(), "index", index, "version", version);
+        return obj("head", baseline.head(), "branch", branch, "statusDigest", digest(status.getBytes(StandardCharsets.UTF_8)), "dirty", !status.isBlank(), "index", index, "version", version);
     }
 
     private void requireSource(Path source, Map<String, Object> selection) {
@@ -266,8 +273,18 @@ final class GitWorkspaces {
         if (!map(selection, "sourceIdentity").equals(current)) throw new WorkspaceSelectionConflict();
     }
 
-    private String index(Path source) {
-        Path index = source.resolve(runtime.git(source, "rev-parse", "--git-path", "index").strip()).normalize();
+    /**
+     * 每次独立读取当前提交和本工作树的 index 路径，linked worktree 使用自己的暂存区。
+     */
+    private HeadAndIndex headAndIndex(Path source) {
+        String[] fields = gitFields(runtime.git(source, "rev-parse", "--git-path", "index", "--verify", "HEAD"), 2);
+        if (!fields[1].matches("[0-9a-f]{40}|[0-9a-f]{64}")) throw new IllegalArgumentException("仓库提交编号无效");
+        return new HeadAndIndex(fields[1], source.resolve(fields[0]).normalize());
+    }
+
+    private record HeadAndIndex(String head, Path index) { }
+
+    private String indexDigest(Path index) {
         try {
             if (!Files.exists(index, LinkOption.NOFOLLOW_LINKS)) return "MISSING";
             if (!Files.isRegularFile(index, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(index) || Files.size(index) > 16L * 1024 * 1024)
@@ -290,9 +307,8 @@ final class GitWorkspaces {
      * 原 Git 目录和共享目录来自同一回执，继续分别核对实际解析目标和归属。
      */
     private GitDirectories gitDirectories(Path root) throws IOException {
-        String[] fields = runtime.git(root, "rev-parse", "--git-dir", "--git-common-dir").replace("\r\n", "\n").split("\n", -1);
-        if (fields.length != 3 || !fields[2].isEmpty() || fields[0].isBlank() || fields[1].isBlank() || fields[0].contains("\r") || fields[1].contains("\r"))
-            throw new IllegalArgumentException("原 Git 目录回执缺少完整两项或包含额外输出");
+        String[] fields = gitFields(runtime.git(root, "rev-parse", "--git-dir", "--git-common-dir", "--show-toplevel"), 3);
+        if (!Path.of(fields[2]).toRealPath().equals(root)) throw new IllegalArgumentException("请导入 Git 仓库根目录：" + fields[2]);
         Path git = root.resolve(fields[0]).normalize(), common = root.resolve(fields[1]).normalize();
         SourceWorkspaceIdentity.directoryKey(git);
         SourceWorkspaceIdentity.directoryKey(common);
@@ -300,6 +316,15 @@ final class GitWorkspaces {
     }
 
     private record GitDirectories(String git, String common) { }
+
+    private String[] gitFields(String output, int count) {
+        String[] fields = output.replace("\r\n", "\n").split("\n", -1);
+        if (fields.length != count + 1 || !fields[count].isEmpty()) throw new IllegalArgumentException("Git 元数据回执缺项或包含额外输出");
+        for (int i = 0; i < count; i++) {
+            if (fields[i].isBlank() || fields[i].contains("\r")) throw new IllegalArgumentException("Git 元数据回执包含空行或异常换行");
+        }
+        return fields;
+    }
 
     private List<Map<String, Object>> worktrees(Path source) {
         List<Map<String, Object>> result = new ArrayList<>(); Map<String, Object> record = obj();

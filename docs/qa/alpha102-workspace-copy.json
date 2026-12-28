@@ -1,0 +1,807 @@
+{
+  "version": "0.2.0-alpha.102",
+  "sourceBase": "88ef91daaff00f0e9e4c163848d64a897c8f2780",
+  "recordedAt": "2026-12-28T09:41:44.636357+00:00",
+  "milestoneAcceptance": false,
+  "versionCheck": "node tools/verify-version.mjs",
+  "verification": {
+    "javaInputCount": 392,
+    "java": {
+      "linux": {
+        "scope": "Linux x86_64, offline clean verify with required sandbox",
+        "tests": 2631,
+        "passed": 2601,
+        "skipped": 30,
+        "failures": 0,
+        "errors": 0,
+        "suiteCount": 168,
+        "jarSha256": "c02e470d564fcd4cdfaaa9c5f22f6f5504425883dada3cbae947f3f7d529d2ee",
+        "logSha256": "d1b12d653820085f87b1485e66c2718c7796c64fb5d6bd31146c7dfe7434220a",
+        "checkedClasses": 507,
+        "focusedSuites": {
+          "FileVersionRuntimeTest": {
+            "tests": 18,
+            "skipped": 0
+          },
+          "GitBlobBatchTest": {
+            "tests": 22,
+            "skipped": 0
+          },
+          "GitCommandStreamTest": {
+            "tests": 1,
+            "skipped": 1
+          },
+          "GitDiffViewTest": {
+            "tests": 33,
+            "skipped": 2
+          },
+          "GitWorkspaceBatchTest": {
+            "tests": 9,
+            "skipped": 0
+          },
+          "GitWorkspaceTest": {
+            "tests": 20,
+            "skipped": 1
+          },
+          "ProcessWorkspaceRuntimeTest": {
+            "tests": 38,
+            "skipped": 0
+          },
+          "RepositoryIntegrationQueueTest": {
+            "tests": 48,
+            "skipped": 0
+          },
+          "RepositoryIntegrationRuntimeTest": {
+            "tests": 30,
+            "skipped": 2
+          },
+          "TeamExecutionTest": {
+            "tests": 17,
+            "skipped": 0
+          },
+          "WorkbenchVersionTest": {
+            "tests": 1,
+            "skipped": 0
+          },
+          "WorkflowExecutionTest": {
+            "tests": 20,
+            "skipped": 0
+          },
+          "WorkspaceCheckpointArchiveTest": {
+            "tests": 35,
+            "skipped": 0
+          }
+        },
+        "sandboxPassed": 25,
+        "archiveReceiptSha256": "cecf4c844b523dca1e7ae6e3ff3f8a1f7d4b1246162a39c4d7205493ca53651c",
+        "inputManifestSha256": "49ed569d3e1bff452c1cb52befe48aff48374dc79e1cc88fef265b54e7416d4e"
+      },
+      "win32": {
+        "scope": "Windows Java 21, clean build and packaging using -Dtest selection",
+        "tests": 135,
+        "passed": 128,
+        "skipped": 7,
+        "failures": 0,
+        "errors": 0,
+        "suiteCount": 8,
+        "jarSha256": "6b480da288e616fa2c650a2fafbc747ced1895bdf6f3faafd0f6ce7b7647adfb",
+        "logSha256": "81af520667122e52d10f940af67b426bbd9b9ad477423e0031c80e57a75cbc3e",
+        "checkedClasses": 507,
+        "focusedSuites": {
+          "FileVersionRuntimeTest": {
+            "tests": 18,
+            "skipped": 1
+          },
+          "GitBlobBatchTest": {
+            "tests": 22,
+            "skipped": 0
+          },
+          "GitCommandStreamTest": {
+            "tests": 1,
+            "skipped": 0
+          },
+          "GitDiffViewTest": {
+            "tests": 33,
+            "skipped": 3
+          },
+          "GitWorkspaceBatchTest": {
+            "tests": 9,
+            "skipped": 0
+          },
+          "GitWorkspaceTest": {
+            "tests": 20,
+            "skipped": 1
+          },
+          "ProcessWorkspaceRuntimeTest": {
+            "tests": 2,
+            "skipped": 0
+          },
+          "RepositoryIntegrationRuntimeTest": {
+            "tests": 30,
+            "skipped": 2
+          }
+        },
+        "selection": "GitWorkspaceBatchTest,GitWorkspaceTest,ProcessWorkspaceRuntimeTest#actualWorkerPreparesTheFrozenSelectionAndOnlyWritesItsOwnedWorkspace,GitBlobBatchTest,GitCommandStreamTest,GitDiffViewTest,RepositoryIntegrationRuntimeTest,FileVersionRuntimeTest",
+        "inputManifestSha256": "e6823b5a6849c1a2919d798c27c0346decb1a87f16336c4ae40c4d27ca25d0b6"
+      }
+    },
+    "additionalWindows": {
+      "selectedTests": {
+        "TeamExecutionTest": [
+          "nodeRevocationStopsTheActualChildRequestAndRestartPreservesUnknownLeases",
+          "twoParentsWaitingForChildrenMakeProgressAtCapacityTwo",
+          "capacityDiagnosticsRetainTheOriginalLeaseTime",
+          "actualRecursiveDelegationStopsAtDepthAndCumulativeLimits"
+        ],
+        "WorkflowExecutionTest": [
+          "parallelNodesWaitForDistinctFixedMcpActionsWithoutClosingWorkflow",
+          "declaredNodeCompetitionCancelsOnlyTheWaitingAttemptBeforeItsFirstWorkerAction",
+          "alternateRouteReceivesDeclaredHandoffsAndRepositoryRules",
+          "proposalChecksActualFileHandoffsAcrossOrderingDependencies(String)[1]",
+          "proposalChecksActualFileHandoffsAcrossOrderingDependencies(String)[2]",
+          "proposalChecksActualFileHandoffsAcrossOrderingDependencies(String)[3]",
+          "unknownFirstFixedMcpActionPreventsAnotherNodeFromDispatching",
+          "pauseBeforeTheNextModelRequestReusesOnlyTheCompletedNodeAndKeepsTheRootBudget"
+        ]
+      },
+      "passed": 12,
+      "skipped": 0,
+      "comparedArchiveEntries": 703,
+      "sameEntryContent": true,
+      "gitVersion": "git version 2.53.0.windows.2",
+      "gitExecutable": "mingw64/bin/git.exe",
+      "inputsSha256": "e6823b5a6849c1a2919d798c27c0346decb1a87f16336c4ae40c4d27ca25d0b6",
+      "jarSha256": "fb7af54867682038c5d1320e4c198434c06685d594c49193c15c49d5efd50367",
+      "logSha256": "a7fb569db573282a639110cd1e91d826aa56b3c91e664402d016192d0e26b482"
+    },
+    "crossPlatformArchive": {
+      "entries": 703,
+      "classesCompared": 507,
+      "onlyDifference": "META-INF/maven/dev.agentworkbench/agent-workbench-core/pom.properties"
+    },
+    "productionWeb": {
+      "command": "npm --prefix web run build + node tools/web-ui-smoke.mjs",
+      "platform": "win32",
+      "browserChannel": "msedge",
+      "stats": {
+        "startTime": "2026-12-28T08:51:12.281Z",
+        "duration": 861947.4890000001,
+        "expected": 870,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "receiptSha256": "58794066c2d31c1218749f3c6c7c2ee24196addc97b199e044c49ccf71c2e105",
+      "testAndSourceCount": 168,
+      "assets": 49,
+      "assetManifestSha256": "f4bc96bb8362cc2ec1a9f0e901adc8d46a92fe1616166c438ca29e2e7cacaaf3",
+      "historicalImagesPreserved": 46
+    },
+    "protocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "scope": "Deterministic model protocol, local HTTP and independent Worker",
+      "linux": {
+        "version": "0.2.0-alpha.102",
+        "jarSha256": "c02e470d564fcd4cdfaaa9c5f22f6f5504425883dada3cbae947f3f7d529d2ee",
+        "exitCode": 0,
+        "reportSha256": "a55aecb5add4d93276a2b9b2a778f984795d62d6c9fabf6b15b6398f54b1226f",
+        "lifecycleSha256": "3037f92b63d352c333d6cd69f92441d4f5d35b0faa156a0ebe81f7d0e0e70553",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 72,
+        "cancel": {
+          "state": "CANCELLED",
+          "originalRequestHeld": true,
+          "elapsedMs": 162,
+          "preparationMs": 313,
+          "preparationLimitMs": 120000,
+          "followupRequests": 0
+        },
+        "frozenInputCount": 695,
+        "manifestSha256": "2808d799e3f3987ae3cbb4b48cce9fe728d354d4c75d42a6ab4b63b276cd6360"
+      },
+      "win32": {
+        "version": "0.2.0-alpha.102",
+        "jarSha256": "6b480da288e616fa2c650a2fafbc747ced1895bdf6f3faafd0f6ce7b7647adfb",
+        "exitCode": 0,
+        "reportSha256": "f1da7a9d3b89cc064102d96d66a5a44517a1eac1875f94e455ef5fea298823d7",
+        "lifecycleSha256": "7af1b5bea52750db6ff1cbdc574238aa581cfe4993a6cb18f56b2f27b755b1c5",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 72,
+        "cancel": {
+          "state": "CANCELLED",
+          "originalRequestHeld": true,
+          "elapsedMs": 199,
+          "preparationMs": 4770,
+          "preparationLimitMs": 240000,
+          "followupRequests": 0
+        },
+        "frozenInputCount": 695,
+        "manifestSha256": "97f0be0909bfd183c9652c085b8e081fa167395835c8783755ec4f6da6175383"
+      },
+      "sourceSha256": "45cf6aa239826dd1ca441b701751f9de2e1da5ac6d3b555caf1e15b80f736cab"
+    },
+    "fileVersions": {
+      "command": "node tools/file-version-smoke.mjs",
+      "scope": "Original local Jar and independent Worker with deterministic HTTP responses",
+      "linux": {
+        "passed": 11,
+        "modelRequests": 30,
+        "jarSha256": "c02e470d564fcd4cdfaaa9c5f22f6f5504425883dada3cbae947f3f7d529d2ee",
+        "sourceSha256": "9d34675b307025be5f55ac6ee467c9c2514b64e34a4ee04426084e15e60a5c0b",
+        "reportSha256": "b83e0c1920d8ced9539dc51ce65efadf4e3f9fdd1b6ef9e14350652f8675965f",
+        "verifiedStopped": 250,
+        "stopScope": "OBSERVED_ONLY",
+        "exports": {
+          "CLONE": {
+            "archiveSha256": "0955b4d16b3da6de262f270e6d9b7197fa4015c94086dcd704ac4520f1f4cd8c",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 92
+          },
+          "WORKTREE": {
+            "archiveSha256": "18a4ebea313878ec58f9bac8daac56e1ea39ea018ac4dece735aa23f61b7ff34",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 202
+          },
+          "unresolved": {
+            "archiveSha256": "b74951ac989bc0a3b1a8495273a64d31cd651397d1362ebf5a042f1c41478d86",
+            "fileOperations": 2,
+            "state": "WAITING_INPUT",
+            "processObservations": 250
+          }
+        }
+      },
+      "win32": {
+        "passed": 11,
+        "modelRequests": 30,
+        "jarSha256": "6b480da288e616fa2c650a2fafbc747ced1895bdf6f3faafd0f6ce7b7647adfb",
+        "sourceSha256": "9d34675b307025be5f55ac6ee467c9c2514b64e34a4ee04426084e15e60a5c0b",
+        "reportSha256": "867d6336cbdf53dfcae04122571d1ccd5ca6f6751f0bf01b49a58c0812fae089",
+        "verifiedStopped": 515,
+        "stopScope": "OBSERVED_ONLY",
+        "exports": {
+          "CLONE": {
+            "archiveSha256": "0d509fa487e9e76be3e08d32c277dc567a353eabaef635d4325d2f8f5edf6673",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 195
+          },
+          "WORKTREE": {
+            "archiveSha256": "75e65bd97fc4abec229daf20375a7cb53a892a03444e5ff34c150367817314a8",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 419
+          },
+          "unresolved": {
+            "archiveSha256": "8818eef8443b0c21136cbcc1640e837529d6b79c017812b491aa34fb0fedf32b",
+            "fileOperations": 2,
+            "state": "WAITING_INPUT",
+            "processObservations": 514
+          }
+        }
+      }
+    },
+    "standaloneLinux": {
+      "command": "xvfb-run -a node tools/standalone-smoke.mjs",
+      "receiptSha256": "8fa6125801e15b2e7c9021d4e027147a575770ab0f926c401417c7df2dc8df1c",
+      "naturalExit": true,
+      "successfulChildren": 2,
+      "adoptedChildren": 1,
+      "readerWaitConfirmed": true,
+      "agentRunActivityThroughProxy": true,
+      "parentWaitReleasesModelCapacity": true,
+      "parentWaitBeforeChildFinalResponse": true,
+      "teamDependencyAdoptionThroughProxy": true,
+      "sessionClosePreservesRunningTask": true,
+      "desktopExitPreservesCore": true,
+      "clientExitPreservesRunningTask": true,
+      "desktopUsesExistingCoreWithoutJava": true,
+      "mcpActualChildSourceThroughProxy": true,
+      "driverSha256": "e0196b14d72ced783c83f0189d8f6b94de6cabdf80659ccf0bbb1989f9d63cb8",
+      "teamFixtureSha256": "7a407cacbee63c7d3cf126822218aa44014f1ec01d28b712eec1b765cb0a572e",
+      "jarSha256": "c02e470d564fcd4cdfaaa9c5f22f6f5504425883dada3cbae947f3f7d529d2ee",
+      "teamRootCalls": 19,
+      "workerReceiptsVerified": 13,
+      "workerDeployment": "LOCAL_PROCESS",
+      "status": "passed"
+    },
+    "previewLinux": {
+      "checks": 10,
+      "operations": 27,
+      "launches": 3,
+      "originalsStopped": true,
+      "receiptSha256": "182c6ce300daaf05f81d32beb636ca4e80893991d3fae48a42e76ca38286b1fe"
+    },
+    "repositoryIntegration": {
+      "command": "node tools/repository-integration-smoke.mjs",
+      "scriptSha256": "b10a08f95af085786aa2fceb6c0e0d02f06eb38a086eb94a6970aca2f03759e6",
+      "scenario": "Actual Workers and original Git clone/worktree, frozen production Web and Jar, deterministic local HTTP model responses.",
+      "semanticWarningsByValidation": [
+        [
+          "SQL_MIGRATION_REWRITTEN",
+          "SQL_TABLE_DROPPED",
+          "SQL_CONSTRAINT_ADDED",
+          "SQL_CONSTRAINT_ADDED",
+          "OPENAPI_REQUEST_SCHEMA_CHANGED",
+          "OPENAPI_RESPONSE_SCHEMA_CHANGED",
+          "OPENAPI_REQUEST_LIMIT_TIGHTENED",
+          "OPENAPI_RESPONSE_LIMIT_RELAXED",
+          "ENUM_VALUES_REMOVED"
+        ],
+        [
+          "CONFIG_TYPE_CHANGED"
+        ],
+        [
+          "CONFIG_KEY_REMOVED"
+        ],
+        [
+          "SQL_MIGRATION_REWRITTEN",
+          "SQL_TABLE_DROPPED",
+          "SQL_CONSTRAINT_ADDED",
+          "SQL_CONSTRAINT_ADDED",
+          "OPENAPI_REQUEST_SCHEMA_CHANGED",
+          "OPENAPI_RESPONSE_SCHEMA_CHANGED",
+          "OPENAPI_REQUEST_LIMIT_TIGHTENED",
+          "OPENAPI_RESPONSE_LIMIT_RELAXED",
+          "ENUM_VALUES_REMOVED"
+        ]
+      ],
+      "linux": {
+        "recordedAt": "2026-12-28T09:09:17.580Z",
+        "resultSha256": "8f9f84083be67e555077ab8d2cf23925dcd249c1d4228765e542fa9ac773ea0f",
+        "jarSha256": "c02e470d564fcd4cdfaaa9c5f22f6f5504425883dada3cbae947f3f7d529d2ee",
+        "checks": 13,
+        "modelCalls": 36,
+        "sourceCount": 313,
+        "sourceManifestSha256": "f004146cfbb8288867c0647872a2dd9ba8958849944492a882b3a856f0c4e478",
+        "servedAssets": 19,
+        "originalIdentitiesStopped": 823,
+        "descendantsAbsentWithoutBirth": 2,
+        "partialSqlSha256": "f0915f703668e0b2b6aa614cf489d6e0ffe2cc07749e54c85d89639f59003a73",
+        "partialDigest": "5219a7f707ede11e81ce431c10c8df1ca0f8356b3621a5a54e2dcab54cf7abdf",
+        "approvedInWriteOrder": [
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "9354de827c04fea2f07cc60b71785cc3a9e54b5047f50863202039be084ab523",
+            "version": "9a31c272272fce182171b8a90b8d55e74a10598817090a54e9e1874f015fae47"
+          },
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "fe8401fa451c762dd5992d6083590c303838e199a7d5a283cc0ad4d83117d4a6",
+            "version": "438ea1542b035c6405c80795693f2d4cbb0d32780c3f0d601e8571e3f61fb412"
+          },
+          {
+            "paths": [
+              "db/migration/V2__orders.sql",
+              "openapi.json"
+            ],
+            "selectionDigest": "fac9b89d8f9532e24411b1254b1e6873321a7c34268f293cd462c78206e482c7",
+            "version": "be62e9b2d2182e612bf1ff220d7d714ba8e0197db10a5812cb48f1c9ef9c9234"
+          }
+        ],
+        "archives": {
+          "CLONE-before-restart-delivery": "4aa1bdb49b47c9853ce31b1569e3833d2800dea084dfdf3b6d82399ff199f576",
+          "CLONE-after-restart-delivery": "a4a2392eeeab5d6fffd74914b241df1a5c4c5cb033690d8ba9ebd78f3c839c55",
+          "WORKTREE-before-restart-delivery": "0440468e4d4a25fd17cbbd8646b1d0c3523d228a3329373cc60b621c10ce8d7b",
+          "WORKTREE-after-restart-delivery": "02f50b47a99bf5e71077a5ae8e11e68ac9540c371c18e9229489dfda730a0296"
+        },
+        "inconclusiveIdentitiesConfirmedOnRecheck": 0,
+        "openApi": {
+          "beforeSha256": "ec29d3e9a9dc4c1faf7b8dbd71a301f788e2ff70017a58ad87033f0810203f7b",
+          "partialSha256": "9826532b4552fe96189e53c2c262639d716e5c91d1b13da12760569a432d6243",
+          "fullSha256": "03901927fc8a8b3731006a8b7320202963b516ee566f373178903e7f12a1866a",
+          "partialWarnings": [
+            "OPENAPI_REQUEST_LIMIT_TIGHTENED"
+          ],
+          "fullDigestOnPartialRequest": 409,
+          "archivedWarningsMatch": true,
+          "previewSha256": "5344ce9df73551e345b92eca73813616c1de38a4781af3135a8c3ed1bea42cba"
+        }
+      },
+      "win32": {
+        "recordedAt": "2026-12-28T09:23:31.036Z",
+        "resultSha256": "1843b31b44a9c18922ed9ebd9183e1e40b9947936c1818366be96953fe197f20",
+        "jarSha256": "6b480da288e616fa2c650a2fafbc747ced1895bdf6f3faafd0f6ce7b7647adfb",
+        "checks": 13,
+        "modelCalls": 36,
+        "sourceCount": 313,
+        "sourceManifestSha256": "f004146cfbb8288867c0647872a2dd9ba8958849944492a882b3a856f0c4e478",
+        "servedAssets": 19,
+        "originalIdentitiesStopped": 1691,
+        "descendantsAbsentWithoutBirth": 0,
+        "partialSqlSha256": "f0915f703668e0b2b6aa614cf489d6e0ffe2cc07749e54c85d89639f59003a73",
+        "partialDigest": "51aa9f2130f58c22945fe81bd0ba2d9a87a70f45d27ebc6eadeb2803a9e5a164",
+        "approvedInWriteOrder": [
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "b328847c746989cb03c2c6d10f47f285d03fe9eb471bd20d2446533b663661c8",
+            "version": "9a31c272272fce182171b8a90b8d55e74a10598817090a54e9e1874f015fae47"
+          },
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "4fb43392abf32de5b4c7dad87cfbc870cb8ee870ac8f7c434163eedf471fe019",
+            "version": "438ea1542b035c6405c80795693f2d4cbb0d32780c3f0d601e8571e3f61fb412"
+          },
+          {
+            "paths": [
+              "db/migration/V2__orders.sql",
+              "openapi.json"
+            ],
+            "selectionDigest": "09f814aeaefdd3825c22f90cc0f1c6051d99f0ede33961f252877065e886cf16",
+            "version": "be62e9b2d2182e612bf1ff220d7d714ba8e0197db10a5812cb48f1c9ef9c9234"
+          }
+        ],
+        "archives": {
+          "CLONE-before-restart-delivery": "1d6973c8c10b38e4a49081483732973b8e7187c81726a37a27438956b9c5ce1f",
+          "CLONE-after-restart-delivery": "0caed092930b5427dc108d9c84ff040b66b9d13353ade172f49f2b017d3ab61e",
+          "WORKTREE-before-restart-delivery": "e7c53d13b27eabd9cb5847688a636f91b74e80616924daec634540d1d0331080",
+          "WORKTREE-after-restart-delivery": "95445dee1b6adedc40a11005d3d511f9805a797e750970844f0933cf5222174a"
+        },
+        "inconclusiveIdentitiesConfirmedOnRecheck": 0,
+        "openApi": {
+          "beforeSha256": "ec29d3e9a9dc4c1faf7b8dbd71a301f788e2ff70017a58ad87033f0810203f7b",
+          "partialSha256": "9826532b4552fe96189e53c2c262639d716e5c91d1b13da12760569a432d6243",
+          "fullSha256": "03901927fc8a8b3731006a8b7320202963b516ee566f373178903e7f12a1866a",
+          "partialWarnings": [
+            "OPENAPI_REQUEST_LIMIT_TIGHTENED"
+          ],
+          "fullDigestOnPartialRequest": 409,
+          "archivedWarningsMatch": true,
+          "previewSha256": "1bf2419b43764e9da856e32ed31cb08b71e99cc67cf02cc94f60210838a7d26a"
+        }
+      }
+    },
+    "workspaceSelection": {
+      "command": "node tools/workspace-selection-smoke.mjs",
+      "scriptSha256": "e598ebad1da7e513bbe60fce1afaa66e4d951d4c180bcad0f7db9184d749ca8c",
+      "linux": {
+        "passed": 15,
+        "modelRequests": 15,
+        "productionWebFiles": 35,
+        "reportSha256": "73e6fb0a29ca0a1edef4253caad112db624312fbfb7235519ec5be66973e04fa",
+        "jarSha256": "c02e470d564fcd4cdfaaa9c5f22f6f5504425883dada3cbae947f3f7d529d2ee",
+        "coreStarts": 2,
+        "workerStarts": 2,
+        "originalIdentitiesStopped": 52,
+        "staleSelectionRequests": 0,
+        "originalReadyOwnerReused": true,
+        "originalAttempt": "UNKNOWN",
+        "recoveredAttempt": "SUCCEEDED",
+        "partialPreparation": "WAITING_INPUT",
+        "automaticReplay": false,
+        "archives": {
+          "worktree-task.zip": "54c608463cd67d04b7965b81369bce93bb08527a1cac330c2f548b3f2c846de9",
+          "clone-task.zip": "f6e6a282ab61ab10ee84261987068450ae5b6e2bb93b51db69c89bae9325f1a2",
+          "ready-unknown-and-recovered.zip": "6be32a377da19ef94deaeb5abf8b5b7b62d13372e43e83c705ff86b6b40838da"
+        }
+      },
+      "win32": {
+        "passed": 15,
+        "modelRequests": 15,
+        "productionWebFiles": 35,
+        "reportSha256": "908794ac54001722e40bff2d0f9c559daf0aab0b03b3d8e92c09aec897f94c20",
+        "jarSha256": "6b480da288e616fa2c650a2fafbc747ced1895bdf6f3faafd0f6ce7b7647adfb",
+        "coreStarts": 2,
+        "workerStarts": 2,
+        "originalIdentitiesStopped": 52,
+        "staleSelectionRequests": 0,
+        "originalReadyOwnerReused": true,
+        "originalAttempt": "UNKNOWN",
+        "recoveredAttempt": "SUCCEEDED",
+        "partialPreparation": "WAITING_INPUT",
+        "automaticReplay": false,
+        "archives": {
+          "worktree-task.zip": "953189240557fd160837ea84d981b3a7abcb41948bc18f01e4cf1b096154ddec",
+          "clone-task.zip": "f4d1eb2423128e6c732a5b151678ee2733f57bd87d7e92c9013d1e7cbc946972",
+          "ready-unknown-and-recovered.zip": "9c657f4dbf1b63d53cb733b3d368d25cbc2fb0f2f083f84752ddfecef0053d35"
+        }
+      }
+    },
+    "preFixChecks": [
+      {
+        "description": "仓库快照、副任务差异与多文件复制分别超过预期的 Git 启动次数",
+        "detected": [
+          "snapshotReadsRootAndIndexTwiceForMainAndDetachedWorktrees",
+          "delegationReadsOneListingPerWorkspaceAndKeepsTheWriteScope",
+          "copyingManyTrackedChangesPreservesModesAndUsesAtMostTwoIndexUpdates"
+        ],
+        "totals": {
+          "tests": 4,
+          "failures": 3,
+          "errors": 0,
+          "skipped": 0
+        },
+        "logSha256": "7eb48f8c0103b43c5b6d0b08f642047f3230f3433435a092a36a59f0571895c3",
+        "receiptSha256": "9a726629ae3c6408107db3d84e7ed00476ec8ff3b885b2ede7f2093144ff465c"
+      },
+      {
+        "description": "clone 和 worktree 带入重命名时仍有旧路径",
+        "detected": [
+          "selectedWorkspaceAndReviewRespectStagedRenamesAndDeletions(String)[1]",
+          "selectedWorkspaceAndReviewRespectStagedRenamesAndDeletions(String)[2]"
+        ],
+        "totals": {
+          "tests": 6,
+          "failures": 2,
+          "errors": 0,
+          "skipped": 0
+        },
+        "logSha256": "975d98be7d9f85e434ecbb7c4f77b365d2cd17032ecafb6ea2e667441397b3ad",
+        "receiptSha256": "867cbadd6b52f44c2b129cf3150af171601fc801f0f280ca3ed07ff4ecb963ca"
+      },
+      {
+        "description": "Git 忽略实际改动后副本仍能准备完成",
+        "detected": [
+          "missingChangesInGitDiffCannotProduceAReadyWorkspace"
+        ],
+        "totals": {
+          "tests": 7,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        "logSha256": "35f045bff3b858cc855e5726f8ba52fc7596692d35be4c57193466b4262d0c1d",
+        "receiptSha256": "a896b4c5342a5716530e3bd2f221b4c198c12ff64719aa7e001dfa6050642ee7"
+      },
+      {
+        "description": "嵌套目录和文件互换时，已暂存、未暂存两种准备均失败",
+        "detected": [
+          "nestedFileAndDirectoryReplacementsReachReviewWithOriginalIndexIntact(boolean)[1]",
+          "nestedFileAndDirectoryReplacementsReachReviewWithOriginalIndexIntact(boolean)[2]"
+        ],
+        "totals": {
+          "tests": 9,
+          "failures": 0,
+          "errors": 2,
+          "skipped": 0
+        },
+        "logSha256": "810a9ca32c64ddbb0bce176219d9bcf39221289cc557096389913497448402eb",
+        "receiptSha256": "ed005fe345b7af2d4d946fb0ccc5f9021c044664887e2f92790f45b843d316db"
+      }
+    ],
+    "gitCommandObservations": {
+      "harnessSha256": "fc7c21d8a4997daced6d529e7687402253e6efaea42993e4048647bf2fa3ae94",
+      "platform": "linux",
+      "scope": "每轮使用相同的计数方法，统计本机核心直接启动的 Git 命令。复制样例含普通文件、可执行文件、特殊路径、未跟踪与忽略文件。未统计 Git 进程的后代或端到端耗时。",
+      "before": [
+        {
+          "commands": {
+            "mainSnapshot": 16,
+            "linkedWorktreeSnapshot": 16,
+            "parentAndChildDelta": 4,
+            "copyTrackedAndUntracked": 12
+          },
+          "logSha256": "96173025c6a242e7dc9aa8f3796610f3478a2082e55b41105b3d63500680e300",
+          "receiptSha256": "2e52d0f2eb29a0c48af930f6e1fd18aff5df2f04cd2e379e17fe5d096cb66c46",
+          "inputsSha256": "0829e0843328a5b994660d73d199ec3547d1ab86d89d95de4ff8b496116cff01"
+        },
+        {
+          "commands": {
+            "mainSnapshot": 16,
+            "linkedWorktreeSnapshot": 16,
+            "parentAndChildDelta": 4,
+            "copyTrackedAndUntracked": 12
+          },
+          "logSha256": "b69788a1a22d4e4cbf35960243243f07299137d53a84e1c5cc3a31bde9ff5493",
+          "receiptSha256": "33c261f66c5bffe04d0b19f49230d8c8de509cf440c41e92cf7e667d0091161f",
+          "inputsSha256": "0829e0843328a5b994660d73d199ec3547d1ab86d89d95de4ff8b496116cff01"
+        },
+        {
+          "commands": {
+            "mainSnapshot": 16,
+            "linkedWorktreeSnapshot": 16,
+            "parentAndChildDelta": 4,
+            "copyTrackedAndUntracked": 12
+          },
+          "logSha256": "fc918d406f4134dd11f6fccd97d0ee3fd8bc976d3b39d05b246c72234a6792d4",
+          "receiptSha256": "7cf59e14c026cb2770ba472f9c5f1fc6fefdbfa685bd65f33c3c4296938a657c",
+          "inputsSha256": "0829e0843328a5b994660d73d199ec3547d1ab86d89d95de4ff8b496116cff01"
+        }
+      ],
+      "after": [
+        {
+          "commands": {
+            "mainSnapshot": 12,
+            "linkedWorktreeSnapshot": 12,
+            "parentAndChildDelta": 2,
+            "copyTrackedAndUntracked": 5
+          },
+          "logSha256": "16bd3b9f6183e4b77048b714ab769267f235430cb9cffb7fc60358d736266f4b",
+          "receiptSha256": "aa10a2892860df86cb311e9881748aec8a235fb591c0ee3073e3ab971a070fc4",
+          "inputsSha256": "a158cdb9cbaadfd2cbc3e3b1e48e11b1be54356ab47db2291e609892ab2501b9"
+        },
+        {
+          "commands": {
+            "mainSnapshot": 12,
+            "linkedWorktreeSnapshot": 12,
+            "parentAndChildDelta": 2,
+            "copyTrackedAndUntracked": 5
+          },
+          "logSha256": "bccb2b15c1f284c2ca9f98c142b04bc043a89e587fac3379c4b4b6c4a4024728",
+          "receiptSha256": "0eb24275c6532c7b471d317ff042dfc6c21522d14b23da1d4f1aae9c0443f7a5",
+          "inputsSha256": "a158cdb9cbaadfd2cbc3e3b1e48e11b1be54356ab47db2291e609892ab2501b9"
+        },
+        {
+          "commands": {
+            "mainSnapshot": 12,
+            "linkedWorktreeSnapshot": 12,
+            "parentAndChildDelta": 2,
+            "copyTrackedAndUntracked": 5
+          },
+          "logSha256": "a198e6ac408ac44dad9180de7327e1bb60c852e5cc5c5c3e0db08d8c8a1bac8a",
+          "receiptSha256": "01af30255904b6b4e8e61808bfa8d50a55510312cf8d748c757198ef69778e94",
+          "inputsSha256": "a158cdb9cbaadfd2cbc3e3b1e48e11b1be54356ab47db2291e609892ab2501b9"
+        }
+      ],
+      "beforeSource": "alpha.101 的 391 个核心输入，按 Git blob 核对。其中 65 个文件在工作目录中含 CRLF，转换为 LF 后一致。两版均使用同一个独立计数类。"
+    }
+  },
+  "previousCI": [
+    {
+      "version": "0.2.0-alpha.100",
+      "commit": "ebc77074c69be03e2555c6ebaf6fee853d939d56",
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/52239038476",
+      "pageSha256": "52cd552f6ccf81be8b13a792904ba0247a3a3dfed865ee293d7d999da11eb26d",
+      "jobs": {
+        "ubuntu": {
+          "jobId": 161544031142,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        "windows": {
+          "jobId": 161544030542,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        "macos": {
+          "jobId": 161544031091,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      },
+      "jobsSha256": "0e9712640459a30ddf125b0c455df08d275f06f2d48ce9500cfdfb844ebed738"
+    },
+    {
+      "version": "0.2.0-alpha.101",
+      "commit": "88ef91daaff00f0e9e4c163848d64a897c8f2780",
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/52262344566",
+      "pageSha256": "ef2d9c74e0bc81ceb23ca759428dc13f384bdd643ac7fd32a745d7cd57f27142",
+      "jobs": {
+        "ubuntu": {
+          "jobId": 161619075609,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        "windows": {
+          "jobId": 161619075278,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        "macos": {
+          "jobId": 161619075705,
+          "status": "in_progress",
+          "conclusion": null
+        }
+      },
+      "jobsSha256": "43e0e45fce57a5b464856f44dac0d3ecd7f1a14cfc07bce92fc2665b6c873c94"
+    }
+  ],
+  "openSourceReferences": [
+    {
+      "repository": "git/git",
+      "ref": "refs/tags/v2.51.0^{}",
+      "commit": "c44beea485f0f2feaf460e2ac87fdd5608d63cf0",
+      "reference": "https://github.com/git/git/tree/c44beea485f0f2feaf460e2ac87fdd5608d63cf0",
+      "use": "组合读取 Git 目录、顶层路径、HEAD 和当前 index，检查逐项输出及工作树路径。",
+      "sources": [
+        {
+          "file": "builtin/rev-parse.c",
+          "sha256": "3b3752f299782d9dc8b9c6390ecc54237f94fc9c647bfe6a9e300b2e4e47a638"
+        },
+        {
+          "file": "builtin/branch.c",
+          "sha256": "7efe49acab7a9589cc8899c1a642d856092fcc040777aba9697438fd7bfa5b53"
+        },
+        {
+          "file": "builtin/ls-files.c",
+          "sha256": "eaeb00a39cfa73b32a8d8115a657beb857a25a4c341bfb75b2588357d183281c"
+        },
+        {
+          "file": "Documentation/git-rev-parse.adoc",
+          "sha256": "f5ff18499a1cf6ada45d2521a072e817d678b892a70a38328d331f8ad811ec9f"
+        },
+        {
+          "file": "t/t1500-rev-parse.sh",
+          "sha256": "9bc10c5d81af5b899e44cc7c000784e0a94a674b0f1d87e4662af9359582abce"
+        },
+        {
+          "file": "t/t1511-rev-parse-caret.sh",
+          "sha256": "f634c1ce065074186e3c6434e4cbf3072b01e0e2aeb581886b84ad6b2fd33796"
+        }
+      ]
+    },
+    {
+      "repository": "git/git",
+      "ref": "refs/tags/v2.51.0^{}",
+      "commit": "c44beea485f0f2feaf460e2ac87fdd5608d63cf0",
+      "reference": "https://github.com/git/git/tree/c44beea485f0f2feaf460e2ac87fdd5608d63cf0",
+      "use": "以 NUL 分隔的路径批量更新副本 index，区分移除、普通文件与执行位，保留工作区中可见的未跟踪文件。",
+      "sources": [
+        {
+          "file": "Documentation/git-update-index.adoc",
+          "sha256": "d04b7ecd40e3052b3c310fae5ecef86f5b5db06030cafa534ef804e0208e7c92"
+        },
+        {
+          "file": "builtin/update-index.c",
+          "sha256": "58b637b409ed045e7552af9301129cb43265ad1b1e10f7d4f69892db99ed4c1b"
+        },
+        {
+          "file": "t/t2107-update-index-basic.sh",
+          "sha256": "28922fa894e87fb54f58c72ebee6c7c2d500bb633dfe1f92fdac3dce52a131dc"
+        },
+        {
+          "file": "Documentation/git-fetch.adoc",
+          "sha256": "ca4ba98a217b3e0c5be2ec9b5ed085db221c99678a23f638b68631e975ad670f"
+        },
+        {
+          "file": "Documentation/git-ls-files.adoc",
+          "sha256": "68121e25c1f77931530d6c35605f37d42c9a4175c363d009abf27e6df4c6ab73"
+        },
+        {
+          "file": "Documentation/git-branch.adoc",
+          "sha256": "311fc33c55adc286dcbb5a5120c1c74ea2fc78aec471bd4051154a4aba9006c3"
+        },
+        {
+          "file": "builtin/fetch.c",
+          "sha256": "4e696e676a3087daa30cf26f4445de869df018bab58f81577792d35900db1743"
+        }
+      ]
+    },
+    {
+      "repository": "microsoft/vscode",
+      "ref": "refs/tags/1.103.0",
+      "commit": "e3550cfac4b63ca4eafca7b601f0d2885817fd1f",
+      "reference": "https://github.com/microsoft/vscode/tree/e3550cfac4b63ca4eafca7b601f0d2885817fd1f",
+      "use": "参考仓库元数据和 Git 进程分批处理方式。",
+      "sources": [
+        {
+          "file": "extensions/git/src/git.ts",
+          "sha256": "6886a1bdcf6d162758e3ab56475011dfc090b8c0f756600632a5df44eb161013"
+        },
+        {
+          "file": "extensions/git/src/repository.ts",
+          "sha256": "6a4499e058186ce8841c49d0d9e641428ddc69be5465ee1f6a1dfed65178dab0"
+        }
+      ]
+    },
+    {
+      "repository": "FasterXML/jackson-modules-java8",
+      "ref": "refs/tags/jackson-modules-java8-2.19.2^{}",
+      "commit": "2190cd1dc84b2b8d4baa0a5ea783321807a33c6f",
+      "reference": "https://github.com/FasterXML/jackson-modules-java8/tree/2190cd1dc84b2b8d4baa0a5ea783321807a33c6f",
+      "use": "调度故障证据中的授予时间按原时点写入诊断记录。",
+      "sources": [
+        {
+          "file": "datetime/src/main/java/com/fasterxml/jackson/datatype/jsr310/JavaTimeModule.java",
+          "sha256": "d9c9483d1e4dd98f3da3d0efad128e51511c78fde24ebb210a57a9a3da8e3cfa"
+        }
+      ]
+    }
+  ],
+  "scope": [
+    "T17 的未提交修改带入与独立审查副本。仓库整合、工作区准备、协议及文件版本验证使用真实 Git、核心和独立 Worker，模型回复由本机确定性 HTTP 服务提供。",
+    "诊断用例校验持有资源时的原始租约时间。Windows 定向验证包含另一批独立运行的 12 项团队及工作流检查。",
+    "两平台的核心测试范围不同。命令次数按同一组固定仓库样例统计。Windows 长期并发、不同运行器与三端持续负载仍需验收。"
+  ]
+}

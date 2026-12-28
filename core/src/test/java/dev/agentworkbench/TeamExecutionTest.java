@@ -2,6 +2,10 @@ package dev.agentworkbench;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectWriter;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.sun.management.HotSpotDiagnosticMXBean;
 import com.sun.net.httpserver.HttpServer;
 import dev.agentworkbench.ResourceManager.DependencyWaitSnapshot;
 import dev.agentworkbench.ResourceManager.LeaseSnapshot;
@@ -17,6 +21,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.net.InetSocketAddress;
@@ -45,6 +51,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class TeamExecutionTest {
     private static final long PHASE_WAIT_NANOS = TimeUnit.SECONDS.toNanos(60);
     private static final long TEAM_EXECUTION_NANOS = TimeUnit.SECONDS.toNanos(180);
+    private static final ObjectWriter DIAGNOSTICS = new ObjectMapper().registerModule(new JavaTimeModule())
+        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).writer();
     @TempDir Path directory;
     private final ObjectMapper mapper = new ObjectMapper();
     private ExecutionStore store;
@@ -218,9 +226,9 @@ class TeamExecutionTest {
         Path evidence = Path.of("target", "team-capacity-failure-" + System.nanoTime()).toAbsolutePath();
         try {
             Files.createDirectories(evidence);
-            java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class)
-                .dumpThreads(evidence.resolve("threads.json").toString(), com.sun.management.HotSpotDiagnosticMXBean.ThreadDumpFormat.JSON);
-            mapper.writeValue(evidence.resolve("facts.json").toFile(), obj("remainingChildren", remaining, "resources", resources.snapshot(), "resourceDiagnostics", resources.diagnostics(), "worker", engine.workerIdentity(),
+            ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class)
+                .dumpThreads(evidence.resolve("threads.json").toString(), HotSpotDiagnosticMXBean.ThreadDumpFormat.JSON);
+            writeFacts(evidence, obj("remainingChildren", remaining, "resources", resources.snapshot(), "resourceDiagnostics", resources.diagnostics(), "worker", engine.workerIdentity(),
                 "tasks", store.list("task"), "agentRuns", store.list("agentRun"), "subtasks", store.list("subtask"), "modelRequests", store.list("modelRequest"),
                 "operations", store.list("operation"), "errors", errors, "prompts", prompts));
             return "parents must release both model slots before children can proceed; evidence=" + evidence;
@@ -248,14 +256,33 @@ class TeamExecutionTest {
         Path evidence = Path.of("target", "team-child-start-failure-" + System.nanoTime()).toAbsolutePath();
         try {
             Files.createDirectories(evidence);
-            java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class)
-                .dumpThreads(evidence.resolve("threads.json").toString(), com.sun.management.HotSpotDiagnosticMXBean.ThreadDumpFormat.JSON);
-            mapper.writeValue(evidence.resolve("facts.json").toFile(), obj("task", store.get("task", taskId), "resources", resources.snapshot(), "worker", engine.workerIdentity(),
+            ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class)
+                .dumpThreads(evidence.resolve("threads.json").toString(), HotSpotDiagnosticMXBean.ThreadDumpFormat.JSON);
+            writeFacts(evidence, obj("task", store.get("task", taskId), "resources", resources.snapshot(), "resourceDiagnostics", resources.diagnostics(), "worker", engine.workerIdentity(),
                 "executions", store.taskDispatchRecords("taskExecution", taskId), "actions", store.taskDispatchRecords("dispatchAction", taskId),
                 "agentRuns", store.list("agentRun"), "subtasks", store.list("subtask"), "modelRequests", store.list("modelRequest"),
                 "operations", store.list("operation"), "leases", store.workerLeases("", taskId, ""), "errors", errors, "prompts", prompts));
             return requirement + "; evidence=" + evidence;
         } catch (Exception error) { return requirement + "; diagnostic=" + error.getClass().getSimpleName(); }
+    }
+
+    /**
+     * 调度回执包含租约和等待时间。序列化完整后才创建诊断文件。
+     */
+    private void writeFacts(Path evidence, Map<String, Object> facts) throws IOException {
+        Files.write(evidence.resolve("facts.json"), DIAGNOSTICS.writeValueAsBytes(facts));
+    }
+
+    @Test
+    void capacityDiagnosticsRetainTheOriginalLeaseTime() throws Exception {
+        try (var lease = resources.acquire(Map.of("tool", 1), () -> false)) {
+            writeFacts(directory, obj("resourceDiagnostics", resources.diagnostics(), "tail", "complete"));
+            var facts = mapper.readTree(directory.resolve("facts.json").toFile());
+            var holder = facts.at("/resourceDiagnostics/holders/0");
+            assertEquals(lease.snapshot().leaseId(), holder.path("leaseId").asText());
+            assertEquals(lease.snapshot().grantedAt().toString(), holder.path("grantedAt").asText());
+            assertEquals("complete", facts.path("tail").asText());
+        }
     }
 
     @Test
