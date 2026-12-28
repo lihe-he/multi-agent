@@ -4,6 +4,7 @@ import { sha256 } from './text-digest';
 import type { Evidence, RoundtableOpinions, RoundtableRecord, RoundtableTarget, Task } from './types';
 
 const roles = new Map([['architect', '架构'], ['developer', '开发'], ['tester', '测试'], ['lead', '负责人']]);
+const stances = { ACCEPT: '采纳质疑', REJECT: '驳回质疑', VERIFY: '质疑待核实' };
 
 export function roundtableTitle(record: RoundtableRecord, role?: string) {
   const phase = { PROPOSAL: '独立提案', CRITIQUE: '交叉质疑', SYNTHESIS: '汇总取舍与分歧' }[record.phase];
@@ -79,6 +80,7 @@ function isTextField(key: string) {
 
 function correctionLabel(key: string) {
   if (isTextField(key)) return `正文第 ${key.slice(1)} 个文本值（${key}）`;
+  if (typeof key === 'string' && /^P[123]C[123]$/.test(key)) return `${key.slice(2)} 对 ${key.slice(0, 2)} 的取舍`;
   if (typeof key === 'string' && /^[PC][123]$/.test(key)) return key;
   return fieldNames.get(key);
 }
@@ -143,6 +145,15 @@ function Opinions({ record }: { record: RoundtableOpinions }) {
 
 type EvidenceProps = { task: Task; record: RoundtableRecord; item: Evidence };
 
+function DraftOpinions({ draft, verdicts }: { draft: RoundtableOpinions; verdicts?: RoundtableOpinions['verdicts'] }) {
+  return <section className="roundtable-unresolved" aria-label="补答遗漏的初稿意见">
+    <strong>补答遗漏的初稿意见</strong>
+    <Opinions record={draft} />
+    {verdicts?.map(verdict =>
+      <p key={verdict.proposal + verdict.critique}>{verdict.critique} 对 {verdict.proposal} · {stances[verdict.stance]}</p>)}
+  </section>;
+}
+
 function ProposalComparison({ task, record, item }: EvidenceProps) {
   const comparison = useMemo(() => proposalComparison(task, item, record), [task, item, record]);
   const [verified, setVerified] = useState<{ digests: { text: string; expected: string }[]; valid: boolean }>();
@@ -164,8 +175,12 @@ function ProposalComparison({ task, record, item }: EvidenceProps) {
 
   if (comparison && !current) return <p>正在核对提案与质疑原件…</p>;
   if (!comparison || !verified?.valid) return <p className="roundtable-warning">无法核对本轮提案与质疑，请查看下方原件及失效记录。</p>;
-  return <section className="roundtable-comparison" aria-label="按提案对照质疑">
+  const counts = comparison.verdicts?.counts;
+  return <><section className="roundtable-comparison" aria-label="按提案对照质疑">
     <strong>按提案对照质疑</strong>
+    {counts && <p>汇总者采纳 {counts.ACCEPT} 条，驳回 {counts.REJECT} 条，待核实 {counts.VERIFY} 条
+      {counts.missing > 0 && <span className="roundtable-warning">，缺少取舍 {counts.missing} 条</span>}
+    </p>}
     {record.sourceAccess && <p>末稿有来源的 {comparison.references} 条引用指向 {comparison.labels.length} 份原件
       {!!comparison.labels.length && <>（{comparison.labels.join('、')}）</>}</p>}
     {comparison.summary && comparison.references > 0 && <p>
@@ -179,7 +194,9 @@ function ProposalComparison({ task, record, item }: EvidenceProps) {
         {row.missingCount > 0 && <span className="roundtable-warning"> · 缺项 {row.missingCount}</span>}
       </summary>
       <div className="roundtable-checks">
-        {row.checks.map(check => <div key={check.critique}>
+        {row.checks.map(check => {
+          const verdict = comparison.verdicts?.positions.get(row.proposal + check.critique);
+          return <div key={check.critique}>
           <p><strong>{check.critique} · {roles.get(check.role) || check.role}</strong>
             {check.state === 'DRAFT' && <span className="roundtable-warning"> · 初稿待核实</span>}
             {check.source && <> · {check.source === 'UNKNOWN' ? '来源未知' : '来源 ' + check.source}</>}
@@ -190,22 +207,30 @@ function ProposalComparison({ task, record, item }: EvidenceProps) {
           {check.state === 'MISSING' ? <p className="roundtable-warning">未收到有效质疑</p> : <>
             <blockquote>{check.quote}</blockquote><p>{check.test}</p>
           </>}
+          {comparison.verdicts && check.state === 'FINAL' && <p className={(!verdict || verdict === 'VERIFY') ? 'roundtable-warning' : undefined}>
+            汇总取舍 · {verdict ? stances[verdict] : '缺少取舍'}
+          </p>}
           {check.file?.receipt && <details className="roundtable-reference">
             <summary>{check.critique} 的读取回执 · {check.file.path}</summary>
             <p>文件操作 <code>{check.file.receipt.fileOperationId}</code></p>
             <p>模型请求 <code>{check.file.receipt.modelRequestId}</code></p>
             <p>回执 SHA-256 <code>{check.file.receipt.receiptDigest}</code></p>
           </details>}
-        </div>)}
+        </div>;
+        })}
       </div>
     </details>)}
-  </section>;
+  </section>
+    {comparison.verdicts && record.unresolvedDraft &&
+      <DraftOpinions draft={record.unresolvedDraft} verdicts={comparison.verdicts.omitted} />}
+  </>;
 }
 
 export function RoundtableEvidence({ task, record, item }: EvidenceProps) {
   const output = item.output;
   const coverage = { RECORDED: '提案已记录', COMPLETE: '结构覆盖完整', INCOMPLETE: '结构有缺项' }[record.coverage];
-  const pending = record.pending?.filter(issue => issue !== record.unknowns);
+  const pending = Array.isArray(record.pending) ? record.pending.filter(issue => issue !== record.unknowns) : [];
+  const verifyDraft = task.roundtableHandoffVersion === 6 && record.phase === 'SYNTHESIS';
   // 补答即便与初稿逐字相同，也保留两次请求的原文。
   const separateRequests = !!(record.initialRequestId && record.finalRequestId && record.initialRequestId !== record.finalRequestId);
   const followup = !!record.followupCalls || !!record.feedback || separateRequests;
@@ -217,14 +242,11 @@ export function RoundtableEvidence({ task, record, item }: EvidenceProps) {
     <CorrectionSummary record={record} />
     {record.retainedInitialAnswer && <p className="roundtable-warning">补答未采用，当前展示初稿正文。请对照两次原文核对缺项。</p>}
     <ParagraphCheck record={record} />
-    {record.phase === 'SYNTHESIS' && record.comparison && <ProposalComparison task={task} item={item} record={record} />}
+    {record.phase === 'SYNTHESIS' && (record.comparison || verifyDraft) && <ProposalComparison task={task} item={item} record={record} />}
     <Opinions record={record} />
     {!!record.gaps?.length && <p className="roundtable-warning"><strong>缺项</strong> · {record.gaps.join('\n')}</p>}
     {!!pending?.length && <p className="roundtable-warning"><strong>待处理</strong> · {pending.join('\n')}</p>}
-    {record.unresolvedDraft && <section className="roundtable-unresolved" aria-label="补答遗漏的初稿意见">
-      <strong>补答遗漏的初稿意见</strong>
-      <Opinions record={record.unresolvedDraft} />
-    </section>}
+    {record.unresolvedDraft && !verifyDraft && <DraftOpinions draft={record.unresolvedDraft} />}
     <RoundtableReferences task={task} record={record} />
     {!!record.followupCalls && <p><strong>补证调用</strong> · {record.followupCalls} 次</p>}
     {record.feedback && <p><strong>补证反馈</strong> · {record.feedback}</p>}

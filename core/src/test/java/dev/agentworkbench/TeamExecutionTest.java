@@ -830,6 +830,8 @@ class TeamExecutionTest {
                 roles.forEach(value -> assertTrue(prompt.contains("CRITIQUE_ORIGINAL_" + value)));
                 syntheses.incrementAndGet();
                 return answer(mapper.writeValueAsString(obj("roundtable", "SYNTHESIS", "answer", "synthesis preserves observed proposals, disagreements and unknowns",
+                    "verdicts", obj("P1C1", "ACCEPT", "P1C2", "ACCEPT", "P1C3", "ACCEPT", "P2C1", "ACCEPT", "P2C2", "ACCEPT",
+                        "P2C3", "ACCEPT", "P3C1", "ACCEPT", "P3C2", "ACCEPT", "P3C3", "ACCEPT"),
                     "decisions", decisions, "recommendation", "Compare the scoped file against the exact expected content.",
                     "counterexample", "The old value also passes verification.", "unknowns", "Read the resulting file to check whether it changed.")));
             }
@@ -846,7 +848,7 @@ class TeamExecutionTest {
         assertEquals(roles, completedProposals);
         assertEquals(roles, completedCritiques);
         assertEquals(1, syntheses.get());
-        assertEquals(5, finished.get("roundtableHandoffVersion"));
+        assertEquals(6, finished.get("roundtableHandoffVersion"));
         List<String> requestStages = httpRequests.stream().map(observation -> str(store.get("modelRequest", observation.requestId()), "stage")).toList();
         assertEquals(List.of("proposal-architect", "proposal-architect", "proposal-developer", "proposal-developer", "proposal-tester", "proposal-tester",
             "critique-architect", "critique-developer", "critique-tester", "synthesis", "implement", "review"), requestStages);
@@ -885,6 +887,7 @@ class TeamExecutionTest {
                     assertEquals(expected, recorded.get(index));
                 }
             } else if ("SYNTHESIS".equals(run.get("kind"))) {
+                assertEquals(9, objects(roundtable.get("verdicts")).size());
                 var recorded = objects(roundtable.get("decisions"));
                 assertEquals(roles.size(), recorded.size());
                 for (int index = 0; index < roles.size(); index++) {

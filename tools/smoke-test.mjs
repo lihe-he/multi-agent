@@ -96,6 +96,22 @@ const roundtableRoles = [
 
 const synthesisBody = { file: 'src/greeting.txt', bytes: 6, verified: false, summary: '将问候更新为 hello agent，保留末尾换行。' };
 const synthesisDraft = { ...synthesisBody, summary: synthesisBody.summary.repeat(3) };
+const verdicts = {
+  P1C1: 'ACCEPT', P1C2: 'ACCEPT', P1C3: 'ACCEPT',
+  P2C1: 'ACCEPT', P2C2: 'VERIFY', P2C3: 'REJECT',
+  P3C1: 'ACCEPT', P3C2: 'ACCEPT', P3C3: 'ACCEPT',
+};
+
+function roundtableChecks(prompt) {
+  const title = '已完成阶段交接资料：';
+  const line = prompt.split('\n').find(entry => entry.startsWith(title));
+  assert.ok(line, 'Missing roundtable handoff');
+  const materials = JSON.parse(line.slice(title.length));
+  const checks = materials.slice(0, 3).flatMap(item => item.crossChecks);
+  assert.deepEqual(checks.map(item => item.label), Object.keys(verdicts));
+  assert.ok(checks.every(item => item.state === 'FINAL' && item.basis === 'FILE_READ'));
+  return checks;
+}
 
 function roundtableAnswer(stage, prompt) {
   const actor = roundtableRoles.find(item => prompt.includes(`阶段 kind=${stage}，role=${item.role}。`));
@@ -109,13 +125,19 @@ function roundtableAnswer(stage, prompt) {
   assert.ok(prompt.includes('9 条引用指向 1 份原件（S2）'));
   assert.ok(prompt.includes('9 条文件引用中，9 条有质疑者本轮的完整读取回执'));
   assert.ok(prompt.includes('请用独立验证核对同源质疑的结论'));
-  assert.equal(prompt.match(/"basis":"FILE_READ"/g)?.length, 9);
-  assert.ok(prompt.includes('"crossChecks"'));
+  assert.ok(roundtableChecks(prompt).every(item => item.stance === undefined));
   if (prompt.includes('只读补证')) {
-    assert.ok(prompt.includes('"corrections":{"T2"'));
-    return JSON.stringify({ corrections: { T2: synthesisBody.summary } });
+    const example = prompt.split('\n').find(line => line.startsWith('{"corrections":'));
+    assert.ok(example, 'Missing correction request');
+    const { corrections } = JSON.parse(example);
+    assert.deepEqual(Object.keys(corrections).sort(), ['P2C3', 'T2']);
+    assert.equal(corrections.P2C3, 'ACCEPT、REJECT 或 VERIFY');
+    assert.match(corrections.T2, /48 字/);
+    return JSON.stringify({ corrections: { T2: synthesisBody.summary, P2C3: verdicts.P2C3 } });
   }
-  return JSON.stringify({ roundtable: stage, answer: synthesisDraft,
+  const initial = { ...verdicts };
+  delete initial.P2C3;
+  return JSON.stringify({ roundtable: stage, answer: synthesisDraft, verdicts: initial,
     decisions: roundtableRoles.map(({ reason }, index) => ({ critique: `C${index + 1}`, reason })),
     recommendation: '仅替换问候文件中的正文。', counterexample: '旧值 hello 同样能通过命令。', unknowns: '改后内容待逐字比对并运行验证命令。' });
 }
@@ -147,6 +169,12 @@ async function startFixture() {
       calls.push({ number: calls.length + 1, path: incoming.url, kind, stage, tools: toolNames, completedTools: completedTools.length, arrivedAt: new Date().toISOString(), delayed: prompt.includes('SMOKE_DELAY'),
         proposalIncludesPriorHandoffs: stage === 'PROPOSAL' && prompt.includes('已完成阶段交接资料') });
       if (teamProtocol.matches(body)) { reply(response, await teamProtocol.message(body)); return; }
+      if (stage === 'IMPLEMENT' && prompt.includes('SMOKE_MODE_ROUNDTABLE')) {
+        for (const item of roundtableChecks(prompt)) {
+          assert.equal(item.stance, verdicts[item.label], item.label);
+        }
+        assert.ok(prompt.includes('C2 对 P2 的质疑待核实'));
+      }
       const selectedReply = await selectionProtocol.observe({ body, raw, stage, number: calls.length });
       if (selectedReply) { reply(response, selectedReply); return; }
       if (stage === 'WORKFLOW_GENERATION') {
@@ -718,7 +746,7 @@ try {
       assert.ok(result.budget.usedCalls <= result.budget.maxCalls);
       assert.ok(result.budget.usedDevelopmentCalls <= result.budget.maxCalls - result.budget.reserveCalls);
       if (mode === 'ROUNDTABLE') {
-        assert.equal(result.roundtableHandoffVersion, 5);
+        assert.equal(result.roundtableHandoffVersion, 6);
         assert.equal(result.roundtableCorrectionVersion, 2);
         assert.equal(result.roundtableParagraphLimit, 48);
         assert.equal(calls.length - start, 21);
@@ -749,10 +777,16 @@ try {
               roundtableRoles.map((_, critique) => ({ proposal: `P${proposal + 1}`, critique: `C${critique + 1}`, state: 'FINAL', source: 'S2',
                 basis: 'FILE_READ', readReceiptDigest: reads[critique].receiptDigest,
                 opinionSha256: createHash('sha256').update(quote.length + ':' + quote + test).digest('hex') }))));
-            assert.deepEqual(roundtable.correction, { requested: ['T2'], format: 'FIELDS' });
+            assert.deepEqual(roundtable.verdicts, roundtable.comparison.entries.map(({ proposal, critique, opinionSha256 }) => ({
+              proposal, critique, stance: verdicts[proposal + critique], opinionSha256,
+              evidenceId: discussion[2 + Number(critique.slice(1))].id,
+            })));
+            assert.ok(roundtable.pending.includes('C2 对 P2 的质疑待核实'));
+            assert.deepEqual(roundtable.correction, { requested: ['T2', 'P2C3'], format: 'FIELDS' });
             assert.equal(roundtable.followupCalls, 1);
             assert.deepEqual(JSON.parse(roundtable.initialOutput).answer, synthesisDraft);
-            assert.deepEqual(JSON.parse(roundtable.finalOutput), { corrections: { T2: synthesisBody.summary } });
+            assert.equal(JSON.parse(roundtable.initialOutput).verdicts.P2C3, undefined);
+            assert.deepEqual(JSON.parse(roundtable.finalOutput), { corrections: { T2: synthesisBody.summary, P2C3: verdicts.P2C3 } });
             assert.deepEqual(roundtable.paragraphCheck, { limit: 48, initialLongest: synthesisDraft.summary.length, finalLongest: synthesisBody.summary.length });
           } else {
             assert.equal(roundtable.comparison, undefined);
@@ -785,7 +819,7 @@ try {
         const json = name => JSON.parse(zipEntry(archive, name).toString('utf8'));
         const task = json('task.json');
         const action = json('dispatch-actions.json').find(item => item.id === task.dispatchActionId);
-        assert.equal(action.authorization.roundtableHandoffVersion, 5);
+        assert.equal(action.authorization.roundtableHandoffVersion, 6);
         assert.equal(action.authorization.roundtableCorrectionVersion, 2);
         const synthesis = task.evidence.find(item => item.roundtable?.phase === 'SYNTHESIS');
         assert.deepEqual(JSON.parse(synthesis.output), synthesisBody);

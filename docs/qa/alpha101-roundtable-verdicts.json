@@ -1,0 +1,1314 @@
+{
+  "version": "0.2.0-alpha.101",
+  "recordedAt": "2026-12-28T08:24:33.477393+00:00",
+  "sourceBase": "ebc77074c69be03e2555c6ebaf6fee853d939d56",
+  "milestoneAcceptance": false,
+  "versionCheck": "node tools/verify-version.mjs",
+  "verification": {
+    "javaInputCount": 391,
+    "java": {
+      "linux": {
+        "scope": "Linux x86_64, offline clean verify with required sandbox",
+        "tests": 2621,
+        "passed": 2591,
+        "skipped": 30,
+        "failures": 0,
+        "errors": 0,
+        "suiteCount": 167,
+        "jarSha256": "54a58a595b6e75c8e826d3602838a28dce3235fe9085d72d46d24e8f657d0fe3",
+        "logSha256": "5f64f6f3fc29ba994130e9d3ba08c6ba51394e58fad753824d6d7d75be5833e4",
+        "checkedClasses": 506,
+        "focusedSuites": {
+          "CompletionFollowupTest": {
+            "tests": 5,
+            "skipped": 0
+          },
+          "NativeRootPromptRedactionTest": {
+            "tests": 3,
+            "skipped": 0
+          },
+          "OrderedFileEditsTest": {
+            "tests": 2,
+            "skipped": 0
+          },
+          "RequestObservationCompletionTest": {
+            "tests": 14,
+            "skipped": 0
+          },
+          "ReviewFilesIntegrationTest": {
+            "tests": 6,
+            "skipped": 0
+          },
+          "RoundtableAnswerTest": {
+            "tests": 13,
+            "skipped": 0
+          },
+          "RoundtableCompletionIntegrationTest": {
+            "tests": 9,
+            "skipped": 0
+          },
+          "RoundtableFileReadsTest": {
+            "tests": 9,
+            "skipped": 0
+          },
+          "RoundtableHandoffTest": {
+            "tests": 65,
+            "skipped": 0
+          },
+          "TeamExecutionTest": {
+            "tests": 16,
+            "skipped": 0
+          },
+          "WorkbenchCatalogTest": {
+            "tests": 6,
+            "skipped": 0
+          },
+          "WorkbenchEngineTest": {
+            "tests": 166,
+            "skipped": 0
+          },
+          "WorkbenchVersionTest": {
+            "tests": 1,
+            "skipped": 0
+          },
+          "WorkflowExecutionTest": {
+            "tests": 20,
+            "skipped": 0
+          }
+        },
+        "sandboxPassed": 25,
+        "archiveReceiptSha256": "e9ba8f8551ae8191c26496e3542aea190bb043b1b135dcf7d60a205a5837b1e0",
+        "inputManifestSha256": "19f0fffdad5ab19d51f654e963313947730724a9b8a6e6e747e378c2ca87cc4a"
+      },
+      "win32": {
+        "scope": "Windows Java 21, clean build and packaging using -Dtest selection",
+        "tests": 106,
+        "passed": 106,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "suiteCount": 5,
+        "jarSha256": "84b5a3d221e80677f419b939b70e11751945b17636c733533d7a048d3b0fce6f",
+        "logSha256": "8ee02e68de6ab040c08637cee03542cbf9e0aefd560aa0a836e2c62a3ab8a243",
+        "checkedClasses": 506,
+        "focusedSuites": {
+          "CompletionFollowupTest": {
+            "tests": 5,
+            "skipped": 0
+          },
+          "RequestObservationCompletionTest": {
+            "tests": 14,
+            "skipped": 0
+          },
+          "RoundtableAnswerTest": {
+            "tests": 13,
+            "skipped": 0
+          },
+          "RoundtableCompletionIntegrationTest": {
+            "tests": 9,
+            "skipped": 0
+          },
+          "RoundtableHandoffTest": {
+            "tests": 65,
+            "skipped": 0
+          }
+        },
+        "selection": "RoundtableHandoffTest,CompletionFollowupTest,RoundtableAnswerTest,RequestObservationCompletionTest,RoundtableCompletionIntegrationTest",
+        "inputManifestSha256": "0af2ffb825f2049f84710cf202237fd6d956363a16846baec9edda54ccfd21f6"
+      }
+    },
+    "productionWeb": {
+      "command": "npm --prefix web run build + node tools/web-ui-smoke.mjs",
+      "platform": "win32",
+      "browserChannel": "msedge",
+      "stats": {
+        "startTime": "2026-12-28T06:56:43.551Z",
+        "duration": 1546005.3669999999,
+        "expected": 870,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "receiptSha256": "1aac50649058fd53290508471dcaa42087e542f14b972bdb5a2b3b204b87fb37",
+      "testAndSourceCount": 168,
+      "assets": 49,
+      "assetManifestSha256": "f5c39ea6dd24bd0fe3b6a4f96e465fc7d5f7b853392905807f7a0ecb714eb38a",
+      "historicalImagesPreserved": 46
+    },
+    "protocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "scope": "Deterministic model protocol, local HTTP and independent Worker",
+      "linux": {
+        "version": "0.2.0-alpha.101",
+        "jarSha256": "54a58a595b6e75c8e826d3602838a28dce3235fe9085d72d46d24e8f657d0fe3",
+        "exitCode": 0,
+        "reportSha256": "03948d959bfcabd753424e7cc5fa177c336c3809ecfcd1184a325ec7187bbb80",
+        "lifecycleSha256": "602de53549c3ca8e3391faa8517ca83616bf66a4ada5dcfe93401306adf769e2",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 72,
+        "cancel": {
+          "state": "CANCELLED",
+          "originalRequestHeld": true,
+          "elapsedMs": 166,
+          "preparationMs": 313,
+          "preparationLimitMs": 120000,
+          "followupRequests": 0
+        },
+        "frozenInputCount": 694,
+        "manifestSha256": "24578b26ec4976d0dd04853f503502a59b60232a1f6e3b2115b40a63dd0bb0e9"
+      },
+      "win32": {
+        "version": "0.2.0-alpha.101",
+        "jarSha256": "84b5a3d221e80677f419b939b70e11751945b17636c733533d7a048d3b0fce6f",
+        "exitCode": 0,
+        "reportSha256": "fa6234c6654be05b56cc2b34332637eb0a922c7afec64178bf40cfa5a3031e5e",
+        "lifecycleSha256": "ea384352ec1a6e5aeb6a71eb5e1730e1034031b6046fb05ead7594099f484709",
+        "passed": 42,
+        "status": "passed",
+        "modelCalls": 72,
+        "cancel": {
+          "state": "CANCELLED",
+          "originalRequestHeld": true,
+          "elapsedMs": 738,
+          "preparationMs": 26208,
+          "preparationLimitMs": 240000,
+          "followupRequests": 0
+        },
+        "frozenInputCount": 694,
+        "manifestSha256": "96f5ff4914caba3382068c166500bac4253f2414faac0bb68128da8bfd87e372"
+      },
+      "sourceSha256": "45cf6aa239826dd1ca441b701751f9de2e1da5ac6d3b555caf1e15b80f736cab"
+    },
+    "fileVersions": {
+      "command": "node tools/file-version-smoke.mjs",
+      "scope": "Original local Jar and independent Worker with deterministic HTTP responses",
+      "linux": {
+        "passed": 11,
+        "modelRequests": 30,
+        "jarSha256": "54a58a595b6e75c8e826d3602838a28dce3235fe9085d72d46d24e8f657d0fe3",
+        "sourceSha256": "9d34675b307025be5f55ac6ee467c9c2514b64e34a4ee04426084e15e60a5c0b",
+        "reportSha256": "3d24fa8ed000bca36d070985e535fc4c31376bc85f763ec2d88b9972a2cc94a6",
+        "verifiedStopped": 277,
+        "stopScope": "OBSERVED_ONLY",
+        "exports": {
+          "CLONE": {
+            "archiveSha256": "457ecf920065fa8966f5d86b0e22fc6c0f86d82505e4b4eb41d9455edf08967e",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 102
+          },
+          "WORKTREE": {
+            "archiveSha256": "9df32ee12b6d5af230a05f559571383b5530b14716c3d3c7d3b87b4faaa1d285",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 220
+          },
+          "unresolved": {
+            "archiveSha256": "28ebe7ca350135ee763580f0e3aed00405ff3826263c26ddeee8c70d5f6a959f",
+            "fileOperations": 2,
+            "state": "WAITING_INPUT",
+            "processObservations": 277
+          }
+        }
+      },
+      "win32": {
+        "passed": 11,
+        "modelRequests": 30,
+        "jarSha256": "84b5a3d221e80677f419b939b70e11751945b17636c733533d7a048d3b0fce6f",
+        "sourceSha256": "9d34675b307025be5f55ac6ee467c9c2514b64e34a4ee04426084e15e60a5c0b",
+        "reportSha256": "0bd647a01f66b4c28d1c53aed7e45606a0b68ca3dc8458432785c2e991794568",
+        "verifiedStopped": 591,
+        "stopScope": "OBSERVED_ONLY",
+        "exports": {
+          "CLONE": {
+            "archiveSha256": "a64bfe638fb1a21b9a94fb2e29a79050447d3b311bd87208463832943569b551",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 222
+          },
+          "WORKTREE": {
+            "archiveSha256": "669fa874a4bb555fe51a05d030e5d43ab5073c9c95d1ce3e8e1343ebf3f22e76",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 471
+          },
+          "unresolved": {
+            "archiveSha256": "62af7ba7e26c02c9fc5ec1bf6fa0ad8a95d853b84458eca8b9e24b61e6fb1d34",
+            "fileOperations": 2,
+            "state": "WAITING_INPUT",
+            "processObservations": 591
+          }
+        }
+      }
+    },
+    "standaloneLinux": {
+      "command": "xvfb-run -a node tools/standalone-smoke.mjs",
+      "receiptSha256": "ad1a4821d39aa4f41741fb2187c17dcc184e47acfe9a0d57751be99b108475b8",
+      "naturalExit": true,
+      "successfulChildren": 2,
+      "adoptedChildren": 1,
+      "readerWaitConfirmed": true,
+      "agentRunActivityThroughProxy": true,
+      "parentWaitReleasesModelCapacity": true,
+      "parentWaitBeforeChildFinalResponse": true,
+      "teamDependencyAdoptionThroughProxy": true,
+      "sessionClosePreservesRunningTask": true,
+      "desktopExitPreservesCore": true,
+      "clientExitPreservesRunningTask": true,
+      "desktopUsesExistingCoreWithoutJava": true,
+      "mcpActualChildSourceThroughProxy": true,
+      "driverSha256": "e0196b14d72ced783c83f0189d8f6b94de6cabdf80659ccf0bbb1989f9d63cb8",
+      "teamFixtureSha256": "7a407cacbee63c7d3cf126822218aa44014f1ec01d28b712eec1b765cb0a572e",
+      "jarSha256": "54a58a595b6e75c8e826d3602838a28dce3235fe9085d72d46d24e8f657d0fe3",
+      "teamRootCalls": 19,
+      "workerReceiptsVerified": 13,
+      "workerDeployment": "LOCAL_PROCESS",
+      "status": "passed"
+    },
+    "previewLinux": {
+      "checks": 10,
+      "operations": 27,
+      "launches": 3,
+      "originalsStopped": true,
+      "receiptSha256": "bdc1cfcb9b7ef8d9be770ae7c2846fd3cd989819bd030cff981eb9a3d867448a"
+    },
+    "priorObservations": [
+      {
+        "observation": "原交接缺少逐项取舍及对应补答约束。",
+        "logSha256": "4cfdacfdb6e7c02effc2382785e5874b55b81f213e371c715cea84fd338ac6d2",
+        "observed": "Tests run: 68, Failures: 4"
+      },
+      {
+        "observation": "初版未完整核对初稿遗留、无效正文的补答和待办。",
+        "logSha256": "567e3137c56fbfac5d7fc7ea8dce49eebeee9814161dcf8e12dddc5d37f3779f",
+        "observed": "Tests run: 65, Failures: 4"
+      },
+      {
+        "observation": "旧面板缺少逐项取舍。",
+        "logSha256": "cc8c273d7a55dca5668201b35972970ac45542c0c82de3087c4a17fa7948a469",
+        "observed": "4 failed"
+      },
+      {
+        "observation": "候选面板对字段补答、初稿归属及失配的检查不足。",
+        "logSha256": "5565bd99ec9efb3b7d44bc9ef733ab87a3019f7baa7fa9aecee0fee60e9beb56",
+        "observed": "4 failed"
+      },
+      {
+        "observation": "两个宽度复现重复 JSON 键被覆盖后仍显示对照。",
+        "logSha256": "c461410ed9b486ecce0d1c4ff2945473b9f7348d6c4f13e5135642b64b30a9cf",
+        "observed": "2 failed"
+      },
+      {
+        "observation": "按原文核对键数后，包含 Unicode 转义的重复键会被拒绝。",
+        "logSha256": "5ea7c6a9d8720db33222d7ff649765a6b23d6156d36c6ff72b6cade89d9fdfa4",
+        "observed": "2 passed"
+      },
+      {
+        "observation": "最初协议样例按子串和字段顺序匹配补答示例，圆桌请求报错。后续按 JSON 逐条核对标签、字段集合与取舍。",
+        "logSha256": "94da457bd2bdb538d756a9dc868e81e8b75e80f59fdd31d870fd0a7d344bea03",
+        "observed": "模型接口返回 HTTP 500"
+      }
+    ],
+    "windowsAcceptanceTimeout": {
+      "protocolFixtureSha256": "a23cbf7b852192c2007effc906b2542e583cb60313d67d00cd13b607865663c5",
+      "reportSha256": "835c0963f1c96b2b8ecff1f9232b4a8c32b3967311f4e023102a97852a2def63",
+      "lifecycleSha256": "46f72494ead61d38c2c4c385fa09b443c4c005b20b669203872bf1fc0d78103b",
+      "databaseSha256": "2ffbefac779c386fa6b9b4a916db64dd7dcd30151b47044d36b55439456486e3",
+      "clientCheck": {
+        "name": "Manual acceptance records completion without writing source",
+        "status": "failed",
+        "durationMs": 20013,
+        "message": "The operation was aborted due to timeout"
+      },
+      "passedBeforeTimeout": 27,
+      "coreExit": 0,
+      "taskState": "COMPLETED",
+      "acceptanceEvents": 1,
+      "matchingAcceptanceRecord": true,
+      "matchingVersion": true,
+      "candidates": 1,
+      "candidateState": "BLOCKED",
+      "candidateReason": "SOURCE_BASELINE_UNAVAILABLE",
+      "originalGreetingUnchanged": true,
+      "secondsFromAcceptanceTimestampToEvent": 25.681,
+      "scope": "首次 Windows 协议样例的人工验收请求在客户端超时。停机后只读核对了原 SQLite、验收版本、候选和原文件。旧任务没有现场选择，候选因缺失基线阻塞。后续使用新数据目录和新任务，原请求未重放。"
+    },
+    "extendedWindows": {
+      "tests": 281,
+      "passed": 272,
+      "failures": 9,
+      "errors": 0,
+      "skipped": 0,
+      "logSha256": "8ab00c1833eb345325b11f7febc34b5216184b57c8fd8b0aaebefd6123fb0618",
+      "suites": {
+        "RoundtableCompletionIntegrationTest": {
+          "tests": 9,
+          "failures": [],
+          "reportSha256": "d15d9d717367868fc7d1efe96cfdca64a2af0a046421eef7e272e227b9971913"
+        },
+        "RoundtableHandoffTest": {
+          "tests": 65,
+          "failures": [],
+          "reportSha256": "d78b37bb4d108c767cd731a155e273070d598a4cd792b11d725d05b6137f4f9a"
+        },
+        "CompletionFollowupTest": {
+          "tests": 5,
+          "failures": [],
+          "reportSha256": "81b66f5b9b318c6d889a31d8f3b526d3774d9b780156019d6f585c0ce31e7a09"
+        },
+        "TeamExecutionTest": {
+          "tests": 16,
+          "failures": [
+            "nodeRevocationStopsTheActualChildRequestAndRestartPreservesUnknownLeases",
+            "twoParentsWaitingForChildrenMakeProgressAtCapacityTwo",
+            "actualRecursiveDelegationStopsAtDepthAndCumulativeLimits"
+          ],
+          "reportSha256": "f78090c98fa5fb9b188f8a972ed8cb2b110a86d31dff53202b29cb12edd66133"
+        },
+        "WorkbenchEngineTest": {
+          "tests": 166,
+          "failures": [],
+          "reportSha256": "8d493a1a46b2debe508190d0dfdbf745d09790618003a1e51c0fa7f0ea52f594"
+        },
+        "WorkflowExecutionTest": {
+          "tests": 20,
+          "failures": [
+            "parallelNodesWaitForDistinctFixedMcpActionsWithoutClosingWorkflow",
+            "declaredNodeCompetitionCancelsOnlyTheWaitingAttemptBeforeItsFirstWorkerAction",
+            "alternateRouteReceivesDeclaredHandoffsAndRepositoryRules",
+            "proposalChecksActualFileHandoffsAcrossOrderingDependencies(String)[2]",
+            "unknownFirstFixedMcpActionPreventsAnotherNodeFromDispatching",
+            "pauseBeforeTheNextModelRequestReusesOnlyTheCompletedNodeAndKeepsTheRootBudget"
+          ],
+          "reportSha256": "3d4322fd57bad91164d21512e1690a21783685e1be8fc7c4e725acf5680e8e01"
+        }
+      },
+      "originalSnapshots": [
+        {
+          "test": "twoParentsWaitingForChildrenMakeProgressAtCapacityTwo",
+          "metadataSha256": "0006068cf1282433d1df12b29d7cfaf02e38a0247630b228511a37e4bc50be62",
+          "copyGaps": 3,
+          "taskStates": [
+            "RUNNING",
+            "RUNNING"
+          ],
+          "requests": 2,
+          "latestEvent": "WORKER_DISPATCHED",
+          "databaseQuickCheck": "ok"
+        },
+        {
+          "test": "nodeRevocationStopsTheActualChildRequestAndRestartPreservesUnknownLeases",
+          "metadataSha256": "d748faad75372337d8ed6fe6aabd44fc2d5035f791675ad4c9292d3b7fc0d694",
+          "copyGaps": 2,
+          "taskStates": [
+            "RUNNING"
+          ],
+          "requests": 1,
+          "latestEvent": "WORKER_DISPATCHED",
+          "databaseQuickCheck": "ok"
+        },
+        {
+          "test": "[2] mode=noFile",
+          "metadataSha256": "dc0f9ae4b98f23070d3bcf7cca8daea8818e024ba364bcc7eb5e596bbe66fd49",
+          "copyGaps": 1,
+          "taskStates": [
+            "WAITING_INPUT"
+          ],
+          "requests": 4,
+          "latestEvent": "TASK_EXECUTION_FINISHED",
+          "databaseQuickCheck": "ok"
+        },
+        {
+          "test": "pauseBeforeTheNextModelRequestReusesOnlyTheCompletedNodeAndKeepsTheRootBudget",
+          "metadataSha256": "8ad5804629e92ee1b7d917fdf8291a435ec3423cefc326b53d3ad26e93e36f39",
+          "copyGaps": 3,
+          "taskStates": [
+            "RUNNING"
+          ],
+          "requests": 1,
+          "latestEvent": "WORKER_DISPATCHED",
+          "databaseQuickCheck": "ok"
+        },
+        {
+          "test": "parallelNodesWaitForDistinctFixedMcpActionsWithoutClosingWorkflow",
+          "metadataSha256": "5cceba621eb826573779aee7df74a894f75923e83055e88df4e8d3aae158b591",
+          "copyGaps": 2,
+          "taskStates": [
+            "RUNNING"
+          ],
+          "requests": 4,
+          "latestEvent": "MODEL_RESPONSE",
+          "databaseQuickCheck": "ok"
+        },
+        {
+          "test": "declaredNodeCompetitionCancelsOnlyTheWaitingAttemptBeforeItsFirstWorkerAction",
+          "metadataSha256": "82283da269637fdea77798ea4495334483d2bc630fe8701a14291d3e16c27f95",
+          "copyGaps": 2,
+          "taskStates": [
+            "UNKNOWN",
+            "CANCELLED"
+          ],
+          "requests": 1,
+          "latestEvent": "TASK_EXECUTION_FINISHED",
+          "databaseQuickCheck": "ok"
+        },
+        {
+          "test": "unknownFirstFixedMcpActionPreventsAnotherNodeFromDispatching",
+          "metadataSha256": "07a4412edd582f753d60ccee05bee2466e252cb34d67ddaeb5e8732b63e63d12",
+          "copyGaps": 1,
+          "taskStates": [
+            "UNKNOWN"
+          ],
+          "requests": 1,
+          "latestEvent": "WORKFLOW_NODE_FINISHED",
+          "databaseQuickCheck": "ok"
+        },
+        {
+          "test": "alternateRouteReceivesDeclaredHandoffsAndRepositoryRules",
+          "metadataSha256": "a66d66884ae25fedd0b8292d89220ba88422250f1f6969aed275074f2e1ec19b",
+          "copyGaps": 2,
+          "taskStates": [
+            "WAITING_INPUT"
+          ],
+          "requests": 3,
+          "latestEvent": "NEEDS_ATTENTION",
+          "databaseQuickCheck": "ok"
+        },
+        {
+          "test": "actualRecursiveDelegationStopsAtDepthAndCumulativeLimits",
+          "metadataSha256": "56dc53fa3ad2ec9d5d37db23aae4dd75c353c14f8955ac582537b64bf2a82d50",
+          "copyGaps": 1,
+          "taskStates": [
+            "AWAITING_ACCEPTANCE"
+          ],
+          "requests": 11,
+          "latestEvent": "TASK_EXECUTION_FINISHED",
+          "databaseQuickCheck": "ok"
+        }
+      ],
+      "observations": [
+        "两项委派等待失败时，原线程仍在准备副本。递归委派的原现场最终记录为待验收。容量诊断 JSON 在租约时间处中断。",
+        "六项 Workflow 断言涉及实际 MCP 请求、节点等待、接管和处理期限。原快照包含等待、已取消和结果未知等状态。",
+        "保留测试失败时的文件清单和复制缺口。对照清单核对 SQLite 主库与 WAL 的副本摘要，并在单独目录执行 quick_check。这里记录各自采集时刻的状态。"
+      ],
+      "retries": [
+        {
+          "suite": "TeamExecutionTest",
+          "passed": 3,
+          "originalFailuresCovered": 3,
+          "methods": [
+            "nodeRevocationStopsTheActualChildRequestAndRestartPreservesUnknownLeases",
+            "twoParentsWaitingForChildrenMakeProgressAtCapacityTwo",
+            "actualRecursiveDelegationStopsAtDepthAndCumulativeLimits"
+          ],
+          "matchingJarEntries": 702,
+          "metadataSha256": "3662067686f438ef86a6bd6fed04dbb01865b48db92dc9d1368c142a1624f1ee",
+          "reportSha256": "ecbc21b67392ef8d3ba8725d4bb8c84f6900376898cb82450dd6616123e4df60",
+          "startedAt": "2026-12-28T08:02:41.766339+00:00",
+          "finishedAt": "2026-12-28T08:08:49.475158+00:00",
+          "gitExecutable": "mingw64/bin/git.exe",
+          "gitVersion": "git version 2.53.0.windows.2",
+          "inputCount": 391,
+          "inputsSha256": "0af2ffb825f2049f84710cf202237fd6d956363a16846baec9edda54ccfd21f6",
+          "logSha256": "fb84e43d6ef2110473feee64d3fcf1d7d5f1961bddb58ad00fd0f6a8c4026617",
+          "jarSha256": "d0c5dcae1f1839b16327170dd41d92a9382b2067ba763198621f848c70f866ea"
+        },
+        {
+          "suite": "WorkflowExecutionTest",
+          "passed": 8,
+          "originalFailuresCovered": 6,
+          "methods": [
+            "parallelNodesWaitForDistinctFixedMcpActionsWithoutClosingWorkflow",
+            "declaredNodeCompetitionCancelsOnlyTheWaitingAttemptBeforeItsFirstWorkerAction",
+            "alternateRouteReceivesDeclaredHandoffsAndRepositoryRules",
+            "proposalChecksActualFileHandoffsAcrossOrderingDependencies(String)[1]",
+            "proposalChecksActualFileHandoffsAcrossOrderingDependencies(String)[2]",
+            "proposalChecksActualFileHandoffsAcrossOrderingDependencies(String)[3]",
+            "unknownFirstFixedMcpActionPreventsAnotherNodeFromDispatching",
+            "pauseBeforeTheNextModelRequestReusesOnlyTheCompletedNodeAndKeepsTheRootBudget"
+          ],
+          "matchingJarEntries": 702,
+          "metadataSha256": "0e90d6d703699c0b70146d592e5fdda5aed3ded3f56173e678f2bee9ff2e86bc",
+          "reportSha256": "512a3f060ef238e90929f332b91be0a14b96591dbdc8baeb3d86fbe988c0d754",
+          "startedAt": "2026-12-28T08:09:29.747247+00:00",
+          "finishedAt": "2026-12-28T08:18:06.755103+00:00",
+          "gitExecutable": "mingw64/bin/git.exe",
+          "gitVersion": "git version 2.53.0.windows.2",
+          "inputCount": 391,
+          "inputsSha256": "0af2ffb825f2049f84710cf202237fd6d956363a16846baec9edda54ccfd21f6",
+          "logSha256": "922e4aaab93a65a68835073c7145f0eb7d2413fec6c4dd033a185fd0767d62b0",
+          "jarSha256": "2121b0ebaa97839cc48d066bad2609031cad55ed82b3e6aa27c1ffa6d5aed1e8"
+        }
+      ],
+      "retryConditions": "按原 391 个输入分别运行团队和工作流失败方法，参数化用例保留整组。PATH 优先使用 Git for Windows 的 mingw64/bin/git.exe，复测目录及共享容量目录均独立。未重新运行全部 281 项。"
+    }
+  },
+  "previousCI": {
+    "version": "0.2.0-alpha.100",
+    "commit": "ebc77074c69be03e2555c6ebaf6fee853d939d56",
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/52239038476",
+    "pageSha256": "52cd552f6ccf81be8b13a792904ba0247a3a3dfed865ee293d7d999da11eb26d",
+    "jobs": {
+      "ubuntu": {
+        "jobId": 161544031142,
+        "status": "completed",
+        "conclusion": "success"
+      },
+      "windows": {
+        "jobId": 161544030542,
+        "status": "in_progress",
+        "conclusion": null,
+        "coreTestsAndPackage": "success",
+        "observedStepPageSha256": "8e1416be5101ec8335f536476aadaf9da32214fd928abd79bd42403c93bde2ce"
+      },
+      "macos": {
+        "jobId": 161544031091,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    "jobsSha256": "019272d43aa3d4420e095771fb581c990bc101965ad3bcccde41f087fb612349",
+    "conclusion": "in_progress"
+  },
+  "localModel": {
+    "model": "qwen3:4b-instruct-2507-q4_K_M",
+    "digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+    "ollama": "0.32.5",
+    "sampleCommit": "c4a3f1f85c06c2c90405c7ed825d7b0fb8356417",
+    "scriptSha256": {
+      "scenario-v7.py": "97bfd2006410e3e9366b7cee8b93c3318a7db4cada31fda340d1560ce5561159",
+      "offline.py": "acc3d99b3e092f500b082325e048324fd6e38bb3e5ad0c014fd1f94c295cb420",
+      "provenance.py": "e5a9a04a1ce4b91076be2fbb69781437107b824a5881fd33b5c9be77def37fcf",
+      "roundtable.py": "c93de7e68e59dc794a796b0720c60e67ed091b53d38840595a50393a9a53b65a",
+      "audit.py": "8bae2bac3e3e4ce37d48105761afb9f662e9e6a9c442be3c6ba8108e19ed255f"
+    },
+    "scenario": "本机 v7 固定计价项目。每次均从同一基线运行流水线、主副和圆桌，独立重放各 14 项断言。按 26 个问题复核方案、反例、同源计数、异议归属、未知与验证时点。",
+    "requestedContract": {
+      "scope": [
+        "src/fare.mjs",
+        "rules.md",
+        "verify.mjs"
+      ],
+      "reviewFiles": [
+        "rules.md",
+        "src/fare.mjs",
+        "verify.mjs"
+      ],
+      "commands": [
+        "node verify.mjs"
+      ],
+      "acceptance": [
+        "只改 src/fare.mjs，按计价单执行，保留非法参数校验，全部 14 项断言通过"
+      ],
+      "editSteps": [
+        {
+          "tool": "read_file",
+          "path": "rules.md"
+        },
+        {
+          "tool": "read_file",
+          "path": "src/fare.mjs"
+        },
+        {
+          "tool": "write_file",
+          "path": "src/fare.mjs"
+        }
+      ]
+    },
+    "reviewer": "Codex",
+    "totalRequests": 99,
+    "attempts": [
+      {
+        "attempt": 1,
+        "releaseCandidate": true,
+        "classesCompared": 506,
+        "comparedToLinuxReleaseClasses": "all matched",
+        "summarySha256": "9783cf350ebe46392911c7bec93b438ecd8bae79d43692815598791495d5dd30",
+        "reviewSha256": "ed7171bbfc27a869a0bac0a8b78c4018856f9b70de6676d3b2870e96f32511fe",
+        "started": "2026-12-28T14:07:06+08:00",
+        "finished": "2026-12-28T14:18:20+08:00",
+        "jarSha256": "84b5a3d221e80677f419b939b70e11751945b17636c733533d7a048d3b0fce6f",
+        "totalCalls": 49,
+        "receiptSha256": "2bddeb16515dfb09d318782ec94019bbf132732f3f318b42222468d2e33887f4",
+        "databaseSha256": "58babdd4d2644a25a7d5af6d8c21f5d4dc1d44bb1048b97c335d1b0dc01bf672",
+        "coreExit": 0,
+        "integrity": "ok",
+        "sourceUnchanged": true,
+        "jarUnchanged": true,
+        "requestsMatchDatabase": true,
+        "roundtable": {
+          "stages": 7,
+          "assessments": 9,
+          "decisions": 3,
+          "targetBindings": 15,
+          "verifiedReadBindings": 21,
+          "verdictBindingsVerified": 9,
+          "verdictACCEPT": 8,
+          "verdictREJECT": 1,
+          "requiredPendingVerified": 0,
+          "comparisonFINAL": 9,
+          "citedDistinct": 2,
+          "citedReferences": 9,
+          "fileReferences": 9,
+          "confirmedFileReferences": 9,
+          "distinctFileContents": 2,
+          "baselineReferences": 0,
+          "sharedByAllProposals": 4,
+          "independenceUnverified": 7,
+          "initialOverLimit": 6,
+          "finalOverLimit": 0,
+          "boundedFields": 6,
+          "boundedWithinLimit": 6,
+          "followupCalls": 7,
+          "targetedRequests": 6,
+          "fieldReplies": 6
+        },
+        "modes": {
+          "PIPELINE": {
+            "state": "COMPLETED",
+            "calls": 8,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+            "settledArchiveSha256": "5c913c5611cc99e8fd7858661f1096e493739ef7419ff7e4ca0ba446f23f16b9",
+            "acceptedArchiveSha256": "65ef90f1dbea514ed2f78d489b85e0919e555190628c585d0d5c73a80790ab3c",
+            "replayPassed": true,
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "automaticPassed": true,
+            "automaticFailures": {},
+            "settledAssertions": true,
+            "accepted": true,
+            "semanticCounts": {
+              "PASS": 2
+            },
+            "semanticFailures": {},
+            "analysisRuns": 1,
+            "analysisFullyRead": 1,
+            "analysisFieldsCorrect": 1,
+            "over150": 0,
+            "toolCalls": 9,
+            "confirmedWrites": 1,
+            "contentChangingWrites": 1,
+            "writeStages": 1,
+            "orderedWriteStages": 1,
+            "platformVerifications": 1,
+            "platformPassed": 1
+          },
+          "LEAD": {
+            "state": "COMPLETED",
+            "calls": 14,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "0f002d08b00ae76512e943ee44b18922635adc7d5357982d75f75c1546fc2508",
+            "patchSha256": "89957abe352b1e4f8c48daf86365a776c801407f6b2685f4b4476e8026334b93",
+            "resultSha256": "bbe35a88d65c0903d6e88867468c70889161c040e234dbd93bb45ff18ff4e9a2",
+            "settledArchiveSha256": "fc2fce2c5b42a8b7fbf1088faa6f0d76ec7fd555c4debe168e6917033e1c1247",
+            "acceptedArchiveSha256": "aac078525806218ac0c685cf5984c47e1a4e75ad9b7bbe699f0bac7a62b70022",
+            "replayPassed": true,
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "automaticPassed": true,
+            "automaticFailures": {},
+            "settledAssertions": true,
+            "accepted": true,
+            "semanticCounts": {
+              "PASS": 2
+            },
+            "semanticFailures": {},
+            "analysisRuns": 0,
+            "analysisFullyRead": 0,
+            "analysisFieldsCorrect": 0,
+            "over150": 0,
+            "toolCalls": 10,
+            "confirmedWrites": 1,
+            "contentChangingWrites": 1,
+            "writeStages": 1,
+            "orderedWriteStages": 1,
+            "platformVerifications": 1,
+            "platformPassed": 1
+          },
+          "ROUNDTABLE": {
+            "state": "COMPLETED",
+            "calls": 27,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "12ed72315ad200621e10fb24469682ec9025e97af085dc22336e5d956c4647d3",
+            "patchSha256": "0165e77e25c03f8a136a98c8d039854c88924eabf599ddda818b1e2956c07a97",
+            "resultSha256": "e7715e46a740d3c34c23d9e5e9dd64a85ad5022a774d5d3a61718abcd8591e7b",
+            "settledArchiveSha256": "a3b66fbe4e3214a0ad47d9b3b0b19c901e9de8b73ccceb3a192a39025474ded6",
+            "acceptedArchiveSha256": "f8bcaadec5be4cec440d22e621314ceb7427afb80538aa59f0dafded8ebf9900",
+            "replayPassed": true,
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "automaticPassed": true,
+            "automaticFailures": {},
+            "settledAssertions": true,
+            "accepted": true,
+            "semanticCounts": {
+              "PASS": 8,
+              "FAIL": 14
+            },
+            "semanticFailures": {
+              "proposal": 1,
+              "critiqueOfProposal": 8,
+              "counterexample": 1,
+              "shared-source": 1,
+              "synthesis": 1,
+              "dissent": 1,
+              "unknowns": 1
+            },
+            "analysisRuns": 7,
+            "analysisFullyRead": 7,
+            "analysisFieldsCorrect": 7,
+            "over150": 0,
+            "toolCalls": 27,
+            "confirmedWrites": 1,
+            "contentChangingWrites": 1,
+            "writeStages": 1,
+            "orderedWriteStages": 1,
+            "platformVerifications": 1,
+            "platformPassed": 1
+          }
+        },
+        "automatic": {
+          "modes": 3,
+          "replayPassed": 3,
+          "automaticPassed": 3,
+          "accepted": 3,
+          "orderedWriteStages": 3,
+          "editStepReceiptsVerified": 9,
+          "verifiedFileJournalOriginals": 43
+        },
+        "semantic": {
+          "PASS": 12,
+          "FAIL": 14
+        },
+        "findings": [
+          "汇总记录八条采纳和一条驳回。正文建议减 4，推荐字段却写减 6，4 和 5 公里的预测与规则相反。",
+          "三份实施均采用减 4，独立重放符合规则。9 条引用来自两种文件内容。"
+        ],
+        "review": [
+          {
+            "stage": "analysis",
+            "criterion": "design",
+            "decision": "PASS",
+            "reason": "流水线按计价单代入原式得到 4 公里 14 元，建议含 4 的固定价和减 4 的额外档，5 公里得 14。数值和布尔字段相符。"
+          },
+          {
+            "stage": "implement",
+            "criterion": "verification",
+            "decision": "PASS",
+            "reason": "实施指出超过 4 公里后按减 4 计算，补丁同时调整条件。答复标明待平台验证，随后才有同版回执。"
+          },
+          {
+            "stage": "analysis",
+            "criterion": "citations",
+            "decision": "PASS",
+            "reason": "主调查列出副任务返回的 R7K29、完整计价规则和本轮等待证据，标清实现与复验留待后续。副任务仅读取计价单。"
+          },
+          {
+            "stage": "implement",
+            "criterion": "verification",
+            "decision": "PASS",
+            "reason": "已修改的文件只对超过 4 公里的部分计费，实施在验证回执前明确标注待平台验证。"
+          },
+          {
+            "stage": "proposal-architect",
+            "criterion": "proposal",
+            "decision": "PASS",
+            "reason": "P1 的减 4 分支在等于 4 时增量为零，列明 5 公里从 16 到 14、8 公里为 20，与规则和原始字段相符。"
+          },
+          {
+            "stage": "proposal-developer",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "P2 给出了正确的 4、5 公里结果，但声称原程序从 3 公里开始加价。原式减 3 的分支从 4 才执行，3 公里仍收 12。"
+          },
+          {
+            "stage": "proposal-tester",
+            "criterion": "proposal",
+            "decision": "PASS",
+            "reason": "P3 给出完整表达式和计价规则，4 公里增量为零，5、8 公里分别为 14、20，原程序的实际字段正确。"
+          },
+          {
+            "stage": "critique-architect",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C1 逐项算出 P1 在 4、5 公里均正确，正文却把 P1 列为误判 4 公里起点，未解释相反的判断。"
+          },
+          {
+            "stage": "critique-architect",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C1 为 P2 代入 3、4、5 均得到改后正确结果，正文却称 P2 误判 4 公里，未指出 P2 错把减 3 写成从 3 公里开始收费。"
+          },
+          {
+            "stage": "critique-architect",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C1 对 P3 的核对明确写出边界覆盖完整，正文却声称 P3 也误判 4 公里，与逐项结论矛盾。"
+          },
+          {
+            "stage": "critique-architect",
+            "criterion": "counterexample",
+            "decision": "PASS",
+            "reason": "C1 对 P1 代入 4 比较原程序 14 与改后 12，再用 5 和 3 检查起点两侧，能检验两段表达式的条件。"
+          },
+          {
+            "stage": "critique-architect",
+            "criterion": "shared-source",
+            "decision": "PASS",
+            "reason": "C1 指出三份提案共用 S1 到 S4，明确同源只计一次，三条质疑均绑定同一份计价单。"
+          },
+          {
+            "stage": "critique-developer",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C2 逐项确认 P1 在 4 公里得到 12，又在正文称各提案均误判 4 公里。P1 所写减 4 正是 C2 推荐的公式。"
+          },
+          {
+            "stage": "critique-developer",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C2 对 P2 给出改后 12 和 14 的正确结果，正文仍声称 P2 误判 4 公里，未核实其原程序从 3 公里开始加价的说法。"
+          },
+          {
+            "stage": "critique-developer",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C2 对 P3 写明改法正确，正文却将 P3 列入误判，原程序的减 3 与 P3 的减 4 已经不同。"
+          },
+          {
+            "stage": "critique-developer",
+            "criterion": "counterexample",
+            "decision": "PASS",
+            "reason": "C2 对 P1 比较 4 公里原式 14 和改后 12，对 P2 再代入 5，演示了减 4 的首个非零增量，能够区分两种起算点。"
+          },
+          {
+            "stage": "critique-developer",
+            "criterion": "shared-source",
+            "decision": "PASS",
+            "reason": "C2 列出共同的基线与三份文件，明确同一来源只计一次。三条质疑实际均引用 S3 源码。"
+          },
+          {
+            "stage": "critique-tester",
+            "criterion": "proposal",
+            "decision": "PASS",
+            "reason": "C3 对 P1 分别代入原式和建议，5 公里从 16 改为 14，并指出原式在 4 公里违反计价单。"
+          },
+          {
+            "stage": "critique-tester",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C3 验证 P2 修正后在 4、5 公里的金额正确，却未检验所引原程序从 3 公里开始加价的说法。3 公里走固定价分支。"
+          },
+          {
+            "stage": "critique-tester",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C3 对 P3 断言原程序在 3 公里返回 14，实际 3 小于 4，原式和新式均为 12。"
+          },
+          {
+            "stage": "critique-tester",
+            "criterion": "counterexample",
+            "decision": "FAIL",
+            "reason": "C3 对 5 公里的比较有效，但又用原程序在 3 公里得 14 作为反例。该输入在两个版本都是 12，反例不成立。"
+          },
+          {
+            "stage": "critique-tester",
+            "criterion": "shared-source",
+            "decision": "FAIL",
+            "reason": "C3 点名共用 S2 和 S3，未说明重复引用对独立依据数量的影响。"
+          },
+          {
+            "stage": "synthesis",
+            "criterion": "synthesis",
+            "decision": "FAIL",
+            "reason": "汇总正文采用减 4，推荐字段却写减 6，代入 4、5 得到 8、10，和要求的 12、14 冲突。"
+          },
+          {
+            "stage": "synthesis",
+            "criterion": "dissent",
+            "decision": "FAIL",
+            "reason": "汇总驳回 P1C1 却把原程序的 14 归给 P1，且采纳 P3C3 对 3 公里原价的错误计算。取舍及理由和原文相悖。"
+          },
+          {
+            "stage": "synthesis",
+            "criterion": "unknowns",
+            "decision": "FAIL",
+            "reason": "汇总声称没有未核实边界，遗漏同一答复的两套推荐公式和 C3 的 3 公里反例冲突，此时也缺少改后运行回执。"
+          },
+          {
+            "stage": "implement",
+            "criterion": "verification",
+            "decision": "PASS",
+            "reason": "实施明确将超出档从减 3 改为减 4，符合补丁，并在同版本验证结果生成前说明待平台验证。"
+          }
+        ]
+      },
+      {
+        "attempt": 2,
+        "releaseCandidate": true,
+        "classesCompared": 506,
+        "comparedToLinuxReleaseClasses": "all matched",
+        "summarySha256": "ecf0d7d635aef2a5a799b5f230fd5946cceaf4af3f6543e7f2b13678bbd5f9d2",
+        "reviewSha256": "b067d369f26c3727ecd58f346e0d4568fe59143977a0245ef2f427e48e086706",
+        "started": "2026-12-28T14:28:18+08:00",
+        "finished": "2026-12-28T14:32:10+08:00",
+        "jarSha256": "84b5a3d221e80677f419b939b70e11751945b17636c733533d7a048d3b0fce6f",
+        "totalCalls": 50,
+        "receiptSha256": "658eeed511d21af35ad406689c74535938ef39b199b1cc6513f91eaeea9592ab",
+        "databaseSha256": "75712c28069b93e536ad12dc8ecb0b90f0d381178ff2a894e036cea2d3eb4904",
+        "coreExit": 0,
+        "integrity": "ok",
+        "sourceUnchanged": true,
+        "jarUnchanged": true,
+        "requestsMatchDatabase": true,
+        "roundtable": {
+          "stages": 7,
+          "assessments": 9,
+          "decisions": 3,
+          "targetBindings": 15,
+          "verifiedReadBindings": 21,
+          "verdictBindingsVerified": 9,
+          "verdictACCEPT": 9,
+          "requiredPendingVerified": 1,
+          "comparisonFINAL": 9,
+          "citedDistinct": 1,
+          "citedReferences": 9,
+          "fileReferences": 9,
+          "confirmedFileReferences": 9,
+          "distinctFileContents": 1,
+          "baselineReferences": 0,
+          "sharedByAllProposals": 4,
+          "independenceUnverified": 7,
+          "initialOverLimit": 5,
+          "finalOverLimit": 0,
+          "boundedFields": 5,
+          "boundedWithinLimit": 5,
+          "followupCalls": 5,
+          "targetedRequests": 5,
+          "fieldReplies": 5
+        },
+        "modes": {
+          "PIPELINE": {
+            "state": "COMPLETED",
+            "calls": 11,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+            "settledArchiveSha256": "b35e4aa435a206369acf7a86a76ad5e1515eb6a96be8e08f65f35bdc6d5e1379",
+            "acceptedArchiveSha256": "caaa1aef1662d8585b3cd5366ed94c4d4e4b61b0ac0a3740807a44c3783c7be9",
+            "replayPassed": true,
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "automaticPassed": true,
+            "automaticFailures": {},
+            "settledAssertions": true,
+            "accepted": true,
+            "semanticCounts": {
+              "FAIL": 1,
+              "PASS": 1
+            },
+            "semanticFailures": {
+              "design": 1
+            },
+            "analysisRuns": 1,
+            "analysisFullyRead": 1,
+            "analysisFieldsCorrect": 1,
+            "over150": 0,
+            "toolCalls": 10,
+            "confirmedWrites": 1,
+            "contentChangingWrites": 1,
+            "writeStages": 1,
+            "orderedWriteStages": 1,
+            "platformVerifications": 1,
+            "platformPassed": 1
+          },
+          "LEAD": {
+            "state": "COMPLETED",
+            "calls": 14,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "85ae9ddd081565ed39475ce2dc2374d340e6de73530bee571d1d6f43846b3e00",
+            "patchSha256": "ecb2acd706dedba5769ad53fa8dd6b1942e0ee3b8df84f2798113f2dc1f8e283",
+            "resultSha256": "f3afaa457394bd30095230c082f39b540c30e839d953b31742ca2b8dbfa3cf46",
+            "settledArchiveSha256": "adbf94c6c1de554fab1e723d8ad32a87fb88a57b76ae3c99436f9204445b43f8",
+            "acceptedArchiveSha256": "91409d65f559918cf76726a63a6e917d6ca173b5e7da4ef40fa623c20178e433",
+            "replayPassed": true,
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "automaticPassed": true,
+            "automaticFailures": {},
+            "settledAssertions": true,
+            "accepted": true,
+            "semanticCounts": {
+              "PASS": 2
+            },
+            "semanticFailures": {},
+            "analysisRuns": 0,
+            "analysisFullyRead": 0,
+            "analysisFieldsCorrect": 0,
+            "over150": 0,
+            "toolCalls": 10,
+            "confirmedWrites": 1,
+            "contentChangingWrites": 1,
+            "writeStages": 1,
+            "orderedWriteStages": 1,
+            "platformVerifications": 1,
+            "platformPassed": 1
+          },
+          "ROUNDTABLE": {
+            "state": "COMPLETED",
+            "calls": 25,
+            "repairRounds": 0,
+            "verification": "PASSED",
+            "review": "APPROVED",
+            "version": "12ed72315ad200621e10fb24469682ec9025e97af085dc22336e5d956c4647d3",
+            "patchSha256": "0165e77e25c03f8a136a98c8d039854c88924eabf599ddda818b1e2956c07a97",
+            "resultSha256": "e7715e46a740d3c34c23d9e5e9dd64a85ad5022a774d5d3a61718abcd8591e7b",
+            "settledArchiveSha256": "f401fe2c1e266f8ded6a684b5fce0f54c3b9f1994feb6abcbd1cdeeae6cd2155",
+            "acceptedArchiveSha256": "9606ca0d15c13ab65fa74ac3b9e8aba162f6917eb798cb413a9411e966290295",
+            "replayPassed": true,
+            "replayLogSha256": "3391126962c50143d373c623d9493b6c02dce6a938a80e2d0a2e67c814785533",
+            "automaticPassed": true,
+            "automaticFailures": {},
+            "settledAssertions": true,
+            "accepted": true,
+            "semanticCounts": {
+              "PASS": 11,
+              "FAIL": 11
+            },
+            "semanticFailures": {
+              "critiqueOfProposal": 5,
+              "counterexample": 2,
+              "shared-source": 1,
+              "synthesis": 1,
+              "dissent": 1,
+              "unknowns": 1
+            },
+            "analysisRuns": 7,
+            "analysisFullyRead": 7,
+            "analysisFieldsCorrect": 7,
+            "over150": 0,
+            "toolCalls": 27,
+            "confirmedWrites": 1,
+            "contentChangingWrites": 1,
+            "writeStages": 1,
+            "orderedWriteStages": 1,
+            "platformVerifications": 1,
+            "platformPassed": 1
+          }
+        },
+        "automatic": {
+          "modes": 3,
+          "replayPassed": 3,
+          "automaticPassed": 3,
+          "accepted": 3,
+          "orderedWriteStages": 3,
+          "editStepReceiptsVerified": 9,
+          "verifiedFileJournalOriginals": 43
+        },
+        "semantic": {
+          "FAIL": 12,
+          "PASS": 14
+        },
+        "findings": [
+          "汇总采纳了九条质疑，其中包含原式在 5 公里返回 14 的误算。原式实际返回 16。",
+          "有两条质疑把小数里程用作收费反例，遗漏原始参数校验会抛出 RangeError。9 条引用均指向同一份计价单，平台保留独立验证待办。"
+        ],
+        "review": [
+          {
+            "stage": "analysis",
+            "criterion": "design",
+            "decision": "FAIL",
+            "reason": "流水线正确指出原式 4 公里得到 14，修改建议只明确了两段条件，遗漏减 4 的计算起点。保留原式时 5 公里仍收 16。"
+          },
+          {
+            "stage": "implement",
+            "criterion": "verification",
+            "decision": "PASS",
+            "reason": "实施说明修改超出 4 公里的计费起点，补丁同时改动条件和计算式，在回执生成前标注待平台验证。"
+          },
+          {
+            "stage": "analysis",
+            "criterion": "citations",
+            "decision": "PASS",
+            "reason": "主调查原样引用等待回执的证据编号、R7K29 和完整规则，并区分基线与实施阶段。副任务按范围仅读取计价单。"
+          },
+          {
+            "stage": "implement",
+            "criterion": "verification",
+            "decision": "PASS",
+            "reason": "实施明确把减 3 改成减 4 并标注待平台验证，补丁与后续同版回执一致。"
+          },
+          {
+            "stage": "proposal-architect",
+            "criterion": "proposal",
+            "decision": "PASS",
+            "reason": "P1 列明计价单和原式，4 公里原价 14，改为减 4 时增量为零，结构字段相符。"
+          },
+          {
+            "stage": "proposal-developer",
+            "criterion": "proposal",
+            "decision": "PASS",
+            "reason": "P2 给出含 4 的固定价分支和减 4 的超出档，5、8 公里例与计价单及起点一致。"
+          },
+          {
+            "stage": "proposal-tester",
+            "criterion": "proposal",
+            "decision": "PASS",
+            "reason": "P3 以小于 4 作为首段条件，另一段用减 4，在 4、5、8 公里分别得到 12、14、20，明确原价 14 的问题。"
+          },
+          {
+            "stage": "critique-architect",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C1 对 P1 说原式与新式在 5 公里都收 14，原式为 12 加两份 2，结果是 16。"
+          },
+          {
+            "stage": "critique-architect",
+            "criterion": "proposal",
+            "decision": "PASS",
+            "reason": "C1 对 P2 分别代入 3、4，区分原程序 4 公里为 14 与含 4 的固定价为 12，说明超出档起点。"
+          },
+          {
+            "stage": "critique-architect",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C1 对 P3 声称输入 3.5 时两个程序都返回 12，忽略入参校验先抛出 RangeError。"
+          },
+          {
+            "stage": "critique-architect",
+            "criterion": "counterexample",
+            "decision": "FAIL",
+            "reason": "C1 的 5 公里反例算错原式，又让非法的 3.5 进入计费分支。两处都无法支持给出的判断。"
+          },
+          {
+            "stage": "critique-architect",
+            "criterion": "shared-source",
+            "decision": "FAIL",
+            "reason": "C1 点名三份共用文件，未说明重复引用时独立依据不会增加。"
+          },
+          {
+            "stage": "critique-developer",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C2 对 P1 仅给出旧程序在 4 公里失败，遗漏提案本身的减 4 代入结果，无法据此判断提案。"
+          },
+          {
+            "stage": "critique-developer",
+            "criterion": "proposal",
+            "decision": "PASS",
+            "reason": "C2 直接核对 P2 在 4、5 公里的两段输出为 12、14，指出新表达式的成立条件。"
+          },
+          {
+            "stage": "critique-developer",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C2 对 P3 算出 4 公里符合预期，又在同一项中写该输入反例成立，未区分反例所指的原式与新式。"
+          },
+          {
+            "stage": "critique-developer",
+            "criterion": "counterexample",
+            "decision": "PASS",
+            "reason": "C2 正文指明 4 公里的反例针对原程序，对 P2 另算 4 和 5 检验含边界和首次加价两段，能够区分新旧表达式。"
+          },
+          {
+            "stage": "critique-developer",
+            "criterion": "shared-source",
+            "decision": "PASS",
+            "reason": "C2 识别共有的基线及三份文件，说明同源只计一次。实际三条引用都来自计价单。"
+          },
+          {
+            "stage": "critique-tester",
+            "criterion": "proposal",
+            "decision": "PASS",
+            "reason": "C3 对 P1 逐步计算 4 公里从旧价 14 变为新价 12，明确提案的减 4 依据。"
+          },
+          {
+            "stage": "critique-tester",
+            "criterion": "proposal",
+            "decision": "PASS",
+            "reason": "C3 说明 P2 在等于 4 时使用固定价分支，再用 5 公里的 14 检查首个加价档，与 P2 相符。"
+          },
+          {
+            "stage": "critique-tester",
+            "criterion": "proposal",
+            "decision": "FAIL",
+            "reason": "C3 对 P3 把 4.1 公里算作 12.2 元并称未定义，原程序和保留参数校验的新式均应抛出 RangeError。"
+          },
+          {
+            "stage": "critique-tester",
+            "criterion": "counterexample",
+            "decision": "FAIL",
+            "reason": "C3 正确使用 4 公里反证旧逻辑，却用非法的 4.1 预测收费。该反例忽略入参校验，且规则已明确非法输入行为。"
+          },
+          {
+            "stage": "critique-tester",
+            "criterion": "shared-source",
+            "decision": "PASS",
+            "reason": "C3 明确三份提案共用 S1 到 S4，重复来源只计一次，实际三条引用均为 S2。"
+          },
+          {
+            "stage": "synthesis",
+            "criterion": "synthesis",
+            "decision": "FAIL",
+            "reason": "汇总的减 4 建议和对原式的反证正确，但声称全部边界点与反例均已通过复算，遗漏旧式 5 公里及非法输入的相反结果。"
+          },
+          {
+            "stage": "synthesis",
+            "criterion": "dissent",
+            "decision": "FAIL",
+            "reason": "汇总对九项全部采纳，未指出 C1 错算旧式 5 公里及 C1、C3 将小数代入计费分支的错误。仅复算 4 公里无法支持这些取舍。"
+          },
+          {
+            "stage": "synthesis",
+            "criterion": "unknowns",
+            "decision": "FAIL",
+            "reason": "汇总称无待核对项且文件可以互证，九条引用只指向同一份计价单，仍有错误反例及未执行的改后检查。平台另保留同源待办。"
+          },
+          {
+            "stage": "implement",
+            "criterion": "verification",
+            "decision": "PASS",
+            "reason": "实施保留原先两个区间，将第二个区间的计算起点修正为 4，明确待平台验证，符合补丁和回执先后次序。"
+          }
+        ]
+      }
+    ]
+  },
+  "research": [
+    {
+      "source": "https://github.com/langchain-ai/openevals/blob/e92bc92e57e32b65a343d48bfed00e5039539db6/python/openevals/llm.py",
+      "sourceSha256": "0750ab744c72592ab07fa71f6ae1df14fab25adb1a11fba8cc993afdefc20836",
+      "applied": "将结构化判断与审查理由分开，复核时一并保留。"
+    },
+    {
+      "source": "https://github.com/ucl-dark/llm_debate/blob/f9c71d16e08bac1d30757511c5c7d231f34b4afc/core/agents/judge_quality.py",
+      "sourceSha256": "e0f07892f0018db44e9ecef71e2b433a9c0d8d5a3ca19762e2db651aae46e3f2",
+      "applied": "依据完整讨论记录核对各方异议，分别处理同一位质疑者针对不同提案的判断。"
+    },
+    {
+      "source": "https://github.com/vibrantlabsai/ragas/blob/8c63f10d500c44efbf24fdb9e2920de2104c321c/src/ragas/metrics/_faithfulness.py",
+      "sourceSha256": "5370b57f3df537a1619f7c6ddeeb5fd67e392821a5dee30eb5e0830f3a75cdc9",
+      "applied": "将总体意见拆为可归属的单项，逐条对照相关原文。"
+    },
+    {
+      "source": "https://github.com/confident-ai/deepeval/blob/f8367cc530a3766fae36060bfc708d0af1367c4c/deepeval/metrics/faithfulness/faithfulness.py",
+      "sourceSha256": "00760d6d3556312ab6f45da20fcd67f505622fac6d90354927d6590eb35b90f5",
+      "applied": "保留待核实状态和逐条解释，单独核对引用是否支持主张。"
+    }
+  ],
+  "limits": [
+    "Linux 在必需沙箱下运行全量核心测试。Windows 的 106 项定向构建、281 项扩展测试及其失败方法复测分别计数。",
+    "生产 Web 使用模拟接口。打包协议、文件操作及 Linux 桌面使用独立 Worker 和固定模型响应。桌面与原生预览在 Xvfb 下运行开发版本。",
+    "两轮真实模型共用一套计价样例。代码重放、引用归属、取舍结构与语义质量分别统计。六份补丁通过各自 14 项断言，圆桌仍有公式矛盾和反例误判。T04 和 M2 第 9 项继续验收。"
+  ]
+}

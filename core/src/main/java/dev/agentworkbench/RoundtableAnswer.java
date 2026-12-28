@@ -36,6 +36,11 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
 
     static RoundtableAnswer parse(String phase, String raw, Map<String, String> visibleOutputs,
             Map<String, String> evidenceIds, List<Map<String, Object>> sources) {
+        return parse(phase, raw, visibleOutputs, evidenceIds, sources, null);
+    }
+
+    static RoundtableAnswer parse(String phase, String raw, Map<String, String> visibleOutputs,
+            Map<String, String> evidenceIds, List<Map<String, Object>> sources, RoundtableVerdicts verdicts) {
         String output = raw == null ? "" : raw;
         boolean critique = "CRITIQUE".equals(phase);
         if (!critique && !"SYNTHESIS".equals(phase)) return new RoundtableAnswer(output, Map.of(), List.of(), true);
@@ -77,6 +82,7 @@ record RoundtableAnswer(String answer, Map<String, Object> fields, List<String> 
         }
         fields.put(collection, accepted);
         if (!critique) {
+            if (verdicts != null) fields.put("verdicts", verdicts.read(envelope.get("verdicts"), gaps));
             for (String field : List.of("recommendation", "counterexample", "unknowns")) {
                 String value = detail(envelope.get(field), field, gaps);
                 if (value != null) fields.put(field, value);

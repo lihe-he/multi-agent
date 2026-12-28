@@ -3,11 +3,124 @@ import type { Evidence, RoundtableComparison, RoundtableRecord, Task } from './t
 type Digest = { text: string; expected: string };
 type Source = NonNullable<RoundtableRecord['sources']>[number];
 type ComparisonEntry = RoundtableComparison['entries'][number];
+type Verdict = NonNullable<RoundtableRecord['verdicts']>[number];
+type Stance = Verdict['stance'];
+type Reply = { roundtable?: unknown; verdicts?: Record<string, unknown>; corrections?: Record<string, unknown> };
 type FileCitation = { path: string; sha256: string; receipt?: NonNullable<RoundtableRecord['fileReads']>[string] };
 type Check = ComparisonEntry & { role: string; quote?: string; test?: string; file?: FileCitation };
 
 const proposals = ['P1', 'P2', 'P3'];
 const critiques = ['C1', 'C2', 'C3'];
+
+/** JSON.parse 会合并同名键。对照原文中字符串外的冒号数，连转义后重名的键也能识别。 */
+function readReply(raw: string | undefined): Reply | null {
+  if (typeof raw !== 'string' || raw.length > 512000) return null;
+  let quoted = false;
+  let depth = 0;
+  let fields = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const char = raw[i];
+    if (quoted && char === '\\') i++;
+    else if (char === '"') quoted = !quoted;
+    else if (!quoted) {
+      if (char === ':') fields++;
+      if (char === '{' || char === '[') depth++;
+      if (char === '}' || char === ']') depth--;
+      if (depth > 64) return null;
+    }
+  }
+  try {
+    const reply = JSON.parse(raw, (_, value) => {
+      if (value && typeof value === 'object' && !Array.isArray(value)) fields -= Object.keys(value).length;
+      return value;
+    });
+    return fields === 0 && reply && typeof reply === 'object' && !Array.isArray(reply) ? reply : null;
+  } catch {
+    return null;
+  }
+}
+
+function stanceOf(value: unknown): Stance | undefined {
+  if (value === 'ACCEPT' || value === 'REJECT' || value === 'VERIFY') return value;
+}
+
+/** 按字段补答时只取本次指定的位置，其余取舍必须能在初稿中查到。 */
+function submittedVerdicts(record: RoundtableRecord, final: Reply | null, labels: Set<string>,
+  draft: Map<string, Stance>): Record<string, unknown> | null {
+  if (record.correction?.format !== 'FIELDS') {
+    if (record.correction?.format === 'INVALID' || final?.roundtable !== 'SYNTHESIS') {
+      return record.coverage === 'COMPLETE' ? null : {};
+    }
+    const values = final.verdicts ?? {};
+    if (typeof values !== 'object' || Array.isArray(values)) return record.coverage === 'COMPLETE' ? null : {};
+    return values;
+  }
+  const requested = record.correction.requested;
+  const changes = final?.corrections;
+  if (!changes || typeof changes !== 'object' || Array.isArray(changes) || Object.keys(final).length !== 1
+      || !Array.isArray(requested) || !requested.length || new Set(requested).size !== requested.length
+      || Object.keys(changes).length !== requested.length) return null;
+  const values: Record<string, unknown> = Object.fromEntries(draft);
+  for (const key of requested) {
+    if (typeof key !== 'string' || !Object.hasOwn(changes, key)) return null;
+    if (!key.startsWith('P')) continue;
+    if (!labels.has(key) || draft.has(key)) return null;
+    values[key] = changes[key];
+  }
+  return Object.keys(values).length === labels.size ? values : null;
+}
+
+function matchesVerdict(verdict: Verdict | undefined, entry: ComparisonEntry, stance: Stance, evidenceId: string) {
+  return verdict?.proposal === entry.proposal && verdict.critique === entry.critique && verdict.stance === stance
+    && verdict.evidenceId === evidenceId && verdict.opinionSha256 === entry.opinionSha256;
+}
+
+function reviewVerdicts(record: RoundtableRecord, index: RoundtableComparison, originals: Map<string, Evidence>) {
+  const entries = index.entries.filter(entry => entry.state === 'FINAL');
+  const labels = new Set(entries.map(entry => entry.proposal + entry.critique));
+  const initial = readReply(record.initialOutput);
+  const draft = new Map<string, Stance>();
+  if (initial?.roundtable === 'SYNTHESIS') {
+    for (const key of labels) {
+      const stance = stanceOf(initial.verdicts?.[key]);
+      if (stance) draft.set(key, stance);
+    }
+  } else if (record.correction?.format === 'FIELDS') return null;
+  const final = record.finalOutput === undefined || record.finalOutput === record.initialOutput ? initial : readReply(record.finalOutput);
+  const values = submittedVerdicts(record, final, labels, draft);
+  const saved = record.verdicts === undefined ? [] : record.verdicts;
+  const omitted = record.unresolvedDraft?.verdicts === undefined ? [] : record.unresolvedDraft.verdicts;
+  if (!values || !Array.isArray(saved) || !Array.isArray(omitted)) return null;
+  const pending = new Set(Array.isArray(record.pending) ? record.pending : []);
+  const summary = index.sourceSummary;
+  const sameFileContent = summary?.baselineReferences === 0 && summary.distinctFileContents === 1;
+  if (summary && (index.references ?? 0) > 1 && (sameFileContent || index.citedSources?.length === 1)
+      && !pending.has('请用独立验证核对同源质疑的结论')) return null;
+  const positions = new Map<string, Stance>();
+  const counts = { ACCEPT: 0, REJECT: 0, VERIFY: 0, missing: 0 };
+  let draftIndex = 0;
+  for (const entry of entries) {
+    const key = entry.proposal + entry.critique;
+    const evidenceId = originals.get(entry.critique)!.id;
+    const name = entry.critique + ' 对 ' + entry.proposal + ' 的';
+    if (entry.basis === 'FILE_UNCONFIRMED' && !pending.has(name + '引用需回查原件')) return null;
+    const stance = stanceOf(values[key]);
+    if (!stance) {
+      if (!pending.has(name + '质疑缺少汇总取舍')) return null;
+      const previous = draft.get(key);
+      if (previous && !matchesVerdict(omitted[draftIndex++], entry, previous, evidenceId)) return null;
+      counts.missing++;
+      continue;
+    }
+    if (stance === 'VERIFY' && !pending.has(name + '质疑待核实')) return null;
+    if (!matchesVerdict(saved[positions.size], entry, stance, evidenceId)) return null;
+    positions.set(key, stance);
+    counts[stance]++;
+  }
+  if (saved.length !== positions.size || omitted.length !== draftIndex) return null;
+  if (record.coverage === 'COMPLETE' && (counts.missing || Object.keys(values).length !== positions.size)) return null;
+  return { positions, counts, omitted };
+}
 
 function collectTargets(task: Task, item: Evidence, record: RoundtableRecord, digests: Digest[]) {
   const targets = record.targets;
@@ -116,7 +229,8 @@ export function proposalComparison(task: Task, item: Evidence, record: Roundtabl
   const originals = collectTargets(task, item, record, digests);
   if (!originals) return null;
   const cited = new Set<string>();
-  const trackReceipts = task.roundtableHandoffVersion === 5 && record.sourceAccess;
+  const trackVerdicts = task.roundtableHandoffVersion === 6;
+  const trackReceipts = (task.roundtableHandoffVersion === 5 || trackVerdicts) && record.sourceAccess;
   const hashes = new Set<string>();
   const rows = [];
   let references = 0;
@@ -161,5 +275,7 @@ export function proposalComparison(task: Task, item: Evidence, record: Roundtabl
     if (!summary || summary.fileReferences !== fileReferences || summary.confirmedFileReferences !== confirmedFileReferences
         || summary.baselineReferences !== references - fileReferences || summary.distinctFileContents !== hashes.size) return null;
   } else if (summary !== undefined) return null;
-  return { rows, digests, references, labels, summary };
+  const verdicts = trackVerdicts ? reviewVerdicts(record, index, originals) : undefined;
+  if (verdicts === null) return null;
+  return { rows, digests, references, labels, summary, verdicts };
 }

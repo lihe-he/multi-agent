@@ -81,6 +81,109 @@ async function openReference(panel: Locator, label: string) {
 }
 
 for (const width of [1440, 430]) {
+  test(`汇总逐条采纳或驳回质疑，按字段补答只处理指定位置 ${width}px`, async ({ page }) => {
+    const { plans, amended, summary } = comparisonEvidence(false);
+    const initial = { P1C1: 'REJECT', P1C2: 'ACCEPT', P2C1: 'ACCEPT', P3C1: 'ACCEPT', P3C2: 'VERIFY', P3C3: 'ACCEPT' };
+    const positions: Record<string, string> = { ...initial, P1C3: 'VERIFY' };
+    const verdicts = summary.roundtable.comparison.entries.filter(entry => entry.state === 'FINAL').map(entry => ({
+      proposal: entry.proposal, critique: entry.critique, stance: positions[entry.proposal + entry.critique],
+      evidenceId: critiques[Number(entry.critique.slice(1)) - 1].id, opinionSha256: entry.opinionSha256,
+    }));
+    const result = { ...summary, roundtable: { ...summary.roundtable, verdicts,
+      initialOutput: JSON.stringify({ roundtable: 'SYNTHESIS', answer: { text: '取舍: "P1C1"', detail: [{ text: summary.output }] }, verdicts: initial }),
+      correction: { requested: ['P1C3'], format: 'FIELDS' }, followupCalls: 1,
+      finalOutput: JSON.stringify({ corrections: { P1C3: 'VERIFY' } }),
+      pending: ['C3 对 P1 的质疑待核实', 'C2 对 P3 的质疑待核实'],
+    } };
+    const { cards, errors, task } = await openEvidence(page, width, [...plans, ...amended, result], [], 6);
+    const card = cards.last();
+    await card.locator('.evidence-toggle').click();
+    await expect(card).toContainText('请求补充 · C3 对 P1 的取舍 · 按字段补答');
+    const region = card.getByRole('region', { name: '按提案对照质疑' });
+    await expect(region).toContainText('汇总者采纳 4 条，驳回 1 条，待核实 2 条');
+    await region.getByText('P1 · 架构 · 末稿 3/3').click();
+    const checks = region.locator('details[open] .roundtable-checks > div');
+    await expect(checks.nth(0)).toContainText('驳回质疑');
+    await expect(checks.nth(1)).toContainText('采纳质疑');
+    await expect(checks.nth(2)).toContainText('质疑待核实');
+    await expect(region).not.toContainText(/来源|S2/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const saved = structuredClone(result.roundtable);
+    if (width === 1440) {
+      task.evidence[6].roundtable.finalOutput = String.raw`{"corrections":{"P1C3":"ACCEPT","P1C\u0033":"VERIFY"}}`;
+    } else {
+      task.evidence[6].roundtable.initialOutput = saved.initialOutput.replace('"verdicts":', '"verdicts":{},"verdicts":');
+    }
+    await expect(card).toContainText('无法核对本轮提案与质疑', { timeout: 10000 });
+    await expect(region).toHaveCount(0);
+    task.evidence[6].roundtable = structuredClone(saved);
+    await expect(region).toContainText('汇总者采纳 4 条', { timeout: 10000 });
+    if (width === 1440) task.evidence[6].roundtable.pending = [];
+    else {
+      task.evidence[6].roundtable.correction.requested.push('P1C1');
+      task.evidence[6].roundtable.finalOutput = JSON.stringify({ corrections: { P1C3: 'VERIFY', P1C1: 'REJECT' } });
+    }
+    await expect(card).toContainText('无法核对本轮提案与质疑', { timeout: 10000 });
+    task.evidence[6].roundtable = saved;
+    await expect(region).toContainText('待核实 2 条', { timeout: 10000 });
+    if (width === 1440) task.evidence[6].roundtable.verdicts[2].stance = 'ACCEPT';
+    else task.evidence[6].roundtable.verdicts[0].evidenceId = critiques[1].id;
+    await expect(card).toContainText('无法核对本轮提案与质疑', { timeout: 10000 });
+    await expect(region).toHaveCount(0);
+    await expect(card.locator('.evidence-output')).toHaveText(summary.output);
+    expect(errors).toEqual([]);
+  });
+
+  test(`末稿缺少取舍时仍显示来源与初稿异议，排除补答遗漏和失配的意见 ${width}px`, async ({ page }) => {
+    const { plans, amended, summary } = comparisonEvidence();
+    const read = { fileOperationId: 'op', modelRequestId: 'request', sha256: file.sha256,
+      receiptDigest: createHash('sha256').update('receipt').digest('hex') };
+    const inputs = plans.map(item => ({ ...item, roundtable: { ...item.roundtable, fileReads: { [file.path]: read } } }));
+    const entries = summary.roundtable.comparison.entries.map(entry => entry.source === 'S2'
+      ? { ...entry, basis: 'FILE_UNCONFIRMED' } : entry);
+    const comparison = { ...summary.roundtable.comparison, entries,
+      sourceSummary: { baselineReferences: 0, fileReferences: 4, confirmedFileReferences: 0, distinctFileContents: 1 } };
+    const decision = { proposal: 'P1', critique: 'C1', stance: 'ACCEPT', evidenceId: critiques[0].id,
+      opinionSha256: entries[0].opinionSha256 };
+    const omitted = { ...decision, critique: 'C3', stance: 'REJECT', evidenceId: critiques[2].id };
+    const pending = entries.filter(entry => entry.state === 'FINAL' && entry !== entries[0])
+      .map(entry => `${entry.critique} 对 ${entry.proposal} 的质疑缺少汇总取舍`);
+    for (const entry of entries.filter(entry => entry.state === 'FINAL' && entry.source === 'S2')) {
+      pending.push(`${entry.critique} 对 ${entry.proposal} 的引用需回查原件`);
+    }
+    pending.push('请用独立验证核对同源质疑的结论');
+    const result = { ...summary, roundtable: { ...summary.roundtable, coverage: 'INCOMPLETE', comparison, verdicts: [decision],
+      initialOutput: JSON.stringify({ roundtable: 'SYNTHESIS', answer: '初稿', verdicts: { P1C1: 'ACCEPT', P1C3: 'REJECT' } }),
+      finalOutput: JSON.stringify({ roundtable: 'SYNTHESIS', answer: summary.output, verdicts: { P1C1: 'ACCEPT' } }),
+      followupCalls: 1, unresolvedDraft: { verdicts: [omitted] }, pending,
+    } };
+    const { cards, errors, task } = await openEvidence(page, width, [baseline, ...inputs, ...amended, result], [], 6);
+    const card = cards.last();
+    await card.locator('.evidence-toggle').click();
+    const region = card.getByRole('region', { name: '按提案对照质疑' });
+    await expect(region).toContainText('0/4 条有质疑者本轮的完整读取回执');
+    await expect(region).toContainText('汇总者采纳 1 条，驳回 0 条，待核实 0 条，缺少取舍 6 条');
+    await region.getByText('P2 · 开发 · 末稿 1/3').click();
+    const checks = region.locator('details[open] .roundtable-checks > div');
+    await expect(checks.first()).toContainText('缺少取舍');
+    await expect(checks.nth(1)).toContainText('初稿待核实');
+    await expect(checks.last()).toContainText('未收到有效质疑');
+    await expect(checks.nth(1)).not.toContainText('缺少取舍');
+    await expect(card.getByRole('region', { name: '补答遗漏的初稿意见' })).toContainText('C3 对 P1 · 驳回质疑');
+    const saved = structuredClone(result.roundtable);
+    if (width === 1440) task.evidence[7].roundtable.unresolvedDraft.verdicts[0].stance = 'VERIFY';
+    else task.evidence[7].roundtable.unresolvedDraft.verdicts = [];
+    await expect(card).toContainText('无法核对本轮提案与质疑', { timeout: 10000 });
+    await expect(card.getByRole('region', { name: '补答遗漏的初稿意见' })).toHaveCount(0);
+    task.evidence[7].roundtable = saved;
+    await expect(region).toContainText('缺少取舍 6 条', { timeout: 10000 });
+    if (width === 1440) task.evidence[7].roundtable.verdicts.push(decision);
+    else task.evidence[7].roundtable.verdicts[0].opinionSha256 = 'a'.repeat(64);
+    await expect(card).toContainText('无法核对本轮提案与质疑', { timeout: 10000 });
+    await expect(region).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test(`按质疑者核对同版读取回执，重读原件或改动统计后保留原文 ${width}px`, async ({ page }) => {
     const { plans, amended, summary } = comparisonEvidence();
     const visible = [{ ...sources[0], proposals: ['P1', 'P2', 'P3'] }, file];

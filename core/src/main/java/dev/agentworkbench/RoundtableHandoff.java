@@ -18,7 +18,7 @@ import static dev.agentworkbench.Json.strings;
  * 固定圆桌的标签只在当前任务、输入版本和本组有效原件内有意义。
  */
 final class RoundtableHandoff {
-    static final int CURRENT_VERSION = 5;
+    static final int CURRENT_VERSION = 6;
     private static final List<String> DISCUSSION_FIELDS = List.of("coverage", "assessments", "decisions",
         "recommendation", "counterexample", "unknowns", "gaps", "pending", "unresolvedDraft");
     private final List<Map<String, Object>> targets = new ArrayList<>();
@@ -30,6 +30,7 @@ final class RoundtableHandoff {
     private final boolean sourceAccess;
     private final int version;
     private Map<String, Object> comparison = Map.of();
+    private RoundtableVerdicts verdicts;
 
     RoundtableHandoff(Map<String, Object> permissions) {
         this(permissions, 3);
@@ -94,11 +95,17 @@ final class RoundtableHandoff {
             if (!reviews.bind(inputs)) return false;
             boolean implementing = "IMPLEMENT".equals(phase);
             comparison = reviews.index(sourceAccess);
+            if (version >= 6) verdicts = new RoundtableVerdicts(comparison, evidenceIds);
+            Map<String, Object> positions = Map.of();
             if (implementing) {
                 var synthesis = map(inputs.getLast(), "roundtable");
                 boolean readable = Boolean.TRUE.equals(synthesis.get("sourceAccess"));
                 var original = readable == sourceAccess ? comparison : reviews.index(readable);
                 if (!original.equals(synthesis.get("comparison"))) return false;
+                if (verdicts != null) {
+                    if (!verdicts.matches(synthesis)) return false;
+                    positions = RoundtableVerdicts.positions(synthesis);
+                }
                 if (trackSourceReceipts() && readable != sourceAccess) {
                     var material = materials.getLast();
                     var issues = new LinkedHashSet<>(strings(material.get("pending")));
@@ -109,7 +116,7 @@ final class RoundtableHandoff {
             } else {
                 pending.addAll(RoundtableComparison.sourceChecks(comparison));
             }
-            reviews.arrange(materials, sourceAccess, implementing);
+            reviews.arrange(materials, sourceAccess, implementing, verdicts != null, positions);
         }
         if (!sourceAccess) sources.clear();
         return true;
@@ -189,11 +196,16 @@ final class RoundtableHandoff {
     Set<String> pending() { return pending; }
     boolean compareByProposal() { return version >= 4; }
     boolean trackSourceReceipts() { return version >= 5; }
+    boolean trackVerdicts() { return version >= 6; }
+    RoundtableVerdicts verdicts() { return verdicts; }
     Map<String, Object> comparison() { return comparison; }
 
     String comparisonReminder() {
         if (comparison.isEmpty()) return "";
         String states = "每份提案下的 crossChecks 对应三位质疑者。FINAL 为末稿，DRAFT 为补答遗漏的初稿，MISSING 为缺项。初稿及缺项仍需核实。\n";
+        if (verdicts != null) {
+            states += "逐项取舍针对质疑本身。ACCEPT 为采纳该质疑，REJECT 为驳回该质疑，VERIFY 为待核实。保留不同意见，汇总者的判断仍需验证。\n";
+        }
         if (!sourceAccess) return states;
         var cited = strings(comparison.get("citedSources"));
         String labels = cited.isEmpty() ? "" : "（" + String.join("、", cited) + "）";
@@ -242,6 +254,6 @@ final class RoundtableHandoff {
     }
 
     RoundtableAnswer parse(String phase, String output) {
-        return RoundtableAnswer.parse(phase, output, visible, evidenceIds, sources);
+        return RoundtableAnswer.parse(phase, output, visible, evidenceIds, sources, verdicts);
     }
 }

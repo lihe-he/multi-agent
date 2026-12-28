@@ -154,7 +154,8 @@ final class RoundtableComparison {
     /**
      * 将质疑移到对应提案下方，保留质疑正文。实施阶段已有提案原文，省略重复短引。
      */
-    void arrange(List<Map<String, Object>> materials, boolean sourceAccess, boolean implementing) {
+    void arrange(List<Map<String, Object>> materials, boolean sourceAccess, boolean implementing,
+            boolean trackVerdicts, Map<String, Object> positions) {
         for (int i = 0; i < PROPOSALS.size(); i++) {
             var reviews = byProposal.get(PROPOSALS.get(i));
             List<Map<String, Object>> checks = new ArrayList<>();
@@ -163,6 +164,11 @@ final class RoundtableComparison {
                 var check = obj("critique", critique, "state", review == null ? "MISSING" : review.state());
                 checks.add(check);
                 if (review == null) continue;
+                if (trackVerdicts && "FINAL".equals(review.state())) {
+                    String key = PROPOSALS.get(i) + critique;
+                    check.put("label", key);
+                    if (positions.containsKey(key)) check.put("stance", positions.get(key));
+                }
                 if (!implementing) check.put("quote", review.quote());
                 check.put("test", review.test());
                 if (sourceAccess) {

@@ -62,7 +62,7 @@ API Worker 取得本轮模型容量后，在请求序列化和计费前读取最
 
 ## 圆桌阶段交接
 
-alpha.99 起，新建的固定 API 圆桌保存 `roundtableHandoffVersion=5`。原生 CLI 圆桌使用版本 2。根派发动作的授权快照和待发修复摘要均包含该版本。历史任务沿用创建时的交接方式，包括版本 4、版本 3、版本 2 和缺少该字段的任务。自定义 Workflow 按流程定义传递材料。
+alpha.101 起，新建的固定 API 圆桌保存 `roundtableHandoffVersion=6`。原生 CLI 圆桌使用版本 2。根派发动作的授权快照和待发修复摘要均包含该版本。历史任务沿用创建时的交接方式，包括版本 5、版本 4、版本 3、版本 2 和缺少该字段的任务。自定义 Workflow 按流程定义传递材料。
 
 | 阶段 | 可见的阶段成果 | 团队消息 |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ alpha.99 起，新建的固定 API 圆桌保存 `roundtableHandoffVersion=5`。�
 
 ### 逐项质疑与来源
 
-版本 3 至 5 将用户正文放在 `evidence.output`，将引用、待核实事项和补证记录放在 `evidence.roundtable`。讨论记录的 `schemaVersion` 为 1。提案仍按用户的格式作答。质疑和汇总交回单个 JSON 对象，`answer` 为用户所需的字符串或对象。缺少对应 `roundtable` 标记或 JSON 无法解析时保留原答复，便于核对格式和缺项。
+版本 3 至 6 将用户正文放在 `evidence.output`，将引用、待核实事项和补证记录放在 `evidence.roundtable`。讨论记录的 `schemaVersion` 为 1。提案仍按用户的格式作答。质疑和汇总交回单个 JSON 对象，`answer` 为用户所需的字符串或对象。缺少对应 `roundtable` 标记或 JSON 无法解析时保留原答复，便于核对格式和缺项。
 
 | 阶段 | 逐项回应 | 核对方式 |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ alpha.99 起，新建的固定 API 圆桌保存 `roundtableHandoffVersion=5`。�
 
 ### 按提案核对质疑
 
-交接版本 4 和 5 将三份质疑各自的 `assessments` 按提案归并。汇总者在每份提案的 `crossChecks` 下依次看到 C1、C2、C3 的短引与检验。实施者可直接对照提案原文，省略重复短引。质疑者的正文、初稿、末稿和请求编号保存在各自原件中。汇总与实施均能看到尚未解决的意见。
+交接版本 4 至 6 将三份质疑各自的 `assessments` 按提案归并。汇总者在每份提案的 `crossChecks` 下依次看到 C1、C2、C3 的短引与检验。实施者可直接对照提案原文，省略重复短引。质疑者的正文、初稿、末稿和请求编号保存在各自原件中。汇总与实施均能看到尚未解决的意见。
 
 | 状态 | 依据 | 计入末稿引用数的条件 |
 | --- | --- | --- |
@@ -113,7 +113,7 @@ alpha.99 起，新建的固定 API 圆桌保存 `roundtableHandoffVersion=5`。�
 
 ### 核对质疑者的读取回执
 
-交接版本 5 在接收者有来源读取权限时，按原件类型和质疑者本轮的读取记录生成 `basis`。提案者和质疑者各有自己的读文件操作。引用的编号须属于该提案收到的基线或完整读过的文件。
+交接版本 5 和 6 在接收者有来源读取权限时，按原件类型和质疑者本轮的读取记录生成 `basis`。提案者和质疑者各有自己的读文件操作。引用的编号须属于该提案收到的基线或完整读过的文件。
 
 | 核对结果 | 可追溯的事实 |
 | --- | --- |
@@ -126,6 +126,16 @@ alpha.99 起，新建的固定 API 圆桌保存 `roundtableHandoffVersion=5`。�
 多条有编号的引用都来自同一条命令结果，或都指向一种文件内容时，平台在汇总待办中要求独立验证。即便模型宣称意见一致，读取回执也只证明读取行为。交付仍要经过实际验证和独立审查。原读取回执损坏、被替换或版本不匹配时，核心会阻止后续交接。页面停止显示无法复核的对照，保留原答复。接收者只有局部读取权限时，交接索引省去来源、摘要和统计，平台按接收者权限重建来源待办。
 
 交叉质疑按提案逐条对照，汇总按原件归并并保留异议。设计参考 AutoGen 的分轮提案和汇总、Open Deep Research 的来源去重、Ragas 的逐条主张核对。[AutoGen](https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/python/docs/src/user-guide/core-user-guide/design-patterns/multi-agent-debate.ipynb) [Open Deep Research](https://github.com/langchain-ai/open_deep_research/blob/1b7d2e80db9faa586165c60e09096dbbfd483a64/src/open_deep_research/utils.py#L70-L83) [Ragas](https://github.com/vibrantlabsai/ragas/blob/8c63f10d500c44efbf24fdb9e2920de2104c321c/src/ragas/metrics/_faithfulness.py#L34-L80)
+
+### 逐项核对汇总取舍
+
+交接版本 6 给每条末稿质疑分配一个组合编号。例如 `P2C3` 表示第三位质疑者对第二份提案的判断。汇总者在 `verdicts` 中按编号填写 `ACCEPT`（采纳这条质疑）、`REJECT`（驳回这条质疑）或 `VERIFY`（仍需核实），在 `decisions` 中按质疑者说明理由。同一位质疑者对三份提案的意见可以有三种不同的处理结果。初稿和缺项没有可用于末稿取舍的编号。
+
+若初稿仅漏掉对 `P2C3` 的判断，平台可请求一次只读补答。模型可提交 `{"corrections":{"P2C3":"VERIFY"}}`，工作台将该项列入待办。缺少取舍的有效质疑也会进入待办。整份重答遗漏的原取舍保存在 `unresolvedDraft.verdicts` 中，页面在「补答遗漏的初稿意见」中显示。重复键和转义后同名的键都会导致 JSON 核对失败。
+
+任务和导出包在汇总证据的 `roundtable.verdicts` 中逐项保存 `proposal`、`critique`、`stance`，以及由核心绑定的质疑证据编号 `evidenceId` 和意见摘要 `opinionSha256`。实施前重新读取原答、补答及请求字段，核对逐项取舍、初稿遗漏和必要待办。结果不符时任务进入 `WAITING_INPUT`。页面复核失败时保留原文并停止显示对照。核对通过后，实施者在对应的 `crossChecks` 中收到取舍和检验，仍需对照源文件和实际验证结果判断建议是否正确。
+
+逐项判断、保留原论证与核对来源的做法参考了 OpenEvals、LLM Debate、Ragas 和 DeepEval。[OpenEvals](https://github.com/langchain-ai/openevals/blob/e92bc92e57e32b65a343d48bfed00e5039539db6/python/openevals/llm.py) [LLM Debate](https://github.com/ucl-dark/llm_debate/blob/f9c71d16e08bac1d30757511c5c7d231f34b4afc/core/agents/judge_quality.py) [Ragas](https://github.com/vibrantlabsai/ragas/blob/8c63f10d500c44efbf24fdb9e2920de2104c321c/src/ragas/metrics/_faithfulness.py) [DeepEval](https://github.com/confident-ai/deepeval/blob/f8367cc530a3766fae36060bfc708d0af1367c4c/deepeval/metrics/faithfulness/faithfulness.py)
 
 ### 圆桌按缺项补答
 

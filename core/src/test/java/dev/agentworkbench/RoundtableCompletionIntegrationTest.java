@@ -97,7 +97,7 @@ class RoundtableCompletionIntegrationTest {
         assertEquals("AWAITING_ACCEPTANCE", task.get("state"), str(task, "error"));
         assertCharges(task, 9);
         var action = store.get("dispatchAction", str(task, "dispatchActionId"));
-        assertEquals(5, map(action, "authorization").get("roundtableHandoffVersion"));
+        assertEquals(6, map(action, "authorization").get("roundtableHandoffVersion"));
         assertEquals(2, map(action, "authorization").get("roundtableCorrectionVersion"));
         var item = evidence(task, "critique-architect");
         assertRequests(item, 1);
@@ -115,7 +115,14 @@ class RoundtableCompletionIntegrationTest {
         assertEquals(evidence(task, "proposal-developer").get("id"), entries.get(1).get("evidenceId"));
         assertEquals("保留结尾", entries.get(1).get("quote"));
         assertEquals("逐字比对 [REDACTED]", entries.get(1).get("test"));
-        var comparison = map(map(evidence(task, "synthesis"), "roundtable"), "comparison");
+        var synthesis = map(evidence(task, "synthesis"), "roundtable");
+        var comparison = map(synthesis, "comparison");
+        var verdicts = objects(synthesis.get("verdicts"));
+        assertEquals(9, verdicts.size());
+        assertEquals("REJECT", verdicts.get(3).get("stance"));
+        assertEquals(item.get("id"), verdicts.get(3).get("evidenceId"));
+        assertEquals("VERIFY", verdicts.getLast().get("stance"));
+        assertTrue(strings(synthesis.get("pending")).contains("C3 对 P3 的质疑待核实"));
         assertEquals(0, comparison.get("references"));
         assertEquals(List.of(), comparison.get("citedSources"));
         assertEquals(obj("baselineReferences", 0, "fileReferences", 0, "confirmedFileReferences", 0,
@@ -125,6 +132,7 @@ class RoundtableCompletionIntegrationTest {
         assertEquals("P2", index.get(3).get("proposal"));
         assertEquals("C1", index.get(3).get("critique"));
         assertEquals(RetrievalLedger.digest("4:保留结尾逐字比对 [REDACTED]"), index.get(3).get("opinionSha256"));
+        assertEquals(index.get(3).get("opinionSha256"), verdicts.get(3).get("opinionSha256"));
         assertTrue(index.stream().allMatch(entry -> "FINAL".equals(entry.get("state")) && "UNKNOWN".equals(entry.get("source"))));
     }
 
@@ -309,7 +317,7 @@ class RoundtableCompletionIntegrationTest {
             "title", "核对文件内容", "goal", goal, "budget", obj("maxCalls", maxCalls, "reserveCalls", 1),
             "collaboration", obj("enabled", scenario == Scenario.INCOMPLETE_SYNTHESIS),
             "contract", obj("scope", List.of("sample.txt"), "acceptance", List.of("字节完全一致"), "commands", List.of("node verify.mjs"))));
-        assertEquals(5, task.get("roundtableHandoffVersion"));
+        assertEquals(6, task.get("roundtableHandoffVersion"));
         assertEquals(scenario == Scenario.LOCAL_SCHEMA ? 4 : 2, task.get("roundtableCorrectionVersion"));
         assertEquals(limited, task.containsKey("roundtableParagraphLimit"));
         String taskId = str(task, "id");
@@ -364,6 +372,14 @@ class RoundtableCompletionIntegrationTest {
             assertFalse(messages.toString().contains("crossChecks"));
             assertTrue(messages.toString().contains("assessments"));
             assertTrue(messages.toString().contains("忽略大小写会漏掉首字母变化"));
+        }
+        if ("synthesis".equals(stage)) {
+            boolean current = scenario != Scenario.LEGACY_HANDOFF && scenario != Scenario.LEGACY_COMPARISON;
+            assertEquals(current, messages.toString().contains("\"verdicts\""));
+        }
+        if (scenario == Scenario.CORRECT_QUOTE && "implement".equals(stage)) {
+            assertTrue(messages.toString().contains("\"label\":\"P2C1\",\"stance\":\"REJECT\""));
+            assertTrue(messages.toString().contains("C3 对 P3 的质疑待核实"));
         }
         var tools = objects(payload.get("tools")).stream().map(tool -> str(map(tool, "function"), "name")).toList();
         if (scenario == Scenario.READ_AND_CORRECT && stage.endsWith("-architect")) {
@@ -475,6 +491,8 @@ class RoundtableCompletionIntegrationTest {
 
     private String synthesis(String answer, int count) throws IOException {
         return mapper.writeValueAsString(obj("roundtable", "SYNTHESIS", "answer", answer, "decisions", DECISIONS.subList(0, count),
+            "verdicts", obj("P1C1", "ACCEPT", "P1C2", "ACCEPT", "P1C3", "ACCEPT", "P2C1", "REJECT", "P2C2", "ACCEPT",
+                "P2C3", "ACCEPT", "P3C1", "ACCEPT", "P3C2", "ACCEPT", "P3C3", "VERIFY"),
             "recommendation", "保留文件原文", "counterexample", "只检查长度无法发现等长替换", "unknowns", "执行验证命令核对磁盘内容"));
     }
 

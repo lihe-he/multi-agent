@@ -45,6 +45,18 @@ class CompletionFollowupTest {
     }
 
     @Test
+    void limitsVerdictCorrectionsToOneKnownPairAndThreePossiblePositions() {
+        var correction = CompletionFollowup.parse(obj("followupPrompt", "取舍", "correctionFields", List.of("P2C3", "C3", "T1")));
+        assertNotNull(correction);
+        var schema = map(map(correction.responseFormat(), "json_schema"), "schema");
+        var fields = map(map(map(schema, "properties"), "corrections"), "properties");
+        assertEquals(obj("type", "string", "enum", List.of("ACCEPT", "REJECT", "VERIFY")), fields.get("P2C3"));
+        for (var invalid : List.of(List.of("P2C4"), List.of("P3C1", "P1"), List.of("P2C3", "P2C3"), List.of("C3P2"))) {
+            assertNull(CompletionFollowup.parse(obj("followupPrompt", "取舍", "correctionFields", invalid)));
+        }
+    }
+
+    @Test
     void constrainsSelectedTextFieldsWithoutChangingOtherFields() {
         var decision = obj("followupPrompt", "补充", "correctionFields", List.of("T1", "T3", "P3"),
             "correctionTextLimits", obj("T3", 150));

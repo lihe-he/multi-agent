@@ -28,6 +28,9 @@ export interface RoundtableTarget {
 export interface RoundtableOpinions {
   assessments?: { proposal: string; quote: string; test: string; source: string; evidenceId: string }[];
   decisions?: { critique: string; reason: string; evidenceId: string }[];
+  verdicts?: {
+    proposal: string; critique: string; stance: 'ACCEPT' | 'REJECT' | 'VERIFY'; evidenceId: string; opinionSha256: string;
+  }[];
   recommendation?: string; counterexample?: string; unknowns?: string;
 }
 export interface RoundtableComparison {

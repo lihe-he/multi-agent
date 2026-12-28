@@ -31,7 +31,8 @@ final class RoundtableCorrection {
         this.revision = version >= 2 && version <= 4 ? RoundtableTextRevision.from(draft, originalAnswer, limit) : null;
     }
 
-    static RoundtableCorrection prepare(String phase, String raw, RoundtableAnswer draft, int limit, int version) {
+    static RoundtableCorrection prepare(String phase, String raw, RoundtableAnswer draft, int limit, int version,
+            RoundtableVerdicts verdicts) {
         var envelope = RoundtableAnswer.readObject(raw);
         if ("PROPOSAL".equals(phase)) {
             var proposal = new RoundtableCorrection(phase, raw, draft, limit, version);
@@ -52,6 +53,9 @@ final class RoundtableCorrection {
         for (var item : entries) {
             if (!remaining.remove(map(item).get(key))) return correction;
         }
+        if (verdicts != null && envelope.containsKey("verdicts")
+                && (!(envelope.get("verdicts") instanceof Map<?, ?> submitted)
+                    || !verdicts.labels().containsAll(submitted.keySet()))) return correction;
         if (limit > 0 && correction.revision != null) {
             if (!correction.requestText(version)) return correction;
         } else if (!draft.hasBody() || limit > 0) {
@@ -63,6 +67,12 @@ final class RoundtableCorrection {
             correction.requested.put(label, critique ? obj("quote", "短引", "test", "检验", "source", "UNKNOWN") : "处理理由");
         }
         if (!critique) {
+            if (verdicts != null) {
+                var positions = RoundtableVerdicts.positions(draft.fields());
+                for (String label : verdicts.labels()) {
+                    if (!positions.containsKey(label)) correction.requested.put(label, "ACCEPT、REJECT 或 VERIFY");
+                }
+            }
             for (String field : SYNTHESIS_FIELDS) {
                 if (!draft.fields().containsKey(field)) correction.requested.put(field, "填写依据和判断");
             }
@@ -122,6 +132,9 @@ final class RoundtableCorrection {
         if (requested.keySet().stream().anyMatch(PROPOSALS::contains)) {
             prompt += "\nquote 直接复制提案中一小段原文，保留符号和空格。test 对照原始规则复算该建议，source 填该提案的单个来源编号或 UNKNOWN。";
         }
+        if (requested.keySet().stream().anyMatch(key -> key.startsWith("P") && key.length() == 4)) {
+            prompt += "\n按提案和质疑的组合编号核对原文。采纳质疑填 ACCEPT，驳回填 REJECT，待核实填 VERIFY。";
+        }
         return prompt;
     }
 
@@ -161,6 +174,8 @@ final class RoundtableCorrection {
         String collection = critique ? "assessments" : "decisions";
         var items = new ArrayList<>(objects(originalFields.get(collection)));
         var combined = obj("roundtable", phase, "answer", answer, collection, items);
+        var positions = RoundtableVerdicts.positions(originalFields);
+        if (handoff.verdicts() != null) combined.put("verdicts", positions);
         for (String field : SYNTHESIS_FIELDS) {
             if (originalFields.containsKey(field)) combined.put(field, originalFields.get(field));
         }
@@ -177,6 +192,8 @@ final class RoundtableCorrection {
                 items.add(assessment);
             } else if (CRITIQUES.contains(key)) {
                 items.add(obj("critique", key, "reason", value));
+            } else if (handoff.verdicts() != null && handoff.verdicts().labels().contains(key)) {
+                positions.put(key, value);
             } else if (!key.startsWith("T")) {
                 combined.put(key, value);
             }
@@ -184,11 +201,12 @@ final class RoundtableCorrection {
         // 使用普通完整答复的校验入口重新绑定全部证据，模型提供的内容不能改变来源或证据编号。
         var parsed = handoff.parse(phase, RoundtableAnswer.body(combined));
         if (parsed.fields().isEmpty()) return RoundtableAnswer.malformed(raw, "合并后的补答超出可核对范围，请核对原件");
+        // 逐项取舍可以独立成立，正文缺项时也需保留按字段合并的依据。
+        if (parsed.hasBody() || handoff.verdicts() != null) format = "FIELDS";
         if (!parsed.hasBody()) {
             // 缺少正文时展示模型实际提交的补答，内部重组的对象包含平台绑定的证据编号。
             return new RoundtableAnswer(raw, parsed.fields(), parsed.gaps(), false);
         }
-        format = "FIELDS";
         return parsed;
     }
 

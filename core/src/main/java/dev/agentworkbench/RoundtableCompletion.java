@@ -101,6 +101,14 @@ final class RoundtableCompletion {
     }
 
     private String critiqueInstructions() {
+        if (handoff.trackVerdicts()) {
+            return """
+                answer 按目标原字段填写，纯文本用字符串。说明先写“各提案共用哪些 S，同源只计一次”，再写主要分歧。
+                分别检验 P1、P2、P3。quote 逐字复制该提案的改法。source 填覆盖本提案的直接依据 S 编号，BASELINE 仅代表改前命令，文件按 FILE 的 path 选择，缺证填 UNKNOWN。
+                每项 test 采用“输入，规则预期，提案改后的完整步骤，预测结果，成立条件或反例”。挑能使候选改法得出不同结果的输入。涉及边界时逐项检查边界和越过边界后的第一项。
+                只修改条件的提案仍沿用旧分支的计算式。已修改计算式的提案必须按新式推演。区分提案原话与自己补充的假设，推演不算执行结果。
+                """;
+        }
         if (handoff.trackSourceReceipts()) {
             return """
                 answer 按用户指定字段填写，纯文本任务用字符串。说明写两句：哪些 P 共用哪些 S、同源只计一次；哪项改法有遗漏或矛盾。
@@ -117,6 +125,14 @@ final class RoundtableCompletion {
     }
 
     private String synthesisInstructions() {
+        if (handoff.trackVerdicts()) {
+            return """
+                answer 按目标原字段填写，纯文本用字符串。说明给出完整方案和依据，点名主要分歧。
+                逐条核对 crossChecks 中标有 label 的质疑。verdicts 的键逐字使用 label。每一项取舍回答“该质疑对这份提案的判断成立吗”。成立填 ACCEPT，判断错误填 REJECT，证据不足填 VERIFY。
+                逐项复算提案改法。若质疑用改前结果指代改后的预测，应驳回该质疑；只改条件时仍须核对保留的原式。decisions 中每条 reason 按 C 编号点名对应的 P，写明复算依据和取舍，保留少数异议。
+                recommendation 写明各分支和依据。counterexample 给出能推翻建议的具体输入和预期，unknowns 列待验证项及核对方法。
+                """;
+        }
         if (handoff.trackSourceReceipts()) {
             return """
                 answer 按用户指定字段填写，纯文本任务用字符串。说明写两句：采用的完整改法和依据；仍有争议或遗漏的提案。
@@ -137,9 +153,7 @@ final class RoundtableCompletion {
             case "CRITIQUE" -> handoff.sharedSourceReminder() + """
                 交回一个 JSON 对象，格式为 {"answer":{},"roundtable":"CRITIQUE","assessments":[{"proposal":"P1","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P2","quote":"短引","test":"检验","source":"UNKNOWN"},{"proposal":"P3","quote":"短引","test":"检验","source":"UNKNOWN"}]}。
                 """ + critiqueInstructions();
-            case "SYNTHESIS" -> """
-                交回一个 JSON 对象，格式为 {"answer":{},"roundtable":"SYNTHESIS","decisions":[{"critique":"C1","reason":"理由"},{"critique":"C2","reason":"理由"},{"critique":"C3","reason":"理由"}],"recommendation":"建议","counterexample":"反证","unknowns":"未知"}。
-                """ + synthesisInstructions();
+            case "SYNTHESIS" -> synthesisFormat() + synthesisInstructions();
             default -> "";
         };
         if (paragraphLimit > 0) {
@@ -153,6 +167,21 @@ final class RoundtableCompletion {
             return rules + "若用户要求 JSON，从左花括号开始，右花括号结束，全部说明写入指定字段。\n";
         }
         return rules + "只返回一个 JSON 对象，以 {\"answer\": 开头，最后一个右花括号后立即结束。\n";
+    }
+
+    private String synthesisFormat() {
+        var format = obj("answer", Map.of(), "roundtable", "SYNTHESIS");
+        if (handoff.verdicts() != null) {
+            var fields = obj();
+            for (String key : handoff.verdicts().labels()) fields.put(key, "取舍");
+            format.put("verdicts", fields);
+        }
+        format.put("decisions", List.of("C1", "C2", "C3").stream()
+            .map(critique -> obj("critique", critique, "reason", "理由")).toList());
+        format.put("recommendation", "建议");
+        format.put("counterexample", "反证");
+        format.put("unknowns", "未知");
+        return "交回一个 JSON 对象，格式为 " + RetrievalLedger.json(format) + "。\n";
     }
 
     private String envelopeInstructions() {
@@ -199,7 +228,7 @@ final class RoundtableCompletion {
         }
         if (correctionVersion >= 1 && correctionVersion <= 4) {
             int shortenTo = longest != null && longest > paragraphLimit ? paragraphLimit : 0;
-            correction = RoundtableCorrection.prepare(phase, output, parsed, shortenTo, correctionVersion);
+            correction = RoundtableCorrection.prepare(phase, output, parsed, shortenTo, correctionVersion, handoff.verdicts());
         }
         String problems = String.join("\n", gaps) + handoff.quoteReminder(gaps);
         feedback = correction == null || !correction.targeted()
@@ -259,6 +288,7 @@ final class RoundtableCompletion {
             if ("UNKNOWN".equals(entry.get("source"))) pending.add(str(entry, "proposal") + " 的质疑缺少已核验来源");
         }
         if ("PROPOSAL".equals(phase) && reads.isEmpty()) pending.add("提案缺少同版文件完整读取回执");
+        if (handoff.verdicts() != null) handoff.verdicts().addPending(record, pending);
         if ("SYNTHESIS".equals(phase) && record.containsKey("unknowns")) pending.add(str(record, "unknowns"));
         if (!gaps.isEmpty()) pending.add("请核对缺项及相关原件");
         record.put("gaps", gaps);
@@ -284,6 +314,10 @@ final class RoundtableCompletion {
             pending.add(reference + " 的初稿意见在补答中缺失，待核对原文及来源");
         }
         if (!retained.isEmpty()) unresolved.put(collection, retained);
+        if (initial.containsKey("verdicts")) {
+            var missing = RoundtableVerdicts.omitted(objects(initial.get("verdicts")), record);
+            if (!missing.isEmpty()) unresolved.put("verdicts", missing);
+        }
         for (String field : List.of("recommendation", "counterexample", "unknowns")) {
             if (initial.containsKey(field) && !record.containsKey(field)) unresolved.put(field, initial.get(field));
         }

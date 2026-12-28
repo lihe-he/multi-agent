@@ -150,6 +150,142 @@ class RoundtableHandoffTest {
     }
 
     @Test
+    void verdictsBindEachFinalOpinionAndKeepTheMinorityViewThroughImplementation() {
+        var inputs = comparisonInputs();
+        var handoff = new RoundtableHandoff(READ, 6);
+        assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
+        var check = new RoundtableCompletion("SYNTHESIS", handoff, 0, 4);
+        assertTrue(check.instructions().contains("P1C1"));
+        assertFalse(check.instructions().contains("P3C1"));
+        String answer = verdictAnswer(obj("P3C3", "ACCEPT", "P1C1", "REJECT", "P1C3", "ACCEPT", "P2C1", "VERIFY"));
+        assertTrue(check.check(answer, "first", 1, Map.of()).isEmpty());
+        var summary = evidence("S", "SYNTHESIS", handoff);
+        check.attach(summary, Map.of(), 1, observer);
+        var record = map(summary, "roundtable");
+        assertEquals("COMPLETE", record.get("coverage"));
+        assertEquals("UNVERIFIED", record.get("independentSupportStatus"));
+        var verdicts = objects(record.get("verdicts"));
+        assertEquals(4, verdicts.size());
+        assertEquals(obj("proposal", "P1", "critique", "C1", "stance", "REJECT", "evidenceId", "id-C1",
+            "opinionSha256", RetrievalLedger.digest("4:原文P1适用范围过窄")), verdicts.getFirst());
+        assertTrue(strings(record.get("pending")).stream().anyMatch(text -> text.contains("C1 对 P2")));
+        inputs.add(summary);
+        var implementation = new RoundtableHandoff(Map.of(), 6);
+        assertTrue(implementation.bind("IMPLEMENT", inputs, BASELINE));
+        var first = objects(implementation.materials().getFirst().get("crossChecks"));
+        assertEquals("REJECT", first.getFirst().get("stance"));
+        assertEquals("ACCEPT", first.getLast().get("stance"));
+        assertFalse(first.get(1).containsKey("stance"));
+        assertFalse(implementation.materials().toString().contains("S2"));
+        assertEquals("VERIFY", objects(implementation.materials().get(1).get("crossChecks")).getFirst().get("stance"));
+        record.put("pending", List.of());
+        assertFalse(new RoundtableHandoff(READ, 6).bind("IMPLEMENT", inputs, BASELINE));
+    }
+
+    @Test
+    void onlyTheMissingVerdictIsRequestedAndTheCombinedReplyIsRechecked() {
+        var inputs = comparisonInputs();
+        var handoff = new RoundtableHandoff(READ, 6);
+        assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
+        var check = new RoundtableCompletion("SYNTHESIS", handoff, 0, 4);
+        String answer = verdictAnswer(obj("P1C1", "REJECT", "P1C3", "ACCEPT", "P2C1", "VERIFY", "P3C3", "AGREE"));
+        var request = check.check(answer, "draft", 1, Map.of());
+        assertEquals(List.of("P3C3"), request.get("correctionFields"));
+        assertTrue(check.check("{\"corrections\":{\"P3C3\":\"REJECT\"}}", "final", 2, Map.of()).isEmpty());
+        var summary = evidence("S", "SYNTHESIS", handoff);
+        check.attach(summary, Map.of(), 2, observer);
+        var record = map(summary, "roundtable");
+        assertEquals("COMPLETE", record.get("coverage"));
+        assertEquals(List.of("REJECT", "ACCEPT", "VERIFY", "REJECT"),
+            objects(record.get("verdicts")).stream().map(item -> item.get("stance")).toList());
+        inputs.add(summary);
+        assertTrue(new RoundtableHandoff(READ, 6).bind("IMPLEMENT", inputs, BASELINE));
+        record.put("finalOutput", "{\"corrections\":{\"P3C3\":\"REJECT\"},\"other\":true}");
+        assertFalse(new RoundtableHandoff(READ, 6).bind("IMPLEMENT", inputs, BASELINE));
+        record.put("finalOutput", "{\"corrections\":{\"P3C3\":\"REJECT\"}}");
+        var corrected = objects(record.get("verdicts")).getLast();
+        corrected.put("stance", "ACCEPT");
+        assertFalse(new RoundtableHandoff(READ, 6).bind("IMPLEMENT", inputs, BASELINE));
+        corrected.put("stance", "REJECT");
+        corrected.put("opinionSha256", SHA);
+        assertFalse(new RoundtableHandoff(READ, 6).bind("IMPLEMENT", inputs, BASELINE));
+    }
+
+    @Test
+    void omittedStancesAreCheckedAgainstTheirOwnDraftBeforeImplementation() {
+        var inputs = comparisonInputs();
+        var handoff = new RoundtableHandoff(READ, 6);
+        assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
+        var check = new RoundtableCompletion("SYNTHESIS", handoff, 0, 4);
+        String initial = verdictAnswer(obj("P1C1", "REJECT", "P1C3", "ACCEPT"));
+        assertEquals(List.of("P2C1", "P3C3"), check.check(initial, "first", 1, Map.of()).get("correctionFields"));
+        String finalOutput = verdictAnswer(obj("P1C3", "REJECT", "P2C1", "VERIFY", "P3C3", "REJECT"));
+        check.check(finalOutput, "second", 2, Map.of());
+        var item = evidence("S", "SYNTHESIS", handoff);
+        check.attach(item, Map.of(), 2, observer);
+        var record = map(item, "roundtable");
+        assertEquals("INCOMPLETE", record.get("coverage"));
+        assertEquals(3, objects(record.get("verdicts")).size());
+        var draft = objects(map(record, "unresolvedDraft").get("verdicts"));
+        assertEquals(1, draft.size());
+        assertEquals("REJECT", draft.getFirst().get("stance"));
+        inputs.add(item);
+        var implementation = new RoundtableHandoff(READ, 6);
+        assertTrue(implementation.bind("IMPLEMENT", inputs, BASELINE));
+        assertFalse(objects(implementation.materials().getFirst().get("crossChecks")).getFirst().containsKey("stance"));
+        draft.getFirst().put("stance", "ACCEPT");
+        assertFalse(new RoundtableHandoff(READ, 6).bind("IMPLEMENT", inputs, BASELINE));
+    }
+
+    @Test
+    void invalidBodyCannotTurnAPartialCorrectionIntoALostHandoff() {
+        var inputs = comparisonInputs();
+        var handoff = new RoundtableHandoff(READ, 6);
+        assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
+        var check = new RoundtableCompletion("SYNTHESIS", handoff, 0, 4);
+        String raw = verdictAnswer(obj("P1C1", "REJECT", "P1C3", "ACCEPT", "P2C1", "VERIFY")).replace("保留原范围", "");
+        assertFalse(check.check(raw, "first", 1, Map.of()).containsKey("correctionFields"));
+        check.check("{\"corrections\":{\"answer\":null,\"P3C3\":\"REJECT\"}}", "second", 2, Map.of());
+        var item = evidence("S", "SYNTHESIS", handoff);
+        check.attach(item, Map.of(), 2, observer);
+        var record = map(item, "roundtable");
+        assertEquals("INCOMPLETE", record.get("coverage"));
+        assertEquals(4, objects(record.get("verdicts")).size());
+        inputs.add(item);
+        assertTrue(new RoundtableHandoff(READ, 6).bind("IMPLEMENT", inputs, BASELINE));
+    }
+
+    @Test
+    void aMissingOrDraftCritiqueCannotReceiveAFinalDecision() {
+        var inputs = comparisonInputs();
+        var handoff = new RoundtableHandoff(READ, 6);
+        assertTrue(handoff.bind("SYNTHESIS", inputs, BASELINE));
+        var check = new RoundtableCompletion("SYNTHESIS", handoff, 0, 4);
+        String raw = verdictAnswer(obj("P3C1", "ACCEPT", "P2C2", "REJECT", "P1C1", "ACCEPT"));
+        assertTrue(check.check(raw, "first", 1, obj("maxCalls", 1, "usedCalls", 1)).isEmpty());
+        var item = evidence("S", "SYNTHESIS", handoff);
+        check.attach(item, Map.of(), 1, observer);
+        var record = map(item, "roundtable");
+        assertEquals("INCOMPLETE", record.get("coverage"));
+        assertEquals(1, objects(record.get("verdicts")).size());
+        assertEquals(raw, record.get("finalOutput"));
+        inputs.add(item);
+        assertTrue(new RoundtableHandoff(READ, 6).bind("IMPLEMENT", inputs, BASELINE));
+        var earlier = new RoundtableHandoff(READ, 5);
+        assertTrue(earlier.bind("SYNTHESIS", inputs.subList(0, 6), BASELINE));
+        var old = earlier.parse("SYNTHESIS", raw);
+        assertTrue(old.gaps().isEmpty());
+        assertFalse(old.fields().containsKey("verdicts"));
+    }
+
+    private String verdictAnswer(Map<String, Object> verdicts) {
+        return RetrievalLedger.json(obj("roundtable", "SYNTHESIS", "answer", "保留原范围",
+            "decisions", List.of(obj("critique", "C1", "reason", "P1 已满足范围要求，P2 需复验"),
+                obj("critique", "C2", "reason", "未收到意见"), obj("critique", "C3", "reason", "P1 范围足够，P3 需核对前提")),
+            "verdicts", verdicts, "recommendation", "保留", "counterexample", "超出范围", "unknowns", "待运行命令"));
+    }
+
+    @Test
     void sharedContentNeedsIndependentVerificationEvenWithCompleteReadReceipts() {
         var inputs = comparisonInputs();
         for (int index : List.of(3, 5)) {
