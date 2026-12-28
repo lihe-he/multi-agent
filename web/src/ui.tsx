@@ -27,7 +27,9 @@ export const shortHash = (value?: unknown) => value !== undefined && value !== n
 export const lines = (text: string) => text.split('\n').map(s => s.trim()).filter(Boolean);
 
 export function TaskBadge({ task }: { task: Pick<Task, 'state' | 'outcome'> }) {
-  return <Badge state={task.state}>{task.state === 'CLOSED' && task.outcome === 'PARTIAL' ? '部分交付' : null}</Badge>;
+  if (task.state === 'CLOSED' && task.outcome === 'PARTIAL') return <Badge state="CLOSED">部分交付</Badge>;
+  if (task.state === 'CLOSED' && task.outcome === 'BLOCKED') return <Badge state="CLOSED">已停止投入</Badge>;
+  return <Badge state={task.state} />;
 }
 
 export function Badge({ state, children }: { state?: string; children?: ReactNode }) {

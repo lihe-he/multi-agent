@@ -6,7 +6,7 @@ import { AgentRuns } from './AgentRuns';
 import { TaskExecutions } from './TaskExecutions';
 import { ModelRequests } from './ModelRequests';
 import { TaskReconciliationDialog } from './TaskReconciliationDialog';
-import { PartialDeliveryDialog, PartialDeliveryRecord } from './PartialDelivery';
+import { DeliveryDialog, DeliveryRecord } from './PartialDelivery';
 import { TaskMcpAuthorization } from './TaskMcpAuthorization';
 import { TeamPanel } from './TeamPanel';
 import { DelegationContract } from './DelegationContract';
@@ -49,7 +49,11 @@ function pendingRepairReason(task: Task) {
   if (repair.trigger === 'review') return '独立审查未批准';
 }
 
-export function TaskDetail({ task: initial, project, routes, connected, onBack, onAction, onNotice, backLabel = '全部任务' }: { task: Task; project?: Project; routes: Route[]; connected: boolean; onBack: () => void; onAction: (id: string, action: string) => Promise<void>; onNotice: (message: string, error?: boolean) => void; backLabel?: string }) {
+export function TaskDetail({ task: initial, project, routes, connected, onBack, onAction, onNotice, backLabel = '全部任务' }: {
+  task: Task; project?: Project; routes: Route[]; connected: boolean; onBack: () => void;
+  onAction: (id: string, action: string, body?: { expectedTaskExecutionId: string }) => Promise<void>;
+  onNotice: (message: string, error?: boolean) => void; backLabel?: string;
+}) {
   const [task, setTask] = useState(initial); const [tab, setTab] = useState('overview');
   const [events, setEvents] = useState<RunEvent[]>([]); const cursor = useRef(0);
   const [mcpOperations, setMcpOperations] = useState<McpOperation[]>([]);
@@ -61,7 +65,8 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
   const [diagnosticFocus, setDiagnosticFocus] = useState('');
   const [editBudget, setEditBudget] = useState(false);
   const [reconcile, setReconcile] = useState(false);
-  const [partialOpen, setPartialOpen] = useState(false);
+  const [delivery, setDelivery] = useState<'PARTIAL' | 'BLOCKED' | null>(null);
+  const [pausePrompt, setPausePrompt] = useState<{ executionId?: string; connection: ReturnType<typeof currentConnection> } | null>(null);
   const canResume = !task.integrationValidation && ['PAUSED', 'WAITING_INPUT', 'FAILED'].includes(task.state);
   function updateDetail(detail: Task) {
     setTask(current => current.id === detail.id && !isOlderSnapshot(current, detail) ? detail : current);
@@ -113,15 +118,19 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
   const route = task.routeSnapshot || routes.find(r => r.id === task.routeId);
   const evidence = task.evidence || [];
   const used = task.budget?.usedCalls || 0, max = task.budget?.maxCalls || 0, reserve = task.budget?.reserveCalls || 0;
-  async function action(name: string) {
+  async function action(name: string, body?: { expectedTaskExecutionId: string }) {
     if (name === 'cancel' && !window.confirm('取消后将停止根任务和全部子任务，并保留当前成果。是否继续？')) return;
     if (name === 'accept' && !window.confirm('确认已查看交付成果、验证和独立审查记录，并接受本次交付？这将记录人工验收，不直接改动原项目。')) return;
-    setBusy(name); try { await onAction(task.id, name); updateDetail(await api<Task>(`/tasks/${task.id}`)); }
+    setBusy(name); try { await onAction(task.id, name, body); updateDetail(await api<Task>(`/tasks/${task.id}`)); }
     catch (error) { onNotice((error as Error).message, true); } finally { setBusy(''); }
   }
   const finished = ['COMPLETED', 'CANCELLED', 'FAILED', 'CLOSED'].includes(task.state);
-  const canClose = task.partialDeliveryProtocolVersion === 1 && !!task.updatedAt && !task.integrationValidation
-    && (canResume || task.state === 'AWAITING_ACCEPTANCE');
+  const canPause = !task.integrationValidation && ['RUNNING', 'QUEUED', 'WAITING_RESOURCE'].includes(task.state);
+  const canClose = !!task.updatedAt && !task.integrationValidation && (canResume || task.state === 'AWAITING_ACCEPTANCE');
+  const canStop = task.blockedDeliveryProtocolVersion === 1 && !!task.updatedAt && !task.integrationValidation
+    && (canPause || canClose || task.state === 'DRAFT');
+  const pauseChanged = pausePrompt && (!canStop || !canPause || pausePrompt.executionId !== task.taskExecutionId
+    || pausePrompt.connection !== currentConnection());
   const showRepair = task.pendingRepair != null && (canResume || ['QUEUED', 'RUNNING', 'WAITING_RESOURCE', 'UNKNOWN', 'PAUSING', 'CANCELLING'].includes(task.state));
   const repairReason = showRepair && pendingRepairReason(task);
   return <div className="task-detail">
@@ -129,12 +138,16 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
     <div className="task-title"><div><div className="inline-meta"><span className="mono">TASK {task.id.slice(0, 8).toUpperCase()}</span><TaskBadge task={task} /></div><h1>{task.title}</h1><p>{task.goal}</p></div><div className="title-actions">
       <button className="button secondary" onClick={async () => { try { await downloadTask(task.id); onNotice('交付包已导出'); } catch (e) { onNotice((e as Error).message, true); } }}><Download size={16} />导出</button>
       {task.state === 'DRAFT' && <button className="button primary" disabled={!!busy} onClick={() => action('approve')}><Play size={16} />确认并执行</button>}
-      {!task.integrationValidation && ['RUNNING', 'QUEUED', 'WAITING_RESOURCE'].includes(task.state) && <button className="button secondary" disabled={!!busy} onClick={() => action('pause')}><Pause size={16} />暂停</button>}
+      {canPause && <button className="button secondary" disabled={!!busy} onClick={() => action('pause')}><Pause size={16} />暂停</button>}
       {canResume && <button className="button primary" disabled={!!busy} onClick={() => action('resume')}><Play size={16} />核验并继续</button>}
       {task.state === 'UNKNOWN' && <button className="button primary" disabled={!!busy} onClick={() => setReconcile(true)}><ClipboardCheck size={16} />核对未知操作</button>}
       {task.state === 'AWAITING_ACCEPTANCE' && <button className="button primary" disabled={!!busy} onClick={() => action('accept')}><CheckCheck size={17} />验收交付</button>}
       {task.state === 'AWAITING_ACCEPTANCE' && <button className="button secondary" disabled={!!busy} onClick={() => action('revalidate')}><ShieldCheck size={16} />重新验证</button>}
-      {canClose && <button className="button secondary" disabled={!connected || !!busy} onClick={() => setPartialOpen(true)}><Flag size={16} />部分交付</button>}
+      {canClose && task.partialDeliveryProtocolVersion === 1 && <button className="button secondary" disabled={!connected || !!busy} onClick={() => setDelivery('PARTIAL')}><Flag size={16} />部分交付</button>}
+      {canStop && <button className="button secondary" disabled={!connected || !!busy} onClick={() => {
+        if (canPause) setPausePrompt({ executionId: task.taskExecutionId, connection: currentConnection() });
+        else setDelivery('BLOCKED');
+      }}>停止投入</button>}
       {!finished && task.state !== 'CANCELLING' && <button className="icon-button border" title="取消任务" aria-label="取消任务" disabled={!!busy} onClick={() => action('cancel')}><Square size={15} /></button>}
     </div></div>
     {task.error && <div className="alert-banner"><TriangleAlert size={19} /><div><b>{task.state === 'CLOSED' ? '结束时的阻塞原因' : '当前需要处理'}</b><p>{task.error}</p></div></div>}
@@ -152,7 +165,7 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
     {tab === 'workflow' && <TaskWorkflow key={task.id} task={task} project={project} routes={routes} onChanged={updateDetail} onSelectionSaved={() => setTab('overview')} onNotice={onNotice}
       onEvidence={id => { setEvidenceTarget(id); setTab('evidence'); }} onRequest={id => { setRequestFocus(id); setTab('requests'); }} />}
     {tab === 'overview' && <div className="detail-grid"><div className="detail-main">
-      {task.state === 'CLOSED' && task.outcome === 'PARTIAL' && <PartialDeliveryRecord task={task} />}
+      {task.state === 'CLOSED' && (task.outcome === 'PARTIAL' || task.outcome === 'BLOCKED') && <DeliveryRecord task={task} />}
       <section className="card"><SectionHeading title="协作流程" subtitle={task.modeReason || '各阶段按依赖推进，验证与审查结果单独保存。'} /><div className="pipeline">{stages.length ? stages.map((stage, i) => <div className={`pipeline-step ${stage.state?.toLowerCase() || 'pending'}`} key={stage.id}><div className="stage-rail"><span>{['COMPLETED', 'SUCCEEDED'].includes(stage.state || '') ? <Check size={15} /> : String(i + 1).padStart(2, '0')}</span>{i < stages.length - 1 && <i />}</div><div className="stage-content"><div><h3>{stage.title || stage.id}</h3><Badge state={stage.state || 'PENDING'} /></div><p>{stage.role || 'Agent'}{stage.dependencies?.length ? <><span className="dot-sep">·</span>依赖 {stage.dependencies.join('、')}</> : <><span className="dot-sep">·</span>可独立开始</>}</p></div></div>) : <Empty icon={<GitBranch size={25} />} title="计划准备中" description="核心生成的执行阶段将在这里显示。" />}</div></section>
       <section className="card"><SectionHeading title="完成约定" subtitle="验证和独立审查始终以这份约定为准。" />
         <div className="contract-content">
@@ -206,11 +219,23 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
     {tab === 'context' && <section>{!!task.retrievalSelection?.length && <section aria-label="用户选定的检索资料" className="task-retrieval-selection"><SectionHeading title="用户选定的检索资料" subtitle={`已固定 ${task.retrievalSelection.length} 项。是否进入具体请求，以模型请求记录为准。`} action={<button className="text-button" onClick={() => setTab('requests')}>查看模型请求<ArrowRight size={14} /></button>} /><RetrievalSelectionList items={task.retrievalSelection} /><button type="button" className="text-button" onClick={() => { setDiagnosticFocus(`query:${task.retrievalSelection![0].queryId}`); setTab('retrieval'); }}>查看检索诊断<ArrowRight size={14} /></button></section>}<SectionHeading title="本次执行使用的上下文" subtitle="查看选入的资料、来源与固定版本；项目之间保持知识隔离。" />{task.context?.length ? <div className="context-list">{task.context.map((entry, i) => <article className="card context-card" key={entry.id || i}><div className="inline-meta"><span className="chip">{entry.kind || '上下文'}</span><code>{shortHash(entry.version)}</code></div><p>{entry.content}</p><small>来源 · {entry.source || '核心记录'}</small></article>)}</div> : <section className="card"><Empty icon={<LayersIcon size={27} />} title="上下文清单待生成" description="任务启动时会固定完成约定、代码基线和有效记忆。" /></section>}</section>}
     {tab === 'events' && <section className="card events-card"><SectionHeading title="执行活动" subtitle="展示最近 500 条事件，完整历史保存在核心与交付包中。" action={<input className="small-search" value={eventFilter} onChange={e => setEventFilter(e.target.value)} placeholder="筛选记录…" />} />{events.length ? <div className="event-list">{events.filter(e => `${e.message} ${e.type}`.toLowerCase().includes(eventFilter.toLowerCase())).map(event => <div className="event-row" key={event.id}><time>{formatTime(event.createdAt)}</time><span className="event-type">{event.type}</span><pre>{event.message}</pre><small>#{event.id}</small></div>)}</div> : <Empty icon={<Activity size={28} />} title="等待第一条活动记录" description="所有执行状态变化和工具活动会按顺序保存在这里。" />}</section>}
     {editBudget && canResume && <BudgetDialog task={task} onClose={() => setEditBudget(false)} onSaved={async () => { updateDetail(await api<Task>(`/tasks/${task.id}`)); onNotice('预算已更新，根任务累计用量保留'); }} />}
-    {partialOpen && <PartialDeliveryDialog task={task} connected={connected} onClose={() => setPartialOpen(false)} onSaved={saved => {
+    {pausePrompt && <Modal title="先暂停当前执行" description="需求或前提变化时，建议先暂停。确认任务已暂停后，再选择「停止投入」记录原因和恢复条件。" onClose={() => setPausePrompt(null)}>
+      {pauseChanged && <p className="form-error" role="alert">执行已变化，请返回任务核对当前进度。</p>}
+      <footer>
+        <button className="button secondary" onClick={() => setPausePrompt(null)}>返回任务</button>
+        <button className="button primary" disabled={!!pauseChanged || !connected || !!busy}
+          onClick={() => {
+            if (pausePrompt.connection !== currentConnection()) return;
+            setPausePrompt(null);
+            void action('pause', { expectedTaskExecutionId: pausePrompt.executionId ?? '' });
+          }}>暂停任务</button>
+      </footer>
+    </Modal>}
+    {delivery && <DeliveryDialog task={task} outcome={delivery} connected={connected} onClose={() => setDelivery(null)} onSaved={saved => {
       updateDetail(saved);
-      setPartialOpen(false);
+      setDelivery(null);
       setTab('overview');
-      onNotice('已保存部分交付记录，可导出当前成果');
+      onNotice(saved.outcome === 'BLOCKED' ? '已记录停止原因和恢复条件，可导出当前成果' : '已保存部分交付记录，可导出当前成果');
     }} />}
     {reconcile && <TaskReconciliationDialog task={task} connected={connected} onClose={() => setReconcile(false)} onSaved={async signal => {
       const connection = currentConnection(), id = task.id;

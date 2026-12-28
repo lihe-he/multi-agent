@@ -79,6 +79,7 @@ public class WorkbenchController {
         List<Map<String, Object>> summaries = tasks.stream().map(task -> {
             Map<String, Object> value = taskSnapshot(task);
             value.remove("partialDelivery");
+            value.remove("blockedDelivery");
             value.remove("evidence"); value.remove("context"); value.remove("profileSnapshot"); value.remove("routeSnapshot");
             if (value.containsKey("workflow")) { Map<String, Object> workflow = new java.util.LinkedHashMap<>(map(value, "workflow")); workflow.remove("dsl"); workflow.remove("bindings"); workflow.remove("agentDefinitions"); value.put("workflow", workflow); }
             value.remove("workflowHistory");
@@ -431,6 +432,7 @@ public class WorkbenchController {
         }
         snapshot.put("diffViewProtocolVersion", 1);
         snapshot.put("partialDeliveryProtocolVersion", 1);
+        snapshot.put("blockedDeliveryProtocolVersion", 1);
         snapshot.put("checkpointProtocolVersion", 1);
         snapshot.put("integrationQueueProtocolVersion", 1);
         snapshot.put("terminalProtocolVersion", 1);

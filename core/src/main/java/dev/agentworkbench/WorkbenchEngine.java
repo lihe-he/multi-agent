@@ -269,8 +269,8 @@ public class WorkbenchEngine {
         String state = str(task, "state");
         if (task.containsKey("integrationValidation") && !Set.of("cancel", "reconcile").contains(action))
             throw new ApiException(409, "组合验证只允许取消或核对未知结果，请从仓库整合队列选择要验证的文件");
-        if ("CLOSED".equals(state) && !"partial-delivery".equals(action)) {
-            throw new ApiException(409, "任务已结束。请查看部分交付记录，或另建任务继续。");
+        if ("CLOSED".equals(state) && !Set.of("partial-delivery", "blocked-delivery").contains(action)) {
+            throw new ApiException(409, "任务已结束。请查看原任务的结束记录，或另建任务继续。");
         }
         if (Set.of("approve", "resume").contains(action)) processLedger.requireDispatch();
         if (Set.of("accept", "revalidate", "budget", "mcp-authorization", "execution-authorization", "workspace-selection", "workflow-selection", "workflow-restart").contains(action)) requireExecutionSettled(taskId);
@@ -285,9 +285,12 @@ public class WorkbenchEngine {
                 if (hasUnknownOperation(taskId)) { throw new ApiException(409, "存在结果未知操作，核对前不能继续"); }
                 launch(taskId, "USER_RESUME");
             }
-            case "pause", "cancel" -> { requestStop(taskId, action); if (!controls.containsKey(taskId)) checkpoints.stopBeforeUndo(taskId); }
+            case "pause", "cancel" -> {
+                requestStop(taskId, action, body);
+                if (!controls.containsKey(taskId)) checkpoints.stopBeforeUndo(taskId);
+            }
             case "accept" -> accept(taskId, task);
-            case "partial-delivery" -> closeWithPartialDelivery(taskId, task, body);
+            case "partial-delivery", "blocked-delivery" -> closeWithDelivery(taskId, task, body, "blocked-delivery".equals(action));
             case "reconcile" -> reconcile(taskId, task, body);
             case "budget" -> {
                 requireState(state, Set.of("DRAFT", "PAUSED", "WAITING_INPUT", "FAILED"));
@@ -580,9 +583,17 @@ public class WorkbenchEngine {
     /**
      * 同一锁内发布停止请求与状态，快速回执不能被迟写的待停止状态覆盖。
      */
-    private void requestStop(String taskId, String action) {
+    private void requestStop(String taskId, String action, Map<String, Object> body) {
         synchronized (store) {
-            String state = str(store.get("task", taskId), "state");
+            Map<String, Object> task = store.get("task", taskId);
+            String state = str(task, "state");
+            // 停止投入前的暂停确认只针对用户看到的执行轮次。
+            if ("pause".equals(action) && body.containsKey("expectedTaskExecutionId")) {
+                if (!str(task, "taskExecutionId").equals(body.get("expectedTaskExecutionId"))
+                        || !Set.of("QUEUED", "RUNNING", "WAITING_RESOURCE").contains(state)) {
+                    throw new ApiException(409, "执行已变化，请核对当前任务后再暂停");
+                }
+            }
             languageAnalysis.requestTaskStop(taskId);
             Control control = controls.get(taskId);
             if ((control == null || Set.of("COMPLETED", "CANCELLED", "UNKNOWN").contains(state)) && retainUnsettledAnalysis(taskId)) {
@@ -1924,16 +1935,22 @@ public class WorkbenchEngine {
     /**
      * 用户可以保留受阻任务的现场和证据。只有完整验收才产生验收记录和仓库整合候选。
      */
-    private void closeWithPartialDelivery(String taskId, Map<String, Object> task, Map<String, Object> body) {
-        Map<String, Object> receipt = partialDeliveryInput(body);
+    private void closeWithDelivery(String taskId, Map<String, Object> task, Map<String, Object> body, boolean blocked) {
+        String outcome = blocked ? "BLOCKED" : "PARTIAL";
+        String recordKey = blocked ? "blockedDelivery" : "partialDelivery";
+        Map<String, Object> receipt = deliveryInput(body, blocked);
         if ("CLOSED".equals(task.get("state"))) {
             // 响应丢失时，同一快照上的相同说明只返回原记录。
-            if ("PARTIAL".equals(task.get("outcome")) && map(task, "partialDelivery").entrySet().containsAll(receipt.entrySet())) return;
+            if (outcome.equals(task.get("outcome")) && map(task, recordKey).entrySet().containsAll(receipt.entrySet())) return;
             throw new ApiException(409, "任务已经结束，请核对原交付说明");
         }
-        requireState(str(task, "state"), Set.of("PAUSED", "WAITING_INPUT", "FAILED", "AWAITING_ACCEPTANCE"));
+        // 需求在首次派发前已失效时，可以直接保留计划和停止原因。
+        if (!(blocked && "DRAFT".equals(task.get("state")))) {
+            requireState(str(task, "state"), Set.of("PAUSED", "WAITING_INPUT", "FAILED", "AWAITING_ACCEPTANCE"));
+        }
         if (!receipt.get("sourceState").equals(task.get("state")) || !receipt.get("sourceUpdatedAt").equals(task.get("updatedAt"))
-                || !receipt.get("version").equals(str(task, "version"))) {
+                || !receipt.get("version").equals(str(task, "version"))
+                || blocked && !receipt.get("taskExecutionId").equals(str(task, "taskExecutionId"))) {
             throw new ApiException(409, "任务已变化，请刷新后重新核对现场和交付说明");
         }
         requireExecutionSettled(taskId);
@@ -1960,20 +1977,30 @@ public class WorkbenchEngine {
             }
             receipt.putAll(obj("id", id(), "actor", "USER", "createdAt", now(), "taskExecutionId", str(current, "taskExecutionId")));
             current.put("state", "CLOSED");
-            current.put("outcome", "PARTIAL");
-            current.put("partialDelivery", receipt);
+            current.put("outcome", outcome);
+            current.put(recordKey, receipt);
             current.remove("pendingRepair");
-        }, "PARTIAL_DELIVERY", "用户选择以部分交付结束任务，原现场和证据已保留");
+        }, blocked ? "BLOCKED_DELIVERY" : "PARTIAL_DELIVERY",
+            blocked ? "用户确认停止投入，已记录原因、现有成果和恢复条件" : "用户选择以部分交付结束任务，原现场和证据已保留");
     }
 
-    private Map<String, Object> partialDeliveryInput(Map<String, Object> body) {
+    private Map<String, Object> deliveryInput(Map<String, Object> body, boolean blocked) {
         var fields = List.of("confirmedFacts", "failedAttempts", "openIssues", "artifacts", "resumeConditions");
-        if (body.size() != fields.size() + 3 || !(body.get("expectedState") instanceof String state)
+        int snapshotFields = blocked ? 5 : 3;
+        if (body.size() != fields.size() + snapshotFields || !(body.get("expectedState") instanceof String state)
                 || !(body.get("expectedUpdatedAt") instanceof String updatedAt) || updatedAt.isBlank()
                 || !(body.get("expectedVersion") instanceof String version)) {
             throw new ApiException(400, "请提交当前任务状态、更新时间、文件版本和五项交付说明");
         }
         var receipt = obj("sourceState", state, "sourceUpdatedAt", updatedAt, "version", version);
+        if (blocked) {
+            if (!(body.get("expectedTaskExecutionId") instanceof String executionId) || !(body.get("reason") instanceof String reason)
+                    || !Set.of("GOAL_INVALID", "PREREQUISITE_CHANGED", "APPROACH_INVALID", "NO_NEW_EVIDENCE").contains(reason)) {
+                throw new ApiException(400, "请核对原执行编号并选择停止投入的原因");
+            }
+            receipt.put("taskExecutionId", executionId);
+            receipt.put("reason", reason);
+        }
         for (String key : fields) {
             if (!(body.get(key) instanceof String text) || text.isBlank() || text.length() > 2000
                     || text.indexOf('\0') >= 0 || !StandardCharsets.UTF_8.newEncoder().canEncode(text)) {

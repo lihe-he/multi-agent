@@ -952,6 +952,61 @@ try {
     assert.equal(calls.length, previousCalls);
     assert.equal(git('status', '--porcelain'), '');
   });
+  await check('An invalid goal closes once before dispatch with its plan, stop reason and no model charge', async () => {
+    const draft = { ...definition, title: 'SMOKE invalid goal', goal: definition.goal + '\n计划中的新入口已取消。' };
+    const previousCalls = calls.length;
+    const created = (await request('/tasks', draft, { expected: [200, 201] })).data;
+    const endpoint = '/tasks/' + created.id;
+    const submit = endpoint + '/blocked-delivery';
+    const before = (await request(endpoint)).data;
+    assert.equal(before.state, 'DRAFT');
+    assert.equal(before.blockedDeliveryProtocolVersion, 1);
+    const body = {
+      expectedState: before.state, expectedVersion: '', expectedTaskExecutionId: '', expectedUpdatedAt: before.updatedAt,
+      reason: 'GOAL_INVALID', confirmedFacts: '入口需求已经撤销。', failedAttempts: '尚未执行',
+      openIssues: '是否需要替代入口', artifacts: '任务计划和完成约定', resumeConditions: '确认新的入口和范围。',
+    };
+    await request(submit, body, { authorized: false, expected: 401 });
+    await request(submit, { ...body, reason: 'OTHER' }, { expected: 400 });
+    await request(submit, { ...body, expectedTaskExecutionId: 'another-attempt' }, { expected: 409 });
+    const [first, retry] = await Promise.all([request(submit, body), request(submit, body)]);
+    const closed = (await request(endpoint)).data;
+    assert.equal(closed.state, 'CLOSED');
+    assert.equal(closed.outcome, 'BLOCKED');
+    assert.equal(closed.blockedDelivery.reason, 'GOAL_INVALID');
+    assert.equal(closed.blockedDelivery.sourceState, 'DRAFT');
+    assert.equal(closed.blockedDelivery.taskExecutionId, '');
+    assert.equal(closed.blockedDelivery.sourceUpdatedAt, before.updatedAt);
+    assert.equal(closed.blockedDelivery.resumeConditions, body.resumeConditions);
+    assert.deepEqual(first.data.blockedDelivery, closed.blockedDelivery);
+    assert.deepEqual(retry.data.blockedDelivery, closed.blockedDelivery);
+    assert.deepEqual(closed.budget, before.budget);
+    assert.deepEqual(closed.plan, before.plan);
+    assert.equal(closed.partialDelivery, undefined);
+    assert.equal(closed.acceptanceRecord, undefined);
+    assert.equal(closed.acceptedAt, undefined);
+    const summary = (await request('/state')).data.tasks.find(item => item.id === created.id);
+    assert.equal(summary.outcome, 'BLOCKED');
+    assert.equal(summary.blockedDelivery, undefined);
+    await request(submit, { ...body, reason: 'PREREQUISITE_CHANGED' }, { expected: 409 });
+    await request(endpoint + '/approve', {}, { expected: 409 });
+    await request(endpoint + '/accept', {}, { expected: 409 });
+    const archive = await deliveryArchive(created.id);
+    const json = name => JSON.parse(zipEntry(archive, name).toString('utf8'));
+    const events = zipEntry(archive, 'events.jsonl').toString('utf8').trim().split('\n').map(line => JSON.parse(line));
+    assert.equal(events.filter(event => event.type === 'BLOCKED_DELIVERY').length, 1);
+    assert.equal(json('manifest.json').outcome, 'BLOCKED');
+    assert.deepEqual(json('task.json').blockedDelivery, closed.blockedDelivery);
+    assert.deepEqual(json('model-requests.json'), []);
+    assert.deepEqual(json('task-executions.json'), []);
+    assert.deepEqual(json('repository-integrations.json').candidates, []);
+    assert.equal(zipEntry(archive, 'changes.patch').length, 0);
+    await writeFile(path.join(fixture, 'blocked-delivery.zip'), archive);
+    const replacement = (await request('/tasks', draft, { expected: [200, 201] })).data;
+    assert.notEqual(replacement.id, created.id);
+    assert.equal(replacement.state, 'DRAFT');
+    assert.equal(calls.length, previousCalls);
+  });
   await check('Cancel an in-flight task and keep source intact', async () => {
     const start = calls.length;
     const value = (await request('/tasks', { ...definition, title: `SMOKE cancel ${Date.now()}`, goal: `${definition.goal}\nSMOKE_DELAY` }, { expected: [200, 201] })).data;
@@ -977,6 +1032,11 @@ try {
     }
     assert.ok(delayedCall(), `The delayed model request must actually start before cancellation; task=${value.id}, state=${observed?.state || 'UNOBSERVED'}, error=${observed?.error || ''}`);
     const pending = delayedRequests.find(request => request.callNumber === delayedCall().number);
+    await request(`/tasks/${value.id}/pause`, { expectedTaskExecutionId: 'previous-attempt' }, { expected: 409 });
+    const active = (await request(`/tasks/${value.id}`)).data;
+    assert.ok(active.taskExecutionId);
+    assert.equal(active.state, 'RUNNING');
+    assert.equal(active.userStopRequestId, undefined);
     assert.ok(pending && !pending.releasedAt && !pending.closedAt, 'The exact delayed response must still be held when cancellation is requested');
     const cancellingAt = Date.now();
     cancellationObservations.push({ at: new Date(cancellingAt).toISOString(), taskId: value.id, boundary: 'EXACT_DELAYED_RESPONSE_HELD_BEFORE_CANCEL',

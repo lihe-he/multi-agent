@@ -87,8 +87,8 @@ export default function App() {
     clearTimeout(noticeTimeout.current); setNotice({ message, error, id: Date.now() });
     noticeTimeout.current = setTimeout(() => setNotice(null), error ? 8000 : 4000);
   }, []);
-  async function act(id: string, action: string) {
-    try { await post(`/tasks/${id}/${action}`); await refresh(); notify({ approve: '已确认计划，任务进入调度队列', pause: '已请求暂停，正在核验执行状态', resume: '已请求核验并继续', cancel: '已请求取消，正在停止相关执行', accept: '已记录人工验收' }[action] || '操作已完成'); }
+  async function act(id: string, action: string, body?: { expectedTaskExecutionId: string }) {
+    try { await post(`/tasks/${id}/${action}`, body); await refresh(); notify({ approve: '已确认计划，任务进入调度队列', pause: '已请求暂停，正在核验执行状态', resume: '已请求核验并继续', cancel: '已请求取消，正在停止相关执行', accept: '已记录人工验收' }[action] || '操作已完成'); }
     catch (e) { notify((e as Error).message, true); }
   }
   const selectedProject = state.projects.find(p => p.id === projectId);

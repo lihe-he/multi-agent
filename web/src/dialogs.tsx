@@ -53,7 +53,9 @@ function matchingGoal(tasks: Task[], projectId: string, value: string) {
 function existingTaskHint(task: Task) {
   switch (task.state) {
     case 'FAILED': case 'CANCELLED': return '可查看原记录，也可以重新生成计划。';
-    case 'CLOSED': return '请核对原任务的遗留问题和恢复条件，也可以重新生成计划。';
+    case 'CLOSED': return task.outcome === 'BLOCKED'
+      ? '请核对原任务的停止原因和恢复条件，确认需求有效后再生成计划。'
+      : '请核对原任务的遗留问题和恢复条件，也可以重新生成计划。';
     case 'UNKNOWN': return '请先核对原任务的执行结果。';
     case 'AWAITING_ACCEPTANCE': return '请查看原任务的验证与审查结果，确认是否验收。';
     case 'COMPLETED': return task.acceptedAt?.trim() ? '原任务已验收，请核对成果是否可复用。' : '请查看原任务的完成记录。';

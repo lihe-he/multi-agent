@@ -87,6 +87,145 @@ const partialNotes = {
 const deliveryLabels = ['已确认事实', '失败尝试', '未解决问题', '现有成果', '恢复条件'];
 
 for (const width of [1440, 430]) {
+  test('需求失效时建议停止投入，保留草稿和恢复条件 ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 840 });
+    const { actions, task, details } = await fixture(page, 'DRAFT');
+    const snapshot = { blockedDeliveryProtocolVersion: 1, updatedAt: '2026-12-28T11:22:35Z', version: '', taskExecutionId: '' };
+    Object.assign(task, snapshot);
+    Object.assign(details, snapshot);
+    await page.route('**/api/tasks/task-fixture/blocked-delivery', async route => {
+      const body = route.request().postDataJSON();
+      actions.push({ action: 'blocked-delivery', body });
+      const closed = {
+        state: 'CLOSED', outcome: 'BLOCKED', updatedAt: '2026-12-28T11:26:40Z',
+        blockedDelivery: { ...body, id: 'blocked-id', actor: 'USER', sourceState: 'DRAFT', version: '',
+          sourceUpdatedAt: snapshot.updatedAt, taskExecutionId: '', createdAt: '2026-12-28T11:26:40Z' },
+      };
+      Object.assign(task, closed);
+      Object.assign(details, closed);
+      await route.fulfill({ json: details });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: new RegExp(task.title) }).click();
+    await page.getByRole('button', { name: '停止投入', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '停止投入并保留现场' });
+    const submit = dialog.getByRole('button', { name: '保存并结束任务' });
+    await expect(submit).toBeDisabled();
+    await dialog.getByLabel('停止原因').selectOption('GOAL_INVALID');
+    await expect(dialog).toContainText('建议停止原计划');
+    await dialog.getByLabel('已确认事实').fill('计价功能已下线');
+    await dialog.getByLabel('未解决问题').fill('确认未来是否重开');
+    await dialog.getByLabel('恢复条件').fill('取得新的计价规则');
+    expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    await submit.click();
+    await expect(dialog).toBeHidden();
+    const record = page.getByRole('region', { name: '停止投入记录' });
+    await expect(record).toContainText('需求已失效');
+    await expect(record).toContainText('取得新的计价规则');
+    await expect(page.getByRole('button', { name: /^(确认并执行|部分交付|验收交付|取消任务|停止投入)$/ })).toHaveCount(0);
+    expect(actions).toEqual([{ action: 'blocked-delivery', body: { reason: 'GOAL_INVALID', expectedState: 'DRAFT',
+      expectedVersion: '', expectedUpdatedAt: snapshot.updatedAt, expectedTaskExecutionId: '', confirmedFacts: '计价功能已下线',
+      failedAttempts: '尚未执行', openIssues: '确认未来是否重开', artifacts: '任务计划和完成约定', resumeConditions: '取得新的计价规则' } }]);
+    await page.reload();
+    await expect(page.locator('.stat-card').filter({ hasText: '已验收交付' }).locator('strong')).toHaveText('00');
+    await expect(page.getByRole('row').filter({ hasText: task.title })).toContainText('已停止投入');
+    await page.getByRole('button', { name: '新建任务', exact: true }).click();
+    const create = page.getByRole('dialog', { name: '创建研发任务' });
+    await create.getByLabel('你希望完成什么？').fill(task.goal);
+    await expect(create.getByRole('region', { name: '相同目标任务' })).toContainText('停止原因');
+    await expect(create.getByRole('button', { name: '生成任务计划' })).toBeEnabled();
+  });
+}
+
+test('停止投入时保留原执行和说明，拒绝原因不一致的回执', async ({ page }) => {
+  const { task, details } = await fixture(page, 'WAITING_INPUT');
+  const snapshot = { blockedDeliveryProtocolVersion: 1, partialDeliveryProtocolVersion: 1, taskExecutionId: 'execution-2',
+    version: 'version-2', updatedAt: '2026-12-28T11:22:35Z' };
+  Object.assign(task, snapshot);
+  Object.assign(details, snapshot);
+  const requests: unknown[] = [];
+  await page.route('**/api/tasks/task-fixture/blocked-delivery', route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: {
+      ...details, state: 'CLOSED', outcome: 'BLOCKED', updatedAt: '2026-12-28T11:26:40Z',
+      blockedDelivery: { ...partialNotes, reason: 'GOAL_INVALID', id: 'blocked-id', actor: 'USER', sourceState: 'WAITING_INPUT',
+        version: snapshot.version, taskExecutionId: snapshot.taskExecutionId, sourceUpdatedAt: snapshot.updatedAt, createdAt: '2026-12-28T11:26:40Z' },
+    } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: new RegExp(task.title) }).click();
+  await page.getByRole('button', { name: '停止投入', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '停止投入并保留现场' });
+  for (const [index, text] of Object.values(partialNotes).entries()) await dialog.getByLabel(deliveryLabels[index]).fill(text);
+  const submit = dialog.getByRole('button', { name: '保存并结束任务' });
+  await expect(submit).toBeDisabled();
+  await dialog.getByLabel('停止原因').selectOption('NO_NEW_EVIDENCE');
+  await expect(dialog).toContainText('建议停止重复尝试');
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText('交付回执与原任务不符');
+  await expect(dialog.getByLabel('已确认事实')).toHaveValue(partialNotes.confirmedFacts);
+  expect(requests).toEqual([{ ...partialNotes, reason: 'NO_NEW_EVIDENCE', expectedState: 'WAITING_INPUT',
+    expectedTaskExecutionId: snapshot.taskExecutionId, expectedUpdatedAt: snapshot.updatedAt, expectedVersion: snapshot.version }]);
+  Object.assign(details, { taskExecutionId: 'execution-3' });
+  await expect(dialog).toContainText('任务已变化');
+  await expect(submit).toBeDisabled();
+});
+
+test('停止投入先核对执行轮次，暂停后由用户决定是否保存', async ({ page }) => {
+  const { task, details, actions } = await fixture(page, 'RUNNING');
+  const snapshot = { blockedDeliveryProtocolVersion: 1, taskExecutionId: 'attempt-1', updatedAt: '2026-12-28T11:22:35Z' };
+  Object.assign(task, snapshot);
+  Object.assign(details, snapshot);
+  await page.route('**/api/tasks/task-fixture/pause', route => {
+    actions.push({ action: 'pause', body: route.request().postDataJSON() });
+    const paused = { state: 'PAUSED', taskExecutionId: 'attempt-2', updatedAt: '2026-12-28T11:24:35Z' };
+    Object.assign(task, paused);
+    Object.assign(details, paused);
+    return route.fulfill({ json: details });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: new RegExp(task.title) }).click();
+  const stop = page.getByRole('button', { name: '停止投入', exact: true });
+  const prompt = page.getByRole('dialog', { name: '先暂停当前执行' });
+  const pause = prompt.getByRole('button', { name: '暂停任务' });
+  await stop.click();
+  await expect(pause).toBeEnabled();
+  Object.assign(details, { taskExecutionId: 'attempt-2', updatedAt: '2026-12-28T11:23:35Z' });
+  await expect(pause).toBeDisabled();
+  await expect(prompt.getByRole('alert')).toContainText('执行已变化');
+  await prompt.getByRole('button', { name: '返回任务' }).click();
+  await stop.click();
+  await pause.click();
+  await expect(page.getByRole('button', { name: '核验并继续', exact: true })).toBeVisible();
+  await stop.click();
+  const dialog = page.getByRole('dialog', { name: '停止投入并保留现场' });
+  await dialog.getByLabel('停止原因').selectOption('PREREQUISITE_CHANGED');
+  await expect(dialog).toContainText('确认替代条件');
+  await dialog.getByLabel('停止原因').selectOption('APPROACH_INVALID');
+  await expect(dialog).toContainText('停止当前方案');
+  await dialog.getByRole('button', { name: '返回任务' }).click();
+  expect(actions).toEqual([{ action: 'pause', body: { expectedTaskExecutionId: 'attempt-2' } }]);
+});
+
+test('停止投入先提示暂停，运行中不可直接结束，旧核心沿用原协议', async ({ page }) => {
+  const { task, details, actions } = await fixture(page, 'RUNNING');
+  const snapshot = { blockedDeliveryProtocolVersion: 1, updatedAt: '2026-12-28T11:22:35Z' };
+  Object.assign(task, snapshot);
+  Object.assign(details, snapshot);
+  await page.goto('/');
+  await page.getByRole('button', { name: new RegExp(task.title) }).click();
+  await page.getByRole('button', { name: '停止投入', exact: true }).click();
+  const prompt = page.getByRole('dialog', { name: '先暂停当前执行' });
+  await expect(prompt).toContainText('确认任务已暂停');
+  await expect(prompt.getByRole('button', { name: '保存并结束任务' })).toHaveCount(0);
+  await prompt.getByRole('button', { name: '返回任务' }).click();
+  Object.assign(details, { state: 'PAUSED', updatedAt: '2026-12-28T11:23:35Z', blockedDeliveryProtocolVersion: undefined, partialDeliveryProtocolVersion: 1 });
+  await expect(page.getByRole('button', { name: '部分交付', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '停止投入', exact: true })).toHaveCount(0);
+  expect(actions).toEqual([]);
+});
+
+for (const width of [1440, 430]) {
   test('部分交付保留说明并从验收统计中排除 ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 840 });
     const { actions, task, details, tasks } = await fixture(page, 'WAITING_INPUT');

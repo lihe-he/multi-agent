@@ -131,6 +131,113 @@ class WorkbenchEngineTest {
             "artifacts", "保留工作区和原始测试记录", "resumeConditions", "明确边界后重跑");
     }
 
+    private Map<String, Object> blockedDelivery(Map<String, Object> snapshot, String reason) {
+        var body = partialDelivery(snapshot);
+        body.put("reason", reason);
+        body.put("expectedTaskExecutionId", str(snapshot, "taskExecutionId"));
+        return body;
+    }
+
+    @ParameterizedTest
+    @CsvSource({"DRAFT,GOAL_INVALID", "WAITING_INPUT,PREREQUISITE_CHANGED", "FAILED,APPROACH_INVALID", "PAUSED,NO_NEW_EVIDENCE"})
+    void blockedDeliveryRetainsReasonWithoutStartingOrAccepting(String state, String reason) {
+        String taskId = str(task(12, 2), "id");
+        var snapshot = store.editTask(taskId, value -> value.put("state", state), null, "");
+        var body = blockedDelivery(snapshot, reason);
+        long cursor = store.latestEvent();
+        var closed = engine.action(taskId, "blocked-delivery", body);
+        assertEquals("CLOSED", closed.get("state"));
+        assertEquals("BLOCKED", closed.get("outcome"));
+        assertEquals(snapshot.get("budget"), closed.get("budget"));
+        assertEquals(snapshot.get("plan"), closed.get("plan"));
+        assertEquals(reason, map(closed, "blockedDelivery").get("reason"));
+        assertEquals(state, map(closed, "blockedDelivery").get("sourceState"));
+        assertFalse(closed.containsKey("partialDelivery"));
+        assertFalse(closed.containsKey("acceptedAt"));
+        assertEquals(closed, engine.action(taskId, "blocked-delivery", body));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", partialDelivery(snapshot))).status());
+        for (String action : List.of("accept", "resume", "approve", "pause", "cancel")) {
+            assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, action, obj())).status());
+        }
+        assertTrue(store.taskDispatchRecords("taskExecution", taskId).isEmpty());
+        assertTrue(store.list("repositoryIntegrationCandidate").isEmpty());
+        var events = objects(store.events(taskId, cursor, 10).get("events"));
+        assertEquals(List.of("BLOCKED_DELIVERY"), events.stream().map(event -> event.get("type")).toList());
+        assertNotEquals(taskId, task(12, 2).get("id"));
+    }
+
+    @Test
+    void blockedDeliveryPauseOnlyAffectsTheDisplayedExecution() {
+        String taskId = str(task(12, 2), "id");
+        var snapshot = store.editTask(taskId, value -> {
+            value.put("state", "RUNNING");
+            value.put("taskExecutionId", "current");
+        }, null, "");
+        var stale = obj("expectedTaskExecutionId", "previous");
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "pause", stale)).status());
+        assertEquals(snapshot, store.get("task", taskId));
+        var current = obj("expectedTaskExecutionId", "current");
+        var paused = engine.action(taskId, "pause", current);
+        assertEquals("PAUSED", paused.get("state"));
+        assertFalse(paused.containsKey("blockedDelivery"));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "pause", current)).status());
+        assertEquals(paused, store.get("task", taskId));
+    }
+
+    @Test
+    void blockedDeliveryRequiresOriginalAttemptAndPreservesTheReviewedVersion() throws Exception {
+        String taskId = str(task(12, 2), "id");
+        engine.action(taskId, "approve", obj());
+        var ready = await(taskId, Set.of("AWAITING_ACCEPTANCE"));
+        var body = blockedDelivery(ready, "GOAL_INVALID");
+        body.put("expectedTaskExecutionId", id());
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "blocked-delivery", body)).status());
+        body.put("expectedTaskExecutionId", ready.get("taskExecutionId"));
+        version.set("changed");
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "blocked-delivery", body)).status());
+        assertEquals(ready, store.get("task", taskId));
+        version.set(str(ready, "version"));
+        var closed = engine.action(taskId, "blocked-delivery", body);
+        assertEquals(ready.get("taskExecutionId"), map(closed, "blockedDelivery").get("taskExecutionId"));
+        for (String key : List.of("evidence", "verification", "review", "budget", "version", "workspace")) {
+            assertEquals(ready.get(key), closed.get(key), key);
+        }
+        body.put("reason", "APPROACH_INVALID");
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "blocked-delivery", body)).status());
+        body.put("reason", "GOAL_INVALID");
+        body.put("expectedTaskExecutionId", id());
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "blocked-delivery", body)).status());
+        assertEquals(closed, store.get("task", taskId));
+    }
+
+    @Test
+    void blockedDeliveryRejectsIncompleteInputAndUnsettledEffects() {
+        String taskId = str(task(12, 2), "id");
+        var task = store.get("task", taskId);
+        var body = blockedDelivery(task, "GOAL_INVALID");
+        for (String key : body.keySet()) {
+            var incomplete = new LinkedHashMap<>(body);
+            incomplete.remove(key);
+            assertEquals(400, assertThrows(ApiException.class, () -> engine.action(taskId, "blocked-delivery", incomplete)).status(), key);
+        }
+        var unknown = blockedDelivery(task, "ACCEPTED");
+        assertEquals(400, assertThrows(ApiException.class, () -> engine.action(taskId, "blocked-delivery", unknown)).status());
+        assertEquals(400, assertThrows(ApiException.class, () -> engine.action(taskId, "partial-delivery", body)).status());
+        store.put("dispatchAction", obj("id", id(), "taskId", taskId, "state", "PENDING"));
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "blocked-delivery", body)).status());
+        assertEquals(task, store.get("task", taskId));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"QUEUED", "RUNNING", "WAITING_RESOURCE", "PAUSING", "CANCELLING", "UNKNOWN", "COMPLETED", "CANCELLED"})
+    void blockedDeliveryNeverStopsAnActiveOrAcceptedTask(String state) {
+        String taskId = str(task(12, 2), "id");
+        var before = store.editTask(taskId, value -> value.put("state", state), null, "");
+        var body = blockedDelivery(before, "GOAL_INVALID");
+        assertEquals(409, assertThrows(ApiException.class, () -> engine.action(taskId, "blocked-delivery", body)).status());
+        assertEquals(before, store.get("task", taskId));
+    }
+
     @Test
     void partialDeliveryKeepsEvidenceWithoutAcceptingOrDispatchingAgain() throws Exception {
         String taskId = str(task(12, 2), "id");

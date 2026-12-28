@@ -1,0 +1,697 @@
+{
+  "version": "0.2.0-alpha.105",
+  "sourceBase": "986637f3623b6274248d8abc5609b6d97f4a7e13",
+  "recordedAt": "2026-12-28T13:32:48.212127+00:00",
+  "milestoneAcceptance": false,
+  "versionCheck": "node tools/verify-version.mjs",
+  "verification": {
+    "javaInputCount": 393,
+    "java": {
+      "linux": {
+        "scope": "Linux x86_64, offline clean verify with required sandbox",
+        "tests": 2674,
+        "passed": 2644,
+        "skipped": 30,
+        "failures": 0,
+        "errors": 0,
+        "suiteCount": 168,
+        "jarSha256": "ad4d2c7ae9e64ce5f9236ab34fb241f28b5954101473bfd5a67908d9940032a4",
+        "logSha256": "e9071f1eaa09bd38c56f91b7f6a6893caadd6a37ab5d0d85198833a721111143",
+        "checkedClasses": 508,
+        "focusedSuites": {
+          "DailyScheduleTimeTest": {
+            "tests": 2,
+            "skipped": 0
+          },
+          "ExecutionStoreTest": {
+            "tests": 6,
+            "skipped": 0
+          },
+          "RepositoryIntegrationQueueTest": {
+            "tests": 48,
+            "skipped": 0
+          },
+          "SessionStoreTest": {
+            "tests": 13,
+            "skipped": 0
+          },
+          "TaskDispatchQueueTest": {
+            "tests": 28,
+            "skipped": 0
+          },
+          "TaskRetrievalSelectionsTest": {
+            "tests": 5,
+            "skipped": 0
+          },
+          "TeamExecutionTest": {
+            "tests": 17,
+            "skipped": 0
+          },
+          "WorkbenchCatalogTest": {
+            "tests": 7,
+            "skipped": 0
+          },
+          "WorkbenchEngineTest": {
+            "tests": 208,
+            "skipped": 0
+          },
+          "WorkbenchVersionTest": {
+            "tests": 1,
+            "skipped": 0
+          },
+          "WorkflowExecutionTest": {
+            "tests": 20,
+            "skipped": 0
+          }
+        },
+        "sandboxPassed": 25,
+        "archiveReceiptSha256": "d9ae4ee5e24a1e9fea87396bdd16b1c1ebfdf8763938b2ed31d1c19f407385f7",
+        "inputManifestSha256": "6cab5e4740e9133d43719d41f3c9572ab850ab443abc49eb9432020b60432c7b"
+      },
+      "win32": {
+        "scope": "Windows Java 21, clean build and packaging using -Dtest selection",
+        "tests": 102,
+        "passed": 102,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "suiteCount": 7,
+        "jarSha256": "f6e1e4166d165d59afec555e16ccbe1989c8a2c69b0a198eeae2ae20813660d4",
+        "logSha256": "32dd9e7575bc2f35edc349cef106579f3f4b93ca83b06868ede3283fb994ee4a",
+        "checkedClasses": 508,
+        "focusedSuites": {
+          "ExecutionStoreTest": {
+            "tests": 6,
+            "skipped": 0
+          },
+          "SessionStoreTest": {
+            "tests": 13,
+            "skipped": 0
+          },
+          "TaskDispatchQueueTest": {
+            "tests": 28,
+            "skipped": 0
+          },
+          "TaskRetrievalSelectionsTest": {
+            "tests": 5,
+            "skipped": 0
+          },
+          "WorkbenchCatalogTest": {
+            "tests": 7,
+            "skipped": 0
+          },
+          "WorkbenchEngineTest": {
+            "tests": 42,
+            "skipped": 0
+          },
+          "WorkbenchVersionTest": {
+            "tests": 1,
+            "skipped": 0
+          }
+        },
+        "selection": "WorkbenchEngineTest#partialDelivery*+blockedDelivery*,WorkbenchCatalogTest,ExecutionStoreTest,WorkbenchVersionTest,SessionStoreTest,TaskRetrievalSelectionsTest,TaskDispatchQueueTest",
+        "inputManifestSha256": "586886e2383de55e40cd3a556ec628b7ed15a0a41d302a4089be998310d092e2"
+      }
+    },
+    "crossPlatformArchive": {
+      "entries": 704,
+      "classesCompared": 508,
+      "onlyDifference": "META-INF/maven/dev.agentworkbench/agent-workbench-core/pom.properties"
+    },
+    "windowsExtended": {
+      "passed": 316,
+      "skipped": 0,
+      "includesSelectedSuite": true,
+      "jarEntriesCompared": 704,
+      "contentIdentical": true,
+      "testsBySuite": {
+        "ExecutionStoreTest": 6,
+        "RepositoryIntegrationQueueTest": 48,
+        "SessionStoreTest": 13,
+        "TaskDispatchQueueTest": 28,
+        "TaskRetrievalSelectionsTest": 5,
+        "WorkbenchCatalogTest": 7,
+        "WorkbenchEngineTest": 208,
+        "WorkbenchVersionTest": 1
+      },
+      "jarSha256": "e7df7cb1167767123a227ec120e60076456204a6685389510cd7e606bbf9671c",
+      "logSha256": "85221601fb7cace0a2f2e5beb69c6ab1b2c4c0a7807d3c6bdb9f4b9225286bd5"
+    },
+    "productionWeb": {
+      "command": "npm --prefix web run build + node tools/web-ui-smoke.mjs",
+      "platform": "win32",
+      "browserChannel": "msedge",
+      "stats": {
+        "startTime": "2026-12-28T12:26:03.457Z",
+        "duration": 1067394.35,
+        "expected": 884,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "receiptSha256": "7b9cae8ed5be7a768827d71e5829d76f0ec6af85c7567d0396371570aced4e66",
+      "testAndSourceCount": 169,
+      "assets": 49,
+      "assetManifestSha256": "889a8832b4678aab09319ff75af3fd3c4bec86eb989d03dba0d62cc5209d3556",
+      "historicalImagesPreserved": 46
+    },
+    "protocol": {
+      "command": "node tools/ci-smoke.mjs",
+      "scope": "Deterministic model protocol, local HTTP and independent Worker",
+      "linux": {
+        "version": "0.2.0-alpha.105",
+        "jarSha256": "ad4d2c7ae9e64ce5f9236ab34fb241f28b5954101473bfd5a67908d9940032a4",
+        "exitCode": 0,
+        "reportSha256": "d2e5075b5ea33adef9f3e86ba78fe1356879fc87e79e54d6a7ec18f541d5ecef",
+        "lifecycleSha256": "36de7f292734071126b8299d7a9f3a4818e6aa20ec22bd6bc3c88eb9e64b3dde",
+        "passed": 45,
+        "status": "passed",
+        "modelCalls": 80,
+        "cancel": {
+          "state": "CANCELLED",
+          "originalRequestHeld": true,
+          "elapsedMs": 376,
+          "preparationMs": 429,
+          "preparationLimitMs": 120000,
+          "followupRequests": 0
+        },
+        "frozenInputCount": 697,
+        "manifestSha256": "f671d9f5f1ddd5be1577a40b96d12b933f1e3225678d85718419fbe2cdc7bbb0",
+        "blockedDelivery": {
+          "httpSubmissions": 2,
+          "createdReceipts": 1,
+          "newModelCalls": 0,
+          "newTaskExecutions": 0,
+          "candidates": 0,
+          "retainedPlan": true,
+          "closedOutcome": "BLOCKED",
+          "reason": "GOAL_INVALID",
+          "rejectReasonReplacement": 409,
+          "rejectAccept": 409,
+          "rejectApprove": 409,
+          "rejectStalePause": 409,
+          "verifiedLiveAttemptUnchanged": true,
+          "replacementPlan": "DRAFT",
+          "checks": [
+            "An invalid goal closes once before dispatch with its plan, stop reason and no model charge",
+            "Cancel an in-flight task and keep source intact"
+          ]
+        }
+      },
+      "win32": {
+        "version": "0.2.0-alpha.105",
+        "jarSha256": "f6e1e4166d165d59afec555e16ccbe1989c8a2c69b0a198eeae2ae20813660d4",
+        "exitCode": 0,
+        "reportSha256": "35d52ad26ef2dd1ca48beb52a64d7d76c2b350b442d33e7306d84c614587213b",
+        "lifecycleSha256": "a4dc8f094782720e94e898c5f5a6616caa8c1f1da9319fd044a2f8568c404440",
+        "passed": 45,
+        "status": "passed",
+        "modelCalls": 80,
+        "cancel": {
+          "state": "CANCELLED",
+          "originalRequestHeld": true,
+          "elapsedMs": 666,
+          "preparationMs": 24417,
+          "preparationLimitMs": 240000,
+          "followupRequests": 0
+        },
+        "frozenInputCount": 697,
+        "manifestSha256": "3342769d629ec6b10ce2d63cc298c33184203c664f08f18ee029dfede70abd26",
+        "blockedDelivery": {
+          "httpSubmissions": 2,
+          "createdReceipts": 1,
+          "newModelCalls": 0,
+          "newTaskExecutions": 0,
+          "candidates": 0,
+          "retainedPlan": true,
+          "closedOutcome": "BLOCKED",
+          "reason": "GOAL_INVALID",
+          "rejectReasonReplacement": 409,
+          "rejectAccept": 409,
+          "rejectApprove": 409,
+          "rejectStalePause": 409,
+          "verifiedLiveAttemptUnchanged": true,
+          "replacementPlan": "DRAFT",
+          "checks": [
+            "An invalid goal closes once before dispatch with its plan, stop reason and no model charge",
+            "Cancel an in-flight task and keep source intact"
+          ]
+        }
+      },
+      "sourceSha256": "d6dcd2ed6f482ba8bfccac4c4fb455c9f2c547921f86b9628cbfd3e29ad54a5e"
+    },
+    "fileVersions": {
+      "command": "node tools/file-version-smoke.mjs",
+      "scope": "Original local Jar and independent Worker with deterministic HTTP responses",
+      "linux": {
+        "passed": 11,
+        "modelRequests": 30,
+        "jarSha256": "ad4d2c7ae9e64ce5f9236ab34fb241f28b5954101473bfd5a67908d9940032a4",
+        "sourceSha256": "85e35bd61cb51af4d4139a9e1a90ca1846de7d1fea125c837b60bd8bdb676d42",
+        "reportSha256": "af46bb81252a42cfc80b679a5a8450290fb911ca41a89151580ecb6355316081",
+        "verifiedStopped": 248,
+        "individuallyRechecked": 0,
+        "stopScope": "OBSERVED_ONLY",
+        "exports": {
+          "CLONE": {
+            "archiveSha256": "65950be87201f96df8c316cdcd13e1efa92256e40d0ccc1482b1962b9435c76b",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 92
+          },
+          "WORKTREE": {
+            "archiveSha256": "31887403f8be51e66010a0076fdb98734714286e44af6d73d732ef9aaccc1889",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 201
+          },
+          "unresolved": {
+            "archiveSha256": "8249f331ff7c644745d8444e9e18cf5fd8f722d7fce1092c090427f03e91dab5",
+            "fileOperations": 2,
+            "state": "WAITING_INPUT",
+            "processObservations": 249
+          }
+        }
+      },
+      "win32": {
+        "passed": 11,
+        "modelRequests": 30,
+        "jarSha256": "f6e1e4166d165d59afec555e16ccbe1989c8a2c69b0a198eeae2ae20813660d4",
+        "sourceSha256": "85e35bd61cb51af4d4139a9e1a90ca1846de7d1fea125c837b60bd8bdb676d42",
+        "reportSha256": "878c3be22283cf40f068ef0a3c769782fcd37bd748ded45fcd8afa0b9fd1ccfe",
+        "verifiedStopped": 618,
+        "individuallyRechecked": 0,
+        "stopScope": "OBSERVED_ONLY",
+        "exports": {
+          "CLONE": {
+            "archiveSha256": "ba2b6b2d2358ada70167b18889539ab0e1d331c9a021f0b1e4aa1d6ce7598609",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 233
+          },
+          "WORKTREE": {
+            "archiveSha256": "1657a8e5496ba262149131305c1ea5d134842eff33094cc51e82e54ed7f23f96",
+            "fileOperations": 131,
+            "state": "AWAITING_ACCEPTANCE",
+            "processObservations": 500
+          },
+          "unresolved": {
+            "archiveSha256": "3abbf7ca38cc5055de7e3382556b179faf3b2a0d007dc0b054da313a717e9c31",
+            "fileOperations": 2,
+            "state": "WAITING_INPUT",
+            "processObservations": 618
+          }
+        }
+      }
+    },
+    "standaloneLinux": {
+      "command": "xvfb-run -a node tools/standalone-smoke.mjs",
+      "receiptSha256": "6f76320381e1d76f395589b68ac4379054453fffea19da827b6d11bc479e2eb3",
+      "naturalExit": true,
+      "successfulChildren": 2,
+      "adoptedChildren": 1,
+      "readerWaitConfirmed": true,
+      "agentRunActivityThroughProxy": true,
+      "parentWaitReleasesModelCapacity": true,
+      "parentWaitBeforeChildFinalResponse": true,
+      "teamDependencyAdoptionThroughProxy": true,
+      "sessionClosePreservesRunningTask": true,
+      "desktopExitPreservesCore": true,
+      "clientExitPreservesRunningTask": true,
+      "desktopUsesExistingCoreWithoutJava": true,
+      "mcpActualChildSourceThroughProxy": true,
+      "driverSha256": "e0196b14d72ced783c83f0189d8f6b94de6cabdf80659ccf0bbb1989f9d63cb8",
+      "teamFixtureSha256": "7a407cacbee63c7d3cf126822218aa44014f1ec01d28b712eec1b765cb0a572e",
+      "jarSha256": "ad4d2c7ae9e64ce5f9236ab34fb241f28b5954101473bfd5a67908d9940032a4",
+      "teamRootCalls": 19,
+      "workerReceiptsVerified": 13,
+      "workerDeployment": "LOCAL_PROCESS",
+      "status": "passed"
+    },
+    "previewLinux": {
+      "checks": 10,
+      "operations": 27,
+      "launches": 3,
+      "originalsStopped": true,
+      "receiptSha256": "735c5d2602f63f39a772558d8ee4f2c53b225ad0fb797195a12ea8376dff8750"
+    },
+    "repositoryIntegration": {
+      "command": "node tools/repository-integration-smoke.mjs",
+      "scriptSha256": "b10a08f95af085786aa2fceb6c0e0d02f06eb38a086eb94a6970aca2f03759e6",
+      "scenario": "Actual Workers and original Git clone/worktree, frozen production Web and Jar, deterministic local HTTP model responses.",
+      "semanticWarningsByValidation": [
+        [
+          "SQL_MIGRATION_REWRITTEN",
+          "SQL_TABLE_DROPPED",
+          "SQL_CONSTRAINT_ADDED",
+          "SQL_CONSTRAINT_ADDED",
+          "OPENAPI_REQUEST_SCHEMA_CHANGED",
+          "OPENAPI_RESPONSE_SCHEMA_CHANGED",
+          "OPENAPI_REQUEST_LIMIT_TIGHTENED",
+          "OPENAPI_RESPONSE_LIMIT_RELAXED",
+          "ENUM_VALUES_REMOVED"
+        ],
+        [
+          "CONFIG_TYPE_CHANGED"
+        ],
+        [
+          "CONFIG_KEY_REMOVED"
+        ],
+        [
+          "SQL_MIGRATION_REWRITTEN",
+          "SQL_TABLE_DROPPED",
+          "SQL_CONSTRAINT_ADDED",
+          "SQL_CONSTRAINT_ADDED",
+          "OPENAPI_REQUEST_SCHEMA_CHANGED",
+          "OPENAPI_RESPONSE_SCHEMA_CHANGED",
+          "OPENAPI_REQUEST_LIMIT_TIGHTENED",
+          "OPENAPI_RESPONSE_LIMIT_RELAXED",
+          "ENUM_VALUES_REMOVED"
+        ]
+      ],
+      "linux": {
+        "recordedAt": "2026-12-28T12:45:29.938Z",
+        "resultSha256": "bd911284923f160c7e44c43340cdff8125471b30d05d8764ef13a1a2e6ef654b",
+        "jarSha256": "ad4d2c7ae9e64ce5f9236ab34fb241f28b5954101473bfd5a67908d9940032a4",
+        "checks": 13,
+        "modelCalls": 36,
+        "sourceCount": 315,
+        "sourceManifestSha256": "a6891048c7c0002ebe882f715b077148c1ebcc32fa47b3c6358c21208d90c811",
+        "servedAssets": 19,
+        "originalIdentitiesStopped": 824,
+        "descendantsAbsentWithoutBirth": 3,
+        "partialSqlSha256": "f0915f703668e0b2b6aa614cf489d6e0ffe2cc07749e54c85d89639f59003a73",
+        "partialDigest": "5a4b80fe60b10fa8ccf03e5dad27880ca05c039ae01e8f68081008d7f1454f0e",
+        "approvedInWriteOrder": [
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "1389c5adfe82a11c4dd78c6bcb472eb99963e8c023608cc1eccd3f4bf1b02666",
+            "version": "9a31c272272fce182171b8a90b8d55e74a10598817090a54e9e1874f015fae47"
+          },
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "75fd69b2813268a730e36447c7530adbd4ffc669d5709f5f23728ab03b87eb70",
+            "version": "438ea1542b035c6405c80795693f2d4cbb0d32780c3f0d601e8571e3f61fb412"
+          },
+          {
+            "paths": [
+              "db/migration/V2__orders.sql",
+              "openapi.json"
+            ],
+            "selectionDigest": "7461ecf4aea65b04352143f46fb5a22704f765fbc4c13971aec1a4dd0477a402",
+            "version": "be62e9b2d2182e612bf1ff220d7d714ba8e0197db10a5812cb48f1c9ef9c9234"
+          }
+        ],
+        "archives": {
+          "CLONE-before-restart-delivery": "603109ca3e83a9c04eecc2c63605b498b1183a9746096a7371e8c8f9c5b79764",
+          "CLONE-after-restart-delivery": "c0e4a66cc6f5a8817ca4e77b01e231ee47e823ea11ffe5baf36d5ebbed10de87",
+          "WORKTREE-before-restart-delivery": "6650d9cffe9e71cd1232dbaed318702348e08ee16e494cbf4eb180deec52e48a",
+          "WORKTREE-after-restart-delivery": "323de8273c3ac03a1edb4cbe790342654cdcf206b0a7d2595ec2436c530eddd0"
+        },
+        "inconclusiveIdentitiesConfirmedOnRecheck": 0,
+        "openApi": {
+          "beforeSha256": "ec29d3e9a9dc4c1faf7b8dbd71a301f788e2ff70017a58ad87033f0810203f7b",
+          "partialSha256": "9826532b4552fe96189e53c2c262639d716e5c91d1b13da12760569a432d6243",
+          "fullSha256": "03901927fc8a8b3731006a8b7320202963b516ee566f373178903e7f12a1866a",
+          "partialWarnings": [
+            "OPENAPI_REQUEST_LIMIT_TIGHTENED"
+          ],
+          "fullDigestOnPartialRequest": 409,
+          "archivedWarningsMatch": true,
+          "previewSha256": "4a47e6717994ac710bdf84a732db710910b20cda12309ee1134bc52114fe2c1e"
+        }
+      },
+      "win32": {
+        "recordedAt": "2026-12-28T13:30:38.478Z",
+        "resultSha256": "ca566b53e34a32c2204ab59f478c2d9d626782ef889627849fe0e4ff1ba228bf",
+        "jarSha256": "f6e1e4166d165d59afec555e16ccbe1989c8a2c69b0a198eeae2ae20813660d4",
+        "checks": 13,
+        "modelCalls": 36,
+        "sourceCount": 315,
+        "sourceManifestSha256": "a6891048c7c0002ebe882f715b077148c1ebcc32fa47b3c6358c21208d90c811",
+        "servedAssets": 19,
+        "originalIdentitiesStopped": 2110,
+        "descendantsAbsentWithoutBirth": 0,
+        "partialSqlSha256": "f0915f703668e0b2b6aa614cf489d6e0ffe2cc07749e54c85d89639f59003a73",
+        "partialDigest": "b5281cf48c257d599f60f7ab9a88a1ddc0ea256a7876d507ab433de1c187a052",
+        "approvedInWriteOrder": [
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "a0372349d5a65ba75d33876524fc35a809ee4824e468c40ff848c2c7bf729cfa",
+            "version": "9a31c272272fce182171b8a90b8d55e74a10598817090a54e9e1874f015fae47"
+          },
+          {
+            "paths": [
+              "config.json"
+            ],
+            "selectionDigest": "a5541279c3da729b4c6fd7240424413a2427582e9ee0fd3e449f664631b78db6",
+            "version": "438ea1542b035c6405c80795693f2d4cbb0d32780c3f0d601e8571e3f61fb412"
+          },
+          {
+            "paths": [
+              "db/migration/V2__orders.sql",
+              "openapi.json"
+            ],
+            "selectionDigest": "0397a944c4324665c8e341b2f73d169fb1b7790b3a20237389680d2d39ba7e30",
+            "version": "be62e9b2d2182e612bf1ff220d7d714ba8e0197db10a5812cb48f1c9ef9c9234"
+          }
+        ],
+        "archives": {
+          "CLONE-before-restart-delivery": "8a5cb4dcb8e09594e5809ecbc27168a4f9afd0c5a060ffee0aa9c04be736d658",
+          "CLONE-after-restart-delivery": "8f40e8601d167ddd44f092f3136906862e0922a62cefe3ce415e00ac682c2cf0",
+          "WORKTREE-before-restart-delivery": "82df54fc3eeda49d79e757db0c2083d77fdd74919bb2f27e7ca636045df8fa75",
+          "WORKTREE-after-restart-delivery": "5bc6e4f3366d7e451c0fc12ed3e5d23249b1bd1af213149fbe2900e595883b4a"
+        },
+        "inconclusiveIdentitiesConfirmedOnRecheck": 7,
+        "openApi": {
+          "beforeSha256": "ec29d3e9a9dc4c1faf7b8dbd71a301f788e2ff70017a58ad87033f0810203f7b",
+          "partialSha256": "9826532b4552fe96189e53c2c262639d716e5c91d1b13da12760569a432d6243",
+          "fullSha256": "03901927fc8a8b3731006a8b7320202963b516ee566f373178903e7f12a1866a",
+          "partialWarnings": [
+            "OPENAPI_REQUEST_LIMIT_TIGHTENED"
+          ],
+          "fullDigestOnPartialRequest": 409,
+          "archivedWarningsMatch": true,
+          "previewSha256": "a7cb238b0930e3bdf67d179c1ad01dbe5da7c36bb3b6de5a1e03470f81114f1c"
+        }
+      }
+    },
+    "targetedWeb": [
+      {
+        "scope": "缺少停止投入入口",
+        "passed": 0,
+        "failed": 4,
+        "selection": [
+          "ui.spec.ts",
+          "--grep",
+          "停止投入",
+          "--timeout",
+          "12000"
+        ],
+        "logSha256": "5b8b31c5a76d973707d16ecb6567b97dab5d544fe045f4b85bc507aba9cf1992",
+        "receiptSha256": "6c940dfa594004002364086fa9106197747337b612dd90480631d4e320d967de"
+      },
+      {
+        "scope": "两种屏宽验证草稿、交付记录和停止建议",
+        "passed": 10,
+        "failed": 0,
+        "selection": [
+          "ui.spec.ts",
+          "--grep",
+          "停止投入|部分交付|同目标任务",
+          "--timeout",
+          "33000"
+        ],
+        "logSha256": "fe4a03460fd94566e4d1bd1ea005d99488190ecc33dc65373ed914db8e56db70",
+        "receiptSha256": "5f261b1f6e1a6c050360c254aad53e07acbc25c5f2dbc9c585356a7f6c2d5fcd"
+      },
+      {
+        "scope": "旧窗口未核对原执行编号",
+        "passed": 0,
+        "failed": 1,
+        "selection": [
+          "ui.spec.ts",
+          "--grep",
+          "停止投入先核对",
+          "--timeout",
+          "16000"
+        ],
+        "logSha256": "e71b038d7ff91093361954c232c2bf6d7a652d2a95002075062e1a46b7b6e84c",
+        "receiptSha256": "0d2137d27e8af79ac460d162d4e49eb4bcd920d887da17222c520394b5ad2034"
+      },
+      {
+        "scope": "核对原执行、运行中暂停与结束记录",
+        "passed": 11,
+        "failed": 0,
+        "selection": [
+          "ui.spec.ts",
+          "--grep",
+          "停止投入|部分交付|同目标任务",
+          "--timeout",
+          "33000"
+        ],
+        "logSha256": "ac02a54dbfa5a15e3dd73769f91ce0f4f4b2a3709058b4c0d4fbbcd42b0a2481",
+        "receiptSha256": "ad5dce3df283ae6caf1678233d5b7c16008913b52f690983cc262b59b7d6b528"
+      }
+    ],
+    "blockedDeliveryTests": {
+      "before": {
+        "failed": 10,
+        "error": 4
+      },
+      "after": {
+        "passed": 15
+      },
+      "firstPass": {
+        "passed": 14
+      },
+      "cases": [
+        "blockedDeliveryNeverStopsAnActiveOrAcceptedTask(String)[1]",
+        "blockedDeliveryNeverStopsAnActiveOrAcceptedTask(String)[2]",
+        "blockedDeliveryNeverStopsAnActiveOrAcceptedTask(String)[3]",
+        "blockedDeliveryNeverStopsAnActiveOrAcceptedTask(String)[4]",
+        "blockedDeliveryNeverStopsAnActiveOrAcceptedTask(String)[5]",
+        "blockedDeliveryNeverStopsAnActiveOrAcceptedTask(String)[6]",
+        "blockedDeliveryNeverStopsAnActiveOrAcceptedTask(String)[7]",
+        "blockedDeliveryNeverStopsAnActiveOrAcceptedTask(String)[8]",
+        "blockedDeliveryPauseOnlyAffectsTheDisplayedExecution",
+        "blockedDeliveryRejectsIncompleteInputAndUnsettledEffects",
+        "blockedDeliveryRequiresOriginalAttemptAndPreservesTheReviewedVersion",
+        "blockedDeliveryRetainsReasonWithoutStartingOrAccepting(String, String)[1]",
+        "blockedDeliveryRetainsReasonWithoutStartingOrAccepting(String, String)[2]",
+        "blockedDeliveryRetainsReasonWithoutStartingOrAccepting(String, String)[3]",
+        "blockedDeliveryRetainsReasonWithoutStartingOrAccepting(String, String)[4]"
+      ],
+      "initialLogSha256": "95fc5dd88e5d7ef10038c0aa68359b4cc1885cb6b5c4c939166658fef2cb3e25",
+      "pauseBefore": {
+        "blockedDeliveryPauseOnlyAffectsTheDisplayedExecution": "failed"
+      },
+      "pauseLogSha256": "fc43579387c8ac32ab08de21105dacd1a6aff9456f0a0192a0e8cf3cab2d3fbc"
+    },
+    "windowsRestart": {
+      "environment": "使用补充暂停检查前的协议样例库及同一共享容量目录。最终核心和最终生产 Web 重新打开资料被撤回的任务，保存前提变化记录，再重启核对。",
+      "priorProtocolChecks": 45,
+      "priorJarSha256": "577622bd595b6eba9928d8d2f1e5bd002535ea22f0a9ce0d73c0f9c613992700",
+      "priorSmokeSha256": "77abb1dc8475929ca364f1ebb77937b7f252ffe370a1efa043f79f2e8dafc447",
+      "priorDraftArchive": "8adea8f33a678ebc61083c33844115a309a3ba34470c26b66b40cece2ff007b6",
+      "priorPatchArchive": "349b25a5051e1366149373aa74092b0b623759e2135c51354b02e2daf6939aea",
+      "receiptSha256": "43d56562cb5d01f7517be9eca769dd27807a90796fb01f3e80213dfdd3192a9e",
+      "priorDatabaseSha256": "81b8b7aebe5e0bf1a8385849a15143ff235a4bb94d9da398366603881f1fe77b",
+      "finalDatabaseSha256": "786e13c38db37bcad0dcaaf860d406a3029a81aaa589c1784355dc00a643712e",
+      "verifiedUnchangedCounts": {
+        "dispatchAction": 10,
+        "modelRequest": 80,
+        "repositoryIntegrationCandidate": 5,
+        "task": 13,
+        "taskExecution": 10,
+        "workerLease": 71,
+        "workspaceWriteLease": 10
+      },
+      "changedTaskFields": [
+        "state",
+        "outcome",
+        "blockedDelivery",
+        "updatedAt"
+      ],
+      "coreStartsAfterProtocol": 2,
+      "naturalExits": 2,
+      "newModelRequests": 0,
+      "newTaskExecutions": 0,
+      "newCandidates": 0,
+      "runs": [
+        {
+          "width": 430,
+          "initial": "WAITING_INPUT",
+          "final": "CLOSED",
+          "outcome": "BLOCKED",
+          "sourceState": "WAITING_INPUT",
+          "recordSha256": "7fb848df56f1eef48b44b161406c23f0de7a22e0ca7a6e67ff6d26e347b9cff2",
+          "acceptedCount": 5,
+          "events": 1,
+          "errors": []
+        },
+        {
+          "width": 1440,
+          "initial": "CLOSED",
+          "final": "CLOSED",
+          "outcome": "BLOCKED",
+          "sourceState": "WAITING_INPUT",
+          "recordSha256": "7fb848df56f1eef48b44b161406c23f0de7a22e0ca7a6e67ff6d26e347b9cff2",
+          "acceptedCount": 5,
+          "events": 1,
+          "errors": []
+        }
+      ],
+      "uiSubmissions": 1,
+      "probeStatus": {
+        "200": 16,
+        "409": 10
+      },
+      "checkedDownloads": [
+        "1240a0bb82ae5bfdfedec6806a43ef9028a8b0bb85e1b5e0e464f89ab2d68fc4",
+        "5753bda3e2dbbbb046bc4d921c2084e207168003e43b98a85b901e0aadfbd589"
+      ],
+      "matchingZipEntries": 46,
+      "otherEntries": "manifest.json 的导出时间和 process-sessions.json 的进程复查观测随启动更新。原身份、任务说明、预算、事件和证据逐项相符。"
+    }
+  },
+  "previousCI": [
+    {
+      "version": "0.2.0-alpha.103",
+      "commit": "2859f0f1068e9a1e1b4b3f760938f5fc7f6926a0",
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/52284598068",
+      "pageSha256": "20cce8f991f04b142f7f3a5993e8b5469072244973ed315a9dca77d0858ec7f9",
+      "jobs": {
+        "ubuntu": {
+          "jobId": 161692862626,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        "windows": {
+          "jobId": 161692863067,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        "macos": {
+          "jobId": 161692862913,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      },
+      "jobsSha256": "7c9997fd916a363fa3fe6d2542861ef5bc65577d11fd0179408ac923ff395b4b"
+    }
+  ],
+  "openSourceReferences": [
+    {
+      "repository": "langchain-ai/langgraph",
+      "commit": "b792412387b682fae4e5468f39e197d6bafccd52",
+      "source": "https://github.com/langchain-ai/langgraph/blob/b792412387b682fae4e5468f39e197d6bafccd52/libs/langgraph/langgraph/types.py",
+      "sha256": "e7faf2c419f5c86332d654aa968fbb5d74c61c9e153d285ab94e9a54d0222d2c",
+      "use": "中断标识关联原执行，避免旧窗口误操作新尝试。"
+    },
+    {
+      "repository": "argoproj/argo-workflows",
+      "commit": "459c19db6e9dd86dd757c21644404cb784863fae",
+      "source": "https://github.com/argoproj/argo-workflows/blob/459c19db6e9dd86dd757c21644404cb784863fae/examples/suspend-template.yaml",
+      "sha256": "e2b50fa180255efbe7b47356cb74e95ceb582c75bebe0310dcc87abd3847fe9a",
+      "use": "暂停后等待用户决定。"
+    },
+    {
+      "repository": "PrefectHQ/prefect",
+      "commit": "fb9799413d9e9e6ab4094a8319de61395991f513",
+      "source": "https://github.com/PrefectHQ/prefect/blob/fb9799413d9e9e6ab4094a8319de61395991f513/src/prefect/flow_runs.py",
+      "sha256": "7778df9ab20f3f70b5f4825112fa64b8de9fc64b17dcbce8f8b947381fbf1362",
+      "use": "区分正在暂停、已经暂停与等待输入。"
+    }
+  ],
+  "scope": [
+    "T02 需求失效或前提变化时可以暂停原尝试，再确认停止投入。已有现场和原因可导出，需由用户决定是否另建计划。",
+    "协议用例使用确定性本地 HTTP 模型、真实 Git 与独立 Worker。Windows 两次重启核对先前草稿和部分交付、一次新停止记录、原始证据与已验收数量。"
+  ]
+}
