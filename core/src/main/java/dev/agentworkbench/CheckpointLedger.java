@@ -93,12 +93,37 @@ final class CheckpointLedger {
         }
     }
 
-    private Map<String, Object> checkedRecord(String taskId, Map<String, Object> descriptor, boolean visible) {
-        Map<String, Object> task = store.get("task", taskId), manifest = runtime.checkpointManifest(taskId, str(descriptor, "id"), str(descriptor, "manifestSha256"));
+    private Map<String, Object> checkedManifest(Map<String, Object> task, Map<String, Object> descriptor) {
+        String taskId = str(task, "id");
+        var manifest = runtime.checkpointManifest(taskId, str(descriptor, "id"), str(descriptor, "manifestSha256"));
         if (!taskId.equals(str(descriptor, "taskId")) || !runtime.checkpointWorkspaceMatches(str(descriptor, "workspace"), str(task, "workspace")) || !str(manifest, "workspace").equals(str(descriptor, "workspace"))
                 || !str(manifest, "version").equals(str(descriptor, "version")) || !str(manifest, "head").equals(str(descriptor, "head"))
                 || !str(manifest, "captureExecutorPid").equals(str(descriptor, "captureExecutorPid")) || !str(manifest, "captureProcessStartedAt").equals(str(descriptor, "captureProcessStartedAt"))
                 || !sameJson(map(manifest, "metadata"), map(descriptor, "metadata"))) throw new ApiException(403, "检查点描述与原文件归档或任务不一致。");
+        return manifest;
+    }
+
+    /**
+     * 复查保留最初的验证基线。审查输入则必须属于出具该份意见的执行。
+     */
+    Map<String, Object> stageManifest(Map<String, Object> task, String id, String stage, String version, String executionId) {
+        Map<String, Object> descriptor = store.find("checkpoint", id);
+        if (descriptor == null || id.isBlank() || !id.equals(descriptor.get("id"))) {
+            throw new ApiException(409, "验收检查的原文件检查点缺失，请核对任务记录");
+        }
+        var manifest = checkedManifest(task, descriptor);
+        var metadata = map(manifest, "metadata");
+        if (!"STAGE_START".equals(metadata.get("kind")) || !stage.equals(metadata.get("stage"))
+            || version.isBlank() || !version.equals(manifest.get("version")) || !str(task, "baseline").equals(manifest.get("head"))
+            || (!executionId.isBlank() && !executionId.equals(metadata.get("taskExecutionId")))) {
+            throw new ApiException(409, "验收检查的原文件检查点与阶段或文件版本不一致，请重新验证");
+        }
+        return manifest;
+    }
+
+    private Map<String, Object> checkedRecord(String taskId, Map<String, Object> descriptor, boolean visible) {
+        Map<String, Object> task = store.get("task", taskId);
+        checkedManifest(task, descriptor);
         Map<String, Object> record = new LinkedHashMap<>(descriptor);
         record.putAll(obj("projectId", task.get("projectId"), "sessionId", task.getOrDefault("sessionId", ""), "visible", visible,
             "observedAt", now(), "coreObservation", obj("taskState", task.get("state"), "taskExecutionId", task.getOrDefault("taskExecutionId", ""), "coreSessionId", store.coreSessionId())));
@@ -255,6 +280,11 @@ final class CheckpointLedger {
     }
 
     private void point(Map<String, Object> task, Map<String, Object> record) {
+        var metadata = map(record, "metadata");
+        if (Integer.valueOf(1).equals(record.get("schemaVersion")) && "STAGE_START".equals(metadata.get("kind"))
+            && "baseline".equals(metadata.get("stage"))) {
+            task.putIfAbsent("verificationBaselineCheckpointId", record.get("id"));
+        }
         task.putAll(obj("latestCheckpointId", record.get("id"), "lastCheckpoint", obj("id", record.get("id"), "version", record.get("version"), "stage", map(record, "metadata").getOrDefault("stage", ""),
             "createdAt", record.get("createdAt"), "workspace", record.get("workspace"), "manifestSha256", record.get("manifestSha256")), "updatedAt", now()));
     }

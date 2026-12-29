@@ -1,0 +1,304 @@
+{
+  "version": "0.2.0-alpha.107",
+  "sourceBase": "0e23d30c5df5ce2475b194c8f7caf03247ce1be5",
+  "recordedAt": "2026-12-29T12:33:48.311132+00:00",
+  "milestoneAcceptance": false,
+  "versionCheck": "node tools/verify-version.mjs",
+  "verification": {
+    "javaInputCount": 397,
+    "java": {
+      "linux": {
+        "tests": 2705,
+        "skipped": 30,
+        "failures": 0,
+        "errors": 0,
+        "passed": 2675,
+        "suiteCount": 169,
+        "jarSha256": "11cace572ef2a822582ff54adc75e4f033ee951f9e4addd5dde26f45a6dbc3c0",
+        "selection": "complete offline clean verify with required sandbox",
+        "logSha256": "47806d4643d008d7c652c9d81b413ef361a2e9d2ad14d73328263d52483258af",
+        "classesCompared": 511
+      },
+      "win32": {
+        "tests": 330,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 330,
+        "suiteCount": 10,
+        "jarSha256": "f361cad5a09bc3e0ef8c88c1a076c98fa3f5ee6b3b4053084419701f0f40a104",
+        "selection": "VerificationChangesTest,VerificationTimelineTest,RepositoryIntegrationBlocksTest,WorkbenchEngineTest,WorkbenchVersionTest,WorkbenchCatalogTest,TaskDispatchQueueTest,ExecutionStoreTest,SessionStoreTest,TaskRetrievalSelectionsTest",
+        "logSha256": "cde8f2eaabf2020c068eec7ac6901f599a6ff90cc8dff4cd668cb0a1ec16f5d4",
+        "classesCompared": 511
+      }
+    },
+    "crossPlatformArchive": {
+      "entries": 707,
+      "classesCompared": 511,
+      "differences": [
+        "META-INF/maven/dev.agentworkbench/agent-workbench-core/pom.properties"
+      ]
+    },
+    "taskCreationPackageComparison": {
+      "entries": 707,
+      "equalEntries": 706,
+      "differentClass": "dev.agentworkbench.VerificationChanges",
+      "javap": "-p -s -c -constants",
+      "bytecodeListingSha256": "16c10a254819ebfbe4f08c545a6e91109dfed67f3765224cfa6886cea862f829",
+      "reason": "Explicit static imports shift source line metadata; javap code, descriptors, constants and members match."
+    },
+    "windowsRestart": {
+      "runs": 2,
+      "viewports": [
+        430,
+        1440
+      ],
+      "naturalExits": 2,
+      "acceptedTasks": 6,
+      "unchangedTaskEvidenceBudgetAndEvents": true,
+      "finalJarSha256": "f361cad5a09bc3e0ef8c88c1a076c98fa3f5ee6b3b4053084419701f0f40a104",
+      "taskCreationJarSha256": "1d47ac5440f49a1166c36957cdc02910003babfae03f70b1b83b4be825ed128e",
+      "finalPackageEntries": 707,
+      "receiptSha256": "eaef4e66868f5fdf750d694dafb02848f705929b2b3716056e3fcd8117da7c51",
+      "initialDatabaseSha256": "a45fed9d7f35eac1cf442a37f25c3fa94d591e5a63c820267c56c0bef352e499",
+      "finalDatabaseSha256": "c9940cb913fa59c300384a09b9518337699eb7e15d3eba01dc962942018ea7b6",
+      "downloads": [
+        "6359aed095ba1ed92cb99e19986cf55c0ed2c1dec1ac2c402a3280ee850023e4",
+        "ddf0bc5cad06e2ab84ce39d6ea857189ee8912c89401e439e0380cdae901ab9d",
+        "970857821770e93b707d9d28c212a6ea49dc7e0c00d8d1f2b4aba9a37022b950",
+        "6aa140543a3dcd6b4ce81a55305f549dd7421cc62662271285b9a05305119e4d"
+      ],
+      "modelReplies": "deterministic local HTTP service"
+    },
+    "regression": {
+      "before": "Deleting the original assertion reached AWAITING_ACCEPTANCE after a generic approval.",
+      "after": "The removed-assertion case stays WAITING_INPUT; an added assertion with a per-file explanation can be delivered.",
+      "beforeLogSha256": "1fc9769a70d3ac5c9a0ff433d7e40f4d73028c11729f69f1126e469a105795be"
+    },
+    "productionWeb": {
+      "passed": 910,
+      "failures": 0,
+      "skipped": 0,
+      "baseCommit": "0e23d30c5df5ce2475b194c8f7caf03247ce1be5",
+      "runnerSha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9",
+      "receiptSha256": "0e8a8110126991b3d74b228a6896d4c70f71e4dac7001eac222964b6c0290b0c",
+      "sourceCount": 171,
+      "assetCount": 49,
+      "scope": "COMPLETE_ACTUAL_PRODUCTION_WEB_UI_CORPUS_WITH_BROWSER_PROTOCOL_FIXTURES; REAL_NATIVE_AND_RELEASE_ACCEPTANCE_SEPARATE",
+      "dependencies": [
+        {
+          "name": "@xterm/xterm",
+          "version": "6.0.0",
+          "gitHead": null,
+          "fileCount": 161,
+          "inventorySha256": "b02e4e6b6e66113697717845de739a2b32f58e90112674c723a39f8829205e3e"
+        },
+        {
+          "name": "@xterm/addon-fit",
+          "version": "0.11.0",
+          "gitHead": null,
+          "fileCount": 9,
+          "inventorySha256": "0074bd01025b43d3b4cefa199dd705e6e7bb4bcef170109c94275106445f90ab"
+        },
+        {
+          "name": "@playwright/test",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 11,
+          "inventorySha256": "840d2a43004ab3762124c70c03db8dd9498b22dc3be5144201f1ac6a45fad4f5"
+        },
+        {
+          "name": "playwright",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 60,
+          "inventorySha256": "f9df4a1fc2ec7f90de82ef13ca600c177984be32063fd0afff049323210725ca"
+        },
+        {
+          "name": "playwright-core",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 115,
+          "inventorySha256": "24cb64cab593f99adb60132496dd0afe95f7c0041d2189a9fac93f9c56d26a92"
+        },
+        {
+          "name": "react",
+          "version": "19.0.0",
+          "gitHead": null,
+          "fileCount": 27,
+          "inventorySha256": "f7bed334341de5c11db63754fbd2b3a0ce66083d1d37102cf1bbabf77ad2ddae"
+        },
+        {
+          "name": "react-dom",
+          "version": "19.0.0",
+          "gitHead": null,
+          "fileCount": 43,
+          "inventorySha256": "7fb85dbfddd8d44da3f2438bfb4e98308e7f0584be327b0b18d44ce002ff358b"
+        }
+      ]
+    },
+    "earlierWebAttempt": {
+      "status": "interrupted",
+      "logSha256": "7f0bb4bfda032b25fc4019ebdabbb126184f86e75fa165c164650149696e9261",
+      "finalReceiptAbsent": true
+    },
+    "earlierIntegrationFixture": {
+      "status": "failed",
+      "checks": 1,
+      "logSha256": "8d26ead60daa64532bf7282e0937352a3491ccd98344e6d1c23a94359af68382",
+      "reason": "The deterministic reviewer omitted the required per-file explanation for an added SQL CHECK constraint.",
+      "correction": "The fixture reads the verification script and checks the original/changed SQL hashes and assertion counts before sending its per-file explanation."
+    },
+    "protocol": {
+      "linux": {
+        "checks": 48,
+        "receiptSha256": "690fe2fefcf19fd6cefe047e7da54885b9a4758c06f1dae947f912c02374b5c8",
+        "lifecycleSha256": "0d0ac1e30d4ad55f001fb34b4ec04e04143b1f4c2a17d5df0934fb32e66b3216"
+      },
+      "win32": {
+        "checks": 48,
+        "receiptSha256": "680625c59401efbb69a9d0f0ef625af4f54592593713cc589861cf64202329c6",
+        "lifecycleSha256": "86261a5f2dfca1cb56e0eeab7a8de6f51f33aaa7146fc341c52b7bbe74d72e35"
+      }
+    },
+    "fileVersions": {
+      "linux": {
+        "checks": 11,
+        "receiptSha256": "d3d4a94c91deb64fa5f60d221ee1b8265687da591d2bdc7d83e7ade9d2a0df7f",
+        "scope": "ACTUAL_FINAL_JAR_ORIGINAL_WORKER_FILE_VERSIONS_AND_HISTORY"
+      },
+      "win32": {
+        "checks": 11,
+        "receiptSha256": "054c273a29b84df809ee812c2e946e4fb25a375b1d6ecc9445a17aa6f391d84b",
+        "scope": "ACTUAL_FINAL_JAR_ORIGINAL_WORKER_FILE_VERSIONS_AND_HISTORY"
+      }
+    },
+    "repositoryIntegration": {
+      "linux": {
+        "checks": 13,
+        "receiptSha256": "5a2adc32bbc534fde40a4aea6ccd64af71d79bc03855b10b0c48cf35d463ae2b",
+        "scope": "DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION"
+      },
+      "win32": {
+        "checks": 13,
+        "receiptSha256": "58c59fb3b178fba71d7d9a2e01968abd7f198ac95dcd16ad8a7b9e986502c33f",
+        "scope": "DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION"
+      }
+    },
+    "linuxDesktop": {
+      "standaloneReceiptSha256": "458e442fcd6a047d0408f505ea1c512dbe8a4c76e6c5a95dc846ffe4fa1b9a26",
+      "previewReceiptSha256": "f5f0fdc55610af0a22212da2ec22439f1a4c807429185a9332efdbfad8db87d4",
+      "previewChecks": 10
+    }
+  },
+  "previousCI": [
+    {
+      "version": "0.2.0-alpha.104",
+      "commit": "986637f3623b6274248d8abc5609b6d97f4a7e13",
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/52303098512",
+      "jobs": {
+        "ubuntu": {
+          "conclusion": "success",
+          "pageSha256": "e1dad339e49c71b847e253068c34e045347109a10e1027021d388d15497581eb"
+        },
+        "windows": {
+          "conclusion": "success",
+          "pageSha256": "b3c1f8d56d51ab7a17a09161e7977d5ba2625c4cbd2bcaa5b816f23502b603f8"
+        },
+        "macos": {
+          "conclusion": "cancelled",
+          "pageSha256": "00188bf2024ccea8bccaa2abb6f5e815fc977bd5dc345c9ce7fce847397f2069",
+          "annotation": "GitHub hosted runner was not acquired; page reports macOS arm64 capacity constraints."
+        }
+      }
+    },
+    {
+      "version": "0.2.0-alpha.106",
+      "commit": "0e23d30c5df5ce2475b194c8f7caf03247ce1be5",
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/52507817560",
+      "checkedAt": "2026-12-29T12:33:31.197794+00:00",
+      "sourceSha256": "2fddb8289875cc25683cf6e22c89068bf408d9962b7b998c6ad73bc2329ece78",
+      "jobs": {
+        "verify (ubuntu-latest)": {
+          "status": "completed",
+          "conclusion": "success"
+        },
+        "verify (windows-latest)": {
+          "status": "in_progress",
+          "conclusion": null
+        },
+        "verify (macos-latest)": {
+          "status": "completed",
+          "conclusion": "success"
+        }
+      }
+    }
+  ],
+  "openSourceReferences": [
+    {
+      "repository": "danger/danger-js",
+      "commit": "d68632c882461112ab07f8b95878c46b6dea0a4d",
+      "use": "核对文件变更前后内容与结构化差异",
+      "sources": [
+        {
+          "url": "https://github.com/danger/danger-js/blob/d68632c882461112ab07f8b95878c46b6dea0a4d/source/dsl/GitDSL.ts",
+          "sha256": "17152dd6c4626db6656ee2c3c56e485fd314068b94564baa3b2bd27c766702bf"
+        },
+        {
+          "url": "https://github.com/danger/danger-js/blob/d68632c882461112ab07f8b95878c46b6dea0a4d/source/platforms/git/gitJSONToGitDSL.ts",
+          "sha256": "2356a2191c2b853ae3d819e04769a2ac08665d09aa0ac94497a2616daae6cc94"
+        }
+      ]
+    },
+    {
+      "repository": "reviewdog/reviewdog",
+      "commit": "5f28ecce3da15abf3a394f11f5d7bdec3baf4b27",
+      "use": "保留新增与删除行的方向及文件归属",
+      "sources": [
+        {
+          "url": "https://github.com/reviewdog/reviewdog/blob/5f28ecce3da15abf3a394f11f5d7bdec3baf4b27/filter/diff_filter.go",
+          "sha256": "5c00761d320f6351652a8a9d6300383f51c358b7de7e8b98064f7bb1f551452f"
+        },
+        {
+          "url": "https://github.com/reviewdog/reviewdog/blob/5f28ecce3da15abf3a394f11f5d7bdec3baf4b27/diff/parse.go",
+          "sha256": "1519c9c329cb62a4182183c027d12d4b6f49c5249a44af9fe05afc33d8be26e1"
+        }
+      ]
+    },
+    {
+      "repository": "dorny/paths-filter",
+      "commit": "f3360c560367c9daf72b88c0e6164162034c5721",
+      "use": "按文件路径识别需要额外核对的检查范围",
+      "sources": [
+        {
+          "url": "https://github.com/dorny/paths-filter/blob/f3360c560367c9daf72b88c0e6164162034c5721/src/filter.ts",
+          "sha256": "1d9590f6f5114bc7c456c53abe99cd32be8dc1e72768db64cf0459893a4e8a0a"
+        },
+        {
+          "url": "https://github.com/dorny/paths-filter/blob/f3360c560367c9daf72b88c0e6164162034c5721/src/git.ts",
+          "sha256": "3c68323547fa413f8e3cc5234d2a10eb2f6d756d86e321784424f843871c7bf9"
+        }
+      ]
+    },
+    {
+      "repository": "pmd/pmd",
+      "commit": "335e1ba71a30506a5db30d8464aca3be643bf34c",
+      "use": "识别单元测试断言线索，保留人工审查的语义判断",
+      "sources": [
+        {
+          "url": "https://github.com/pmd/pmd/blob/335e1ba71a30506a5db30d8464aca3be643bf34c/pmd-java/src/main/java/net/sourceforge/pmd/lang/java/rule/bestpractices/UnitTestShouldIncludeAssertRule.java",
+          "sha256": "c1708969eae302a6722e2f8e00f666e40b8b4424fae7be04ae45c92b73c5ef53"
+        }
+      ]
+    }
+  ],
+  "developmentReview": {
+    "performedBy": "primary session",
+    "delegatedReview": "unavailable: subagent service returned HTTP 403"
+  },
+  "scope": [
+    "计划书 11.3 / T15，普通隔离任务对照原始检查点，逐文件核对识别到的测试、断言、构建脚本和检查配置变更。",
+    "审批及用户验收时复核原审查检查点与逐文件依据，缺项或版本变化时要求重新验证。",
+    "常见路径与文本断言识别提供线索。任意检查语义、动态 Shell 路径与真实模型审查质量继续验收。模型回复来自本机确定性服务。"
+  ]
+}

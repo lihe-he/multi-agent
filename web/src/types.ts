@@ -65,10 +65,22 @@ export interface EditStep { tool: 'read_file' | 'write_file'; path: string }
 export interface EditStepReceipt extends EditStep {
   step: number; fileOperationId: string; modelRequestId: string; toolCallId: string; receiptDigest: string;
 }
+export interface ChangedCheck {
+  path: string;
+  beforeExists: boolean; afterExists: boolean;
+  beforeExecutable: boolean; afterExecutable: boolean;
+  beforeSha256: string; afterSha256: string;
+  reasons: ('COMMAND' | 'TEST' | 'BUILD' | 'CONFIG' | 'ASSERTION')[];
+  textCompared: boolean; removedAssertions?: number; addedAssertions?: number;
+}
 export interface Evidence {
   id: string; kind?: string; stage?: string; version?: string; command?: string;
   environment?: { os: string; java: string; workspace: string };
   independent?: boolean; handoffRestricted?: boolean;
+  verificationChanges?: {
+    schemaVersion: 1; baselineCheckpointId: string; reviewCheckpointId: string;
+    baselineVersion: string; version: string; files: ChangedCheck[]; unscannedFiles: number;
+  };
   agentRunId?: string; inputVersion?: string;
   resultVersion?: string; taskExecutionId?: string; dispatchActionId?: string;
   exitCode?: number; output?: string; createdAt?: string; status?: string;
@@ -116,6 +128,7 @@ export interface Task {
   mcpAuthorization?: { version?: number; bindings?: { serverId: string; serverName?: string; name: string; actionKey: string; fixedArguments: Record<string, unknown>; timeoutMs: number }[] };
   mcpBudget?: { maxCalls?: number; maxDurationMs?: number; usedCalls?: number; committedDurationMs?: number };
   locks?: Record<string, string>; baseline?: string; workspace?: string; version?: string;
+  baselineVersion?: string; verificationBaselineCheckpointId?: string;
   diffViewProtocolVersion?: number;
   checkpointProtocolVersion?: number;
   integrationQueueProtocolVersion?: number;

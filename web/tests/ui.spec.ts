@@ -86,6 +86,95 @@ const partialNotes = {
 
 const deliveryLabels = ['已确认事实', '失败尝试', '未解决问题', '现有成果', '恢复条件'];
 
+async function changedChecks(page: Page, approved: boolean) {
+  const { task, details, actions } = await fixture(page, approved ? 'AWAITING_ACCEPTANCE' : 'WAITING_INPUT');
+  const identity = { taskExecutionId: 'execution', dispatchActionId: 'dispatch', workspaceWriteLeaseId: 'lease' };
+  const baselineVersion = '1'.repeat(64), version = '2'.repeat(64);
+  const file = {
+    path: 'qa/中文 目录/' + 'x'.repeat(90) + '.spec.ts', beforeExists: true, afterExists: true,
+    beforeExecutable: false, afterExecutable: false, beforeSha256: 'a'.repeat(64), afterSha256: 'b'.repeat(64),
+    reasons: ['COMMAND', 'TEST', 'ASSERTION'], textCompared: true, removedAssertions: approved ? 0 : 1, addedAssertions: approved ? 1 : 0,
+  };
+  const changes = { schemaVersion: 1, baselineCheckpointId: 'initial', reviewCheckpointId: 'reviewed', baselineVersion, version,
+    unscannedFiles: 0, files: [file] };
+  const decision = { path: file.path, preserved: true, reason: '原有里程断言仍在', evidence: '新增 <em>五公里</em> 期望值' };
+  const output = JSON.stringify({ approved: true, issues: [], ...(approved ? { checkReviews: [decision] } : {}) });
+  const review = { id: 'review', kind: 'REVIEW', stage: 'review', status: 'PASSED', exitCode: 0, independent: true, output,
+    ...identity, inputVersion: version, version, resultVersion: version, verificationChanges: changes };
+  Object.assign(task, identity, { version });
+  const summary = { version, output, status: approved ? 'APPROVED' : 'CHANGES_REQUESTED' };
+  const evidence = [review];
+  Object.assign(details, task, { verificationBaselineCheckpointId: 'initial', baselineVersion, evidence, review: summary });
+  async function open() {
+    await page.goto('/');
+    await page.getByRole('button', { name: new RegExp(task.title) }).click();
+    await page.getByRole('button', { name: /验证与审查/ }).click();
+    return page.getByRole('region', { name: '验收检查变更' });
+  }
+  return { open, review, file, changes, actions, summary, evidence };
+}
+
+for (const width of [1440, 430]) {
+  for (const approved of [false, true]) {
+    test('验收检查变更显示' + (approved ? '逐文件依据 ' : '缺少依据的提醒 ') + width + 'px', async ({ page }) => {
+      await page.setViewportSize({ width, height: 860 });
+      const { open, file, actions } = await changedChecks(page, approved);
+      const panel = await open();
+      await expect(panel).toContainText(file.path);
+      await expect(panel).toContainText('必要命令');
+      await expect(panel).toContainText('测试文件');
+      await expect(panel).toContainText(approved ? '新增 1 行断言' : '移除 1 行断言');
+      await expect(panel).toContainText(approved ? '原有里程断言仍在' : '尚未逐文件确认');
+      if (approved) {
+        await expect(panel).toContainText('新增 <em>五公里</em> 期望值');
+        await expect(panel.locator('em')).toHaveCount(0);
+      }
+      expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      expect(actions).toEqual([]);
+    });
+  }
+}
+
+for (const broken of ['执行编号', '独立审查', '文件版本', '基线检查点', '重复路径', '摘要缺失', '未知类型', '不一致的断言数', '重复审查编号', '未比对文件数']) {
+  test('验收检查变更拒绝错误的' + broken, async ({ page }) => {
+    const { open, review, changes, file, evidence } = await changedChecks(page, true);
+    if (broken === '执行编号') review.taskExecutionId = 'previous';
+    if (broken === '独立审查') review.independent = false;
+    if (broken === '文件版本') changes.version = '3'.repeat(64);
+    if (broken === '基线检查点') changes.baselineCheckpointId = 'other';
+    if (broken === '重复路径') changes.files.push(file);
+    if (broken === '摘要缺失') file.beforeSha256 = '';
+    if (broken === '未知类型') file.reasons.push('OTHER');
+    if (broken === '不一致的断言数') file.addedAssertions = -1;
+    if (broken === '重复审查编号') evidence.push({ ...review });
+    if (broken === '未比对文件数') Object.assign(file, { textCompared: false, reasons: ['TEST'], addedAssertions: undefined, removedAssertions: undefined });
+    const panel = await open();
+    await expect(panel).toContainText('请核对原始审查证据');
+    await expect(panel).not.toContainText(file.path);
+  });
+}
+
+for (const problem of ['决定字段多余', '答复包含阻断意见']) {
+  test('验收检查变更隐藏不一致的逐文件结论 ' + problem, async ({ page }) => {
+    const { open, review, summary } = await changedChecks(page, true);
+    const response = JSON.parse(review.output);
+    if (problem === '决定字段多余') response.checkReviews[0].waived = true;
+    if (problem === '答复包含阻断意见') response.issues.push({ severity: 'blocking', title: '缺少检查', evidence: 'verify' });
+    review.output = JSON.stringify(response);
+    summary.output = review.output;
+    const panel = await open();
+    await expect(panel).toContainText('尚未逐文件确认');
+    await expect(panel).not.toContainText('原有里程断言仍在');
+  });
+}
+
+test('验收检查变更区分收到答复与批准结论', async ({ page }) => {
+  const { open } = await changedChecks(page, false);
+  await open();
+  await expect(page.locator('.evidence-toggle')).toContainText('已答复');
+  await expect(page.locator('.evidence-toggle')).not.toContainText('通过');
+});
+
 async function replanFixture(page: Page, trigger = 'verify') {
   const { actions, task, details } = await fixture(page, 'WAITING_INPUT');
   const version = 'version-2';

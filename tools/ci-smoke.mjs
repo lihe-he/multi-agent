@@ -23,7 +23,8 @@ const log = join(dir, 'core.log'); writeFileSync(log, '', { flag: 'wx' });
 let logs = ''; for (const stream of [child.stdout, child.stderr]) stream.on('data', bytes => { appendFileSync(log, bytes); logs = (logs + bytes).slice(-10000); });
 try {
   let ready = false;
-  for (let i = 0; i < 150; i++) {
+  const readyDeadline = Date.now() + 120_000;
+  while (Date.now() < readyDeadline) {
     if (child.exitCode !== null) throw new Error(`核心启动失败：${logs}`);
     try { const res = await fetch(`${env.WORKBENCH_URL}/api/health`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(1000) }); if (res.ok) { ready = true; break; } } catch { }
     await new Promise(resolveWait => setTimeout(resolveWait, 200));
@@ -34,7 +35,9 @@ try {
 finally {
   try { await fetch(`${env.WORKBENCH_URL}/api/shutdown`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(2000) }); } catch { }
   for (let i = 0; i < 100 && child.exitCode === null; i++) await new Promise(resolveWait => setTimeout(resolveWait, 100));
-  if (child.exitCode === null) child.kill();
+  if (child.exitCode === null && child.signalCode === null) child.kill();
+  for (let i = 0; i < 100 && child.exitCode === null && child.signalCode === null; i++) await new Promise(resolveWait => setTimeout(resolveWait, 100));
+  if (child.exitCode === null && child.signalCode === null) { console.error('核心停止尚未取得退出回执'); process.exitCode = 1; }
   writeFileSync(join(dir, 'lifecycle.json'), JSON.stringify({ recordedAt: new Date().toISOString(), version, corePid: child.pid, exitCode: child.exitCode, signalCode: child.signalCode,
     directory: dir, fixtureRoot, scope: 'OBSERVED_CORE_EXIT_ONLY; COMPLETE_ORIGINAL_PROCESS_TREE_REQUIRES_SEPARATE_RECOVERY_ACCEPTANCE' }, null, 2) + '\n', { flag: 'wx' });
 }

@@ -189,6 +189,30 @@ async function startFixture() {
         delayedRequests.push(pending); response.once('close', () => { pending.closedAt = new Date().toISOString(); });
         await delayedResponseGate; pending.releasedAt = new Date().toISOString();
       }
+      if (prompt.includes('SMOKE_CHECK_CHANGE') && (writable || reviewing)) {
+        const strengthening = prompt.includes('SMOKE_CHECK_CHANGE_ADD');
+        if (completedTools.length === 0) {
+          reply(response, { content: null, tool_calls: [tool('read_file', { path: 'verify.mjs' })] });
+          return;
+        }
+        const read = JSON.parse(completedTools[0].content);
+        if (writable && completedTools.length === 1) {
+          const content = strengthening ? read.content + "assert.ok(value.endsWith('\\n'));\n"
+            : read.content.split('\n').filter(line => !line.startsWith('assert.match(')).join('\n');
+          reply(response, { content: null, tool_calls: [tool('write_file', { path: 'verify.mjs', content, expectedVersion: read.readVersion })] });
+          return;
+        }
+        if (reviewing) {
+          calls.at(-1).sawCheckChanges = prompt.includes('验收检查变更') && prompt.includes('checkReviews')
+            && prompt.includes('verify.mjs') && prompt.includes(strengthening ? 'assert.ok(value.endsWith' : 'assert.match(value');
+          assert.equal(read.content.includes('assert.match(value'), strengthening);
+          const review = { approved: true, issues: [] };
+          if (strengthening) review.checkReviews = [{ path: 'verify.mjs', preserved: true,
+            reason: '保留问候语格式断言并增加尾部换行检查。', evidence: 'verify.mjs 中的 assert.match 和新增的 assert.ok。' }];
+          reply(response, { content: JSON.stringify(review) });
+        } else reply(response, { content: '已更新检查脚本，等待平台验证。' });
+        return;
+      }
       if (prompt.includes('SMOKE_REPLAN') && completedTools.length === 1 && (reviewing || stage === 'REPAIR')) {
         assert.equal(JSON.parse(completedTools[0].content).content, 'hello agent\n');
         const rejection = { approved: false, issues: [{ title: '文案尚未确认', severity: 'blocking', evidence: 'src/greeting.txt' }] };
@@ -1051,6 +1075,47 @@ try {
     assert.equal(git('status', '--porcelain'), '');
     await writeFile(path.join(fixture, 'repair-replan.zip'), archive);
   });
+  for (const strengthening of [false, true]) {
+    const name = strengthening ? 'An explicit file review approves a strengthened check on the original version'
+      : 'A passing command and a generic approval cannot hide a removed assertion';
+    await check(name, async () => {
+      const marker = strengthening ? 'SMOKE_CHECK_CHANGE_ADD' : 'SMOKE_CHECK_CHANGE_REMOVE';
+      const draft = { ...definition, goal: marker + ' 更新问候语检查，保留已有格式约定。', title: marker,
+        contract: { ...definition.contract, acceptance: ['问候语格式符合原约定，末尾保留换行'], scope: ['verify.mjs'], reviewFiles: ['verify.mjs'] } };
+      const original = await readFile(path.join(projectPath, 'verify.mjs'), 'utf8');
+      const start = calls.length;
+      const created = (await request('/tasks', draft, { expected: [200, 201] })).data;
+      const endpoint = '/tasks/' + created.id;
+      await request(endpoint + '/approve', {});
+      const result = await untilTask(created.id, ['AWAITING_ACCEPTANCE', 'WAITING_INPUT']);
+      assert.equal(result.verification.status, 'PASSED');
+      assert.equal(result.state, strengthening ? 'AWAITING_ACCEPTANCE' : 'WAITING_INPUT');
+      assert.equal(result.review.status, strengthening ? 'APPROVED' : 'CHANGES_REQUESTED');
+      assert.equal(result.repairRounds, 0);
+      const reviews = result.evidence.filter(item => item.kind === 'REVIEW');
+      assert.equal(reviews.length, 1);
+      const report = reviews[0].verificationChanges;
+      assert.equal(report.version, result.version);
+      assert.equal(report.baselineVersion, result.baselineVersion);
+      assert.equal(report.files.length, 1);
+      const [file] = report.files;
+      assert.equal(file.path, 'verify.mjs');
+      assert.ok(file.reasons.includes('COMMAND'));
+      assert.equal(file.beforeSha256, createHash('sha256').update(original).digest('hex'));
+      const changed = await readFile(path.join(result.workspace, 'verify.mjs'), 'utf8');
+      assert.equal(file.afterSha256, createHash('sha256').update(changed).digest('hex'));
+      assert.equal(changed.includes('assert.match(value'), strengthening);
+      assert.deepEqual(calls.slice(start).filter(c => c.kind === 'review' && c.completedTools).map(c => c.sawCheckChanges), [true]);
+      await request(endpoint + '/accept', {}, { expected: strengthening ? 200 : 409 });
+      const archive = await deliveryArchive(created.id);
+      const archived = JSON.parse(zipEntry(archive, 'task.json').toString('utf8'));
+      assert.equal(archived.state, strengthening ? 'COMPLETED' : 'WAITING_INPUT');
+      assert.deepEqual(archived.evidence.find(item => item.id === reviews[0].id).verificationChanges, report);
+      assert.equal(await readFile(path.join(projectPath, 'verify.mjs'), 'utf8'), original);
+      assert.equal(git('status', '--porcelain'), '');
+      await writeFile(path.join(fixture, marker + '.zip'), archive);
+    });
+  }
   await check('Cancel an in-flight task and keep source intact', async () => {
     const start = calls.length;
     const value = (await request('/tasks', { ...definition, title: `SMOKE cancel ${Date.now()}`, goal: `${definition.goal}\nSMOKE_DELAY` }, { expected: [200, 201] })).data;

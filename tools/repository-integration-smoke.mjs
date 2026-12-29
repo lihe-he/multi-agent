@@ -61,7 +61,8 @@ const resultSql = strategy => partialSql.replace('CREATE TABLE legacy (id int);'
 const sqlWarnings = ['SQL_MIGRATION_REWRITTEN', 'SQL_TABLE_DROPPED', 'SQL_CONSTRAINT_ADDED', 'SQL_CONSTRAINT_ADDED'];
 const schemaPaths = [migrationPath, 'openapi.json'];
 const reviewFiles = ['config.json', ...schemaPaths];
-const reviewCalls = reviewFiles.length + 1;
+const reviewReadFiles = [...reviewFiles, 'verify.mjs'];
+const reviewCalls = reviewReadFiles.length + 1;
 const initialFiles = { 'config.json': beforeApp, [migrationPath]: beforeSql, 'openapi.json': beforeSecond };
 const resultFiles = strategy => ({ 'config.json': resultApp(strategy), [migrationPath]: resultSql(strategy), 'openapi.json': resultSecond(strategy) });
 const userNote = 'user untracked note must survive\n';
@@ -408,12 +409,32 @@ const model = createServer(async (request, response) => {
       if (paths && !paths.includes('openapi.json')) Object.assign(expected, { 'openapi.json': beforeSecond, [migrationPath]: beforeSql });
       if (current.task.integrationValidation?.blocks?.length) expected['config.json'] = partialApp;
       for (const path of reviewFiles) assert.equal(readFileSync(join(review.workspace, path), 'utf8'), expected[path]);
-      if (results.length < reviewFiles.length) {
-        message = tool('read_file', reviewFiles[results.length]);
+      if (results.length < reviewReadFiles.length) {
+        message = tool('read_file', reviewReadFiles[results.length]);
       } else {
-        assert.equal(results.length, reviewFiles.length);
-        for (const [index, path] of reviewFiles.entries()) assert.equal(JSON.parse(results[index].content).content, expected[path]);
-        message = { role: 'assistant', content: JSON.stringify({ approved: true, issues: [], summary: 'Read configuration, migration and API in the independent review copy.' }) };
+        assert.equal(results.length, reviewReadFiles.length);
+        const verification = readFileSync(join(source, 'verify.mjs'), 'utf8');
+        for (const [index, path] of reviewReadFiles.entries()) {
+          assert.equal(JSON.parse(results[index].content).content, path === 'verify.mjs' ? verification : expected[path]);
+        }
+        const approval = { approved: true, issues: [], summary: 'Read configuration, migration, API and verification script in the independent review copy.' };
+        if (!current.task.integrationValidation) {
+          const changesText = prompt.split('验收检查变更（相对任务开始时的实际文件）：')[1]?.split('\n')[0];
+          assert.ok(changesText);
+          const changes = JSON.parse(changesText);
+          assert.equal(changes.baselineVersion, current.task.baselineVersion); assert.equal(changes.version, current.task.version);
+          assert.equal(changes.unscannedFiles, 0); assert.deepEqual(changes.files.map(file => file.path), [migrationPath]);
+          const [file] = changes.files;
+          assert.equal(file.beforeSha256, digest(beforeSql)); assert.equal(file.afterSha256, digest(expected[migrationPath]));
+          assert.equal(file.beforeExists, true); assert.equal(file.afterExists, true);
+          assert.equal(file.beforeExecutable, false); assert.equal(file.afterExecutable, false);
+          assert.deepEqual(file.reasons, ['ASSERTION']); assert.equal(file.textCompared, true);
+          assert.equal(file.removedAssertions, 0); assert.equal(file.addedAssertions, 1);
+          approval.checkReviews = [{ path: migrationPath, preserved: true,
+            reason: 'Added a note CHECK constraint and preserved the original verification script.',
+            evidence: 'Read the migration and verify.mjs; the accepted-combination assertion remains unchanged.' }];
+        }
+        message = { role: 'assistant', content: JSON.stringify(approval) };
       }
     }
     response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ id: `integration-response-${calls.length}`, model: body.model,

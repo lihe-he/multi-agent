@@ -52,7 +52,7 @@ public class WorkbenchEngine {
     private static final String SOURCE_POLICY_VERSION = "1.1/" + WorkbenchVersion.CURRENT;
     private static final int REPAIR_LIMIT = 2;
     private static final Set<String> ROUNDTABLE_STAGES = Set.of("PROPOSAL", "CRITIQUE", "SYNTHESIS", "IMPLEMENT");
-    private static final Set<String> REVIEW_FIELDS = Set.of("approved", "issues", "summary");
+    private static final Set<String> REVIEW_FIELDS = Set.of("approved", "issues", "summary", "checkReviews");
     private static final Set<String> LEGACY_ISSUE_FIELDS = Set.of("title", "severity", "evidence");
     private static final Set<String> ISSUE_FIELDS = Set.of("title", "severity", "location", "reason", "evidence", "impact", "suggestion", "verification");
     private static final Map<String, String> REPAIR_REASONS = Map.of(
@@ -961,7 +961,10 @@ public class WorkbenchEngine {
                 if (!generating && !trialRunning && !current.containsKey("integrationValidation") && !str(current, "workspace").isBlank() && !"review".equals(str(current, "currentStage")) && !cancelled(control)) {
                     store.event(taskId, "VERIFICATION_RESERVE", "开发额度不足，停止新增开发并尝试使用剩余预留完成验证与独立审查");
                     boolean verified = verification(taskId, "verify", false, control, false);
-                    if (verified && num(map(store.get("task", taskId), "budget"), "usedCalls", 0) < num(map(current, "budget"), "maxCalls", 0)) { review(taskId, "review", control, false); }
+                    if (verified && num(map(store.get("task", taskId), "budget"), "usedCalls", 0) < num(map(current, "budget"), "maxCalls", 0)) {
+                        if (current.containsKey("verificationBaselineCheckpointId")) automaticCheckpoint(taskId, "STAGE_START", "review");
+                        review(taskId, "review", control, false);
+                    }
                 }
                 String budgetMessage = trialRunning ? "；职责试运行已停止，验证预留保留" : generating ? "；只读生成已停止，验证预留保留" : "；预留内可执行的验证已记录，未完成部分保持未验证";
                 waitInput(taskId, exception.getMessage() + budgetMessage);
@@ -1662,6 +1665,7 @@ public class WorkbenchEngine {
         Map<String, Object> task = store.get("task", taskId);
         String workspace = str(task, "workspace"), version = runtime.fingerprint(workspace);
         if (!version.equals(str(map(task, "verification"), "version")) || !"PASSED".equals(str(map(task, "verification"), "status"))) { throw new ApiException(409, "审查前版本不再匹配必要验证，请重新验证"); }
+        var changes = VerificationChanges.inspect(runtime, checkpoints, task, str(task, "latestCheckpointId"), control.taskExecutionId, version);
         Map<String, Object> preparation = store.beginOperation(taskId, stageId, "REVIEW_SNAPSHOT", workspace);
         executionWorker.dispatch(str(preparation, "id"), workspace, obj("inputVersion", version));
         String copy = runtime.reviewCopy(workspace, taskId, version);
@@ -1686,7 +1690,7 @@ public class WorkbenchEngine {
                     "command", item.get("command"), "status", item.get("status"), "exitCode", item.get("exitCode")));
             }
         }
-        String extra = reviewExtra(diff, version, currentChecks, historicalChecks, false);
+        String extra = reviewExtra(diff, version, currentChecks, historicalChecks, changes, false);
         return trackedAgent(task, stage, copy, reviewVersion, true, control, runId -> {
             Map<String, Object> run = store.get("agentRun", runId);
             ResourceOwner owner = ResourceOwner.agent(taskId, str(run, "taskExecutionId"), runId, "");
@@ -1697,7 +1701,7 @@ public class WorkbenchEngine {
                 AtomicBoolean denied = new AtomicBoolean();
                 String fullPrompt = prompt(task, stage, run, extra, false);
                 RootStageInputs nativeInput = nativeStageInput(taskId, runId, stage, extra, fullPrompt,
-                    () -> reviewExtra(diff, version, currentChecks, historicalChecks, true));
+                    () -> reviewExtra(diff, version, currentChecks, historicalChecks, changes, true));
                 ReviewFileReads requiredReads = snapshot == null ? null : new ReviewFileReads(store, runtime, reviewFiles,
                     snapshot, store.get("operation", str(operation, "id")));
                 var observer = new RequestObservation(store, catalog, taskId, runId, true, () -> cancelled(control), denied,
@@ -1709,6 +1713,7 @@ public class WorkbenchEngine {
                 String reviewedVersion = runtime.fingerprint(copy);
                 boolean copyChanged = !reviewVersion.equals(reviewedVersion);
                 Map<String, Object> item = evidence(stageId, "REVIEW", version, "", result);
+                if (!changes.report().isEmpty()) item.put("verificationChanges", changes.report());
                 item.put("independent", true); item.put("reviewWorkspace", copy); item.put("inputVersion", reviewVersion); item.put("resultVersion", reviewedVersion);
                 if (copyChanged && !Set.of("UNKNOWN", "CANCELLED").contains(str(item, "status"))) { item.put("status", "FAILED"); item.put("integrity", "REVIEW_WORKSPACE_CHANGED"); }
                 List<String> missing = List.of();
@@ -1733,9 +1738,16 @@ public class WorkbenchEngine {
                     throw new NeedsInput("独立审查缺少必读文件的有效 read_file 回执，请核对文件后继续：" + String.join("、", missing));
                 }
                 Map<String, Object> parsed = parseReview(catalog.redact(str(result, "output")));
-                boolean approved = reviewApproved(parsed);
+                boolean checksApproved = changes.approved(parsed);
+                boolean missingCheckReview = changes.required() && Boolean.TRUE.equals(parsed.get("approved")) && !checksApproved;
+                boolean approved = reviewApproved(parsed) && checksApproved;
                 var review = obj("status", approved ? "APPROVED" : "CHANGES_REQUESTED", "output", catalog.redact(str(result, "output")),
                     "version", version, "workspace", copy, "createdAt", now());
+                if (missingCheckReview) {
+                    String message = "验收检查变更缺少逐文件保留依据，请核对原断言和必要命令后重新审查";
+                    recordStageResult(taskId, stageId, obj("review", review, "issues", parsed.get("issues")), false, "REVIEW_RECORDED", message);
+                    throw new NeedsInput(message);
+                }
                 recordStageResult(taskId, stageId, obj("review", review, "issues", parsed.getOrDefault("issues", List.of())), !approved && repairAllowed,
                     "REVIEW_RECORDED", approved ? "独立审查通过，等待最终版本核验" : "独立审查请求修改或未提供有效批准证据");
                 return approved;
@@ -1867,7 +1879,15 @@ public class WorkbenchEngine {
     }
 
     private String reviewExtra(String diff, String version, List<Map<String, Object>> currentChecks,
-                               List<Map<String, Object>> historicalChecks, boolean redact) throws Exception {
+                               List<Map<String, Object>> historicalChecks, VerificationChanges changes, boolean redact) throws Exception {
+        String instructions = "";
+        if (changes.required()) {
+            instructions = "\n验收检查变更（相对任务开始时的实际文件）：" + promptJson(changes.report(), redact)
+                + "\n断言变化示例（每行最多 300 字，共最多 40 项，仅供定位）：" + promptJson(changes.excerpts(), redact)
+                + "\n逐文件核对必要命令、原断言与检查范围。检查被删除、跳过、放宽或证据不足时，必须否决并写明问题。"
+                + "命令成功不能证明原约定仍成立。批准时必须额外返回 checkReviews 数组，每个列出的路径恰好一项："
+                + "{\"path\":\"完整相对路径\",\"preserved\":true,\"reason\":\"原检查如何保留或加强\",\"evidence\":\"实际核对的文件和断言依据\"}。";
+        }
         return "\n最终差异（先于实现者说明）：\n" + cap(redact ? catalog.redact(diff) : diff, 60000)
             + "\n基线和历史检查摘要（仅供归因，原始输出按证据编号保存在账本）：\n" + promptJson(historicalChecks, redact)
             + "\n待审版本：" + version + "\n平台独立验证证据：\n" + promptJson(currentChecks, redact)
@@ -1876,7 +1896,7 @@ public class WorkbenchEngine {
             + "\n只输出一个 JSON 对象。确认符合约定且无问题时返回 {\"approved\":true,\"issues\":[]}。"
             + "有阻断问题、未验证或无法确认时 approved 必须为 false。issues 数组中每项按下列格式填写："
             + "{\"title\":\"问题\",\"severity\":\"blocking或suggestion\",\"location\":\"位置\",\"reason\":\"原因\",\"evidence\":\"证据\","
-            + "\"impact\":\"影响\",\"suggestion\":\"建议\",\"verification\":\"验证方式\"}。";
+            + "\"impact\":\"影响\",\"suggestion\":\"建议\",\"verification\":\"验证方式\"}。" + instructions;
     }
 
     private String repairExtra(String reason, Map<String, Object> details, boolean redact) throws Exception {
@@ -2212,14 +2232,20 @@ public class WorkbenchEngine {
         Map<String, Object> summary = map(task, "review");
         String workspace = str(item, "reviewWorkspace");
         String output = str(item, "output");
+        var parsed = parseReview(output);
         if (!Boolean.TRUE.equals(item.get("independent")) || !version.equals(item.get("inputVersion"))
             || workspace.isBlank() || ExecutionNodes.samePath(workspace, str(task, "workspace"))
             || !workspace.equals(operation.get("target")) || !workspace.equals(summary.get("workspace"))
-            || !output.equals(summary.get("output")) || !reviewApproved(parseReview(output))) {
+            || !output.equals(summary.get("output")) || !reviewApproved(parsed)) {
             throw new ApiException(409, "当前版本缺少有效的独立审查批准，请重新验证");
         }
         if (!matchesIndependentReviewRun(task, operation, item, version)) {
             throw new ApiException(409, "独立审查运行与当前版本证据不符，请重新验证");
+        }
+        var report = map(item, "verificationChanges");
+        var changes = VerificationChanges.inspect(runtime, checkpoints, task, str(report, "reviewCheckpointId"), str(item, "taskExecutionId"), version);
+        if (!changes.report().equals(report) || !changes.approved(parsed)) {
+            throw new ApiException(409, "验收检查变更与原检查点或逐文件审查依据不一致，请重新验证");
         }
         List<String> files = WorkbenchCatalog.reviewFiles(map(task, "contract"), map(task, "routeSnapshot"));
         if (!files.isEmpty()) {

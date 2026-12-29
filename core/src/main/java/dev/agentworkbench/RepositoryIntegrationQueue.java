@@ -869,34 +869,13 @@ final class RepositoryIntegrationQueue {
     }
 
     private List<Map<String, Object>> changes(Map<String, Object> before, Map<String, Object> after) {
-        Map<String, Map<String, Object>> left = files(before);
-        Map<String, Map<String, Object>> right = files(after);
         List<Map<String, Object>> result = new ArrayList<>();
-        Set<String> paths = new TreeSet<>(left.keySet());
-        paths.addAll(right.keySet());
-        for (String path : paths) {
-            Map<String, Object> original = left.getOrDefault(path, obj("exists", false, "state", "ABSENT"));
-            Map<String, Object> current = right.getOrDefault(path, obj("exists", false, "state", "ABSENT"));
-            if (logical(original).equals(logical(current))) continue;
-            if (!Set.of("STORED", "ABSENT").contains(str(original, "state")) || !Set.of("STORED", "ABSENT").contains(str(current, "state"))) throw new ApiException(409, "候选包含未完整归档的文件");
-            result.add(obj("path", path, "beforeExists", bool(original, "exists", false), "beforeSha256", str(original, "sha256"), "beforeExecutable", bool(original, "executable", false),
-                "beforeBlob", str(original, "blob"), "afterExists", bool(current, "exists", false), "afterSha256", str(current, "sha256"), "afterExecutable", bool(current, "executable", false), "afterBlob", str(current, "blob")));
+        for (var change : CheckpointChange.between(before, after)) {
+            if (!change.archived()) throw new ApiException(409, "候选包含未完整归档的文件");
+            result.add(change.description());
             if (result.size() > 100) throw new ApiException(409, "单个候选超过 100 个文件，请拆分任务");
         }
         return result;
-    }
-
-    private Map<String, Map<String, Object>> files(Map<String, Object> manifest) {
-        Map<String, Map<String, Object>> result = new LinkedHashMap<>();
-        for (Map<String, Object> value : objects(manifest.get("files"))) {
-            String path = str(value, "path");
-            if (path.isBlank() || result.putIfAbsent(path, value) != null) throw new ApiException(409, "检查点文件路径缺失或重复");
-        }
-        return result;
-    }
-
-    private List<Object> logical(Map<String, Object> value) {
-        return List.of(bool(value, "exists", false), str(value, "state"), str(value, "sha256"), bool(value, "executable", false));
     }
 
     private Map<String, Object> reference(Map<String, Object> value) {

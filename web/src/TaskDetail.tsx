@@ -20,6 +20,7 @@ import { RetrievalSelectionList } from './RetrievalSelection';
 import { RetrievalDiagnostics } from './RetrievalDiagnostics';
 import { RoundtableEvidence, roundtableTitle } from './RoundtableEvidence';
 import { VerificationTimeline, writerTitle } from './VerificationTimeline';
+import { ChangedChecks } from './ChangedChecks';
 import { RepairReplan } from './RepairReplan';
 import { EditReceipts, EditStepList } from './EditSteps';
 import './task-detail.css';
@@ -198,7 +199,12 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
       <section className="card compact"><h3>执行边界</h3><dl className="metadata"><dt>首选运行器</dt><dd>{route?.name || '尚未配置'}</dd><dt>模型</dt><dd className="mono">{route?.model || '运行器默认'}</dd><dt>硬锁定</dt><dd>{Object.entries(task.locks || {}).length ? Object.entries(task.locks || {}).map(([k, v]) => <div key={k} className="lock-line"><LockKeyhole size={12} />{k}: {v}</div>) : '未设置'}</dd><dt>独立工作目录</dt><dd className="path-text">{task.workspace || '确认计划后创建'}</dd></dl>{task.workspace && window.workbench?.openPath && <button className="text-button" onClick={async () => { try { await window.workbench?.openPath?.(task.workspace!); } catch (e) { onNotice((e as Error).message, true); } }}>打开工作目录<ArrowRight size={14} /></button>}</section>
       <section className="card compact activity-preview"><h3>最近活动</h3>{events.length ? events.slice(-4).reverse().map(event => <div className="mini-event" key={event.id}><span /><div><p>{event.message?.slice(0, 180)}</p><small>{formatTime(event.createdAt)}</small></div></div>) : <p className="muted-text">尚无执行事件。确认计划后开始记录。</p>}<button className="text-button" onClick={() => setTab('events')}>查看完整记录<ArrowRight size={14} /></button></section>
     </aside></div>}
-    {tab === 'evidence' && <div className="evidence-page"><div className="review-banner"><div className="review-icon"><ShieldCheck size={26} /></div><div><h2>独立审查</h2><p>通过独立会话和审查目录验证交付，保留原始证据。</p></div><Badge state={task.review?.status || 'PENDING'} /></div>{task.review?.output && <pre className="review-output">{task.review.output}</pre>}{task.issues?.length ? <div className="card issue-list"><h3>需要关注的问题</h3>{task.issues.map((issue, i) => <p key={i}><TriangleAlert size={15} />{typeof issue === 'string' ? issue : issue.message || issue.title || JSON.stringify(issue)}</p>)}</div> : null}<SectionHeading title="验证证据" subtitle="失败、复现和后续成功分别保留，不覆盖历史结果。" />{evidence.length ? <div className="evidence-list">{evidence.map(item => <EvidenceCard key={item.id} item={item} task={task} target={item.id === evidenceTarget} />)}</div> : <section className="card"><Empty icon={<ListChecks size={28} />} title="尚未产生验证证据" description="基线检查、实现后验证与独立审查将在执行过程中逐条记录。" /></section>}</div>}
+    {tab === 'evidence' && <div className="evidence-page"><div className="review-banner"><div className="review-icon"><ShieldCheck size={26} /></div><div><h2>独立审查</h2><p>通过独立会话和审查目录验证交付，保留原始证据。</p></div><Badge state={task.review?.status || 'PENDING'} /></div>
+      <ChangedChecks task={task} />
+      {task.review?.output && <pre className="review-output">{task.review.output}</pre>}
+      {task.issues?.length ? <div className="card issue-list"><h3>需要关注的问题</h3>{task.issues.map((issue, i) => <p key={i}><TriangleAlert size={15} />{typeof issue === 'string' ? issue : issue.message || issue.title || JSON.stringify(issue)}</p>)}</div> : null}
+      <SectionHeading title="验证证据" subtitle="失败、复现和后续成功分别保留，不覆盖历史结果。" />
+      {evidence.length ? <div className="evidence-list">{evidence.map(item => <EvidenceCard key={item.id} item={item} task={task} target={item.id === evidenceTarget} />)}</div> : <section className="card"><Empty icon={<ListChecks size={28} />} title="尚未产生验证证据" description="基线检查、实现后验证与独立审查将在执行过程中逐条记录。" /></section>}</div>}
     {tab === 'diff' && (task.diffViewProtocolVersion === 1 ? <DiffView key={task.id} taskId={task.id} taskVersion={task.version} workspace={task.workspace} /> : <section className="card diff-card"><SectionHeading title="工作目录差异" subtitle={`内容版本 ${shortHash(diff?.version || task.version)} · ${diff?.workspace || task.workspace || '尚未创建工作目录'}`} />{diffError ? <div className="form-error">{diffError}</div> : !diff ? <div className="loading-content">正在读取代码差异…</div> : diff.diff ? <div className="diff-lines">{diff.diff.split('\n').map((line, i) => <div key={i} className={line.startsWith('+++') || line.startsWith('---') || line.startsWith('diff ') || line.startsWith('@@') ? 'diff-header' : line.startsWith('+') ? 'diff-add' : line.startsWith('-') ? 'diff-remove' : ''}><span className="diff-number">{i + 1}</span><code>{line || ' '}</code></div>)}</div> : <Empty icon={<FileCode2 size={27} />} title="当前没有代码差异" description="Agent 对任务工作目录的修改会出现在这里。" />}</section>)}
     {tab === 'runs' && <AgentRuns key={task.id} endpoint={`/tasks/${task.id}/agent-runs`} onEvidence={id => { setEvidenceTarget(id); setTab('evidence'); }} />}
     {tab === 'dispatch' && <TaskExecutions key={task.id} taskId={task.id} />}
@@ -271,7 +277,7 @@ function EvidenceCard({ item, task, target = false }: { item: Evidence; task: Ta
     <button onClick={() => setOpen(!open)} className="evidence-toggle" aria-expanded={open}>
       <div className={`evidence-symbol ${item.exitCode === 0 ? 'good' : item.exitCode !== undefined ? 'bad' : ''}`}>{item.exitCode === 0 ? <Check size={18} /> : <Terminal size={18} />}</div>
       <div><h3>{title}</h3><p>{kindLabel(item.kind || item.stage || '验证')}<span>·</span>版本 {shortHash(item.version)}<span>·</span>{formatTime(item.createdAt)}</p></div>
-      {item.kind === 'AGENT' && item.status === 'PASSED' && item.exitCode === 0
+      {(item.kind === 'AGENT' || item.kind === 'REVIEW') && item.status === 'PASSED' && item.exitCode === 0
         ? <Badge state="RECORDED">已答复</Badge>
         : <Badge state={item.status || (item.exitCode === 0 ? 'PASSED' : item.exitCode !== undefined ? 'FAILED' : 'PENDING')} />}
       <ChevronDown size={16} className={open ? 'rotated' : ''} />

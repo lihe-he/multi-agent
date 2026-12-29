@@ -38,6 +38,16 @@
   font-size: 13px;
 }
 
+.changed-checks { min-width: 0; overflow-wrap: anywhere; }
+.changed-checks article { padding: 12px 0; border-top: 1px solid var(--border); }
+.changed-checks article:last-child { padding-bottom: 0; }
+.changed-checks h4 { font-size: 13px; line-height: 1.6; }
+.changed-checks p { font-size: 13px; line-height: 1.65; color: var(--text-secondary); }
+.changed-checks .check-notice { margin: 0 0 10px; }
+.changed-checks .check-opinion { margin-top: 8px; color: var(--text); }
+.changed-checks strong { color: var(--danger); }
+.changed-checks code { white-space: normal; overflow-wrap: anywhere; }
+
 .verification-timeline {
   padding: 12px 20px;
   border-top: 1px solid var(--border);
