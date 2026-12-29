@@ -30,6 +30,96 @@ async function openTimeline(page: Page) {
   return card.locator('.verification-timeline');
 }
 
+async function compareBaseline(page: Page) {
+  const { task, errors, check } = await setup(page);
+  const base = 'b'.repeat(64);
+  const node = { executionNodeId: 'local-node', repositoryBindingId: 'binding-a', bindingVersion: 1 };
+  const environment = { os: 'Linux', osVersion: '6.8', java: '21', arch: 'amd64', workspace: '/sample' };
+  const baseline = { ...check, ...node, id: 'original', stage: 'baseline', kind: 'BASELINE', version: base,
+    resultVersion: base, createdAt: '2026-12-25T06:51:42Z', output: 'original <script>result()</script>', environment };
+  Object.assign(check, node, { environment: { ...environment }, output: 'missing greeting', status: 'FAILED', exitCode: 1 });
+  task.evidence.unshift(baseline);
+  task.baselineVersion = base;
+  task.workspace = environment.workspace;
+  const comparison = { evidenceId: check.id, version, command, baselineVersion: base, baselineEvidenceIds: [baseline.id],
+    environmentChanges: [] as string[], result: 'POSSIBLE_REGRESSION' };
+  task.verificationTimeline.comparisons = [comparison];
+  async function open() {
+    await openWorkspaceTask(page);
+    await page.getByRole('button', { name: /验证与审查/ }).click();
+    const card = page.locator('.evidence-card').last();
+    await card.locator('.evidence-toggle').click();
+    await expect(card.locator('.evidence-output')).toHaveText(check.output);
+    return card.getByRole('region', { name: '基线对照' });
+  }
+  return { open, errors, comparison, baseline, task, check };
+}
+
+for (const width of [1440, 430]) {
+  test('基线对照能核对命令、版本和原始输出 ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 960 });
+    const { open, errors, baseline } = await compareBaseline(page);
+    const comparison = await open();
+    await expect(comparison).toContainText('可能新增回归');
+    await expect(comparison).toContainText('依赖与测试数据');
+    await expect(comparison).toContainText(baseline.version.slice(0, 10));
+    await expect(comparison).toContainText(version.slice(0, 10));
+    await comparison.locator('summary').click();
+    await expect(comparison.locator('pre')).toHaveText(baseline.output);
+    await expect(comparison.locator('script')).toHaveCount(0);
+    await expect(comparison).toContainText(baseline.createdAt);
+    await expect(comparison).toContainText('Linux 6.8');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('基线对照列出观测到的环境变化', async ({ page }) => {
+  const { open, comparison, baseline } = await compareBaseline(page);
+  baseline.environment.java = '17';
+  comparison.result = 'ENVIRONMENT_CHANGED';
+  comparison.environmentChanges = ['java'];
+  const panel = await open();
+  await expect(panel).toContainText('环境有变化');
+  await expect(panel).toContainText('Java 17 → 21');
+  await expect(panel).not.toContainText('可能新增回归');
+});
+
+test('基线对照只在原命令没有对应记录时说明缺失', async ({ page }) => {
+  const { open, comparison, task } = await compareBaseline(page);
+  task.evidence.shift();
+  comparison.result = 'BASELINE_MISSING';
+  comparison.baselineEvidenceIds = [];
+  const panel = await open();
+  await expect(panel).toContainText('缺少该命令的基线');
+  await expect(panel.locator('summary')).toHaveCount(0);
+});
+
+for (const problem of ['撤销', '命令', '环境', '时间', '结论', '执行', '结果版本', '重复编号', '重复原件', '限制', '其他任务', '类型']) {
+  test('基线对照拒绝错误的' + problem, async ({ page }) => {
+    const { open, comparison, baseline, task, errors } = await compareBaseline(page);
+    switch (problem) {
+      case '撤销': task.invalidatedEvidence = [baseline.id]; break;
+      case '命令': baseline.command = 'node unrelated.mjs'; break;
+      case '环境': baseline.environment.os = 'Windows'; break;
+      case '时间': baseline.createdAt = checkedAt; break;
+      case '结论': comparison.result = 'BOTH_PASSED'; break;
+      case '执行': baseline.taskExecutionId = 'other'; break;
+      case '结果版本': baseline.resultVersion = version; break;
+      case '重复编号': comparison.baselineEvidenceIds.push(baseline.id); break;
+      case '重复原件': task.evidence.unshift({ ...baseline }); break;
+      case '限制': Object.assign(baseline, { handoffRestricted: true }); break;
+      case '其他任务': task.verificationTimeline.taskId = 'other'; break;
+      case '类型': comparison.result = 'toString'; break;
+    }
+    const panel = await open();
+    await expect(panel).toContainText('归因待核对');
+    await expect(panel).not.toContainText('可能新增回归');
+    await expect(panel.locator('summary')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const width of [1440, 430]) {
   test(`答复后到达的回执可核对原文和时间 ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 960 });

@@ -745,7 +745,14 @@ class WorkbenchEngineTest {
         assertEquals(List.of("AFTER", "AFTER"), checks.stream().map(item -> item.get("timing")).toList());
         assertNotEquals(checks.getFirst().get("evidenceId"), checks.getLast().get("evidenceId"));
         var original = store.get("evidence", str(checks.getFirst(), "evidenceId"));
+        var comparisons = objects(engine.verificationTimeline(ready).get("comparisons"));
+        assertEquals(List.of("BOTH_PASSED", "BOTH_PASSED"), comparisons.stream().map(entry -> entry.get("result")).toList());
+        assertEquals(2, strings(comparisons.getFirst().get("baselineEvidenceIds")).size());
+        assertEquals(comparisons.getFirst().get("baselineEvidenceIds"), comparisons.getLast().get("baselineEvidenceIds"));
         store.delete("workerLease", str(original, "workerLeaseId"));
+        var uncertain = objects(engine.verificationTimeline(ready).get("comparisons"));
+        assertEquals("UNKNOWN", uncertain.getFirst().get("result"));
+        assertEquals(comparisons.getLast(), uncertain.getLast());
         var changed = objects(engine.verificationTimeline(ready).get("reports")).getFirst();
         assertEquals("UNKNOWN", objects(changed.get("checks")).getFirst().get("timing"));
         assertEquals(checks.getLast(), objects(changed.get("checks")).getLast());
@@ -1801,6 +1808,9 @@ class WorkbenchEngineTest {
         var checks = objects(ready.get("evidence")).stream()
             .filter(item -> Set.of("BASELINE", "VERIFICATION").contains(item.get("kind"))).toList();
         assertEquals(List.of("FAILED", "FAILED", "PASSED"), checks.stream().map(item -> item.get("status")).toList());
+        var comparisons = objects(engine.verificationTimeline(ready).get("comparisons"));
+        assertEquals(List.of("DIFFERENT_FAILURE", "PASSED_AFTER_FAILURE"), comparisons.stream().map(item -> item.get("result")).toList());
+        assertEquals(List.of(checks.getFirst().get("id")), comparisons.getLast().get("baselineEvidenceIds"));
         var reports = objects(engine.verificationTimeline(ready).get("reports"));
         assertEquals(List.of("implement", "repair-1"), reports.stream().map(item -> item.get("stage")).toList());
         assertEquals(List.of("FAILED", "PASSED"), reports.stream().map(item -> objects(item.get("checks")).getFirst().get("status")).toList());
@@ -2564,6 +2574,9 @@ class WorkbenchEngineTest {
         assertEquals(2, num(result, "repairRounds", -1));
         assertTrue(objects(result.get("evidence")).stream().anyMatch(item -> "BASELINE".equals(str(item, "kind")) && "FAILED".equals(str(item, "status"))));
         assertTrue(objects(result.get("evidence")).stream().anyMatch(item -> "UNSTABLE_SAME_VERSION_BASELINE_FAILED".equals(str(item, "attribution"))));
+        var comparisons = objects(engine.verificationTimeline(result).get("comparisons"));
+        assertEquals(3, comparisons.size());
+        assertTrue(comparisons.stream().allMatch(item -> "SUSPECTED_FLAKY".equals(item.get("result"))));
         var prompts = ArgumentCaptor.forClass(String.class);
         verify(runtime, times(4)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
         for (String prompt : prompts.getAllValues()) {

@@ -213,6 +213,11 @@ async function startFixture() {
         } else reply(response, { content: '已更新检查脚本，等待平台验证。' });
         return;
       }
+      if (prompt.includes('SMOKE_BASELINE_COMPARISON') && completedTools.length === 1 && stage === 'REPAIR') {
+        assert.equal(JSON.parse(completedTools[0].content).content, 'hello agent\n');
+        reply(response, { content: '保留现有问候语，等待确认两项必要检查的处理范围。' });
+        return;
+      }
       if (prompt.includes('SMOKE_REPLAN') && completedTools.length === 1 && (reviewing || stage === 'REPAIR')) {
         assert.equal(JSON.parse(completedTools[0].content).content, 'hello agent\n');
         const rejection = { approved: false, issues: [{ title: '文案尚未确认', severity: 'blocking', evidence: 'src/greeting.txt' }] };
@@ -267,6 +272,15 @@ try {
   await mkdir(path.join(projectPath, 'src'), { recursive: true });
   await writeFile(path.join(projectPath, '.gitattributes'), '* text eol=lf\n');
   await writeFile(path.join(projectPath, 'src/greeting.txt'), 'hello\n');
+  await writeFile(path.join(projectPath, 'check-baseline.mjs'), [
+    "import { readFileSync } from 'node:fs';",
+    "const value = readFileSync('src/greeting.txt', 'utf8').trim();",
+    "const original = process.argv[2] === 'original';",
+    "if (original || value !== 'hello') {",
+    "  console.log(original ? 'Missing address in original greeting' : 'Unexpected additional word');",
+    '  process.exitCode = 1;',
+    '}',
+  ].join('\n'));
   await writeFile(path.join(projectPath, 'verify.mjs'), "import assert from 'node:assert/strict';\nimport {readFileSync} from 'node:fs';\nassert.equal(process.env.WORKBENCH_TOKEN, undefined, 'Project commands must not inherit the platform access token');\nconst value = readFileSync('src/greeting.txt', 'utf8');\nassert.match(value, /^hello(?: agent)?\\n$/);\nconsole.log('greeting format verified: ' + value.trim());\n");
   git('init');
   git('config', 'user.name', 'Workbench Smoke Test');
@@ -470,6 +484,8 @@ try {
     const { verificationTimeline: timeline, evidence } = finished;
     assert.equal(timeline.schemaVersion, 1);
     assert.equal(timeline.taskId, task.id);
+    assert.deepEqual(timeline.comparisons.map(item => item.result), ['BOTH_PASSED']);
+    assert.deepEqual(timeline.comparisons[0].baselineEvidenceIds, [evidence.find(item => item.kind === 'BASELINE').id]);
     assert.equal(timeline.reports.length, 1);
     const [report] = timeline.reports;
     const writer = evidence.find(item => item.stage === 'implement' && item.kind === 'AGENT');
@@ -1116,6 +1132,49 @@ try {
       await writeFile(path.join(fixture, marker + '.zip'), archive);
     });
   }
+  await check('Separate a pre-existing failure from a possible regression and preserve the original command receipts', async () => {
+    const commands = ['node check-baseline.mjs original', 'node check-baseline.mjs changed'];
+    const draft = { ...definition, title: 'SMOKE_BASELINE_COMPARISON', goal: definition.goal + '\nSMOKE_BASELINE_COMPARISON',
+      contract: { ...definition.contract, commands } };
+    const start = calls.length;
+    const created = (await request('/tasks', draft, { expected: [200, 201] })).data;
+    const endpoint = '/tasks/' + created.id;
+    await request(endpoint + '/approve', {});
+    const waiting = await untilTask(created.id, ['WAITING_INPUT'], collaborationWaitMs);
+    const baseline = waiting.evidence.filter(item => item.kind === 'BASELINE');
+    const checks = waiting.evidence.filter(item => item.kind === 'VERIFICATION');
+    const { comparisons } = waiting.verificationTimeline;
+    assert.equal(waiting.baselineCheck, 'FAILED');
+    assert.equal(waiting.verification.status, 'FAILED');
+    assert.notEqual(waiting.baselineVersion, waiting.version);
+    assert.deepEqual(baseline.map(item => item.command), commands);
+    assert.deepEqual(baseline.map(item => item.status), ['FAILED', 'PASSED']);
+    assert.equal(comparisons.length, 6);
+    assert.equal(checks.length, comparisons.length);
+    for (const [index, comparison] of comparisons.entries()) {
+      const before = baseline[index % commands.length];
+      const after = checks[index];
+      assert.equal(comparison.evidenceId, after.id);
+      assert.deepEqual(comparison.baselineEvidenceIds, [before.id]);
+      assert.equal(comparison.baselineVersion, before.version);
+      assert.equal(comparison.version, after.version);
+      assert.equal(comparison.command, before.command);
+      assert.equal(after.command, before.command);
+      assert.equal(after.status, 'FAILED');
+      assert.deepEqual(comparison.environmentChanges, []);
+      assert.equal(comparison.result, before.status === 'FAILED' ? 'REPEATED_FAILURE' : 'POSSIBLE_REGRESSION');
+    }
+    assert.equal(waiting.evidence.some(item => item.kind === 'REVIEW'), false);
+    await request(endpoint + '/accept', {}, { expected: 409 });
+    const archive = await deliveryArchive(created.id);
+    const json = name => JSON.parse(zipEntry(archive, name).toString('utf8'));
+    assert.deepEqual(json('verification-timeline.json'), waiting.verificationTimeline);
+    assert.deepEqual(json('task.json').evidence, waiting.evidence);
+    assert.equal(json('repository-integrations.json').candidates.length, 0);
+    assert.equal(calls.length - start, waiting.budget.usedCalls);
+    assert.equal(git('status', '--porcelain'), '');
+    await writeFile(path.join(fixture, 'baseline-comparison.zip'), archive);
+  });
   await check('Cancel an in-flight task and keep source intact', async () => {
     const start = calls.length;
     const value = (await request('/tasks', { ...definition, title: `SMOKE cancel ${Date.now()}`, goal: `${definition.goal}\nSMOKE_DELAY` }, { expected: [200, 201] })).data;

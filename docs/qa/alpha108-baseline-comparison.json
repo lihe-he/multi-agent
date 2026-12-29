@@ -1,0 +1,271 @@
+{
+  "version": "0.2.0-alpha.108",
+  "sourceBase": "c15c766440a8219cce334d28c52677d3fc1efeb5",
+  "recordedAt": "2026-12-29T12:49:05.630360+00:00",
+  "milestoneAcceptance": false,
+  "verification": {
+    "javaInputCount": 397,
+    "java": {
+      "linux": {
+        "tests": 2729,
+        "skipped": 30,
+        "failures": 0,
+        "errors": 0,
+        "passed": 2699,
+        "suiteCount": 169,
+        "jarSha256": "c331b24f0858f5a1462842c280ce4978ee7c4957c150c87f1f876b71e2be37c5",
+        "selection": "complete offline clean verify with required sandbox",
+        "logSha256": "3d6ecb812787c3f5c87e4dd32e68d0b096bcd6d08a639ffa32c0cd773f5aeaea",
+        "classesCompared": 511
+      },
+      "win32": {
+        "tests": 354,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 354,
+        "suiteCount": 10,
+        "jarSha256": "1be8b947bb0213e571ece69a2eb103a2cbe3e54e46c84387e02268d2877bb425",
+        "selection": "VerificationChangesTest,VerificationTimelineTest,RepositoryIntegrationBlocksTest,WorkbenchEngineTest,WorkbenchVersionTest,WorkbenchCatalogTest,TaskDispatchQueueTest,ExecutionStoreTest,SessionStoreTest,TaskRetrievalSelectionsTest",
+        "logSha256": "c1efea176697e65beb1038bf4cd2d7a8f1a5d0e04d6e59f8a912dc123422d090",
+        "classesCompared": 511
+      }
+    },
+    "crossPlatformArchive": {
+      "entries": 707,
+      "classesCompared": 511,
+      "differences": [
+        "META-INF/maven/dev.agentworkbench/agent-workbench-core/pom.properties"
+      ]
+    },
+    "productionWeb": {
+      "passed": 926,
+      "failures": 0,
+      "skipped": 0,
+      "sourceBase": "986637f3623b6274248d8abc5609b6d97f4a7e13",
+      "finalSourceBase": "c15c766440a8219cce334d28c52677d3fc1efeb5",
+      "sourcesMatchFinalWorkingTree": true,
+      "runnerSha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9",
+      "receiptSha256": "a5649d193ac55f0152d78a08bc49e0dcbec19fb1969da143e61b730c60e6d9f4",
+      "sourceCount": 172,
+      "assetCount": 49,
+      "scope": "COMPLETE_ACTUAL_PRODUCTION_WEB_UI_CORPUS_WITH_BROWSER_PROTOCOL_FIXTURES; REAL_NATIVE_AND_RELEASE_ACCEPTANCE_SEPARATE",
+      "dependencies": [
+        {
+          "name": "@xterm/xterm",
+          "version": "6.0.0",
+          "gitHead": null,
+          "fileCount": 161,
+          "inventorySha256": "b02e4e6b6e66113697717845de739a2b32f58e90112674c723a39f8829205e3e"
+        },
+        {
+          "name": "@xterm/addon-fit",
+          "version": "0.11.0",
+          "gitHead": null,
+          "fileCount": 9,
+          "inventorySha256": "0074bd01025b43d3b4cefa199dd705e6e7bb4bcef170109c94275106445f90ab"
+        },
+        {
+          "name": "@playwright/test",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 11,
+          "inventorySha256": "840d2a43004ab3762124c70c03db8dd9498b22dc3be5144201f1ac6a45fad4f5"
+        },
+        {
+          "name": "playwright",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 60,
+          "inventorySha256": "f9df4a1fc2ec7f90de82ef13ca600c177984be32063fd0afff049323210725ca"
+        },
+        {
+          "name": "playwright-core",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 115,
+          "inventorySha256": "24cb64cab593f99adb60132496dd0afe95f7c0041d2189a9fac93f9c56d26a92"
+        },
+        {
+          "name": "react",
+          "version": "19.0.0",
+          "gitHead": null,
+          "fileCount": 27,
+          "inventorySha256": "f7bed334341de5c11db63754fbd2b3a0ce66083d1d37102cf1bbabf77ad2ddae"
+        },
+        {
+          "name": "react-dom",
+          "version": "19.0.0",
+          "gitHead": null,
+          "fileCount": 43,
+          "inventorySha256": "7fb85dbfddd8d44da3f2438bfb4e98308e7f0584be327b0b18d44ce002ff358b"
+        }
+      ]
+    },
+    "earlierWebFailure": {
+      "passed": 925,
+      "failed": 1,
+      "receiptSha256": "299ad416b668fe5afc21808dc5f30554e530492e82042ee18e934ec5e79e8874",
+      "traceSha256": "2c2d2d513bd8086d5d8bdd40e2cb50a4599c362104b02efa573bad89b5acbc61",
+      "reason": "Stop-dialog fixture returned different execution identities from list and detail with the same updatedAt.",
+      "correction": "Both fixture views now return execution-3 with a newer updatedAt; all original assertions remain.",
+      "targetedRepeats": 10,
+      "targetedReceiptSha256": "9f0cd4401ee8fa052683bde6ca00a81e33e5f395e456082f364599f0f2b30dd8"
+    },
+    "protocol": {
+      "linux": {
+        "checks": 49,
+        "receiptSha256": "32bef5d1352806a59bfbc0818d9c0322d26143f51e50d87d24b186aea765e6f2",
+        "lifecycleSha256": "d71e6e0da51f8539c26c6b0e4b458d6e7c79a5e3044a01878373c6ee1d9f8a00"
+      },
+      "win32": {
+        "checks": 49,
+        "receiptSha256": "dabb90094d9bce5996641af89b19bede84a3752c4fe673c1a41d94aeaa66c2fa",
+        "lifecycleSha256": "fb5b5ff35b1ad214b041b8c9df0e5f198d07a121b2ebaa32c81235e16c10f8c2"
+      }
+    },
+    "fileVersions": {
+      "linux": {
+        "checks": 11,
+        "receiptSha256": "aef89a0c8b9be681c73afff831fb4a06cfb3e3efdccd47168e78dbc45977412a",
+        "scope": "ACTUAL_FINAL_JAR_ORIGINAL_WORKER_FILE_VERSIONS_AND_HISTORY"
+      },
+      "win32": {
+        "checks": 11,
+        "receiptSha256": "3507d9a158b7aeebd6d559515c52661f19e124e966706057406cc7310ae51db7",
+        "scope": "ACTUAL_FINAL_JAR_ORIGINAL_WORKER_FILE_VERSIONS_AND_HISTORY"
+      }
+    },
+    "repositoryIntegration": {
+      "linux": {
+        "checks": 13,
+        "receiptSha256": "1d1dd580fd66c697ec853fee68ee9b9c7eb0e7459b54e73f5ff08b9836fed566",
+        "scope": "DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION"
+      },
+      "win32": {
+        "checks": 13,
+        "receiptSha256": "14ca489a3224e82c8228b22f8a955c71510d70bf32824bbcb7a7c260be4ac28d",
+        "scope": "DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION"
+      }
+    },
+    "linuxDesktop": {
+      "standaloneReceiptSha256": "a089d989b384d2bee5a0128c5047c98746b54549318f315ea75a6ed1329b1f31",
+      "previewReceiptSha256": "41299d8812480a4f944a2927e1573fcee359dc27eb9e27b3dc6ad187e18b4de7",
+      "previewChecks": 10
+    },
+    "windowsRestart": {
+      "runs": 2,
+      "viewports": [
+        430,
+        1440
+      ],
+      "naturalExits": 2,
+      "comparisonsPerRun": 6,
+      "unchangedTasksEvidenceBudgetAndEvents": true,
+      "rejectedAcceptance": true,
+      "originalOutputsAndEnvironmentViewed": true,
+      "receiptSha256": "2e4bfd553ab6d87b7b9102888e30ef1e111012e1b6f7db5afa7d6ef3d4bd622f",
+      "downloads": [
+        {
+          "file": "delivery-1.zip",
+          "sha256": "c5a74bc5e9b4846d038284892df90d5c0a919a4e5456f6c80eacfeb989c23f81"
+        },
+        {
+          "file": "delivery-2.zip",
+          "sha256": "83767578387603be6f55641e8f6ed9171fdf37ef3b345c439d1bd97bea47d458"
+        }
+      ],
+      "finalJarSha256": "1be8b947bb0213e571ece69a2eb103a2cbe3e54e46c84387e02268d2877bb425"
+    },
+    "earlierRestartProbe": {
+      "status": "failed",
+      "logSha256": "0fcd716620191e50d5062e7bb3bc6981da230c3d4b7eccad2bf705c8b2b53914",
+      "reason": "The probe expected an empty baseline output, while the UI renders its explicit no-output message.",
+      "correction": "The probe checks that message for an empty output and verifies the unchanged raw evidence in the database and both ZIPs."
+    },
+    "earlierWorkerUnknown": {
+      "status": "UNKNOWN",
+      "receiptSha256": "642bcf65047065726b282ad4f46a01d2cf5133f24dc844da0c5c283c4f944db4",
+      "logSha256": "2300af2d5caa6cd9cdabf8d9ac16af4f7db828c357dbc714e855b6f90c006b3e",
+      "observation": "Worker failed while creating an independent review copy and retained UNKNOWN without replay.",
+      "isolatedCopyProbeReceiptSha256": "ce4a3f4741138770397a52aa52ae38461e85d18f5fbf7aa3cdca1b8e2d60e59f",
+      "isolatedCopyProbeLogSha256": "bbde39c8bea8565839fee2f31fe2f03133ae6af8f388bba60401ce0031311cf8",
+      "originalTaskStillUnknown": true,
+      "originalFilesUnchanged": 31,
+      "directCause": "unconfirmed; five subsequent copies of the original workspace succeeded"
+    },
+    "earlierCoreReadiness": {
+      "status": "failed",
+      "logSha256": "e2477d103972f9c979c3221dadf23693c3e02a3da173219a38db2b69418072f5",
+      "observation": "Core startup exceeded the previous polling window.",
+      "correction": "CI launcher uses a 120-second deadline and awaits the original exit receipt."
+    }
+  },
+  "openSourceReferences": [
+    {
+      "repository": "jestjs/jest",
+      "commit": "410d8714c27f8a3a3eff2554ee7d9c5f27d3f073",
+      "use": "区分重复执行的每次结果，保留原始失败",
+      "sources": [
+        {
+          "url": "https://github.com/jestjs/jest/blob/410d8714c27f8a3a3eff2554ee7d9c5f27d3f073/packages/jest-circus/src/run.ts",
+          "sha256": "54cd99b51b9f67a15c298bf36836c48fb848a76e2784c02d1291b09181758dd5"
+        },
+        {
+          "url": "https://github.com/jestjs/jest/blob/410d8714c27f8a3a3eff2554ee7d9c5f27d3f073/packages/jest-circus/src/eventHandler.ts",
+          "sha256": "37c51962b28d15bd487e71f0f1557850e24d1270c21bb5f2b98dd82d797b2f6a"
+        }
+      ]
+    },
+    {
+      "repository": "jenkinsci/junit-plugin",
+      "commit": "c2ec2cc6808ea4caa52b427046265420f50c97f7",
+      "use": "将基线和当前结果分别保留",
+      "sources": [
+        {
+          "url": "https://github.com/jenkinsci/junit-plugin/blob/c2ec2cc6808ea4caa52b427046265420f50c97f7/src/main/java/hudson/tasks/junit/CaseResult.java",
+          "sha256": "0869a14e6923ccec7d35d6c5b6eb66a338686a8996e34461fd9062bf735ccc58"
+        }
+      ]
+    },
+    {
+      "repository": "microsoft/playwright",
+      "commit": "854ed017757ddb4c8f064fbc8360e1f6e2c8921e",
+      "use": "归因展示保留原始重试记录与待核对状态",
+      "sources": [
+        {
+          "url": "https://github.com/microsoft/playwright/blob/854ed017757ddb4c8f064fbc8360e1f6e2c8921e/packages/playwright/src/common/test.ts",
+          "sha256": "7c9a14f3c736976e26609c663bbdae75084220b3db0ef873fc2556eba800ae96"
+        },
+        {
+          "url": "https://github.com/microsoft/playwright/blob/854ed017757ddb4c8f064fbc8360e1f6e2c8921e/packages/playwright/src/isomorphic/testTree.ts",
+          "sha256": "cf731ec0007020f9bdec746374144f86ab3927071abb65152965dfb3d39cd8bd"
+        },
+        {
+          "url": "https://github.com/microsoft/playwright/blob/854ed017757ddb4c8f064fbc8360e1f6e2c8921e/packages/playwright/src/isomorphic/teleReceiver.ts",
+          "sha256": "d175018f23fa39495d411fdaab402034f8c7f0328c9c534542903fec6d236827"
+        }
+      ]
+    },
+    {
+      "repository": "pytest-dev/pytest-rerunfailures",
+      "commit": "d2a8f4c21bc546698f4a23b8b1e90a61d39b996e",
+      "use": "复现结果与首次失败分别计数",
+      "sources": [
+        {
+          "url": "https://github.com/pytest-dev/pytest-rerunfailures/blob/d2a8f4c21bc546698f4a23b8b1e90a61d39b996e/src/pytest_rerunfailures.py",
+          "sha256": "4ae1fadd35856e3baf407b2325d8958537ae0f4f421f2014529b6beea9c04c05"
+        }
+      ]
+    }
+  ],
+  "developmentReview": {
+    "performedBy": "primary session",
+    "delegatedReview": "unavailable: subagent service returned HTTP 403"
+  },
+  "scope": [
+    "计划书 11.4 / T29–T30 的基线对照。逐命令绑定原始基线与本次验证，保留版本、环境和全部结果。",
+    "基线失败、失败变化、可能回归、同版结果不一致、环境变化及缺件分别展示。归因视图供核对，验收沿用必要检查与独立审查。",
+    "依赖和测试数据的完整环境固定、自动有限复现及外部模型质量继续验收。模型回复来自本机确定性服务。"
+  ]
+}

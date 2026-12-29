@@ -14,7 +14,7 @@ function receiptTime(value: string) {
 }
 
 // 核心使用 UTC Instant，同一毫秒内的两个回执仍可能有严格先后。
-function instantKey(value?: string) {
+export function instantKey(value?: string) {
   if (typeof value !== 'string') return '';
   const parts = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?Z$/.exec(value);
   if (!parts || !Number.isFinite(Date.parse(value))) return '';

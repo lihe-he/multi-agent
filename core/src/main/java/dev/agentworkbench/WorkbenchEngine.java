@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
@@ -1639,7 +1640,8 @@ public class WorkbenchEngine {
                 Map<String, Object> result = runtime.verify(workspace, command, () -> cancelled(control), message -> log(taskId, stageId, message));
                 String after = runtime.fingerprint(workspace);
                 Map<String, Object> item = evidence(stageId, baseline ? "BASELINE" : "VERIFICATION", version, command, result);
-                item.put("environment", obj("os", System.getProperty("os.name"), "java", System.getProperty("java.version"), "workspace", workspace));
+                item.put("environment", obj("os", System.getProperty("os.name"), "osVersion", System.getProperty("os.version"),
+                    "arch", System.getProperty("os.arch"), "java", System.getProperty("java.version"), "workspace", workspace));
                 item.put("resultVersion", after);
                 if (!after.equals(version)) { item.put("status", "UNKNOWN"); item.put("attribution", "验证命令改变了源文件，证据不能绑定执行后的新版本"); }
                 else if (!baseline) { item.put("attribution", attribute(taskId, command, item)); }
@@ -2634,7 +2636,7 @@ public class WorkbenchEngine {
     }
 
     /**
-     * 只核对固定实施和修复阶段的原始回执。此视图供查阅，不参与验收判定。
+     * 核对固定阶段、任务基线与必要验证的原始回执。此视图供查阅，不参与验收判定。
      */
     Map<String, Object> verificationTimeline(Map<String, Object> task) {
         var timeline = new VerificationTimeline(task);
@@ -2644,7 +2646,8 @@ public class WorkbenchEngine {
             var item = map(raw);
             String stage = str(item, "stage");
             boolean writer = "AGENT".equals(item.get("kind")) && Set.of("implement", "repair-1", "repair-2").contains(stage);
-            boolean check = "VERIFICATION".equals(item.get("kind")) && commands.contains(str(item, "command"));
+            boolean baseline = "BASELINE".equals(item.get("kind"));
+            boolean check = (baseline || "VERIFICATION".equals(item.get("kind"))) && commands.contains(str(item, "command"));
             if (!writer && !check) continue;
             String executionId = str(item, "taskExecutionId");
             var execution = executions.computeIfAbsent(executionId, id -> map(store.find("taskExecution", id)));
@@ -2657,13 +2660,22 @@ public class WorkbenchEngine {
                 boolean original = bound && VerificationTimeline.sameExecution(item, run) && originalWriterResult(task, item);
                 timeline.report(item, operation, original);
             } else {
-                boolean original = bound && "verify".equals(stage) && !str(item, "command").isBlank()
+                boolean original = bound && (baseline ? "baseline" : "verify").equals(stage) && !str(item, "command").isBlank()
                     && !str(item, "version").isBlank() && str(item, "version").equals(item.get("resultVersion"))
-                    && originalCommandReceipt(task, item, operation);
+                    && originalCommandReceipt(task, item, operation) && sameVerificationNode(item, operation);
                 timeline.check(item, operation, original);
             }
         }
         return timeline.snapshot();
+    }
+
+    private boolean sameVerificationNode(Map<String, Object> item, Map<String, Object> operation) {
+        var lease = store.find("workerLease", str(item, "workerLeaseId"));
+        if (!VerificationTimeline.sameExecution(item, lease)) return false;
+        for (String field : List.of("executionNodeId", "repositoryBindingId", "bindingVersion")) {
+            if (!Objects.equals(item.get(field), operation.get(field)) || !Objects.equals(item.get(field), lease.get(field))) return false;
+        }
+        return true;
     }
 
     /**
@@ -2706,7 +2718,8 @@ public class WorkbenchEngine {
     private String attribute(String taskId, String command, Map<String, Object> evidence) {
         List<Map<String, Object>> baseline = objects(store.get("task", taskId).get("evidence")).stream().filter(item -> "BASELINE".equals(str(item, "kind")) && command.equals(str(item, "command"))).toList();
         if (baseline.isEmpty()) { return "UNKNOWN_BASELINE_MISSING"; }
-        if (baseline.stream().anyMatch(item -> str(evidence, "version").equals(str(item, "version")) && Set.of("FAILED", "UNKNOWN").contains(str(item, "status")))) { return "UNSTABLE_SAME_VERSION_BASELINE_FAILED"; }
+        if ("PASSED".equals(evidence.get("status")) && baseline.stream().anyMatch(item -> evidence.get("version").equals(item.get("version"))
+            && "FAILED".equals(item.get("status")))) return "UNSTABLE_SAME_VERSION_BASELINE_FAILED";
         if ("PASSED".equals(str(evidence, "status"))) { return "PASSED_WITH_BASELINE_RECORDED"; }
         if (baseline.stream().anyMatch(item -> !"PASSED".equals(str(item, "status")))) { return "BASELINE_ALSO_FAILED_CAUSE_UNCONFIRMED"; }
         return "POSSIBLE_REGRESSION_ENVIRONMENT_NOT_FULLY_PINNED";

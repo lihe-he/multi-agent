@@ -337,7 +337,9 @@ test('停止投入时保留原执行和说明，拒绝原因不一致的回执',
   await expect(dialog.getByLabel('已确认事实')).toHaveValue(partialNotes.confirmedFacts);
   expect(requests).toEqual([{ ...partialNotes, reason: 'NO_NEW_EVIDENCE', expectedState: 'WAITING_INPUT',
     expectedTaskExecutionId: snapshot.taskExecutionId, expectedUpdatedAt: snapshot.updatedAt, expectedVersion: snapshot.version }]);
-  Object.assign(details, { taskExecutionId: 'execution-3' });
+  const latest = { taskExecutionId: 'execution-3', updatedAt: '2026-12-28T11:27:40Z' };
+  Object.assign(task, latest);
+  Object.assign(details, latest);
   await expect(dialog).toContainText('任务已变化');
   await expect(submit).toBeDisabled();
 });

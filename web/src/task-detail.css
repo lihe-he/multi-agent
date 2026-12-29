@@ -38,7 +38,8 @@
   font-size: 13px;
 }
 
-.changed-checks { min-width: 0; overflow-wrap: anywhere; }
+.changed-checks { min-width: 0; padding: 20px; overflow-wrap: anywhere; }
+.changed-checks > .section-heading { padding: 0 0 14px; }
 .changed-checks article { padding: 12px 0; border-top: 1px solid var(--border); }
 .changed-checks article:last-child { padding-bottom: 0; }
 .changed-checks h4 { font-size: 13px; line-height: 1.6; }

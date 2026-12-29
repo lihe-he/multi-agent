@@ -75,7 +75,7 @@ export interface ChangedCheck {
 }
 export interface Evidence {
   id: string; kind?: string; stage?: string; version?: string; command?: string;
-  environment?: { os: string; java: string; workspace: string };
+  environment?: { os: string; osVersion?: string; arch?: string; java: string; workspace: string };
   independent?: boolean; handoffRestricted?: boolean;
   verificationChanges?: {
     schemaVersion: 1; baselineCheckpointId: string; reviewCheckpointId: string;
@@ -93,6 +93,12 @@ export interface Evidence {
 export interface PlatformCheckTime {
   evidenceId: string; command: string; timing: 'BEFORE' | 'AFTER' | 'UNKNOWN' | 'INVALIDATED';
   checkedAt?: string; acknowledgedAt?: string; status?: 'PASSED' | 'FAILED';
+}
+export interface BaselineCheckComparison {
+  evidenceId: string; command: string; version: string; baselineVersion: string;
+  baselineEvidenceIds: string[]; environmentChanges: string[];
+  result: 'BOTH_PASSED' | 'REPEATED_FAILURE' | 'DIFFERENT_FAILURE' | 'POSSIBLE_REGRESSION' | 'PASSED_AFTER_FAILURE'
+    | 'SUSPECTED_FLAKY' | 'BASELINE_UNSTABLE' | 'ENVIRONMENT_CHANGED' | 'BASELINE_MISSING' | 'UNKNOWN';
 }
 export interface WriterReport {
   evidenceId: string; stage: string; version: string; reportedAt: string;
@@ -136,7 +142,7 @@ export interface Task {
   terminalProtocolVersion?: number;
   terminalHistoryPresent?: boolean; pendingTerminalId?: string; lastTerminalId?: string; terminal?: TerminalSession;
   plan?: Stage[] | { stages?: Stage[] }; evidence?: Evidence[]; invalidatedEvidence?: string[];
-  verificationTimeline?: { schemaVersion: number; taskId: string; reports: WriterReport[] };
+  verificationTimeline?: { schemaVersion: number; taskId: string; reports: WriterReport[]; comparisons?: BaselineCheckComparison[] };
   review?: { status?: string; output?: string; version?: string };
   verification?: { status?: string; output?: string; version?: string };
   context?: { id?: string; kind?: string; content?: string; source?: string; version?: string | number }[];

@@ -2,8 +2,10 @@ package dev.agentworkbench;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,6 +22,100 @@ class VerificationTimelineTest {
 
     private Map<String, Object> operation(String time) {
         return obj("createdAt", "2026-12-25T01:02:00Z", "updatedAt", time);
+    }
+
+    private Map<String, Object> command(String id, String version, boolean passed, String output) {
+        boolean baseline = id.startsWith("base");
+        var item = receipt(id, baseline ? BEFORE : AFTER);
+        item.putAll(obj("kind", baseline ? "BASELINE" : "VERIFICATION", "stage", baseline ? "baseline" : "verify",
+            "version", version, "resultVersion", version, "output", output, "status", passed ? "PASSED" : "FAILED",
+            "exitCode", passed ? 0 : 1, "executionNodeId", "node", "repositoryBindingId", "binding", "bindingVersion", 2,
+            "environment", obj("os", "Linux", "osVersion", "6.8", "arch", "amd64", "java", "21", "workspace", "/sample")));
+        return item;
+    }
+
+    private Map<String, Object> comparison(Map<String, Object> task, List<Map<String, Object>> entries) {
+        task.put("evidence", entries);
+        var timeline = new VerificationTimeline(task);
+        for (var item : entries) {
+            timeline.check(item, operation(str(item, "createdAt")), !"missing".equals(item.get("id")));
+        }
+        return objects(timeline.snapshot().get("comparisons")).getLast();
+    }
+
+    private Map<String, Object> baselineTask() {
+        return obj("id", "task", "baselineVersion", "v1", "contract", obj("commands", List.of("node test.js")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,true,v2,ok,BOTH_PASSED", "true,false,v2,error,POSSIBLE_REGRESSION",
+        "false,false,v2,error,REPEATED_FAILURE", "false,false,v2,other,DIFFERENT_FAILURE",
+        "false,false,v1,error,REPEATED_FAILURE", "false,true,v2,ok,PASSED_AFTER_FAILURE",
+        "true,false,v1,error,SUSPECTED_FLAKY", "false,true,v1,ok,SUSPECTED_FLAKY"})
+    void comparesOriginalCommandResults(boolean before, boolean after, String version, String output, String result) {
+        var baseline = command("base", "v1", before, before ? "ok" : "error");
+        var check = command("check", version, after, output);
+        var actual = comparison(baselineTask(), List.of(baseline, check));
+        assertEquals(result, actual.get("result"));
+        assertEquals(List.of("base"), actual.get("baselineEvidenceIds"));
+        assertEquals("check", actual.get("evidenceId"));
+        assertEquals(version, actual.get("version"));
+        assertEquals("v1", actual.get("baselineVersion"));
+        assertEquals(List.of(), actual.get("environmentChanges"));
+    }
+
+    @Test
+    void recordsOnlyObservedEnvironmentChangesAndKeepsEachCommandSeparate() {
+        var baseline = command("base", "v1", true, "ok");
+        var check = command("check", "v2", false, "error");
+        map(check, "environment").put("java", "25");
+        check.put("executionNodeId", "another");
+        var result = comparison(baselineTask(), List.of(baseline, check));
+        assertEquals("ENVIRONMENT_CHANGED", result.get("result"));
+        assertEquals(Set.of("java", "executionNodeId"), Set.copyOf(strings(result.get("environmentChanges"))));
+        baseline.put("command", "node another.js");
+        assertEquals("BASELINE_MISSING", comparison(baselineTask(), List.of(baseline, check)).get("result"));
+    }
+
+    @Test
+    void repeatedCommandsRetainAllRequiredBaselineReceipts() {
+        var first = command("base1", "v1", true, "ok");
+        var second = command("base2", "v1", false, "error");
+        var check = command("check", "v2", false, "error");
+        var task = baselineTask();
+        map(task, "contract").put("commands", List.of("node test.js", "node test.js"));
+        assertEquals("UNKNOWN", comparison(task, List.of(first, check)).get("result"));
+        var result = comparison(task, List.of(first, second, check));
+        assertEquals("BASELINE_UNSTABLE", result.get("result"));
+        assertEquals(List.of("base1", "base2"), result.get("baselineEvidenceIds"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"withdrawn", "incomplete", "missing", "duplicate", "restricted", "late", "older",
+        "wrongBaseline", "unbound", "missingBinding", "missingVersion", "changedDuringCheck", "exitCode", "differentExecution"})
+    void inconclusiveResultsStayUnknown(String fault) {
+        var task = baselineTask();
+        var baseline = command("base", "v1", true, "ok");
+        var check = command("check", "v2", false, "error");
+        switch (fault) {
+            case "withdrawn" -> task.put("invalidatedEvidence", List.of("base"));
+            case "incomplete" -> map(baseline, "environment").remove("osVersion");
+            case "missing" -> check.put("id", "missing");
+            case "duplicate" -> check.put("id", "base");
+            case "restricted" -> check.put("handoffRestricted", true);
+            case "late" -> baseline.put("createdAt", AFTER);
+            case "older" -> check.put("createdAt", BEFORE);
+            case "wrongBaseline" -> task.put("baselineVersion", "old");
+            case "unbound" -> check.remove("executionNodeId");
+            case "missingBinding" -> baseline.put("bindingVersion", 0);
+            case "missingVersion" -> task.remove("baselineVersion");
+            case "changedDuringCheck" -> check.put("resultVersion", "v3");
+            case "exitCode" -> baseline.put("exitCode", 1);
+            case "differentExecution" -> check.put("dispatchActionId", "other");
+        }
+        var result = comparison(task, List.of(baseline, check));
+        assertEquals("UNKNOWN", result.get("result"));
+        assertEquals(List.of(), result.get("baselineEvidenceIds"));
     }
 
     private List<Map<String, Object>> checks(VerificationTimeline timeline) {
