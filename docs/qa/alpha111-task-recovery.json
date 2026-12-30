@@ -1,0 +1,360 @@
+{
+  "version": "0.2.0-alpha.111",
+  "recordedAt": "2026-12-30T03:12:47.470025+00:00",
+  "sourceBase": "d4740b9f55f9a23dab0ca561a57cf5463bfc1a43",
+  "status": "passed-with-remaining-acceptance",
+  "verification": {
+    "javaInputCount": 397,
+    "java": {
+      "linux": {
+        "tests": 2751,
+        "skipped": 30,
+        "failures": 0,
+        "errors": 0,
+        "passed": 2721,
+        "suiteCount": 169,
+        "jarSha256": "c3a6d2f3da49541a01c0bd17b397105618383ad5dc4ab8517a4f18cf45a5364f",
+        "selection": "complete offline clean verify with required sandbox",
+        "logSha256": "770814f22d175bf330b83ec3008e53f50d2f68b09969e52deafc86056ec9b422",
+        "classesCompared": 511
+      },
+      "win32": {
+        "tests": 376,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 376,
+        "suiteCount": 10,
+        "jarSha256": "9ece46e371adbc6eb5dc073cfe9bb23dff6394b6bc2c04c73fb317a8c2171275",
+        "selection": "VerificationChangesTest,VerificationTimelineTest,RepositoryIntegrationBlocksTest,WorkbenchEngineTest,WorkbenchVersionTest,WorkbenchCatalogTest,TaskDispatchQueueTest,ExecutionStoreTest,SessionStoreTest,TaskRetrievalSelectionsTest",
+        "logSha256": "bb2579b69cc00a63894c5e247d21f4e3be924c83f83e6a4c371f40cb25ceb4bb",
+        "classesCompared": 511
+      }
+    },
+    "crossPlatformArchive": {
+      "entries": 707,
+      "classesCompared": 511,
+      "differences": [
+        "META-INF/maven/dev.agentworkbench/agent-workbench-core/pom.properties"
+      ],
+      "byteEqualEntries": 706,
+      "mavenProperties": {
+        "values": {
+          "artifactId": "agent-workbench-core",
+          "groupId": "dev.agentworkbench",
+          "version": "0.2.0-alpha.111"
+        },
+        "normalizedLineEndingsEqual": true,
+        "observation": "Generated Maven property metadata uses CRLF on Windows and LF on Linux; original JARs retained."
+      }
+    },
+    "productionWeb": {
+      "passed": 943,
+      "failures": 0,
+      "skipped": 0,
+      "sourceBase": "d4740b9f55f9a23dab0ca561a57cf5463bfc1a43",
+      "finalSourceBase": "d4740b9f55f9a23dab0ca561a57cf5463bfc1a43",
+      "sourcesMatchFinalWorkingTree": true,
+      "runnerSha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9",
+      "receiptSha256": "dea715a593eaf354d5ce3c7936bebe2a3382d7806fc55628a3ea5ebd2352adfe",
+      "sourceCount": 173,
+      "assetCount": 49,
+      "scope": "COMPLETE_ACTUAL_PRODUCTION_WEB_UI_CORPUS_WITH_BROWSER_PROTOCOL_FIXTURES; REAL_NATIVE_AND_RELEASE_ACCEPTANCE_SEPARATE",
+      "dependencies": [
+        {
+          "name": "@xterm/xterm",
+          "version": "6.0.0",
+          "gitHead": null,
+          "fileCount": 161,
+          "inventorySha256": "b02e4e6b6e66113697717845de739a2b32f58e90112674c723a39f8829205e3e"
+        },
+        {
+          "name": "@xterm/addon-fit",
+          "version": "0.11.0",
+          "gitHead": null,
+          "fileCount": 9,
+          "inventorySha256": "0074bd01025b43d3b4cefa199dd705e6e7bb4bcef170109c94275106445f90ab"
+        },
+        {
+          "name": "@playwright/test",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 11,
+          "inventorySha256": "840d2a43004ab3762124c70c03db8dd9498b22dc3be5144201f1ac6a45fad4f5"
+        },
+        {
+          "name": "playwright",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 60,
+          "inventorySha256": "f9df4a1fc2ec7f90de82ef13ca600c177984be32063fd0afff049323210725ca"
+        },
+        {
+          "name": "playwright-core",
+          "version": "1.64.1",
+          "gitHead": null,
+          "fileCount": 115,
+          "inventorySha256": "24cb64cab593f99adb60132496dd0afe95f7c0041d2189a9fac93f9c56d26a92"
+        },
+        {
+          "name": "react",
+          "version": "19.0.0",
+          "gitHead": null,
+          "fileCount": 27,
+          "inventorySha256": "f7bed334341de5c11db63754fbd2b3a0ce66083d1d37102cf1bbabf77ad2ddae"
+        },
+        {
+          "name": "react-dom",
+          "version": "19.0.0",
+          "gitHead": null,
+          "fileCount": 43,
+          "inventorySha256": "7fb85dbfddd8d44da3f2438bfb4e98308e7f0584be327b0b18d44ce002ff358b"
+        }
+      ],
+      "execution": "publication working tree with frozen production assets",
+      "receiptPreserved": true
+    },
+    "protocol": {
+      "linux": {
+        "checks": 51,
+        "receiptSha256": "1ee3c1773cd53bd7e230752613e94add529bf850daadcb92434ef2754d111fd0",
+        "lifecycleSha256": "90ace13efdf149635460af3f0e70f092cd13a6020fb22cda1da77d51e1dc2f9e"
+      },
+      "win32": {
+        "checks": 51,
+        "receiptSha256": "c7bc9b35156fc62c258643c66138eb14ed23f1e1fffd983b8044fa79594c2a8f",
+        "lifecycleSha256": "51e7cd04a468c9ef6ef323dce98155e1b74a55c2f288d839010d800902c3d54a"
+      }
+    },
+    "fileVersions": {
+      "linux": {
+        "checks": 11,
+        "receiptSha256": "25eaf7ad1e626e0cc8cf17899313d05e3160f8cd6dba9abc9b4c46fdb195bcd4",
+        "scope": "ACTUAL_FINAL_JAR_ORIGINAL_WORKER_FILE_VERSIONS_AND_HISTORY"
+      },
+      "win32": {
+        "checks": 11,
+        "receiptSha256": "633a1aeb6cbeaae891d899abd9498b082262737fc156bec19d9687d545723743",
+        "scope": "ACTUAL_FINAL_JAR_ORIGINAL_WORKER_FILE_VERSIONS_AND_HISTORY"
+      }
+    },
+    "repositoryIntegration": {
+      "linux": {
+        "checks": 13,
+        "receiptSha256": "d154bf36563bd7e352b04dd411b4c935f980a7ad809326f50cafa3fb92e6345a",
+        "scope": "DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION"
+      },
+      "win32": {
+        "checks": 13,
+        "receiptSha256": "1acc197864ffceae5d49ef2141fa9636ea1660a04fd4d0ba1ca3e498028a1162",
+        "scope": "DETERMINISTIC_LOCAL_TOOL_AND_IDENTITY_PROTOCOL_ONLY; NOT_PROVIDER_QUALITY_CERTIFICATION"
+      }
+    },
+    "linuxStandaloneCore": {
+      "standaloneReceiptSha256": "7dd400e604f4bc0c33c823c0154775502a88e1af0d855b46e120e0ecba40c083",
+      "previewReceiptSha256": "d67e0c1d108c387524d80217ed1045fca23281a651ad2a366a00c376a72c7003",
+      "previewChecks": 10,
+      "scope": "Core starts independently of Web and NPM; native preview protocol checks"
+    },
+    "previousCore": {
+      "version": "0.2.0-alpha.110",
+      "priorJarSha256": "492e5596d3665b3b61bbb07fe1c0238fbbb973cb6bb5081875690892dd86176e",
+      "changedInputs": [
+        "core/pom.xml"
+      ],
+      "changedArchiveEntries": [
+        "META-INF/MANIFEST.MF",
+        "BOOT-INF/classes/workbench-build.properties",
+        "META-INF/maven/dev.agentworkbench/agent-workbench-core/pom.xml",
+        "META-INF/maven/dev.agentworkbench/agent-workbench-core/pom.properties"
+      ],
+      "identicalProductionClasses": 511
+    },
+    "regressions": {
+      "originalVersion": "0.2.0-alpha.110",
+      "originalFailures": 4,
+      "originalReceiptSha256": "d6af2d964f36a2ab35b3afb9f22556e6c8c7419005d2193a239d3716fa7fb9a7",
+      "finalTargetedPassed": 15,
+      "targetedReceiptSha256": "3cd4faef938557ba9d92893f16f915ec1810f5c592da4d5bcddcfeb08319fa7d",
+      "finalNewCases": 8,
+      "viewports": [
+        1440,
+        430
+      ],
+      "checks": [
+        "in-flight abort and late result rejection",
+        "confirmed event cursor and filter preservation",
+        "offline and online trigger core reads",
+        "read failure retains confirmed state and shows an error",
+        "200-record page catch-up and recent 500-record bound",
+        "explicit pause after catch-up",
+        "same-batch failure cancels sibling reads",
+        "recovery performs GET requests"
+      ]
+    },
+    "localLoad": {
+      "receiptSha256": "cfecbd794f803c23e10d230b7384fd460e640fa1f3a2ebd88b345dfd92b5cea7",
+      "recipeSha256": "75977e544fda68861a0cc0349ea7e33beddeba48dda61a19ea043fc738ded52d",
+      "fixtureRecipeSha256": "751bde74b33a41658b6af20a18dc9d9de1efb4930d7f98c02c884d21b27f72ad",
+      "sourceDatabaseSha256": "9168e39ffe9e67fdc0f8e263699a5679c9bbc344abaaefccbafb3b8056d48139",
+      "finalDatabaseSha256": "874a890eb908a398c828c2b19eb107c570880ce26c4a86421cf2f29fc00685de",
+      "seededDurableEvents": 20000,
+      "priorTaskEvents": 191,
+      "catchUpPages": 101,
+      "pageSize": 200,
+      "displayedEventBound": 500,
+      "readClients": 8,
+      "successfulReadRequests": 5502,
+      "durationMs": 5005.264,
+      "readLatencyMs": {
+        "p50": 6.733,
+        "p95": 13.15,
+        "p99": 16.834,
+        "maximum": 32.752
+      },
+      "cancellation": {
+        "initialState": "WAITING_INPUT",
+        "finalState": "CANCELLED",
+        "httpMs": 42.36,
+        "uiMs": 965.22,
+        "explicitUiWrites": 1
+      },
+      "modelRequestsBefore": 136,
+      "modelRequestsAfter": 136,
+      "allModelRecordsUnchanged": true,
+      "otherTasksUnchanged": true,
+      "originalEvidenceBudgetAndVersionsPreserved": true,
+      "naturalCoreExit": 0,
+      "device": {
+        "logicalProcessors": 32,
+        "processor": "Intel(R) Core(TM) i9-14900HX",
+        "totalMemoryBytes": 34056667136,
+        "jvmActiveProcessorCount": 2,
+        "virtualThreadSchedulerParallelism": 2
+      },
+      "sampledCoreWorkingSetBytes": [
+        221532160,
+        213913600,
+        410914816
+      ],
+      "scope": "Local copied fixture with synthetic durable backlog and a five-second read burst; explicit cancellation of an already waiting task."
+    },
+    "nativeBrowserCache": {
+      "status": "partial",
+      "trials": [
+        {
+          "attempt": 1,
+          "status": "failed",
+          "mode": "pending",
+          "receiptSha256": "0ba54676b4f6fc2c95aea7c921966eda470912eff88dc16f8c1281b98e2e181d",
+          "successfulCycles": [],
+          "cacheMissReasons": [],
+          "scope": "Initial task selector was corrected"
+        },
+        {
+          "attempt": 2,
+          "status": "failed",
+          "mode": "pending",
+          "receiptSha256": "eb50de14495578e8f490c78080c3801e747992f2a6bd9b059d8d603b2b93eb72",
+          "successfulCycles": [],
+          "cacheMissReasons": [
+            "IgnoreEventAndEvict"
+          ],
+          "scope": "Original document was evicted by the browser; cache continuity remains unaccepted"
+        },
+        {
+          "attempt": 3,
+          "status": "failed",
+          "mode": "settled",
+          "receiptSha256": "38c15d6abaf56823bef74ab12148a049fae46ba1c156f9b201c4e66b680250ac",
+          "successfulCycles": [
+            {
+              "width": 1440,
+              "actualBFCacheRestore": true,
+              "originalDocumentPreserved": true,
+              "eventCursor": 22515,
+              "recoveryReadMs": 416.78350000000137
+            }
+          ],
+          "cacheMissReasons": [
+            "IgnoreEventAndEvict"
+          ],
+          "scope": "Original document was evicted by the browser; cache continuity remains unaccepted"
+        }
+      ],
+      "acceptedOriginalDocumentRestores": 1,
+      "continuousCrossViewportAcceptance": false
+    },
+    "ciConfiguration": {
+      "workflowSha256": "2bac5835d1c79c0efcb2bf3dad8643d36cb6aea3f79a12fc188c3f289e1ed1e1",
+      "concurrencyIncludesCommitSha": true,
+      "cancelsRunning": false,
+      "platforms": [
+        "ubuntu-latest",
+        "windows-latest",
+        "macos-15-intel"
+      ]
+    },
+    "previousCI": {
+      "version": "0.2.0-alpha.109",
+      "sourceBase": "00bef15057ad723e5dbb55632f2800286f7fc28b",
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/52652516362",
+      "checkedAt": "2026-12-30T03:13:10.236013+00:00",
+      "terminal": true,
+      "passed": false,
+      "jobs": [
+        {
+          "name": "verify (ubuntu-latest)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/lihe-he/multi-agent/actions/runs/52652516362/job/162940977188"
+        },
+        {
+          "name": "verify (windows-latest)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/lihe-he/multi-agent/actions/runs/52652516362/job/162940977270"
+        },
+        {
+          "name": "verify (macos-latest)",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "url": "https://github.com/lihe-he/multi-agent/actions/runs/52652516362/job/162940976996"
+        }
+      ],
+      "evidenceSha256": "e4bae2bb499ec65ab304d11cb35a20571c13487d5ccac4ccd9016ffdfd50c2a1",
+      "jobsResponseSha256": "f86e5b291d9814ec226f902035c3219081ac907974af5009d7d48a7a017a0346"
+    }
+  },
+  "openSourceReference": {
+    "repository": "TanStack/query",
+    "commit": "341cab7ecab115ee9c19c707336f8906b2ad1af3",
+    "recordedAt": "2026-12-30T02:24:30.241779+00:00",
+    "sources": [
+      {
+        "file": "packages/query-core/src/focusManager.ts",
+        "url": "https://raw.githubusercontent.com/TanStack/query/341cab7ecab115ee9c19c707336f8906b2ad1af3/packages/query-core/src/focusManager.ts",
+        "sha256": "afaa2b0ea852efe4273a93f977b8374b5d8ef67d8f47106136c018d21d305be5"
+      },
+      {
+        "file": "packages/query-core/src/onlineManager.ts",
+        "url": "https://raw.githubusercontent.com/TanStack/query/341cab7ecab115ee9c19c707336f8906b2ad1af3/packages/query-core/src/onlineManager.ts",
+        "sha256": "5d75913a175dc8d65dbbe03c955f6b95f51f89234aca5c1989e25ee19e4b65b8"
+      },
+      {
+        "file": "LICENSE",
+        "url": "https://raw.githubusercontent.com/TanStack/query/341cab7ecab115ee9c19c707336f8906b2ad1af3/LICENSE",
+        "sha256": "a405ee70c632bb938acb7ac5f210e814409b3760ea9d2329d8ed8ffcfd11a0e7"
+      }
+    ]
+  },
+  "adopted": "Used the existing page-polling helper after reviewing the pinned focus and online managers.",
+  "remainingAcceptance": [
+    "Browser-cache eviction fallback and page re-entry after navigation, pending reads and lifecycle changes",
+    "OS sleep, core restart and recovery during a long mixed indexing, generation, terminal and logging load",
+    "Pause and cancellation of active writers under that mixed load with separate UI and process-stop timing",
+    "Complete dependency, fixture and external-service environment pinning and real-provider task quality",
+    "Current commit three-platform GitHub CI and native macOS arm64 release acceptance"
+  ],
+  "scope": "Task-detail lifecycle reads, bounded event catch-up and local waiting-task control. Overall product acceptance remains active."
+}

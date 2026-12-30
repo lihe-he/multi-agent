@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { lazyPanel } from './lazyPanel';
 import { Activity, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronDown, Circle, ClipboardCheck, Code2, Download, FileCode2, Fingerprint, Flag, FolderOpen, GitBranch, ListChecks, LockKeyhole, Pause, Play, RotateCcw, Search, ShieldCheck, Square, Terminal, TriangleAlert } from 'lucide-react';
 import { api, currentConnection, downloadTask } from './api';
+import { startPagePolling } from './page-polling';
 import { AgentRuns } from './AgentRuns';
 import { TaskExecutions } from './TaskExecutions';
 import { ModelRequests } from './ModelRequests';
@@ -63,6 +64,7 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
   const [diff, setDiff] = useState<{ diff: string; version?: string; workspace?: string } | null>(null);
   const [diffError, setDiffError] = useState(''); const [busy, setBusy] = useState('');
   const [eventFilter, setEventFilter] = useState('');
+  const [readError, setReadError] = useState('');
   const [evidenceTarget, setEvidenceTarget] = useState('');
   const [requestFocus, setRequestFocus] = useState('');
   const [diagnosticFocus, setDiagnosticFocus] = useState('');
@@ -87,26 +89,28 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
     };
   }); }, [initial]);
   useEffect(() => {
-    let active = true; let timer: ReturnType<typeof setTimeout>;
-    cursor.current = 0; setEvents([]); setDiff(null);
-    async function poll() {
+    let nextDelay = 2500;
+    cursor.current = 0; setEvents([]); setDiff(null); setReadError('');
+    return startPagePolling(async signal => {
+      const request = new AbortController();
+      const readSignal = AbortSignal.any([signal, request.signal]);
       try {
         const [detail, batch, mcpOps] = await Promise.all([
-          api<Task>(`/tasks/${initial.id}`),
-          api<{ events: RunEvent[]; cursor: number; hasMore?: boolean }>(`/tasks/${initial.id}/events?after=${cursor.current}&limit=200`),
-          api<McpOperation[]>(`/tasks/${initial.id}/mcp-operations`),
+          api<Task>(`/tasks/${initial.id}`, { signal: readSignal }),
+          api<{ events: RunEvent[]; cursor: number; hasMore?: boolean }>(`/tasks/${initial.id}/events?after=${cursor.current}&limit=200`, { signal: readSignal }),
+          api<McpOperation[]>(`/tasks/${initial.id}/mcp-operations`, { signal: readSignal }),
         ]);
-        if (!active) return;
+        signal.throwIfAborted();
         updateDetail(detail);
         setMcpOperations(mcpOps);
         if (batch.events?.length) {
           cursor.current = batch.cursor || batch.events[batch.events.length - 1].id;
           setEvents(old => [...old, ...batch.events.filter(e => !old.some(o => o.id === e.id))].slice(-500));
         }
-        timer = setTimeout(poll, batch.hasMore ? 150 : 2500);
-      } catch { if (active) timer = setTimeout(poll, 4000); }
-    }
-    void poll(); return () => { active = false; clearTimeout(timer); };
+        setReadError('');
+        nextDelay = batch.hasMore ? 150 : 2500;
+      } finally { request.abort(); }
+    }, () => nextDelay, { onError: error => { nextDelay = 4000; setReadError((error as Error).message); } });
   }, [initial.id]);
   useEffect(() => {
     if (tab !== 'diff' || task.diffViewProtocolVersion === 1) return;
@@ -153,6 +157,7 @@ export function TaskDetail({ task: initial, project, routes, connected, onBack, 
       }}>停止投入</button>}
       {!finished && task.state !== 'CANCELLING' && <button className="icon-button border" title="取消任务" aria-label="取消任务" disabled={!!busy} onClick={() => action('cancel')}><Square size={15} /></button>}
     </div></div>
+    {readError && <div className="alert-banner" role="alert"><TriangleAlert size={19} /><div><b>任务详情暂未更新</b><p>{readError}</p></div></div>}
     {task.error && <div className="alert-banner"><TriangleAlert size={19} /><div><b>{task.state === 'CLOSED' ? '结束时的阻塞原因' : '当前需要处理'}</b><p>{task.error}</p></div></div>}
     {task.state === 'DRAFT' && <div className="info-banner"><ClipboardCheck size={18} /><span>
       请核对完成约定、协作步骤与预算。确认后将在隔离工作目录中开始执行。
