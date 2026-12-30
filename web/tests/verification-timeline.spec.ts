@@ -69,6 +69,21 @@ async function reproduceCheck(page: Page) {
 }
 
 for (const width of [1440, 430]) {
+  test('重新验证对照各自原执行的基线 ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 960 });
+    const { open, baseline, check, comparison, task, errors } = await compareBaseline(page);
+    Object.assign(baseline, { version, resultVersion: version });
+    Object.assign(check, { taskExecutionId: 'revalidation', dispatchActionId: 'revalidation-dispatch', workspaceWriteLeaseId: 'revalidation-lease' });
+    task.baselineVersion = version;
+    Object.assign(comparison, { baselineVersion: version, result: 'SUSPECTED_FLAKY' });
+    const panel = await open();
+    await expect(panel).toContainText('同版结果不一致');
+    await panel.locator('summary').click();
+    await expect(panel.locator('pre')).toHaveText(baseline.output);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
   test('追加复现保留次数、消耗和原始对照 ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 960 });
     const { open, errors, baseline } = await reproduceCheck(page);

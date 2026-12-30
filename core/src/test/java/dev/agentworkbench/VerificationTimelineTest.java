@@ -95,6 +95,18 @@ class VerificationTimelineTest {
     }
 
     @Test
+    void comparesSeparatelyBoundExecutionsOfTheSameTask() {
+        var baseline = command("base", "v1", false, "original failure");
+        var check = command("check", "v1", true, "passed once");
+        check.put("taskExecutionId", "revalidation");
+        check.put("dispatchActionId", "revalidation-dispatch");
+        check.put("workspaceWriteLeaseId", "revalidation-lease");
+        var result = comparison(baselineTask(), List.of(baseline, check));
+        assertEquals("SUSPECTED_FLAKY", result.get("result"));
+        assertEquals(List.of("base"), result.get("baselineEvidenceIds"));
+    }
+
+    @Test
     void repeatedCommandsRetainAllRequiredBaselineReceipts() {
         var first = command("base1", "v1", true, "ok");
         var second = command("base2", "v1", false, "error");

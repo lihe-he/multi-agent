@@ -1,5 +1,5 @@
 import type { BaselineCheckComparison, Evidence, Task } from './types';
-import { instantKey, sameEvidenceExecution } from './VerificationTimeline';
+import { comparableEvidenceExecutions, instantKey } from './VerificationTimeline';
 import { shortHash } from './ui';
 
 const conclusions = {
@@ -59,7 +59,7 @@ function baselineReceipts(task: Task, check: Evidence, comparison: BaselineCheck
   const changes = new Set<string>();
   for (const [index, original] of originals.entries()) {
     if (original.id !== comparison.baselineEvidenceIds[index] || !comparable(task, original)
-      || original.stage !== 'baseline' || original.version !== comparison.baselineVersion || !sameEvidenceExecution(check, original)
+      || original.stage !== 'baseline' || original.version !== comparison.baselineVersion || !comparableEvidenceExecutions(check, original)
       || instantKey(original.createdAt) >= instantKey(check.createdAt) || items.indexOf(original) >= items.indexOf(check)) return;
     for (const field of nodeFields) if (original[field] !== check[field]) changes.add(field);
     for (const field of environmentFields) if (original.environment![field] !== check.environment![field]) changes.add(field);

@@ -36,6 +36,14 @@ export function sameEvidenceExecution(left: Evidence | Task, right: Evidence) {
     && left.workspaceWriteLeaseId === right.workspaceWriteLeaseId;
 }
 
+export function comparableEvidenceExecutions(left: Evidence, right: Evidence) {
+  const sources = [left, right];
+  if (!sources.every(item => typeof item.taskExecutionId === 'string' && !!item.taskExecutionId.trim()
+    && typeof item.dispatchActionId === 'string' && !!item.dispatchActionId.trim())) return false;
+  if (left.taskExecutionId === right.taskExecutionId) return sameEvidenceExecution(left, right);
+  return left.dispatchActionId !== right.dispatchActionId;
+}
+
 function PlatformCheck({ check, writer, task }: { check: PlatformCheckTime; writer: Evidence; task: Task }) {
   const items = task.evidence || [];
   const matches = items.filter(item => item.id === check.evidenceId);

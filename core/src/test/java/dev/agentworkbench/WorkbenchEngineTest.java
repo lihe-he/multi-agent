@@ -2635,6 +2635,59 @@ class WorkbenchEngineTest {
         assertThrows(ApiException.class, () -> engine.action(id, "accept", obj()));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"original", "executionTask", "executionDispatch", "dispatchTask", "dispatchExecution", "writeLease"})
+    void revalidationChecksEachHistoricalExecutionBeforeReproducing(String source) throws Exception {
+        var passing = new AtomicBoolean();
+        var changedHistory = new AtomicBoolean();
+        var previousExecution = new AtomicReference<String>();
+        var checks = new AtomicInteger();
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(invocation -> {
+            checks.incrementAndGet();
+            if (passing.get() && !"original".equals(source) && changedHistory.compareAndSet(false, true)) {
+                var historical = store.get("taskExecution", previousExecution.get());
+                var dispatch = store.get("dispatchAction", str(historical, "dispatchActionId"));
+                switch (source) {
+                    case "executionTask" -> historical.put("taskId", "another-task");
+                    case "executionDispatch" -> historical.put("dispatchActionId", "another-dispatch");
+                    case "dispatchTask" -> dispatch.put("taskId", "another-task");
+                    case "dispatchExecution" -> dispatch.put("taskExecutionId", "another-execution");
+                    case "writeLease" -> historical.put("workspaceWriteLeaseId", "another-lease");
+                }
+                store.put("taskExecution", historical);
+                store.put("dispatchAction", dispatch);
+            }
+            return passing.get() ? success("passed after revalidation")
+                : obj("status", "FAILED", "exitCode", 1, "output", "original failure");
+        });
+        unchangedModel();
+        String id = str(task(16, 5), "id");
+        engine.action(id, "approve", obj());
+        var original = await(id, Set.of("WAITING_INPUT", "UNKNOWN", "FAILED"));
+        assertEquals("WAITING_INPUT", original.get("state"));
+        assertEquals(4, checks.get());
+        assertFalse(objects(original.get("evidence")).stream().anyMatch(item -> "REPRODUCTION".equals(item.get("kind"))));
+        previousExecution.set(str(original, "taskExecutionId"));
+        passing.set(true);
+        engine.action(id, "revalidate", obj());
+        engine.action(id, "resume", obj());
+        var retried = await(id, Set.of("WAITING_INPUT", "UNKNOWN", "FAILED", "AWAITING_ACCEPTANCE"));
+        assertEquals("WAITING_INPUT", retried.get("state"));
+        assertNotEquals(original.get("taskExecutionId"), retried.get("taskExecutionId"));
+        var repetitions = objects(retried.get("evidence")).stream().filter(item -> "REPRODUCTION".equals(item.get("kind"))).toList();
+        boolean bound = "original".equals(source);
+        assertEquals(bound ? 2 : 0, repetitions.size());
+        assertEquals(bound ? 7 : 5, checks.get());
+        assertEquals(original.get("budget"), retried.get("budget"));
+        assertEquals("FAILED", map(retried, "verification").get("status"));
+        assertTrue(objects(retried.get("evidence")).containsAll(objects(original.get("evidence"))));
+        var comparisons = objects(engine.verificationTimeline(retried).get("comparisons"));
+        assertEquals(bound ? 6 : 4, comparisons.size());
+        assertEquals(bound ? List.of("SUSPECTED_FLAKY", "SUSPECTED_FLAKY", "SUSPECTED_FLAKY") : List.of("UNKNOWN"),
+            comparisons.subList(3, comparisons.size()).stream().map(item -> item.get("result")).toList());
+        assertThrows(ApiException.class, () -> engine.action(id, "accept", obj()));
+    }
+
     @Test
     void cancellationDuringReproductionPreservesTheReceiptAndStopsFurtherAttempts() throws Exception {
         var entered = new CountDownLatch(1);

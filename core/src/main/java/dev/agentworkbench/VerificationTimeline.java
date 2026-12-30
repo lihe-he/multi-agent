@@ -53,6 +53,20 @@ final class VerificationTimeline {
         return item.get(field) instanceof String id && !id.isBlank() && id.equals(other.get(field));
     }
 
+    /**
+     * 已分别核实归属的任务历史可跨执行对照，同一执行的派发和写入租约仍须一致。
+     */
+    static boolean comparableExecutions(Map<String, Object> first, Map<String, Object> second) {
+        for (String field : List.of("taskExecutionId", "dispatchActionId")) {
+            if (!(first.get(field) instanceof String left) || left.isBlank()
+                || !(second.get(field) instanceof String right) || right.isBlank()) return false;
+        }
+        if (first.get("taskExecutionId").equals(second.get("taskExecutionId"))) {
+            return sameExecution(first, second);
+        }
+        return !first.get("dispatchActionId").equals(second.get("dispatchActionId"));
+    }
+
     static boolean sameRecordedEnvironment(Map<String, Object> first, Map<String, Object> second) {
         for (String field : List.of("executionNodeId", "repositoryBindingId")) {
             if (!(first.get(field) instanceof String value) || value.isBlank() || !value.equals(second.get(field))) return false;
@@ -119,7 +133,7 @@ final class VerificationTimeline {
         var changes = new LinkedHashSet<String>();
         for (var entry : matches) {
             var baseline = entry.item();
-            if (!comparable(entry) || !baselineVersion.equals(baseline.get("version")) || !sameExecution(baseline, item)
+            if (!comparable(entry) || !baselineVersion.equals(baseline.get("version")) || !comparableExecutions(baseline, item)
                 || !"BEFORE".equals(timing(check, entry))) return result;
             for (String field : List.of("executionNodeId", "repositoryBindingId", "bindingVersion")) {
                 if (!baseline.get(field).equals(item.get(field))) changes.add(field);

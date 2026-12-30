@@ -1553,7 +1553,7 @@ public class ExecutionStore implements AutoCloseable {
             || !command.equals(opposing.get("command")) || !version.equals(opposing.get("version"))
             || !version.equals(source.get("resultVersion")) || !version.equals(opposing.get("resultVersion"))
             || !VerificationTimeline.sameRecordedEnvironment(source, opposing)
-            || !VerificationTimeline.sameExecution(source, opposing)
+            || !VerificationTimeline.comparableExecutions(source, opposing)
             || !Set.of("PASSED", "FAILED").contains(str(source, "status"))
             || !Set.of("PASSED", "FAILED").contains(str(opposing, "status")) || source.get("status").equals(opposing.get("status"))) {
             throw new ApiException(409, "复现缺少同根、同命令和同版本的相反结果");

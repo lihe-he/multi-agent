@@ -1695,7 +1695,7 @@ public class WorkbenchEngine {
             Set.of("BASELINE", "VERIFICATION").contains(str(item, "kind"))
                 && !Objects.equals(item.get("status"), check.get("status"))
                 && check.get("command").equals(item.get("command")) && check.get("version").equals(item.get("version"))
-                && VerificationTimeline.sameExecution(check, item)
+                && VerificationTimeline.comparableExecutions(check, item)
                 && VerificationTimeline.sameRecordedEnvironment(item, check)
                 && confirmedVerification(task, item)).findFirst().orElse(null);
         if (source == null || !confirmedVerification(task, check)) return;
@@ -1709,12 +1709,15 @@ public class WorkbenchEngine {
 
     private boolean confirmedVerification(Map<String, Object> task, Map<String, Object> item) {
         String status = str(item, "status");
+        var operation = store.find("operation", str(item, "operationId"));
+        var execution = map(store.find("taskExecution", str(item, "taskExecutionId")));
         return Set.of("PASSED", "FAILED").contains(status) && item.get("exitCode") instanceof Integer code && code >= 0
             && (code == 0 ? "PASSED" : "FAILED").equals(status) && item.get("output") instanceof String
             && !str(item, "version").isBlank() && item.get("version").equals(item.get("resultVersion"))
             && objects(task.get("evidence")).stream().filter(original -> str(item, "id").equals(original.get("id"))).count() == 1
             && !strings(task.get("invalidatedEvidence")).contains(str(item, "id")) && !bool(item, "handoffRestricted", false)
-            && originalCommandReceipt(task, item) && sameVerificationNode(item, store.find("operation", str(item, "operationId")));
+            && matchesEvidenceExecution(task, item, operation, execution)
+            && originalCommandReceipt(task, item, operation) && sameVerificationNode(item, operation);
     }
 
     private boolean review(String taskId, String stageId, Control control, boolean repairAllowed) throws Exception {
@@ -2709,9 +2712,7 @@ public class WorkbenchEngine {
             String executionId = str(item, "taskExecutionId");
             var execution = executions.computeIfAbsent(executionId, id -> map(store.find("taskExecution", id)));
             var operation = store.find("operation", str(item, "operationId"));
-            boolean bound = executionId.equals(execution.get("id")) && str(task, "id").equals(execution.get("taskId"))
-                && str(item, "dispatchActionId").equals(execution.get("dispatchActionId"))
-                && VerificationTimeline.sameWriteLease(item, execution) && VerificationTimeline.sameExecution(item, operation);
+            boolean bound = matchesEvidenceExecution(task, item, operation, execution);
             if (writer) {
                 var run = store.find("agentRun", str(item, "agentRunId"));
                 boolean original = bound && VerificationTimeline.sameExecution(item, run) && originalWriterResult(task, item);
@@ -2724,6 +2725,20 @@ public class WorkbenchEngine {
             }
         }
         return timeline.snapshot();
+    }
+
+    private boolean matchesEvidenceExecution(Map<String, Object> task, Map<String, Object> item,
+                                              Map<String, Object> operation, Map<String, Object> execution) {
+        String executionId = str(item, "taskExecutionId");
+        String dispatchId = str(item, "dispatchActionId");
+        var dispatch = store.find("dispatchAction", dispatchId);
+        return !executionId.isBlank() && !dispatchId.isBlank() && dispatch != null
+            && executionId.equals(execution.get("id")) && str(task, "id").equals(execution.get("taskId"))
+            && dispatchId.equals(execution.get("dispatchActionId"))
+            && dispatchId.equals(dispatch.get("id")) && str(task, "id").equals(dispatch.get("taskId"))
+            && executionId.equals(dispatch.get("taskExecutionId"))
+            && VerificationTimeline.sameWriteLease(item, execution) && VerificationTimeline.sameWriteLease(item, dispatch)
+            && VerificationTimeline.sameExecution(item, operation);
     }
 
     private boolean sameVerificationNode(Map<String, Object> item, Map<String, Object> operation) {

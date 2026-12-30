@@ -276,7 +276,7 @@ async function untilTask(id, states, timeout = taskWaitMs) {
 try {
   await mkdir(path.join(projectPath, 'src'), { recursive: true });
   await writeFile(path.join(projectPath, '.gitattributes'), '* text eol=lf\n');
-  await writeFile(path.join(projectPath, '.gitignore'), '.verification-attempts\n');
+  await writeFile(path.join(projectPath, '.gitignore'), '.verification-attempts\n.verification-ready\n');
   await writeFile(path.join(projectPath, 'src/greeting.txt'), 'hello\n');
   await writeFile(path.join(projectPath, 'check-reproduction.mjs'), [
     "import assert from 'node:assert/strict';",
@@ -287,6 +287,12 @@ try {
     "writeFileSync(counter, String(previous + 1));",
     "console.log('verification attempt ' + (previous + 1));",
     'process.exitCode = previous === 0 ? 1 : 0;',
+  ].join('\n'));
+  await writeFile(path.join(projectPath, 'check-verification-history.mjs'), [
+    "import { existsSync } from 'node:fs';",
+    "const passed = existsSync('.verification-ready');",
+    "console.log(passed ? 'history verification passed' : 'history verification failed');",
+    'process.exitCode = passed ? 0 : 1;',
   ].join('\n'));
   await writeFile(path.join(projectPath, 'check-baseline.mjs'), [
     "import { readFileSync } from 'node:fs';",
@@ -1233,6 +1239,8 @@ try {
     assert.deepEqual(revalidated.evidence.filter(item => item.kind === 'REPRODUCTION'), reproductions);
     assert.equal(await readFile(path.join(waiting.workspace, '.verification-attempts'), 'utf8'), '7');
     assert.equal(revalidated.verification.status, 'FAILED');
+    assert.equal(revalidated.verificationTimeline.comparisons.length, 6);
+    assert.ok(revalidated.verificationTimeline.comparisons.every(item => item.result === 'SUSPECTED_FLAKY'));
     assert.deepEqual(revalidated.budget, waiting.budget);
     assert.equal(calls.length - start, waiting.budget.usedCalls);
     const archive = await deliveryArchive(created.id);
@@ -1241,6 +1249,54 @@ try {
     await assert.rejects(readFile(path.join(projectPath, '.verification-attempts')), { code: 'ENOENT' });
     assert.equal(git('status', '--porcelain'), '');
     await writeFile(path.join(fixture, 'verification-reproduction.zip'), archive);
+  });
+  await check('Revalidation compares original historical executions and shares the two-attempt reproduction limit', async () => {
+    const draft = { ...definition, title: 'SMOKE_REPRODUCTION_HISTORY', goal: definition.goal + '\nSMOKE_REPRODUCTION_HISTORY',
+      contract: { ...definition.contract, commands: ['node check-verification-history.mjs'] } };
+    const start = calls.length;
+    const created = (await request('/tasks', draft, { expected: [200, 201] })).data;
+    const endpoint = '/tasks/' + created.id;
+    await request(endpoint + '/approve', {});
+    const original = await untilTask(created.id, ['WAITING_INPUT'], collaborationWaitMs);
+    const baseline = original.evidence.filter(item => item.kind === 'BASELINE');
+    assert.equal(baseline.length, 1);
+    assert.equal(original.baselineVersion, original.version);
+    assert.equal(original.verification.status, 'FAILED');
+    assert.equal(original.evidence.filter(item => item.kind === 'VERIFICATION').length, 3);
+    assert.equal(original.evidence.some(item => item.kind === 'REPRODUCTION'), false);
+    assert.equal(original.verificationTimeline.comparisons.length, 3);
+    assert.ok(original.verificationTimeline.comparisons.every(item => item.result === 'REPEATED_FAILURE'));
+    await writeFile(path.join(original.workspace, '.verification-ready'), 'ready\n');
+    await request(endpoint + '/revalidate', {});
+    await request(endpoint + '/resume', {});
+    const retried = await untilTask(created.id, ['WAITING_INPUT'], collaborationWaitMs);
+    assert.notEqual(retried.taskExecutionId, original.taskExecutionId);
+    assert.equal(retried.version, original.version);
+    assert.equal(retried.verification.status, 'FAILED');
+    const checks = retried.evidence.filter(item => item.kind === 'VERIFICATION');
+    const reproductions = retried.evidence.filter(item => item.kind === 'REPRODUCTION');
+    assert.equal(checks.length, 4);
+    assert.equal(checks[3].status, 'PASSED');
+    assert.deepEqual(reproductions.map(item => item.reproduction.attempt), [1, 2]);
+    for (const item of reproductions) {
+      assert.equal(item.status, 'PASSED');
+      assert.equal(item.reproduction.rootTaskId, created.id);
+      assert.equal(item.reproduction.sourceEvidenceId, checks[3].id);
+      assert.equal(item.reproduction.opposingEvidenceId, baseline[0].id);
+      assert.equal(item.taskExecutionId, retried.taskExecutionId);
+      assert.notEqual(item.taskExecutionId, baseline[0].taskExecutionId);
+    }
+    assert.equal(retried.verificationTimeline.comparisons.length, 6);
+    assert.ok(retried.verificationTimeline.comparisons.slice(3).every(item => item.result === 'SUSPECTED_FLAKY'));
+    assert.deepEqual(retried.budget, original.budget);
+    assert.equal(calls.length - start, original.budget.usedCalls);
+    await request(endpoint + '/accept', {}, { expected: 409 });
+    const archive = await deliveryArchive(created.id);
+    assert.deepEqual(JSON.parse(zipEntry(archive, 'task.json').toString('utf8')).evidence, retried.evidence);
+    assert.deepEqual(JSON.parse(zipEntry(archive, 'verification-timeline.json').toString('utf8')), retried.verificationTimeline);
+    await assert.rejects(readFile(path.join(projectPath, '.verification-ready')), { code: 'ENOENT' });
+    assert.equal(git('status', '--porcelain'), '');
+    await writeFile(path.join(fixture, 'verification-history.zip'), archive);
   });
   await check('Cancel an in-flight task and keep source intact', async () => {
     const start = calls.length;
