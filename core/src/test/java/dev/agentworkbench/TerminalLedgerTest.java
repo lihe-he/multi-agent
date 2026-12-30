@@ -1,5 +1,6 @@
 package dev.agentworkbench;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.runtime.TerminalOutputArchive;
 import java.nio.charset.StandardCharsets;
@@ -7,8 +8,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BiFunction;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -218,6 +225,253 @@ class TerminalLedgerTest {
     private TerminalOutputArchive.Writer outputWriter() {
         Map<String, Object> context = ledger.outputContext(terminalId);
         return new TerminalOutputArchive(new ObjectMapper(), data).create(terminalId, str(context, "epoch"), map(context, "owner"), ((Number) context.get("outputLimit")).longValue());
+    }
+
+    @Test
+    void outputInspectionReleasesTheStoreForUnrelatedEvents() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        ledger.publishOutput(terminalId, writer.append(new byte[] {1, 2}));
+        Map<String, Object> end = writer.finish(true);
+        PausedInspection inspection = new PausedInspection();
+        try (var threads = Executors.newFixedThreadPool(2)) {
+            var finishing = threads.submit(() -> ledger.finishOutput(terminalId, end, inspection));
+            assertTrue(inspection.entered.await(5, TimeUnit.SECONDS));
+            try {
+                var unrelated = threads.submit(() -> {
+                    store.event(taskId, "OUTPUT_INSPECTION_PROBE", "保存独立存储观测");
+                    return store.latestEvent();
+                });
+                assertTrue(assertDoesNotThrow(() -> unrelated.get(2, TimeUnit.SECONDS), "Archive inspection blocked the shared store") > 0);
+            } finally {
+                inspection.released.countDown();
+            }
+            assertEquals("COMPLETE", finishing.get(10, TimeUnit.SECONDS).get("outputIntegrity"));
+        }
+    }
+
+    @Test
+    void outputPublishedDuringInspectionCannotCommitTheOlderTailObservation() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        ledger.publishOutput(terminalId, writer.append(new byte[] {1, 2}));
+        Map<String, Object> next = writer.append(new byte[] {3, 4});
+        Map<String, Object> end = writer.finish(true);
+        PausedInspection inspection = new PausedInspection();
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var finishing = threads.submit(() -> ledger.finishOutput(terminalId, end, inspection));
+            assertTrue(inspection.entered.await(5, TimeUnit.SECONDS));
+            try {
+                ledger.publishOutput(terminalId, next);
+            } finally {
+                inspection.released.countDown();
+            }
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> finishing.get(10, TimeUnit.SECONDS));
+            assertEquals(409, assertInstanceOf(ApiException.class, failure.getCause()).status());
+        }
+        Map<String, Object> terminal = store.get("terminalSession", terminalId);
+        assertFalse(bool(terminal, "outputEnded", false));
+        assertEquals(4, ((Number) terminal.get("outputEnd")).longValue());
+        assertEquals(2, store.list("terminalOutputSegment").size());
+        assertEquals("COMPLETE", ledger.finishOutput(terminalId, end).get("outputIntegrity"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"EPOCH", "SOURCE", "CORE_SESSION", "PENDING_TERMINAL", "TASK_EXECUTION", "DISPATCH_ACTION", "EXECUTION_FINISHED", "OUTPUT_FENCE", "FINAL_STATE"})
+    void changedOutputOwnershipOrFenceRejectsAnInspectionInProgress(String changedFact) throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        ledger.publishOutput(terminalId, descriptor);
+        Map<String, Object> end = writer.finish(true);
+        PausedInspection inspection = new PausedInspection();
+        Map<String, Object> afterChange;
+        long eventCursor;
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var finishing = threads.submit(() -> ledger.finishOutput(terminalId, end, inspection));
+            assertTrue(inspection.entered.await(5, TimeUnit.SECONDS));
+            try {
+                Map<String, Object> terminal = store.get("terminalSession", terminalId);
+                switch (changedFact) {
+                    case "EPOCH" -> terminal.put("epoch", id());
+                    case "SOURCE" -> map(terminal, "source").put("workerId", "changed-worker");
+                    case "CORE_SESSION" -> terminal.put("coreSessionId", id());
+                    case "PENDING_TERMINAL" -> store.editTask(taskId, task -> task.put("pendingTerminalId", id()), null, "");
+                    case "TASK_EXECUTION" -> store.editTask(taskId, task -> task.put("taskExecutionId", id()), null, "");
+                    case "DISPATCH_ACTION" -> store.editTask(taskId, task -> task.put("dispatchActionId", id()), null, "");
+                    case "EXECUTION_FINISHED" -> {
+                        String executionId = str(map(terminal, "source"), "taskExecutionId");
+                        new TaskDispatchQueue(store).finish(executionId);
+                        assertNotEquals("RUNNING", store.get("taskExecution", executionId).get("state"));
+                        terminal = store.get("terminalSession", terminalId);
+                    }
+                    case "FINAL_STATE" -> terminal.putAll(obj("state", "UNKNOWN", "inputFenced", true, "outputIntegrity", "UNCONFIRMED"));
+                    case "OUTPUT_FENCE" -> {
+                        Map<String, Object> missing = new LinkedHashMap<>(descriptor);
+                        missing.put("offset", 1L); missing.put("next", 3L);
+                        assertEquals(409, assertThrows(ApiException.class, () -> ledger.publishOutput(terminalId, missing)).status());
+                        terminal = store.get("terminalSession", terminalId);
+                    }
+                    default -> throw new IllegalArgumentException(changedFact);
+                }
+                store.put("terminalSession", terminal);
+                afterChange = store.get("terminalSession", terminalId);
+                eventCursor = store.latestEvent();
+            } finally {
+                inspection.released.countDown();
+            }
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> finishing.get(10, TimeUnit.SECONDS));
+            assertEquals(409, assertInstanceOf(ApiException.class, failure.getCause()).status());
+        }
+        assertEquals(afterChange, store.get("terminalSession", terminalId));
+        assertEquals(eventCursor, store.latestEvent());
+        assertFalse(bool(afterChange, "outputEnded", false));
+        assertEquals(1, store.list("terminalOutputSegment").size());
+    }
+
+    @Test
+    void reopenedCoreKeepsTheOriginalInspectionFromPublishingIntoTheNewSession() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        ledger.publishOutput(terminalId, writer.append(new byte[] {1, 2}));
+        Map<String, Object> end = writer.finish(true);
+        TerminalLedger originalLedger = ledger;
+        PausedInspection inspection = new PausedInspection();
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var finishing = threads.submit(() -> originalLedger.finishOutput(terminalId, end, inspection));
+            assertTrue(inspection.entered.await(5, TimeUnit.SECONDS));
+            try {
+                store.close();
+                store = new ExecutionStore(new ObjectMapper(), data.toString());
+                ledger = new TerminalLedger(store);
+                new TaskDispatchQueue(store).recover();
+                ledger.recover();
+            } finally {
+                inspection.released.countDown();
+            }
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> finishing.get(10, TimeUnit.SECONDS));
+            assertEquals(503, assertInstanceOf(ApiException.class, failure.getCause()).status());
+        }
+        Map<String, Object> terminal = store.get("terminalSession", terminalId);
+        assertEquals("UNKNOWN", terminal.get("state"));
+        assertEquals("UNCONFIRMED", terminal.get("outputIntegrity"));
+        assertFalse(bool(terminal, "outputEnded", false));
+    }
+
+    @Test
+    void concurrentIdenticalOutputEndKeepsOneOriginalEndEvent() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        ledger.publishOutput(terminalId, writer.append(new byte[] {1, 2}));
+        Map<String, Object> end = writer.finish(true);
+        PausedInspection inspection = new PausedInspection();
+        Map<String, Object> original;
+        long eventCursor;
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var finishing = threads.submit(() -> ledger.finishOutput(terminalId, end, inspection));
+            assertTrue(inspection.entered.await(5, TimeUnit.SECONDS));
+            try {
+                new TerminalLedger(store).finishOutput(terminalId, end);
+                original = TerminalLedger.visible(store.get("terminalSession", terminalId));
+                eventCursor = store.latestEvent();
+            } finally {
+                inspection.released.countDown();
+            }
+            assertEquals(original, finishing.get(10, TimeUnit.SECONDS));
+        }
+        assertEquals(eventCursor, store.latestEvent());
+        assertEquals(original, ledger.finishOutput(terminalId, end, (currentTerminalId, epoch) -> { throw new AssertionError("Ended output was inspected again"); }));
+        assertEquals(eventCursor, store.latestEvent());
+    }
+
+    @Test
+    void concurrentConflictingOutputEndCannotReplaceTheCommittedObservation() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        ledger.publishOutput(terminalId, writer.append(new byte[] {1, 2}));
+        Map<String, Object> end = writer.finish(true);
+        Map<String, Object> conflicting = new LinkedHashMap<>(end);
+        conflicting.put("complete", false);
+        PausedInspection inspection = new PausedInspection();
+        Map<String, Object> original;
+        long eventCursor;
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var finishing = threads.submit(() -> ledger.finishOutput(terminalId, end, inspection));
+            assertTrue(inspection.entered.await(5, TimeUnit.SECONDS));
+            try {
+                new TerminalLedger(store).finishOutput(terminalId, conflicting);
+                original = TerminalLedger.visible(store.get("terminalSession", terminalId));
+                eventCursor = store.latestEvent();
+            } finally {
+                inspection.released.countDown();
+            }
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> finishing.get(10, TimeUnit.SECONDS));
+            assertEquals(409, assertInstanceOf(ApiException.class, failure.getCause()).status());
+        }
+        assertEquals("UNCONFIRMED", original.get("outputIntegrity"));
+        assertEquals(original, TerminalLedger.visible(store.get("terminalSession", terminalId)));
+        assertEquals(eventCursor, store.latestEvent());
+    }
+
+    @Test
+    void changedArchiveOwnerAfterInspectionCannotConfirmTheOriginalOutput() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        ledger.publishOutput(terminalId, writer.append(new byte[] {1, 2}));
+        Map<String, Object> end = writer.finish(true);
+        PausedInspection inspection = new PausedInspection();
+        Map<String, Object> before = store.get("terminalSession", terminalId);
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var finishing = threads.submit(() -> ledger.finishOutput(terminalId, end, inspection));
+            assertTrue(inspection.entered.await(5, TimeUnit.SECONDS));
+            try {
+                Path ownerFile = data.resolve("terminal-output").resolve(terminalId).resolve("owner.json");
+                ObjectMapper json = new ObjectMapper();
+                Map<String, Object> owner = json.readValue(Files.readAllBytes(ownerFile), new TypeReference<>() {});
+                map(map(owner, "owner"), "source").put("workerId", "changed-worker");
+                Files.write(ownerFile, json.writeValueAsBytes(owner));
+            } finally {
+                inspection.released.countDown();
+            }
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> finishing.get(10, TimeUnit.SECONDS));
+            assertEquals(409, assertInstanceOf(ApiException.class, failure.getCause()).status());
+        }
+        assertEquals(before, store.get("terminalSession", terminalId));
+    }
+
+    @Test
+    void callerCannotChangeTheOriginalEndWhileItsInspectionIsInProgress() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        ledger.publishOutput(terminalId, writer.append(new byte[] {1, 2}));
+        Map<String, Object> end = writer.finish(true);
+        Map<String, Object> original = new LinkedHashMap<>(end);
+        PausedInspection inspection = new PausedInspection();
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var finishing = threads.submit(() -> ledger.finishOutput(terminalId, end, inspection));
+            assertTrue(inspection.entered.await(5, TimeUnit.SECONDS));
+            try {
+                end.put("bytes", 9L);
+                end.put("complete", false);
+            } finally {
+                inspection.released.countDown();
+            }
+            Map<String, Object> terminal = finishing.get(10, TimeUnit.SECONDS);
+            assertEquals("COMPLETE", terminal.get("outputIntegrity"));
+            Map<String, Object> recorded = map(terminal, "outputEndObservation");
+            assertEquals(((Number) original.get("bytes")).longValue(), ((Number) recorded.get("bytes")).longValue());
+            assertEquals(original.get("complete"), recorded.get("complete"));
+        }
+    }
+
+    private final class PausedInspection implements BiFunction<String, String, Map<String, Object>> {
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch released = new CountDownLatch(1);
+
+        @Override
+        public Map<String, Object> apply(String originalTerminalId, String epoch) {
+            Map<String, Object> observation = new TerminalOutputArchive(new ObjectMapper(), data).inspect(originalTerminalId, epoch);
+            entered.countDown();
+            try {
+                if (!released.await(15, TimeUnit.SECONDS)) throw new IllegalStateException("Archive inspection was not released");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Archive inspection was interrupted", exception);
+            }
+            return observation;
+        }
     }
 
     @Test

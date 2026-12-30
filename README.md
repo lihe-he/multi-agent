@@ -4,7 +4,7 @@
 
 平台使用 Java 21、Spring Boot、SQLite、React、TypeScript 和 Electron。任务在独立工作目录中执行，验证和审查记录绑定代码版本，最终由用户验收。验收操作记录用户决定，不会自动提交、推送或改写原项目。
 
-当前工作版本为 **0.2.0-alpha.112**。SOURCE 捕获核验完整祖先链时，复用逐级目录身份并减少重复的完整路径解析。目录替换、链接和 Windows 重解析点继续参与核对。[目录身份核验](./docs/source-analysis-contract.md#目录身份核验)
+当前工作版本为 **0.2.0-alpha.113**。Worker 的双向 RPC 回调使用独立的可复用平台线程。终端结束时在共享数据锁外核验完整输出归档，保存结果前复查原执行来源与输出尾部。长期混合负载继续验收。[验证记录](./docs/qa/alpha113-worker-rpc-and-terminal-archive.json)
 
 任务详情在离开页面时取消在途读取，同一页面恢复后按已确认游标续读，保留活动筛选和最近 500 条记录。读取失败会显示原因，恢复后更新任务状态。[详情读取与恢复](./docs/task-dispatch-contract.md#任务详情读取与恢复)
 

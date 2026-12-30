@@ -3,6 +3,9 @@ package dev.agentworkbench;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.channels.Channels;
 import java.nio.channels.Pipe;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -13,10 +16,64 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WorkerRpcTest {
+    @Test
+    void callbacksProgressWhileBothVirtualThreadCarriersArePinned(@TempDir Path directory) throws Exception {
+        Path output = directory.resolve("rpc-scheduler-probe.log");
+        String executable = System.getProperty("os.name", "").startsWith("Windows") ? "java.exe" : "java";
+        Process process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", executable).toString(),
+            "-XX:ActiveProcessorCount=2", "-Djdk.virtualThreadScheduler.parallelism=2", "-Djdk.virtualThreadScheduler.maxPoolSize=2",
+            "-cp", System.getProperty("java.class.path"), SchedulerProbe.class.getName())
+            .redirectErrorStream(true).redirectOutput(output.toFile()).start();
+        try {
+            assertTrue(process.waitFor(20, TimeUnit.SECONDS), "RPC scheduler probe did not finish");
+            assertEquals(0, process.exitValue(), new String(Files.readAllBytes(output), StandardCharsets.UTF_8));
+        } finally {
+            if (process.isAlive()) {
+                process.destroyForcibly();
+                assertTrue(process.waitFor(5, TimeUnit.SECONDS));
+            }
+        }
+    }
+
+    /**
+     * 两个载体被业务调用占用时，原回调仍须取得执行线程。
+     */
+    public static final class SchedulerProbe {
+        public static void main(String[] arguments) throws Exception {
+            CountDownLatch entered = new CountDownLatch(2), released = new CountDownLatch(1);
+            List<Thread> pinned = new ArrayList<>();
+            ChannelPair transport = new WorkerRpcTest().channels();
+            try (WorkerRpc caller = new WorkerRpc(transport.left(), (method, parameters) -> parameters, (name, parameters) -> {}, ignored -> {});
+                 WorkerRpc receiver = new WorkerRpc(transport.right(), (method, parameters) -> parameters, (name, parameters) -> {}, ignored -> {})) {
+                for (int index = 0; index < 2; index++) {
+                    Object monitor = new Object();
+                    pinned.add(Thread.ofVirtual().start(() -> {
+                        synchronized (monitor) {
+                            entered.countDown();
+                            try { released.await(); }
+                            catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
+                        }
+                    }));
+                }
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (pinned.stream().anyMatch(thread -> thread.getState() != Thread.State.WAITING) && System.nanoTime() < deadline) Thread.sleep(10);
+                assertTrue(pinned.stream().allMatch(thread -> thread.getState() == Thread.State.WAITING));
+                Map<String, Object> parameters = obj("original", "terminal-output");
+                assertEquals(parameters, caller.request("CALLBACK", parameters).get(3, TimeUnit.SECONDS));
+                assertEquals(0, caller.pendingRequests());
+            } finally {
+                released.countDown();
+                for (Thread thread : pinned) thread.join(5000);
+            }
+        }
+    }
+
     @Test
     void concurrentCallsAndNestedCallbacksKeepTheirOriginalValues() throws Exception {
         ChannelPair transport = channels();

@@ -28,7 +28,11 @@ final class WorkerRpc implements AutoCloseable {
     private final Function<Throwable, String> safeError;
     private final ReentrantLock writes = new ReentrantLock();
     private final Map<Long, CompletableFuture<Object>> pending = new ConcurrentHashMap<>();
-    private final ExecutorService handlers = Executors.newVirtualThreadPerTaskExecutor();
+    /**
+     * 原生调用可能占用虚拟线程载体，回调使用可复用的独立平台线程。
+     */
+    private final ExecutorService handlers = Executors.newCachedThreadPool(
+        Thread.ofPlatform().daemon(true).name("workbench-worker-handler-", 0).factory());
     private final AtomicInteger incoming = new AtomicInteger();
     private final AtomicBoolean closed = new AtomicBoolean();
     private long sentSequence;

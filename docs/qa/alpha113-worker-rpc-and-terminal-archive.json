@@ -1,0 +1,999 @@
+{
+  "version": "0.2.0-alpha.113",
+  "recordedAt": "2026-12-30T07:16:42.738890+00:00",
+  "sourceBase": "fbbf882af40f885e204d54f61843f7a4ff86c3a6",
+  "status": "passed-with-remaining-acceptance",
+  "verification": {
+    "javaInputCount": 398,
+    "java": {
+      "linux": {
+        "tests": 2772,
+        "skipped": 30,
+        "failures": 0,
+        "errors": 0,
+        "passed": 2742,
+        "suiteCount": 170,
+        "jarSha256": "2d11c491e6b68f3d08e231401f825937c02a300febe30fe04a521e40483a8099",
+        "classesCompared": 511,
+        "selection": "Complete offline clean verify with required sandbox",
+        "logSha256": "2b8aaea0527a6cbdc3cf4ccfce26cf7c6297d5d5913e7e466c838e9fe2590ce5"
+      },
+      "win32": {
+        "tests": 65,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 65,
+        "suiteCount": 5,
+        "jarSha256": "29cce13e71cfae7fa3404ce40dd08b1bd1011e837f90d0805f28f4dfa4e03c64",
+        "classesCompared": 511,
+        "selection": "TerminalLedgerTest,TerminalOutputArchiveTest,WorkerRpcTest,WorkerWireTest,WorkerCallbackCancellationTest",
+        "logSha256": "0709f5889f7e8d618ed366ac10c55b70b5397884f78d67b561e4b75d2c7934df"
+      }
+    },
+    "crossPlatformArchive": {
+      "entries": 707,
+      "byteEqualEntries": 706,
+      "classesCompared": 511,
+      "differences": [
+        "META-INF/maven/dev.agentworkbench/agent-workbench-core/pom.properties"
+      ],
+      "normalizedMavenPropertiesEqual": true
+    },
+    "previousCore": {
+      "version": "0.2.0-alpha.112",
+      "jarSha256": "3a6224943fef45c9396d296854e504cf1e4bdc0c069734217454ba6a433117f9",
+      "changedProductionClasses": [
+        "BOOT-INF/classes/dev/agentworkbench/TerminalLedger$ActionGate.class",
+        "BOOT-INF/classes/dev/agentworkbench/TerminalLedger$Prepared.class",
+        "BOOT-INF/classes/dev/agentworkbench/TerminalLedger.class",
+        "BOOT-INF/classes/dev/agentworkbench/WorkerRpc$RemoteFailure.class",
+        "BOOT-INF/classes/dev/agentworkbench/WorkerRpc.class"
+      ],
+      "nestedClassBytecodeAndSignatureObservations": {
+        "dev/agentworkbench/TerminalLedger$ActionGate.class": {
+          "bytecodeAndSignaturesEqual": true,
+          "javapSha256": "604b449842b5ed8026a25bf31a1b942104f29189277108a4d70a074a9c66d9ef"
+        },
+        "dev/agentworkbench/TerminalLedger$Prepared.class": {
+          "bytecodeAndSignaturesEqual": true,
+          "javapSha256": "fc9446a0d4da030c51db68ceafaa490cd8f3f787b3cc41e281344db4cb024eeb"
+        },
+        "dev/agentworkbench/WorkerRpc$RemoteFailure.class": {
+          "bytecodeAndSignaturesEqual": true,
+          "javapSha256": "4910ce4384f9f975919c853686d49170f72650f4756564e2724db1903ab384d3"
+        }
+      },
+      "nestedClassProofSha256": "2047e8c19c875f0f6b4e5922ca95de834e5e0ecf57d04aba201353079f5d7ff2"
+    },
+    "schedulerRegression": {
+      "original": {
+        "tests": 1,
+        "failures": 1,
+        "skipped": 0,
+        "errors": 0
+      },
+      "candidate": {
+        "tests": 14,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      },
+      "originalFailure": "Independent two-carrier JVM callback timed out",
+      "originalReportSha256": "a8579e971a3270f76bd80c59fe191f47fb74e58ddc48e9b5cb2db7f578bf7bdf",
+      "originalLogSha256": "03faec1b2c04b7fefeb1d0ac53692383104a9b447e827c9b0e1430e29163d53a",
+      "candidateLogSha256": "67b4ad59b8c4fffbba3e71baf52cf2339bbe199749c41a90cf4fedde71477e09",
+      "scope": "Deterministic carrier pinning regression. Mixed production load is recorded separately."
+    },
+    "archiveLockRegression": {
+      "stages": {
+        "red01": {
+          "tests": 1,
+          "failures": 1,
+          "skipped": 0,
+          "errors": 0,
+          "receiptSha256": "59105c1976aa748bae9d22e2639d69b8a3f74911cf0edf7c60a5484192f70659",
+          "inputsSha256": "0de67d22cd5ab5767759ee214bca76dc29657e9e58db1c2f82bbee5fff25eff2",
+          "logSha256": "4f9badd43b17fa9d95f8d1a559e37296daee9dc001cfee8b16e2956fca75c1ae"
+        },
+        "green01": {
+          "tests": 62,
+          "failures": 2,
+          "skipped": 0,
+          "errors": 0,
+          "receiptSha256": "23199118479b817052be0510d8a0fefadbf946275c583b8cbd342a5987c3f733",
+          "inputsSha256": "5ff4460026f7bad68c95c881583af4ca6a7119709c726a0b7e39a34650fe617c",
+          "logSha256": "991cebcbec1c51b81163f082cfee4d0345be86d1a9c9f09cb5b682e877ceaa85"
+        },
+        "green02": {
+          "tests": 65,
+          "skipped": 0,
+          "failures": 0,
+          "errors": 0,
+          "receiptSha256": "f5abd1263ae62a384f5a6d0541516ac6c6497b74fe16b1916f0119f17ccb9824",
+          "inputsSha256": "14a49ae7a6fc5bddfe1654c88ef16e63c4c2e33570e2a9f46904add150c73247",
+          "logSha256": "0709f5889f7e8d618ed366ac10c55b70b5397884f78d67b561e4b75d2c7934df"
+        }
+      },
+      "originalFailure": "Archive inspection blocked an unrelated durable event behind the shared store monitor",
+      "intermediateFailures": "Two new idempotence assertions compared in-memory Long values with SQLite-decoded Integer values. Final assertions compare persisted reads.",
+      "sourceSha256": {
+        "core/src/main/java/dev/agentworkbench/TerminalLedger.java": "b769fa781d95b599f32ab9fa217341a9cd7fdefaf7f57b8c2b7a66e0ffead464",
+        "core/src/test/java/dev/agentworkbench/TerminalLedgerTest.java": "29e1cb88f042a0e9c52060385f7c4649db71300a0830cc58ca33f81ae65b762b"
+      },
+      "independentReview": "No blocking findings. Production entry point uses real archive inspection. Concurrent execution, dispatch, owner, tail, fence, restart and idempotence paths reviewed."
+    },
+    "windowsCallbackOnlyBaseline": {
+      "tests": 183,
+      "skipped": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": 182,
+      "suiteCount": 16,
+      "selection": "WorkerRpcTest,WorkerWireTest,WorkerCallbackCancellationTest,WorkerProcessTest,ProcessWorkspaceRuntimeTest,TerminalLedgerTest,TerminalQueueTest,TerminalEngineTest,TerminalControllerTest,TerminalExportHistoryTest,NativePtySessionTest,TerminalOutputArchiveTest,WorkerLeaseTest,WorkspaceWriteGuardTest,WorkbenchVersionTest,RootDispatchEngineTest",
+      "logSha256": "ecbaa63ac1a682c8f45f6a6477a7c716ed8585068719d3b9aa4f5d7df947c699",
+      "jarSha256": "f0b28831527490b78730901afa22f36799173e28b00b00c052b813c2facdd52a",
+      "differingInputsFromFinal": [
+        "core/src/main/java/dev/agentworkbench/TerminalLedger.java",
+        "core/src/test/java/dev/agentworkbench/TerminalLedgerTest.java"
+      ],
+      "scope": "Earlier callback-only candidate. Final combined candidate is separately verified above."
+    },
+    "interruptedLinuxAttempt": {
+      "status": "INTERRUPTED_INCOMPLETE",
+      "attempt": "a113-verify-02",
+      "replacementAttempt": "a113-verify-03",
+      "partialTotals": {
+        "tests": 2305,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 30
+      },
+      "partialSuiteCount": 131,
+      "containerExitCode": 137,
+      "oomKilled": false,
+      "originalArchiveSha256": "638a4fe0b410e358faf4ecaedf7f98745ea98d7fd217a4796940486efccb7590",
+      "interruptionReceiptSha256": "98041685c39a5f667891b5fe779f0c583a6cecd268239de4fbcf2d7a8c82b97c",
+      "recoveredSummarySha256": "7b8387b261d194ea4c376d213f88af7656565d61b37ddc4a75a268ac17014d41",
+      "backendLogSha256": "cd8e1de44b3ed5cf0df6021e6b209a2669bce86885f24576c41c786d65db780d",
+      "observedBackendEvent": "Docker Desktop logged actionMenuQuit and an Electron request for backend shutdown. Operator identity is unconfirmed."
+    },
+    "productionWeb": {
+      "passed": 943,
+      "failures": 0,
+      "skipped": 0,
+      "sourceBase": "fbbf882af40f885e204d54f61843f7a4ff86c3a6",
+      "receiptSha256": "82ac2dc5f522087dcc54b1fd8226d9c6fef71f7072f322750892d976900c15cb",
+      "runnerSha256": "fbd082e5447ec49e02b358729b2e44f9a914b8a91516c08db7f6f9b43882d978",
+      "sourceCount": 173,
+      "assetCount": 49,
+      "scope": "COMPLETE_ACTUAL_PRODUCTION_WEB_UI_CORPUS_WITH_BROWSER_PROTOCOL_FIXTURES; REAL_NATIVE_AND_RELEASE_ACCEPTANCE_SEPARATE",
+      "originalHistoricalImagesPreserved": 46
+    },
+    "protocol": {
+      "linux": {
+        "checks": 51,
+        "receiptSha256": "f4dd873498daa9958183036c834ad079d3998e5bbf4938caa699ae338f3a018d"
+      },
+      "win32": {
+        "checks": 51,
+        "receiptSha256": "ab41d5d14e1871f51f082a09f4d286ce025ad6ed98ccd588412180e7d66503a5"
+      }
+    },
+    "fileVersions": {
+      "linux": {
+        "checks": 11,
+        "receiptSha256": "0e9bac9df5e87a60e2c77d4cb6e00af23c2f2d219af7f4794d5db9e682bd4d8b"
+      },
+      "win32": {
+        "checks": 11,
+        "receiptSha256": "4add4f594623cdb5b583f56c82bb90030f5231e1bf03d00150c4b7c54cd0e976"
+      }
+    },
+    "repositoryIntegration": {
+      "linux": {
+        "checks": 13,
+        "receiptSha256": "6e5330e2bcc6413a94a9fb59380970245c0979a36397670fc6f673aeba2f8ea0"
+      },
+      "win32": {
+        "checks": 13,
+        "receiptSha256": "bb3bcfc7be6565a01fba0f7a2a4bca5b5f1e55d4a9b2d0f2ddb3f1b22c12a82b"
+      }
+    },
+    "terminalHttp": {
+      "linux": {
+        "checks": 4,
+        "receiptSha256": "dec65975a169e1d90a35a5d21f68ea4048e1c495daa6bd73dfcd00007e6e8e74"
+      },
+      "win32": {
+        "checks": 4,
+        "receiptSha256": "38e35e38ad962e18559fee9953e41b52b278f72ec9935358ba14baf3d8cd8d81"
+      }
+    },
+    "linuxStandaloneCore": {
+      "standaloneReceiptSha256": "bfc77bd6d0c6866e890c9952cbafeb50aaf4d8f124773676ab174d64a176cbd2",
+      "previewReceiptSha256": "f3d15835433c754050fef2abfc530b1d5ccd688e3abf7130250112dd02fe3aba",
+      "previewChecks": 10
+    },
+    "mixedLoad": {
+      "trials": [
+        {
+          "attempt": "a113-mixed-01",
+          "version": "0.2.0-alpha.112",
+          "mode": "pilot",
+          "status": "failed",
+          "receiptSha256": "72ee75ff1cd6e50418b2c3bbf2c24b2f9ae5c4dff7d33ae963b9d511a4fe3cad",
+          "jarSha256": "3a6224943fef45c9396d296854e504cf1e4bdc0c069734217454ba6a433117f9",
+          "driverSha256": "6dfeda921b3773537f67edddd7b0e8fa8f02bac5aa01c531a4c2e6145b60f8e6",
+          "sourcesUnchanged": true,
+          "config": {
+            "durationMs": 180000,
+            "readClients": 8,
+            "readIntervalMs": 250,
+            "queryClients": 2,
+            "queryIntervalMs": 5000,
+            "sourceFiles": 160,
+            "symbolsPerFile": 24,
+            "verificationLinesPerSecond": 40,
+            "verificationLineBytes": 512,
+            "terminalLinesPerSecond": 10,
+            "terminalLineBytes": 512,
+            "controlHttpTargetMs": 2000,
+            "controlVisibleTargetMs": 3000,
+            "processStopTargetMs": 10000
+          },
+          "failures": [
+            {
+              "phase": "run",
+              "message": "Mixed load active cancel: UNKNOWN: 独立 Worker 失去原会话：WORKER_COMMAND_STOP_UNKNOWN；旧效果需核对",
+              "messageSha256": "66c68788f058adc9bc37cd1f908ea175b72042dcfb8da0e4e86c5c8918036855"
+            },
+            {
+              "phase": "owned-terminal-cleanup",
+              "message": "/terminals/53f5ff86-6595-4b16-9dd2-b2d67c9429b3/actions: {\"error\":\"原根尝试尚未领取、已结束或不属于本次核心\",\"status\":409}\n\n409 !== 200\n",
+              "messageSha256": "54b51d0e64c60e6c08fd368d8c6953ff36c00c9e0459df517217594488c6ae9a"
+            }
+          ],
+          "observedIssue": "Released alpha.112 lost the shared Worker session with WORKER_COMMAND_STOP_UNKNOWN during preparation.",
+          "enteredMeasuredLoad": false,
+          "checks": [],
+          "queries": 0,
+          "reads": 1111,
+          "controls": 0,
+          "coreExitCode": 0,
+          "originalCoreStopped": true,
+          "originalTerminalStarted": true,
+          "originalTerminalStopped": true
+        },
+        {
+          "attempt": "a113-mixed-02",
+          "version": "0.2.0-alpha.112",
+          "mode": "pilot",
+          "status": "failed",
+          "receiptSha256": "d202e2c639503980e666199437f1e85f6589c01484b652080711a561a8723333",
+          "jarSha256": "3a6224943fef45c9396d296854e504cf1e4bdc0c069734217454ba6a433117f9",
+          "driverSha256": "06898c4fbb5c16f26b1a0115b4d2a082b628936b3a0f65e4f7c2b3ec58d027c0",
+          "sourcesUnchanged": true,
+          "config": {
+            "durationMs": 180000,
+            "readClients": 8,
+            "readIntervalMs": 250,
+            "queryClients": 2,
+            "queryIntervalMs": 5000,
+            "sourceFiles": 160,
+            "symbolsPerFile": 24,
+            "verificationLinesPerSecond": 40,
+            "verificationLineBytes": 512,
+            "terminalLinesPerSecond": 10,
+            "terminalLineBytes": 512,
+            "controlHttpTargetMs": 2000,
+            "controlVisibleTargetMs": 3000,
+            "processStopTargetMs": 10000
+          },
+          "failures": [
+            {
+              "phase": "run",
+              "message": "Mixed load active cancel: UNKNOWN: 独立 Worker 失去原会话：WORKER_COMMAND_STOP_UNKNOWN；旧效果需核对",
+              "messageSha256": "66c68788f058adc9bc37cd1f908ea175b72042dcfb8da0e4e86c5c8918036855"
+            },
+            {
+              "phase": "owned-terminal-cleanup",
+              "message": "/terminals/019e379e-f805-498a-b5ca-8201ae5cf62f/actions: {\"error\":\"原根尝试尚未领取、已结束或不属于本次核心\",\"status\":409}\n\n409 !== 200\n",
+              "messageSha256": "ab1bb82eca39122dab91bb4730c58e949982e4f0479d17f192f835d5bbd218d6"
+            }
+          ],
+          "observedIssue": "Released alpha.112 reproduced the Worker-session failure during concurrent preparation.",
+          "enteredMeasuredLoad": false,
+          "checks": [],
+          "queries": 0,
+          "reads": 1130,
+          "controls": 0,
+          "coreExitCode": 0,
+          "originalCoreStopped": true,
+          "originalTerminalStarted": true,
+          "originalTerminalStopped": true
+        },
+        {
+          "attempt": "a113-mixed-03",
+          "version": "0.2.0-alpha.112",
+          "mode": "pilot",
+          "status": "failed",
+          "receiptSha256": "04f3af0dad183eb574f873c0865a4436230837a4a7656494a418b9ae5307ef37",
+          "jarSha256": "3a6224943fef45c9396d296854e504cf1e4bdc0c069734217454ba6a433117f9",
+          "driverSha256": "8e13c6efc2b268b50c93503378904b25800778dbd4d48d582f4c61d32424c72f",
+          "sourcesUnchanged": false,
+          "config": {
+            "durationMs": 180000,
+            "readClients": 8,
+            "readIntervalMs": 250,
+            "queryClients": 2,
+            "queryIntervalMs": 5000,
+            "sourceFiles": 160,
+            "symbolsPerFile": 24,
+            "verificationLinesPerSecond": 40,
+            "verificationLineBytes": 512,
+            "terminalLinesPerSecond": 10,
+            "terminalLineBytes": 512,
+            "controlHttpTargetMs": 2000,
+            "controlVisibleTargetMs": 3000,
+            "processStopTargetMs": 10000
+          },
+          "failures": [
+            {
+              "phase": "run",
+              "message": "Mixed load active pause: UNKNOWN: 独立 Worker 失去原会话：WORKER_COMMAND_STOP_UNKNOWN；旧效果需核对",
+              "messageSha256": "658bd3d99f154c7f9995f011a7c43b87aa939574f051859d69290ecc89774e23"
+            },
+            {
+              "phase": "owned-terminal-cleanup",
+              "message": "/terminals/15c229a8-15ee-40f6-ac97-092f7d8945cb/actions: {\"error\":\"原根尝试尚未领取、已结束或不属于本次核心\",\"status\":409}\n\n409 !== 200\n",
+              "messageSha256": "ffe611c136c100307134e8d425318627a6da7145177d9bebcfbe0c643d13f5b6"
+            }
+          ],
+          "observedIssue": "Released alpha.112 failure reproduced. Captured both carriers occupied. Two source files changed during this diagnostic attempt, which is excluded from accepted load runs.",
+          "enteredMeasuredLoad": false,
+          "checks": [],
+          "queries": 0,
+          "reads": 1109,
+          "controls": 0,
+          "coreExitCode": 0,
+          "originalCoreStopped": true,
+          "originalTerminalStarted": true,
+          "originalTerminalStopped": true
+        },
+        {
+          "attempt": "a113-candidate-04",
+          "version": "0.2.0-alpha.112",
+          "mode": "pilot",
+          "status": "failed",
+          "receiptSha256": "b7d89bc8bf1a5274b6a6c6d9aa5912977580701db7e84f6883570e6308a036ed",
+          "jarSha256": "d7c854e4ddbf8dbf2591447bc5ba849c5aac47983444ba1fe81093f91edec383",
+          "driverSha256": "265217a24db05d46ca7767db82ce0e9aa79dccfd450c14b37c3018c38f1885a8",
+          "sourcesUnchanged": true,
+          "config": {
+            "durationMs": 180000,
+            "readClients": 8,
+            "readIntervalMs": 250,
+            "queryClients": 2,
+            "queryIntervalMs": 5000,
+            "sourceFiles": 160,
+            "symbolsPerFile": 24,
+            "verificationLinesPerSecond": 40,
+            "verificationLineBytes": 512,
+            "terminalLinesPerSecond": 10,
+            "terminalLineBytes": 512,
+            "controlHttpTargetMs": 2000,
+            "controlVisibleTargetMs": 3000,
+            "processStopTargetMs": 10000
+          },
+          "failures": [
+            {
+              "phase": "run",
+              "message": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.task-cell').filter({ hasText: '46e7e97d' })\u001b[22m\n",
+              "messageSha256": "4718b1e966ea8024d546065d7724d00c3d568818c452b0cb42da376155b88c22"
+            },
+            {
+              "phase": "terminal-reader",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-4",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-3",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-1",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-2",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-7",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "query-1",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-5",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "query-0",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-0",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-6",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "owned-task-cleanup",
+              "message": "/tasks/46e7e97d-9695-44ac-8cc4-3d82cfc0f234/cancel: {\"error\":\"执行结果未知，请先核对停止状态；取消请求不能证明外部效果已撤销\",\"status\":409}\n\n409 !== 200\n",
+              "messageSha256": "12164d387a166868c0b79f050d8528dff71770a788e55c3940e5d266b221f8a0"
+            },
+            {
+              "phase": "owned-terminal-cleanup",
+              "message": "/terminals/758e26c2-4ec7-455d-95cf-11483ede5a09/actions: {\"error\":\"原终端输入已停止或需核对\",\"status\":409}\n\n409 !== 200\n",
+              "messageSha256": "07cacbc2229d378cae051aea0b17d440d5f0571b2e414a5d4c5f44cf748f10f6"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            }
+          ],
+          "observedIssue": "Callback-only candidate reached concurrent verification. Driver task-cell selector failed and subsequent reads timed out.",
+          "enteredMeasuredLoad": true,
+          "checks": [],
+          "queries": 2,
+          "reads": 2276,
+          "controls": 0,
+          "coreExitCode": 0,
+          "originalCoreStopped": true,
+          "originalTerminalStarted": true,
+          "originalTerminalStopped": true
+        },
+        {
+          "attempt": "a113-candidate-05",
+          "version": "0.2.0-alpha.112",
+          "mode": "pilot",
+          "status": "failed",
+          "receiptSha256": "831964598ca5e579fa364e53be2a62d71f7d25dff08e04eff16cbcd9eaf6724a",
+          "jarSha256": "d7c854e4ddbf8dbf2591447bc5ba849c5aac47983444ba1fe81093f91edec383",
+          "driverSha256": "681b04ace8661f7bc0f67b84d49688d56448667a8891fc641f26a7d9e4378558",
+          "sourcesUnchanged": true,
+          "config": {
+            "durationMs": 180000,
+            "readClients": 8,
+            "readIntervalMs": 250,
+            "queryClients": 2,
+            "queryIntervalMs": 5000,
+            "sourceFiles": 160,
+            "symbolsPerFile": 24,
+            "verificationLinesPerSecond": 40,
+            "verificationLineBytes": 512,
+            "terminalLinesPerSecond": 10,
+            "terminalLineBytes": 512,
+            "controlHttpTargetMs": 2000,
+            "controlVisibleTargetMs": 3000,
+            "processStopTargetMs": 10000
+          },
+          "failures": [
+            {
+              "phase": "run",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            }
+          ],
+          "observedIssue": "Callback-only candidate preparation request timed out before measured load.",
+          "enteredMeasuredLoad": false,
+          "checks": [],
+          "queries": 0,
+          "reads": 1350,
+          "controls": 0,
+          "coreExitCode": 0,
+          "originalCoreStopped": true,
+          "originalTerminalStarted": true,
+          "originalTerminalStopped": true
+        },
+        {
+          "attempt": "a113-candidate-06",
+          "version": "0.2.0-alpha.112",
+          "mode": "pilot",
+          "status": "failed",
+          "receiptSha256": "f4c18489724312d15041caea03c38536671f73e71fd9e6006489d81907ed0c39",
+          "jarSha256": "d7c854e4ddbf8dbf2591447bc5ba849c5aac47983444ba1fe81093f91edec383",
+          "driverSha256": "e3a4450583540c435b9015cb32b6f6f8904e4e60a75d2a1205f510cf2053ac8c",
+          "sourcesUnchanged": true,
+          "config": {
+            "durationMs": 180000,
+            "readClients": 8,
+            "readIntervalMs": 250,
+            "queryClients": 2,
+            "queryIntervalMs": 5000,
+            "sourceFiles": 160,
+            "symbolsPerFile": 24,
+            "verificationLinesPerSecond": 40,
+            "verificationLineBytes": 512,
+            "terminalLinesPerSecond": 10,
+            "terminalLineBytes": 512,
+            "preparationHttpTimeoutMs": 180000,
+            "controlHttpTargetMs": 2000,
+            "controlVisibleTargetMs": 3000,
+            "processStopTargetMs": 10000
+          },
+          "failures": [
+            {
+              "phase": "query-1",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "query-0",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "run",
+              "message": "Concurrent workload failed; original observations retained.",
+              "messageSha256": "415a78f2eade397f65341af7d0dc02b69e0407074a4a67a0fbf974218b70fea5"
+            },
+            {
+              "phase": "reader-6",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-1",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-0",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "terminal-reader",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-5",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-4",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-2",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-3",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "reader-7",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "The operation was aborted due to timeout",
+              "messageSha256": "68a8e1a3ea68d8317f43d4807c46975a5805f63f66d2d03e1663e49c5e0c27c2"
+            },
+            {
+              "phase": "owned-terminal-cleanup",
+              "message": "/terminals/7f6e648d-c406-4886-9858-c702b9625e9d/actions: {\"error\":\"原终端输入已停止或需核对\",\"status\":409}\n\n409 !== 200\n",
+              "messageSha256": "6bcdc9a9c1bf1c0b243840460073ae7013b564ed7e955954df8992bcd4949371"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            }
+          ],
+          "observedIssue": "Callback-only candidate showed publication backlog. Multiple original thread snapshots showed full-archive inspection holding the shared store monitor. Initial backlog trigger remains unresolved.",
+          "enteredMeasuredLoad": true,
+          "checks": [],
+          "queries": 2,
+          "reads": 2387,
+          "controls": 0,
+          "coreExitCode": 0,
+          "originalCoreStopped": true,
+          "originalTerminalStarted": true,
+          "originalTerminalStopped": true
+        },
+        {
+          "attempt": "a113-candidate-07",
+          "version": "0.2.0-alpha.113",
+          "mode": "pilot",
+          "status": "failed",
+          "receiptSha256": "7066abbf65217e5510ef6aa1b7d6848a6bf8952ff46b1287161fd2f1c22e58cd",
+          "jarSha256": "29cce13e71cfae7fa3404ce40dd08b1bd1011e837f90d0805f28f4dfa4e03c64",
+          "driverSha256": "e3a4450583540c435b9015cb32b6f6f8904e4e60a75d2a1205f510cf2053ac8c",
+          "sourcesUnchanged": true,
+          "config": {
+            "durationMs": 180000,
+            "readClients": 8,
+            "readIntervalMs": 250,
+            "queryClients": 2,
+            "queryIntervalMs": 5000,
+            "sourceFiles": 160,
+            "symbolsPerFile": 24,
+            "verificationLinesPerSecond": 40,
+            "verificationLineBytes": 512,
+            "terminalLinesPerSecond": 10,
+            "terminalLineBytes": 512,
+            "preparationHttpTimeoutMs": 180000,
+            "controlHttpTargetMs": 2000,
+            "controlVisibleTargetMs": 3000,
+            "processStopTargetMs": 10000
+          },
+          "failures": [
+            {
+              "phase": "run",
+              "message": "{\"id\":\"321a912e-8dc4-4012-85bc-8166b412b83d\",\"schemaVersion\":1,\"projectId\":\"31877116-df16-4198-852b-cdea8dbb175d\",\"title\":\"Mixed load original terminal\",\"goal\":\"Mixed load original terminal: change app.txt from base to done, retain the declared verification.\",\"mode\":\"PIPELINE\",\"modeReason\":\"由用户指定协作模式\",\"state\":\"UNKNOWN\",\"outcome\":\"UNDETERMINED\",\"createdAt\":\"2026-12-30T06:28:05.085214600Z\",\"updatedAt\":\"2026-12-30T06:28:40.992112900Z\",\"contract\":{\"id\":\"a9a7cfcc-1c45-457d-af6f-70ce45040b9e\",\"version\":1,\"scope\":[\"**\"],\"acceptance\":[\"app.txt contains done with its final newline\"],\"commands\":[\"node verify-load.mjs --fast\"],\"permissions\":[\"read\",\"search\",\"write\",\"verify\"],\"createdAt\":\"2026-12-30T06:",
+              "messageSha256": "32a2baa1c45b215df1ae31666530d3d3c13a19b39902b2f98b3a22258cd6bd54"
+            }
+          ],
+          "observedIssue": "Combined candidate stopped before terminal creation. Driver declared the TypeScript library through its isolated node_modules junction. Original Jar rejected that path. The physical path loaded all 95 libraries.",
+          "enteredMeasuredLoad": false,
+          "checks": [],
+          "queries": 0,
+          "reads": 335,
+          "controls": 0,
+          "coreExitCode": 0,
+          "originalCoreStopped": true,
+          "originalTerminalStarted": false,
+          "originalTerminalStopped": null
+        },
+        {
+          "attempt": "a113-candidate-08",
+          "version": "0.2.0-alpha.113",
+          "mode": "pilot",
+          "status": "failed",
+          "receiptSha256": "1eb96818649d38ad151be17589cfb8868bb7373ce5b2eca85d27bf483b796573",
+          "jarSha256": "29cce13e71cfae7fa3404ce40dd08b1bd1011e837f90d0805f28f4dfa4e03c64",
+          "driverSha256": "b329bc4c0d1237a05dbfb4a12586abe63d77006441bec73494beabf8d772f687",
+          "sourcesUnchanged": true,
+          "config": {
+            "durationMs": 180000,
+            "readClients": 8,
+            "readIntervalMs": 250,
+            "queryClients": 2,
+            "queryIntervalMs": 5000,
+            "sourceFiles": 160,
+            "symbolsPerFile": 24,
+            "verificationLinesPerSecond": 40,
+            "verificationLineBytes": 512,
+            "terminalLinesPerSecond": 10,
+            "terminalLineBytes": 512,
+            "preparationHttpTimeoutMs": 180000,
+            "controlHttpTargetMs": 2000,
+            "controlVisibleTargetMs": 3000,
+            "processStopTargetMs": 10000
+          },
+          "failures": [
+            {
+              "phase": "query-1",
+              "message": "{\"id\":\"fb90328c-64cb-4394-adab-05d4a6698399\",\"projectId\":\"89f5ca34-05ac-491c-a39d-a8f227c8a4f1\",\"taskId\":null,\"subject\":{\"bindingId\":\"44411393-85b7-4df7-b63d-ae15f142c34c\",\"bindingVersion\":1,\"kind\":\"PROJECT_USER\",\"nodeId\":\"19ae54d9-98e9-4830-857f-503a7971a00e\",\"nodeVersion\":1,\"projectId\":\"89f5ca34-05ac-491c-a39d-a8f227c8a4f1\",\"projectIdentityDigest\":\"805bf3d4a39ab9ee79e3d6a1de4895b86d206dabf4cb880aedc511d224b1134c\"},\"condition\":{\"kind\":\"TYPESCRIPT_SYMBOL_V1\",\"limit\":100,\"query\":\"mixedLoad\",\"sourceKinds\":[\"PROJECT_FILES\"]},\"conditionDigest\":\"cc5fd2f39eba404d17493ef7a6fd5ea5a1e66f3286d5164f5d3c58bd5808bcb5\",\"authorityDigest\":\"cb2f777f153d2a726c5520f143ab708bdaadea9e7ee0acee84ed65df19572785\",\"p",
+              "messageSha256": "c6a9930677fa7924061c0ae89372ee13bfdfcceb8e209e7d2882c48d299d7aab"
+            },
+            {
+              "phase": "run",
+              "message": "Concurrent workload failed; original observations retained.",
+              "messageSha256": "415a78f2eade397f65341af7d0dc02b69e0407074a4a67a0fbf974218b70fea5"
+            },
+            {
+              "phase": "query-0",
+              "message": "{\"id\":\"7398809c-9fd7-4224-8be4-6a628e13304c\",\"projectId\":\"89f5ca34-05ac-491c-a39d-a8f227c8a4f1\",\"taskId\":null,\"subject\":{\"bindingId\":\"44411393-85b7-4df7-b63d-ae15f142c34c\",\"bindingVersion\":1,\"kind\":\"PROJECT_USER\",\"nodeId\":\"19ae54d9-98e9-4830-857f-503a7971a00e\",\"nodeVersion\":1,\"projectId\":\"89f5ca34-05ac-491c-a39d-a8f227c8a4f1\",\"projectIdentityDigest\":\"805bf3d4a39ab9ee79e3d6a1de4895b86d206dabf4cb880aedc511d224b1134c\"},\"condition\":{\"kind\":\"TYPESCRIPT_SYMBOL_V1\",\"limit\":100,\"query\":\"mixedLoad\",\"sourceKinds\":[\"PROJECT_FILES\"]},\"conditionDigest\":\"cc5fd2f39eba404d17493ef7a6fd5ea5a1e66f3286d5164f5d3c58bd5808bcb5\",\"authorityDigest\":\"cb2f777f153d2a726c5520f143ab708bdaadea9e7ee0acee84ed65df19572785\",\"p",
+              "messageSha256": "11685250864dd295d976b9bad69e4ca28bd1a43d978c982d714dcc17767127b5"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            },
+            {
+              "phase": "web-proxy",
+              "message": "fetch failed",
+              "messageSha256": "e2c73a8fd237575c7c6136742e8bd90cbeffb2ef724fd3e1b49aadc6b3d2c766"
+            }
+          ],
+          "observedIssue": "Combined candidate reached measured load. Both queries returned SYMBOL_ANALYSIS_LIMIT_REACHED with RESULT_LIMIT_REACHED for the broad 3840-symbol TypeScript pattern. The public condition declared limit=100. Original terminal ended with COMPLETE integrity, equal saved/published bytes and segments, and empty failure diagnostics.",
+          "enteredMeasuredLoad": true,
+          "checks": [],
+          "queries": 2,
+          "reads": 2168,
+          "controls": 0,
+          "coreExitCode": 0,
+          "originalCoreStopped": true,
+          "originalTerminalStarted": true,
+          "originalTerminalStopped": true
+        },
+        {
+          "attempt": "a113-candidate-09",
+          "version": "0.2.0-alpha.113",
+          "mode": "pilot",
+          "status": "failed",
+          "receiptSha256": "75972085b08602c8309c80c0b53980f7ed0c2bd7735f351c83d1daef30d37f81",
+          "jarSha256": "29cce13e71cfae7fa3404ce40dd08b1bd1011e837f90d0805f28f4dfa4e03c64",
+          "driverSha256": "1fc2133c72fcab8f1c56a8f5942c82503d8a6ef74bca7554d5bb44e269d8455e",
+          "sourcesUnchanged": true,
+          "config": {
+            "durationMs": 180000,
+            "readClients": 8,
+            "readIntervalMs": 250,
+            "queryClients": 2,
+            "queryIntervalMs": 5000,
+            "sourceFiles": 160,
+            "symbolsPerFile": 24,
+            "verificationLinesPerSecond": 40,
+            "verificationLineBytes": 512,
+            "terminalLinesPerSecond": 10,
+            "terminalLineBytes": 512,
+            "preparationHttpTimeoutMs": 180000,
+            "controlHttpTargetMs": 2000,
+            "controlVisibleTargetMs": 3000,
+            "processStopTargetMs": 10000
+          },
+          "failures": [
+            {
+              "phase": "run",
+              "message": "Mixed load active cancel: UNKNOWN: 独立 Worker 失去原会话：WORKER_COMMAND_STOP_UNKNOWN；旧效果需核对",
+              "messageSha256": "66c68788f058adc9bc37cd1f908ea175b72042dcfb8da0e4e86c5c8918036855"
+            },
+            {
+              "phase": "owned-terminal-cleanup",
+              "message": "/terminals/c67b66a1-8883-4818-9fc9-5a63ffe45057/actions: {\"error\":\"原终端输入已停止或需核对\",\"status\":409}\n\n409 !== 200\n",
+              "messageSha256": "af7b525314a5bada0a192b6f3dea75f6c806051281c0da0041f62fa147554103"
+            }
+          ],
+          "observedIssue": "Combined candidate used the physical library path and a bounded query condition, but lost the Worker session during concurrent preparation before measured load. The original terminal result could not be confirmed. No soak run was started.",
+          "enteredMeasuredLoad": false,
+          "checks": [],
+          "queries": 0,
+          "reads": 1043,
+          "controls": 0,
+          "coreExitCode": 0,
+          "originalCoreStopped": true,
+          "originalTerminalStarted": true,
+          "originalTerminalStopped": true
+        }
+      ],
+      "deterministicLocalModel": true,
+      "acceptedTwentyMinuteRuns": 0,
+      "originalTerminalObservation08": {
+        "resultSha256": "581b8d079bc8d17cafe5f2f357b9f6c907d1cd3a6f335c8b18829ae6388ce1e4",
+        "savedBytes": 454626,
+        "publishedBytes": 454626,
+        "publishedSegments": 2340,
+        "publicationGap": false,
+        "failureDiagnosticsEmpty": true,
+        "scope": "Original terminal settled during cleanup of the query-limit failure. The overall mixed-load attempt failed."
+      },
+      "publisherObservation09": {
+        "analysisSha256": "852e20e55e673456ca3585aca3b2104f83a34a912145e689041996277cf2032d",
+        "cleanupSha256": "e539c17853cc3ed99492164955f4c0e8b8c4dc2d521e4d7f7b5800146d85e5f5",
+        "originalDatabaseSha256": "cba267b7b8b5daa2b110266f71c6b74a343ea8bcecc9c668b0c195294e139f79",
+        "originalEndSha256": "4027ebd62a7706b97ebab1ee051e6c95fe049e09d16288d4b3092b620a41e250",
+        "rawDescriptorManifestSha256": "68e4dbe592532320426a68b036d09794d63a8a931de935ba832e0af29bb3efc6",
+        "rawSegments": 1132,
+        "rawBytes": 337161,
+        "publishedSegments": 1066,
+        "publishedBytes": 317206,
+        "unpublishedSegments": 66,
+        "unpublishedBytes": 19955,
+        "complete": false,
+        "allRawBytesAndPublishedPrefixReverified": true,
+        "originalProcessObservationsStopped": 401,
+        "uniqueOriginalPidsStopped": 387,
+        "maximumSampledHeartbeatAgeSeconds": 3.69969,
+        "workerReason": "独立 Worker 失去原会话：WORKER_COMMAND_STOP_UNKNOWN；旧效果需核对",
+        "workerResultDurable": false,
+        "threadEvidence": [
+          {
+            "file": "heartbeat-thread-dumps/005-core-52160.txt",
+            "observedAt": "2026-12-30T06:43:33+00:00",
+            "thread": "workbench-worker-handler-0",
+            "operation": "TerminalLedger.publishOutput:286 -> ExecutionStore.commitRecords -> SQLiteConnection.commit",
+            "storeMonitor": "0x00000006052e3268",
+            "holdsStore": true,
+            "sha256": "ce6fb31dc4aaf25ff611654df4da85cf0fcef88282dab1416a6a3077d7dee49b"
+          },
+          {
+            "file": "heartbeat-thread-dumps/006-core-52160.txt",
+            "observedAt": "2026-12-30T06:43:57+00:00",
+            "thread": "workbench-worker-handler-1",
+            "operation": "TerminalLedger.publishOutput:272 -> requireOutputOwner -> TerminalOutputArchive.childDirectory -> WindowsPath.toRealPath",
+            "storeMonitor": "0x00000006052e3268",
+            "holdsStore": true,
+            "sha256": "2a022da1a4f728c51fda6238415f1d6e6b4c07b903017fa8469d2328f7c0e203"
+          },
+          {
+            "file": "heartbeat-thread-dumps/006-worker-32556.txt",
+            "observedAt": "2026-12-30T06:43:59+00:00",
+            "thread": "workbench-terminal-publisher-53740",
+            "operation": "NativePtySession.publishOutput:307 -> WorkerProcessMain.Call.callback:428 -> CompletableFuture.get",
+            "waitsForCorePublication": true,
+            "sha256": "fdcd79d73dbd4dd445c6ecc6ebf458c0da59fb16551cbdb8d66bbe99b6054c73"
+          },
+          {
+            "file": "heartbeat-thread-dumps/007-core-52160.txt",
+            "observedAt": "2026-12-30T06:44:27+00:00",
+            "thread": "workbench-worker-handler-1",
+            "operation": "TerminalLedger.finishOutput:309 -> TerminalOutputArchive.inspect",
+            "holdsStore": false,
+            "sha256": "424b0526441b1d901e817f41e7e5647422c61b48e4c3a91bf34172022ca19bd0"
+          }
+        ],
+        "inference": "66 valid unpublished segments are consistent with the 64 pending references plus one in-flight callback and one rejected offer. The original publicationFailure object was not durably retained, so this shape does not establish its exact exception or site."
+      }
+    }
+  },
+  "openSourceReferences": [
+    {
+      "repository": "openjdk/jdk21u",
+      "commit": "ba94eace682733f66e623c089bcafcf4a1b8e39c",
+      "files": [
+        {
+          "file": "VirtualThread.java",
+          "path": "src/java.base/share/classes/java/lang/VirtualThread.java",
+          "url": "https://raw.githubusercontent.com/openjdk/jdk21u/ba94eace682733f66e623c089bcafcf4a1b8e39c/src/java.base/share/classes/java/lang/VirtualThread.java",
+          "sha256": "d21a591e25f75b032547970911f51046186367687bf887b67cbe055809521bb6"
+        },
+        {
+          "file": "WindowsProcessImpl.java",
+          "path": "src/java.base/windows/classes/java/lang/ProcessImpl.java",
+          "url": "https://raw.githubusercontent.com/openjdk/jdk21u/ba94eace682733f66e623c089bcafcf4a1b8e39c/src/java.base/windows/classes/java/lang/ProcessImpl.java",
+          "sha256": "062d18bfe35182eb0e4c195e97c98da085efade2e7b71b43cae9e9d88e768172"
+        }
+      ],
+      "tag": "jdk-21.0.13+9",
+      "tagObject": "10a4adb7b3e073d5f8e4369914af82f9130e69c0",
+      "resolvedBy": "git ls-remote --exit-code https://github.com/openjdk/jdk21u.git refs/tags/jdk-21.0.13+9 refs/tags/jdk-21.0.13+9^{}"
+    }
+  ],
+  "review": "Independent review of RPC callers, request limits, shutdown, ThreadLocal cleanup, and two-phase terminal archive inspection with persisted concurrency regressions.",
+  "remainingAcceptance": [
+    "Long-duration mixed load and Worker heartbeat continuity during native output and concurrent source queries",
+    "Single-project preparation latency for the original 160-file TypeScript corpus",
+    "OS sleep, browser cache eviction, network recovery and core restart under sustained load",
+    "Real-provider task quality, complete credentials and dependency environment management",
+    "Exact current commit three-platform CI and current native installation acceptance"
+  ],
+  "scope": "Worker RPC callback execution while JDK21 virtual-thread carriers are occupied, and terminal archive inspection outside the global store monitor. Final artifacts, platform regression and actual load runs are individually recorded."
+}

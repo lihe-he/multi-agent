@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 import static dev.agentworkbench.Json.*;
 
 /**
@@ -287,18 +288,40 @@ final class TerminalLedger {
         }
     }
 
+    /**
+     * 全量输出核验在存储锁外完成，公布前复查原来源和已发布尾部。
+     */
     Map<String, Object> finishOutput(String terminalId, Map<String, Object> end) {
+        return finishOutput(terminalId, end, output::inspect);
+    }
+
+    Map<String, Object> finishOutput(String terminalId, Map<String, Object> end, BiFunction<String, String, Map<String, Object>> inspection) {
+        Map<String, Object> original;
+        Map<String, Object> observedEnd = snapshot(end);
         synchronized (store) {
-            Map<String, Object> terminal = current(terminalId); requireOutputOwner(terminal);
-            if (!terminalId.equals(str(end, "terminalId")) || !str(terminal, "epoch").equals(str(end, "epoch"))) throw new ApiException(409, "结束描述不属于原终端输出");
+            original = current(terminalId); requireOutputOwner(original);
+            if (!terminalId.equals(str(observedEnd, "terminalId")) || !str(original, "epoch").equals(str(observedEnd, "epoch"))) throw new ApiException(409, "结束描述不属于原终端输出");
+            if (bool(original, "outputEnded", false)) {
+                if (!endReference(map(original, "outputEndObservation")).equals(endReference(observedEnd))) throw new ApiException(409, "原终端输出结束描述不能改写");
+                return visible(original);
+            }
+        }
+        Map<String, Object> observed = inspection.apply(terminalId, str(original, "epoch"));
+        synchronized (store) {
+            Map<String, Object> terminal = current(terminalId);
+            if (!str(original, "epoch").equals(str(terminal, "epoch")) || !outputOwner(original).equals(outputOwner(terminal))) throw new ApiException(409, "原终端输出来源在核验期间已变化");
+            requireOutputOwner(terminal);
             if (bool(terminal, "outputEnded", false)) {
-                if (!endReference(map(terminal, "outputEndObservation")).equals(endReference(end))) throw new ApiException(409, "原终端输出结束描述不能改写");
+                if (!endReference(map(terminal, "outputEndObservation")).equals(endReference(observedEnd))) throw new ApiException(409, "原终端输出结束描述不能改写");
                 return visible(terminal);
             }
-            Map<String, Object> inspection = output.inspect(terminalId, str(terminal, "epoch"));
-            boolean complete = bool(inspection, "complete", false) && endReference(map(inspection, "end")).equals(endReference(end))
-                && number(end, "bytes") == number(terminal, "outputEnd") && number(end, "segments") == number(terminal, "outputSegments");
-            terminal.putAll(obj("state", "STOPPING", "inputFenced", true, "outputEnded", true, "outputEndObservation", snapshot(end), "outputIntegrity", complete ? "COMPLETE" : "UNCONFIRMED", "outputEndedAt", now()));
+            if (number(original, "outputEnd") != number(terminal, "outputEnd") || number(original, "outputSegments") != number(terminal, "outputSegments")
+                    || bool(original, "outputFenced", false) != bool(terminal, "outputFenced", false)
+                    || !str(original, "outputIntegrity").equals(str(terminal, "outputIntegrity"))
+                    || !Set.of("STARTING", "RUNNING", "STOPPING").contains(str(terminal, "state"))) throw new ApiException(409, "原终端输出尾部或收尾状态在核验期间已变化");
+            boolean complete = !bool(terminal, "outputFenced", false) && bool(observed, "complete", false) && endReference(map(observed, "end")).equals(endReference(observedEnd))
+                && number(observedEnd, "bytes") == number(terminal, "outputEnd") && number(observedEnd, "segments") == number(terminal, "outputSegments");
+            terminal.putAll(obj("state", "STOPPING", "inputFenced", true, "outputEnded", true, "outputEndObservation", observedEnd, "outputIntegrity", complete ? "COMPLETE" : "UNCONFIRMED", "outputEndedAt", now()));
             if (!complete) terminal.putAll(obj("inputFenced", true, "outputGap", "原落盘输出与已发布游标或结束描述不完整，保留所有片段供核对"));
             store.commitRecords(Map.of("terminalSession", List.of(terminal)), str(terminal, "taskId"), "TERMINAL_OUTPUT_END", complete ? "原终端输出与全部发布游标完整核对" : "原终端输出含未确认边界，未报告完整 transcript");
             return visible(terminal);
