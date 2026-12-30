@@ -17,7 +17,7 @@ const labels: Record<string, string> = {
 };
 export const modeLabel = (mode: string) => ({ AUTO: '自动选择', LEAD: '主副协作', ROUNDTABLE: '圆桌讨论', PIPELINE: '研发流水线' }[mode] || mode);
 export const statusLabel = (state?: string) => state ? labels[state] || state : '尚未执行';
-export const kindLabel = (kind: string) => ({ FACT: '事实', DECISION: '决策', EXPERIENCE: '经验', RULE: '项目规则', BASELINE: '基线检查', VERIFICATION: '结果验证', REVIEW: '独立审查', IMPLEMENTATION: '实现记录', AGENT: '阶段执行', SUBAGENT: '副 Agent 执行' }[kind] || kind);
+export const kindLabel = (kind: string) => ({ FACT: '事实', DECISION: '决策', EXPERIENCE: '经验', RULE: '项目规则', BASELINE: '基线检查', VERIFICATION: '结果验证', REPRODUCTION: '追加复现', REVIEW: '独立审查', IMPLEMENTATION: '实现记录', AGENT: '阶段执行', SUBAGENT: '副 Agent 执行' }[kind] || kind);
 export const formatTime = (date?: string) => {
   if (!date) return '尚无记录';
   const value = new Date(date);

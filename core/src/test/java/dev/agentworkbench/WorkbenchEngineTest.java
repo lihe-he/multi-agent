@@ -94,6 +94,16 @@ class WorkbenchEngineTest {
         if (acquire instanceof ModelCallObserver observer) observer.end(obj("state", "SUCCEEDED", "remoteOutcome", "RESPONSE_RECEIVED"));
     }
 
+    private void unchangedModel() throws Exception {
+        doAnswer(invocation -> {
+            BooleanSupplier acquire = invocation.getArgument(8);
+            assertTrue(acquire.getAsBoolean());
+            completeModelResponse(acquire);
+            return success(((String) invocation.getArgument(3)).contains("kind=REVIEW")
+                ? "{\"approved\":true,\"issues\":[]}" : "no content change");
+        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+    }
+
     private Map<String, Object> task(int maximum, int reserve) {
         return task(maximum, reserve, "implement sample behavior");
     }
@@ -2563,19 +2573,26 @@ class WorkbenchEngineTest {
         AtomicInteger checks = new AtomicInteger();
         when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(invocation -> checks.getAndIncrement() == 0
             ? obj("status", "FAILED", "exitCode", 1, "output", "flaky baseline assertion") : success("later happened to pass"));
-        doAnswer(invocation -> {
-            BooleanSupplier acquire = invocation.getArgument(8); assertTrue(acquire.getAsBoolean());
-            completeModelResponse(acquire);
-            return success(((String) invocation.getArgument(3)).contains("kind=REVIEW") ? "{\"approved\":true,\"issues\":[]}" : "no content change");
-        }).when(runtime).run(anyMap(), anyString(), anyString(), anyString(), anyBoolean(), anyList(), any(), any(), any());
+        unchangedModel();
         String id = str(task(16, 5), "id"); engine.action(id, "approve", obj());
         var result = await(id, Set.of("WAITING_INPUT", "FAILED", "UNKNOWN", "AWAITING_ACCEPTANCE"));
         assertEquals("WAITING_INPUT", str(result, "state")); assertEquals("FAILED", str(map(result, "verification"), "status"));
         assertEquals(2, num(result, "repairRounds", -1));
+        var reproductions = objects(result.get("evidence")).stream().filter(item -> "REPRODUCTION".equals(item.get("kind"))).toList();
+        assertEquals(2, reproductions.size());
+        assertEquals(List.of(1, 2), reproductions.stream().map(item -> map(item, "reproduction").get("attempt")).toList());
+        assertEquals(4, num(map(result, "budget"), "usedCalls", -1));
+        for (var reproduction : reproductions) {
+            var operation = store.get("operation", str(reproduction, "operationId"));
+            assertEquals(map(operation, "reproduction"), map(reproduction, "reproduction"));
+            assertEquals("ACKNOWLEDGED", operation.get("state"));
+            assertEquals(id, operation.get("taskId"));
+            assertTrue(((Number) reproduction.get("elapsedMs")).longValue() >= 0);
+        }
         assertTrue(objects(result.get("evidence")).stream().anyMatch(item -> "BASELINE".equals(str(item, "kind")) && "FAILED".equals(str(item, "status"))));
         assertTrue(objects(result.get("evidence")).stream().anyMatch(item -> "UNSTABLE_SAME_VERSION_BASELINE_FAILED".equals(str(item, "attribution"))));
         var comparisons = objects(engine.verificationTimeline(result).get("comparisons"));
-        assertEquals(3, comparisons.size());
+        assertEquals(5, comparisons.size());
         assertTrue(comparisons.stream().allMatch(item -> "SUSPECTED_FLAKY".equals(item.get("result"))));
         var prompts = ArgumentCaptor.forClass(String.class);
         verify(runtime, times(4)).run(anyMap(), anyString(), anyString(), prompts.capture(), anyBoolean(), anyList(), any(), any(), any());
@@ -2585,6 +2602,86 @@ class WorkbenchEngineTest {
         }
         assertFalse(objects(result.get("evidence")).stream().anyMatch(item -> "REVIEW".equals(str(item, "kind"))));
         assertThrows(ApiException.class, () -> engine.action(id, "accept", obj()));
+        var record = map(reproductions.getFirst(), "reproduction");
+        assertTrue(store.beginVerificationReproduction(id, str(record, "sourceEvidenceId"), str(record, "opposingEvidenceId")).isEmpty());
+        engine.shutdown();
+        engine = null;
+        store.close();
+        store = new ExecutionStore(new ObjectMapper(), directory.resolve("data").toString());
+        assertTrue(store.beginVerificationReproduction(id, str(record, "sourceEvidenceId"), str(record, "opposingEvidenceId")).isEmpty());
+        assertEquals(result.get("evidence"), store.get("task", id).get("evidence"));
+        assertEquals(result.get("budget"), store.get("task", id).get("budget"));
+    }
+
+    @Test
+    void passingReproductionPreservesTheFirstFailureAndTheTwoAttemptLimit() throws Exception {
+        var checks = new AtomicInteger();
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(invocation -> {
+            int attempt = checks.getAndIncrement();
+            return attempt == 1 || attempt == 3 ? obj("status", "FAILED", "exitCode", 1, "output", "intermittent assertion")
+                : success("passed on this attempt");
+        });
+        unchangedModel();
+        String id = str(task(16, 5), "id");
+        engine.action(id, "approve", obj());
+        var result = await(id, Set.of("WAITING_INPUT", "UNKNOWN", "FAILED", "AWAITING_ACCEPTANCE"));
+        assertEquals("WAITING_INPUT", result.get("state"));
+        assertEquals("FAILED", map(result, "verification").get("status"));
+        var repetitions = objects(result.get("evidence")).stream().filter(item -> "REPRODUCTION".equals(item.get("kind"))).toList();
+        assertEquals(List.of("PASSED", "FAILED"), repetitions.stream().map(item -> item.get("status")).toList());
+        assertEquals(6, checks.get());
+        assertEquals(2, num(result, "repairRounds", -1));
+        assertEquals(4, num(map(result, "budget"), "usedCalls", -1));
+        assertThrows(ApiException.class, () -> engine.action(id, "accept", obj()));
+    }
+
+    @Test
+    void cancellationDuringReproductionPreservesTheReceiptAndStopsFurtherAttempts() throws Exception {
+        var entered = new CountDownLatch(1);
+        var checks = new AtomicInteger();
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(invocation -> {
+            int attempt = checks.getAndIncrement();
+            if (attempt == 0) return obj("status", "FAILED", "exitCode", 1, "output", "first failure");
+            if (attempt == 1) return success("passed once");
+            entered.countDown();
+            BooleanSupplier cancelled = invocation.getArgument(2);
+            while (!cancelled.getAsBoolean()) Thread.sleep(5);
+            return obj("status", "CANCELLED", "exitCode", -1, "output", "reproduction cancelled");
+        });
+        unchangedModel();
+        String id = str(task(16, 5), "id");
+        engine.action(id, "approve", obj());
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        engine.action(id, "cancel", obj());
+        var result = await(id, Set.of("CANCELLED", "UNKNOWN", "FAILED"));
+        assertEquals("CANCELLED", result.get("state"));
+        var repetitions = objects(result.get("evidence")).stream().filter(item -> "REPRODUCTION".equals(item.get("kind"))).toList();
+        assertEquals(1, repetitions.size());
+        assertEquals("CANCELLED", repetitions.getFirst().get("status"));
+        assertEquals(3, checks.get());
+        assertEquals(2, num(map(result, "budget"), "usedCalls", -1));
+    }
+
+    @Test
+    void sourceChangeDuringReproductionPreservesUnknownAndStopsFurtherAttempts() throws Exception {
+        var checks = new AtomicInteger();
+        when(runtime.verify(anyString(), anyString(), any(), any())).thenAnswer(invocation -> {
+            int attempt = checks.getAndIncrement();
+            if (attempt == 0) return obj("status", "FAILED", "exitCode", 1, "output", "first failure");
+            if (attempt == 2) version.set("changed-during-reproduction");
+            return success("passed once");
+        });
+        unchangedModel();
+        String id = str(task(16, 5), "id");
+        engine.action(id, "approve", obj());
+        var result = await(id, Set.of("UNKNOWN", "WAITING_INPUT", "FAILED", "AWAITING_ACCEPTANCE"));
+        assertEquals("UNKNOWN", result.get("state"));
+        var repetitions = objects(result.get("evidence")).stream().filter(item -> "REPRODUCTION".equals(item.get("kind"))).toList();
+        assertEquals(1, repetitions.size());
+        assertEquals("UNKNOWN", repetitions.getFirst().get("status"));
+        assertEquals("changed-during-reproduction", repetitions.getFirst().get("resultVersion"));
+        assertEquals(3, checks.get());
+        assertEquals(2, num(map(result, "budget"), "usedCalls", -1));
     }
 
     @Test

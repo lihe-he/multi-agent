@@ -48,6 +48,23 @@ class VerificationTimelineTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"os", "osVersion", "arch", "java", "workspace", "executionNodeId", "repositoryBindingId", "bindingVersion", "missing", "extra", "blank"})
+    void reproductionRequiresMatchingRecordedEnvironment(String field) {
+        var before = command("base", "v1", false, "failure");
+        var after = command("check", "v1", true, "passed once");
+        assertTrue(VerificationTimeline.sameRecordedEnvironment(before, after));
+        switch (field) {
+            case "executionNodeId", "repositoryBindingId" -> after.put(field, "another");
+            case "bindingVersion" -> after.put(field, 3);
+            case "missing" -> map(after, "environment").remove("java");
+            case "extra" -> map(after, "environment").put("unrecorded", "unknown");
+            case "blank" -> map(after, "environment").put("java", " ");
+            default -> map(after, "environment").put(field, "another");
+        }
+        assertFalse(VerificationTimeline.sameRecordedEnvironment(before, after));
+    }
+
+    @ParameterizedTest
     @CsvSource({"true,true,v2,ok,BOTH_PASSED", "true,false,v2,error,POSSIBLE_REGRESSION",
         "false,false,v2,error,REPEATED_FAILURE", "false,false,v2,other,DIFFERENT_FAILURE",
         "false,false,v1,error,REPEATED_FAILURE", "false,true,v2,ok,PASSED_AFTER_FAILURE",

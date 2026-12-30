@@ -43,7 +43,7 @@ function PlatformCheck({ check, writer, task }: { check: PlatformCheckTime; writ
   if (check.timing === 'INVALIDATED' || task.invalidatedEvidence?.includes(check.evidenceId)) {
     return <p>检查已失效 · <code>{check.command}</code></p>;
   }
-  if (matches.length !== 1 || original.kind !== 'VERIFICATION' || original.stage !== 'verify'
+  if (matches.length !== 1 || !['VERIFICATION', 'REPRODUCTION'].includes(original.kind || '') || original.stage !== 'verify'
     || original.command !== check.command || !task.contract?.commands?.includes(check.command)
     || !sameEvidenceExecution(writer, original)
     || writer.version !== original.version || writer.version !== original.resultVersion
@@ -57,6 +57,7 @@ function PlatformCheck({ check, writer, task }: { check: PlatformCheckTime; writ
     <summary>
       <span>{check.timing === 'BEFORE' ? '答复前' : '答复后'} · {receiptTime(check.checkedAt)}</span>
       <code>{check.command}</code>
+      {original.kind === 'REPRODUCTION' && <span>追加复现</span>}
       <strong className={check.status === 'PASSED' ? 'check-success' : 'check-failure'}>
         {check.status === 'PASSED' ? '检查通过' : '检查失败'}
       </strong>
@@ -67,6 +68,23 @@ function PlatformCheck({ check, writer, task }: { check: PlatformCheckTime; writ
     <p>平台确认时间 <code>{check.acknowledgedAt}</code></p>
     <pre>{original.output || '该检查没有文本输出。'}</pre>
   </details>;
+}
+
+export function ReproductionDetails({ item }: { item: Evidence }) {
+  const record = item.reproduction;
+  if (!record || typeof record.version !== 'string' || !record.version.trim() || record.version !== item.version || record.limit !== 2
+    || !Number.isInteger(record.attempt) || record.attempt < 1 || record.attempt > 2
+    || typeof record.sourceEvidenceId !== 'string' || !record.sourceEvidenceId.trim()
+    || typeof record.opposingEvidenceId !== 'string' || !record.opposingEvidenceId.trim()
+    || record.sourceEvidenceId === record.opposingEvidenceId
+    || typeof item.elapsedMs !== 'number' || !Number.isSafeInteger(item.elapsedMs) || item.elapsedMs < 0) {
+    return <p className="verification-timeline">复现记录待核对。</p>;
+  }
+  return <section className="verification-timeline" aria-label="追加复现记录">
+    <p><strong>追加复现 {record.attempt}/{record.limit}</strong> · 命令耗时 {item.elapsedMs} ms</p>
+    <p>原检查编号 <code>{record.sourceEvidenceId}</code></p>
+    <p>对照编号 <code>{record.opposingEvidenceId}</code></p>
+  </section>;
 }
 
 export function VerificationTimeline({ task, writer }: { task: Task; writer: Evidence }) {

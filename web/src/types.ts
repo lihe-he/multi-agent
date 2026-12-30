@@ -75,6 +75,8 @@ export interface ChangedCheck {
 }
 export interface Evidence {
   id: string; kind?: string; stage?: string; version?: string; command?: string;
+  elapsedMs?: number;
+  reproduction?: { rootTaskId?: string; version: string; attempt: number; limit: number; sourceEvidenceId: string; opposingEvidenceId: string };
   environment?: { os: string; osVersion?: string; arch?: string; java: string; workspace: string };
   independent?: boolean; handoffRestricted?: boolean;
   verificationChanges?: {

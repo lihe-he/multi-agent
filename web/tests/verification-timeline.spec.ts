@@ -55,6 +55,64 @@ async function compareBaseline(page: Page) {
   return { open, errors, comparison, baseline, task, check };
 }
 
+async function reproduceCheck(page: Page) {
+  const fixture = await compareBaseline(page);
+  const { baseline, check, task, comparison } = fixture;
+  Object.assign(baseline, { version, resultVersion: version });
+  Object.assign(comparison, { baselineVersion: version, result: 'SUSPECTED_FLAKY' });
+  task.baselineVersion = version;
+  task.evidence.splice(-1, 0, { ...check, id: 'first-check', createdAt: '2026-12-25T06:51:45Z' });
+  const record = { version, attempt: 1, limit: 2, sourceEvidenceId: 'first-check', opposingEvidenceId: baseline.id };
+  Object.assign(check, { kind: 'REPRODUCTION', elapsedMs: 25, reproduction: record });
+  task.verificationTimeline.reports[0].checks[0].status = check.status;
+  return { ...fixture, record };
+}
+
+for (const width of [1440, 430]) {
+  test('追加复现保留次数、消耗和原始对照 ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 960 });
+    const { open, errors, baseline } = await reproduceCheck(page);
+    const comparison = await open();
+    const card = page.locator('.evidence-card').last();
+    const details = card.getByRole('region', { name: '追加复现记录' });
+    await expect(details).toContainText('追加复现 1/2');
+    await expect(details).toContainText('命令耗时 25 ms');
+    await expect(details).toContainText('first-check');
+    await expect(details).toContainText(baseline.id);
+    await expect(comparison).toContainText('同版结果不一致');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('答复时间线保留追加复现的独立回执', async ({ page }) => {
+  const { errors } = await reproduceCheck(page);
+  const timeline = await openTimeline(page);
+  await expect(timeline.locator('summary')).toContainText('追加复现');
+  await expect(timeline.locator('summary')).toContainText('检查失败');
+  await timeline.locator('summary').click();
+  await expect(timeline.locator('pre')).toHaveText('missing greeting');
+  expect(errors).toEqual([]);
+});
+
+for (const problem of ['次数超限', '缺少编号', '版本变化', '负耗时']) {
+  test('追加复现保留异常记录供核对 ' + problem, async ({ page }) => {
+    const { open, check, record, errors } = await reproduceCheck(page);
+    switch (problem) {
+      case '次数超限': record.attempt = 3; break;
+      case '缺少编号': record.sourceEvidenceId = ''; break;
+      case '版本变化': record.version = 'another-version'; break;
+      case '负耗时': Object.assign(check, { elapsedMs: -1 }); break;
+    }
+    await open();
+    const card = page.locator('.evidence-card').last();
+    await expect(card).toContainText('复现记录待核对');
+    await expect(card.getByRole('region', { name: '追加复现记录' })).toHaveCount(0);
+    await expect(card.locator('.evidence-output')).toHaveText('missing greeting');
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const width of [1440, 430]) {
   test('基线对照能核对命令、版本和原始输出 ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 960 });

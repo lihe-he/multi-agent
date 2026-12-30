@@ -53,6 +53,18 @@ final class VerificationTimeline {
         return item.get(field) instanceof String id && !id.isBlank() && id.equals(other.get(field));
     }
 
+    static boolean sameRecordedEnvironment(Map<String, Object> first, Map<String, Object> second) {
+        for (String field : List.of("executionNodeId", "repositoryBindingId")) {
+            if (!(first.get(field) instanceof String value) || value.isBlank() || !value.equals(second.get(field))) return false;
+        }
+        if (!(first.get("bindingVersion") instanceof Integer version) || version <= 0
+            || !first.get("bindingVersion").equals(second.get("bindingVersion"))) return false;
+        var environment = map(first, "environment");
+        return environment.keySet().equals(Set.of("os", "osVersion", "arch", "java", "workspace"))
+            && environment.values().stream().allMatch(value -> value instanceof String text && !text.isBlank())
+            && environment.equals(map(second, "environment"));
+    }
+
     void report(Map<String, Object> item, Map<String, Object> operation, boolean original) {
         reports.add(entry(item, operation, original));
     }

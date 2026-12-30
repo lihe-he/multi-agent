@@ -43,7 +43,7 @@ function outcome(check: Evidence, originals: Evidence[], baselineVersion: string
 function baselineReceipts(task: Task, check: Evidence, comparison: BaselineCheckComparison) {
   const items = task.evidence || [];
   const commands = task.contract?.commands || [];
-  if (!comparable(task, check) || check.stage !== 'verify' || check.kind !== 'VERIFICATION'
+  if (!comparable(task, check) || check.stage !== 'verify' || !['VERIFICATION', 'REPRODUCTION'].includes(check.kind || '')
     || !check.command || !commands.includes(check.command) || comparison.command !== check.command
     || comparison.version !== check.version || typeof comparison.baselineVersion !== 'string'
     || comparison.baselineVersion !== (task.baselineVersion || '')

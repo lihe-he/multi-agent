@@ -1635,19 +1635,9 @@ public class WorkbenchEngine {
             ResourceOwner owner = new ResourceOwner("verification:" + taskId + ":" + control.taskExecutionId + ":" + stageId,
                 taskId, control.taskExecutionId, "", "");
             try (var ignored = resources.acquire(owner, Map.of("tool", 1, "process", 1), () -> cancelled(control))) {
-                Map<String, Object> operation = store.beginOperation(taskId, stageId, "VERIFICATION", command);
-                executionWorker.dispatch(str(operation, "id"), workspace, obj("version", version));
-                Map<String, Object> result = runtime.verify(workspace, command, () -> cancelled(control), message -> log(taskId, stageId, message));
-                String after = runtime.fingerprint(workspace);
-                Map<String, Object> item = evidence(stageId, baseline ? "BASELINE" : "VERIFICATION", version, command, result);
-                item.put("environment", obj("os", System.getProperty("os.name"), "osVersion", System.getProperty("os.version"),
-                    "arch", System.getProperty("os.arch"), "java", System.getProperty("java.version"), "workspace", workspace));
-                item.put("resultVersion", after);
-                if (!after.equals(version)) { item.put("status", "UNKNOWN"); item.put("attribution", "验证命令改变了源文件，证据不能绑定执行后的新版本"); }
-                else if (!baseline) { item.put("attribution", attribute(taskId, command, item)); }
-                executionWorker.evidence(taskId, str(operation, "id"), item);
-                if ("UNKNOWN".equals(str(item, "status"))) { throw new UnknownResult("验证期间版本变化或结果未知，请核对验证命令与工作目录"); }
-                if ("CANCELLED".equals(str(item, "status"))) { checkStopped(control); throw new CancellationException(); }
+                var operation = store.beginOperation(taskId, stageId, "VERIFICATION", command);
+                var item = verificationCommand(taskId, operation, baseline ? "BASELINE" : "VERIFICATION", version, control);
+                if (!baseline) reproduceVerification(taskId, item, control);
                 if (!"PASSED".equals(str(item, "status"))) { passed = false; }
                 if (!baseline && hasFailureAtVersion(taskId, command, version)) { passed = false; }
             }
@@ -1661,6 +1651,70 @@ public class WorkbenchEngine {
                 "VERIFICATION_RECORDED", passed ? "当前版本必要验证全部通过" : "必要验证有失败或同版本先前失败，不能由偶然成功覆盖");
         }
         return passed;
+    }
+
+    private Map<String, Object> verificationCommand(String taskId, Map<String, Object> operation, String kind,
+                                                     String version, Control control) {
+        var task = store.get("task", taskId);
+        String workspace = str(task, "workspace"), stage = str(operation, "stage"), command = str(operation, "target");
+        if ("REPRODUCTION".equals(kind) && !version.equals(runtime.fingerprint(workspace))) {
+            throw new UnknownResult("复现前文件版本已变化，请核对原现场");
+        }
+        executionWorker.dispatch(str(operation, "id"), workspace, obj("version", version));
+        long started = System.nanoTime();
+        var result = runtime.verify(workspace, command, () -> cancelled(control), message -> log(taskId, stage, message));
+        long elapsed = Math.max(0, (System.nanoTime() - started) / 1_000_000);
+        String after = runtime.fingerprint(workspace);
+        var item = evidence(stage, kind, version, command, result);
+        item.put("elapsedMs", elapsed);
+        item.put("environment", obj("os", System.getProperty("os.name"), "osVersion", System.getProperty("os.version"),
+            "arch", System.getProperty("os.arch"), "java", System.getProperty("java.version"), "workspace", workspace));
+        item.put("resultVersion", after);
+        if (operation.containsKey("reproduction")) item.put("reproduction", operation.get("reproduction"));
+        if (!after.equals(version)) {
+            item.put("status", "UNKNOWN");
+            item.put("attribution", "验证命令改变了源文件，证据不能绑定执行后的新版本");
+        } else if (!"BASELINE".equals(kind)) {
+            item.put("attribution", attribute(taskId, command, item));
+        }
+        executionWorker.evidence(taskId, str(operation, "id"), item);
+        if ("UNKNOWN".equals(str(item, "status"))) throw new UnknownResult("验证期间版本变化或结果未知，请核对验证命令与工作目录");
+        if ("CANCELLED".equals(str(item, "status"))) {
+            checkStopped(control);
+            throw new CancellationException();
+        }
+        return store.get("evidence", str(item, "id"));
+    }
+
+    /**
+     * 复现使用原命令和当前现场，保留各次回执，次数与修复轮次分别计算。
+     */
+    private void reproduceVerification(String taskId, Map<String, Object> check, Control control) {
+        var task = store.get("task", taskId);
+        var source = objects(task.get("evidence")).stream().filter(item ->
+            Set.of("BASELINE", "VERIFICATION").contains(str(item, "kind"))
+                && !Objects.equals(item.get("status"), check.get("status"))
+                && check.get("command").equals(item.get("command")) && check.get("version").equals(item.get("version"))
+                && VerificationTimeline.sameExecution(check, item)
+                && VerificationTimeline.sameRecordedEnvironment(item, check)
+                && confirmedVerification(task, item)).findFirst().orElse(null);
+        if (source == null || !confirmedVerification(task, check)) return;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            checkStopped(control);
+            var operation = store.beginVerificationReproduction(taskId, str(check, "id"), str(source, "id"));
+            if (operation.isEmpty()) return;
+            verificationCommand(taskId, operation, "REPRODUCTION", str(check, "version"), control);
+        }
+    }
+
+    private boolean confirmedVerification(Map<String, Object> task, Map<String, Object> item) {
+        String status = str(item, "status");
+        return Set.of("PASSED", "FAILED").contains(status) && item.get("exitCode") instanceof Integer code && code >= 0
+            && (code == 0 ? "PASSED" : "FAILED").equals(status) && item.get("output") instanceof String
+            && !str(item, "version").isBlank() && item.get("version").equals(item.get("resultVersion"))
+            && objects(task.get("evidence")).stream().filter(original -> str(item, "id").equals(original.get("id"))).count() == 1
+            && !strings(task.get("invalidatedEvidence")).contains(str(item, "id")) && !bool(item, "handoffRestricted", false)
+            && originalCommandReceipt(task, item) && sameVerificationNode(item, store.find("operation", str(item, "operationId")));
     }
 
     private boolean review(String taskId, String stageId, Control control, boolean repairAllowed) throws Exception {
@@ -2629,6 +2683,8 @@ public class WorkbenchEngine {
             && operationId.equals(operation.get("id")) && id.equals(operation.get("evidenceId"))
             && "VERIFICATION".equals(operation.get("kind")) && str(item, "stage").equals(operation.get("stage"))
             && "ACKNOWLEDGED".equals(operation.get("state")) && item.get("version").equals(operation.get("version"))
+            && Objects.equals(item.get("reproduction"), operation.get("reproduction"))
+            && ("REPRODUCTION".equals(item.get("kind")) == operation.containsKey("reproduction"))
             && item.get("command").equals(operation.get("target"))
             && ExecutionNodes.samePath(str(task, "workspace"), str(operation, "workingDirectory"))
             && ExecutionNodes.samePath(str(task, "workspace"), str(map(item, "environment"), "workspace"))
@@ -2647,7 +2703,8 @@ public class WorkbenchEngine {
             String stage = str(item, "stage");
             boolean writer = "AGENT".equals(item.get("kind")) && Set.of("implement", "repair-1", "repair-2").contains(stage);
             boolean baseline = "BASELINE".equals(item.get("kind"));
-            boolean check = (baseline || "VERIFICATION".equals(item.get("kind"))) && commands.contains(str(item, "command"));
+            boolean check = (baseline || Set.of("VERIFICATION", "REPRODUCTION").contains(str(item, "kind")))
+                && commands.contains(str(item, "command"));
             if (!writer && !check) continue;
             String executionId = str(item, "taskExecutionId");
             var execution = executions.computeIfAbsent(executionId, id -> map(store.find("taskExecution", id)));
@@ -2737,7 +2794,7 @@ public class WorkbenchEngine {
     }
 
     private boolean failedCheck(Map<String, Object> task, String command, String version) {
-        return objects(task.get("evidence")).stream().anyMatch(item -> Set.of("BASELINE", "VERIFICATION").contains(str(item, "kind"))
+        return objects(task.get("evidence")).stream().anyMatch(item -> Set.of("BASELINE", "VERIFICATION", "REPRODUCTION").contains(str(item, "kind"))
             && version.equals(item.get("version")) && command.equals(item.get("command")) && Set.of("FAILED", "UNKNOWN").contains(str(item, "status")));
     }
 

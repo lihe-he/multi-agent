@@ -8,11 +8,79 @@ import java.nio.file.Files;
 import java.nio.channels.FileChannel;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import static dev.agentworkbench.Json.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ExecutionStoreTest {
     @TempDir Path directory;
+
+    @Test
+    void reproductionIntentsAreExclusiveAndKeepTheirLimitAcrossReopen() throws Exception {
+        try (var store = new ExecutionStore(new ObjectMapper(), directory.toString())) {
+            store.createTask(obj("id", "task", "state", "RUNNING", "evidence", new ArrayList<>(),
+                "taskExecutionId", "execution", "dispatchActionId", "dispatch", "workspaceWriteLeaseId", "write-lease",
+                "contract", obj("commands", List.of("node test.js")), "budget", obj("usedCalls", 0)));
+            var environment = obj("os", "Linux", "osVersion", "6.8", "arch", "amd64", "java", "21", "workspace", "/sample");
+            var receipts = List.of(
+                obj("id", "baseline", "stage", "baseline", "kind", "BASELINE", "status", "FAILED", "exitCode", 1),
+                obj("id", "check", "stage", "verify", "kind", "VERIFICATION", "status", "PASSED", "exitCode", 0));
+            for (var receipt : receipts) {
+                receipt.putAll(obj("command", "node test.js", "version", "v1", "resultVersion", "v1", "output", "original",
+                    "environment", environment, "executionNodeId", "node", "repositoryBindingId", "binding", "bindingVersion", 1));
+                var operation = store.beginOperation("task", str(receipt, "stage"), "VERIFICATION", "node test.js");
+                store.recordEvidence("task", str(operation, "id"), receipt);
+            }
+            var ready = new CountDownLatch(8);
+            var start = new CountDownLatch(1);
+            var prepared = new ArrayList<Map<String, Object>>();
+            try (var executor = Executors.newFixedThreadPool(8)) {
+                var futures = new ArrayList<Future<Map<String, Object>>>();
+                for (int index = 0; index < 8; index++) {
+                    futures.add(executor.submit(() -> {
+                        ready.countDown();
+                        start.await();
+                        try {
+                            return store.beginVerificationReproduction("task", "check", "baseline");
+                        } catch (ApiException exception) {
+                            if (exception.status() != 409) throw exception;
+                            return Map.of();
+                        }
+                    }));
+                }
+                boolean allReady = ready.await(5, TimeUnit.SECONDS);
+                start.countDown();
+                assertTrue(allReady);
+                for (var future : futures) {
+                    var result = future.get(5, TimeUnit.SECONDS);
+                    if (!result.isEmpty()) prepared.add(result);
+                }
+            }
+            assertEquals(1, prepared.size());
+            var first = prepared.getFirst();
+            assertEquals(1, map(first, "reproduction").get("attempt"));
+            assertEquals("task", map(first, "reproduction").get("rootTaskId"));
+            assertEquals(first.get("id"), store.get("task", "task").get("activeOperation"));
+            store.recordEvidence("task", str(first, "id"), obj("id", "repeated", "kind", "REPRODUCTION", "stage", "verify",
+                "status", "PASSED", "exitCode", 0, "reproduction", first.get("reproduction")));
+            var second = store.beginVerificationReproduction("task", "check", "baseline");
+            assertEquals(2, map(second, "reproduction").get("attempt"));
+            assertEquals("PREPARED", second.get("state"));
+            var gate = store.latestGateOperations("task", 1);
+            assertEquals(1, gate.size());
+            assertFalse(gate.getFirst().containsKey("reproduction"));
+        }
+        try (var reopened = new ExecutionStore(new ObjectMapper(), directory.toString())) {
+            assertTrue(reopened.beginVerificationReproduction("task", "check", "baseline").isEmpty());
+            assertEquals(2, reopened.list("operation").stream().filter(item -> item.containsKey("reproduction")).count());
+            assertEquals(0, num(map(reopened.get("task", "task"), "budget"), "usedCalls", -1));
+        }
+    }
 
     @Test
     void acknowledgedResultAndEvidenceSurviveReopen() throws Exception {

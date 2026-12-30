@@ -295,7 +295,8 @@ public class ExecutionStore implements AutoCloseable {
             SELECT operation.body FROM entities operation
             WHERE operation.kind='operation' AND json_extract(operation.body,'$.taskId')=?
               AND (json_extract(operation.body,'$.kind')='REVIEW'
-                   OR (json_extract(operation.body,'$.kind')='VERIFICATION' AND json_extract(operation.body,'$.stage')='verify'))
+                   OR (json_extract(operation.body,'$.kind')='VERIFICATION' AND json_extract(operation.body,'$.stage')='verify'
+                       AND json_type(operation.body,'$.reproduction') IS NULL))
             ORDER BY operation.rowid DESC
             """;
         try (var query = connection.prepareStatement(sql)) {
@@ -1532,8 +1533,57 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     public synchronized Map<String, Object> beginOperation(String taskId, String stage, String kind, String target, String agentRunId) {
+        return beginOperation(taskId, stage, kind, target, agentRunId, Map.of());
+    }
+
+    /**
+     * 同一根任务、命令和文件版本最多追加两次复现，已准备但未取得回执的尝试仍占用次数。
+     */
+    synchronized Map<String, Object> beginVerificationReproduction(String taskId, String evidenceId, String opposingEvidenceId) {
+        var task = get("task", taskId);
+        var parent = task.containsKey("integrationValidation") ? integrationValidationParent(task) : null;
+        String rootTaskId = parent == null ? taskId : str(parent, "id");
+        var source = get("evidence", evidenceId);
+        var opposing = get("evidence", opposingEvidenceId);
+        var evidence = objects(task.get("evidence"));
+        String command = str(source, "command"), version = str(source, "version");
+        if (!evidence.contains(source) || !evidence.contains(opposing) || command.isBlank() || version.isBlank() || str(source, "stage").isBlank()
+            || !"VERIFICATION".equals(source.get("kind")) || !Set.of("BASELINE", "VERIFICATION").contains(str(opposing, "kind"))
+            || !strings(map(task, "contract").get("commands")).contains(command)
+            || !command.equals(opposing.get("command")) || !version.equals(opposing.get("version"))
+            || !version.equals(source.get("resultVersion")) || !version.equals(opposing.get("resultVersion"))
+            || !VerificationTimeline.sameRecordedEnvironment(source, opposing)
+            || !VerificationTimeline.sameExecution(source, opposing)
+            || !Set.of("PASSED", "FAILED").contains(str(source, "status"))
+            || !Set.of("PASSED", "FAILED").contains(str(opposing, "status")) || source.get("status").equals(opposing.get("status"))) {
+            throw new ApiException(409, "复现缺少同根、同命令和同版本的相反结果");
+        }
+        int count;
+        try (var query = connection.prepareStatement("SELECT count(*) FROM entities operation_record "
+            + "WHERE operation_record.kind='operation' AND json_extract(operation_record.body,'$.reproduction.rootTaskId')=? "
+            + "AND json_extract(operation_record.body,'$.target')=? AND json_extract(operation_record.body,'$.reproduction.version')=?")) {
+            query.setString(1, rootTaskId);
+            query.setString(2, command);
+            query.setString(3, version);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) throw new IllegalStateException("无法核对原复现次数");
+                count = rows.getInt(1);
+            }
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+        if (count >= 2) return Map.of();
+        if (!str(task, "activeOperation").isBlank()) throw new ApiException(409, "原操作尚未收尾，不能并发追加复现");
+        var reproduction = obj("rootTaskId", rootTaskId, "version", version, "attempt", count + 1, "limit", 2,
+            "sourceEvidenceId", evidenceId, "opposingEvidenceId", opposingEvidenceId);
+        return beginOperation(taskId, str(source, "stage"), "VERIFICATION", command, "", obj("reproduction", reproduction));
+    }
+
+    private Map<String, Object> beginOperation(String taskId, String stage, String kind, String target,
+                                              String agentRunId, Map<String, Object> details) {
         Map<String, Object> operation = obj("id", id(), "taskId", taskId, "stage", stage, "kind", kind,
             "target", target, "state", "PREPARED", "createdAt", now());
+        operation.putAll(details);
         Map<String, Object> task = get("task", taskId);
         Map<String, Object> run = agentRunId.isBlank() ? null : get("agentRun", agentRunId);
         copyTaskExecutionSource(operation, run == null ? task : run);
@@ -1639,18 +1689,25 @@ public class ExecutionStore implements AutoCloseable {
      */
     private Map<String, Object> chargeIntegrationReview(Map<String, Object> task, Map<String, Object> run, boolean reserved) {
         if (!task.containsKey("integrationValidation")) return null;
+        var parent = integrationValidationParent(task);
+        if (!reserved || !"REVIEW".equals(run.get("kind")) || !Boolean.TRUE.equals(run.get("readOnly"))) {
+            throw new ApiException(409, "组合复审缺少原任务、验收版本或只读派发归属");
+        }
+        if (!BudgetPolicy.acquire(map(parent, "budget"), true)) return Map.of();
+        parent.put("updatedAt", now());
+        return parent;
+    }
+
+    private Map<String, Object> integrationValidationParent(Map<String, Object> task) {
         Map<String, Object> link = map(task, "integrationValidation");
         Map<String, Object> parent = get("task", str(link, "parentTaskId"));
         Map<String, Object> candidate = get("repositoryIntegrationCandidate", str(link, "candidateId"));
-        if (!reserved || !"REVIEW".equals(run.get("kind")) || !Boolean.TRUE.equals(run.get("readOnly"))
-                || !"COMPLETED".equals(parent.get("state")) || !str(task, "id").equals(candidate.get("validationTaskId"))
+        if (!"COMPLETED".equals(parent.get("state")) || !str(task, "id").equals(candidate.get("validationTaskId"))
                 || !str(parent, "id").equals(candidate.get("taskId")) || !str(candidate, "id").equals(parent.get("repositoryIntegrationCandidateId"))
                 || !map(parent, "contract").equals(task.get("contract")) || !map(parent, "execution").equals(task.get("execution"))
                 || !map(parent, "routeSnapshot").equals(task.get("routeSnapshot")) || !map(parent, "acceptanceRecord").equals(candidate.get("acceptanceRecord"))) {
             throw new ApiException(409, "组合复审缺少原任务、验收版本或只读派发归属");
         }
-        if (!BudgetPolicy.acquire(map(parent, "budget"), true)) return Map.of();
-        parent.put("updatedAt", now());
         return parent;
     }
 

@@ -19,7 +19,7 @@ import { TaskWorkflow } from './TaskWorkflow';
 import { RetrievalSelectionList } from './RetrievalSelection';
 import { RetrievalDiagnostics } from './RetrievalDiagnostics';
 import { RoundtableEvidence, roundtableTitle } from './RoundtableEvidence';
-import { VerificationTimeline, writerTitle } from './VerificationTimeline';
+import { ReproductionDetails, VerificationTimeline, writerTitle } from './VerificationTimeline';
 import { BaselineComparison } from './BaselineComparison';
 import { ChangedChecks } from './ChangedChecks';
 import { RepairReplan } from './RepairReplan';
@@ -286,7 +286,8 @@ function EvidenceCard({ item, task, target = false }: { item: Evidence; task: Ta
     {invalidated && <p className="evidence-invalidated muted-text">此成果已随撤销失效，原结果保留供历史核对。当前现场需要重新验证。</p>}
     {open && record && <RoundtableEvidence task={task} record={record} item={item} />}
     {open && writer && !invalidated && <VerificationTimeline task={task} writer={item} />}
-    {open && item.kind === 'VERIFICATION' && <BaselineComparison task={task} check={item} />}
+    {open && item.kind === 'REPRODUCTION' && <ReproductionDetails item={item} />}
+    {open && ['VERIFICATION', 'REPRODUCTION'].includes(item.kind || '') && <BaselineComparison task={task} check={item} />}
     {open && writer && !!task.contract?.editSteps?.length && <EditReceipts steps={task.contract.editSteps} receipts={item.editStepReceipts} />}
     {open && <pre className="evidence-output">{item.output || '该记录未提供文本输出。'}</pre>}
   </article>;
