@@ -1,6 +1,6 @@
 # 根阶段 SOURCE 分析契约
 
-更新于 2026-12-13。alpha.37 接入 API 根模型查询，alpha.77 为普通 Codex 和 Claude Code 根阶段提供固定快照摘要。执行结果和平台覆盖见[实施记录](implementation-status.md)，持久结构见 [SOURCE 元数据存储契约](source-snapshot-store-contract.md)。
+更新于 2026-12-30。alpha.37 接入 API 根模型查询，alpha.77 为普通 Codex 和 Claude Code 根阶段提供固定快照摘要。执行结果和平台覆盖见[实施记录](implementation-status.md)，持久结构见 [SOURCE 元数据存储契约](source-snapshot-store-contract.md)。
 
 ## 原生根任务的阶段输入
 
@@ -35,6 +35,14 @@ schema 15 在原 capture/snapshot 表外新增 `source_authorities`、`source_ca
 对象位于可信 data root 下由 snapshot UUID 与 SHA-256 派生的私有目录。写入使用独占创建，完成写入、force、独立重读与长度/摘要核验后才交付引用；DB 后续公布引用前对象不可消费。登记和每次查询均重新验证 PREPARED、原 authority、manifest/view 及对象字节；不能从实时 workspace 补入旧快照遗漏的文件。
 
 API 的实际符号查询要求 `runtime.fingerprint(workspace)` 等于原 `run.inputVersion`。IMPLEMENT 写入现场后，原 envelope 的输入身份失效，继续发起符号查询会被拒绝。原生阶段复读只返回派发时登记的引用与覆盖摘要。
+
+## 目录身份核验
+
+alpha.112 对从文件系统根到末级目录的连续祖先链，在核验前后分别解析末级真实路径，并逐级读取 `NOFOLLOW_LINKS` 属性及原目录身份。Windows 同时核对原生重解析标志、卷编号与文件编号。部分目录列表或顺序不连续时，沿用逐个目录解析与身份核验。
+
+目录被同名替换、祖先变成链接或 Windows junction，以及当前身份与固定身份不一致时，捕获失败。每次读取仍按原调用时点复验祖先链。目录键与已登记快照的字段格式继续兼容。
+
+本机七级目录链的三组交替 JVM 对照，每组各执行 20 次真实核验。发布版单组中位耗时为 23.78、25.95、24.67 毫秒，候选版为 13.84、12.56、14.94 毫秒。完整 SOURCE 捕获还包含文件版本、对象写入与重读等开销，单项目准备延迟继续验收。[验证记录](qa/alpha112-source-directory-verification.json)
 
 ## manifest v2 与 analysis view
 

@@ -1,0 +1,406 @@
+{
+  "version": "0.2.0-alpha.112",
+  "recordedAt": "2026-12-30T05:17:06.991162+00:00",
+  "sourceBase": "1ec14659cb347076887e29afb8ea8ba8b93e048f",
+  "status": "passed-with-remaining-acceptance",
+  "verification": {
+    "javaInputCount": 398,
+    "java": {
+      "linux": {
+        "tests": 2755,
+        "skipped": 30,
+        "failures": 0,
+        "errors": 0,
+        "passed": 2725,
+        "suiteCount": 170,
+        "jarSha256": "a4785a96a41fe2b9643a06dd950c895012a9c570d723db764a69be0f532405eb",
+        "classesCompared": 511,
+        "selection": "Complete offline clean verify with required sandbox",
+        "logSha256": "0cf54f324dff99b0b44d921fa2c7bedba6f29a3b4145ec64a7aa05c1fa956a28"
+      },
+      "win32": {
+        "tests": 553,
+        "skipped": 4,
+        "failures": 0,
+        "errors": 0,
+        "passed": 549,
+        "suiteCount": 24,
+        "jarSha256": "3a6224943fef45c9396d296854e504cf1e4bdc0c069734217454ba6a433117f9",
+        "classesCompared": 511,
+        "selection": "SourceCaptureFilesTest,SourceCaptureStoreTest,SourceSnapshotMetadataTest,SourceAnalysisServiceTest,SourceAuthorityResolverTest,SourceRootToolsTest,WorkbenchEngineSourceRootTest,SourceRetrievalConsumptionTest,WorkspaceWriteGuardTest,SourceObjectStoreTest,SourceObjectStoreReadSessionTest,PublicSymbolSnapshotCaptureTest,PublicSymbolRegistryTest,PublicSymbolFollowupRegistryTest,PublicSymbolCancellationProjectionTest,PublicSymbolFailureLifecycleTest,PublicSymbolQueryServiceTest,PublicSymbolDiagnosticsVisibilityTest,RetrievalQueryQueueTest,LanguageAnalysisSupervisorTest,LanguageAnalysisQueryOwnerTest,TypeScriptAnalysisLauncherTest,TypeScriptAnalysisLauncherV2Test,WorkbenchVersionTest",
+        "logSha256": "6913789b9d4b3fac1103e1896ba07220226a0817c9f245717bf8930923b70bd8"
+      }
+    },
+    "crossPlatformArchive": {
+      "entries": 707,
+      "byteEqualEntries": 706,
+      "classesCompared": 511,
+      "differences": [
+        "META-INF/maven/dev.agentworkbench/agent-workbench-core/pom.properties"
+      ],
+      "normalizedMavenPropertiesEqual": true
+    },
+    "previousCore": {
+      "version": "0.2.0-alpha.111",
+      "jarSha256": "9ece46e371adbc6eb5dc073cfe9bb23dff6394b6bc2c04c73fb317a8c2171275",
+      "changedProductionClasses": [
+        "BOOT-INF/classes/dev/agentworkbench/runtime/SourceCaptureFiles.class"
+      ]
+    },
+    "previousCommitCi": {
+      "version": "0.2.0-alpha.111",
+      "sourceBase": "1ec14659cb347076887e29afb8ea8ba8b93e048f",
+      "checkedAt": "2026-12-30T04:57:06.860528+00:00",
+      "url": "https://github.com/lihe-he/multi-agent/actions/runs/52669514628",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "verify (windows-latest)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/lihe-he/multi-agent/actions/runs/52669514628/job/162997083205"
+        },
+        {
+          "name": "verify (ubuntu-latest)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/lihe-he/multi-agent/actions/runs/52669514628/job/162997083553"
+        },
+        {
+          "name": "verify (macos-15-intel)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/lihe-he/multi-agent/actions/runs/52669514628/job/162997083616"
+        }
+      ],
+      "runResponseSha256": "1932b61d5353e1caa88153ad2fbf26d4bd576dcb383f160c2fe588edbe150fa0",
+      "jobsResponseSha256": "e174885ce1b23e205e22e1d89247f178af3eecb3ab53371340c59da1600395e1"
+    },
+    "productionWeb": {
+      "passed": 943,
+      "failures": 0,
+      "skipped": 0,
+      "sourceBase": "1ec14659cb347076887e29afb8ea8ba8b93e048f",
+      "receiptSha256": "3fec837bbc1758be3f5de7a9cd534a59e6b7f3f8d5aa9f8ecdd70d196930721a",
+      "runnerSha256": "d8feeca172d310355382a895bd52497a3a6365be0941614a756ede00053b7fb9",
+      "sourceCount": 173,
+      "assetCount": 49,
+      "scope": "COMPLETE_ACTUAL_PRODUCTION_WEB_UI_CORPUS_WITH_BROWSER_PROTOCOL_FIXTURES; REAL_NATIVE_AND_RELEASE_ACCEPTANCE_SEPARATE",
+      "originalHistoricalImagesPreserved": 46
+    },
+    "protocol": {
+      "linux": {
+        "checks": 51,
+        "receiptSha256": "6f93d3187799cb7b63a9cb900dad795dc6011897dcbea2472cc1cd37881882f4"
+      },
+      "win32": {
+        "checks": 51,
+        "receiptSha256": "8077e0192bf300f9b68f580b7b5f2b2e080432369d1f5cf388ee1cd892a6e65b"
+      }
+    },
+    "fileVersions": {
+      "linux": {
+        "checks": 11,
+        "receiptSha256": "7ff8be1e92be2d7a1f8171d50ea803613d171878c46d25199ecc67a493d57457"
+      },
+      "win32": {
+        "checks": 11,
+        "receiptSha256": "4e9bcbb419e561643bbdfbe8385957b3d3543d0cc2c49fc69b78310ecdc85644"
+      }
+    },
+    "repositoryIntegration": {
+      "linux": {
+        "checks": 13,
+        "receiptSha256": "98e0dccfc260356dec693cd0ce671da91ff0e771e2866c04e09ab54c43b062b9"
+      },
+      "win32": {
+        "checks": 13,
+        "receiptSha256": "559e4f885164647a9ea005410871393e21f206278595ee2119d98f0d7ed8a453"
+      }
+    },
+    "linuxStandaloneCore": {
+      "standaloneReceiptSha256": "85639545fd00bcd4847295e95585f4507badc4f7b5047a5d28df32235ff85e7d",
+      "previewReceiptSha256": "88c4418d5b4c12b29b88fba8aba14a9915803d3a9b50a5c5808687b16146fff7",
+      "previewChecks": 10
+    },
+    "directoryBenchmark": {
+      "platform": "win32",
+      "ancestryDirectories": 7,
+      "trials": [
+        {
+          "kind": "released-final",
+          "trial": 1,
+          "samples": 20,
+          "medianMs": 23.7789,
+          "rawSha256": "03ee38b9d8ffa2482bcd364ddc3f53be42cd86a638480c7b1c4b5733604ff7da",
+          "classSha256": "c0c1e2b4e52b3c5da854dac8bebdf1450110c3be43399a0f4bd382243d7fc5f5"
+        },
+        {
+          "kind": "candidate-final",
+          "trial": 1,
+          "samples": 20,
+          "medianMs": 13.838,
+          "rawSha256": "03d440f932fd212f8855b962834aaa93dfffb5d5ae9ba057efec11c1f207ae80",
+          "classSha256": "ffaacaa3a10d3025b31e7e3d0ff1c0b50f31003e66c8c38b5ecb74f49fcb768c"
+        },
+        {
+          "kind": "released-final",
+          "trial": 2,
+          "samples": 20,
+          "medianMs": 25.9468,
+          "rawSha256": "d9c267ad63a5e3f86b8a645016789885a47546b0ac7a5663931668cbed4a126c",
+          "classSha256": "c0c1e2b4e52b3c5da854dac8bebdf1450110c3be43399a0f4bd382243d7fc5f5"
+        },
+        {
+          "kind": "candidate-final",
+          "trial": 2,
+          "samples": 20,
+          "medianMs": 12.5609,
+          "rawSha256": "662d368d251ceadd1df10f0d2f8621033d6888aa925cb4961979aa00fc68cfb4",
+          "classSha256": "ffaacaa3a10d3025b31e7e3d0ff1c0b50f31003e66c8c38b5ecb74f49fcb768c"
+        },
+        {
+          "kind": "released-final",
+          "trial": 3,
+          "samples": 20,
+          "medianMs": 24.6724,
+          "rawSha256": "85ee745aafd0a463b5fe05e557df279f2c73373ff5ec7d63c8be3d1535d0f8bc",
+          "classSha256": "c0c1e2b4e52b3c5da854dac8bebdf1450110c3be43399a0f4bd382243d7fc5f5"
+        },
+        {
+          "kind": "candidate-final",
+          "trial": 3,
+          "samples": 20,
+          "medianMs": 14.9376,
+          "rawSha256": "089ddb234d9054a84bf5602033e3c9a51d1c781eb8acc526994d131555bd5c39",
+          "classSha256": "ffaacaa3a10d3025b31e7e3d0ff1c0b50f31003e66c8c38b5ecb74f49fcb768c"
+        }
+      ],
+      "receiptSha256": "1437ec3dc24087bdc4b62b1d92abd12699b16d5f0a30c06cd18790ae65fde731",
+      "probeSha256": "e39c22a1557eb065b10b09c693290d112a993d1cb291975f87de471915ab3c00",
+      "scope": "Three interleaved JVM pairs with twenty original production verification calls each, same seven-directory library ancestry on the same machine."
+    },
+    "originalFailures": {
+      "windowsBatches": [
+        {
+          "batch": "a112-core01",
+          "totals": {
+            "tests": 553,
+            "skipped": 4,
+            "failures": 1,
+            "errors": 0
+          },
+          "buildReceiptSha256": "d3f675b41a404c7737342edff2dca5ee4e0a4df5dc75d1b0d8276479e3ff6e0d",
+          "logSha256": "2b695149ef197839293a9138eacdeee499ba1e8fc67164f0cadcdd54323750a6",
+          "reportCount": 24,
+          "failedSuites": {
+            "SourceRootToolsTest": {
+              "tests": 1,
+              "skipped": 0,
+              "failures": 1,
+              "errors": 0
+            }
+          }
+        },
+        {
+          "batch": "a112-core02",
+          "totals": {
+            "tests": 553,
+            "skipped": 4,
+            "failures": 2,
+            "errors": 1
+          },
+          "buildReceiptSha256": "4636f7f4c2c72979d7fa8d9e6a312249199831c14b321fd100b5e2614a8ed42b",
+          "logSha256": "95787342c30afc9597cf5639abcc8b1955fc6144a3a0e8a7b249940e790ca12d",
+          "reportCount": 24,
+          "failedSuites": {
+            "LanguageAnalysisSupervisorTest": {
+              "tests": 30,
+              "skipped": 1,
+              "failures": 1,
+              "errors": 0
+            },
+            "SourceAuthorityResolverTest": {
+              "tests": 158,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 1
+            },
+            "SourceRootToolsTest": {
+              "tests": 1,
+              "skipped": 0,
+              "failures": 1,
+              "errors": 0
+            }
+          }
+        },
+        {
+          "batch": "a112-core03",
+          "totals": {
+            "tests": 553,
+            "skipped": 4,
+            "failures": 1,
+            "errors": 0
+          },
+          "buildReceiptSha256": "0647532681c03df2d44d872730799f3c96d6f3d55895af0685654f7f8cf06f56",
+          "logSha256": "79c5618567167c170d63f3eb6d2868809f76925094d04b6b2627c7348f317725",
+          "reportCount": 24,
+          "failedSuites": {
+            "SourceRootToolsTest": {
+              "tests": 1,
+              "skipped": 0,
+              "failures": 1,
+              "errors": 0
+            }
+          }
+        }
+      ],
+      "releasedRootTimeoutReceiptSha256": "04ae6fd273b59181307ada7350cf5916aee67132a6262427c607c0f60d3a988b",
+      "explanation": [
+        "Windows root Worker exceeded the original 60-second test wait on the released build and three candidate runs.",
+        "C drive had approximately 3.7 percent free space, below the existing 5 percent task-creation threshold.",
+        "Final Windows tests use a dedicated D-drive temporary directory and a 180-second root-test wait.",
+        "One intermediate language-analysis case returned TIMED_OUT while FAILED was expected. The final extended regression passed that case."
+      ]
+    },
+    "mixedLoad": {
+      "trials": [
+        {
+          "attempt": "a112-mixed-01",
+          "version": "0.2.0-alpha.111",
+          "mode": "pilot",
+          "status": "failed",
+          "receiptSha256": "c7edf7b7fbbd24be4900499a103812fe2745cab321ca4aae9ed5885dcc91b4b7",
+          "driverSha256": "7b21da695dad59f7e8c9d5d9de67ae76753ba4daa898010a5fd24c9f7d2c32ec",
+          "jarSha256": "9ece46e371adbc6eb5dc073cfe9bb23dff6394b6bc2c04c73fb317a8c2171275",
+          "config": {
+            "durationMs": 180000,
+            "readClients": 8,
+            "readIntervalMs": 250,
+            "queryClients": 2,
+            "queryIntervalMs": 5000,
+            "sourceFiles": 160,
+            "symbolsPerFile": 24,
+            "verificationLinesPerSecond": 40,
+            "verificationLineBytes": 512,
+            "terminalLinesPerSecond": 10,
+            "terminalLineBytes": 512,
+            "controlHttpTargetMs": 2000,
+            "controlVisibleTargetMs": 3000,
+            "processStopTargetMs": 10000
+          },
+          "scope": "Single project with 160 TypeScript files and real task preparation",
+          "failures": [
+            {
+              "phase": "run",
+              "message": "prepared original terminal workspace exceeded 180000ms"
+            }
+          ],
+          "cleanupReceiptSha256": null
+        },
+        {
+          "attempt": "a112-mixed-02",
+          "version": "0.2.0-alpha.112",
+          "mode": "pilot",
+          "status": "failed",
+          "receiptSha256": "cabc7cea4f402d4ffbd466e0f02fbf9ea9ac54831642881e299a99e5aff5ba73",
+          "driverSha256": "82bf2950bd70b4b914b90090bed3faf786a2b17eb29f6a22e65d2464188f46a3",
+          "jarSha256": "3a6224943fef45c9396d296854e504cf1e4bdc0c069734217454ba6a433117f9",
+          "config": {
+            "durationMs": 180000,
+            "readClients": 8,
+            "readIntervalMs": 250,
+            "queryClients": 2,
+            "queryIntervalMs": 5000,
+            "sourceFiles": 160,
+            "symbolsPerFile": 24,
+            "verificationLinesPerSecond": 40,
+            "verificationLineBytes": 512,
+            "terminalLinesPerSecond": 10,
+            "terminalLineBytes": 512,
+            "controlHttpTargetMs": 2000,
+            "controlVisibleTargetMs": 3000,
+            "processStopTargetMs": 10000
+          },
+          "scope": "Two imported projects share the original core and capacity ledger. Five-file task project with real verification commands, separate 160-file TypeScript project with real capture and analysis, native terminal output and eight durable event readers. Single-project preparation remains a separate failed experiment.",
+          "failures": [
+            {
+              "phase": "run",
+              "message": "Mixed load active cancel: UNKNOWN: 独立 Worker 失去原会话：WORKER_COMMAND_STOP_UNKNOWN；旧效果需核对"
+            },
+            {
+              "phase": "controlled-shutdown",
+              "message": "/terminals/4b5732fe-7081-4498-b97e-13953610ac14/actions: {\"error\":\"原终端输入已停止或需核对\",\"status\":409}\n\n409 !== 200\n"
+            }
+          ],
+          "cleanupReceiptSha256": "370bd215d6763a8639a1e98560d734ebcc1edf7db724bd41a7caff088b26a91f"
+        }
+      ],
+      "deterministicLocalModel": true,
+      "acceptedTwentyMinuteRuns": 0,
+      "originalTerminalFailure": {
+        "state": "UNKNOWN",
+        "savedSegments": 756,
+        "publishedSegments": 691,
+        "savedBytes": 215661,
+        "publishedBytes": 196852,
+        "endComplete": false,
+        "diagnosisSha256": "9438d4108bf2f3d850062e5e487aab25794e0ca075ac79380d10db238b3eb422",
+        "stoppedOriginalIdentities": 4,
+        "cleanupVerificationSha256": "2e3642b206fda1602d2ca11a214996eb8d20f3a54d7940847d531d5d5d1ff12d",
+        "scope": "Native terminal output publication became incomplete while two task workspaces were being prepared. The shared Worker was fenced and affected tasks retained UNKNOWN. Exact publication failure cause remains under investigation."
+      }
+    }
+  },
+  "openSourceReferences": [
+    {
+      "repository": "grafana/k6",
+      "commit": "fd27353d6ae577dcecb2168ee8756daff04316d8",
+      "sources": [
+        {
+          "file": "lib/executor/constant_vus.go",
+          "url": "https://raw.githubusercontent.com/grafana/k6/fd27353d6ae577dcecb2168ee8756daff04316d8/lib/executor/constant_vus.go",
+          "sha256": "6466311126c53042b7bc625b24ffe3c7d0ef0c79be39c1c6ff1cd7d4deead041"
+        },
+        {
+          "file": "lib/executor/ramping_vus.go",
+          "url": "https://raw.githubusercontent.com/grafana/k6/fd27353d6ae577dcecb2168ee8756daff04316d8/lib/executor/ramping_vus.go",
+          "sha256": "588e0f99d45464502f15fbdbd85a4f705190b8cc887f398dadcf2f2b9f492cc3"
+        },
+        {
+          "file": "LICENSE.md",
+          "url": "https://raw.githubusercontent.com/grafana/k6/fd27353d6ae577dcecb2168ee8756daff04316d8/LICENSE.md",
+          "sha256": "45bd5efa5e66840e253253f3cc172d07213cb812206cda7bb71cd5b9dbd5a985"
+        }
+      ],
+      "adopted": "Declared sustained load, per-operation thresholds and distinct graceful-stop measurements, using the existing local runner and actual product HTTP entry points."
+    },
+    {
+      "repository": "openjdk/jdk21u",
+      "tag": "jdk-21.0.13+9",
+      "commit": "ba94eace682733f66e623c089bcafcf4a1b8e39c",
+      "files": [
+        {
+          "path": "src/java.base/windows/classes/sun/nio/fs/WindowsPath.java",
+          "url": "https://raw.githubusercontent.com/openjdk/jdk21u/ba94eace682733f66e623c089bcafcf4a1b8e39c/src/java.base/windows/classes/sun/nio/fs/WindowsPath.java",
+          "sha256": "750917f3fbf0593fe8366553c5c5e65666504ebb735ec50fa9bcad9fa2bb6416"
+        },
+        {
+          "path": "src/java.base/windows/classes/sun/nio/fs/WindowsLinkSupport.java",
+          "url": "https://raw.githubusercontent.com/openjdk/jdk21u/ba94eace682733f66e623c089bcafcf4a1b8e39c/src/java.base/windows/classes/sun/nio/fs/WindowsLinkSupport.java",
+          "sha256": "47cd04299a370c50483d4535a2bfb51cc9559b2d165055c330c56c41e97f49ae"
+        }
+      ]
+    }
+  ],
+  "review": "Primary development session reviewed production callers, identity checks, regression reports and original failed runs.",
+  "remainingAcceptance": [
+    "Native terminal output publication and concurrent workspace preparation reaching UNKNOWN before measured load",
+    "Single-project preparation latency with the original 160-file TypeScript task corpus",
+    "Long-duration mixed load, OS sleep, browser-cache eviction fallback and core restart recovery",
+    "Complete dependency and external-service environment pinning and real-provider delivery quality",
+    "Current commit three-platform GitHub CI and native macOS arm64 release acceptance"
+  ],
+  "scope": "SOURCE directory-identity verification performance, platform regression and the explicitly recorded local load experiments."
+}

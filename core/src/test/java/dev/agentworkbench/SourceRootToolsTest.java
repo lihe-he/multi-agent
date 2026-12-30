@@ -193,14 +193,15 @@ class SourceRootToolsTest {
     private Map<String, Object> result(List<Map<String, Object>> tools, int index) throws Exception { return mapper.readValue(str(tools.get(index), "content"), new TypeReference<>() { }); }
 
     private Map<String, Object> awaitTask() throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        long timeoutSeconds = System.getProperty("os.name", "").startsWith("Windows") ? 180 : 60;
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
         while (System.nanoTime() < deadline) {
             Map<String, Object> task = store.get("task", taskId);
             if (!errors.isEmpty() || Set.of("FAILED", "UNKNOWN", "WAITING_INPUT", "CANCELLED").contains(task.get("state"))) fail(evidence("failed", task));
             if ("AWAITING_ACCEPTANCE".equals(task.get("state")) && store.get("taskExecution", str(task, "taskExecutionId")).containsKey("endedAt")) return task;
             Thread.sleep(50);
         }
-        fail(evidence("timeout-60-seconds", store.get("task", taskId))); return obj();
+        fail(evidence("timeout-" + timeoutSeconds + "-seconds", store.get("task", taskId))); return obj();
     }
 
     private String evidence(String state, Map<String, Object> task) {

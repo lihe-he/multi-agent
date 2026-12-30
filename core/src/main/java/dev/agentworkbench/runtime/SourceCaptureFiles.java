@@ -60,9 +60,8 @@ public final class SourceCaptureFiles {
      */
     public static Directory directory(Path path) throws IOException {
         if (kind(path) != Kind.DIRECTORY) throw new UnsafePathException(false);
-        String nativeKey = WINDOWS ? nativeIdentity(path, true) : null;
-        String key = WorkspaceFileIdentity.directoryKey(path);
-        return new Directory(path, key, WINDOWS ? nativeKey : key);
+        requireCanonical(path);
+        return directoryIdentity(path);
     }
 
     public static List<Directory> ancestors(Path directory) throws IOException {
@@ -78,7 +77,40 @@ public final class SourceCaptureFiles {
     }
 
     public static void verify(List<Directory> pinned) throws IOException {
-        for (Directory original : pinned) if (!original.equals(directory(original.path()))) throw new IOException("SOURCE_DIRECTORY_CHANGED");
+        if (pinned.isEmpty()) return;
+        if (!completeAncestors(pinned)) {
+            for (Directory original : pinned) if (!original.equals(directory(original.path()))) throw new IOException("SOURCE_DIRECTORY_CHANGED");
+            return;
+        }
+        Path leaf = pinned.getLast().path();
+        // 完整祖先链的末端在核验前后解析一次；每级仍分别核对无跟随属性和原生身份。
+        requireCanonical(leaf);
+        for (Directory original : pinned) if (!original.equals(directoryIdentity(original.path()))) throw new IOException("SOURCE_DIRECTORY_CHANGED");
+        requireCanonical(leaf);
+    }
+
+    private static boolean completeAncestors(List<Directory> pinned) {
+        Path first = pinned.getFirst().path();
+        if (!first.equals(first.getRoot())) return false;
+        for (int index = 1; index < pinned.size(); index++) {
+            if (!pinned.get(index - 1).path().equals(pinned.get(index).path().getParent())) return false;
+        }
+        return true;
+    }
+
+    private static void requireCanonical(Path path) throws IOException {
+        if (!path.toRealPath().equals(path.toAbsolutePath().normalize())) throw new UnsafePathException(false);
+    }
+
+    private static Directory directoryIdentity(Path path) throws IOException {
+        BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!attributes.isDirectory() || attributes.isSymbolicLink() || attributes.isOther()) throw new UnsafePathException(false);
+        String nativeKey = WINDOWS ? nativeIdentity(path, true) : null;
+        String key;
+        if (attributes.fileKey() != null) key = "NIO:" + attributes.fileKey();
+        else if (WINDOWS) key = "WINDOWS:" + nativeKey;
+        else throw new IOException("SOURCE_DIRECTORY_ID_UNAVAILABLE");
+        return new Directory(path, key, WINDOWS ? nativeKey : key);
     }
 
     public static FileStamp stamp(Path path) throws IOException {
