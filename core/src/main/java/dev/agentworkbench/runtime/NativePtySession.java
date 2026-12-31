@@ -13,6 +13,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -239,7 +240,8 @@ public final class NativePtySession {
                 streamsClosed = !(outputInput instanceof OwnedConPtyInput owned) || owned.closed();
             } catch (IOException exception) { streamsCloseFailure.compareAndSet(null, exception); }
             int exit = process.exitValue();
-            boolean outputComplete = nativeEofObserved && readerFailure.get() == null && storageFailure.get() == null && publicationFailure.get() == null;
+            boolean publicationComplete = publishedBytes.get() == savedOutputBytes.get();
+            boolean outputComplete = nativeEofObserved && readerFailure.get() == null && storageFailure.get() == null && publicationFailure.get() == null && publicationComplete;
             Map<String, Object> end;
             try { end = output.finish(outputComplete); }
             catch (RuntimeException exception) { endReceiptFailure.compareAndSet(null, exception); outputComplete = false; end = obj("complete", false, "endReceiptMissing", true); }
@@ -258,16 +260,17 @@ public final class NativePtySession {
                 "nativeEofObserved", nativeEofObserved, "observedOutputBytes", observedOutputBytes.get(), "savedOutputBytes", savedOutputBytes.get(),
                 "uncommittedOutput", uncommittedOutput(),
                 "outputPublisherCompleted", !publisher.isAlive(), "publishedOutputBytes", publishedBytes.get(), "publishedOutputSegments", publishedSegments.get(),
-                "publicationQueueLimit", MAX_PENDING_PUBLICATIONS, "outputPublicationGap", publicationFailure.get() != null,
+                "publicationQueueLimit", MAX_PENDING_PUBLICATIONS, "outputPublicationGap", publicationFailure.get() != null || !publicationComplete,
                 "readerTimeline", List.copyOf(readerTimeline), "readerTimelineEvents", readerTimelineEvents.get(), "readerTimelineLimit", 128,
                 "readerFailure", failureFacts(readerFailure.get()), "publicationFailure", failureFacts(publicationFailure.get()), "endedAt", now());
         } finally { if (interrupted) Thread.currentThread().interrupt(); }
     }
 
     /**
-     * 原读取不等待核心发布回调；有界引用队列溢出后继续保留原尾部并停止输入。
+     * 原字节落盘后等待有界发布队列，发布失败时继续保留可保存的原尾部。
      */
     private void readOutput(TerminalOutputArchive.Writer output) {
+        boolean interrupted = false;
         try (InputStream input = outputInput) {
             byte[] buffer = new byte[TerminalOutputArchive.MAX_SEGMENT_BYTES]; int count;
             while (true) {
@@ -286,12 +289,22 @@ public final class NativePtySession {
                 }
                 savedOutputBytes.set(((Number) descriptor.get("next")).longValue());
                 readerTiming("RAW_SAVED", saving, count);
-                if (publicationFailure.get() == null && !pendingPublications.offer(java.util.Collections.unmodifiableMap(new LinkedHashMap<>(descriptor)))) {
-                    publicationFailure.compareAndSet(null, new IllegalStateException("原终端输出发布队列越过边界，已保存字节保留待核对")); requestStop();
+                Map<String, Object> publication = Collections.unmodifiableMap(new LinkedHashMap<>(descriptor));
+                while (publicationFailure.get() == null) {
+                    try {
+                        if (pendingPublications.offer(publication, 40, TimeUnit.MILLISECONDS)) break;
+                    } catch (InterruptedException exception) {
+                        interrupted = true;
+                        requestStop();
+                    }
                 }
+                if (publicationFailure.get() != null) pendingPublications.clear();
             }
         } catch (Throwable failure) { readerTiming("READER_FAILURE", System.nanoTime(), -1); readerFailure.compareAndSet(null, failure); requestStop(); }
-        finally { readerCompleted.set(true); }
+        finally {
+            readerCompleted.set(true);
+            if (interrupted) Thread.currentThread().interrupt();
+        }
     }
 
     /**

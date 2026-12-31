@@ -5,14 +5,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentworkbench.CheckpointFailureEvidence;
 import dev.agentworkbench.ManagedProcessLedger;
 import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -94,10 +99,13 @@ class NativePtySessionTest {
         final TerminalOutputArchive archive = new TerminalOutputArchive(mapper, data);
         final TerminalOutputArchive.Writer writer = archive.create(terminal, epoch, obj("scope", "NATIVE_ADAPTER_TEST_ONLY", "workingDirectory", work.toString()), TerminalOutputArchive.MAX_OUTPUT_BYTES);
         final NativePtySession session = NativePtySession.open(data, work, WINDOWS ? "SYSTEM_CMD" : "SYSTEM_SH", 80, 24, observations::add, writer, references::add);
+        final ArrayBlockingQueue<?> publicationQueue = (ArrayBlockingQueue<?>) nativeSessionField(session, "pendingPublications");
+        final AtomicLong savedBytes = (AtomicLong) nativeSessionField(session, "savedOutputBytes");
         final java.util.concurrent.ExecutorService owner = Executors.newSingleThreadExecutor();
         final java.util.concurrent.Future<Map<String, Object>> result;
         final java.util.concurrent.CountDownLatch firstPublicationEntered = new java.util.concurrent.CountDownLatch(1);
         final java.util.concurrent.CountDownLatch executionAdmission = new java.util.concurrent.CountDownLatch(1);
+        final CountDownLatch publicationAdmission = new CountDownLatch(1);
 
         Fixture(boolean failPublication) throws Exception {
             this(failPublication, 0);
@@ -116,8 +124,13 @@ class NativePtySessionTest {
         }
 
         Fixture(boolean failPublication, int firstPublicationDelayMillis, String delayedTailLine, boolean deferExecution) throws Exception {
+            this(failPublication, firstPublicationDelayMillis, delayedTailLine, deferExecution, false);
+        }
+
+        Fixture(boolean failPublication, int firstPublicationDelayMillis, String delayedTailLine, boolean deferExecution, boolean deferPublication) throws Exception {
             Files.write(work.resolve("original-start.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(session.started()));
             if (!deferExecution) executionAdmission.countDown();
+            if (!deferPublication) publicationAdmission.countDown();
             result = owner.submit(() -> {
                 assertTrue(executionAdmission.await(15, TimeUnit.SECONDS), "original native reader admission did not arrive");
                 var firstPublication = new java.util.concurrent.atomic.AtomicBoolean();
@@ -129,6 +142,12 @@ class NativePtySessionTest {
                     boolean selected = delayedTailLine.isEmpty() || text.contains("TAIL_" + marker + delayedTailLine);
                     if (selected && firstPublication.compareAndSet(false, true)) {
                         firstPublicationEntered.countDown();
+                        try {
+                            if (!publicationAdmission.await(30, TimeUnit.SECONDS)) throw new IllegalStateException("original publication admission did not arrive");
+                        } catch (InterruptedException exception) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException("original publication admission was interrupted", exception);
+                        }
                         if (firstPublicationDelayMillis > 0) {
                             long started = System.nanoTime();
                             try {
@@ -179,7 +198,72 @@ class NativePtySessionTest {
             String expected = "TAIL_" + marker + "_" + index;
             return java.util.Arrays.stream(text.split("\n", -1)).anyMatch(line -> line.replaceFirst("\\r+$", "").equals(expected));
         }
+
+        /**
+         * 固定首个原发布回调后逐次触发原 shell 输出，确认读取者正在满队列上等待。
+         */
+        void awaitPublicationBackpressure() throws Exception {
+            assertTrue(firstPublicationEntered.await(10, TimeUnit.SECONDS));
+            for (int index = 1; index <= 128 && publicationQueue.remainingCapacity() > 0; index++) {
+                long before = savedBytes.get();
+                input(WINDOWS ? "echo QUEUE_" + marker + "_" + index + "\r" : "printf 'QUEUE_" + marker + "_" + index + "\\n'\n");
+                await(() -> savedBytes.get() > before || result.isDone(), 5);
+                assertFalse(result.isDone(), "original native call ended before publication backpressure");
+            }
+            assertEquals(64, publicationQueue.size());
+            input(WINDOWS ? "echo QUEUE_" + marker + "_PENDING\r" : "printf 'QUEUE_" + marker + "_PENDING\\n'\n");
+            Thread reader = readerThread();
+            await(() -> reader.getState() == Thread.State.TIMED_WAITING && Arrays.stream(reader.getStackTrace()).anyMatch(frame ->
+                ArrayBlockingQueue.class.getName().equals(frame.getClassName()) && "offer".equals(frame.getMethodName())) || result.isDone(), 5);
+            assertFalse(result.isDone());
+            assertEquals(64, publicationQueue.size());
+            assertFalse(ManagedProcessLedger.observedProcessStopped(((Number) session.started().get("pid")).longValue(), str(session.started(), "processStartedAt")));
+        }
+
+        Thread readerThread() throws ReflectiveOperationException {
+            return (Thread) nativeSessionField(session, "reader");
+        }
+
+        /**
+         * 逐片核对发布引用、原归档字节和最终字节游标，保持 PTY 原始控制字节。
+         */
+        void assertEverySavedBytePublished(Map<String, Object> outcome) throws Exception {
+            Map<String, Object> inspection = archive.inspect(terminal, epoch);
+            List<Map<String, Object>> descriptors = objects(inspection.get("descriptors"));
+            assertEquals(true, inspection.get("complete"));
+            assertEquals(descriptors.size(), references.size());
+            ByteArrayOutputStream originalBytes = new ByteArrayOutputStream();
+            long cursor = 0;
+            for (int index = 0; index < descriptors.size(); index++) {
+                Map<String, Object> original = descriptors.get(index), published = references.get(index);
+                assertEquals(cursor, ((Number) published.get("offset")).longValue());
+                assertEquals(((Number) original.get("offset")).longValue(), ((Number) published.get("offset")).longValue());
+                assertEquals(((Number) original.get("next")).longValue(), ((Number) published.get("next")).longValue());
+                assertEquals(original.get("sha256"), published.get("sha256"));
+                byte[] originalSegment = archive.read(terminal, epoch, original);
+                assertArrayEquals(originalSegment, archive.read(terminal, epoch, published));
+                originalBytes.write(originalSegment);
+                cursor = ((Number) published.get("next")).longValue();
+            }
+            assertArrayEquals(originalBytes.toByteArray(), outputBytes());
+            assertEquals(cursor, ((Number) outcome.get("savedOutputBytes")).longValue());
+            assertEquals(cursor, ((Number) outcome.get("publishedOutputBytes")).longValue());
+            assertEquals(descriptors.size(), ((Number) outcome.get("publishedOutputSegments")).longValue());
+            assertEquals(false, outcome.get("outputPublicationGap"));
+            assertEquals(true, outcome.get("outputReaderCompleted"));
+            assertEquals(true, outcome.get("outputPublisherCompleted"));
+            assertEquals(true, outcome.get("nativeEofObserved"));
+            assertEquals(true, outcome.get("originalProcessStopped"));
+            assertEquals(true, outcome.get("observedChildrenStopped"));
+            assertEquals(true, outcome.get("nativeCleanupThreadCompleted"));
+            assertEquals(true, outcome.get("ownedStreamsClosed"));
+            assertEquals("", outcome.get("readerFailureType"));
+            assertEquals("", outcome.get("publicationFailureType"));
+            assertTrue(publicationQueue.isEmpty());
+        }
+
         @Override public void close() throws Exception {
+            publicationAdmission.countDown();
             try {
                 Map<String, Object> original = session.started();
                 List<Map<String, Object>> children = ProcessHandle.of(((Number) original.get("pid")).longValue()).stream().flatMap(ProcessHandle::descendants).map(child -> {
@@ -288,6 +372,121 @@ class NativePtySessionTest {
                 assertTrue(fixture.containsTailLine(text, index), "original delayed final tail missing: " + index);
             assertEquals(true, outcome.get("originalProcessStopped")); assertEquals(true, outcome.get("observedChildrenStopped"));
             assertEquals(true, outcome.get("outputReaderCompleted")); assertEquals(true, outcome.get("nativeCleanupThreadCompleted")); assertEquals(true, outcome.get("ownedStreamsClosed"));
+        }
+    }
+
+    @Test
+    void fullPublicationQueueWaitsWithoutStoppingTheOriginalAndDrainsEverySavedByte() throws Exception {
+        try (var fixture = new Fixture(false, 0, "", false, true)) {
+            fixture.awaitPublicationBackpressure();
+            assertFalse(fixture.result.isDone());
+            fixture.publicationAdmission.countDown();
+            fixture.input(WINDOWS ? "exit 7\r" : "exit 7\n");
+            Map<String, Object> outcome = fixture.result();
+            assertEquals("EXITED", outcome.get("status"));
+            assertEquals(7, num(outcome, "exitCode", -1));
+            assertEquals(64, num(outcome, "publicationQueueLimit", -1));
+            fixture.assertEverySavedBytePublished(outcome);
+        }
+    }
+
+    /**
+     * 满队列仍允许独立停止原出生进程，发布恢复后排空原生尾部再封存。
+     */
+    @Test
+    void stoppingWithAFullPublicationQueueStopsTheOriginalBeforePublicationResumes() throws Exception {
+        try (var fixture = new Fixture(false, 0, "", false, true)) {
+            fixture.awaitPublicationBackpressure();
+            Map<String, Object> original = fixture.session.started();
+            long originalPid = ((Number) original.get("pid")).longValue();
+            String birth = str(original, "processStartedAt");
+            long stopping = System.nanoTime();
+            fixture.session.requestStop();
+            await(() -> ManagedProcessLedger.observedProcessStopped(originalPid, birth), 10);
+            long stoppedAfterNanos = System.nanoTime() - stopping;
+            assertTrue(stoppedAfterNanos <= TimeUnit.SECONDS.toNanos(10));
+            assertFalse(fixture.result.isDone());
+            assertEquals(64, fixture.publicationQueue.size());
+            Files.write(fixture.work.resolve("original-full-queue-stop.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(
+                obj("pid", originalPid, "processStartedAt", birth, "stoppedAfterNanos", stoppedAfterNanos, "publicationQueueSize", fixture.publicationQueue.size(),
+                    "publicationStillBlocked", fixture.publicationAdmission.getCount() == 1, "recordedAt", now())));
+            fixture.publicationAdmission.countDown();
+            Map<String, Object> outcome = fixture.result();
+            assertEquals("CANCELLED", outcome.get("status"));
+            fixture.assertEverySavedBytePublished(outcome);
+        }
+    }
+
+    /**
+     * 队列等待被中断时先停止原出生，原读取继续到 EOF 并保留完整发布边界。
+     */
+    @Test
+    void interruptingAReaderWaitingOnAFullQueueStillDrainsAfterThePublisherResumes() throws Exception {
+        try (var fixture = new Fixture(false, 0, "", false, true)) {
+            fixture.awaitPublicationBackpressure();
+            Map<String, Object> original = fixture.session.started();
+            long originalPid = ((Number) original.get("pid")).longValue();
+            String birth = str(original, "processStartedAt");
+            fixture.readerThread().interrupt();
+            await(() -> ManagedProcessLedger.observedProcessStopped(originalPid, birth), 10);
+            assertFalse(fixture.result.isDone());
+            fixture.publicationAdmission.countDown();
+            Map<String, Object> outcome = fixture.result();
+            assertEquals("CANCELLED", outcome.get("status"));
+            fixture.assertEverySavedBytePublished(outcome);
+        }
+    }
+
+    /**
+     * 真实发布失败唤醒满队列读取者，保留已保存尾部和未确认结果。
+     */
+    @Test
+    void aFailedPublisherReleasesAReaderWaitingOnAFullQueueAndKeepsUnknown() throws Exception {
+        try (var fixture = new Fixture(true, 0, "", false, true)) {
+            fixture.awaitPublicationBackpressure();
+            fixture.publicationAdmission.countDown();
+            Map<String, Object> outcome = fixture.result();
+            assertEquals("UNKNOWN", outcome.get("status"));
+            assertEquals("controlled loss after original raw segment was saved", map(outcome, "publicationFailure").get("message"));
+            assertEquals("IllegalStateException", outcome.get("publicationFailureType"));
+            assertEquals("", outcome.get("readerFailureType"));
+            assertEquals(true, outcome.get("outputPublicationGap"));
+            assertEquals(true, outcome.get("nativeEofObserved"));
+            assertEquals(true, outcome.get("outputReaderCompleted"));
+            assertEquals(true, outcome.get("outputPublisherCompleted"));
+            assertEquals(true, outcome.get("originalProcessStopped"));
+            assertEquals(true, outcome.get("observedChildrenStopped"));
+            assertEquals(true, outcome.get("nativeCleanupThreadCompleted"));
+            assertEquals(true, outcome.get("ownedStreamsClosed"));
+            assertTrue(((Number) outcome.get("savedOutputBytes")).longValue() > ((Number) outcome.get("publishedOutputBytes")).longValue());
+            assertFalse(bool(map(outcome, "outputEnd"), "complete", true));
+            assertFalse(bool(fixture.archive.inspect(fixture.terminal, fixture.epoch), "complete", true));
+            assertTrue(fixture.publicationQueue.isEmpty());
+        }
+    }
+
+    /**
+     * 已保存与已发布游标不一致时，即使读取和发布线程均已结束也保持未确认。
+     */
+    @Test
+    void mismatchedSavedAndPublishedByteCountersCannotSealACompleteEnd() throws Exception {
+        try (var fixture = new Fixture(false, 0, "", false, true)) {
+            assertTrue(fixture.firstPublicationEntered.await(10, TimeUnit.SECONDS));
+            fixture.input(WINDOWS ? "exit 7\r" : "exit 7\n");
+            Thread reader = fixture.readerThread();
+            await(() -> !reader.isAlive(), 10);
+            assertFalse(fixture.result.isDone());
+            fixture.savedBytes.incrementAndGet();
+            fixture.publicationAdmission.countDown();
+            Map<String, Object> outcome = fixture.result();
+            assertEquals("UNKNOWN", outcome.get("status"));
+            assertEquals("", outcome.get("publicationFailureType"));
+            assertEquals(true, outcome.get("outputPublicationGap"));
+            assertEquals(((Number) outcome.get("publishedOutputBytes")).longValue() + 1, ((Number) outcome.get("savedOutputBytes")).longValue());
+            assertEquals(((Number) outcome.get("publishedOutputBytes")).longValue(), ((Number) map(outcome, "outputEnd").get("bytes")).longValue());
+            assertFalse(bool(map(outcome, "outputEnd"), "complete", true));
+            assertFalse(bool(fixture.archive.inspect(fixture.terminal, fixture.epoch), "complete", true));
+            assertTrue(fixture.publicationQueue.isEmpty());
         }
     }
 
@@ -478,6 +677,12 @@ class NativePtySessionTest {
                     obj("pid", process.pid(), "processStartedAt", identity.get("processStartedAt"), "originalStopped", true, "nativeThreadsStopped", nativeThreads.size(), "recordedAt", now())));
             }
         }
+    }
+
+    private static Object nativeSessionField(NativePtySession session, String name) throws ReflectiveOperationException {
+        Field field = NativePtySession.class.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(session);
     }
 
     private static void await(BooleanSupplier condition, int seconds) throws Exception {

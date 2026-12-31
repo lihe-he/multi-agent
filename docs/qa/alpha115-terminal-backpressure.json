@@ -1,0 +1,712 @@
+{
+  "status": "passed",
+  "scope": "Bounded native terminal publication and completion, the declared Windows mixed load, Windows selected suites, Linux full Core, production Web browser fixtures and both final JARs.",
+  "review": {
+    "scope": "COMPLETE_TWO_JAVA_FILES_AND_DIFFS_AGAINST_ALPHA114",
+    "status": "NO_CONFIRMED_STATIC_BLOCKER",
+    "reviewedSha256": {
+      "core/src/main/java/dev/agentworkbench/runtime/NativePtySession.java": "feb227dc9c5d45775012b1abd7a29c31833267ce008f3c7bb4e5572f7eb33517",
+      "core/src/test/java/dev/agentworkbench/runtime/NativePtySessionTest.java": "e63a1b3051e05171616981042d9e316e75a657f4daf70e439c6e0932fd41c513"
+    },
+    "receiptSha256": "486d4da962740e98a5e0de0a4f7ad6628364b8ddb4aa4e8923ec994c65cd868d",
+    "observations": [
+      "Timed admission preserves the already-saved descriptor across an interrupt. The publisher is the single ordered consumer. The original process and native resource termination remain separately observed.",
+      "A full queue is exercised in the native adapter tests. The HTTP soak proves one STOP authorization and dispatch, without an observed queue depth.",
+      "The worker callback lock serializes terminal authorization and output acknowledgements. An indefinitely stalled callback still needs separate end-to-end control verification."
+    ]
+  },
+  "openSourceReferences": [
+    {
+      "url": "https://raw.githubusercontent.com/nats-io/nats-server/240e9a41ee009fdc83a845d374bc0ce2139b8942/server/consumer.go",
+      "sha256": "caf17db11ddd50d56712ed71bf409e5d9725079757c0d6b5746bf5bc07896a73"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/nats-io/nats-server/240e9a41ee009fdc83a845d374bc0ce2139b8942/server/filestore.go",
+      "sha256": "157d8a3a060af3a133913e2a694aa9d8d05361586b07e44fd80684430e4f1358"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/openjdk/jdk21u/ba94eace682733f66e623c089bcafcf4a1b8e39c/src/java.base/share/classes/java/util/concurrent/ArrayBlockingQueue.java",
+      "sha256": "9e5346c2992d4f256bbfb5688368caf4cf5ae6eac31cb00096cfbc69dae8a494"
+    }
+  ],
+  "previousCommitCi": {
+    "id": 52883347734,
+    "checkedAt": "2026-12-31T04:11:43.965142+00:00",
+    "sourceBase": "558fc293d3026bbca3403cf8fc8ee43321b2c4d3",
+    "url": "https://github.com/lihe-he/multi-agent/actions/runs/52883347734",
+    "attempt": 1,
+    "status": "completed",
+    "conclusion": "failure",
+    "jobs": [
+      {
+        "name": "verify (windows-latest)",
+        "status": "completed",
+        "conclusion": "failure",
+        "url": "https://github.com/lihe-he/multi-agent/actions/runs/52883347734/job/163717210390",
+        "currentSteps": [],
+        "failedSteps": [
+          "UI interaction tests"
+        ]
+      },
+      {
+        "name": "verify (macos-15-intel)",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/lihe-he/multi-agent/actions/runs/52883347734/job/163717210757",
+        "currentSteps": [],
+        "failedSteps": []
+      },
+      {
+        "name": "verify (ubuntu-latest)",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/lihe-he/multi-agent/actions/runs/52883347734/job/163717210874",
+        "currentSteps": [],
+        "failedSteps": []
+      }
+    ],
+    "terminal": true,
+    "passed": false,
+    "runResponseSha256": "ba1d2f517d617c206494ac970ebd8c965f5ffe01fafeafe5818ef5c2bcb6c943",
+    "jobsResponseSha256": "4066505a429f090aa7bf6ac31f691c2930ad4fde59c568a1fb053bb9f344d5e2",
+    "windowsUiFailure": {
+      "passed": 942,
+      "failed": 1,
+      "test": "检查缺原件时不展示通过结论",
+      "asset": "resource-diagnostics-Cvj2Rj_V.css",
+      "networkError": "net::ERR_NO_BUFFER_SPACE",
+      "taskDetailLoadError": true,
+      "buttonWaitTimedOutMs": 30000,
+      "logSha256": "686074fcfdf6dd5c0492ece1a11b7b80dce5e41efcd6d4aae70f2b6c52779395",
+      "artifactSha256": "a95af64d35cab72cfba07c895751ba300058c8daad81e81000f0d393426e7106",
+      "traceSha256": "2cdac028c56cdf615c7fa6770136a21b81dc42ed5a08c3be4156e699cc0650fc"
+    }
+  },
+  "verification": {
+    "javaInputCount": 400,
+    "canonicalInputManifestSha256": "5d279df41bafddf60b3aa1c9f1cd2f8225d4a2a9eb1f82e05ab6d60ed228aa28",
+    "java": {
+      "win32": {
+        "totals": {
+          "tests": 295,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1
+        },
+        "passed": 294,
+        "suiteCount": 20,
+        "selection": "WorkerRpcTest,WorkerWireTest,WorkerCallbackCancellationTest,WorkerProcessTest,ProcessWorkspaceRuntimeTest,TerminalLedgerTest,TerminalQueueTest,TerminalEngineTest,TerminalControllerTest,TerminalExportHistoryTest,NativePtySessionTest,TerminalOutputArchiveTest,WorkerLeaseTest,WorkspaceWriteGuardTest,WorkbenchVersionTest,RootDispatchEngineTest,TaskHistoryLookupTest,TerminalOutputLookupTest,ExecutionStoreTest,SessionStoreTest",
+        "inputCount": 400,
+        "canonicalInputManifestSha256": "5d279df41bafddf60b3aa1c9f1cd2f8225d4a2a9eb1f82e05ab6d60ed228aa28",
+        "compiledClasses": {
+          "classesCompared": 511,
+          "everyClassByteEqual": true,
+          "classManifestSha256": "c9d33417cd82b36f5ab5837718815eca41c4444c0103b4147fbf2094432b49bb"
+        },
+        "exitCode": 0,
+        "version": "0.2.0-alpha.115",
+        "receiptSha256": "b8c58178d2e4cfc53bc4004f885f7676c15531e1b1484bdfec36fbc280bddfb4",
+        "logSha256": "b814b67f0395574824aa3b42771c49bb102290c182a2481f8be3939c24a8d861",
+        "inputsSha256": "e3ef093c620b64b0ffc154282a77cc2e2810e04d1b0ba1998ee4d9458beb066a",
+        "jarSha256": "32f2f922591c81f48feffa590d3b8a30bd76856ff983b26dd8244d1286334199",
+        "xmlInventorySha256": "66348478faad4d1b014b0ecfd1fa7bf4ffdb5b9eea3ffa07fc37638509854298",
+        "skippedTestConditions": [
+          {
+            "suite": "dev.agentworkbench.runtime.WorkspaceWriteGuardTest",
+            "case": "unverifiedOldLinuxWriterBlocksReleaseEvenWhenTheNativeLockIsAbsent",
+            "condition": "Disabled on operating system: Windows 11"
+          }
+        ],
+        "initialInterruptedAttempt": {
+          "status": "stopped-at-host-memory-reserve",
+          "receiptSha256": "51e5ef4b6053f246f6a1a0315f987266598cc2e856cb28519b31a29215835081",
+          "completedOnly": {
+            "tests": 7,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "reserveBytes": 4294967296,
+          "availableMemoryBytes": 4222529536,
+          "at": "2026-12-31T02:12:14.756321+00:00",
+          "identicalInputsAndSelection": true
+        },
+        "minimumAvailableMemoryBytes": 6308593664
+      },
+      "linux": {
+        "totals": {
+          "tests": 2848,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 30
+        },
+        "passed": 2818,
+        "suiteCount": 172,
+        "selection": "Complete offline clean verify with required Linux sandbox",
+        "sandboxPassed": 25,
+        "compiledClasses": {
+          "classesCompared": 511,
+          "everyClassByteEqual": true,
+          "classManifestSha256": "c9d33417cd82b36f5ab5837718815eca41c4444c0103b4147fbf2094432b49bb"
+        },
+        "receiptSha256": "3c3c0e297e8f5f18680629703579c51d3e58b697c6972930e08962dc6043627f",
+        "logSha256": "b7f1a695685aa844d08d2456a0c3eb4537fb5d4a182c86f40d0e36374fff4ae0",
+        "archiveReceiptSha256": "d09dd29cd7a17f6ae2d04a9f8dba5e63cc4ed33ef213a36a403b38247b576b5b",
+        "exportedManifestSha256": "415ba25c6907ebaea7b389990b5e8c09b2e8f63a939430f5e79252cd3f43f1ea",
+        "jarSha256": "04c5a4b258dc00fd34a57c696d609679d97b8604f9900ba344e9d0715d945bc5",
+        "xmlInventorySha256": "09d6f28a161d9a424de66c53bea15146cb2be86df1eb8244f755db161e814174",
+        "skippedTestConditions": [
+          {
+            "suite": "dev.agentworkbench.GitWorkspaceTest",
+            "case": "redirectedWorkspaceRootCannotCreateTaskDirectoriesInsideAForeignJunction",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.LanguageAnalysisSupervisorTest",
+            "case": "explicitlyRequiredPinnedTypeScriptPerformsARealSupervisorRoundtrip",
+            "condition": "org.opentest4j.TestAbortedException: Assumption failed: Explicit trusted real TypeScript execution was not requested\n\tat org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:321)\n\tat org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:120)\n\tat dev.agentworkbench.LanguageAnalysisSupervisorTest.explicitlyRequiredPinnedTypeScriptPerformsARealSupervisorRoundtrip(LanguageAnalysisSupervisorTest.java:409)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n"
+          },
+          {
+            "suite": "dev.agentworkbench.ManagedProcessLedgerTest",
+            "case": "actualRestrictedWindowsPidReuseLeavesTheReplacementRunning",
+            "condition": "org.opentest4j.TestAbortedException: Assumption failed: Windows restricted process identity\n\tat org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:321)\n\tat org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:120)\n\tat dev.agentworkbench.ManagedProcessLedgerTest.actualRestrictedWindowsPidReuseLeavesTheReplacementRunning(ManagedProcessLedgerTest.java:377)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n"
+          },
+          {
+            "suite": "dev.agentworkbench.ManagedProcessLedgerTest",
+            "case": "failedWindowsSnapshotStillRejectsAnUnverifiableLivePid",
+            "condition": "org.opentest4j.TestAbortedException: Assumption failed: Windows native process identity failure\n\tat org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:321)\n\tat org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:120)\n\tat dev.agentworkbench.ManagedProcessLedgerTest.failedWindowsSnapshotStillRejectsAnUnverifiableLivePid(ManagedProcessLedgerTest.java:416)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n"
+          },
+          {
+            "suite": "dev.agentworkbench.ManagedProcessLedgerTest",
+            "case": "missingWindowsHandleBirthUsesTheActualNativeBirthWithoutChangingHistory",
+            "condition": "org.opentest4j.TestAbortedException: Assumption failed: Windows native process identity fallback\n\tat org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:321)\n\tat org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:120)\n\tat dev.agentworkbench.ManagedProcessLedgerTest.missingWindowsHandleBirthUsesTheActualNativeBirthWithoutChangingHistory(ManagedProcessLedgerTest.java:398)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n"
+          },
+          {
+            "suite": "dev.agentworkbench.OfficialClaudeRootStageInputTest",
+            "case": "officialClaudeCompletesNormalHttpLeadTaskThroughOriginalWorkerAndStageGrants",
+            "condition": "System property [workbench.claude.executable] does not exist"
+          },
+          {
+            "suite": "dev.agentworkbench.OfficialCodexRootStageInputTest",
+            "case": "officialCodexCompletesNormalHttpLeadTaskThroughOriginalWorkerAndStageGrants",
+            "condition": "System property [workbench.codex.executable] does not exist"
+          },
+          {
+            "suite": "dev.agentworkbench.OfficialCodexStageInputTest",
+            "case": "officialCodexConsumesStageInputAndWritesItsValueThroughTheShell",
+            "condition": "System property [workbench.codex.executable] does not exist"
+          },
+          {
+            "suite": "dev.agentworkbench.OfficialWorkflowNativeStageInputTest",
+            "case": "officialCodexAndClaudeHandOffDeclaredEvidenceAndSourceToApiReview",
+            "condition": "System property [workbench.codex.executable] does not exist"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.GitCommandStreamTest",
+            "case": "waitsForInheritedGitPipesWithoutReplayingTheCommand(Path)",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.GitDiffViewTest",
+            "case": "ordinaryWorkspaceSnapshotDoesNotEnterAnUnreadableGitObjectDirectory",
+            "condition": "org.opentest4j.TestAbortedException: Assumption failed: 平台仍可读取禁止访问的目录，不能验证实际遍历拒绝\n\tat org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:321)\n\tat org.junit.jupiter.api.Assumptions.assumeFalse(Assumptions.java:196)\n\tat dev.agentworkbench.runtime.GitDiffViewTest.ordinaryWorkspaceSnapshotDoesNotEnterAnUnreadableGitObjectDirectory(GitDiffViewTest.java:437)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.GitDiffViewTest",
+            "case": "windowsJunctionCannotRedirectPreviewCopiesOrCleanup",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.RepositoryIntegrationRuntimeTest",
+            "case": "windowsExecutableChangeCannotSilentlyRewriteIndexOrLoseMode",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.RepositoryIntegrationRuntimeTest",
+            "case": "sourceDirectoryJunctionCannotBorrowPhysicalRepositoryIdentity",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.SourceObjectStoreReadSessionTest",
+            "case": "attributeAccessIsNotMistakenForExclusiveWriteProtection",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.SourceObjectStoreReadSessionTest",
+            "case": "partialGuardAcquisitionFailureClosesEarlierAncestors",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.SourceObjectStoreReadSessionTest",
+            "case": "guardedWriterBlocksRenameWhileStillAllowingCreateAndForce",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.SourceObjectStoreReadSessionTest",
+            "case": "readGuardBlocksAncestorRenameAndReleasesAllHandlesOnClose",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.SourceObjectStoreReadSessionTest",
+            "case": "closeFailureStillClosesEveryOtherNativeGuardAndFencesWriter",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.SourceObjectStoreReadSessionTest",
+            "case": "actualInPlaceReparseChangeIsRejectedAtTheNextOriginalVerificationPoint",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.SourceObjectStoreReadSessionTest",
+            "case": "existingJunctionCannotBecomeABatchReadRoot",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.SourceObjectStoreTest",
+            "case": "windowsJunctionDataRootIsRejectedByConstructor",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.runtime.SourceObjectStoreTest",
+            "case": "windowsJunctionInObjectAncestorIsRejected",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.RuntimeIntegrationTest",
+            "case": "transientWindowsReceiptLockDoesNotReplayCompletedFileTool",
+            "condition": "org.opentest4j.TestAbortedException: Assumption failed: assumption is not true\n\tat org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:321)\n\tat org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:120)\n\tat org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:71)\n\tat dev.agentworkbench.RuntimeIntegrationTest.exerciseWindowsReceiptLock(RuntimeIntegrationTest.java:1039)\n\tat dev.agentworkbench.RuntimeIntegrationTest.transientWindowsReceiptLockDoesNotReplayCompletedFileTool(RuntimeIntegrationTest.java:1027)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n"
+          },
+          {
+            "suite": "dev.agentworkbench.RuntimeIntegrationTest",
+            "case": "persistentWindowsReceiptLockKeepsEffectUnknownWithoutReplay",
+            "condition": "org.opentest4j.TestAbortedException: Assumption failed: assumption is not true\n\tat org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:321)\n\tat org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:120)\n\tat org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:71)\n\tat dev.agentworkbench.RuntimeIntegrationTest.exerciseWindowsReceiptLock(RuntimeIntegrationTest.java:1039)\n\tat dev.agentworkbench.RuntimeIntegrationTest.persistentWindowsReceiptLockKeepsEffectUnknownWithoutReplay(RuntimeIntegrationTest.java:1032)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n"
+          },
+          {
+            "suite": "dev.agentworkbench.WindowsProcessSnapshotTest",
+            "case": "actualWindowsDetailedSnapshotMatchesReadableParentChain",
+            "condition": "org.opentest4j.TestAbortedException: Assumption failed: Windows native detailed process snapshot\n\tat org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:321)\n\tat org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:120)\n\tat dev.agentworkbench.WindowsProcessSnapshotTest.actualWindowsDetailedSnapshotMatchesReadableParentChain(WindowsProcessSnapshotTest.java:121)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n"
+          },
+          {
+            "suite": "dev.agentworkbench.WindowsProcessSnapshotTest",
+            "case": "actualWindowsSnapshotMatchesReadableProcessBirths",
+            "condition": "org.opentest4j.TestAbortedException: Assumption failed: Windows native system process snapshot\n\tat org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:321)\n\tat org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:120)\n\tat dev.agentworkbench.WindowsProcessSnapshotTest.actualWindowsSnapshotMatchesReadableProcessBirths(WindowsProcessSnapshotTest.java:47)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n"
+          },
+          {
+            "suite": "dev.agentworkbench.WorkspaceLongPathTest",
+            "case": "windowsLongObjectPathsPreserveOriginalWorkspaceAndReview(String)",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.WorkspaceLongPathTest",
+            "case": "windowsWorktreeBeyondExplicitGitDirectoryLimitRetainsReadyOwnership",
+            "condition": "Disabled on operating system: Linux"
+          },
+          {
+            "suite": "dev.agentworkbench.WorkspaceWriteLedgerTest",
+            "case": "savedWindowsShortWorkspaceKeepsItsPhysicalScopeAfterStoreReopen",
+            "condition": "Disabled on operating system: Linux"
+          }
+        ]
+      }
+    },
+    "crossPlatformArchive": {
+      "entries": 707,
+      "byteEqualEntries": 706,
+      "differences": [
+        "META-INF/maven/dev.agentworkbench/agent-workbench-core/pom.properties"
+      ],
+      "normalizedMavenPropertiesEqual": true
+    },
+    "previousCore": {
+      "version": "0.2.0-alpha.114",
+      "productionClassDifferences": {
+        "changed": [
+          "BOOT-INF/classes/dev/agentworkbench/runtime/NativePtySession$1.class",
+          "BOOT-INF/classes/dev/agentworkbench/runtime/NativePtySession$StartupFailure$1.class",
+          "BOOT-INF/classes/dev/agentworkbench/runtime/NativePtySession$StartupFailure.class",
+          "BOOT-INF/classes/dev/agentworkbench/runtime/NativePtySession.class"
+        ],
+        "added": [],
+        "removed": []
+      }
+    },
+    "productionWeb": {
+      "status": "passed",
+      "passed": 943,
+      "failures": 0,
+      "skipped": 0,
+      "sourceCount": 173,
+      "assetCount": 49,
+      "sourcesSha256": "1cf61376766b3e168a7e53aef694ba539285aebb6d9e635e5e0ab5a89ebe5443",
+      "assetsSha256": "33c755e2f5351e670d88661f2f171b2e6c36bf7ee6ae28a53a01ce80311b0d2e",
+      "receiptSha256": "a75a616321d184e51fa7da590595724bdc07e8aaffbc93f3c14b1320035a9bc7",
+      "runnerSha256": "fbd082e5447ec49e02b358729b2e44f9a914b8a91516c08db7f6f9b43882d978",
+      "historicalImagesPreserved": 46,
+      "browserChannel": "msedge"
+    },
+    "platformSmokes": {
+      "win32": {
+        "inputsChecked": 707,
+        "manifestSha256": "ec56a7393e27885bd0b3ffa32d6ee67280fd1d87b18b246bdadc8d3a9b418aed",
+        "executionsSha256": "41c21135967809143f2633d85fff6e8822b589e1ee6c08cb60e5c29066fd884b",
+        "protocol": {
+          "status": "passed",
+          "checks": 51,
+          "reportSha256": "f95b89599cd79013a1e716ed01160062a939efecdd0a9b593ab1638c1228f576"
+        },
+        "fileVersions": {
+          "status": "passed",
+          "checks": 11,
+          "reportSha256": "688bfacff65003ca59c99b5eca00f664058b61d5248932d071508db7e48dc082"
+        },
+        "repositoryIntegration": {
+          "status": "passed",
+          "checks": 13,
+          "reportSha256": "983ee0a8d3a3f882175bf79c877c79dcecd2fc6ace0d5663601d2f03abf2d23d"
+        },
+        "terminalHttp": {
+          "status": "passed",
+          "checks": 4,
+          "reportSha256": "c46899f3997eaab71e747f71bbe0aed33d1087df417f20c85937ca6de7a4d5af"
+        }
+      },
+      "linux": {
+        "inputsChecked": 707,
+        "manifestSha256": "83174dd6a1c9910fc17b42fab65dcce4351fdcf90b3d79a56e2fdc97d694b4da",
+        "executionsSha256": "99cfc4281f96f49c041727cc8e018b89ec553f21fbf71793d5316583e9d301a2",
+        "protocol": {
+          "status": "passed",
+          "checks": 51,
+          "reportSha256": "1ce86f65c9d87617ffeaabcb9a80e2166994428aac3cdc9f237cd52095159010"
+        },
+        "fileVersions": {
+          "status": "passed",
+          "checks": 11,
+          "reportSha256": "598f8b717d2f32e2f345a5e8bb6fd47e5018ebf8f21cae62a1610e9599de1f8a"
+        },
+        "repositoryIntegration": {
+          "status": "passed",
+          "checks": 13,
+          "reportSha256": "b82b8214d5e6e9d1273079b8e2cc6105e89a70b49b59057e6309eb94ae8b856f"
+        },
+        "terminalHttp": {
+          "status": "passed",
+          "checks": 4,
+          "reportSha256": "e1d7c38c93503781e54683eee4847ff30a6951985af6afa6bda9376bf0a7f372"
+        },
+        "linuxStandaloneCore": {
+          "status": "passed",
+          "standaloneSha256": "1a9a29d24ee49891e29f012262c86fc7449fd96fca91fb364814a72250732bf4",
+          "previewSha256": "6f83b865a9428a10828000bb420229aae58db9ff55cfc2ff55bb983f97bccbf6",
+          "previewChecks": 10
+        }
+      }
+    },
+    "protectedExecutions": {
+      "linux01": {
+        "receiptSha256": "606d90bbdc7edff241325349077805cdc0751c07bdd052e007b1273946174e0e",
+        "minimumAvailableMemoryBytes": 5823356928,
+        "startedAt": "2026-12-31T03:02:20.901861+00:00",
+        "finishedAt": "2026-12-31T03:17:51.099704+00:00",
+        "runnerSha256": "59f2704ecc73b7023d72ce07a9374f88c12256a5ba7411b75f679f908a482cea"
+      },
+      "linuxsmoke01": {
+        "receiptSha256": "259e5fc7bb227ef40dcbf5d989a1a546a3195402ebcf0986ce11e0b19161b344",
+        "minimumAvailableMemoryBytes": 6866558976,
+        "startedAt": "2026-12-31T03:17:51.113822+00:00",
+        "finishedAt": "2026-12-31T03:20:49.970232+00:00",
+        "runnerSha256": "59f2704ecc73b7023d72ce07a9374f88c12256a5ba7411b75f679f908a482cea"
+      },
+      "winsmoke01-02": {
+        "receiptSha256": "6876b8e25558c474f34fabb487fdf4aba0134ad0fe5176ee4b3831110f8e12eb",
+        "minimumAvailableMemoryBytes": 5662818304,
+        "startedAt": "2026-12-31T03:20:49.972034+00:00",
+        "finishedAt": "2026-12-31T03:46:16.566688+00:00",
+        "runnerSha256": "59f2704ecc73b7023d72ce07a9374f88c12256a5ba7411b75f679f908a482cea"
+      },
+      "web01": {
+        "receiptSha256": "c513346d37ba356713fbaed56528203def6a5d3c3609e2c39d83730df0f29d4c",
+        "minimumAvailableMemoryBytes": 5207760896,
+        "startedAt": "2026-12-31T03:46:16.585066+00:00",
+        "finishedAt": "2026-12-31T04:09:26.593579+00:00",
+        "runnerSha256": "59f2704ecc73b7023d72ce07a9374f88c12256a5ba7411b75f679f908a482cea"
+      }
+    },
+    "regressions": {
+      "original": {
+        "totals": {
+          "tests": 5,
+          "failures": 1,
+          "errors": 4,
+          "skipped": 0
+        },
+        "passed": 0,
+        "suiteCount": 1,
+        "selection": "NativePtySessionTest#fullPublicationQueueWaitsWithoutStoppingTheOriginalAndDrainsEverySavedByte+stoppingWithAFullPublicationQueueStopsTheOriginalBeforePublicationResumes+interruptingAReaderWaitingOnAFullQueueStillDrainsAfterThePublisherResumes+aFailedPublisherReleasesAReaderWaitingOnAFullQueueAndKeepsUnknown+mismatchedSavedAndPublishedByteCountersCannotSealACompleteEnd",
+        "inputCount": 400,
+        "canonicalInputManifestSha256": "5dd6f7799a6593323b6d07149e810ec5439257f8b1e7629f616b4503ba3c5991",
+        "exitCode": 1,
+        "version": "0.2.0-alpha.115",
+        "receiptSha256": "570433d4fcbc58d05ce14962996bd285a17d174cecc4de3d23410a5dcd7adfd5",
+        "logSha256": "319972688ab379573147037e1918f8fb2aab1c9fff5ebdfac25177acdce3702c",
+        "inputsSha256": "68fd347241e1a6b14f659901aee8b5bf7253ff51d93ac6bb9397e23dc6b5f1bd",
+        "xmlInventorySha256": "39aa698cf1d4ceaaa5c9279048c385bab3966f46f8af537c8bc4041ce8f69af4"
+      },
+      "candidate": {
+        "totals": {
+          "tests": 133,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "passed": 133,
+        "suiteCount": 9,
+        "selection": "NativePtySessionTest,TerminalOutputArchiveTest,WorkerCallbackCancellationTest,WorkerRpcTest,WorkerWireTest,TerminalLedgerTest,TerminalOutputLookupTest,TerminalControllerTest,WorkbenchVersionTest",
+        "inputCount": 400,
+        "canonicalInputManifestSha256": "5d279df41bafddf60b3aa1c9f1cd2f8225d4a2a9eb1f82e05ab6d60ed228aa28",
+        "exitCode": 0,
+        "version": "0.2.0-alpha.115",
+        "receiptSha256": "1ba341c2050a694891eef138edd3459f8c8368221a0605e20cbef35fc08e2786",
+        "logSha256": "c4272b4ce550bb361bab5aa47e1e33fc1cd2d8893c859e4fc03a92b7d1c40d4f",
+        "inputsSha256": "e3ef093c620b64b0ffc154282a77cc2e2810e04d1b0ba1998ee4d9458beb066a",
+        "jarSha256": "e04158ba1b4440fb4885701bec9b618c1c5db12576c65b6086aeddf26e6fa2ff",
+        "xmlInventorySha256": "c799e2088025c5d7a35d002506d753669d6b9c285d4331625505a8e8f805c306"
+      },
+      "differentCoreInputs": [
+        "core/src/main/java/dev/agentworkbench/runtime/NativePtySession.java"
+      ],
+      "originalResults": [
+        {
+          "name": "fullPublicationQueueWaitsWithoutStoppingTheOriginalAndDrainsEverySavedByte",
+          "status": "errors",
+          "type": "java.io.IOException",
+          "message": "原终端已经停止或需核对，未写入新输入"
+        },
+        {
+          "name": "aFailedPublisherReleasesAReaderWaitingOnAFullQueueAndKeepsUnknown",
+          "status": "errors",
+          "type": "java.io.IOException",
+          "message": "原终端已经停止或需核对，未写入新输入"
+        },
+        {
+          "name": "interruptingAReaderWaitingOnAFullQueueStillDrainsAfterThePublisherResumes",
+          "status": "errors",
+          "type": "java.io.IOException",
+          "message": "原终端已经停止或需核对，未写入新输入"
+        },
+        {
+          "name": "stoppingWithAFullPublicationQueueStopsTheOriginalBeforePublicationResumes",
+          "status": "errors",
+          "type": "java.io.IOException",
+          "message": "原终端已经停止或需核对，未写入新输入"
+        },
+        {
+          "name": "mismatchedSavedAndPublishedByteCountersCannotSealACompleteEnd",
+          "status": "failures",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <UNKNOWN> but was: <EXITED>"
+        }
+      ],
+      "allFivePassedInCandidateAndBothFinalBuilds": true
+    },
+    "mixedLoad": {
+      "mode": "soak",
+      "status": "passed",
+      "rawSegments": 35004,
+      "rawBytes": 7122049,
+      "publishedSegments": 35004,
+      "publishedBytes": 7122049,
+      "httpFrames": 35005,
+      "httpCursor": 7122049,
+      "queryCount": 173,
+      "readCount": 81271,
+      "actualLoadDurationMs": 1214066.537,
+      "unpublishedBytes": 0,
+      "unpublishedSegments": 0,
+      "terminalState": "CANCELLED",
+      "outputIntegrity": "COMPLETE",
+      "outputPublicationGap": false,
+      "publicationQueueLimit": 64,
+      "controls": [
+        {
+          "action": "pause",
+          "httpMs": 5.912000000011176,
+          "uiVisibleMs": 77.40150000003632,
+          "uiSettledMs": 1860.7543000000296,
+          "processStoppedMs": 1073.4587000000174,
+          "originalStopped": true,
+          "finalState": "PAUSED"
+        },
+        {
+          "action": "cancel",
+          "httpMs": 5.3696999999228865,
+          "uiVisibleMs": 122.18989999999758,
+          "uiSettledMs": 1134.9276000000536,
+          "processStoppedMs": 1130.9337999999989,
+          "originalStopped": true,
+          "finalState": "CANCELLED"
+        }
+      ],
+      "stopAction": {
+        "kind": "STOP",
+        "state": "ACKNOWLEDGED",
+        "dispatchCount": 1,
+        "nativeAuthorizationCount": 1
+      },
+      "all27Checks": {
+        "driverPassed": true,
+        "declaredDurationReached": true,
+        "versionMatches": true,
+        "actualBuildPassed": true,
+        "all400CoreBuildInputsStillFrozen": true,
+        "runtimeCoreInputsMatchBuild": true,
+        "webSourcesStillFrozen": true,
+        "webAssetsStillFrozen": true,
+        "actualJarMatchesBuild": true,
+        "driverStillFrozen": true,
+        "allOriginalProcessesStopped": true,
+        "pauseAndCancelWithinDeclaredTargets": true,
+        "everyRawSegmentVerified": true,
+        "everyPublishedReferenceMatchesOriginalBytes": true,
+        "completeArchivePublishedWithoutGap": true,
+        "archiveOwnerMatchesOriginalSource": true,
+        "terminalCompletedWithConfirmedNativeResult": true,
+        "hostReservesPreserved": true,
+        "allRawDescriptorsValid": true,
+        "archiveFileInventoryComplete": true,
+        "archiveOwnerMatchesFullOriginalOwner": true,
+        "everyHttpFrameMatchesOriginalArchivedBytes": true,
+        "httpCursorReachedOriginalFinalEnd": true,
+        "httpFinalEmptyFrameConfirmsOriginalEnd": true,
+        "httpFinalTerminalMatchesStoredOriginal": true,
+        "stopActionAcknowledgedExactlyOnce": true,
+        "nativeOutputAndEndFullyConfirmed": true
+      },
+      "queryStates": {
+        "PARTIAL": 173
+      },
+      "successfulGetRequests": 81084,
+      "readLatencyMs": {
+        "p50": 6.951100000005681,
+        "p95": 28.340370000019902,
+        "p99": 58.267672999971545,
+        "maximum": 1085.4765999999363
+      },
+      "originalProcessObservations": 1559,
+      "uniqueOriginalPids": 687,
+      "allOriginalProcessesStopped": true,
+      "config": {
+        "durationMs": 1200000,
+        "readClients": 8,
+        "readIntervalMs": 250,
+        "queryClients": 2,
+        "queryIntervalMs": 5000,
+        "sourceFiles": 160,
+        "symbolsPerFile": 24,
+        "verificationLinesPerSecond": 40,
+        "verificationLineBytes": 512,
+        "terminalLinesPerSecond": 10,
+        "terminalFinalResultTimeoutMs": 600000,
+        "terminalLineBytes": 512,
+        "preparationHttpTimeoutMs": 180000,
+        "controlHttpTargetMs": 2000,
+        "controlVisibleTargetMs": 3000,
+        "processStopTargetMs": 10000
+      },
+      "device": {
+        "processor": "Intel(R) Core(TM) i9-14900HX",
+        "logicalProcessors": 32,
+        "totalMemoryBytes": 34056667136,
+        "jvmActiveProcessors": 2
+      },
+      "startedAt": "2026-12-31T01:49:46.179Z",
+      "loadStartedAt": "2026-12-31T01:51:01.077Z",
+      "finishedAt": "2026-12-31T02:14:00.315Z",
+      "samples": 78,
+      "minimumAvailableMemoryBytes": 5594808320,
+      "minimumDiskFreeBytes": {
+        "C": 27656253440,
+        "D": 111428059136
+      },
+      "coreWorkingSetBytes": {
+        "first": 348848128,
+        "peak": 772587520,
+        "last": 416907264
+      },
+      "liveEventCount": 14401,
+      "eventChecks": [
+        {
+          "name": "Live bounded cursor delivered every original event once with its original body",
+          "events": 14401,
+          "sha256": "d796f9b9ef8e5435840ed74a12be65a4ebb77fc2b72471a36d779b7f0bec6b13"
+        }
+      ],
+      "stopRequestToFinalObservationMs": 157688.0,
+      "httpTailDrainMs": 2888.0,
+      "drain": {
+        "startedAt": "2026-12-31T02:13:53.518Z",
+        "completedAt": "2026-12-31T02:13:56.406Z",
+        "startingCursor": 7036098,
+        "finalCursor": 7122049,
+        "finalOutputEnd": 7122049,
+        "emptyTailVerified": true
+      },
+      "terminalTiming": {
+        "stopRequestedAt": "2026-12-31T02:11:15.830Z",
+        "archiveEndAt": "2026-12-31T02:11:18.175101200Z",
+        "outputConfirmedAt": "2026-12-31T02:13:53.286216800Z",
+        "stopToArchiveEndMs": 2345.101,
+        "archiveEndToOutputConfirmedMs": 155111.115,
+        "outputConfirmedToTerminalObservedMs": 231.784
+      },
+      "hostObserver": {
+        "samples": 48,
+        "minimumAvailableMemoryBytes": 4281331712,
+        "scope": "Independent sampler including cleanup and concurrent Windows verification",
+        "below4GiBDuringCleanup": true
+      },
+      "execution": {
+        "startedAt": "2026-12-31T01:49:44.221363+00:00",
+        "finishedAt": "2026-12-31T02:15:15.312766+00:00",
+        "runner": "5faa8b93d1799cf5bee2fcf2d559d9466324654705404c2758a0f8e2ae43e312",
+        "driverExit": 0,
+        "observerExit": 0,
+        "cleanupExit": 0,
+        "proofExit": 0
+      },
+      "recheckSha256": "8cecf038fe387e9b27e259d9c06ba617b3c12a4fb1c2c6ed16f2978db0533ba3",
+      "recheckedAt": "2026-12-31T02:48:52.271878+00:00",
+      "recheckScriptSha256": "b3401832202afc5139fb978ee6718a6c66849bc2cd1e7623d3a2c80a5ddf3282",
+      "compareFinalJar": {
+        "entries": 707,
+        "byteEqualEntries": 707,
+        "differences": [],
+        "normalizedMavenPropertiesEqual": true
+      },
+      "originalReceiptSha256": "838d3a783367e07e78a35f4e1329b64626c514ac160c777b9f6c6061ca4d63fe",
+      "independentProofSha256": "8f4770ef44782018bef04637fe4072250a7d53732fbd49a1a2005c1e05a7fed9",
+      "cleanupSha256": "c21fbe1c9380da7ad7c5bf7df369694ddd8cc98497657149399249c04d8b6e1e",
+      "buildReceiptSha256": "1ba341c2050a694891eef138edd3459f8c8368221a0605e20cbef35fc08e2786",
+      "buildInputsSha256": "e3ef093c620b64b0ffc154282a77cc2e2810e04d1b0ba1998ee4d9458beb066a",
+      "artifactInputsSha256": "ecdf730895dade4b35115947620970861e15d13f6d6142477ae6c987f3fc420f",
+      "driverSha256": "e7e9b3240c4e3f4bf3f723e3943912cfb51ea02ee4f3d0672993f1cc1c7c51c4",
+      "jarSha256": "e04158ba1b4440fb4885701bec9b618c1c5db12576c65b6086aeddf26e6fa2ff",
+      "originalDatabaseSha256": "0822407c76298af208bc984f7944ff1c51a88e23ff6279fbe901e7b0856779b2",
+      "independentProofScriptSha256": "0ee06494157fe5285b23c2e5787ceaad75ea4299de1e39b2ff445855f98731e0",
+      "samplerSha256": "60c1b0a558b5b69d387e2a66edccaca61ebb260c0b344cab1f50a8d5f1cd1070",
+      "queueSaturationObservedInSoak": null,
+      "scope": "Windows, two projects, real PTY and verification commands, TypeScript symbol queries, eight event readers and an HTTP tail drain. The queue high-water mark was not instrumented."
+    }
+  },
+  "remainingAcceptance": [
+    "Single-project preparation, complete query dependency coverage and sustained archive confirmation latency.",
+    "Inactive or indefinitely blocked publishers, long-running mixed-load recovery and sleep/network transitions.",
+    "Real provider quality, complete backup/restore, three-platform release installation, M4 cross-repository delivery and task reopening."
+  ],
+  "version": "0.2.0-alpha.115",
+  "sourceBase": "558fc293d3026bbca3403cf8fc8ee43321b2c4d3",
+  "recordedAt": "2026-12-31T04:21:01.208480+00:00",
+  "validatorSha256": "a460bf2d204541a3a484f39421f6e9cf88cc83b734ddc604480e6b707ce28611",
+  "commonValidatorSha256": "a460bf2d204541a3a484f39421f6e9cf88cc83b734ddc604480e6b707ce28611",
+  "fullLocalEvidenceSha256": "7eb496514572fa73bf7a494136133b88caf2294add185c2d0aa72a3028140eba"
+}
