@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 180 || 110 }}
+    timeout-minutes: ${{ matrix.os == 'ubuntu-latest' && 110 || 180 }}
     strategy:
       fail-fast: false
       matrix:

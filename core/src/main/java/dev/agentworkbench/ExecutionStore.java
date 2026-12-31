@@ -330,6 +330,20 @@ public class ExecutionStore implements AutoCloseable {
         return result;
     }
 
+    /**
+     * 历史分页通过任务编号核对对应记录的存在性。
+     */
+    synchronized void requireTaskExists(String taskId) {
+        try (var query = connection.prepareStatement("SELECT 1 FROM entities AS entity WHERE entity.kind='task' AND entity.id=?")) {
+            query.setString(1, taskId);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) throw new ApiException(404, "记录不存在：task");
+            }
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
     public synchronized Map<String, Object> put(String kind, Map<String, Object> entity) {
         transaction(() -> write(kind, entity));
         return entity;
@@ -1171,7 +1185,7 @@ public class ExecutionStore implements AutoCloseable {
     }
 
     private Map<String, Object> dispatchRecordPage(String kind, String key, String taskId, long before, int requestedLimit, String state) {
-        get("task", taskId);
+        requireTaskExists(taskId);
         if (before < 0) throw new ApiException(400, "根执行游标无效");
         int limit = Math.max(1, Math.min(100, requestedLimit));
         try (var query = connection.prepareStatement("SELECT rowid,body FROM entities WHERE kind=? AND json_extract(body,'$.taskId')=?"
@@ -1239,7 +1253,7 @@ public class ExecutionStore implements AutoCloseable {
      * 字节游标按原终端和 epoch 找到包含该偏移的完整片段，保留长整数。
      */
     synchronized Map<String, Object> terminalOutputAt(String terminalId, String epoch, long after) {
-        try (var query = connection.prepareStatement("SELECT body FROM entities WHERE kind='terminalOutputSegment' AND json_extract(body,'$.terminalId')=? AND json_extract(body,'$.epoch')=? AND json_extract(body,'$.next')>? AND json_extract(body,'$.offset')<=? ORDER BY json_extract(body,'$.offset') LIMIT 1")) {
+        try (var query = connection.prepareStatement("SELECT candidate.body FROM (SELECT entity.body FROM entities AS entity WHERE entity.kind='terminalOutputSegment' AND json_extract(entity.body,'$.terminalId')=? AND json_extract(entity.body,'$.epoch')=? AND json_extract(entity.body,'$.offset')<=? ORDER BY json_extract(entity.body,'$.offset') DESC LIMIT 1) AS candidate WHERE json_extract(candidate.body,'$.next')>?")) {
             query.setString(1, terminalId); query.setString(2, epoch); query.setLong(3, after); query.setLong(4, after);
             try (var rows = query.executeQuery()) { return rows.next() ? decode(rows.getString(1)) : obj(); }
         } catch (Exception exception) { throw failure(exception); }

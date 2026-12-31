@@ -624,7 +624,7 @@ public class WorkbenchController {
 
     @GetMapping("/tasks/{id}/events")
     public Map<String, Object> events(@PathVariable String id, @RequestParam(defaultValue = "0") long after, @RequestParam(defaultValue = "200") int limit) {
-        store.get("task", id); return store.events(id, after, limit);
+        store.requireTaskExists(id); return store.events(id, after, limit);
     }
 
     @GetMapping(value = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

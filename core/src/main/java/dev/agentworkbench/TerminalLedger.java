@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -262,15 +263,37 @@ final class TerminalLedger {
      * 原始字节已完整落盘且来源、游标一致后，才同事务发布引用和终端尾游标。
      */
     Map<String, Object> publishOutput(String terminalId, Map<String, Object> descriptor) {
+        return publishOutput(terminalId, descriptor, () -> {});
+    }
+
+    Map<String, Object> publishOutput(String terminalId, Map<String, Object> descriptor, Runnable beforeRead) {
+        Map<String, Object> original;
+        Map<String, Object> reference;
+        synchronized (store) {
+            original = current(terminalId);
+            requireOutputOpen(original);
+            reference = segmentReference(descriptor);
+            if (!terminalId.equals(str(reference, "terminalId")) || !str(original, "epoch").equals(str(reference, "epoch"))) {
+                fenceOutput(original, "输出不属于原终端 epoch");
+                throw new ApiException(409, "输出不属于原终端 epoch");
+            }
+        }
+        RuntimeException readFailure = null;
+        try {
+            beforeRead.run();
+            requireOutputOwner(original);
+            output.read(terminalId, str(original, "epoch"), reference);
+        } catch (RuntimeException exception) {
+            readFailure = exception;
+        }
         synchronized (store) {
             Map<String, Object> terminal = current(terminalId);
-            if (!Set.of("STARTING", "RUNNING", "STOPPING").contains(str(terminal, "state")) || bool(terminal, "outputEnded", false) || bool(terminal, "outputFenced", false)) throw new ApiException(409, "终端输出已收尾或封闭，不能发布新片段");
-            Map<String, Object> reference = segmentReference(descriptor);
-            if (!terminalId.equals(str(reference, "terminalId")) || !str(terminal, "epoch").equals(str(reference, "epoch"))) {
-                fenceOutput(terminal, "输出不属于原终端 epoch"); throw new ApiException(409, "输出不属于原终端 epoch");
+            requireOutputSource(original, terminal);
+            requireOutputOpen(terminal);
+            if (readFailure != null) {
+                fenceOutput(terminal, "原输出字节或 Worker 来源未完整核验");
+                throw new ApiException(409, "原输出字节或 Worker 来源未完整核验");
             }
-            try { requireOutputOwner(terminal); output.read(terminalId, str(terminal, "epoch"), reference); }
-            catch (RuntimeException exception) { fenceOutput(terminal, "原输出字节或 Worker 来源未完整核验"); throw new ApiException(409, "原输出字节或 Worker 来源未完整核验"); }
             String recordId = terminalId + ":" + str(terminal, "epoch") + ":" + number(reference, "offset");
             Map<String, Object> existing = store.find("terminalOutputSegment", recordId);
             if (existing != null) {
@@ -332,25 +355,73 @@ final class TerminalLedger {
      * 查看者只读取原发布字节；每帧可以截断片段，回传摘要和长游标供渲染排空后确认。
      */
     Map<String, Object> outputPage(String terminalId, String epoch, long after, int limit) {
+        return outputPage(terminalId, epoch, after, limit, () -> {});
+    }
+
+    Map<String, Object> outputPage(String terminalId, String epoch, long after, int limit, Runnable beforeRead) {
+        Map<String, Object> original;
+        Map<String, Object> originalRecord;
+        Map<String, Object> reference;
         synchronized (store) {
-            Map<String, Object> terminal = store.get("terminalSession", terminalId); getTask(terminal);
-            if (!str(terminal, "epoch").equals(epoch) || after < 0 || after > number(terminal, "outputEnd")) throw new ApiException(409, "终端 epoch 或字节游标不属于原发布范围");
+            original = store.get("terminalSession", terminalId);
+            getTask(original);
+            if (!str(original, "epoch").equals(epoch) || after < 0 || after > number(original, "outputEnd")) throw new ApiException(409, "终端 epoch 或字节游标不属于原发布范围");
             if (limit < 1 || limit > TerminalOutputArchive.MAX_SEGMENT_BYTES) throw new ApiException(400, "终端输出帧长度无效");
-            long end = number(terminal, "outputEnd"); byte[] frame = new byte[0]; Map<String, Object> original = obj();
-            if (after < end) {
-                Map<String, Object> record = store.terminalOutputAt(terminalId, epoch, after);
-                if (record.isEmpty()) throw new ApiException(409, "原终端输出引用有缺口，未跳过缺失字节");
-                original = segmentReference(record); requireOutputOwner(terminal);
-                byte[] bytes;
-                try { bytes = output.read(terminalId, epoch, original); }
-                catch (RuntimeException exception) { throw new ApiException(409, "原终端输出字节缺失或损坏，游标未推进"); }
-                int offset = Math.toIntExact(after - number(original, "offset"));
-                frame = java.util.Arrays.copyOfRange(bytes, offset, Math.min(bytes.length, offset + limit));
+            if (after == number(original, "outputEnd")) {
+                return outputFrame(original, epoch, after, new byte[0], obj());
             }
-            long next = after + frame.length;
-            return obj("terminalId", terminalId, "epoch", epoch, "offset", after, "length", frame.length, "next", next, "sha256", digest(frame),
-                "dataBase64", Base64.getEncoder().encodeToString(frame), "publishedEnd", end, "hasMore", next < end,
-                "terminalState", terminal.get("state"), "outputIntegrity", terminal.get("outputIntegrity"), "originalSegment", original);
+            originalRecord = store.terminalOutputAt(terminalId, epoch, after);
+            if (originalRecord.isEmpty()) throw new ApiException(409, "原终端输出引用有缺口，未跳过缺失字节");
+            reference = segmentReference(originalRecord);
+        }
+        beforeRead.run();
+        requireOutputOwner(original);
+        byte[] bytes;
+        try {
+            bytes = output.read(terminalId, epoch, reference);
+        } catch (RuntimeException exception) {
+            throw new ApiException(409, "原终端输出字节缺失或损坏，游标未推进");
+        }
+        int offset = Math.toIntExact(after - number(reference, "offset"));
+        byte[] frame = Arrays.copyOfRange(bytes, offset, Math.min(bytes.length, offset + limit));
+        synchronized (store) {
+            Map<String, Object> terminal = store.get("terminalSession", terminalId);
+            getTask(terminal);
+            requireOutputSource(original, terminal);
+            Map<String, Object> record = store.terminalOutputAt(terminalId, epoch, after);
+            if (record.isEmpty() || !reference.equals(segmentReference(record))
+                    || !map(originalRecord, "source").equals(map(record, "source"))
+                    || number(terminal, "outputEnd") < number(original, "outputEnd")) {
+                throw new ApiException(409, "原终端输出引用在读取期间已变化，游标未推进");
+            }
+            return outputFrame(original, epoch, after, frame, reference);
+        }
+    }
+
+    private static Map<String, Object> outputFrame(Map<String, Object> terminal, String epoch, long after, byte[] frame, Map<String, Object> reference) {
+        long next = after + frame.length;
+        long end = number(terminal, "outputEnd");
+        return obj("terminalId", terminal.get("id"), "epoch", epoch, "offset", after, "length", frame.length, "next", next, "sha256", digest(frame),
+            "dataBase64", Base64.getEncoder().encodeToString(frame), "publishedEnd", end, "hasMore", next < end,
+            "terminalState", terminal.get("state"), "outputIntegrity", terminal.get("outputIntegrity"), "originalSegment", reference);
+    }
+
+    private static void requireOutputOpen(Map<String, Object> terminal) {
+        if (!Set.of("STARTING", "RUNNING", "STOPPING").contains(str(terminal, "state"))
+                || bool(terminal, "outputEnded", false) || bool(terminal, "outputFenced", false)) {
+            throw new ApiException(409, "终端输出已收尾或封闭，不能发布新片段");
+        }
+    }
+
+    /**
+     * 字节核验后的提交或读取仍属于原 epoch、Worker 来源与任务现场。
+     */
+    private static void requireOutputSource(Map<String, Object> original, Map<String, Object> terminal) {
+        if (!str(original, "epoch").equals(str(terminal, "epoch")) || !outputOwner(original).equals(outputOwner(terminal))
+                || !map(original, "execution").equals(map(terminal, "execution"))
+                || !map(original, "workspaceOwnership").equals(map(terminal, "workspaceOwnership"))
+                || !ExecutionNodes.samePath(str(original, "workspace"), str(terminal, "workspace"))) {
+            throw new ApiException(409, "原终端输出来源在字节核验期间已变化");
         }
     }
 

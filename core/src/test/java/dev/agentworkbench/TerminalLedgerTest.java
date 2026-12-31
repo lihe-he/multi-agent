@@ -228,6 +228,402 @@ class TerminalLedgerTest {
     }
 
     @Test
+    void outputPublicationReadReleasesTheStoreForUnrelatedEvents() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        PausedOutputRead reading = new PausedOutputRead();
+        try (var threads = Executors.newFixedThreadPool(2)) {
+            var publishing = threads.submit(() -> ledger.publishOutput(terminalId, descriptor, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                var unrelated = threads.submit(() -> {
+                    store.event(taskId, "OUTPUT_PUBLICATION_PROBE", "保存独立存储观测");
+                    return store.latestEvent();
+                });
+                assertTrue(assertDoesNotThrow(() -> unrelated.get(2, TimeUnit.SECONDS), "Segment publication read blocked the shared store") > 0);
+            } finally {
+                reading.released.countDown();
+            }
+            assertEquals(2, ((Number) publishing.get(10, TimeUnit.SECONDS).get("next")).longValue());
+        }
+    }
+
+    @Test
+    void outputPageReadReleasesTheStoreForUnrelatedEvents() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        ledger.publishOutput(terminalId, descriptor);
+        PausedOutputRead reading = new PausedOutputRead();
+        try (var threads = Executors.newFixedThreadPool(2)) {
+            var page = threads.submit(() -> ledger.outputPage(terminalId, str(descriptor, "epoch"), 0, 2, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                var unrelated = threads.submit(() -> {
+                    store.event(taskId, "OUTPUT_PAGE_PROBE", "保存独立存储观测");
+                    return store.latestEvent();
+                });
+                assertTrue(assertDoesNotThrow(() -> unrelated.get(2, TimeUnit.SECONDS), "Output page read blocked the shared store") > 0);
+            } finally {
+                reading.released.countDown();
+            }
+            assertEquals(2, ((Number) page.get(10, TimeUnit.SECONDS).get("next")).longValue());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"EPOCH", "WORKER_SOURCE", "CORE_SESSION", "WORKSPACE", "WORKSPACE_OWNER", "EXECUTION_CONFIG",
+        "PENDING_TERMINAL", "TASK_EXECUTION", "DISPATCH_ACTION", "EXECUTION_FINISHED", "FINAL_STATE", "OUTPUT_ENDED", "OUTPUT_FENCE"})
+    void changedPublicationAuthorityCannotCommitThePreviouslyReadSegment(String changedFact) throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        PausedOutputRead reading = new PausedOutputRead();
+        Map<String, Object> afterChange;
+        long eventCursor;
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var publishing = threads.submit(() -> ledger.publishOutput(terminalId, descriptor, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                changeOutputFact(changedFact);
+                afterChange = store.get("terminalSession", terminalId);
+                eventCursor = store.latestEvent();
+            } finally {
+                reading.released.countDown();
+            }
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> publishing.get(10, TimeUnit.SECONDS));
+            assertEquals(409, assertInstanceOf(ApiException.class, failure.getCause()).status());
+        }
+        assertEquals(afterChange, store.get("terminalSession", terminalId));
+        assertEquals(eventCursor, store.latestEvent());
+        assertTrue(store.list("terminalOutputSegment").isEmpty());
+    }
+
+    @Test
+    void failedReadFromAnOlderSourceCannotFenceTheReplacementSource() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        PausedOutputRead reading = new PausedOutputRead();
+        Map<String, Object> afterChange;
+        long eventCursor;
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var publishing = threads.submit(() -> ledger.publishOutput(terminalId, descriptor, () -> {
+                reading.run();
+                throw new IllegalStateException("Original source read failed");
+            }));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                changeOutputFact("WORKER_SOURCE");
+                afterChange = store.get("terminalSession", terminalId);
+                eventCursor = store.latestEvent();
+            } finally {
+                reading.released.countDown();
+            }
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> publishing.get(10, TimeUnit.SECONDS));
+            assertEquals(409, assertInstanceOf(ApiException.class, failure.getCause()).status());
+        }
+        assertEquals(afterChange, store.get("terminalSession", terminalId));
+        assertEquals(eventCursor, store.latestEvent());
+        assertFalse(bool(afterChange, "outputFenced", false));
+    }
+
+    @Test
+    void identicalPublicationCommittedDuringReadKeepsOneReferenceAndEvent() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        PausedOutputRead reading = new PausedOutputRead();
+        Map<String, Object> original;
+        long eventCursor;
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var publishing = threads.submit(() -> ledger.publishOutput(terminalId, descriptor, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                original = new TerminalLedger(store).publishOutput(terminalId, descriptor);
+                eventCursor = store.latestEvent();
+            } finally {
+                reading.released.countDown();
+            }
+            assertEquals(original, publishing.get(10, TimeUnit.SECONDS));
+        }
+        assertEquals(eventCursor, store.latestEvent());
+        assertEquals(1, store.list("terminalOutputSegment").size());
+        assertEquals(1, num(store.get("terminalSession", terminalId), "outputSegments", -1));
+    }
+
+    @Test
+    void conflictingReferenceCommittedDuringReadFencesTheOriginalOutput() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        PausedOutputRead reading = new PausedOutputRead();
+        Map<String, Object> conflicting;
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var publishing = threads.submit(() -> ledger.publishOutput(terminalId, descriptor, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                conflicting = new TerminalLedger(store).publishOutput(terminalId, descriptor);
+                conflicting.put("sha256", "0".repeat(64));
+                store.put("terminalOutputSegment", conflicting);
+            } finally {
+                reading.released.countDown();
+            }
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> publishing.get(10, TimeUnit.SECONDS));
+            assertEquals(409, assertInstanceOf(ApiException.class, failure.getCause()).status());
+        }
+        assertEquals("0".repeat(64), store.get("terminalOutputSegment", str(conflicting, "id")).get("sha256"));
+        assertTrue(bool(store.get("terminalSession", terminalId), "outputFenced", false));
+        assertEquals(1, store.list("terminalOutputSegment").size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"OWNER", "RAW_BYTES"})
+    void realArchiveValidationStillRejectsFilesChangedWhilePublicationWasWaiting(String changedFile) throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        PausedOutputRead reading = new PausedOutputRead();
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var publishing = threads.submit(() -> ledger.publishOutput(terminalId, descriptor, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                Path folder = data.resolve("terminal-output").resolve(terminalId);
+                if ("OWNER".equals(changedFile)) {
+                    Path ownerFile = folder.resolve("owner.json");
+                    ObjectMapper json = new ObjectMapper();
+                    Map<String, Object> owner = json.readValue(Files.readAllBytes(ownerFile), new TypeReference<>() {});
+                    map(map(owner, "owner"), "source").put("workerId", "replacement-file-worker");
+                    Files.write(ownerFile, json.writeValueAsBytes(owner));
+                } else {
+                    Path bytes;
+                    try (var entries = Files.list(folder)) {
+                        bytes = entries.filter(path -> path.toString().endsWith(".bin")).findFirst().orElseThrow();
+                    }
+                    Files.write(bytes, new byte[] {3, 4});
+                }
+            } finally {
+                reading.released.countDown();
+            }
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> publishing.get(10, TimeUnit.SECONDS));
+            assertEquals(409, assertInstanceOf(ApiException.class, failure.getCause()).status());
+        }
+        assertTrue(bool(store.get("terminalSession", terminalId), "outputFenced", false));
+        assertTrue(store.list("terminalOutputSegment").isEmpty());
+    }
+
+    @Test
+    void publicationFromAClosedStoreCannotAdvanceTheReopenedCore() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        TerminalLedger originalLedger = ledger;
+        PausedOutputRead reading = new PausedOutputRead();
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var publishing = threads.submit(() -> originalLedger.publishOutput(terminalId, descriptor, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                store.close();
+                store = new ExecutionStore(new ObjectMapper(), data.toString());
+                ledger = new TerminalLedger(store);
+                new TaskDispatchQueue(store).recover();
+                ledger.recover();
+            } finally {
+                reading.released.countDown();
+            }
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> publishing.get(10, TimeUnit.SECONDS));
+            assertEquals(503, assertInstanceOf(ApiException.class, failure.getCause()).status());
+        }
+        assertEquals("UNKNOWN", store.get("terminalSession", terminalId).get("state"));
+        assertEquals(0, num(store.get("terminalSession", terminalId), "outputEnd", -1));
+        assertTrue(store.list("terminalOutputSegment").isEmpty());
+    }
+
+    @Test
+    void callerCannotChangeTheDescriptorSelectedBeforeItsRead() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        String originalEpoch = str(descriptor, "epoch");
+        PausedOutputRead reading = new PausedOutputRead();
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var publishing = threads.submit(() -> ledger.publishOutput(terminalId, descriptor, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                descriptor.put("epoch", id());
+                descriptor.put("offset", 20L);
+                descriptor.put("next", 22L);
+                descriptor.put("sha256", "0".repeat(64));
+            } finally {
+                reading.released.countDown();
+            }
+            Map<String, Object> published = publishing.get(10, TimeUnit.SECONDS);
+            assertEquals(originalEpoch, published.get("epoch"));
+            assertEquals(0, num(published, "offset", -1));
+            assertEquals(2, num(published, "next", -1));
+        }
+    }
+
+    @Test
+    void controllerTakeoverDuringPublicationKeepsTheNewController() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        PausedOutputRead reading = new PausedOutputRead();
+        String nextController = id();
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var publishing = threads.submit(() -> ledger.publishOutput(terminalId, descriptor, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                ledger.acquire(terminalId, obj("expectedGeneration", 1, "controllerId", nextController));
+            } finally {
+                reading.released.countDown();
+            }
+            publishing.get(10, TimeUnit.SECONDS);
+        }
+        Map<String, Object> terminal = store.get("terminalSession", terminalId);
+        assertEquals(nextController, terminal.get("controllerId"));
+        assertEquals(2, num(terminal, "controllerGeneration", -1));
+        assertEquals(2, num(terminal, "outputEnd", -1));
+    }
+
+    @Test
+    void duplicatePublicationStillVerifiesTheOriginalRawBytes() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        ledger.publishOutput(terminalId, descriptor);
+        Path bytes;
+        try (var entries = Files.list(data.resolve("terminal-output").resolve(terminalId))) {
+            bytes = entries.filter(path -> path.toString().endsWith(".bin")).findFirst().orElseThrow();
+        }
+        Files.write(bytes, new byte[] {3, 4});
+        assertEquals(409, assertThrows(ApiException.class, () -> ledger.publishOutput(terminalId, descriptor)).status());
+        assertTrue(bool(store.get("terminalSession", terminalId), "outputFenced", false));
+        assertEquals(1, store.list("terminalOutputSegment").size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"EPOCH", "WORKER_SOURCE", "CORE_SESSION", "WORKSPACE", "WORKSPACE_OWNER", "EXECUTION_CONFIG",
+        "REFERENCE_SHA", "REFERENCE_SOURCE", "TAIL_RETRACTION"})
+    void changedPageSourceOrReferenceCannotReturnTheOlderSelectedFrame(String changedFact) throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        Map<String, Object> published = ledger.publishOutput(terminalId, descriptor);
+        PausedOutputRead reading = new PausedOutputRead();
+        Map<String, Object> afterChange;
+        long eventCursor;
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var page = threads.submit(() -> ledger.outputPage(terminalId, str(descriptor, "epoch"), 0, 2, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                if ("REFERENCE_SHA".equals(changedFact) || "REFERENCE_SOURCE".equals(changedFact)) {
+                    Map<String, Object> record = store.get("terminalOutputSegment", str(published, "id"));
+                    if ("REFERENCE_SHA".equals(changedFact)) record.put("sha256", "0".repeat(64));
+                    else map(record, "source").put("workerId", "replacement-reference-source");
+                    store.put("terminalOutputSegment", record);
+                } else {
+                    changeOutputFact(changedFact);
+                }
+                afterChange = store.get("terminalSession", terminalId);
+                eventCursor = store.latestEvent();
+            } finally {
+                reading.released.countDown();
+            }
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> page.get(10, TimeUnit.SECONDS));
+            assertEquals(409, assertInstanceOf(ApiException.class, failure.getCause()).status());
+        }
+        assertEquals(afterChange, store.get("terminalSession", terminalId));
+        assertEquals(eventCursor, store.latestEvent());
+    }
+
+    @Test
+    void outputPageKeepsItsSelectedPublishedTailDuringConcurrentAppend() throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        ledger.publishOutput(terminalId, descriptor);
+        Map<String, Object> next = writer.append(new byte[] {3, 4});
+        PausedOutputRead reading = new PausedOutputRead();
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var page = threads.submit(() -> ledger.outputPage(terminalId, str(descriptor, "epoch"), 0, 2, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                ledger.publishOutput(terminalId, next);
+            } finally {
+                reading.released.countDown();
+            }
+            Map<String, Object> selected = page.get(10, TimeUnit.SECONDS);
+            assertEquals(2, num(selected, "publishedEnd", -1));
+            assertFalse(bool(selected, "hasMore", true));
+            assertArrayEquals(new byte[] {1, 2}, Base64.getDecoder().decode(str(selected, "dataBase64")));
+        }
+        assertEquals(4, num(store.get("terminalSession", terminalId), "outputEnd", -1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"FINAL_STATE", "OUTPUT_ENDED", "OUTPUT_FENCE", "EXECUTION_FINISHED"})
+    void selectedHistoricalOutputRemainsReadableWhileTheOriginalRootEnds(String changedFact) throws Exception {
+        TerminalOutputArchive.Writer writer = outputWriter();
+        Map<String, Object> descriptor = writer.append(new byte[] {1, 2});
+        ledger.publishOutput(terminalId, descriptor);
+        PausedOutputRead reading = new PausedOutputRead();
+        try (var threads = Executors.newSingleThreadExecutor()) {
+            var page = threads.submit(() -> ledger.outputPage(terminalId, str(descriptor, "epoch"), 0, 2, reading));
+            assertTrue(reading.entered.await(5, TimeUnit.SECONDS));
+            try {
+                changeOutputFact(changedFact);
+            } finally {
+                reading.released.countDown();
+            }
+            Map<String, Object> selected = page.get(10, TimeUnit.SECONDS);
+            assertEquals("RUNNING", selected.get("terminalState"));
+            assertEquals(2, num(selected, "publishedEnd", -1));
+            assertArrayEquals(new byte[] {1, 2}, Base64.getDecoder().decode(str(selected, "dataBase64")));
+        }
+    }
+
+    private void changeOutputFact(String changedFact) {
+        Map<String, Object> terminal = store.get("terminalSession", terminalId);
+        switch (changedFact) {
+            case "EPOCH" -> terminal.put("epoch", id());
+            case "WORKER_SOURCE" -> map(terminal, "source").put("workerId", "replacement-source-worker");
+            case "CORE_SESSION" -> terminal.put("coreSessionId", id());
+            case "WORKSPACE" -> {
+                String workspace = data.resolve("replacement-workspace").toAbsolutePath().toString();
+                terminal.put("workspace", workspace);
+                store.editTask(taskId, task -> task.put("workspace", workspace), null, "");
+            }
+            case "WORKSPACE_OWNER" -> {
+                map(terminal, "workspaceOwnership").put("owner", "replacement-owner");
+                store.editTask(taskId, task -> map(task, "workspaceOwnership").put("owner", "replacement-owner"), null, "");
+            }
+            case "EXECUTION_CONFIG" -> {
+                map(terminal, "execution").put("version", 2);
+                store.editTask(taskId, task -> map(task, "execution").put("version", 2), null, "");
+            }
+            case "PENDING_TERMINAL" -> store.editTask(taskId, task -> task.put("pendingTerminalId", id()), null, "");
+            case "TASK_EXECUTION" -> store.editTask(taskId, task -> task.put("taskExecutionId", id()), null, "");
+            case "DISPATCH_ACTION" -> store.editTask(taskId, task -> task.put("dispatchActionId", id()), null, "");
+            case "EXECUTION_FINISHED" -> {
+                new TaskDispatchQueue(store).finish(str(map(terminal, "source"), "taskExecutionId"));
+                terminal = store.get("terminalSession", terminalId);
+            }
+            case "FINAL_STATE" -> terminal.put("state", "UNKNOWN");
+            case "OUTPUT_ENDED" -> terminal.putAll(obj("state", "STOPPING", "outputEnded", true));
+            case "OUTPUT_FENCE" -> terminal.putAll(obj("inputFenced", true, "outputFenced", true, "outputIntegrity", "UNCONFIRMED"));
+            case "TAIL_RETRACTION" -> terminal.put("outputEnd", 0L);
+            default -> throw new IllegalArgumentException(changedFact);
+        }
+        store.put("terminalSession", terminal);
+    }
+
+    private static final class PausedOutputRead implements Runnable {
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch released = new CountDownLatch(1);
+
+        @Override
+        public void run() {
+            entered.countDown();
+            try {
+                if (!released.await(15, TimeUnit.SECONDS)) throw new IllegalStateException("Output read was not released");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Output read was interrupted", exception);
+            }
+        }
+    }
+
+    @Test
     void outputInspectionReleasesTheStoreForUnrelatedEvents() throws Exception {
         TerminalOutputArchive.Writer writer = outputWriter();
         ledger.publishOutput(terminalId, writer.append(new byte[] {1, 2}));
